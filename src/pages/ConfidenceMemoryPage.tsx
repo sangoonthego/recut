@@ -13,7 +13,7 @@ export function ConfidenceMemoryPage() {
 
   const handleUsePattern = (pattern: string) => {
     toast.success(`Đã tải pattern "${pattern}" vào lần tái tạo tiếp theo.`);
-    navigate('/projects/demo/remake');
+    navigate('/app/projects/demo/remake');
   };
 
   return (
@@ -59,7 +59,7 @@ export function ConfidenceMemoryPage() {
           <div className="rounded-xl border border-dashed border-border bg-surface-alt py-16 text-center">
             <Brain className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">Chưa có bài học nào được lưu.</p>
-            <Button onClick={() => navigate('/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
               Chạy thử nghiệm để tạo bài học
             </Button>
           </div>

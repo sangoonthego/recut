@@ -31,14 +31,14 @@ export function HypothesisPage() {
     if (!selectedHypothesis || !selectedInterventionId) return;
     selectHypothesis(selectedHypothesis);
     toast.success('Đã chọn can thiệp.');
-    navigate('/projects/demo/remake');
+    navigate('/app/projects/demo/remake');
   };
 
   if (hypotheses.length === 0) {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có giả thuyết.</p>
-        <Button onClick={() => navigate('/projects/demo/align')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/align')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Quay lại căn chỉnh
         </Button>
       </div>

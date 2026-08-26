@@ -39,7 +39,7 @@ export function RemakePage() {
 
   const handleContinue = () => {
     if (selectedVariant) {
-      navigate('/projects/demo/test');
+      navigate('/app/projects/demo/test');
     } else {
       toast.error('Vui lòng chọn một biến thể để tiếp tục.');
     }
@@ -58,7 +58,7 @@ export function RemakePage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu để tái tạo. Vui lòng chọn can thiệp trước.</p>
-        <Button onClick={() => navigate('/projects/demo/hypothesis')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/hypothesis')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Quay lại giả thuyết
         </Button>
       </div>

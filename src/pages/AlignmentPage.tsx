@@ -26,14 +26,14 @@ export function AlignmentPage() {
 
   const handleContinue = () => {
     toast.success('Căn chỉnh hiệu suất hoàn tất.');
-    navigate('/projects/demo/hypothesis');
+    navigate('/app/projects/demo/hypothesis');
   };
 
   if (!performanceData) {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu hiệu suất.</p>
-        <Button onClick={() => navigate('/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Bắt đầu từ đầu
         </Button>
       </div>
