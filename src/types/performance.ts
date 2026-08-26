@@ -26,11 +26,18 @@ export interface CampaignSummary {
 }
 
 export interface WeakRegion {
+  id: string;
   segment: string;
   timeRange: string;
+  startTime: number;
+  endTime: number;
+  entryRetention: number;
+  exitRetention: number;
   retentionDrop: number;
-  ctr: number;
-  engagement: number;
+  meanEngagement: number;
+  engagementBenchmarkDelta: number;
+  segmentCtr: number;
+  ctrBenchmarkDelta: number;
 }
 
 export interface BenchmarkRow {
