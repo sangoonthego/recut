@@ -162,8 +162,8 @@ function renderSceneArt(type: SceneSVGProps['type'], variant: string, accent: st
           <text x="190" y="145" fill={accent} fontSize="10" textAnchor="middle" fontWeight="600" fontFamily="Inter, sans-serif">Sau 7 ngày</text>
           <circle cx="190" cy="200" r="30" fill={accent} opacity="0.15" />
 
-          <text x="135" y="320" fill="white" fontSize="14" fontWeight="700" textAnchor="middle" fontFamily="Inter, sans-serif">+38.7% CTR</text>
-          <text x="135" y="340" fill="rgba(255,255,255,0.4)" fontSize="10" textAnchor="middle" fontFamily="Inter, sans-serif">1,842 lượt mua</text>
+          <text x="135" y="320" fill="white" fontSize="13" fontWeight="600" textAnchor="middle" fontFamily="Inter, sans-serif">Kết quả sau 7 ngày</text>
+          <text x="135" y="340" fill="rgba(255,255,255,0.4)" fontSize="10" textAnchor="middle" fontFamily="Inter, sans-serif">Da sáng hơn rõ rệt</text>
         </g>
       );
     case 'cta':
