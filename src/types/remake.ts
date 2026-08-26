@@ -1,19 +1,24 @@
 export interface RemakeSettings {
-  hookType: string;
-  pacing: string;
-  proofPosition: string;
-  textOverlay: string;
-  creatorAngle: string;
-  ctaTone: string;
+  hypothesisId: string;
+  interventionId: string;
+  targetRegionId: string;
+  changeFamily: string;
+  allowedChanges: string[];
+  previewDuration: number;
+  previewContent: string;
 }
 
 export interface Variant {
   id: string;
   label: string;
   description: string;
+  hypothesisId: string;
+  interventionId: string;
+  targetRegionId: string;
+  proofPreviewStartTime: number;
   scenes: VariantScene[];
-  isWinner: boolean;
   isControl: boolean;
+  isWinner?: boolean;
 }
 
 export interface VariantScene {
@@ -24,4 +29,5 @@ export interface VariantScene {
   function: string;
   thumbnail: string;
   locked: boolean;
+  isTargetRegion?: boolean;
 }
