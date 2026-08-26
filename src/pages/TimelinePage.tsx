@@ -30,14 +30,14 @@ export function TimelinePage() {
 
   const handleContinue = () => {
     toast.success('Dòng thời gian chức năng đã sẵn sàng.');
-    navigate('/projects/demo/align');
+    navigate('/app/projects/demo/align');
   };
 
   if (scenes.length === 0) {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu dòng thời gian.</p>
-        <Button onClick={() => navigate('/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Bắt đầu từ đầu
         </Button>
       </div>

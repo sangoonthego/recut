@@ -15,7 +15,7 @@ export function DashboardPage() {
 
   const handleDemo = () => {
     loadDemo();
-    navigate('/projects/demo/decompose');
+    navigate('/app/projects/demo/decompose');
   };
 
   const statusVariant = (status: string) => {
@@ -35,7 +35,7 @@ export function DashboardPage() {
         subtitle="Phân tích creative quảng cáo, phát hiện vùng yếu và tái tạo thông minh để cải thiện hiệu suất."
       >
         <button
-          onClick={() => navigate('/projects/demo/upload')}
+          onClick={() => navigate('/app/projects/demo/upload')}
           className="flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-alt"
         >
           <Plus className="h-4 w-4" />
@@ -66,7 +66,7 @@ export function DashboardPage() {
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h2 className="text-base font-semibold text-ink">Dự án gần đây</h2>
               <button
-                onClick={() => navigate('/projects')}
+                onClick={() => navigate('/app/projects')}
                 className="flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-ink"
               >
                 Xem tất cả <ChevronRight className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function DashboardPage() {
                   key={project.id}
                   onClick={() => {
                     if (!demoMode) loadDemo();
-                    navigate('/projects/demo/decompose');
+                    navigate('/app/projects/demo/decompose');
                   }}
                   className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-alt"
                 >
@@ -109,7 +109,7 @@ export function DashboardPage() {
             icon={AlertTriangle}
             action={
               <button
-                onClick={() => { if (!demoMode) loadDemo(); navigate('/projects/demo/align'); }}
+                onClick={() => { if (!demoMode) loadDemo(); navigate('/app/projects/demo/align'); }}
                 className="flex items-center gap-1 text-sm font-medium text-amber-600 transition-colors hover:text-amber-700"
               >
                 Xem chi tiết <ArrowRight className="h-3.5 w-3.5" />
@@ -123,7 +123,7 @@ export function DashboardPage() {
             icon={Lightbulb}
             action={
               <button
-                onClick={() => { if (!demoMode) loadDemo(); navigate('/projects/demo/hypothesis'); }}
+                onClick={() => { if (!demoMode) loadDemo(); navigate('/app/projects/demo/hypothesis'); }}
                 className="flex items-center gap-1 text-sm font-medium text-plum-500 transition-colors hover:text-plum-400"
               >
                 Tạo giả thuyết <ArrowRight className="h-3.5 w-3.5" />
@@ -137,7 +137,7 @@ export function DashboardPage() {
             icon={Brain}
             action={
               <button
-                onClick={() => navigate('/confidence-memory')}
+                onClick={() => navigate('/app/confidence-memory')}
                 className="flex items-center gap-1 text-sm font-medium text-teal-600 transition-colors hover:text-teal-600/80"
               >
                 Xem bộ nhớ <ArrowRight className="h-3.5 w-3.5" />

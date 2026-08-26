@@ -29,7 +29,7 @@ export function TestPage() {
       setIsSimulating(false);
       toast.success('Thử nghiệm mô phỏng hoàn tất.');
       toast.success('Biến thể B là biến thể thắng.');
-      navigate('/projects/demo/learn');
+      navigate('/app/projects/demo/learn');
     }, 3000);
     return () => clearTimeout(timer);
   }, [isSimulating, completeExperiment, navigate]);
@@ -44,14 +44,14 @@ export function TestPage() {
     fastForwardExperiment();
     toast.success('Thử nghiệm mô phỏng hoàn tất.');
     toast.success('Biến thể B là biến thể thắng.');
-    navigate('/projects/demo/learn');
+    navigate('/app/projects/demo/learn');
   };
 
   if (variants.length === 0) {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có biến thể để thử nghiệm. Vui lòng tạo biến thể trước.</p>
-        <Button onClick={() => navigate('/projects/demo/remake')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Quay lại tái tạo
         </Button>
       </div>
@@ -199,7 +199,7 @@ export function TestPage() {
             </Button>
             {isCompleted && (
               <Button
-                onClick={() => navigate('/projects/demo/learn')}
+                onClick={() => navigate('/app/projects/demo/learn')}
                 className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600"
               >
                 Xem kết quả

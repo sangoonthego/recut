@@ -28,7 +28,7 @@ export function LearnPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có kết quả thử nghiệm. Vui lòng chạy thử nghiệm trước.</p>
-        <Button onClick={() => navigate('/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
           Quay lại thử nghiệm
         </Button>
       </div>
@@ -245,7 +245,7 @@ export function LearnPage() {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => navigate('/projects/demo/upload')}
+              onClick={() => navigate('/app/projects/demo/upload')}
             >
               <Plus className="mr-2 h-4 w-4" />
               Tạo thử nghiệm tiếp theo
@@ -254,7 +254,7 @@ export function LearnPage() {
               <Button
                 variant="ghost"
                 className="w-full text-teal-600 hover:bg-teal-50"
-                onClick={() => navigate('/confidence-memory')}
+                onClick={() => navigate('/app/confidence-memory')}
               >
                 Xem Bộ nhớ học hỏi
                 <ArrowRight className="ml-2 h-4 w-4" />

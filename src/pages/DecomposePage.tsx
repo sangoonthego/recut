@@ -1,36 +1,169 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { StatusBadge } from '@/components/shared/StatusBadge';
-import { MockAdPlayer } from '@/components/media/MockAdPlayer';
-import { SceneSVG } from '@/components/media/SceneSVG';
-import { useReCutStore } from '@/store/useReCutStore';
+import {
+  Activity,
+  ArrowRight,
+  AudioLines,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  FileText,
+  Gauge,
+  Info,
+  MousePointerClick,
+  PackageSearch,
+  RotateCcw,
+  ScanText,
+  ShoppingBag,
+  Sparkles,
+  UserRound,
+  Wand2,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
+import {
+  MockAdPlayer,
+  type MediaOverlayLayer,
+} from '@/components/media/MockAdPlayer';
+import { SceneSVG } from '@/components/media/SceneSVG';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { demoSceneAnalysis, decompositionSignals } from '@/data/demoDecomposition';
+import { formatTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { useReCutStore } from '@/store/useReCutStore';
+import type { CreativeMetadata } from '@/types/project';
+import type { Scene, SceneFunction, TimelineSegment } from '@/types/scene';
 
 type SceneThumb = 'hook' | 'problem' | 'reveal' | 'demo' | 'proof' | 'cta';
 
+const overlayOptions: Array<{
+  id: MediaOverlayLayer;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+}> = [
+  { id: 'ocr', label: 'OCR', icon: ScanText },
+  { id: 'product', label: 'Sản phẩm', icon: PackageSearch },
+  { id: 'face', label: 'Khuôn mặt', icon: UserRound },
+  { id: 'motion', label: 'Chuyển động', icon: Activity },
+  { id: 'cta', label: 'CTA', icon: MousePointerClick },
+];
+
+const defaultLayers: MediaOverlayLayer[] = ['ocr', 'product', 'motion', 'cta'];
+
+const roleStyles: Record<SceneFunction, { dot: string; text: string; soft: string }> = {
+  'Móc câu': {
+    dot: 'bg-scarlet-500',
+    text: 'text-scarlet-600',
+    soft: 'border-scarlet-500/20 bg-scarlet-50',
+  },
+  'Vấn đề': {
+    dot: 'bg-amber-500',
+    text: 'text-amber-600',
+    soft: 'border-amber-500/20 bg-amber-50',
+  },
+  'Giới thiệu': {
+    dot: 'bg-teal-500',
+    text: 'text-teal-600',
+    soft: 'border-teal-500/20 bg-teal-50',
+  },
+  Demo: {
+    dot: 'bg-plum-400',
+    text: 'text-plum-500',
+    soft: 'border-plum-400/20 bg-plum-50',
+  },
+  'Bằng chứng': {
+    dot: 'bg-teal-500',
+    text: 'text-teal-600',
+    soft: 'border-teal-500/20 bg-teal-50',
+  },
+  CTA: {
+    dot: 'bg-scarlet-500',
+    text: 'text-scarlet-600',
+    soft: 'border-scarlet-500/20 bg-scarlet-50',
+  },
+};
+
 export function DecomposePage() {
   const navigate = useNavigate();
-  const scenes = useReCutStore((s) => s.scenes);
-  const creativeMetadata = useReCutStore((s) => s.creativeMetadata);
-  const [selectedSceneId, setSelectedSceneId] = useState<string | null>(scenes[0]?.id || null);
+  const scenes = useReCutStore((state) => state.scenes);
+  const timeline = useReCutStore((state) => state.functionalTimeline);
+  const creativeMetadata = useReCutStore((state) => state.creativeMetadata);
+  const advanceToTimeline = useReCutStore((state) => state.advanceToTimeline);
 
-  const selectedScene = scenes.find((s) => s.id === selectedSceneId);
-  const selectedIndex = scenes.findIndex((s) => s.id === selectedSceneId);
+  const [selectedSceneId, setSelectedSceneId] = useState<string | null>(scenes[0]?.id ?? null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [overlayLayers, setOverlayLayers] = useState<MediaOverlayLayer[]>(defaultLayers);
+
+  const selectedScene = scenes.find((scene) => scene.id === selectedSceneId) ?? scenes[0];
+  const selectedSceneIndex = scenes.findIndex((scene) => scene.id === selectedScene?.id);
+  const selectedSegment = timeline.find((segment) =>
+    selectedScene ? segment.sceneIds.includes(selectedScene.id) : false
+  );
+  const selectedAnalysis = demoSceneAnalysis.find(
+    (analysis) => analysis.sceneId === selectedScene?.id
+  );
+
+  const overallConfidence = useMemo(() => {
+    if (scenes.length === 0) return 0;
+    return Math.round(
+      scenes.reduce((total, scene) => total + scene.confidence, 0) / scenes.length
+    );
+  }, [scenes]);
+
+  const handlePlayerTime = useCallback(
+    (time: number) => {
+      setCurrentTime(time);
+      const activeScene = scenes.find(
+        (scene, index) =>
+          time >= scene.startTime &&
+          (time < scene.endTime || (index === scenes.length - 1 && time <= scene.endTime))
+      );
+      if (activeScene) {
+        setSelectedSceneId((current) => (current === activeScene.id ? current : activeScene.id));
+      }
+    },
+    [scenes]
+  );
+
+  const selectScene = (scene: Scene) => {
+    setSelectedSceneId(scene.id);
+    setCurrentTime(scene.startTime);
+  };
+
+  const selectSegment = (segment: TimelineSegment) => {
+    const scene = scenes.find((item) => segment.sceneIds.includes(item.id));
+    if (scene) selectScene(scene);
+  };
+
+  const toggleLayer = (layer: MediaOverlayLayer) => {
+    setOverlayLayers((current) =>
+      current.includes(layer)
+        ? current.filter((item) => item !== layer)
+        : [...current, layer]
+    );
+  };
 
   const handleContinue = () => {
+    advanceToTimeline();
     toast.success('Phân rã creative hoàn tất.');
-    navigate('/projects/demo/timeline');
+    navigate('/app/projects/demo/timeline');
   };
 
   if (scenes.length === 0) {
     return (
-      <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
-        <p className="text-muted-foreground">Chưa có dữ liệu phân rã. Vui lòng tải dự án demo hoặc tải video lên.</p>
-        <Button onClick={() => navigate('/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+      <div className="mx-auto flex min-h-[55vh] max-w-[800px] flex-col items-center justify-center px-6 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-alt text-muted-foreground">
+          <FileText className="h-6 w-6" />
+        </span>
+        <h1 className="mt-5 text-xl font-bold text-ink">Chưa có dữ liệu phân rã</h1>
+        <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+          Hãy tải creative hoặc dùng dự án Lumina để chạy phân tích đa phương thức mô phỏng.
+        </p>
+        <Button
+          onClick={() => navigate('/app/projects/demo/upload')}
+          className="mt-5 rounded-xl bg-scarlet-500 text-white hover:bg-scarlet-600"
+        >
           Tải lên creative
         </Button>
       </div>
@@ -38,138 +171,565 @@ export function DecomposePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto w-full max-w-[1600px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
       <PageHeader
         title="Phân rã creative"
-        subtitle="Phân tích cấu trúc nội dung, lời thoại, chữ trên màn hình và thành phần sản phẩm."
+        subtitle="Đọc cấu trúc, tín hiệu và thông điệp để hiểu creative được xây dựng như thế nào."
       >
-        <Button onClick={handleContinue} className="bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button
+          onClick={handleContinue}
+          className="mt-2 h-11 rounded-xl bg-scarlet-500 px-4 text-white shadow-[0_7px_18px_rgba(242,27,34,0.16)] hover:bg-scarlet-600 sm:mt-0"
+        >
           Tiếp tục đến Dòng thời gian
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </PageHeader>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Player */}
-        <div className="lg:col-span-4">
-          <MockAdPlayer
-            scenes={scenes}
-            variant="control"
-            selectedSceneIndex={selectedIndex >= 0 ? selectedIndex : null}
-            compact
-          />
-        </div>
-
-        {/* Middle: Creative info */}
-        <div className="lg:col-span-4">
-          <div className="rounded-xl border border-border bg-surface p-5">
-            <h3 className="text-sm font-semibold text-ink">Thông tin creative</h3>
-            <dl className="mt-4 space-y-2.5">
-              {creativeMetadata && Object.entries(creativeMetadata).map(([key, value]) => (
-                <div key={key} className="flex items-center justify-between gap-2">
-                  <dt className="text-sm text-muted-foreground">{metadataLabels[key] || key}</dt>
-                  <dd className="text-sm font-medium text-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
+      <div className="mt-7 grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+        <section
+          className="min-w-0 overflow-hidden rounded-2xl bg-dark-canvas shadow-[0_14px_40px_rgba(13,11,11,0.16)]"
+          aria-labelledby="media-workspace-title"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+            <div className="min-w-0">
+              <h2 id="media-workspace-title" className="truncate text-xs font-semibold text-white">
+                lumina_serum_tiktok_33s.mp4
+              </h2>
+              <p className="mt-0.5 text-[10px] text-white/45">
+                Preview mô phỏng · 9:16 · {formatTime(currentTime)} / 00:33
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.07] px-2.5 py-1 text-[10px] font-medium text-white/65 backdrop-blur-md">
+              Dữ liệu mô phỏng
+            </span>
           </div>
 
-          {/* Detected signals */}
-          <div className="mt-4 rounded-xl border border-border bg-surface p-5">
-            <h3 className="text-sm font-semibold text-ink">Tín hiệu phát hiện</h3>
-            <div className="mt-3 space-y-2">
-              {selectedScene?.signals.map((signal) => (
-                <div key={signal.type} className="flex items-center justify-between gap-2 rounded-lg bg-surface-alt px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    {signal.detected ? (
-                      <CheckCircle2 className="h-4 w-4 text-teal-500" />
-                    ) : (
-                      <div className="h-4 w-4 rounded-full border-2 border-border" />
-                    )}
-                    <span className="text-sm text-ink">{signal.label}</span>
-                  </div>
-                  <span className={cn('text-xs', signal.detected ? 'text-ink font-medium' : 'text-muted-foreground')}>
-                    {signal.detected ? signal.value : 'Không'}
+          <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_168px]">
+            <div className="min-w-0 p-3 sm:p-4">
+              <MockAdPlayer
+                scenes={scenes}
+                variant="control"
+                selectedSceneIndex={selectedSceneIndex >= 0 ? selectedSceneIndex : null}
+                onTimeUpdate={handlePlayerTime}
+                overlayLayers={overlayLayers}
+                className="min-h-[470px] border border-white/10 bg-dark-canvas shadow-none"
+              />
+            </div>
+
+            <div className="border-t border-white/10 p-3 xl:border-l xl:border-t-0 xl:p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/45">
+                  Lớp phân tích
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOverlayLayers(defaultLayers)}
+                  className="flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-white/55 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:hidden"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Đặt lại
+                </button>
+              </div>
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-thin xl:flex-col xl:overflow-visible xl:pb-0">
+                {overlayOptions.map((option) => {
+                  const Icon = option.icon;
+                  const isActive = overlayLayers.includes(option.id);
+
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => toggleLayer(option.id)}
+                      className={cn(
+                        'flex h-11 min-w-[132px] shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:min-w-0',
+                        isActive
+                          ? 'border-white/15 bg-white/10 text-white'
+                          : 'border-white/[0.06] bg-white/[0.03] text-white/45 hover:bg-white/[0.07] hover:text-white/75'
+                      )}
+                      aria-pressed={isActive}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{option.label}</span>
+                      <span
+                        className={cn(
+                          'ml-auto h-2.5 w-2.5 shrink-0 rounded-full border',
+                          isActive
+                            ? 'border-scarlet-500 bg-scarlet-500 shadow-[0_0_0_3px_rgba(242,27,34,0.12)]'
+                            : 'border-white/20 bg-transparent'
+                        )}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOverlayLayers(defaultLayers)}
+                className="mt-4 hidden h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-xs font-medium text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:flex"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Đặt lại lớp
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <AnalysisInspector
+          scenes={scenes}
+          metadata={creativeMetadata}
+          overallConfidence={overallConfidence}
+        />
+      </div>
+
+      <section className="mt-7" aria-labelledby="functional-structure-title">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="functional-structure-title" className="text-lg font-bold tracking-[-0.02em] text-ink">
+              Cấu trúc creative
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              6 vai trò chức năng · mốc thời gian canonical 0–33 giây
+            </p>
+          </div>
+          <span className="hidden rounded-lg border border-border bg-surface px-3 py-2 text-[11px] text-muted-foreground sm:inline-flex">
+            Xem theo: <strong className="ml-1 font-semibold text-ink">Vai trò</strong>
+          </span>
+        </div>
+        <div className="mt-3 flex min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto pb-2 scrollbar-thin lg:overflow-visible lg:pb-0">
+          {timeline.map((segment) => {
+            const isSelected = selectedSegment?.id === segment.id;
+            const style = roleStyles[segment.name];
+
+            return (
+              <button
+                key={segment.id}
+                type="button"
+                onClick={() => selectSegment(segment)}
+                className={cn(
+                  'min-w-[158px] flex-1 snap-start rounded-xl border bg-surface p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 lg:min-w-0',
+                  isSelected
+                    ? 'border-scarlet-500 shadow-[0_6px_18px_rgba(242,27,34,0.08)]'
+                    : 'border-border hover:border-scarlet-500/25'
+                )}
+                aria-pressed={isSelected}
+              >
+                <div className="flex items-center gap-2">
+                  <span className={cn('flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white', style.dot)}>
+                    {timeline.indexOf(segment) + 1}
+                  </span>
+                  <span className={cn('truncate text-xs font-semibold', style.text)}>{segment.name}</span>
+                </div>
+                <p className="mt-2 text-xs font-medium tabular-nums text-ink">
+                  {formatTime(segment.startTime)} – {formatTime(segment.endTime)}
+                </p>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  {segment.endTime - segment.startTime} giây
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-7" aria-labelledby="storyboard-title">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 id="storyboard-title" className="text-lg font-bold tracking-[-0.02em] text-ink">
+              Storyboard phân cảnh
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Chọn một cảnh để tua player và cập nhật inspector.
+            </p>
+          </div>
+          <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+            {selectedScene?.index ?? 0} / {scenes.length}
+          </span>
+        </div>
+
+        <div className="mt-3 grid grid-flow-col auto-cols-[78%] snap-x snap-mandatory gap-3 overflow-x-auto pb-3 scrollbar-thin sm:auto-cols-[42%] lg:grid-flow-row lg:grid-cols-3 lg:overflow-visible lg:pb-0 xl:grid-cols-6">
+          {scenes.map((scene) => {
+            const isSelected = selectedScene?.id === scene.id;
+            const style = roleStyles[scene.function];
+
+            return (
+              <button
+                key={scene.id}
+                type="button"
+                onClick={() => selectScene(scene)}
+                className={cn(
+                  'group min-w-0 snap-start overflow-hidden rounded-xl border-2 bg-surface text-left shadow-[0_5px_18px_rgba(24,20,20,0.04)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
+                  isSelected
+                    ? 'border-scarlet-500 shadow-[0_8px_24px_rgba(242,27,34,0.1)]'
+                    : 'border-transparent hover:border-scarlet-500/25'
+                )}
+                aria-label={`Chọn phân cảnh ${scene.function}, ${scene.startTime} đến ${scene.endTime} giây`}
+                aria-pressed={isSelected}
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-dark-canvas">
+                  <SceneSVG
+                    type={scene.thumbnail as SceneThumb}
+                    variant="control"
+                    className="h-full w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                  <span className={cn('absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white shadow-sm', style.dot)}>
+                    {scene.index}
+                  </span>
+                  <span className="absolute bottom-2 right-2 rounded-md bg-ink/75 px-2 py-1 text-[10px] font-medium tabular-nums text-white backdrop-blur-md">
+                    {formatTime(scene.startTime)}–{formatTime(scene.endTime)}
                   </span>
                 </div>
+                <div className="p-3">
+                  <p className={cn('text-xs font-semibold', style.text)}>{scene.function}</p>
+                  <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">{scene.name}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {selectedScene && selectedAnalysis && (
+        <SelectedSceneInspector
+          scene={selectedScene}
+          segment={selectedSegment}
+          analysis={selectedAnalysis}
+        />
+      )}
+    </div>
+  );
+}
+
+function AnalysisInspector({
+  scenes,
+  metadata,
+  overallConfidence,
+}: {
+  scenes: Scene[];
+  metadata: CreativeMetadata | null;
+  overallConfidence: number;
+}) {
+  const ocrSignals = scenes.flatMap((scene) =>
+    scene.signals
+      .filter((signal) => signal.type === 'OCR' && signal.detected)
+      .map((signal) => ({ ...signal, time: scene.startTime }))
+  );
+
+  return (
+    <aside className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_28px_rgba(24,20,20,0.045)]">
+      <Tabs defaultValue="overview" className="h-full">
+        <div className="overflow-x-auto border-b border-border scrollbar-thin">
+          <TabsList className="h-12 w-max min-w-full justify-start rounded-none bg-transparent p-0">
+            {[
+              ['overview', 'Tổng quan'],
+              ['signals', 'Tín hiệu'],
+              ['dna', 'Creative DNA'],
+              ['metadata', 'Metadata'],
+            ].map(([value, label]) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="h-12 rounded-none border-b-2 border-transparent px-4 text-xs shadow-none data-[state=active]:border-scarlet-500 data-[state=active]:bg-transparent data-[state=active]:text-scarlet-600 data-[state=active]:shadow-none"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+
+        <TabsContent value="overview" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-4">
+            <OverviewDatum icon={FileText} label="Số phân cảnh" value={`${scenes.length}`} />
+            <OverviewDatum icon={Clock3} label="Thời lượng" value={`${metadata?.duration ?? 33} giây`} />
+            <OverviewDatum icon={Eye} label="Nền tảng" value={metadata?.platform ?? 'TikTok'} />
+            <OverviewDatum icon={ScanText} label="Tỷ lệ" value="9:16" />
+            <OverviewDatum icon={AudioLines} label="Ngôn ngữ" value={metadata?.language ?? 'Tiếng Việt'} />
+            <OverviewDatum icon={Gauge} label="Độ tin cậy" value={`${overallConfidence}%`} />
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 min-[1500px]:grid-cols-2">
+            <div className="rounded-xl border border-border p-3.5">
+              <div className="flex items-center gap-2">
+                <ScanText className="h-4 w-4 text-teal-600" />
+                <h3 className="text-xs font-semibold text-ink">OCR nổi bật</h3>
+              </div>
+              <div className="mt-3 space-y-2.5">
+                {ocrSignals.map((signal) => (
+                  <div key={`${signal.time}-${signal.value}`} className="flex gap-3 text-[11px] leading-4">
+                    <span className="min-w-0 flex-1 text-ink/75">“{signal.value}”</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{formatTime(signal.time)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-plum-400/20 bg-plum-50 p-3.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-plum-500" />
+                <h3 className="text-xs font-semibold text-plum-500">Insight nhanh · AI mô phỏng</h3>
+              </div>
+              <ul className="mt-3 space-y-2.5">
+                <InsightBullet>Hook truyền đạt lời hứa trong 3 giây đầu.</InsightBullet>
+                <InsightBullet>Product reveal bắt đầu tại 00:07.</InsightBullet>
+                <InsightBullet>CTA kết thúc rõ ràng ở 00:29–00:33.</InsightBullet>
+                <InsightBullet>Chưa có kết luận hiệu suất hoặc quan hệ nhân quả ở Stage 2.</InsightBullet>
+              </ul>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="signals" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+          <div className="space-y-3">
+            {decompositionSignals.map((signal, index) => {
+              const signalIcons = [
+                AudioLines,
+                ScanText,
+                PackageSearch,
+                UserRound,
+                Activity,
+                MousePointerClick,
+                ShoppingBag,
+              ];
+              const Icon = signalIcons[index];
+
+              return (
+                <div key={signal.id} className="flex items-start gap-3 rounded-xl bg-surface-alt p-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-teal-600 shadow-sm">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p className="text-xs font-semibold text-ink">{signal.label}</p>
+                      <span className="text-[11px] font-semibold text-teal-600">{signal.value}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{signal.detail}</p>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="rounded-xl border border-teal-500/20 bg-teal-50 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-teal-600">Confidence tổng thể</span>
+                <span className="text-lg font-bold tabular-nums text-teal-600">{overallConfidence}%</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-500/15">
+                <div className="h-full rounded-full bg-teal-500" style={{ width: `${overallConfidence}%` }} />
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-teal-600/75">
+                Trung bình từ confidence của 6 phân cảnh trong deterministic simulation.
+              </p>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="dna" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+          <div className="rounded-xl border border-border p-4">
+            <div className="flex items-center gap-2">
+              <Wand2 className="h-4 w-4 text-plum-500" />
+              <h3 className="text-sm font-semibold text-ink">Creative DNA · 33 giây</h3>
+            </div>
+            <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-surface-alt">
+              {scenes.map((scene) => (
+                <span
+                  key={scene.id}
+                  className={roleStyles[scene.function].dot}
+                  style={{ width: `${((scene.endTime - scene.startTime) / 33) * 100}%` }}
+                  title={`${scene.function}: ${scene.startTime}–${scene.endTime}s`}
+                />
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {scenes.map((scene) => (
+                <div key={scene.id} className="flex items-center gap-2 rounded-lg bg-surface-alt px-2.5 py-2">
+                  <span className={cn('h-2 w-2 shrink-0 rounded-full', roleStyles[scene.function].dot)} />
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-ink">{scene.function}</span>
+                  <span className="text-[10px] tabular-nums text-muted-foreground">{scene.endTime - scene.startTime}s</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-3 rounded-xl border border-plum-400/20 bg-plum-50 p-4">
+            <p className="text-xs font-semibold text-plum-500">Mẫu cấu trúc được nhận diện</p>
+            <p className="mt-2 text-sm font-semibold leading-5 text-ink">
+              Benefit hook → Pain point → Product reveal → Application demo → Proof → Offer CTA
+            </p>
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+              Nhãn cấu trúc được suy ra từ nội dung creative mô phỏng, không phải kết quả experiment.
+            </p>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="metadata" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+          <dl className="space-y-1">
+            {metadata &&
+              Object.entries(metadata).map(([key, value]) => (
+                <div key={key} className="flex items-start justify-between gap-5 border-b border-border py-3 last:border-b-0">
+                  <dt className="text-xs text-muted-foreground">{metadataLabels[key] ?? key}</dt>
+                  <dd className="max-w-[62%] text-right text-xs font-semibold leading-5 text-ink">{value}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-600">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            Metadata và phân tích trên trang là deterministic simulation phục vụ prototype.
+          </div>
+        </TabsContent>
+      </Tabs>
+    </aside>
+  );
+}
+
+function OverviewDatum({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="text-[10px] text-muted-foreground">{label}</p>
+        <p className="mt-1 truncate text-xs font-semibold text-ink">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function InsightBullet({ children }: { children: string }) {
+  return (
+    <li className="flex items-start gap-2 text-[11px] leading-4 text-ink/70">
+      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-plum-400" />
+      <span>{children}</span>
+    </li>
+  );
+}
+
+function SelectedSceneInspector({
+  scene,
+  segment,
+  analysis,
+}: {
+  scene: Scene;
+  segment: TimelineSegment | undefined;
+  analysis: (typeof demoSceneAnalysis)[number];
+}) {
+  const style = roleStyles[scene.function];
+  const asrSignal = scene.signals.find((signal) => signal.type === 'ASR' && signal.detected);
+  const ocrSignal = scene.signals.find((signal) => signal.type === 'OCR' && signal.detected);
+
+  return (
+    <section
+      className="mt-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_8px_28px_rgba(24,20,20,0.045)]"
+      aria-labelledby="selected-scene-title"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Phân cảnh được chọn
+          </p>
+          <h2 id="selected-scene-title" className="mt-1 text-base font-bold text-ink">
+            {scene.index}. {scene.name}
+          </h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-plum-400/20 bg-plum-50 px-2.5 py-1 text-[10px] font-semibold text-plum-500">
+          <Sparkles className="h-3 w-3" />
+          AI insight mô phỏng
+        </span>
+      </div>
+
+      <div className="grid min-w-0 lg:grid-cols-[190px_minmax(170px,0.62fr)_minmax(0,1.25fr)_minmax(0,0.95fr)]">
+        <div className="bg-dark-canvas p-3">
+          <div className="mx-auto h-[260px] w-[146px] overflow-hidden rounded-xl">
+            <SceneSVG type={scene.thumbnail as SceneThumb} variant="control" className="h-full w-full" />
+          </div>
+        </div>
+
+        <div className="border-t border-border p-4 lg:border-l lg:border-t-0">
+          <SceneField label="Vai trò">
+            <span className={cn('inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold', style.soft, style.text)}>
+              {scene.function}
+            </span>
+          </SceneField>
+          <SceneField label="Thời gian">
+            <span className="text-sm font-semibold tabular-nums text-ink">
+              {formatTime(scene.startTime)} – {formatTime(scene.endTime)} ({scene.endTime - scene.startTime}s)
+            </span>
+          </SceneField>
+          <SceneField label="Mục đích thương mại">
+            <span className="text-sm leading-5 text-ink">{segment?.purpose ?? analysis.commercialMeaning}</span>
+          </SceneField>
+          <SceneField label="Độ tin cậy">
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-teal-500/15">
+                <div className="h-full rounded-full bg-teal-500" style={{ width: `${scene.confidence}%` }} />
+              </div>
+              <span className="text-sm font-bold tabular-nums text-teal-600">{scene.confidence}%</span>
+            </div>
+          </SceneField>
+        </div>
+
+        <div className="border-t border-border p-4 lg:border-l lg:border-t-0">
+          <div>
+            <p className="text-xs font-semibold text-ink">ASR / OCR trong phân cảnh</p>
+            <blockquote className="mt-2 rounded-xl bg-surface-alt p-3 text-sm italic leading-6 text-ink/75">
+              “{asrSignal?.value ?? ocrSignal?.value ?? scene.quote}”
+            </blockquote>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {asrSignal && <SignalTag>ASR</SignalTag>}
+              {ocrSignal && <SignalTag>OCR</SignalTag>}
+              {!asrSignal && !ocrSignal && <SignalTag>Lời thoại creative</SignalTag>}
+            </div>
+          </div>
+          <div className="mt-5">
+            <p className="text-xs font-semibold text-ink">Tóm tắt hình ảnh</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{analysis.visualSummary}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {analysis.visualTags.map((tag) => (
+                <span key={tag} className="rounded-full border border-border bg-surface px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+                  {tag}
+                </span>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Right: Scene preview */}
-        <div className="lg:col-span-4">
-          <div className="rounded-xl border border-border bg-surface p-5">
-            <h3 className="text-sm font-semibold text-ink">Phân cảnh được chọn</h3>
-            {selectedScene && (
-              <div className="mt-3">
-                <div className="overflow-hidden rounded-lg" style={{ aspectRatio: '9/16', maxHeight: '280px' }}>
-                  <SceneSVG type={selectedScene.thumbnail as SceneThumb} variant="control" className="h-full w-full" />
-                </div>
-                <div className="mt-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-ink">{selectedScene.name}</span>
-                    <StatusBadge variant="plum">
-                      <Sparkles className="h-3 w-3" />
-                      AI mô phỏng
-                    </StatusBadge>
-                  </div>
-                  <p className="text-sm italic text-muted-foreground">"{selectedScene.quote}"</p>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>Độ tin cậy:</span>
-                    <span className="font-semibold text-ink">{selectedScene.confidence}%</span>
-                  </div>
-                </div>
-              </div>
-            )}
+        <div className="border-t border-border p-4 lg:border-l lg:border-t-0">
+          <div className="rounded-xl border border-plum-400/20 bg-plum-50 p-3.5">
+            <div className="flex items-center gap-2 text-plum-500">
+              <Sparkles className="h-4 w-4" />
+              <p className="text-xs font-semibold">AI insight</p>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-ink/75">{analysis.aiInsight}</p>
+          </div>
+          <div className="mt-3 rounded-xl border border-border p-3.5">
+            <p className="text-xs font-semibold text-ink">Ý nghĩa thương mại</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{analysis.commercialMeaning}</p>
           </div>
         </div>
       </div>
+    </section>
+  );
+}
 
-      {/* Bottom: Scene table */}
-      <div className="mt-8">
-        <h2 className="text-lg font-semibold text-ink">Phân cảnh chi tiết</h2>
-        <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface">
-          <table className="w-full">
-            <thead className="border-b border-border bg-surface-alt">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Thumbnail</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Thời gian</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Chức năng</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Trích dẫn chính</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Độ tin cậy</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {scenes.map((scene) => (
-                <tr
-                  key={scene.id}
-                  onClick={() => setSelectedSceneId(scene.id)}
-                  className={cn(
-                    'cursor-pointer transition-colors',
-                    selectedSceneId === scene.id ? 'bg-scarlet-50' : 'hover:bg-surface-alt'
-                  )}
-                >
-                  <td className="px-4 py-3">
-                    <div className="h-16 w-12 overflow-hidden rounded-md bg-dark-canvas">
-                      <SceneSVG type={scene.thumbnail as SceneThumb} variant="control" className="h-full w-full" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-ink">{scene.startTime}s – {scene.endTime}s</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge variant={getFunctionVariant(scene.function)}>{scene.function}</StatusBadge>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground italic max-w-xs truncate">"{scene.quote}"</td>
-                  <td className="px-4 py-3 text-right">
-                    <span className="text-sm font-semibold tabular-nums text-ink">{scene.confidence}%</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+function SceneField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-5 last:mb-0">
+      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        {label}
+      </p>
+      {children}
     </div>
+  );
+}
+
+function SignalTag({ children }: { children: string }) {
+  return (
+    <span className="rounded-full border border-teal-500/20 bg-teal-50 px-2.5 py-1 text-[10px] font-semibold text-teal-600">
+      {children}
+    </span>
   );
 }
 
@@ -184,15 +744,3 @@ const metadataLabels: Record<string, string> = {
   uploadDate: 'Ngày tải',
   status: 'Trạng thái',
 };
-
-function getFunctionVariant(func: string) {
-  switch (func) {
-    case 'Móc câu': return 'scarlet' as const;
-    case 'Vấn đề': return 'amber' as const;
-    case 'Giới thiệu': return 'teal' as const;
-    case 'Demo': return 'plum' as const;
-    case 'Bằng chứng': return 'teal' as const;
-    case 'CTA': return 'scarlet' as const;
-    default: return 'default' as const;
-  }
-}
