@@ -1,9 +1,15 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AppShell } from '@/layout/AppShell';
+import { AuthPage } from '@/pages/AuthPage';
+import { LandingPage } from '@/pages/landing/LandingPage';
+import { HomePage } from '@/pages/HomePage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { UploadPage } from '@/pages/UploadPage';
+import { AnalyzePage } from '@/pages/AnalyzePage';
+import { CreativeSettingsPage } from '@/pages/CreativeSettingsPage';
+import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
 import { DecomposePage } from '@/pages/DecomposePage';
 import { TimelinePage } from '@/pages/TimelinePage';
 import { AlignmentPage } from '@/pages/AlignmentPage';
@@ -13,25 +19,128 @@ import { TestPage } from '@/pages/TestPage';
 import { LearnPage } from '@/pages/LearnPage';
 import { ConfidenceMemoryPage } from '@/pages/ConfidenceMemoryPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { useReCutStore, getHighestUnlockedStep } from '@/store/useReCutStore';
+import { useEffect } from 'react';
+
+/* ------------------------------------------------------------------ */
+/*  Route guard — redirect to highest valid stage if future locked     */
+/* ------------------------------------------------------------------ */
+
+const STAGE_PATHS = [
+  { step: 1, path: '/app/projects/demo/upload' },
+  { step: 2, path: '/app/projects/demo/analyze' },
+  { step: 2, path: '/app/projects/demo/decompose' },
+  { step: 3, path: '/app/projects/demo/creative-settings' },
+  { step: 3, path: '/app/projects/demo/dna' },
+  { step: 3, path: '/app/projects/demo/timeline' },
+  { step: 4, path: '/app/projects/demo/angles' },
+  { step: 4, path: '/app/projects/demo/strategy' },
+  { step: 4, path: '/app/projects/demo/align' },
+  { step: 5, path: '/app/projects/demo/script' },
+  { step: 5, path: '/app/projects/demo/content' },
+  { step: 5, path: '/app/projects/demo/hypothesis' },
+  { step: 6, path: '/app/projects/demo/variants' },
+  { step: 6, path: '/app/projects/demo/remake' },
+  { step: 7, path: '/app/projects/demo/test-gen' },
+  { step: 7, path: '/app/projects/demo/test' },
+  { step: 8, path: '/app/projects/demo/learn' },
+];
+
+function RouteGuard({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const pipelineStage = useReCutStore((s) => s.pipelineStage);
+  const projectMode = useReCutStore((s) => s.projectMode);
+
+  if (projectMode === 'Generation') {
+    return <>{children}</>;
+  }
+
+  const highestStep = getHighestUnlockedStep(pipelineStage);
+  const matchedStage = STAGE_PATHS.find((s) => location.pathname === s.path);
+
+  if (matchedStage && matchedStage.step > highestStep) {
+    const fallback = STAGE_PATHS.find((s) => s.step === highestStep);
+    if (fallback) {
+      return <Navigate to={fallback.path} replace />;
+    }
+  }
+
+  return <>{children}</>;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Legacy route redirects                                             */
+/* ------------------------------------------------------------------ */
+
+function LegacyRedirects() {
+  return (
+    <>
+      <Route path="/projects/demo/upload" element={<Navigate to="/app/projects/demo/upload" replace />} />
+      <Route path="/projects/demo/analyze" element={<Navigate to="/app/projects/demo/analyze" replace />} />
+      <Route path="/projects/demo/decompose" element={<Navigate to="/app/projects/demo/decompose" replace />} />
+      <Route path="/projects/demo/timeline" element={<Navigate to="/app/projects/demo/timeline" replace />} />
+      <Route path="/projects/demo/align" element={<Navigate to="/app/projects/demo/align" replace />} />
+      <Route path="/projects/demo/hypothesis" element={<Navigate to="/app/projects/demo/hypothesis" replace />} />
+      <Route path="/projects/demo/remake" element={<Navigate to="/app/projects/demo/remake" replace />} />
+      <Route path="/projects/demo/test" element={<Navigate to="/app/projects/demo/test" replace />} />
+      <Route path="/projects/demo/learn" element={<Navigate to="/app/projects/demo/learn" replace />} />
+      <Route path="/projects" element={<Navigate to="/app/projects" replace />} />
+      <Route path="/confidence-memory" element={<Navigate to="/app/confidence-memory" replace />} />
+      <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Scroll to top on route change                                      */
+/* ------------------------------------------------------------------ */
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  App                                                                */
+/* ------------------------------------------------------------------ */
 
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/projects/demo/upload" element={<UploadPage />} />
-          <Route path="/projects/demo/decompose" element={<DecomposePage />} />
-          <Route path="/projects/demo/timeline" element={<TimelinePage />} />
-          <Route path="/projects/demo/align" element={<AlignmentPage />} />
-          <Route path="/projects/demo/hypothesis" element={<HypothesisPage />} />
-          <Route path="/projects/demo/remake" element={<RemakePage />} />
-          <Route path="/projects/demo/test" element={<TestPage />} />
-          <Route path="/projects/demo/learn" element={<LearnPage />} />
-          <Route path="/confidence-memory" element={<ConfidenceMemoryPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+        {/* Public landing page — outside AppShell */}
+        <Route path="/" element={<LandingPage />} />
+        
+        {/* Auth page — outside AppShell */}
+        <Route path="/auth" element={<AuthPage />} />
+
+        {/* App workspace — inside AppShell */}
+        <Route path="/app" element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="overview" element={<DashboardPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/demo/upload" element={<RouteGuard><UploadPage /></RouteGuard>} />
+          <Route path="projects/demo/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
+          <Route path="projects/demo/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
+          <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
+          <Route path="projects/demo/decompose" element={<RouteGuard><DecomposePage /></RouteGuard>} />
+          <Route path="projects/demo/timeline" element={<RouteGuard><TimelinePage /></RouteGuard>} />
+          <Route path="projects/demo/align" element={<RouteGuard><AlignmentPage /></RouteGuard>} />
+          <Route path="projects/demo/hypothesis" element={<RouteGuard><HypothesisPage /></RouteGuard>} />
+          <Route path="projects/demo/remake" element={<RouteGuard><RemakePage /></RouteGuard>} />
+          <Route path="projects/demo/test" element={<RouteGuard><TestPage /></RouteGuard>} />
+          <Route path="projects/demo/learn" element={<RouteGuard><LearnPage /></RouteGuard>} />
+          <Route path="confidence-memory" element={<ConfidenceMemoryPage />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
+
+        {/* Legacy redirects */}
+        {LegacyRedirects()}
+
+        {/* Catch-all */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster position="bottom-right" richColors />
     </BrowserRouter>
