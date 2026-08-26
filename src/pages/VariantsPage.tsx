@@ -122,7 +122,7 @@ export function VariantsPage() {
   return (
     <div className="min-h-screen bg-canvas pb-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
-        
+
         {/* ======================================================== */}
         {/* TOP HEADER                                               */}
         {/* ======================================================== */}
@@ -183,7 +183,7 @@ export function VariantsPage() {
         {/* TWO CONFIGURATION / CONSTRAINT CARDS                     */}
         {/* ======================================================== */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-          
+
           {/* Card 1 (Left): Biến đang thử nghiệm */}
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
             <div className="flex items-center justify-between pb-2">
@@ -233,7 +233,7 @@ export function VariantsPage() {
           {/* Card 2 (Right): Giữ nguyên (không thay đổi) */}
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
             <h3 className="text-xs font-bold text-ink mb-2">Giữ nguyên (không thay đổi)</h3>
-            
+
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
                 <Lock className="h-3 w-3 text-muted-foreground" />
@@ -283,7 +283,7 @@ export function VariantsPage() {
               >
                 {/* Top Section: Split into 9:16 Preview + Info */}
                 <div className="grid grid-cols-12 gap-3 pb-3">
-                  
+
                   {/* Left (col-span-5): 9:16 Video Player Box */}
                   <div className="col-span-5 relative aspect-[9/16] rounded-xl overflow-hidden bg-ink border border-border/80 shadow-xs group">
                     <img
@@ -417,128 +417,6 @@ export function VariantsPage() {
           })}
         </div>
 
-        {/* ======================================================== */}
-        {/* COMPARISON TABLE & RECUT INSIGHT                         */}
-        {/* ======================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
-          
-          {/* Left Column (lg:col-span-8): So sánh nhanh Table */}
-          <div className="lg:col-span-8 rounded-2xl border border-border bg-surface p-4 shadow-xs">
-            <h3 className="text-xs font-bold text-ink mb-3">So sánh nhanh</h3>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border/70 text-[11px] text-muted-foreground font-semibold">
-                    <th className="pb-2 pl-1 font-medium w-28"></th>
-                    <th className="pb-2 px-3">A · Outcome Hook</th>
-                    <th className="pb-2 px-3">B · Question Hook</th>
-                    <th className="pb-2 px-3">C · Proof Preview</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/50 text-xs">
-                  {/* Row 1: Hook */}
-                  <tr className="hover:bg-surface-alt/40">
-                    <td className="py-2.5 pl-1 flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <Sparkles className="h-3.5 w-3.5 text-muted-foreground/70" />
-                      <span>Hook</span>
-                    </td>
-                    <td className="py-2.5 px-3 font-bold text-scarlet-600">Outcome</td>
-                    <td className="py-2.5 px-3 font-bold text-scarlet-600">Question</td>
-                    <td className="py-2.5 px-3 font-bold text-purple-600">Proof preview</td>
-                  </tr>
-
-                  {/* Row 2: Angle */}
-                  <tr className="hover:bg-surface-alt/40">
-                    <td className="py-2 pl-1 flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <Tag className="h-3.5 w-3.5 text-muted-foreground/70" />
-                      <span>Angle</span>
-                    </td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                  </tr>
-
-                  {/* Row 3: Proof */}
-                  <tr className="hover:bg-surface-alt/40">
-                    <td className="py-2 pl-1 flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <Shield className="h-3.5 w-3.5 text-muted-foreground/70" />
-                      <span>Proof</span>
-                    </td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                  </tr>
-
-                  {/* Row 4: CTA */}
-                  <tr className="hover:bg-surface-alt/40">
-                    <td className="py-2 pl-1 flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/70" />
-                      <span>CTA</span>
-                    </td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">Giống nhau</td>
-                  </tr>
-
-                  {/* Row 5: Duration */}
-                  <tr className="hover:bg-surface-alt/40">
-                    <td className="py-2 pl-1 flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <Clock className="h-3.5 w-3.5 text-muted-foreground/70" />
-                      <span>Duration</span>
-                    </td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">15s</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">15s</td>
-                    <td className="py-2 px-3 text-ink/80 font-medium">15s</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Right Column (lg:col-span-4): Gợi ý từ ReCut */}
-          <div className="lg:col-span-4 rounded-2xl bg-purple-50/70 border border-purple-100 p-4 shadow-xs flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-purple-900 mb-3">
-                <Sparkles className="h-4 w-4 text-purple-600 shrink-0" />
-                <span>Gợi ý từ ReCut</span>
-              </div>
-
-              <div className="space-y-2.5 text-xs font-medium text-purple-900/90">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-[10px] font-bold text-white shrink-0">
-                    A
-                  </span>
-                  <span>mạnh về outcome nhanh</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-[10px] font-bold text-white shrink-0">
-                    B
-                  </span>
-                  <span>nhấn pain point rõ hơn</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-purple-600 text-[10px] font-bold text-white shrink-0">
-                    C
-                  </span>
-                  <span>thiên về educational/proof</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-purple-200/50 flex items-center justify-between text-[11px] text-purple-800/80 font-medium">
-              <span>Được tạo từ: Kịch bản chính</span>
-              <span className="font-bold text-purple-900">3 biến thể sẵn sàng</span>
-            </div>
-          </div>
-
-        </div>
-
-        {/* ======================================================== */}
-        {/* BOTTOM ACTIONS / FOOTER                                  */}
-        {/* ======================================================== */}
         <div className="flex items-center justify-between pt-2">
           <Button
             variant="outline"
