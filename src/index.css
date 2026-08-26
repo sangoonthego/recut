@@ -1,0 +1,96 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ReCut Light Theme */
+    --background: 30 14% 98%; /* #FAF9F8 */
+    --foreground: 10 14% 9%; /* #181414 */
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 10 14% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 10 14% 9%;
+    --primary: 358 85% 53%; /* Scarlet #F21B22 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 30 14% 95%; /* #F5F2F1 */
+    --secondary-foreground: 10 14% 9%;
+    --muted: 30 14% 95%;
+    --muted-foreground: 20 5% 37%; /* #625A58 */
+    --accent: 30 14% 95%;
+    --accent-foreground: 10 14% 9%;
+    --destructive: 0 63% 31%; /* #991B1B */
+    --destructive-foreground: 0 0% 98%;
+    --border: 30 8% 89%; /* #E7E2E0 */
+    --input: 30 8% 89%;
+    --ring: 358 85% 53%;
+    --chart-1: 173 58% 26%; /* Teal */
+    --chart-2: 210 30% 50%; /* Blue-gray */
+    --chart-3: 318 30% 30%; /* Plum */
+    --chart-4: 35 84% 53%; /* Amber */
+    --chart-5: 358 85% 53%; /* Scarlet */
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 10 14% 5%; /* #0D0B0B */
+    --foreground: 30 10% 90%;
+    --card: 10 14% 9%; /* #181414 */
+    --card-foreground: 30 10% 90%;
+    --popover: 10 14% 9%;
+    --popover-foreground: 30 10% 90%;
+    --primary: 358 85% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 10 10% 12%; /* #211C1C */
+    --secondary-foreground: 30 10% 90%;
+    --muted: 10 10% 12%;
+    --muted-foreground: 30 5% 55%;
+    --accent: 10 10% 12%;
+    --accent-foreground: 30 10% 90%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 10 6% 18%;
+    --input: 10 6% 18%;
+    --ring: 358 85% 53%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: 'cv11', 'ss01';
+    font-variation-settings: normal;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .glass-light {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(24, 20, 20, 0.08);
+  }
+  .glass-dark {
+    background: rgba(24, 20, 20, 0.78);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 3px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
