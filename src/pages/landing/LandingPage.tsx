@@ -1,39 +1,67 @@
 import { LandingNav } from '@/components/landing/LandingNav';
 import { HeroSection } from '@/components/landing/HeroSection';
-import { TrustSection } from '@/components/landing/TrustSection';
-import { ProblemSection } from '@/components/landing/ProblemSection';
-import { ValueLoopSection } from '@/components/landing/ValueLoopSection';
-import { DiagnoseSection } from '@/components/landing/DiagnoseSection';
-import { ExplainSection } from '@/components/landing/ExplainSection';
-import { InterventionSection } from '@/components/landing/InterventionSection';
-// import { RemakeSection } from '@/components/landing/RemakeSection';
-// import { ExperimentSection } from '@/components/landing/ExperimentSection';
-// import { MemorySection } from '@/components/landing/MemorySection';
-// import { WorkflowSection } from '@/components/landing/WorkflowSection';
-// import { PersonaSection } from '@/components/landing/PersonaSection';
-// import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
-// import { FooterSection } from '@/components/landing/FooterSection';
+import { TwoModesSection } from '@/components/landing/TwoModesSection';
+import { BeforeAfterSection } from '@/components/landing/BeforeAfterSection';
+import { GenerationStorySection } from '@/components/landing/GenerationStorySection';
+import { OptimizerStorySection } from '@/components/landing/OptimizerStorySection';
+import { BeautyShowcaseSection } from '@/components/landing/BeautyShowcaseSection';
+import { EvidenceSection } from '@/components/landing/EvidenceSection';
+import { ControlledChangeSection } from '@/components/landing/ControlledChangeSection';
+import { TestLearnSection } from '@/components/landing/TestLearnSection';
+import { ProductLauncherSection } from '@/components/landing/ProductLauncherSection';
+import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
+import { FooterSection } from '@/components/landing/FooterSection';
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen bg-canvas text-ink antialiased selection:bg-rose-100 selection:text-scarlet-600">
+      {/* 1. Sticky Navbar (Sản phẩm · Cách hoạt động · Thư viện Beauty · Vì sao ReCut đề xuất) */}
       <LandingNav />
+
+      {/* Main Storytelling Narrative */}
       <main>
+        {/* 01. HERO (No navbar anchor required) */}
         <HeroSection />
-        <TrustSection />
-        <ProblemSection />
-        <ValueLoopSection />
-        <DiagnoseSection />
-        <ExplainSection />
-        <InterventionSection />
-        {/* <RemakeSection />
-        <ExperimentSection />
-        <MemorySection />
-        <WorkflowSection />
-        <PersonaSection />
-        <FinalCtaSection /> */}
+
+        {/* 02. SẢN PHẨM (id="product") */}
+        <TwoModesSection />
+
+        {/* 03. CÁCH HOẠT ĐỘNG (id="how-it-works") */}
+        <div id="how-it-works" className="scroll-mt-20">
+          {/* Trước ReCut / Với ReCut comparison */}
+          <BeforeAfterSection />
+
+          {/* Generation workflow story */}
+          <GenerationStorySection />
+
+          {/* Optimizer workflow story */}
+          <OptimizerStorySection />
+        </div>
+
+        {/* 04. THƯ VIỆN BEAUTY (id="beauty-library") */}
+        <BeautyShowcaseSection />
+
+        {/* 05. VÌ SAO RECUT ĐỀ XUẤT (id="why-recut") */}
+        <div id="why-recut" className="scroll-mt-20">
+          {/* Evidence before action */}
+          <EvidenceSection />
+
+          {/* ONE controlled change with locked variables */}
+          <ControlledChangeSection />
+        </div>
+
+        {/* 06. TEST & PATTERN MEMORY (Part of lower product narrative) */}
+        <TestLearnSection />
+
+        {/* 07. INTERACTIVE PRODUCT LAUNCHER */}
+        <ProductLauncherSection />
+
+        {/* 08. FINAL CTA */}
+        <FinalCtaSection />
       </main>
-      {/* <FooterSection /> */}
+
+      {/* 09. CLEAN FOOTER */}
+      <FooterSection />
     </div>
   );
 }
