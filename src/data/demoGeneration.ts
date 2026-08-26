@@ -236,3 +236,348 @@ export const demoContentAngles: ContentAngle[] = [
     limitedReason: 'Cần thêm footage creator / testimonial',
   },
 ];
+
+export interface ScriptSegment {
+  timeRange: string;
+  role: 'HOOK' | 'REVEAL' | 'DEMO' | 'CTA';
+  text: string;
+  durationSeconds: number;
+  visualPrompt?: string;
+}
+
+export interface DemoScript {
+  id: string;
+  number: string;
+  title: string;
+  duration: string;
+  durationSeconds: number;
+  hookType: string;
+  summary: string;
+  isAiRecommended?: boolean;
+  angleId?: string;
+  segments: ScriptSegment[];
+  whySuitable: string[];
+  sources: string[];
+  recutInsight: string;
+  timelineStructure: Array<{
+    role: string;
+    range: string;
+    startSec: number;
+    endSec: number;
+    color: string;
+    legendColor: string;
+    label: string;
+    percentage: number;
+  }>;
+}
+
+export const demoScripts: DemoScript[] = [
+  {
+    id: 'script-1',
+    number: '01',
+    title: 'Proof Preview Hook',
+    duration: '15 giây',
+    durationSeconds: 15,
+    hookType: 'Proof-first Demo',
+    summary: 'Mở bằng bằng chứng (ceramide + texture) để tạo niềm tin ngay từ 3 giây đầu.',
+    isAiRecommended: true,
+    angleId: 'angle-1',
+    segments: [
+      {
+        timeRange: '0s – 3s',
+        role: 'HOOK',
+        text: 'Kem dưỡng không chỉ cấp ẩm — mà còn giúp hàng rào da phục hồi tốt hơn?',
+        durationSeconds: 3,
+        visualPrompt: 'Cận cảnh texture kem thẩm thấu tức thì trên nền da khô, phóng to phân tử màng ẩm.',
+      },
+      {
+        timeRange: '3s – 6s',
+        role: 'REVEAL',
+        text: 'Đây là Nuvia Ceramide Barrier Cream.',
+        durationSeconds: 3,
+        visualPrompt: 'Chuyển cảnh tuýp kem Nuvia xoay 3D với ánh sáng studio tinh tế trên nền đá tự nhiên.',
+      },
+      {
+        timeRange: '6s – 11s',
+        role: 'DEMO',
+        text: 'Chất kem mịn, thấm nhanh, dễ tán và không bí da. Phù hợp dùng mỗi ngày, kể cả da nhạy cảm.',
+        durationSeconds: 5,
+        visualPrompt: 'Thoa kem lên mu bàn tay và má người mẫu, da căng bóng tự nhiên không bóng dầu.',
+      },
+      {
+        timeRange: '11s – 15s',
+        role: 'CTA',
+        text: 'Nếu bạn cần một routine phục hồi đơn giản, đây là lựa chọn đáng thử.',
+        durationSeconds: 4,
+        visualPrompt: 'Bộ sản phẩm kèm badge cam kết chính hãng và nút Mua ngay trên TikTok Shop.',
+      },
+    ],
+    whySuitable: [
+      'Ceramide là proof mạnh nhất của sản phẩm.',
+      'Có 128 review tích cực liên quan đến phục hồi da.',
+      'Phù hợp góc nội dung Proof-first Demo và tone Luxury.',
+    ],
+    sources: ['Product Analysis', 'Ingredients', 'Review Data', 'Pattern Memory'],
+    recutInsight: 'Kịch bản này tập trung vào bằng chứng và trải nghiệm sản phẩm, phù hợp để tạo niềm tin nhanh trong 3 giây đầu.',
+    timelineStructure: [
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 20 },
+      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–6s)', percentage: 20 },
+      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (6–11s)', percentage: 33.33 },
+      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (11–15s)', percentage: 26.67 },
+    ],
+  },
+  {
+    id: 'script-2',
+    number: '02',
+    title: 'Problem → Solution',
+    duration: '15 giây',
+    durationSeconds: 15,
+    hookType: 'Problem Hook',
+    summary: 'Nêu vấn đề da khô, hàng rào da yếu rồi đưa ra giải pháp với sản phẩm.',
+    isAiRecommended: false,
+    angleId: 'angle-3',
+    segments: [
+      {
+        timeRange: '0s – 3s',
+        role: 'HOOK',
+        text: 'Da khô căng, bong tróc và dễ kích ứng dù đã cấp ẩm nhiều bước?',
+        durationSeconds: 3,
+        visualPrompt: 'Biểu cảm khó chịu của creator khi chạm vào vùng da khô rát, nền mờ tối nhẹ.',
+      },
+      {
+        timeRange: '3s – 6s',
+        role: 'REVEAL',
+        text: 'Vấn đề nằm ở hàng rào bảo vệ da bị suy yếu — cần giải pháp phục hồi chuyên sâu.',
+        durationSeconds: 3,
+        visualPrompt: 'Đồ họa mô phỏng lớp sừng bị nứt nẻ và phân tử ceramide lấp đầy khoảng trống.',
+      },
+      {
+        timeRange: '6s – 11s',
+        role: 'DEMO',
+        text: 'Nuvia Ceramide Cream bổ sung trực tiếp 3 loại Ceramide thiết yếu, củng cố màng ẩm tức thì.',
+        durationSeconds: 5,
+        visualPrompt: 'Creator apply kem, làn da lập tức mịn màng, làm dịu vùng đỏ rát nhanh chóng.',
+      },
+      {
+        timeRange: '11s – 15s',
+        role: 'CTA',
+        text: 'Trải nghiệm làn da khỏe mịn ngay hôm nay cùng Nuvia.',
+        durationSeconds: 4,
+        visualPrompt: 'Logo Nuvia và ưu đãi voucher độc quyền hôm nay.',
+      },
+    ],
+    whySuitable: [
+      'Đánh trúng pain point phổ biến của người dùng da khô nhạy cảm.',
+      'Dẫn dắt giải pháp tự nhiên và tạo độ tin cậy khoa học cao.',
+      'Tỷ lệ giữ chân người xem tốt trong 3s đầu nhờ câu hỏi đồng cảm.',
+    ],
+    sources: ['Product Analysis', 'Review Data', 'Pattern Memory'],
+    recutInsight: 'Kịch bản khai thác nỗi đau da suy yếu để tạo sự đồng cảm trước khi đưa ra sản phẩm như một giải pháp phục hồi tối ưu.',
+    timelineStructure: [
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 20 },
+      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–6s)', percentage: 20 },
+      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (6–11s)', percentage: 33.33 },
+      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (11–15s)', percentage: 26.67 },
+    ],
+  },
+  {
+    id: 'script-3',
+    number: '03',
+    title: 'Benefit-first Hook',
+    duration: '12 giây',
+    durationSeconds: 12,
+    hookType: 'Benefit-first',
+    summary: 'Mở bằng lợi ích nổi bật để thu hút người xem mới nhanh & nhẹ nhàng.',
+    isAiRecommended: false,
+    angleId: 'angle-2',
+    segments: [
+      {
+        timeRange: '0s – 3s',
+        role: 'HOOK',
+        text: 'Khóa ẩm 60H và phục hồi da nhạy cảm chỉ với 1 bước kem dưỡng!',
+        durationSeconds: 3,
+        visualPrompt: 'Chữ động 60H LOCK MOISTURE bật sáng cùng hình ảnh giọt nước căng mọng.',
+      },
+      {
+        timeRange: '3s – 5s',
+        role: 'REVEAL',
+        text: 'Nuvia Ceramide Barrier Cream — giải pháp tinh gọn mỗi sáng tối.',
+        durationSeconds: 2,
+        visualPrompt: 'Sản phẩm xuất hiện rạng rỡ giữa không gian tươi sáng, tự nhiên.',
+      },
+      {
+        timeRange: '5s – 9s',
+        role: 'DEMO',
+        text: 'Chất kem tan nhanh, màng ẩm nhẹ tênh không bóng nhờn.',
+        durationSeconds: 4,
+        visualPrompt: 'Thử nghiệm thấm dầu sau khi thoa kem — giấy thấm dầu hoàn toàn sạch bóng.',
+      },
+      {
+        timeRange: '9s – 12s',
+        role: 'CTA',
+        text: 'Nâng niu hàng rào da khỏe mạnh cùng Nuvia ngay hôm nay.',
+        durationSeconds: 3,
+        visualPrompt: 'Call-to-action click giỏ hàng góc trái màn hình.',
+      },
+    ],
+    whySuitable: [
+      'Thông điệp súc tích, ngắn gọn 12 giây, tối ưu chi phí phân phối video.',
+      'Nhấn mạnh trực tiếp vào kết quả khóa ẩm 60H đã kiểm chứng.',
+      'Dễ tiếp cận nhóm khách hàng bận rộn thích routine tối giản.',
+    ],
+    sources: ['Product Analysis', 'Claim', 'Pattern Memory'],
+    recutInsight: 'Kịch bản ngắn gọn, phù hợp chạy chiến dịch reach rộng với thông điệp lợi ích trực diện và nhịp độ nhanh.',
+    timelineStructure: [
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 25 },
+      { role: 'REVEAL', range: '3–5s', startSec: 3, endSec: 5, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–5s)', percentage: 16.67 },
+      { role: 'DEMO', range: '5–9s', startSec: 5, endSec: 9, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (5–9s)', percentage: 33.33 },
+      { role: 'CTA', range: '9–12s', startSec: 9, endSec: 12, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (9–12s)', percentage: 25 },
+    ],
+  },
+];
+
+export interface GenerationVariant {
+  id: string;
+  letter: 'A' | 'B' | 'C';
+  title: string;
+  tag: string;
+  approvedScriptId: string;
+  approvedScriptVersion: number;
+  strategyId: string;
+  variationAxis: 'hook_execution';
+  changedRegion: '0-3s';
+  changeDescription: string;
+  voiceoverQuote: string;
+  onScreenText: string;
+  openingVisual: string;
+  videoDuration: string;
+  thumbnailSrc: string;
+  lockedProperties: {
+    scriptBody: string;
+    contentAngle: string;
+    proofClaim: string;
+    ctaOffer: string;
+    duration: string;
+    format: string;
+  };
+  comparisonData: {
+    hookType: string;
+    hookColor: string;
+    angle: string;
+    proof: string;
+    cta: string;
+    duration: string;
+  };
+  insight: string;
+  defaultSelected: boolean;
+}
+
+export const demoGenerationVariants: GenerationVariant[] = [
+  {
+    id: 'var-a',
+    letter: 'A',
+    title: 'Outcome Hook',
+    tag: 'Hook execution',
+    approvedScriptId: 'script-1',
+    approvedScriptVersion: 1,
+    strategyId: 'strat-hook-execution',
+    variationAxis: 'hook_execution',
+    changedRegion: '0-3s',
+    changeDescription: '0–3s · Mở bằng outcome preview',
+    voiceoverQuote: 'Sau 7 ngày, da mình đỡ khô căng rõ rệt.',
+    onScreenText: 'SAU 7 NGÀY, DA MÌNH ĐỠ KHÔ CĂNG RÕ RỆT.',
+    openingVisual: 'Creator + result/outcome preview',
+    videoDuration: '15s',
+    thumbnailSrc: '/mock/mock-1.jpg',
+    lockedProperties: {
+      scriptBody: 'Kịch bản: Giống nhau',
+      contentAngle: 'Góc nội dung: Giống nhau',
+      proofClaim: 'Ceramide + review',
+      ctaOffer: 'CTA mua ngay',
+      duration: '15s',
+      format: '9:16',
+    },
+    comparisonData: {
+      hookType: 'Outcome',
+      hookColor: 'text-scarlet-600 font-bold',
+      angle: 'Giống nhau',
+      proof: 'Giống nhau',
+      cta: 'Giống nhau',
+      duration: '15s',
+    },
+    insight: 'mạnh về outcome nhanh',
+    defaultSelected: true,
+  },
+  {
+    id: 'var-b',
+    letter: 'B',
+    title: 'Question Hook',
+    tag: 'Hook execution',
+    approvedScriptId: 'script-1',
+    approvedScriptVersion: 1,
+    strategyId: 'strat-hook-execution',
+    variationAxis: 'hook_execution',
+    changedRegion: '0-3s',
+    changeDescription: '0–3s · Mở bằng câu hỏi trực diện',
+    voiceoverQuote: 'Da vẫn khô căng dù đã dùng kem dưỡng?',
+    onScreenText: 'DA VẪN KHÔ CĂNG DÙ ĐÃ DÙNG KEM DƯỠNG?',
+    openingVisual: 'Creator + pain point',
+    videoDuration: '15s',
+    thumbnailSrc: '/mock-media/projects/nuvia-cream-creator.jpg',
+    lockedProperties: {
+      scriptBody: 'Kịch bản: Giống nhau',
+      contentAngle: 'Góc nội dung: Giống nhau',
+      proofClaim: 'Ceramide + review',
+      ctaOffer: 'CTA mua ngay',
+      duration: '15s',
+      format: '9:16',
+    },
+    comparisonData: {
+      hookType: 'Question',
+      hookColor: 'text-scarlet-600 font-bold',
+      angle: 'Giống nhau',
+      proof: 'Giống nhau',
+      cta: 'Giống nhau',
+      duration: '15s',
+    },
+    insight: 'nhấn pain point rõ hơn',
+    defaultSelected: true,
+  },
+  {
+    id: 'var-c',
+    letter: 'C',
+    title: 'Proof Preview',
+    tag: 'Hook execution',
+    approvedScriptId: 'script-1',
+    approvedScriptVersion: 1,
+    strategyId: 'strat-hook-execution',
+    variationAxis: 'hook_execution',
+    changedRegion: '0-3s',
+    changeDescription: '0–3s · Mở bằng bằng chứng sản phẩm',
+    voiceoverQuote: 'Ceramide có thực sự giúp phục hồi hàng rào da?',
+    onScreenText: 'CERAMIDE CÓ THỰC SỰ GIÚP PHỤC HỒI HÀNG RÀO DA?',
+    openingVisual: 'Product + ingredient / texture',
+    videoDuration: '15s',
+    thumbnailSrc: '/mock-media/generation/nuvia-cream.jpg',
+    lockedProperties: {
+      scriptBody: 'Kịch bản: Giống nhau',
+      contentAngle: 'Góc nội dung: Giống nhau',
+      proofClaim: 'Ceramide + review',
+      ctaOffer: 'CTA mua ngay',
+      duration: '15s',
+      format: '9:16',
+    },
+    comparisonData: {
+      hookType: 'Proof preview',
+      hookColor: 'text-purple-600 font-bold',
+      angle: 'Giống nhau',
+      proof: 'Giống nhau',
+      cta: 'Giống nhau',
+      duration: '15s',
+    },
+    insight: 'thiên về educational/proof',
+    defaultSelected: false,
+  },
+];
+
+
