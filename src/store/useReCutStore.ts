@@ -138,6 +138,14 @@ interface ReCutState {
   setCreativeSettings: (settings: Partial<CreativeSettings>) => void;
   selectedContentAngle: string | null;
   setSelectedContentAngle: (angleId: string | null) => void;
+  selectedScriptId: string | null;
+  setSelectedScriptId: (scriptId: string | null) => void;
+  approvedScriptId: string | null;
+  approvedScriptVersion: number;
+  setApprovedScript: (scriptId: string, version?: number) => void;
+  selectedTestVariantIds: string[];
+  setSelectedTestVariantIds: (variantIds: string[]) => void;
+  toggleTestVariantId: (variantId: string) => void;
 
   // Actions
   loadDemo: () => void;
@@ -201,6 +209,10 @@ const initialState = {
   confidenceMemory: [] as LearningRecord[],
   creativeSettings: defaultCreativeSettings,
   selectedContentAngle: 'angle-1',
+  selectedScriptId: 'script-1',
+  approvedScriptId: 'script-1',
+  approvedScriptVersion: 1,
+  selectedTestVariantIds: ['var-a', 'var-b'],
 };
 
 export const useReCutStore = create<ReCutState>()(
@@ -215,6 +227,24 @@ export const useReCutStore = create<ReCutState>()(
           creativeSettings: { ...state.creativeSettings, ...settings },
         })),
       setSelectedContentAngle: (angleId) => set({ selectedContentAngle: angleId }),
+      setSelectedScriptId: (scriptId) => set({ selectedScriptId: scriptId }),
+      setApprovedScript: (scriptId, version = 1) =>
+        set({ approvedScriptId: scriptId, approvedScriptVersion: version }),
+      setSelectedTestVariantIds: (variantIds) => set({ selectedTestVariantIds: variantIds }),
+      toggleTestVariantId: (variantId) =>
+        set((state) => {
+          const exists = state.selectedTestVariantIds.includes(variantId);
+          if (exists) {
+            // Keep at least 1 selected
+            if (state.selectedTestVariantIds.length <= 1) return state;
+            return {
+              selectedTestVariantIds: state.selectedTestVariantIds.filter((id) => id !== variantId),
+            };
+          }
+          return {
+            selectedTestVariantIds: [...state.selectedTestVariantIds, variantId],
+          };
+        }),
 
       loadDemo: () => {
         set({
