@@ -1,8 +1,4 @@
-import { useNavigate } from 'react-router-dom';
-
 export function FooterSection() {
-  const navigate = useNavigate();
-
   return (
     <footer className="border-t border-border/80 bg-surface py-12 text-xs text-muted-foreground">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">

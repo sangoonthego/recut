@@ -1,4 +1,4 @@
-import { Brain, ArrowRight, CheckCircle2, TrendingUp, Sparkles, Database, ShieldCheck } from 'lucide-react';
+import { Brain, Database } from 'lucide-react';
 
 export function TestLearnSection() {
   return (

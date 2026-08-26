@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { Sparkles, Play, Clock, Tag, Heart, Shield, CheckCircle2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Sparkles, Play, Clock, Tag, CheckCircle2 } from 'lucide-react';
 
 interface ShowcaseItem {
   id: string;
@@ -77,8 +75,6 @@ const showcaseItems: ShowcaseItem[] = [
 ];
 
 export function BeautyShowcaseSection() {
-  const [activeItem, setActiveItem] = useState<string | null>(null);
-
   return (
     <section id="beauty-library" className="py-16 md:py-24 border-y border-border/70 bg-surface-alt/30 scroll-mt-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -107,13 +103,9 @@ export function BeautyShowcaseSection() {
         {/* 9:16 Media Showcase Grid / Carousel */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4 overflow-x-auto pb-2">
           {showcaseItems.map((item) => {
-            const isHovered = activeItem === item.id;
-
             return (
               <div
                 key={item.id}
-                onMouseEnter={() => setActiveItem(item.id)}
-                onMouseLeave={() => setActiveItem(null)}
                 className="group relative flex flex-col rounded-2xl border border-border/80 bg-surface overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 cursor-pointer"
               >
                 {/* 9:16 Media Thumbnail Container */}

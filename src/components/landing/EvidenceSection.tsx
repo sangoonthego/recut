@@ -1,4 +1,4 @@
-import { Shield, Eye, Cpu, Compass, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Shield, Eye, Cpu, Compass, Sparkles } from 'lucide-react';
 
 export function EvidenceSection() {
   return (

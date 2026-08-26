@@ -16,13 +16,6 @@ import {
   Play,
   Pause,
   LayoutGrid,
-  Film,
-  Layers,
-  FileText,
-  Volume2,
-  X,
-  ChevronRight,
-  CheckCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -41,7 +34,6 @@ import {
   demoScripts,
   demoContentAngles,
   type DemoScript,
-  type ScriptSegment,
 } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
 

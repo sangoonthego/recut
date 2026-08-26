@@ -1,4 +1,4 @@
-import { Lock, Sparkles, Check, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 
 export function ControlledChangeSection() {
   return (

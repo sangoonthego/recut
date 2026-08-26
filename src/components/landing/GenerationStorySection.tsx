@@ -2,17 +2,10 @@ import { useState } from 'react';
 import {
   Sparkles,
   CheckCircle2,
-  Tag,
   Clock,
   Globe,
   Smartphone,
   Target,
-  FileText,
-  Volume2,
-  Shield,
-  Layers,
-  Lock,
-  ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

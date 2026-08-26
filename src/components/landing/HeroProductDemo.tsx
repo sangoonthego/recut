@@ -1,17 +1,8 @@
-import { useState } from 'react';
 import {
   Sparkles,
   Target,
-  ArrowRight,
   Check,
-  Lock,
-  Play,
   AlertTriangle,
-  Clock,
-  Layers,
-  FileText,
-  Shield,
-  Volume2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +12,6 @@ interface HeroProductDemoProps {
 }
 
 export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
 
   return (
     <div className="relative mx-auto w-full max-w-5xl rounded-3xl border border-border/80 bg-surface p-4 sm:p-6 shadow-xl shadow-ink/5 transition-all duration-300">

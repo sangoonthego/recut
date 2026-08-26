@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Target, AlertTriangle, Clock, Film, Shield, ArrowRight, CheckCircle2, Play } from 'lucide-react';
+import { Target, AlertTriangle, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function OptimizerStorySection() {

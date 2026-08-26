@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Target, ArrowRight, Check, Lock, Layers, Film, FileText, Clock, Play } from 'lucide-react';
+import { Sparkles, Target, ArrowRight, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useReCutStore } from '@/store/useReCutStore';
 

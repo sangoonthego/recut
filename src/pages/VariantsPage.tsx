@@ -19,10 +19,7 @@ import {
   Shield,
   Gem,
   Plus,
-  X,
-  SlidersHorizontal,
   Volume2,
-  CheckCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -38,7 +35,6 @@ import { cn } from '@/lib/utils';
 import {
   demoGenerationVariants,
   demoContentAngles,
-  demoScripts,
   type GenerationVariant,
 } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
@@ -49,7 +45,6 @@ export function VariantsPage() {
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
   const creativeSettings = useReCutStore((state) => state.creativeSettings);
   const selectedContentAngle = useReCutStore((state) => state.selectedContentAngle);
-  const approvedScriptId = useReCutStore((state) => state.approvedScriptId);
   const selectedTestVariantIds = useReCutStore((state) => state.selectedTestVariantIds);
   const toggleTestVariantId = useReCutStore((state) => state.toggleTestVariantId);
 
@@ -60,7 +55,6 @@ export function VariantsPage() {
   }, [setProjectMode, setCurrentStep]);
 
   const activeAngle = demoContentAngles.find((a) => a.id === selectedContentAngle) || demoContentAngles[0];
-  const approvedScript = demoScripts.find((s) => s.id === approvedScriptId) || demoScripts[0];
 
   // Video preview player modal state
   const [activePreviewVariant, setActivePreviewVariant] = useState<GenerationVariant | null>(null);

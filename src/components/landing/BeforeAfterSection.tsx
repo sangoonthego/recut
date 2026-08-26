@@ -1,4 +1,4 @@
-import { XCircle, CheckCircle2, ArrowRight, Sparkles, Shield, ArrowRightLeft } from 'lucide-react';
+import { XCircle, CheckCircle2, ArrowRightLeft } from 'lucide-react';
 
 interface ComparisonRow {
   before: string;
