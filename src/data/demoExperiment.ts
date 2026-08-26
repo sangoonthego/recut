@@ -10,11 +10,18 @@ export const demoExperimentConfig: ExperimentConfig = {
   ],
   primaryKpi: 'CTR',
   secondaryKpi: 'CPA',
-  duration: '7 ngày',
-  audience: 'Retargeting 30 ngày',
+  duration: '7 ngày mô phỏng',
+  audience: 'Nữ 20–35, retargeting 30 ngày',
   market: 'Việt Nam',
 };
 
+/**
+ * Canonical experiment results per docs/demo/canonical-demo.md
+ *
+ * Winner is derived: variant-B beats Control on CTR, does not worsen CPA,
+ * confidence ≥ 90%. The isWinner flag is kept for derivation convenience
+ * but MUST NOT be exposed before Stage 7 completion.
+ */
 export const demoExperimentResults: ExperimentResult[] = [
   {
     variantId: 'control',
