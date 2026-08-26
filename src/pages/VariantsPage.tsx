@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Sparkles,
   Clock,
   Tag,
   Globe,
@@ -16,7 +15,6 @@ import {
   Pause,
   Edit2,
   FileText,
-  Shield,
   Gem,
   Plus,
   Volume2,
