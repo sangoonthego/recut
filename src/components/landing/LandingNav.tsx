@@ -1,37 +1,67 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { Menu, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReCutStore } from '@/store/useReCutStore';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
 
 const navLinks = [
-  { label: 'Product', href: '#workflow' },
-  { label: 'Cách hoạt động', href: '#value-loop' },
-  { label: 'Nghiên cứu', href: '#diagnose' },
-  { label: 'Tài nguyên', href: '#memory' },
+  { id: 'product', label: 'Sản phẩm', href: '#product' },
+  { id: 'how-it-works', label: 'Cách hoạt động', href: '#how-it-works' },
+  { id: 'beauty-library', label: 'Thư viện Beauty', href: '#beauty-library' },
+  { id: 'why-recut', label: 'Vì sao ReCut đề xuất', href: '#why-recut' },
 ];
 
 export function LandingNav() {
   const navigate = useNavigate();
   const loadDemo = useReCutStore((s) => s.loadDemo);
   const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>('');
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Scroll spy & scrolled background detection
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handler, { passive: true });
-    return () => window.removeEventListener('scroll', handler);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20);
+
+      // Section spy detection
+      const scrollPosition = window.scrollY + 140;
+
+      for (let i = navLinks.length - 1; i >= 0; i--) {
+        const link = navLinks[i];
+        const element = document.getElementById(link.id);
+        if (element) {
+          const top = element.offsetTop;
+          if (scrollPosition >= top) {
+            setActiveSection(link.id);
+            return;
+          }
+        }
+      }
+
+      if (window.scrollY < 200) {
+        setActiveSection('');
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleDemo = () => {
+  const handleStartApp = () => {
     loadDemo();
-    navigate('/app/projects/demo/upload');
+    navigate('/app');
   };
 
   const scrollTo = (href: string) => {
-    const el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    const targetId = href.replace('#', '');
+    const element = document.getElementById(targetId);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
     setMobileOpen(false);
   };
 
@@ -40,88 +70,143 @@ export function LandingNav() {
       className={cn(
         'fixed top-0 left-0 right-0 z-50 transition-all duration-200',
         scrolled
-          ? 'bg-white/90 backdrop-blur-md border-b border-border/50 shadow-sm'
-          : 'bg-transparent'
+          ? 'bg-white/90 backdrop-blur-md border-b border-border/70 shadow-xs'
+          : 'bg-canvas/90 backdrop-blur-xs'
       )}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-scarlet-500">
-              <span className="text-lg font-bold text-white">R</span>
+          <div
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2.5 cursor-pointer group"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-scarlet-500 text-white shadow-sm shadow-scarlet-500/20 group-hover:scale-105 transition-transform">
+              <span className="text-lg font-black tracking-tight">R</span>
             </div>
-            <span className="text-lg font-bold tracking-tight text-ink">ReCut</span>
+            <div className="flex flex-col">
+              <span className="text-lg font-extrabold tracking-tight text-ink leading-none">
+                ReCut
+              </span>
+              <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mt-0.5">
+                Beauty Creative OS
+              </span>
+            </div>
           </div>
 
-          {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              <button
-                key={link.label}
-                onClick={() => scrollTo(link.href)}
-                className="text-sm font-medium text-ink/70 transition-colors hover:text-ink"
-              >
-                {link.label}
-              </button>
-            ))}
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-2">
+            {navLinks.map((link) => {
+              const isActive = activeSection === link.id;
+
+              return (
+                <button
+                  key={link.id}
+                  onClick={() => scrollTo(link.href)}
+                  className={cn(
+                    'text-xs font-semibold px-3 py-1.5 rounded-lg transition-all',
+                    isActive
+                      ? 'text-scarlet-600 font-bold bg-rose-50 border border-rose-200/80 shadow-2xs'
+                      : 'text-ink/75 hover:text-ink hover:bg-surface-alt/70'
+                  )}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </nav>
 
-          {/* Desktop actions */}
+          {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-3">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/auth')}
-              className="text-sm font-medium text-ink/70 transition-colors hover:text-ink"
+              className="text-xs font-semibold text-ink/80 hover:text-ink hover:bg-surface-alt rounded-lg h-9 px-3.5"
             >
               Đăng nhập
-            </button>
-            <button
-              onClick={handleDemo}
-              className="rounded-lg bg-scarlet-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-scarlet-600"
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleStartApp}
+              className="h-9 gap-1.5 rounded-xl bg-scarlet-500 px-4 text-xs font-bold text-white shadow-sm shadow-scarlet-500/20 hover:bg-scarlet-600 transition-all active:scale-95"
             >
-              Thử dự án demo
-            </button>
+              <span>Thử ReCut</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
           </div>
 
-          {/* Mobile: demo + hamburger */}
+          {/* Mobile Actions */}
           <div className="flex md:hidden items-center gap-2">
-            <button
-              onClick={handleDemo}
-              className="rounded-lg bg-scarlet-500 px-3 py-1.5 text-xs font-semibold text-white"
+            <Button
+              size="sm"
+              onClick={handleStartApp}
+              className="h-8 rounded-lg bg-scarlet-500 px-3 text-xs font-bold text-white shadow-xs"
             >
-              Thử demo
-            </button>
+              Thử ReCut
+            </Button>
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <button className="flex h-9 w-9 items-center justify-center rounded-lg text-ink" aria-label="Menu">
-                  <Menu className="h-5 w-5" />
+                <button
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-ink shadow-xs"
+                  aria-label="Mở menu điều hướng"
+                >
+                  <Menu className="h-4 w-4" />
                 </button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-72">
-                <nav className="mt-8 space-y-1">
-                  {navLinks.map((link) => (
-                    <button
-                      key={link.label}
-                      onClick={() => scrollTo(link.href)}
-                      className="flex w-full rounded-lg px-3 py-3 text-sm font-medium text-ink transition-colors hover:bg-surface-alt"
-                    >
-                      {link.label}
-                    </button>
-                  ))}
-                  <hr className="my-4 border-border" />
-                  <button
-                    onClick={() => { setMobileOpen(false); navigate('/auth'); }}
-                    className="flex w-full rounded-lg px-3 py-3 text-sm font-medium text-ink transition-colors hover:bg-surface-alt"
+              <SheetContent side="right" className="w-80 bg-canvas p-6 flex flex-col justify-between">
+                <div className="space-y-6">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-scarlet-500 text-white font-black">
+                      R
+                    </div>
+                    <span className="text-base font-extrabold text-ink">ReCut</span>
+                  </div>
+
+                  <div className="flex flex-col space-y-2 pt-2">
+                    {navLinks.map((link) => {
+                      const isActive = activeSection === link.id;
+
+                      return (
+                        <button
+                          key={link.id}
+                          onClick={() => scrollTo(link.href)}
+                          className={cn(
+                            'text-left text-sm font-semibold py-2.5 px-3 rounded-xl border transition-all',
+                            isActive
+                              ? 'text-scarlet-600 font-bold bg-rose-50 border-rose-200'
+                              : 'text-ink/80 hover:text-scarlet-600 border-transparent hover:bg-surface-alt'
+                          )}
+                        >
+                          {link.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-6 border-t border-border">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      navigate('/auth');
+                      setMobileOpen(false);
+                    }}
+                    className="w-full h-10 rounded-xl text-xs font-bold text-ink"
                   >
                     Đăng nhập
-                  </button>
-                  <button
-                    onClick={() => { setMobileOpen(false); handleDemo(); }}
-                    className="mt-2 w-full rounded-lg bg-scarlet-500 px-3 py-3 text-sm font-semibold text-white"
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      handleStartApp();
+                      setMobileOpen(false);
+                    }}
+                    className="w-full h-10 rounded-xl bg-scarlet-500 hover:bg-scarlet-600 text-white text-xs font-bold gap-2"
                   >
-                    Thử dự án demo
-                  </button>
-                </nav>
+                    Bắt đầu với ReCut
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
               </SheetContent>
             </Sheet>
           </div>
