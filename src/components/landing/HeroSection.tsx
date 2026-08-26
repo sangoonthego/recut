@@ -1,96 +1,99 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Play } from 'lucide-react';
+import { Sparkles, ArrowRight, Play, CheckCircle2, ShieldCheck, Cpu } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useReCutStore } from '@/store/useReCutStore';
-import { SceneSVG } from '@/components/media/SceneSVG';
+import { HeroProductDemo } from '@/components/landing/HeroProductDemo';
 
 export function HeroSection() {
   const navigate = useNavigate();
   const loadDemo = useReCutStore((s) => s.loadDemo);
+  const [activeMode, setActiveMode] = useState<'generation' | 'optimizer'>('generation');
 
-  const handleDemo = () => {
+  const handleStart = () => {
     loadDemo();
-    navigate('/app/projects/demo/upload');
+    navigate('/app');
+  };
+
+  const scrollToStory = () => {
+    const el = document.querySelector('#product');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   return (
-    <section className="relative pt-24 pb-16 md:pt-32 md:pb-24 overflow-hidden">
+    <section className="relative pt-28 pb-16 md:pt-36 md:pb-24 overflow-hidden">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          {/* Left: copy */}
-          <div className="max-w-xl">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.1] tracking-tight text-ink">
-              Đừng remake cả video.
-              <br />
-              <span className="text-scarlet-500">Hãy sửa đúng phần đang yếu.</span>
-            </h1>
-            <p className="mt-6 text-lg text-ink/60 leading-relaxed max-w-lg">
-              ReCut tìm vùng creative yếu, giải thích vì sao và giúp bạn test một thay đổi
-              có kiểm soát — trước khi biến outcome thành bài học cho creative tiếp theo.
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={handleDemo}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-scarlet-500 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-scarlet-600"
-              >
-                <Play className="h-4 w-4" />
-                Thử dự án demo
-              </button>
-              <button
-                onClick={() => {
-                  const el = document.querySelector('#value-loop');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-surface-alt"
-              >
-                Xem ReCut hoạt động
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+        
+        {/* Top Editorial Header */}
+        <div className="mx-auto max-w-4xl text-center space-y-4">
+          
+          {/* Eyebrow badge */}
+          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600 shadow-xs">
+            <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+            <span>AI Creative Lab for Beauty Ads</span>
           </div>
 
-          {/* Right: product composition */}
-          <div className="relative flex justify-center lg:justify-end">
-            {/* 9:16 creative preview */}
-            <div className="relative">
-              <div className="w-[220px] sm:w-[260px] rounded-2xl overflow-hidden shadow-2xl border border-white/10">
-                <SceneSVG type="demo" className="w-full" />
-              </div>
+          {/* Main Headline */}
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-ink leading-[1.12]">
+            Tạo mới. Tối ưu đúng chỗ.
+            <br />
+            <span className="text-scarlet-500 font-black">Test có kiểm soát.</span>
+          </h1>
 
-              {/* Floating cards — stacked on mobile */}
-              <div className="mt-4 space-y-3 lg:absolute lg:mt-0 lg:space-y-0">
-                {/* Weak region card */}
-                <div className="lg:absolute lg:-left-44 lg:top-8 rounded-xl border border-amber-200 bg-white p-3 shadow-lg lg:w-40">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    <span className="text-xs font-semibold text-amber-700">Vùng yếu</span>
-                  </div>
-                  <p className="text-xs text-ink/70">Demo 13–21s</p>
-                  <p className="text-sm font-bold text-amber-600 tabular-nums mt-0.5">−47,3% giữ chân</p>
-                </div>
+          {/* Supporting text */}
+          <p className="mx-auto max-w-2xl text-base sm:text-lg text-ink/70 leading-relaxed font-medium">
+            ReCut giúp marketer Beauty tạo short-form creative từ product insight hoặc phân tích creative hiện có để tìm đúng một thay đổi đáng test.
+          </p>
 
-                {/* Evidence card */}
-                <div className="lg:absolute lg:-left-40 lg:top-40 rounded-xl border border-border bg-white p-3 shadow-lg lg:w-44">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    <span className="text-xs font-semibold text-ink/70">Bằng chứng</span>
-                  </div>
-                  <p className="text-xs text-ink/60">CTR đoạn Demo: 0,58%</p>
-                  <p className="text-xs text-ink/60">vs benchmark: 2,50%</p>
-                </div>
+          {/* Actions Button Row */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <Button
+              size="lg"
+              onClick={handleStart}
+              className="w-full sm:w-auto h-12 rounded-2xl bg-scarlet-500 px-8 text-sm font-bold text-white shadow-md shadow-scarlet-500/25 hover:bg-scarlet-600 transition-all active:scale-95 gap-2"
+            >
+              <span>Bắt đầu với ReCut</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
 
-                {/* Intervention card */}
-                <div className="lg:absolute lg:-right-8 lg:bottom-16 rounded-xl border border-scarlet-200 bg-white p-3 shadow-lg lg:w-48">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="h-2 w-2 rounded-full bg-plum-500" />
-                    <span className="text-xs font-semibold text-plum-500">Can thiệp</span>
-                  </div>
-                  <p className="text-xs text-ink/70">Proof preview sớm hơn</p>
-                  <p className="text-[11px] text-ink/50 mt-0.5">Chỉ thay đổi thời điểm preview</p>
-                </div>
-              </div>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={scrollToStory}
+              className="w-full sm:w-auto h-12 rounded-2xl border-border bg-surface px-6 text-sm font-bold text-ink hover:bg-surface-alt shadow-xs transition-all gap-2"
+            >
+              <Play className="h-4 w-4 text-scarlet-500 fill-scarlet-500/20" />
+              <span>Xem cách hoạt động</span>
+            </Button>
+          </div>
+
+          {/* Trust Value Badges Row */}
+          <div className="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+              <span>Chuyên biệt Beauty & Skincare</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+              <span>Một biến kiểm soát duy nhất</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Cpu className="h-3.5 w-3.5 text-teal-600" />
+              <span>Tích lũy Pattern Memory</span>
             </div>
           </div>
         </div>
+
+        {/* Centerpiece Interactive Product Demo Visual */}
+        <div className="mt-10 sm:mt-14">
+          <HeroProductDemo
+            activeMode={activeMode}
+            onSelectMode={setActiveMode}
+          />
+        </div>
+
       </div>
     </section>
   );
