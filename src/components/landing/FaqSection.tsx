@@ -119,7 +119,7 @@ export function FaqSection() {
                 >
                   <span
                     className={cn(
-                      'text-base sm:text-lg font-medium sm:font-semibold tracking-tight transition-colors leading-snug',
+                      'text-sm sm:text-base font-semibold tracking-tight transition-colors leading-snug',
                       isOpen ? 'text-scarlet-600' : 'text-ink group-hover:text-scarlet-600'
                     )}
                   >
