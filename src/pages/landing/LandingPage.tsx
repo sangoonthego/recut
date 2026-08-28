@@ -9,6 +9,7 @@ import { EvidenceSection } from '@/components/landing/EvidenceSection';
 import { ControlledChangeSection } from '@/components/landing/ControlledChangeSection';
 import { TestLearnSection } from '@/components/landing/TestLearnSection';
 import { FaqSection } from '@/components/landing/FaqSection';
+import { PricingSection } from '@/components/landing/PricingSection';
 import { ProductLauncherSection } from '@/components/landing/ProductLauncherSection';
 import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
 import { FooterSection } from '@/components/landing/FooterSection';
@@ -57,14 +58,17 @@ export function LandingPage() {
         {/* 07. FAQ (Common questions & answers) */}
         <FaqSection />
 
-        {/* 08. INTERACTIVE PRODUCT LAUNCHER */}
+        {/* 08. PRICING (Subscription tiers & creative credits) */}
+        <PricingSection />
+
+        {/* 09. INTERACTIVE PRODUCT LAUNCHER */}
         <ProductLauncherSection />
 
-        {/* 09. FINAL CTA */}
+        {/* 10. FINAL CTA */}
         <FinalCtaSection />
       </main>
 
-      {/* 10. CLEAN FOOTER */}
+      {/* 11. CLEAN FOOTER */}
       <FooterSection />
     </div>
   );
