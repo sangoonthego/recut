@@ -141,7 +141,7 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
       onOpenChange(open);
     }}>
       <DialogContent 
-        className="max-w-[1080px] p-0 gap-0 bg-white sm:rounded-[24px] border border-border shadow-2xl outline-none flex flex-col overflow-hidden max-h-[90vh] h-[86vh]"
+        className="max-w-[1080px] p-0 gap-0 bg-white sm:rounded-[24px] border border-border shadow-2xl outline-none flex flex-col overflow-hidden max-h-[90vh] h-[86vh] [&>button.absolute]:hidden"
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}

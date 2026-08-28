@@ -1,11 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Play, Loader2, CheckCircle2, Link2, Image as ImageIcon, FileText, Star, Dna, ArrowRight, Check, Droplet, Box, MessageCircle } from 'lucide-react';
+import { 
+  Loader2, 
+  CheckCircle2, 
+  Link2, 
+  Image as ImageIcon, 
+  FileText, 
+  Star, 
+  Dna, 
+  Check, 
+  ArrowUp,
+  ArrowRight
+} from 'lucide-react';
 import { useReCutStore } from '@/store/useReCutStore';
 import { demoCreativeMetadata } from '@/data/demoProject';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ProductAnalysisModal } from '@/components/projects/ProductAnalysisModal';
 
 const pipelineSteps = [
@@ -68,12 +78,6 @@ export function UploadPage() {
     navigate('/app/projects/demo/analyze');
   };
 
-  const handleContinue = () => {
-    store.startAnalysis();
-    store.completeAnalysis();
-    navigate('/app/projects/demo/analyze');
-  };
-
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-6 md:py-8 lg:px-8 bg-[#FAF9F8] min-h-full">
       <div className="mb-8 text-center max-w-2xl mx-auto">
@@ -86,192 +90,92 @@ export function UploadPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-4 w-full">
-        {/* Left Panel: Link Input */}
-        <div className="flex flex-col rounded-2xl border border-border bg-white p-5 shadow-sm lg:col-span-5">
-          <h2 className="text-base font-bold text-ink mb-3">Dán link sản phẩm</h2>
-          <div className="relative mb-2">
-            <Input 
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://lumina.vn/products/vitamin-c-serum" 
-              className="h-12 pr-12 text-sm rounded-xl border-border focus-visible:ring-scarlet-500"
-              disabled={isModalOpen || analysisComplete}
-            />
-            {isValidUrl && !isModalOpen && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 text-teal-500">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-            )}
-          </div>
-          <p className="text-[10px] text-muted-foreground mb-4">
-            Hỗ trợ: Website • Shopify • TikTok Shop • Shopee • Lazada • WooCommerce
-          </p>
+      {/* ChatGPT-Style Product Link Input Box */}
+      <div className="mx-auto max-w-3xl w-full mb-10">
+        <div className="relative rounded-3xl border border-border bg-white p-3 sm:p-4 shadow-sm hover:shadow-md focus-within:border-scarlet-400 focus-within:ring-4 focus-within:ring-scarlet-500/10 transition-all">
+          {/* Main Input Textarea */}
+          <textarea
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (isValidUrl || url) {
+                  startAnalysis(selectedDemo);
+                }
+              }
+            }}
+            placeholder="Dán link sản phẩm (Shopee, TikTok Shop, Lazada, Website)..."
+            rows={2}
+            className="w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm sm:text-base text-ink placeholder:text-muted-foreground/60 focus:outline-none focus:ring-0 leading-relaxed"
+            disabled={isModalOpen}
+          />
 
-          <div className="mt-auto space-y-3">
-            <Button
-              onClick={() => startAnalysis(selectedDemo)}
-              disabled={(!isValidUrl && !url) || isModalOpen}
-              className="h-11 w-full rounded-xl bg-scarlet-500 text-sm font-bold text-white hover:bg-scarlet-600 shadow-sm shadow-scarlet-500/20"
-            >
-              {isModalOpen ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang mở...
-                </>
-              ) : (
-                <>
-                  <Play className="mr-2 h-4 w-4 fill-white" />
-                  Phân tích sản phẩm
-                </>
+          {/* Bottom Bar: Action tools on the left, Send/Analyze button on the right */}
+          <div className="flex items-center justify-between pt-2 px-1 mt-1 border-t border-border/40">
+            {/* Left side: Quick actions & Link status */}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (!url) {
+                    setUrl('https://lumina.vn/products/vitamin-c-serum');
+                  }
+                }}
+                className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-ink hover:bg-surface-alt"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Nhập brief thủ công</span>
+              </Button>
+
+              {isValidUrl && (
+                <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-teal-600 bg-teal-50 px-2.5 py-1 rounded-full">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Link hợp lệ</span>
+                </span>
               )}
-            </Button>
-            
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-[10px] uppercase">
-                <span className="bg-white px-2 text-muted-foreground">hoặc</span>
-              </div>
             </div>
 
-            <Button
-              variant="outline"
-              className="h-11 w-full rounded-xl border-border text-sm font-semibold hover:bg-surface-alt"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              Nhập brief thủ công
-            </Button>
+            {/* Right side: Circular action button with relevant icon */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => startAnalysis(selectedDemo)}
+                disabled={(!isValidUrl && !url) || isModalOpen}
+                title="Phân tích sản phẩm"
+                className={cn(
+                  'flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-all shrink-0',
+                  (isValidUrl || url) && !isModalOpen
+                    ? 'bg-scarlet-500 text-white hover:bg-scarlet-600 shadow-md shadow-scarlet-500/20 active:scale-95 cursor-pointer'
+                    : 'bg-surface-alt text-muted-foreground/40 cursor-not-allowed'
+                )}
+              >
+                {isModalOpen ? (
+                  <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
+                ) : (
+                  <ArrowUp className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Right Panel: Preview */}
-        <div className="flex flex-col rounded-2xl border border-border bg-white p-5 shadow-sm lg:col-span-7">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-ink">Xem trước sản phẩm</h2>
-            {analysisComplete && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-2 py-0.5 rounded-md">
-                Đã sẵn sàng phân tích
-              </span>
-            )}
-          </div>
-
-          {!analysisComplete ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-alt/50 p-6 text-center">
-              <div className="mb-4 h-10 w-10 rounded-lg bg-surface flex items-center justify-center border border-border shadow-sm">
-                <ImageIcon className="h-5 w-5 text-muted-foreground/50" />
-              </div>
-              <p className="text-sm font-medium text-muted-foreground">Sẽ hiển thị sau khi phân tích</p>
-              <p className="mt-2 text-xs text-muted-foreground max-w-[240px]">
-                ReCut sẽ tự động trích xuất: tiêu đề, mô tả, hình ảnh, lợi ích, claim, thành phần, review và giá.
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col md:flex-row gap-5 mt-2 flex-1">
-              {/* Image Column */}
-              <div className="flex flex-col w-[160px] shrink-0">
-                <img 
-                  src={selectedDemo.image} 
-                  alt={selectedDemo.name} 
-                  className="w-full aspect-[4/5] rounded-xl object-cover border border-border mb-2 shadow-sm"
-                />
-                <div className="grid grid-cols-4 gap-1.5">
-                  <img src={selectedDemo.image} className="aspect-square rounded-lg object-cover border border-scarlet-500 shadow-sm" />
-                  <img src={selectedDemo.image} className="aspect-square rounded-lg object-cover border border-border opacity-60" />
-                  <img src={selectedDemo.image} className="aspect-square rounded-lg object-cover border border-border opacity-60" />
-                  <div className="aspect-square rounded-lg bg-surface-alt flex items-center justify-center text-[10px] font-semibold text-ink border border-border">
-                    +2
-                  </div>
-                </div>
-              </div>
-              
-              {/* Content Column */}
-              <div className="flex flex-col flex-1">
-                <h3 className="text-lg font-bold text-ink leading-tight">{selectedDemo.name}</h3>
-                <p className="mt-1 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                  <span>{selectedDemo.brand}</span>
-                  <span className="text-border text-[8px]">●</span>
-                  <span>{selectedDemo.type}</span>
-                  <span className="text-border text-[8px]">●</span>
-                  <span>Skincare</span>
-                </p>
-                <p className="mt-1.5 text-lg font-bold text-scarlet-600 mb-4">{selectedDemo.price}</p>
-                
-                <div className="grid grid-cols-3 gap-2.5 mb-auto">
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
-                      <ImageIcon className="h-4 w-4 text-teal-500" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">4</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Hình ảnh</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50">
-                      <Star className="h-4 w-4 text-orange-500" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">6</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Lợi ích</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50">
-                      <FileText className="h-4 w-4 text-amber-500" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">3</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Claim</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-pink-50">
-                      <MessageCircle className="h-4 w-4 text-pink-500" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">128</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Review</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50">
-                      <Droplet className="h-4 w-4 text-blue-500" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">7</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Thành phần</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 rounded-xl border border-border p-2 bg-white shadow-sm">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100">
-                      <Box className="h-4 w-4 text-gray-600" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-ink leading-none mb-0.5">2</span>
-                      <span className="text-[9px] font-medium text-muted-foreground">Biến thể</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4">
-                  <Button
-                    onClick={handleContinue}
-                    className="h-11 w-full rounded-xl bg-scarlet-50 text-sm font-bold text-scarlet-600 hover:bg-scarlet-100 hover:text-scarlet-700 transition-colors"
-                  >
-                    Xem phân tích sản phẩm
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
+        {/* Supported Platforms */}
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs text-muted-foreground mt-3">
+          <span>Hỗ trợ:</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">Website</span>
+          <span>•</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">Shopify</span>
+          <span>•</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">TikTok Shop</span>
+          <span>•</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">Shopee</span>
+          <span>•</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">Lazada</span>
+          <span>•</span>
+          <span className="rounded-md bg-surface-alt border border-border/60 px-2 py-0.5 font-medium text-ink/80">WooCommerce</span>
         </div>
       </div>
 
