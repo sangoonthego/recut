@@ -80,13 +80,13 @@ export function AppShell() {
         <Menu className="h-4 w-4" />
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
-        <main ref={scrollContainerRef} className="flex-1 overflow-y-auto scrollbar-thin relative pt-12 lg:pt-0">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
+        <main ref={scrollContainerRef} className="flex-1 overflow-y-auto scrollbar-thin relative pt-12 lg:pt-0 bg-canvas">
           {showStepper && (
             <div 
               className={cn(
                 "sticky top-0 z-30 flex flex-col transition-all duration-200",
-                isScrolled ? "bg-white/92 backdrop-blur-md border-b border-border/60" : "bg-transparent border-b border-transparent"
+                isScrolled ? "bg-canvas/95 backdrop-blur-md border-b border-border/60" : "bg-canvas border-b border-transparent"
               )}
             >
               <div className="hidden md:block pb-2 pt-2 lg:pt-4">
@@ -106,7 +106,7 @@ export function AppShell() {
             </div>
           )}
 
-          <div className="min-h-full">
+          <div className="min-h-full bg-canvas">
             <Outlet />
           </div>
         </main>
