@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HelpCircle, ChevronDown, ArrowRight } from 'lucide-react';
+import { HelpCircle, Plus, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface FaqItem {
@@ -126,10 +126,10 @@ export function FaqSection() {
                     {item.question}
                   </span>
 
-                  <ChevronDown
+                  <Plus
                     className={cn(
-                      'h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out',
-                      isOpen ? 'rotate-180 text-scarlet-600' : 'group-hover:text-ink'
+                      'h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out',
+                      isOpen ? 'rotate-45 text-scarlet-600' : 'group-hover:text-ink'
                     )}
                   />
                 </button>
