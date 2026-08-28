@@ -8,6 +8,7 @@ import { BeautyShowcaseSection } from '@/components/landing/BeautyShowcaseSectio
 import { EvidenceSection } from '@/components/landing/EvidenceSection';
 import { ControlledChangeSection } from '@/components/landing/ControlledChangeSection';
 import { TestLearnSection } from '@/components/landing/TestLearnSection';
+import { FaqSection } from '@/components/landing/FaqSection';
 import { ProductLauncherSection } from '@/components/landing/ProductLauncherSection';
 import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
 import { FooterSection } from '@/components/landing/FooterSection';
@@ -53,14 +54,17 @@ export function LandingPage() {
         {/* 06. TEST & PATTERN MEMORY (Part of lower product narrative) */}
         <TestLearnSection />
 
-        {/* 07. INTERACTIVE PRODUCT LAUNCHER */}
+        {/* 07. FAQ (Common questions & answers) */}
+        <FaqSection />
+
+        {/* 08. INTERACTIVE PRODUCT LAUNCHER */}
         <ProductLauncherSection />
 
-        {/* 08. FINAL CTA */}
+        {/* 09. FINAL CTA */}
         <FinalCtaSection />
       </main>
 
-      {/* 09. CLEAN FOOTER */}
+      {/* 10. CLEAN FOOTER */}
       <FooterSection />
     </div>
   );
