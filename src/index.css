@@ -6,11 +6,11 @@
 
 @layer base {
   :root {
-    /* Foundation: warm-neutral ReCut light appearance */
-    --background: 30 14% 98%;
-    --foreground: 10 14% 9%;
-    --canvas: 30 14% 98%;
+    /* Foundation: clean unified appearance matching card background */
     --surface: 0 0% 100%;
+    --background: var(--surface);
+    --foreground: 10 14% 9%;
+    --canvas: var(--surface);
     --surface-subtle: 30 14% 95%;
     --surface-elevated: 0 0% 100%;
     --card: var(--surface);
@@ -285,19 +285,8 @@
   body {
     @apply text-foreground;
     min-height: 100vh;
-    background-color: hsl(var(--canvas));
-    background-image:
-      radial-gradient(
-        circle at 82% 4%,
-        hsl(var(--theme-glow-primary) / var(--theme-glow-primary-alpha)),
-        transparent 34%
-      ),
-      radial-gradient(
-        circle at 8% 92%,
-        hsl(var(--theme-glow-secondary) / var(--theme-glow-secondary-alpha)),
-        transparent 29%
-      );
-    background-attachment: fixed;
+    background-color: hsl(var(--card));
+    background-image: none;
     font-feature-settings: 'cv11', 'ss01';
     font-variation-settings: normal;
   }
@@ -308,18 +297,8 @@
 
 @layer utilities {
   .theme-canvas {
-    background-color: hsl(var(--canvas));
-    background-image:
-      radial-gradient(
-        circle at 82% 4%,
-        hsl(var(--theme-glow-primary) / var(--theme-glow-primary-alpha)),
-        transparent 34%
-      ),
-      radial-gradient(
-        circle at 8% 92%,
-        hsl(var(--theme-glow-secondary) / var(--theme-glow-secondary-alpha)),
-        transparent 29%
-      );
+    background-color: hsl(var(--card));
+    background-image: none;
   }
   .dark .bg-white {
     background-color: hsl(var(--surface));
@@ -372,3 +351,35 @@ html.theme-switching *::after {
     transition-duration: 1ms !important;
   }
 }
+
+/* Sonner Toast Notification Styling — Light green notification theme */
+[data-sonner-toast] {
+  --normal-bg: #ECFDF5;
+  --normal-border: #A7F3D0;
+  --normal-text: #064E3B;
+  --success-bg: #ECFDF5;
+  --success-border: #A7F3D0;
+  --success-text: #064E3B;
+}
+
+[data-sonner-toast] [data-close-button] {
+  left: auto !important;
+  right: 8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  background-color: transparent !important;
+  border: none !important;
+  color: #047857 !important;
+  opacity: 0.8 !important;
+  transition: opacity 0.15s, background-color 0.15s, color 0.15s !important;
+  cursor: pointer !important;
+  border-radius: 6px !important;
+  padding: 4px !important;
+}
+
+[data-sonner-toast] [data-close-button]:hover {
+  background-color: rgba(5, 150, 105, 0.15) !important;
+  color: #064E3B !important;
+  opacity: 1 !important;
+}
+

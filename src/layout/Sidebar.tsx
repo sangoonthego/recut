@@ -21,7 +21,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { ThemeSelector } from "@/components/theme/ThemeSelector";
 
 const topNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
@@ -119,15 +118,15 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </nav>
 
         {demoMode && (
-          <div className="mx-4 mb-3 flex items-center justify-center gap-2 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+          <div className="mx-4 mb-3 flex items-center justify-center gap-2 rounded-lg bg-scarlet-50 border border-scarlet-100/80 px-3 py-1.5 text-xs font-medium text-scarlet-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-scarlet-500" />
             Dữ liệu demo
           </div>
         )}
 
-        <div className="px-4 pb-1">
+        {/* <div className="px-4 pb-1">
           <ThemeSelector />
-        </div>
+        </div> */}
 
         {/* Upgrade Card */}
         <div className="p-4 pt-2">
@@ -202,7 +201,7 @@ function NavItem({ to, label, icon: Icon, onClick }: NavItemProps) {
         cn(
           "relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors",
           isActive
-            ? "bg-primary/10 text-primary font-semibold"
+            ? "bg-scarlet-500/[0.06] text-scarlet-600 font-semibold"
             : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         )
       }
