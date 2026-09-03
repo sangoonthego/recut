@@ -49,8 +49,8 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
               onClick={() => canClick && navigate(stage.path)}
               className={cn(
                 'group flex shrink-0 items-center gap-2 lg:gap-2.5 px-1 py-1 transition-colors relative',
-                isCurrent && 'text-scarlet-500 font-bold',
-                isCompleted && 'text-ink hover:text-scarlet-500 font-medium',
+                isCurrent && 'text-primary font-bold',
+                isCompleted && 'text-ink hover:text-primary font-medium',
                 !isCompleted && !isCurrent && 'text-muted-foreground font-medium',
                 isLocked && 'cursor-default opacity-50'
               )}
@@ -61,7 +61,7 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
                   <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                 </span>
               ) : isCurrent ? (
-                <span className="flex h-6 w-6 lg:h-7 lg:w-7 items-center justify-center rounded-full bg-scarlet-500 text-xs font-bold text-white shadow-sm ring-2 ring-scarlet-500/20">
+                <span className="flex h-6 w-6 lg:h-7 lg:w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm ring-2 ring-primary/20">
                   {stage.step}
                 </span>
               ) : (
@@ -71,7 +71,7 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
               )}
               <span className={cn(
                 'hidden lg:inline whitespace-nowrap text-xs lg:text-sm',
-                isCurrent ? 'font-bold text-scarlet-500' : isCompleted ? 'font-medium text-ink' : 'font-medium text-muted-foreground'
+                isCurrent ? 'font-bold text-primary' : isCompleted ? 'font-medium text-ink' : 'font-medium text-muted-foreground'
               )}>
                 {stage.label}
               </span>

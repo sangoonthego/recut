@@ -113,7 +113,7 @@ export function AlignmentPage() {
                   <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#D97706" fillOpacity={0.06} />
                   <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#087F72" strokeWidth={2} dot={false} />
                   <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#6B315F" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="#F21B22" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="hsl(var(--primary))" strokeWidth={1.5} dot={false} />
                   <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#94A3B8" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>

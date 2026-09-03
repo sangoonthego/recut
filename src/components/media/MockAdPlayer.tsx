@@ -289,7 +289,7 @@ function SceneDetectionOverlays({
         </div>
       )}
       {layers.includes('cta') && hasCta && (
-        <div className="absolute inset-x-[12%] top-[34%] h-[16%] rounded-xl border-2 border-scarlet-500 shadow-[0_0_18px_rgba(242,27,34,0.35)]">
+        <div className="absolute inset-x-[12%] top-[34%] h-[16%] rounded-xl border-2 border-scarlet-500 shadow-theme-media">
           <span className="absolute -top-6 left-0 rounded bg-scarlet-500 px-1.5 py-1 text-[9px] font-semibold text-white">
             CTA
           </span>

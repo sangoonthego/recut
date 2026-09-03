@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Toaster } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
 import { AppShell } from '@/layout/AppShell';
 import { AuthPage } from '@/pages/AuthPage';
 import { LandingPage } from '@/pages/landing/LandingPage';

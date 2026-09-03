@@ -25,6 +25,34 @@
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="image_src" href="https://recut-ten.vercel.app/og-image.png" />
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var colorThemes = ['recut', 'orchid', 'violet', 'ocean', 'vanilla', 'lime', 'turquoise'];
+          var appearance = localStorage.getItem('recut-appearance') || 'light';
+          var colorTheme = localStorage.getItem('recut-color-theme') || 'recut';
+          if (['light', 'dark', 'system'].indexOf(appearance) === -1) {
+            appearance = 'light';
+            localStorage.setItem('recut-appearance', appearance);
+          }
+          var resolvedAppearance = appearance === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : appearance;
+
+          if (colorThemes.indexOf(colorTheme) === -1) colorTheme = 'recut';
+          if (resolvedAppearance !== 'dark') resolvedAppearance = 'light';
+
+          root.dataset.theme = colorTheme;
+          root.dataset.appearance = resolvedAppearance;
+          root.classList.toggle('dark', resolvedAppearance === 'dark');
+          root.style.colorScheme = resolvedAppearance;
+        } catch (_) {
+          document.documentElement.dataset.theme = 'recut';
+          document.documentElement.dataset.appearance = 'light';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

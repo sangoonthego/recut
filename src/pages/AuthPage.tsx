@@ -86,7 +86,7 @@ export function AuthPage() {
         }
       `}</style>
       {/* Left Media Panel (Hidden on Mobile, Visible on Tablet/Desktop) */}
-      <div className="hidden relative w-[40%] lg:w-[55%] shrink-0 overflow-hidden bg-[#F5F2F1] md:block">
+      <div className="relative hidden w-[40%] shrink-0 overflow-hidden bg-surface-alt md:block lg:w-[55%]">
         {mediaSlides.map((slide, index) => (
           <div
             key={slide.image}

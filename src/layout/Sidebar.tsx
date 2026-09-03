@@ -21,6 +21,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { ThemeSelector } from "@/components/theme/ThemeSelector";
 
 const topNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
@@ -69,14 +70,14 @@ export function Sidebar({ onNavigate }: SidebarProps) {
 
   return (
     <>
-      <aside className="flex h-full w-[248px] flex-col overflow-hidden rounded-[24px] lg:rounded-[28px] bg-white border border-[#EEE8E6] shadow-[0_8px_40px_rgba(0,0,0,0.02)]">
+      <aside className="flex h-full w-[248px] flex-col overflow-hidden rounded-[24px] border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[0_8px_40px_rgba(0,0,0,0.035)] lg:rounded-[28px]">
         <div className="flex h-16 shrink-0 items-center gap-2.5 px-6">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-scarlet-500 text-white shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-primary text-primary-foreground shadow-sm">
             <svg viewBox="0 0 24 24" className="h-6 w-6 fill-current">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
           </div>
-          <span className="flex-1 text-[22px] font-extrabold tracking-tight text-ink">
+          <span className="flex-1 text-[22px] font-extrabold tracking-tight text-sidebar-foreground">
             ReCut
           </span>
         </div>
@@ -85,11 +86,11 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-surface-alt px-3 text-sm text-muted-foreground transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent px-3 text-sm text-muted-foreground transition-colors hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Search className="h-4 w-4" />
             <span className="flex-1 text-left text-xs">Tìm kiếm...</span>
-            <kbd className="rounded bg-white px-1.5 py-0.5 font-sans text-[9px] font-bold text-muted-foreground border border-border shadow-sm">
+            <kbd className="rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-sans text-[9px] font-bold text-muted-foreground shadow-sm">
               ⌘K
             </kbd>
           </button>
@@ -118,21 +119,25 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </nav>
 
         {demoMode && (
-          <div className="mx-4 mb-3 flex items-center justify-center gap-2 rounded-lg bg-scarlet-50 px-3 py-1.5 text-xs font-medium text-scarlet-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-scarlet-500" />
+          <div className="mx-4 mb-3 flex items-center justify-center gap-2 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
             Dữ liệu demo
           </div>
         )}
 
+        <div className="px-4 pb-1">
+          <ThemeSelector />
+        </div>
+
         {/* Upgrade Card */}
-        <div className="p-4">
-          <div className="group relative overflow-hidden rounded-xl border border-scarlet-100 bg-gradient-to-b from-white to-scarlet-50/30 p-3 shadow-sm hover:shadow-md transition-shadow">
+        <div className="p-4 pt-2">
+          <div className="group relative overflow-hidden rounded-xl border border-primary/15 bg-primary/5 p-3 shadow-sm transition-shadow hover:shadow-md">
             <div className="flex items-start gap-2">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-scarlet-100 text-scarlet-500">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <h4 className="text-xs font-bold text-scarlet-600">
+                <h4 className="text-xs font-bold text-primary">
                   Nâng cấp ReCut Pro
                 </h4>
                 <p className="mt-0.5 text-[10px] text-muted-foreground line-clamp-2">
@@ -197,8 +202,8 @@ function NavItem({ to, label, icon: Icon, onClick }: NavItemProps) {
         cn(
           "relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors",
           isActive
-            ? "bg-scarlet-50 text-scarlet-600 font-semibold"
-            : "text-muted-foreground hover:bg-black/5 hover:text-ink",
+            ? "bg-primary/10 text-primary font-semibold"
+            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         )
       }
     >

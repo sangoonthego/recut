@@ -70,7 +70,7 @@ export function LandingNav() {
       className={cn(
         'fixed top-0 left-0 right-0 z-50 transition-all duration-200',
         scrolled
-          ? 'bg-white/90 backdrop-blur-md border-b border-border/70 shadow-xs'
+          ? 'border-b border-border/70 bg-surface/90 shadow-xs backdrop-blur-md'
           : 'bg-canvas/90 backdrop-blur-xs'
       )}
     >

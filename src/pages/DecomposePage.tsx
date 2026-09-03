@@ -178,7 +178,7 @@ export function DecomposePage() {
       >
         <Button
           onClick={handleContinue}
-          className="mt-2 h-11 rounded-xl bg-scarlet-500 px-4 text-white shadow-[0_7px_18px_rgba(242,27,34,0.16)] hover:bg-scarlet-600 sm:mt-0"
+          className="mt-2 h-11 rounded-xl bg-scarlet-500 px-4 text-white shadow-theme-action hover:bg-scarlet-600 sm:mt-0"
         >
           Tiếp tục đến Dòng thời gian
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -254,7 +254,7 @@ export function DecomposePage() {
                         className={cn(
                           'ml-auto h-2.5 w-2.5 shrink-0 rounded-full border',
                           isActive
-                            ? 'border-scarlet-500 bg-scarlet-500 shadow-[0_0_0_3px_rgba(242,27,34,0.12)]'
+                            ? 'border-scarlet-500 bg-scarlet-500 shadow-theme-ring'
                             : 'border-white/20 bg-transparent'
                         )}
                       />
@@ -308,7 +308,7 @@ export function DecomposePage() {
                 className={cn(
                   'min-w-[158px] flex-1 snap-start rounded-xl border bg-surface p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 lg:min-w-0',
                   isSelected
-                    ? 'border-scarlet-500 shadow-[0_6px_18px_rgba(242,27,34,0.08)]'
+                    ? 'border-scarlet-500 shadow-theme-soft'
                     : 'border-border hover:border-scarlet-500/25'
                 )}
                 aria-pressed={isSelected}
@@ -359,7 +359,7 @@ export function DecomposePage() {
                 className={cn(
                   'group min-w-0 snap-start overflow-hidden rounded-xl border-2 bg-surface text-left shadow-[0_5px_18px_rgba(24,20,20,0.04)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
                   isSelected
-                    ? 'border-scarlet-500 shadow-[0_8px_24px_rgba(242,27,34,0.1)]'
+                    ? 'border-scarlet-500 shadow-theme-selected'
                     : 'border-transparent hover:border-scarlet-500/25'
                 )}
                 aria-label={`Chọn phân cảnh ${scene.function}, ${scene.startTime} đến ${scene.endTime} giây`}

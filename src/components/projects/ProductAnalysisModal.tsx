@@ -218,9 +218,9 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
               
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="bg-green-50 text-green-700 px-2.5 py-1 rounded-md text-[11px] font-bold">Skincare</span>
-                <span className="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-[11px] font-bold">{product.type}</span>
+                <span className="rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">{product.type}</span>
                 {product.tags.length > 0 && <span className="bg-purple-50 text-purple-700 px-2.5 py-1 rounded-md text-[11px] font-bold">{product.tags[0]}</span>}
-                <span className="bg-red-50 text-red-600 px-2.5 py-1 rounded-md text-[11px] font-bold">{product.price}</span>
+                <span className="rounded-md bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{product.price}</span>
               </div>
             </div>
             

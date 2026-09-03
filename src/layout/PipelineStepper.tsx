@@ -48,7 +48,7 @@ export function PipelineStepper() {
               onClick={() => canClick && navigate(stage.path)}
               className={cn(
                 'flex shrink-0 items-center gap-1.5 lg:gap-2 rounded-full px-2 lg:px-3 py-1.5 text-xs lg:text-sm font-medium transition-colors',
-                isCurrent && 'bg-scarlet-500 text-white',
+                isCurrent && 'bg-primary text-primary-foreground',
                 isCompleted && !isCurrent && 'text-teal-600',
                 !isCompleted && !isCurrent && !isLocked && 'text-muted-foreground',
                 canClick && !isCurrent && 'hover:bg-surface-alt',
@@ -59,7 +59,7 @@ export function PipelineStepper() {
               <span
                 className={cn(
                   'flex h-5 w-5 lg:h-6 lg:w-6 items-center justify-center rounded-full text-[10px] lg:text-xs font-semibold',
-                  isCurrent && 'bg-white/20',
+                  isCurrent && 'bg-primary-foreground/15',
                   isCompleted && !isCurrent && 'bg-teal-500 text-white',
                   !isCompleted && !isCurrent && !isLocked && 'bg-border',
                   isLocked && 'bg-border'

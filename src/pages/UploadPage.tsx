@@ -59,8 +59,6 @@ export function UploadPage() {
     setProjectMode('Generation');
   }, [setProjectMode]);
 
-  const isValidUrl = url.length > 0 && url.includes('http');
-
   const startAnalysis = (product = selectedDemo) => {
     setSelectedDemo(product);
     if (!url) {
@@ -92,22 +90,23 @@ export function UploadPage() {
   return (
     <div className="w-full bg-canvas min-h-full">
       <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-6 md:py-8 lg:px-8">
-        <div className="mb-8 text-center max-w-2xl mx-auto">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-scarlet-50">
-            <Link2 className="h-6 w-6 text-scarlet-500" />
+        <section className="w-full rounded-[28px] border border-border bg-surface px-4 py-7 shadow-[0_12px_36px_rgba(24,20,20,0.055)] sm:px-8 sm:py-9 lg:px-12 lg:py-10">
+          <div className="mx-auto mb-7 max-w-2xl text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-scarlet-50">
+              <Link2 className="h-6 w-6 text-scarlet-500" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">Bắt đầu từ sản phẩm</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
+              Dán link sản phẩm để ReCut đọc nội dung, hình ảnh, review và lợi ích, làm nền tảng cho creative hiệu quả.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">Bắt đầu từ sản phẩm</h1>
-          <p className="mt-3 text-sm md:text-base text-muted-foreground leading-relaxed">
-            Dán link sản phẩm để ReCut đọc nội dung, hình ảnh, review và lợi ích, làm nền tảng cho creative hiệu quả.
-          </p>
-        </div>
 
       {/* Product Link Bar (Light theme with Brand Scarlet color) */}
-      <div className="mx-auto max-w-3xl w-full mb-8">
+      <div className="mx-auto w-full max-w-3xl">
         {/* Outer Light Container Card */}
-        <div className="relative rounded-[22px] border border-border bg-white p-3 sm:p-4 shadow-sm hover:shadow-md transition-all">
+        <div className="relative rounded-[22px] border border-border bg-surface-elevated p-3 shadow-sm transition-all hover:shadow-md sm:p-4">
           {/* Inner Input Pill - Link Input & Analyze Button in the same row */}
-          <div className="relative flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-border/80 bg-surface-alt/60 hover:bg-surface-alt/90 focus-within:bg-white focus-within:border-scarlet-400 focus-within:ring-4 focus-within:ring-scarlet-500/10 px-3.5 sm:px-4 py-2 sm:py-2.5 transition-all">
+          <div className="relative flex items-center gap-2.5 rounded-2xl border border-border/80 bg-surface-alt/60 px-3.5 py-2 transition-all hover:bg-surface-alt/90 focus-within:border-scarlet-400 focus-within:bg-surface focus-within:ring-4 focus-within:ring-scarlet-500/10 sm:gap-3 sm:px-4 sm:py-2.5">
             {/* Link icon */}
             <Link2 className="h-5 w-5 text-muted-foreground shrink-0" />
 
@@ -170,7 +169,7 @@ export function UploadPage() {
         </div>
 
         {/* Alternative: Quick action to manual brief */}
-        <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground mt-3">
+        <div className="mt-3 flex items-center justify-center gap-4 text-xs text-muted-foreground">
           <button
             type="button"
             onClick={() => {
@@ -185,6 +184,7 @@ export function UploadPage() {
           </button>
         </div>
       </div>
+        </section>
 
       {/* Intelligence Pipeline */}
       <div className="w-full mt-8">
