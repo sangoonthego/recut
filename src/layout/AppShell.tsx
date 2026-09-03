@@ -33,10 +33,9 @@ export function AppShell() {
   const showStepper = pipelineRoutes.some((route) =>
     location.pathname.startsWith(route)
   );
-  const demoMode = useReCutStore((state) => state.demoMode);
   const projectMode = useReCutStore((state) => state.projectMode);
   const currentStep = useReCutStore((state) => state.currentStep);
-  
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -66,22 +65,12 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
         <main className="relative flex-1 overflow-y-auto bg-transparent pt-12 scrollbar-thin lg:pt-0">
           {showStepper && (
-            <div className="px-4 pt-4 md:px-6 lg:px-8">
-              <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-                <div className="hidden px-2 md:block lg:px-3">
-                  {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <PipelineStepper />}
-                </div>
-                <div className="md:hidden">
-                  {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <MobilePipelineProgress />}
-                </div>
-
-                {demoMode && (
-                  <div className="flex items-center gap-2 border-t border-amber-200/60 bg-amber-50 px-4 py-1.5 md:px-6">
-                    <span className="text-[11px] font-medium text-amber-600">
-                      Dữ liệu demo — Kết quả mô phỏng, không phải dữ liệu chiến dịch thật
-                    </span>
-                  </div>
-                )}
+            <div className="px-4 pt-2 md:px-6 lg:px-8">
+              <div className="hidden md:block">
+                {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <PipelineStepper />}
+              </div>
+              <div className="md:hidden">
+                {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <MobilePipelineProgress />}
               </div>
             </div>
           )}

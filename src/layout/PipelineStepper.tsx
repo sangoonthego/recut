@@ -1,5 +1,4 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Check, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReCutStore, getHighestUnlockedStep, getCompletedStep } from '@/store/useReCutStore';
 
@@ -26,58 +25,77 @@ export function PipelineStepper() {
   const activeStep = currentStageIndex >= 0 ? currentStageIndex + 1 : 1;
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto px-4 lg:px-6 py-3 scrollbar-thin">
-      {stages.map((stage, idx) => {
-        const isCompleted = stage.step <= completedStep;
-        const isCurrent = stage.step === activeStep;
-        const canClick = stage.step <= highestUnlocked;
-        const isLocked = stage.step > highestUnlocked;
+    <div className="w-full overflow-x-auto py-3.5 px-2 sm:px-4 scrollbar-none">
+      <div className="flex items-start justify-between min-w-[760px] lg:min-w-0 w-full relative">
+        {stages.map((stage, idx) => {
+          const isCompleted = stage.step <= completedStep;
+          const isCurrent = stage.step === activeStep;
+          const canClick = stage.step <= highestUnlocked;
+          const isLocked = stage.step > highestUnlocked;
 
-        return (
-          <div key={stage.step} className="flex items-center">
-            {idx > 0 && (
-              <div
-                className={cn(
-                  'h-px w-4 lg:w-8 shrink-0',
-                  stage.step <= completedStep ? 'bg-teal-500' : 'bg-border'
-                )}
-              />
-            )}
-            <button
-              disabled={isLocked}
-              onClick={() => canClick && navigate(stage.path)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 lg:gap-2 rounded-full px-2 lg:px-3 py-1.5 text-xs lg:text-sm font-medium transition-colors',
-                isCurrent && 'bg-primary text-primary-foreground',
-                isCompleted && !isCurrent && 'text-teal-600',
-                !isCompleted && !isCurrent && !isLocked && 'text-muted-foreground',
-                canClick && !isCurrent && 'hover:bg-surface-alt',
-                isLocked && 'cursor-not-allowed opacity-40 text-muted-foreground'
+          return (
+            <div key={stage.step} className="flex-1 relative flex flex-col items-center group">
+              {/* Connector line behind circles */}
+              {idx > 0 && (
+                <div
+                  className={cn(
+                    'absolute top-[16px] sm:top-[18px] right-1/2 left-[-50%] h-[2.5px] -translate-y-1/2 transition-colors duration-300 pointer-events-none',
+                    stage.step <= activeStep ? 'bg-scarlet-500' : 'bg-border/80'
+                  )}
+                />
               )}
-              aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
-            >
-              <span
+
+              {/* Step Circle Button on Top */}
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => canClick && navigate(stage.path)}
                 className={cn(
-                  'flex h-5 w-5 lg:h-6 lg:w-6 items-center justify-center rounded-full text-[10px] lg:text-xs font-semibold',
-                  isCurrent && 'bg-primary-foreground/15',
-                  isCompleted && !isCurrent && 'bg-teal-500 text-white',
-                  !isCompleted && !isCurrent && !isLocked && 'bg-border',
-                  isLocked && 'bg-border'
+                  'relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed',
+                  isCurrent &&
+                    'bg-scarlet-500 text-white font-extrabold shadow-md shadow-scarlet-500/30 ring-4 ring-scarlet-500/20 scale-105',
+                  isCompleted &&
+                    'bg-scarlet-500 text-white font-bold shadow-xs hover:bg-scarlet-600',
+                  !isCurrent &&
+                    !isCompleted &&
+                    'bg-white border-2 border-border text-muted-foreground/70 font-semibold hover:border-scarlet-300',
+                  isLocked && 'opacity-40 cursor-not-allowed'
+                )}
+                aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
+              >
+                <span className="text-xs sm:text-sm font-bold">{stage.step}</span>
+              </button>
+
+              {/* Step Label Underneath */}
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => canClick && navigate(stage.path)}
+                className={cn(
+                  'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
+                  isCurrent && 'text-scarlet-600 font-bold',
+                  isCompleted && 'text-ink font-semibold hover:text-scarlet-600',
+                  !isCurrent && !isCompleted && 'text-muted-foreground/75 font-medium hover:text-ink',
+                  isLocked && 'opacity-40 cursor-not-allowed'
                 )}
               >
-                {isCompleted && !isCurrent ? (
-                  <Check className="h-3 w-3 lg:h-3.5 lg:w-3.5" />
-                ) : isLocked ? (
-                  <Lock className="h-2.5 w-2.5 lg:h-3 lg:w-3" />
-                ) : (
-                  stage.step
-                )}
-              </span>
-              <span className="hidden lg:inline whitespace-nowrap">{stage.label}</span>
-            </button>
-          </div>
-        );
-      })}
+                <span
+                  className={cn(
+                    'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[90px] sm:max-w-[100px] block',
+                    isCurrent
+                      ? 'font-bold text-scarlet-600'
+                      : isCompleted
+                      ? 'font-semibold text-ink'
+                      : 'font-medium text-muted-foreground/75'
+                  )}
+                >
+                  {stage.label}
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

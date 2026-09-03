@@ -39,6 +39,10 @@ export interface ExtractedProductInfo {
     format: string;
     duration: string;
   };
+  sourceType?: 'url' | 'manual';
+  sourcePlatform?: 'tiktok_shop' | 'shopee' | 'amazon' | 'product_page' | 'manual' | 'unknown';
+  sourceUrl?: string;
+  targetAudience?: string;
 }
 
 export interface CreativeSettings {
@@ -69,6 +73,10 @@ export const demoNuviaProductAnalysis: ExtractedProductInfo = {
   brand: 'Nuvia',
   category: 'Skincare / Cream',
   price: '349.000đ',
+  sourceType: 'url',
+  sourcePlatform: 'product_page',
+  sourceUrl: 'https://nuvia.com/products/ceramide-cream',
+  targetAudience: 'Nữ 22-35 tuổi, da nhạy cảm hoặc đang phục hồi',
   description: 'Kem dưỡng phục hồi hàng rào da với Ceramide, Panthenol và Squalane giúp cấp ẩm sâu, làm dịu da và giảm khô rát. Phù hợp cho da nhạy cảm.',
   benefits: [
     'Phục hồi hàng rào da',
