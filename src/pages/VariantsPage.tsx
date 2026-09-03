@@ -119,7 +119,7 @@ export function VariantsPage() {
 
   return (
     <div className="min-h-screen bg-canvas pb-16">
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-6 lg:px-8">
 
         {/* ======================================================== */}
         {/* TOP HEADER                                               */}

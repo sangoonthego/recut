@@ -61,7 +61,7 @@ export function TestPage() {
   const isCompleted = experimentProgress?.isCompleted;
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-5xl px-6 py-8">
       <PageHeader
         title="Thiết lập thử nghiệm"
         subtitle="Kiểm thử split test mô phỏng để so sánh Control và các biến thể."

@@ -42,12 +42,12 @@ const overlayOptions: Array<{
   label: string;
   icon: ComponentType<{ className?: string }>;
 }> = [
-  { id: 'ocr', label: 'OCR', icon: ScanText },
-  { id: 'product', label: 'Sản phẩm', icon: PackageSearch },
-  { id: 'face', label: 'Khuôn mặt', icon: UserRound },
-  { id: 'motion', label: 'Chuyển động', icon: Activity },
-  { id: 'cta', label: 'CTA', icon: MousePointerClick },
-];
+    { id: 'ocr', label: 'OCR', icon: ScanText },
+    { id: 'product', label: 'Sản phẩm', icon: PackageSearch },
+    { id: 'face', label: 'Khuôn mặt', icon: UserRound },
+    { id: 'motion', label: 'Chuyển động', icon: Activity },
+    { id: 'cta', label: 'CTA', icon: MousePointerClick },
+  ];
 
 const defaultLayers: MediaOverlayLayer[] = ['ocr', 'product', 'motion', 'cta'];
 
