@@ -18,13 +18,11 @@ import {
   FlaskConical,
   Boxes,
   Globe,
-  Target,
-  Smartphone,
-  Clock,
   ArrowLeft,
   ArrowRight,
   Check,
-  Upload,
+  Link2,
+  FileEdit,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -45,6 +43,8 @@ export function AnalyzePage() {
   const navigate = useNavigate();
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
+  const productProfile = useReCutStore((state) => state.productProfile);
+  const setProductProfile = useReCutStore((state) => state.setProductProfile);
 
   // Set mode to generation & step 2
   useEffect(() => {
@@ -53,13 +53,11 @@ export function AnalyzePage() {
   }, [setProjectMode, setCurrentStep]);
 
   // Main state holding extracted product analysis data
-  const [data, setData] = useState<ExtractedProductInfo>(demoNuviaProductAnalysis);
+  const [data, setData] = useState<ExtractedProductInfo>(productProfile || demoNuviaProductAnalysis);
   const [activeHeroAssetId, setActiveHeroAssetId] = useState<string>(data.assets[0].id);
 
   // Edit Modals
   const [isEditInfoOpen, setIsEditInfoOpen] = useState(false);
-  const [isEditSettingsOpen, setIsEditSettingsOpen] = useState(false);
-  const [isAddAssetOpen, setIsAddAssetOpen] = useState(false);
   const [addChipType, setAddChipType] = useState<'benefit' | 'claim' | 'ingredient' | null>(null);
   const [newChipValue, setNewChipValue] = useState('');
 
@@ -71,8 +69,6 @@ export function AnalyzePage() {
     price: data.price,
     description: data.description,
   });
-
-  const [settingsForm, setSettingsForm] = useState({ ...data.preDnaSettings });
 
   // Currently active hero asset
   const activeHeroAsset = data.assets.find((a) => a.id === activeHeroAssetId) || data.assets[0];
@@ -135,40 +131,25 @@ export function AnalyzePage() {
     setAddChipType(null);
   };
 
-  // Toggle asset selection
-  const handleToggleAssetSelect = (id: string) => {
-    setData((prev) => ({
-      ...prev,
-      assets: prev.assets.map((a) => (a.id === id ? { ...a, selected: !a.selected } : a)),
-    }));
-  };
-
   // Save Info Modal
   const handleSaveInfo = () => {
-    setData((prev) => ({
-      ...prev,
+    const updated = {
+      ...data,
       name: editForm.name,
       brand: editForm.brand,
       category: editForm.category,
       price: editForm.price,
       description: editForm.description,
-    }));
+    };
+    setData(updated);
+    setProductProfile(updated);
     setIsEditInfoOpen(false);
     toast.success('Đã cập nhật thông tin sản phẩm');
   };
 
-  // Save Settings Modal
-  const handleSaveSettings = () => {
-    setData((prev) => ({
-      ...prev,
-      preDnaSettings: { ...settingsForm },
-    }));
-    setIsEditSettingsOpen(false);
-    toast.success('Đã cập nhật thiết lập');
-  };
-
   // Navigate to Step 3: Creative Settings
   const handleContinue = () => {
+    setProductProfile(data);
     toast.success('Chuyển sang bước 3: Thiết lập creative');
     navigate('/app/projects/demo/creative-settings');
   };
@@ -184,29 +165,53 @@ export function AnalyzePage() {
               Bước 2 / 7 · Generation
             </span>
             <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">
-              Phân tích sản phẩm
+              Hồ sơ sản phẩm
             </h1>
             <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
-              Kiểm tra và tinh chỉnh dữ liệu ReCut đã trích xuất từ trang sản phẩm trước khi tạo Product DNA.
+              Kiểm tra và xác nhận dữ liệu sản phẩm trước khi tạo Product DNA và thiết lập creative.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            {/* Dynamic Source Badge */}
+            {data.sourceType === 'manual' ? (
+              <div className="flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-3 py-1.5 text-xs font-bold text-blue-700 shadow-sm">
+                <FileEdit className="h-3.5 w-3.5 text-blue-600" />
+                Nhập thủ công
+              </div>
+            ) : data.sourcePlatform === 'tiktok_shop' ? (
+              <div className="flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50/90 px-3 py-1.5 text-xs font-bold text-pink-700 shadow-sm">
+                <Globe className="h-3.5 w-3.5 text-pink-600" />
+                Đã nhập từ TikTok Shop
+              </div>
+            ) : data.sourcePlatform === 'shopee' ? (
+              <div className="flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50/90 px-3 py-1.5 text-xs font-bold text-orange-700 shadow-sm">
+                <Globe className="h-3.5 w-3.5 text-orange-600" />
+                Đã nhập từ Shopee
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-xs font-bold text-ink shadow-sm">
+                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                Đã nhập từ trang sản phẩm
+              </div>
+            )}
+
+            {/* Status Badge */}
             <div className="flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50/80 px-3.5 py-1.5 text-xs font-bold text-teal-700 shadow-sm">
               <CheckCircle2 className="h-4 w-4 text-teal-600" />
-              Đã phân tích xong
+              Sẵn sàng tạo creative
             </div>
           </div>
         </div>
 
         {/* 2-Column Main Layout */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          
+
           {/* ======================================================== */}
           {/* LEFT COLUMN (lg:col-span-7)                             */}
           {/* ======================================================== */}
           <div className="flex flex-col gap-6 lg:col-span-7">
-            
+
             {/* 1. THÔNG TIN SẢN PHẨM CARD */}
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between pb-4">
@@ -233,14 +238,14 @@ export function AnalyzePage() {
 
               {/* Table Rows Grid */}
               <div className="divide-y divide-border rounded-xl border border-border/80 bg-surface text-sm">
-                
+
                 {/* Row 1: Tên sản phẩm & Thương hiệu */}
                 <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
                   <div className="flex items-center justify-between p-3.5">
                     <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Tên sản phẩm</span>
                     <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden pl-2">
                       <span className="font-semibold text-ink truncate">{data.name}</span>
-                      <button 
+                      <button
                         onClick={() => setIsEditInfoOpen(true)}
                         className="text-muted-foreground/60 hover:text-ink shrink-0 p-1"
                         aria-label="Chỉnh sửa tên sản phẩm"
@@ -253,7 +258,7 @@ export function AnalyzePage() {
                     <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Thương hiệu</span>
                     <div className="flex flex-1 items-center justify-between gap-2 pl-2">
                       <span className="font-semibold text-ink">{data.brand}</span>
-                      <button 
+                      <button
                         onClick={() => setIsEditInfoOpen(true)}
                         className="text-muted-foreground/60 hover:text-ink shrink-0 p-1"
                         aria-label="Chỉnh sửa thương hiệu"
@@ -272,7 +277,7 @@ export function AnalyzePage() {
                       <span className="inline-flex items-center rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 border border-teal-100">
                         {data.category}
                       </span>
-                      <button 
+                      <button
                         onClick={() => setIsEditInfoOpen(true)}
                         className="text-muted-foreground/60 hover:text-ink shrink-0 p-1"
                         aria-label="Chỉnh sửa danh mục"
@@ -285,7 +290,7 @@ export function AnalyzePage() {
                     <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Giá</span>
                     <div className="flex flex-1 items-center justify-between gap-2 pl-2">
                       <span className="font-bold text-ink">{data.price}</span>
-                      <button 
+                      <button
                         onClick={() => setIsEditInfoOpen(true)}
                         className="text-muted-foreground/60 hover:text-ink shrink-0 p-1"
                         aria-label="Chỉnh sửa giá"
@@ -301,7 +306,7 @@ export function AnalyzePage() {
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground pt-0.5">Mô tả ngắn</span>
                   <div className="flex flex-1 items-start justify-between gap-3 pl-0 md:pl-2">
                     <p className="text-xs leading-relaxed text-ink/90 font-normal">{data.description}</p>
-                    <button 
+                    <button
                       onClick={() => setIsEditInfoOpen(true)}
                       className="text-muted-foreground/60 hover:text-ink shrink-0 p-1 mt-0.5"
                       aria-label="Chỉnh sửa mô tả"
@@ -334,7 +339,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('benefit')}
-                      className="inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-surface-alt hover:text-ink"
+                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -365,7 +370,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('claim')}
-                      className="inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-surface-alt hover:text-ink"
+                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -396,7 +401,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('ingredient')}
-                      className="inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-surface-alt hover:text-ink"
+                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -439,12 +444,12 @@ export function AnalyzePage() {
                 </div>
               </div>
 
-              {/* Sub-section: AI phát hiện chính (Tag Strip) */}
+              {/* Sub-section: Gợi ý creative từ AI (Tag Strip) */}
               <div className="mt-3 flex items-center justify-between rounded-xl border border-purple-100 bg-purple-50/30 px-4 py-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 mr-2 shrink-0">
                     <Sparkles className="h-3.5 w-3.5 text-purple-500" />
-                    AI phát hiện chính
+                    Gợi ý creative từ AI
                   </div>
 
                   <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-white px-2.5 py-1 text-xs font-medium text-purple-700">
@@ -467,79 +472,13 @@ export function AnalyzePage() {
                 <ChevronRight className="h-4 w-4 text-purple-400 shrink-0 hidden sm:block" />
               </div>
             </div>
-
-            {/* 2. CHỌN TÀI SẢN SẼ DÙNG CARD */}
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-              <div className="mb-4">
-                <h2 className="text-base font-bold text-ink">Chọn tài sản sẽ dùng</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Chọn ảnh và tài sản ReCut sẽ ưu tiên sử dụng để tạo nội dung.
-                </p>
-              </div>
-
-              {/* Grid of assets */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                {data.assets.map((asset) => {
-                  const isHero = asset.id === activeHeroAssetId;
-                  return (
-                    <div
-                      key={asset.id}
-                      onClick={() => setActiveHeroAssetId(asset.id)}
-                      className={cn(
-                        'group relative aspect-square cursor-pointer rounded-xl overflow-hidden border bg-surface-alt transition-all duration-200',
-                        asset.selected
-                          ? 'border-2 border-scarlet-500 shadow-sm'
-                          : 'border-border hover:border-border/80 opacity-70 hover:opacity-100',
-                        isHero && 'ring-2 ring-scarlet-500 ring-offset-1'
-                      )}
-                    >
-                      <img
-                        src={asset.src}
-                        alt={asset.title}
-                        className="h-full w-full object-cover"
-                      />
-
-                      {/* Top right Selection Checkbox */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleAssetSelect(asset.id);
-                        }}
-                        className={cn(
-                          'absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full transition-colors shadow-sm',
-                          asset.selected
-                            ? 'bg-scarlet-500 text-white'
-                            : 'bg-white/80 border border-border text-transparent hover:border-scarlet-500'
-                        )}
-                        aria-label={asset.selected ? 'Bỏ chọn ảnh' : 'Chọn ảnh'}
-                      >
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </button>
-                    </div>
-                  );
-                })}
-
-                {/* + Thêm tài sản */}
-                <button
-                  type="button"
-                  onClick={() => setIsAddAssetOpen(true)}
-                  className="flex aspect-square flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface hover:bg-surface-alt/70 transition-colors p-2 text-center text-muted-foreground hover:text-ink"
-                >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full border border-border mb-1">
-                    <Plus className="h-4 w-4" />
-                  </div>
-                  <span className="text-[11px] font-medium leading-tight">Thêm tài sản</span>
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* ======================================================== */}
           {/* RIGHT COLUMN (lg:col-span-5)                            */}
           {/* ======================================================== */}
           <div className="flex flex-col gap-6 lg:col-span-5">
-            
+
             {/* 1. TÀI SẢN SẢN PHẨM CARD */}
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between pb-3">
@@ -593,7 +532,7 @@ export function AnalyzePage() {
             {/* 2. TÍN HIỆU ĐÃ TRÍCH XUẤT CARD */}
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <h2 className="text-base font-bold text-ink mb-4">Tín hiệu đã trích xuất</h2>
-              
+
               <div className="grid grid-cols-3 gap-3">
                 {/* 1. Ảnh */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
@@ -630,7 +569,7 @@ export function AnalyzePage() {
 
                 {/* 4. Review */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-scarlet-500 shrink-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <MessageSquare className="h-4 w-4" />
                   </div>
                   <div>
@@ -659,65 +598,6 @@ export function AnalyzePage() {
                     <div className="text-base font-bold text-ink leading-none">{data.signals.variants}</div>
                     <div className="text-[11px] text-muted-foreground mt-0.5">biến thể</div>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. THIẾT LẬP TRƯỚC PRODUCT DNA CARD */}
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between pb-3">
-                <h2 className="text-base font-bold text-ink">Thiết lập trước Product DNA</h2>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSettingsForm({ ...data.preDnaSettings });
-                    setIsEditSettingsOpen(true);
-                  }}
-                  className="h-8 gap-1.5 rounded-lg border-border text-xs font-medium text-ink hover:bg-surface-alt"
-                >
-                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
-                  Chỉnh sửa
-                </Button>
-              </div>
-
-              {/* 5 Config Pills Row */}
-              <div className="flex items-center gap-2 flex-wrap pt-1">
-                {/* 1. Thị trường */}
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm">
-                  <Globe className="h-3.5 w-3.5 text-blue-500" />
-                  <span className="text-muted-foreground">Thị trường:</span>
-                  <span className="font-semibold text-ink">{data.preDnaSettings.market}</span>
-                </div>
-
-                {/* 2. Ngôn ngữ */}
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-100 text-[9px] font-bold text-teal-800">
-                    VN
-                  </span>
-                  <span className="text-muted-foreground">Ngôn ngữ:</span>
-                  <span className="font-semibold text-ink">{data.preDnaSettings.language}</span>
-                </div>
-
-                {/* 3. Mục tiêu */}
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm">
-                  <Target className="h-3.5 w-3.5 text-scarlet-500" />
-                  <span className="text-muted-foreground">Mục tiêu:</span>
-                  <span className="font-semibold text-ink">{data.preDnaSettings.objective}</span>
-                </div>
-
-                {/* 4. Định dạng */}
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm">
-                  <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">Định dạng:</span>
-                  <span className="font-semibold text-ink">{data.preDnaSettings.format}</span>
-                </div>
-
-                {/* 5. Thời lượng */}
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">Thời lượng:</span>
-                  <span className="font-semibold text-ink">{data.preDnaSettings.duration}</span>
                 </div>
               </div>
             </div>
@@ -820,69 +700,6 @@ export function AnalyzePage() {
       </Dialog>
 
       {/* ======================================================== */}
-      {/* MODAL 2: CHỈNH SỬA THIẾT LẬP PRE-DNA                    */}
-      {/* ======================================================== */}
-      <Dialog open={isEditSettingsOpen} onOpenChange={setIsEditSettingsOpen}>
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-ink">Thiết lập trước Product DNA</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2 text-sm">
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Thị trường</label>
-              <Input
-                value={settingsForm.market}
-                onChange={(e) => setSettingsForm({ ...settingsForm, market: e.target.value })}
-                className="mt-1 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Ngôn ngữ</label>
-              <Input
-                value={settingsForm.language}
-                onChange={(e) => setSettingsForm({ ...settingsForm, language: e.target.value })}
-                className="mt-1 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Mục tiêu chiến dịch</label>
-              <Input
-                value={settingsForm.objective}
-                onChange={(e) => setSettingsForm({ ...settingsForm, objective: e.target.value })}
-                className="mt-1 rounded-xl"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-muted-foreground">Định dạng</label>
-                <Input
-                  value={settingsForm.format}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, format: e.target.value })}
-                  className="mt-1 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-muted-foreground">Thời lượng</label>
-                <Input
-                  value={settingsForm.duration}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, duration: e.target.value })}
-                  className="mt-1 rounded-xl"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setIsEditSettingsOpen(false)} className="rounded-xl">
-              Hủy
-            </Button>
-            <Button onClick={handleSaveSettings} className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl">
-              Lưu thiết lập
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ======================================================== */}
       {/* MODAL 3: THÊM MỤC MỚI (LỢI ÍCH / CLAIM / THÀNH PHẦN)   */}
       {/* ======================================================== */}
       <Dialog open={addChipType !== null} onOpenChange={(open) => !open && setAddChipType(null)}>
@@ -896,10 +713,10 @@ export function AnalyzePage() {
             <Input
               placeholder={
                 addChipType === 'benefit'
-                  ? 'Ví dụ: Tăng sinh collagen...'
+                  ? 'Tăng sinh collagen...'
                   : addChipType === 'claim'
-                  ? 'Ví dụ: Mờ thâm sau 14 ngày...'
-                  : 'Ví dụ: Hyaluronic Acid...'
+                    ? 'Mờ thâm sau 14 ngày...'
+                    : 'Hyaluronic Acid...'
               }
               value={newChipValue}
               onChange={(e) => setNewChipValue(e.target.value)}
@@ -916,51 +733,6 @@ export function AnalyzePage() {
             </Button>
             <Button onClick={handleAddChip} className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl">
               Thêm
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ======================================================== */}
-      {/* MODAL 4: THÊM TÀI SẢN MỚI                                */}
-      {/* ======================================================== */}
-      <Dialog open={isAddAssetOpen} onOpenChange={setIsAddAssetOpen}>
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-ink">Thêm tài sản sản phẩm</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-alt/50 p-8 text-center my-2">
-            <div className="h-12 w-12 rounded-full bg-surface border border-border flex items-center justify-center mb-3">
-              <Upload className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <p className="text-sm font-semibold text-ink">Kéo thả ảnh hoặc tải lên từ máy tính</p>
-            <p className="text-xs text-muted-foreground mt-1">Hỗ trợ JPG, PNG, WEBP tối đa 10MB</p>
-            <Button
-              size="sm"
-              onClick={() => {
-                // Add a mock asset for demo
-                const newAsset = {
-                  id: `asset-${Date.now()}`,
-                  title: 'Ảnh bổ sung từ người dùng',
-                  src: '/mock/mock-18.jpg',
-                  selected: true,
-                };
-                setData((prev) => ({
-                  ...prev,
-                  assets: [...prev.assets, newAsset],
-                  signals: { ...prev.signals, images: prev.signals.images + 1 },
-                }));
-                setIsAddAssetOpen(false);
-                toast.success('Đã tải lên tài sản mới');
-              }}
-              className="mt-4 bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl text-xs font-semibold"
-            >
-              Chọn từ thư viện mẫu
-            </Button>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddAssetOpen(false)} className="rounded-xl w-full">
-              Đóng
             </Button>
           </DialogFooter>
         </DialogContent>

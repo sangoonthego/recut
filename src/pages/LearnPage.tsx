@@ -39,7 +39,7 @@ export function LearnPage() {
   const controlVariant = variants.find((v) => v.isControl);
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-5xl px-6 py-8">
       <PageHeader
         title="Kết quả thử nghiệm & Bài học"
         subtitle="Xem biến thể thắng, rút ra insight và lưu để tái sử dụng."

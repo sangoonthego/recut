@@ -1,15 +1,14 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const stages = [
-  { step: 1, label: 'Sản phẩm', path: '/app/projects/demo/upload' },
-  { step: 2, label: 'Phân tích', path: '/app/projects/demo/analyze' },
-  { step: 3, label: 'Thiết lập', path: '/app/projects/demo/creative-settings' },
-  { step: 4, label: 'Góc nội dung', path: '/app/projects/demo/angles' },
-  { step: 5, label: 'Kịch bản', path: '/app/projects/demo/script' },
+  { step: 1, label: 'Nhập sản phẩm', path: '/app/projects/demo/upload' },
+  { step: 2, label: 'Hồ sơ sản phẩm', path: '/app/projects/demo/analyze' },
+  { step: 3, label: 'Thiết lập creative', path: '/app/projects/demo/creative-settings' },
+  { step: 4, label: 'Creative Angle', path: '/app/projects/demo/angles' },
+  { step: 5, label: 'Script', path: '/app/projects/demo/script' },
   { step: 6, label: 'Biến thể', path: '/app/projects/demo/variants' },
-  { step: 7, label: 'Test', path: '/app/projects/demo/test-gen' },
+  { step: 7, label: 'Review', path: '/app/projects/demo/test-gen' },
 ];
 
 interface GenerationStepperProps {
@@ -27,58 +26,75 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
   const effectiveCompleted = Math.max(completedStep, activeStep - 1);
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto py-2 scrollbar-thin">
-      {stages.map((stage, idx) => {
-        const isCompleted = stage.step <= effectiveCompleted && stage.step !== activeStep;
-        const isCurrent = stage.step === activeStep;
-        const canClick = stage.step <= effectiveCompleted + 1;
-        const isLocked = stage.step > effectiveCompleted + 1;
+    <div className="w-full overflow-x-auto py-3.5 px-2 sm:px-4 scrollbar-none">
+      <div className="flex items-start justify-between min-w-[700px] lg:min-w-0 w-full relative">
+        {stages.map((stage, idx) => {
+          const isCompleted = stage.step <= effectiveCompleted && stage.step !== activeStep;
+          const isCurrent = stage.step === activeStep;
+          const canClick = stage.step <= effectiveCompleted + 1;
+          const isLocked = stage.step > effectiveCompleted + 1;
 
-        return (
-          <div key={stage.step} className="flex items-center">
-            {idx > 0 && (
-              <div
+          return (
+            <div key={stage.step} className="flex-1 relative flex flex-col items-center group">
+              {/* Connector line connecting from previous circle to current circle */}
+              {idx > 0 && (
+                <div
+                  className={cn(
+                    'absolute top-[16px] sm:top-[18px] right-1/2 left-[-50%] h-[2.5px] -translate-y-1/2 transition-colors duration-300 pointer-events-none',
+                    stage.step <= activeStep ? 'bg-scarlet-500' : 'bg-border/80'
+                  )}
+                />
+              )}
+
+              {/* Step Circle Button on Top */}
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => canClick && navigate(stage.path)}
                 className={cn(
-                  'h-px w-6 lg:w-12 shrink-0 mx-2 transition-colors',
-                  stage.step <= activeStep ? 'bg-border' : 'bg-border/50'
+                  'relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed',
+                  isCurrent &&
+                  'bg-scarlet-500 text-white font-extrabold shadow-md shadow-scarlet-500/30 ring-4 ring-scarlet-500/20 scale-105',
+                  isCompleted &&
+                  'bg-scarlet-500 text-white font-bold shadow-xs hover:bg-scarlet-600',
+                  !isCurrent &&
+                  !isCompleted &&
+                  'bg-white border-2 border-border text-muted-foreground/70 font-semibold hover:border-scarlet-300'
                 )}
-              />
-            )}
-            <button
-              disabled={isLocked}
-              onClick={() => canClick && navigate(stage.path)}
-              className={cn(
-                'group flex shrink-0 items-center gap-2 lg:gap-2.5 px-1 py-1 transition-colors relative',
-                isCurrent && 'text-scarlet-500 font-bold',
-                isCompleted && 'text-ink hover:text-scarlet-500 font-medium',
-                !isCompleted && !isCurrent && 'text-muted-foreground font-medium',
-                isLocked && 'cursor-default opacity-50'
-              )}
-              aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
-            >
-              {isCompleted ? (
-                <span className="flex h-6 w-6 lg:h-7 lg:w-7 items-center justify-center rounded-full bg-teal-500 text-white shadow-sm">
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
+              >
+                <span className="text-xs sm:text-sm font-bold">{stage.step}</span>
+              </button>
+
+              {/* Step Label Underneath */}
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => canClick && navigate(stage.path)}
+                className={cn(
+                  'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
+                  isCurrent && 'text-scarlet-600 font-bold',
+                  isCompleted && 'text-ink font-semibold hover:text-scarlet-600',
+                  !isCurrent && !isCompleted && 'text-muted-foreground/75 font-medium hover:text-ink'
+                )}
+              >
+                <span
+                  className={cn(
+                    'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[95px] sm:max-w-[110px] block',
+                    isCurrent
+                      ? 'font-bold text-scarlet-600'
+                      : isCompleted
+                        ? 'font-semibold text-ink'
+                        : 'font-medium text-muted-foreground/75'
+                  )}
+                >
+                  {stage.label}
                 </span>
-              ) : isCurrent ? (
-                <span className="flex h-6 w-6 lg:h-7 lg:w-7 items-center justify-center rounded-full bg-scarlet-500 text-xs font-bold text-white shadow-sm ring-2 ring-scarlet-500/20">
-                  {stage.step}
-                </span>
-              ) : (
-                <span className="flex h-6 w-6 lg:h-7 lg:w-7 items-center justify-center rounded-full bg-surface-alt border border-border/80 text-xs font-medium text-muted-foreground">
-                  {stage.step}
-                </span>
-              )}
-              <span className={cn(
-                'hidden lg:inline whitespace-nowrap text-xs lg:text-sm',
-                isCurrent ? 'font-bold text-scarlet-500' : isCompleted ? 'font-medium text-ink' : 'font-medium text-muted-foreground'
-              )}>
-                {stage.label}
-              </span>
-            </button>
-          </div>
-        );
-      })}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

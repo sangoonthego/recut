@@ -63,7 +63,7 @@ export function ContentAnglesPage() {
   return (
     <div className="min-h-screen bg-canvas pb-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
-        
+
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-4">
           <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
@@ -117,7 +117,7 @@ export function ContentAnglesPage() {
 
         {/* 2-Column Main Workspace */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          
+
           {/* ======================================================== */}
           {/* LEFT COLUMN (lg:col-span-8): 2x2 Recommendation Grid     */}
           {/* ======================================================== */}
@@ -135,8 +135,8 @@ export function ContentAnglesPage() {
                       isSelected
                         ? 'border-2 border-scarlet-500 ring-2 ring-scarlet-500/10'
                         : angle.isLimited
-                        ? 'border-border hover:border-border/80 opacity-90'
-                        : 'border-border hover:border-border/80 hover:shadow-md'
+                          ? 'border-border hover:border-border/80 opacity-90'
+                          : 'border-border hover:border-border/80 hover:shadow-md'
                     )}
                   >
                     {/* Selected Badge */}

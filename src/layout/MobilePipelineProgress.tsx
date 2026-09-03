@@ -35,7 +35,7 @@ export function MobilePipelineProgress() {
         <SheetTrigger asChild>
           <button className="flex w-full items-center justify-between">
             <div className="flex items-center gap-3 flex-1">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-scarlet-500 text-xs font-bold text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                 {currentStep}
               </span>
               <div className="flex-1 min-w-0">
@@ -71,7 +71,7 @@ export function MobilePipelineProgress() {
                   }}
                   className={cn(
                     'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors',
-                    isCurrent && 'bg-scarlet-50',
+                    isCurrent && 'bg-primary/10',
                     canClick && !isCurrent && 'hover:bg-surface-alt',
                     isLocked && 'opacity-40 cursor-not-allowed'
                   )}
@@ -79,7 +79,7 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0',
-                      isCurrent && 'bg-scarlet-500 text-white',
+                      isCurrent && 'bg-primary text-primary-foreground',
                       isCompleted && !isCurrent && 'bg-teal-500 text-white',
                       !isCompleted && !isCurrent && 'bg-border text-muted-foreground'
                     )}
@@ -95,7 +95,7 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'text-sm font-medium',
-                      isCurrent && 'text-scarlet-600',
+                      isCurrent && 'text-primary',
                       isCompleted && !isCurrent && 'text-teal-600',
                       !isCompleted && !isCurrent && !isLocked && 'text-ink',
                       isLocked && 'text-muted-foreground'

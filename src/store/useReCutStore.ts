@@ -103,7 +103,7 @@ export function getCompletedStep(stage: PipelineStage): number {
   }
 }
 
-import { defaultCreativeSettings, type CreativeSettings } from '@/data/demoGeneration';
+import { defaultCreativeSettings, type CreativeSettings, type ExtractedProductInfo, demoNuviaProductAnalysis } from '@/data/demoGeneration';
 
 /* ------------------------------------------------------------------ */
 /*  State interface                                                    */
@@ -116,6 +116,8 @@ interface ReCutState {
   uploadedVideo: File | null;
   project: Project | null;
   creativeMetadata: CreativeMetadata | null;
+  productProfile: ExtractedProductInfo | null;
+  setProductProfile: (profile: ExtractedProductInfo | null) => void;
   scenes: Scene[];
   functionalTimeline: TimelineSegment[];
   performanceData: PerformanceData | null;
@@ -189,6 +191,7 @@ const initialState = {
   uploadedVideo: null,
   project: null,
   creativeMetadata: null,
+  productProfile: demoNuviaProductAnalysis,
   scenes: [],
   functionalTimeline: [],
   performanceData: null,
@@ -222,6 +225,7 @@ export const useReCutStore = create<ReCutState>()(
       confidenceMemory: demoLearningRecords,
 
       setProjectMode: (mode) => set({ projectMode: mode }),
+      setProductProfile: (profile) => set({ productProfile: profile }),
       setCreativeSettings: (settings) =>
         set((state) => ({
           creativeSettings: { ...state.creativeSettings, ...settings },
@@ -253,6 +257,7 @@ export const useReCutStore = create<ReCutState>()(
           currentStep: 1,
           project: demoProject,
           creativeMetadata: demoCreativeMetadata,
+          productProfile: demoNuviaProductAnalysis,
           scenes: [],
           functionalTimeline: [],
           performanceData: null,

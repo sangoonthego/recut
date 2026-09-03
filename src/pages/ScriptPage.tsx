@@ -202,7 +202,7 @@ export function ScriptPage() {
   return (
     <div className="min-h-screen bg-canvas pb-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
-        
+
         {/* ======================================================== */}
         {/* TOP HEADER & INFO BANNER                                 */}
         {/* ======================================================== */}
@@ -256,12 +256,12 @@ export function ScriptPage() {
         {/* MAIN WORKSPACE (Master - Detail layout)                   */}
         {/* ======================================================== */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          
+
           {/* ======================================================== */}
           {/* LEFT COLUMN: SCRIPT LIST (lg:col-span-4 / ~33%)          */}
           {/* ======================================================== */}
           <div className="lg:col-span-4 space-y-4">
-            
+
             {/* 1. KỊCH BẢN ĐANG DÙNG (CANONICAL RECOMMENDED) */}
             <div>
               <div className="flex items-center gap-2 pb-1.5">
@@ -411,7 +411,7 @@ export function ScriptPage() {
           {/* ======================================================== */}
           <div className="lg:col-span-8">
             <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
-              
+
               {/* Detail Header Area */}
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-4 border-b border-border/80">
                 <div>
@@ -467,7 +467,7 @@ export function ScriptPage() {
 
               {/* Sub-grid: Voice-over Script (Left) & Why / Pacing (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-5">
-                
+
                 {/* ---------------------------------------------------- */}
                 {/* SUB-COLUMN 1: VOICE-OVER SCRIPT (lg:col-span-7)      */}
                 {/* ---------------------------------------------------- */}
@@ -547,7 +547,7 @@ export function ScriptPage() {
                 {/* SUB-COLUMN 2: WHY REASONING & PACING (lg:col-span-5) */}
                 {/* ---------------------------------------------------- */}
                 <div className="lg:col-span-5 space-y-5 lg:pl-2">
-                  
+
                   {/* 1. Vì sao ReCut chọn kịch bản này? */}
                   <div>
                     <h4 className="text-xs font-bold text-ink mb-2.5">
@@ -585,7 +585,7 @@ export function ScriptPage() {
                     <h4 className="text-xs font-bold text-ink mb-2.5">
                       Cấu trúc kịch bản
                     </h4>
-                    
+
                     {/* Visual Segmented Bar */}
                     <div className="flex h-3 w-full overflow-hidden rounded-md bg-surface-alt gap-0.5">
                       {selectedScript.timelineStructure.map((seg, idx) => (
@@ -713,10 +713,10 @@ export function ScriptPage() {
                         idx === 0
                           ? '/mock-media/generation/nuvia-cream.jpg'
                           : idx === 1
-                          ? '/mock-media/projects/nuvia-cream-creator.jpg'
-                          : idx === 2
-                          ? '/mock/mock-15.jpg'
-                          : '/mock/mock-22.jpg'
+                            ? '/mock-media/projects/nuvia-cream-creator.jpg'
+                            : idx === 2
+                              ? '/mock/mock-15.jpg'
+                              : '/mock/mock-22.jpg'
                       }
                       alt={seg.role}
                       className="h-full w-full object-cover"

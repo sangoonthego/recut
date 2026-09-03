@@ -93,7 +93,7 @@ export function CreativeSettingsPage() {
   return (
     <div className="min-h-screen bg-canvas pb-16">
       <div className="mx-auto max-w-[1200px] px-4 pt-4 sm:px-6 lg:px-8">
-        
+
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-5">
           <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
@@ -109,7 +109,7 @@ export function CreativeSettingsPage() {
 
         {/* 2-Column Main Workspace */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          
+
           {/* ======================================================== */}
           {/* LEFT COLUMN (lg:col-span-7): Cấu hình creative          */}
           {/* ======================================================== */}
@@ -121,7 +121,7 @@ export function CreativeSettingsPage() {
               </div>
 
               <div className="space-y-4 pt-4">
-                
+
                 {/* 1. Tone giọng & Ngôn ngữ */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                   {/* Tone giọng (col-span-7) */}

@@ -57,7 +57,7 @@ export function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1100px] px-6 lg:px-10 pb-20 pt-4">
+      <main className="mx-auto w-full max-w-[1440px] px-6 pb-20 pt-4 lg:px-8">
         {/* Main Title */}
         <section className="mx-auto flex flex-col items-center text-center">
           <h1 className="text-[32px] font-bold tracking-tight text-ink">

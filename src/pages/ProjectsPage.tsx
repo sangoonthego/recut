@@ -352,7 +352,7 @@ export function ProjectsPage() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              className="mt-2 h-10 rounded-xl bg-scarlet-500 px-4 text-white shadow-[0_7px_18px_rgba(242,27,34,0.18)] hover:bg-scarlet-600 sm:mt-0"
+              className="mt-2 h-10 rounded-xl bg-scarlet-500 px-4 text-white shadow-theme-action hover:bg-scarlet-600 sm:mt-0"
             >
               <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
               Dự án mới
