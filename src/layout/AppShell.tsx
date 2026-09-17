@@ -39,33 +39,37 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="theme-canvas relative flex h-screen w-full gap-2 overflow-hidden p-2 lg:gap-3 lg:p-3">
-      <div className="hidden h-full shrink-0 lg:block">
+    <div className="theme-canvas relative min-h-screen w-full overflow-x-hidden">
+      {/* Fixed Desktop Sidebar Rail (Instagram-style hover reveal) */}
+      <div className="hidden lg:block">
         <Sidebar />
       </div>
 
+      {/* Mobile Navigation Drawer */}
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent
           side="left"
-          className="w-[272px] border-0 bg-transparent p-2 shadow-none"
+          className="w-[240px] border-r border-border bg-background p-0 shadow-xl"
         >
-          <Sidebar onNavigate={() => setSidebarOpen(false)} />
+          <Sidebar onNavigate={() => setSidebarOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
 
+      {/* Mobile Menu Toggle Button */}
       <button
         type="button"
         onClick={() => setSidebarOpen(true)}
-        className="absolute left-3 top-3 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-ink shadow-sm transition-colors hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+        className="fixed left-3 top-3 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-ink shadow-xs transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
         aria-label="Mở thanh điều hướng"
       >
         <Menu className="h-4 w-4" />
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
+      {/* Main Workspace — Constant 72px left offset on desktop: zero layout shift on sidebar hover */}
+      <div className="flex min-w-0 min-h-screen flex-1 flex-col overflow-hidden bg-transparent lg:pl-[72px]">
         <main className="relative flex-1 overflow-y-auto bg-transparent pt-12 scrollbar-thin lg:pt-0">
           {showStepper && (
-            <div className="px-4 pt-2 md:px-6 lg:px-8">
+            <div className="mx-auto max-w-[1140px] px-4 pt-2 md:px-6 lg:px-10">
               <div className="hidden md:block">
                 {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <PipelineStepper />}
               </div>
