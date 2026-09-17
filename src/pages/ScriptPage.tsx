@@ -173,10 +173,10 @@ export function ScriptPage() {
       sources: ['Custom Prompt', 'Product Analysis', 'Pattern Memory'],
       recutInsight: 'Kịch bản bổ sung giúp đa dạng hóa góc tiếp cận khi bước vào giai đoạn tạo biến thể.',
       timelineStructure: [
-        { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 20 },
-        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–6s)', percentage: 20 },
-        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (6–11s)', percentage: 33.33 },
-        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (11–15s)', percentage: 26.67 },
+        { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 20 },
+        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-garnet', legendColor: 'bg-garnet', label: 'Reveal (3–6s)', percentage: 20 },
+        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-accent', legendColor: 'bg-accent', label: 'Demo (6–11s)', percentage: 33.33 },
+        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-indian-red', legendColor: 'bg-indian-red', label: 'CTA (11–15s)', percentage: 26.67 },
       ],
     };
 
@@ -200,19 +200,19 @@ export function ScriptPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pb-16">
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-transparent pb-16">
+      <div className="mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
 
         {/* ======================================================== */}
         {/* TOP HEADER & INFO BANNER                                 */}
         {/* ======================================================== */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100/70 text-purple-700 mt-1">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary mt-1">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
+              <span className="text-xs font-semibold uppercase tracking-wider text-garnet dark:text-gold">
                 Bước 5 / 7 · Generation
               </span>
               <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
@@ -224,14 +224,14 @@ export function ScriptPage() {
             </div>
           </div>
 
-          {/* Top-right Purple Info Card */}
-          <div className="flex items-start gap-2.5 rounded-2xl bg-purple-50/70 border border-purple-100/90 p-3 max-w-xs md:max-w-sm shrink-0">
-            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple-200/80 text-purple-800 mt-0.5">
+          {/* Top-right Info Card */}
+          <div className="flex items-start gap-2.5 rounded-2xl bg-primary/5 border border-primary/15 p-3 max-w-xs md:max-w-sm shrink-0">
+            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary mt-0.5">
               <Info className="h-3 w-3" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-purple-900">Về kịch bản</h4>
-              <p className="text-[11px] text-purple-800/80 leading-relaxed mt-0.5">
+              <h4 className="text-xs font-bold text-ink">Về kịch bản</h4>
+              <p className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">
                 ReCut tạo kịch bản dựa trên Product DNA và dữ liệu tham chiếu.
               </p>
             </div>
@@ -241,12 +241,12 @@ export function ScriptPage() {
         {/* ======================================================== */}
         {/* CONTEXT STRIP                                            */}
         {/* ======================================================== */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-purple-50/40 px-3.5 py-2 border border-purple-100/90 text-xs shadow-sm">
-          <div className="flex h-4 w-4 items-center justify-center rounded-full bg-purple-200 text-purple-900 font-bold text-[10px]">
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-primary/5 px-3.5 py-2 border border-primary/15 text-xs shadow-sm">
+          <div className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-primary font-bold text-[10px]">
             !
           </div>
-          <span className="font-bold text-purple-900">Bạn đang tạo video</span>
-          <span className="text-purple-300">·</span>
+          <span className="font-bold text-primary">Bạn đang tạo video</span>
+          <span className="text-primary/30">·</span>
           <span className="text-muted-foreground font-medium">
             {activeAngle?.title || 'Proof-first Demo'} · {creativeSettings.tone} · {creativeSettings.duration} · {creativeSettings.language} · {creativeSettings.format} · {creativeSettings.objective}
           </span>
@@ -275,7 +275,7 @@ export function ScriptPage() {
                 className={cn(
                   'relative rounded-2xl border p-4 transition-all cursor-pointer shadow-sm',
                   activeScriptId === recommendedScript.id
-                    ? 'border-2 border-scarlet-500 bg-scarlet-50/20 shadow-md ring-2 ring-scarlet-500/10'
+                    ? 'border-2 border-primary bg-primary/5 shadow-md ring-2 ring-primary/10'
                     : 'border-border bg-surface hover:border-border/80 hover:bg-surface-alt/40'
                 )}
               >
@@ -283,19 +283,19 @@ export function ScriptPage() {
                   <div className="flex items-center gap-2">
                     <span className={cn(
                       "flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold shadow-sm",
-                      activeScriptId === recommendedScript.id ? "bg-scarlet-500 text-white" : "bg-surface-alt text-muted-foreground border border-border"
+                      activeScriptId === recommendedScript.id ? "bg-primary text-primary-foreground" : "bg-surface-alt text-muted-foreground border border-border"
                     )}>
                       {recommendedScript.number}
                     </span>
 
-                    <div className="flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200/80 px-2 py-0.5 text-[10px] font-bold text-scarlet-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-scarlet-500"></span>
+                    <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary">
+                      <span className="h-1.5 w-1.5 rounded-full bg-primary"></span>
                       AI đề xuất
                     </div>
                   </div>
 
                   {activeScriptId === recommendedScript.id ? (
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm shrink-0">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm shrink-0">
                       <Check className="h-3 w-3 stroke-[3]" />
                     </div>
                   ) : (
@@ -346,7 +346,7 @@ export function ScriptPage() {
                       className={cn(
                         'relative rounded-2xl border p-3.5 transition-all cursor-pointer shadow-xs',
                         isSelected
-                          ? 'border-2 border-scarlet-500 bg-white shadow-sm ring-2 ring-scarlet-500/10'
+                          ? 'border-2 border-primary bg-surface shadow-sm ring-2 ring-primary/10'
                           : 'border-border/80 bg-surface/90 hover:border-border hover:bg-surface-alt/50'
                       )}
                     >
@@ -354,7 +354,7 @@ export function ScriptPage() {
                         <div className="flex items-center gap-2">
                           <span className={cn(
                             "flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold",
-                            isSelected ? "bg-scarlet-500 text-white" : "border border-border bg-surface-alt text-muted-foreground"
+                            isSelected ? "bg-primary text-primary-foreground" : "border border-border bg-surface-alt text-muted-foreground"
                           )}>
                             {script.number}
                           </span>
@@ -364,7 +364,7 @@ export function ScriptPage() {
                         </div>
 
                         {isSelected ? (
-                          <div className="flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm shrink-0">
+                          <div className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm shrink-0">
                             <Check className="h-2.5 w-2.5 stroke-[3]" />
                           </div>
                         ) : (
@@ -391,7 +391,7 @@ export function ScriptPage() {
                   onClick={() => setIsCreateScriptOpen(true)}
                   className="w-full flex items-center gap-2.5 rounded-2xl border border-dashed border-border bg-surface-alt/30 p-3 text-left transition-all hover:bg-surface-alt hover:border-border/90"
                 >
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-border bg-white text-ink shadow-xs shrink-0">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-border bg-surface text-ink shadow-xs shrink-0">
                     <Plus className="h-3.5 w-3.5" />
                   </div>
                   <div>
@@ -416,8 +416,8 @@ export function ScriptPage() {
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-4 border-b border-border/80">
                 <div>
                   {selectedScript.isAiRecommended && (
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200/80 px-2.5 py-0.5 text-xs font-bold text-scarlet-600 mb-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-scarlet-500 animate-pulse"></span>
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-xs font-bold text-primary mb-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse"></span>
                       AI đề xuất
                     </div>
                   )}
@@ -448,7 +448,7 @@ export function ScriptPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-alt px-2.5 py-1 text-xs font-semibold text-ink">
-                      <Target className="h-3.5 w-3.5 text-scarlet-500" />
+                      <Target className="h-3.5 w-3.5 text-garnet" />
                       <span>{creativeSettings.objective}</span>
                     </div>
                   </div>
@@ -487,14 +487,14 @@ export function ScriptPage() {
                       {selectedScript.segments.map((segment, idx) => (
                         <div key={idx} className="relative">
                           {/* Marker */}
-                          <div className="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-white bg-scarlet-500 ring-2 ring-scarlet-500/20 shadow-sm" />
+                          <div className="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-surface bg-primary ring-2 ring-primary/20 shadow-sm" />
 
                           {/* Header */}
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-muted-foreground">
                               {segment.timeRange}
                             </span>
-                            <span className="text-xs font-bold text-scarlet-600 tracking-wide uppercase">
+                            <span className="text-xs font-bold text-primary tracking-wide uppercase">
                               {segment.role}
                             </span>
                           </div>
@@ -534,10 +534,10 @@ export function ScriptPage() {
 
                       {/* Soundwave Bars */}
                       <div className="flex items-center gap-0.5 h-4">
-                        <span className={cn("w-1 rounded-full bg-purple-500 transition-all", isPlaying ? "h-3.5 animate-pulse" : "h-2")} />
-                        <span className={cn("w-1 rounded-full bg-purple-600 transition-all", isPlaying ? "h-4 animate-bounce" : "h-3")} />
-                        <span className={cn("w-1 rounded-full bg-purple-500 transition-all", isPlaying ? "h-2.5 animate-pulse" : "h-1.5")} />
-                        <span className={cn("w-1 rounded-full bg-purple-700 transition-all", isPlaying ? "h-4.5 animate-bounce" : "h-2")} />
+                        <span className={cn("w-1 rounded-full bg-primary transition-all", isPlaying ? "h-3.5 animate-pulse" : "h-2")} />
+                        <span className={cn("w-1 rounded-full bg-garnet transition-all", isPlaying ? "h-4 animate-bounce" : "h-3")} />
+                        <span className={cn("w-1 rounded-full bg-primary transition-all", isPlaying ? "h-2.5 animate-pulse" : "h-1.5")} />
+                        <span className={cn("w-1 rounded-full bg-deep-wine transition-all", isPlaying ? "h-4.5 animate-bounce" : "h-2")} />
                       </div>
                     </div>
                   </div>
@@ -556,7 +556,7 @@ export function ScriptPage() {
                     <div className="space-y-2">
                       {selectedScript.whySuitable.map((reason, idx) => (
                         <div key={idx} className="flex items-start gap-2 text-xs text-ink/90 font-medium">
-                          <Check className="h-4 w-4 text-teal-600 shrink-0 mt-0.5 stroke-[2.5]" />
+                          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 stroke-[2.5]" />
                           <span>{reason}</span>
                         </div>
                       ))}
@@ -572,7 +572,7 @@ export function ScriptPage() {
                       {selectedScript.sources.map((src, idx) => (
                         <span
                           key={idx}
-                          className="rounded-lg bg-sky-50 text-sky-700 border border-sky-200/80 px-2.5 py-1 text-[11px] font-semibold"
+                          className="rounded-lg bg-primary/10 text-primary border border-primary/20 px-2.5 py-1 text-[11px] font-semibold"
                         >
                           {src}
                         </span>
@@ -619,12 +619,12 @@ export function ScriptPage() {
                   </div>
 
                   {/* 4. Gợi ý từ ReCut */}
-                  <div className="rounded-xl bg-purple-50/70 border border-purple-100/90 p-3.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-purple-900">
-                      <Sparkles className="h-4 w-4 text-purple-600 shrink-0" />
+                  <div className="rounded-xl bg-primary/5 border border-primary/15 p-3.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <Sparkles className="h-4 w-4 text-primary shrink-0" />
                       <span>Gợi ý từ ReCut</span>
                     </div>
-                    <p className="mt-1 text-xs text-purple-900/80 leading-relaxed font-medium">
+                    <p className="mt-1 text-xs text-ink/80 leading-relaxed font-medium">
                       {selectedScript.recutInsight}
                     </p>
                   </div>
@@ -652,7 +652,7 @@ export function ScriptPage() {
           </Button>
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground font-medium">
-            <div className="flex items-center gap-1.5 text-teal-600">
+            <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-4 w-4" />
               <span>Đã lưu 1 phút trước</span>
             </div>
@@ -665,7 +665,7 @@ export function ScriptPage() {
 
           <Button
             onClick={handleApproveAndContinue}
-            className="h-10 gap-2 rounded-xl bg-scarlet-500 px-6 text-xs font-bold text-white shadow-md shadow-scarlet-500/20 hover:bg-scarlet-600 transition-all active:scale-95"
+            className="h-10 gap-2 rounded-xl bg-garnet px-6 text-xs font-bold text-white shadow-md shadow-garnet/20 hover:bg-garnet/90 transition-all active:scale-95"
           >
             Duyệt kịch bản & tạo biến thể
             <ArrowRight className="h-4 w-4" />
@@ -678,7 +678,7 @@ export function ScriptPage() {
       {/* MODAL 1: STORYBOARD CHI TIẾT                             */}
       {/* ======================================================== */}
       <Dialog open={isStoryboardOpen} onOpenChange={setIsStoryboardOpen}>
-        <DialogContent className="sm:max-w-3xl bg-white rounded-2xl p-6 max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl bg-surface border-border rounded-2xl p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center justify-between">
               <div>
@@ -700,10 +700,10 @@ export function ScriptPage() {
               >
                 <div className="md:col-span-4 space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-ink text-white px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded bg-ink text-surface px-2 py-0.5 text-[10px] font-bold">
                       Scene {idx + 1}
                     </span>
-                    <span className="text-xs font-bold text-scarlet-600">
+                    <span className="text-xs font-bold text-primary">
                       {seg.role} ({seg.timeRange})
                     </span>
                   </div>
@@ -732,7 +732,7 @@ export function ScriptPage() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                       Lời thoại Voice-over:
                     </span>
-                    <p className="text-xs font-bold text-ink mt-0.5 bg-white p-2.5 rounded-lg border border-border/80">
+                    <p className="text-xs font-bold text-ink mt-0.5 bg-surface-alt/50 p-2.5 rounded-lg border border-border/80">
                       “{seg.text}”
                     </p>
                   </div>
@@ -763,7 +763,7 @@ export function ScriptPage() {
                 setIsStoryboardOpen(false);
                 toast.success('Đã lưu cấu trúc storyboard');
               }}
-              className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl text-xs font-bold"
+              className="bg-garnet hover:bg-garnet/90 text-white rounded-xl text-xs font-bold shadow-md shadow-garnet/20"
             >
               Áp dụng storyboard này
             </Button>
@@ -775,7 +775,7 @@ export function ScriptPage() {
       {/* MODAL 2: TẠO THÊM KỊCH BẢN MỚI                           */}
       {/* ======================================================== */}
       <Dialog open={isCreateScriptOpen} onOpenChange={setIsCreateScriptOpen}>
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
+        <DialogContent className="sm:max-w-md bg-surface border-border rounded-2xl p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-ink">
               Tạo thêm kịch bản mới
@@ -818,7 +818,7 @@ export function ScriptPage() {
             </Button>
             <Button
               onClick={handleCreateNewScript}
-              className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl text-xs font-bold"
+              className="bg-garnet hover:bg-garnet/90 text-white rounded-xl text-xs font-bold shadow-md shadow-garnet/20"
             >
               Sinh kịch bản
             </Button>

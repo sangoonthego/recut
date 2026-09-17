@@ -61,8 +61,8 @@ export function ContentAnglesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pb-16">
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-transparent pb-16">
+      <div className="mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
 
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-4">
@@ -79,14 +79,14 @@ export function ContentAnglesPage() {
 
         {/* Context Strip: Dựa trên Product DNA */}
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-surface p-2.5 border border-border/80 shadow-sm text-xs">
-          <div className="flex items-center gap-1.5 font-bold text-purple-700 mr-2 pl-2">
-            <Sparkles className="h-4 w-4 text-purple-600" />
+          <div className="flex items-center gap-1.5 font-bold text-primary mr-2 pl-2">
+            <Sparkles className="h-4 w-4 text-primary" />
             <span>Dựa trên Product DNA</span>
           </div>
 
           {/* Chip 1: Tone */}
-          <div className="flex items-center gap-1 rounded-lg border border-purple-100 bg-purple-50/50 px-2.5 py-1 font-semibold text-purple-700">
-            <Gem className="h-3 w-3 text-purple-600" />
+          <div className="flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-2.5 py-1 font-semibold text-primary">
+            <Gem className="h-3 w-3 text-primary" />
             <span>{creativeSettings.tone}</span>
           </div>
 
@@ -110,7 +110,7 @@ export function ContentAnglesPage() {
 
           {/* Chip 5: Objective */}
           <div className="flex items-center gap-1 rounded-lg border border-border bg-surface-alt px-2.5 py-1 font-semibold text-ink">
-            <Target className="h-3 w-3 text-scarlet-500" />
+            <Target className="h-3 w-3 text-primary" />
             <span>{creativeSettings.objective}</span>
           </div>
         </div>
@@ -133,15 +133,15 @@ export function ContentAnglesPage() {
                     className={cn(
                       'group relative flex flex-col rounded-2xl border bg-surface p-5 transition-all cursor-pointer shadow-sm',
                       isSelected
-                        ? 'border-2 border-scarlet-500 ring-2 ring-scarlet-500/10'
+                        ? 'border-2 border-primary ring-2 ring-primary/10'
                         : angle.isLimited
                           ? 'border-border hover:border-border/80 opacity-90'
-                          : 'border-border hover:border-border/80 hover:shadow-md'
+                          : 'border-border hover:border-primary/40 hover:shadow-md'
                     )}
                   >
                     {/* Selected Badge */}
                     {isSelected && (
-                      <div className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                      <div className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}
@@ -150,11 +150,11 @@ export function ContentAnglesPage() {
                     <div className="flex items-start justify-between pb-3.5">
                       <div className="flex items-center gap-2">
                         {isSelected ? (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-scarlet-500 text-xs font-bold text-white shadow-sm">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm">
                             {angle.rank}
                           </span>
                         ) : (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-purple-200 bg-purple-50 text-xs font-bold text-purple-700">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-alt text-xs font-bold text-muted-foreground">
                             {angle.rank}
                           </span>
                         )}
@@ -163,13 +163,13 @@ export function ContentAnglesPage() {
 
                       {!isSelected && (
                         <div className="text-right">
-                          <span className="text-sm font-bold text-rose-500">{angle.suitability}%</span>
+                          <span className="text-sm font-bold text-primary">{angle.suitability}%</span>
                           <div className="text-[10px] text-muted-foreground font-medium leading-none">Độ phù hợp</div>
                         </div>
                       )}
                       {isSelected && (
                         <div className="text-right mr-5">
-                          <span className="text-sm font-bold text-scarlet-500">{angle.suitability}%</span>
+                          <span className="text-sm font-bold text-primary">{angle.suitability}%</span>
                           <div className="text-[10px] text-muted-foreground font-medium leading-none">Độ phù hợp</div>
                         </div>
                       )}
@@ -200,7 +200,7 @@ export function ContentAnglesPage() {
                         {/* "Vì sao phù hợp" section */}
                         {!angle.isLimited && (
                           <div className="mt-2.5">
-                            <div className="text-[11px] font-bold text-purple-700 mb-1">Vì sao phù hợp</div>
+                            <div className="text-[11px] font-bold text-primary mb-1">Vì sao phù hợp</div>
                             <ul className="space-y-0.5 text-[11px] text-ink/80">
                               {angle.reasons.map((reason, rIdx) => (
                                 <li key={rIdx} className="flex items-center gap-1.5 truncate">
@@ -216,8 +216,8 @@ export function ContentAnglesPage() {
 
                     {/* Limited Warning Banner (For Angle 4) */}
                     {angle.isLimited && (
-                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2 text-xs font-semibold text-amber-800">
-                        <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-accent/20 border border-accent/30 px-3 py-2 text-xs font-semibold text-accent-foreground">
+                        <Lock className="h-3.5 w-3.5 text-accent-foreground shrink-0" />
                         <span>{angle.limitedReason}</span>
                       </div>
                     )}
@@ -227,7 +227,7 @@ export function ContentAnglesPage() {
                       {angle.sources.map((source, sIdx) => (
                         <span
                           key={sIdx}
-                          className="rounded-md border border-purple-100 bg-purple-50/50 px-2 py-0.5 text-[10px] font-medium text-purple-700"
+                          className="rounded-md border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary"
                         >
                           {source}
                         </span>
@@ -246,17 +246,17 @@ export function ContentAnglesPage() {
             <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
               <div className="flex items-center justify-between pb-5">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-purple-600" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                   <h2 className="text-base font-bold text-ink">Tóm tắt insight</h2>
                 </div>
-                <span className="rounded-md bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-700 border border-purple-100">
+                <span className="rounded-md bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary border border-primary/20">
                   Powered by Product DNA
                 </span>
               </div>
 
               {/* Product Preview Box */}
               <div className="flex items-center gap-4 rounded-xl bg-surface-alt/60 p-3.5 mb-5 border border-border/60">
-                <div className="h-16 w-16 overflow-hidden rounded-xl bg-white border border-border shrink-0">
+                <div className="h-16 w-16 overflow-hidden rounded-xl bg-card border border-border shrink-0">
                   <img
                     src={demoProductDnaSummary.image}
                     alt={demoProductDnaSummary.productName}
@@ -272,8 +272,8 @@ export function ContentAnglesPage() {
               {/* 4 Insight Rows */}
               <div className="space-y-2.5">
                 {/* Benefit chính */}
-                <div className="flex items-center gap-3 rounded-xl bg-purple-50/40 border border-purple-100/70 p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-surface-alt/70 border border-border/70 p-3 text-xs">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Shield className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -283,8 +283,8 @@ export function ContentAnglesPage() {
                 </div>
 
                 {/* Proof mạnh */}
-                <div className="flex items-center gap-3 rounded-xl bg-purple-50/40 border border-purple-100/70 p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-surface-alt/70 border border-border/70 p-3 text-xs">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Star className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -294,8 +294,8 @@ export function ContentAnglesPage() {
                 </div>
 
                 {/* Audience cue */}
-                <div className="flex items-center gap-3 rounded-xl bg-purple-50/40 border border-purple-100/70 p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-surface-alt/70 border border-border/70 p-3 text-xs">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Heart className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -305,8 +305,8 @@ export function ContentAnglesPage() {
                 </div>
 
                 {/* Tone gợi ý */}
-                <div className="flex items-center gap-3 rounded-xl bg-purple-50/40 border border-purple-100/70 p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-3 rounded-xl bg-surface-alt/70 border border-border/70 p-3 text-xs">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Smile className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -319,13 +319,13 @@ export function ContentAnglesPage() {
               {/* ReCut gợi ý */}
               <div className="mt-6 pt-5 border-t border-border/80">
                 <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="h-4 w-4 text-purple-600" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                   <h4 className="text-xs font-bold text-ink">ReCut gợi ý</h4>
                 </div>
                 <div className="space-y-2 text-xs">
                   {demoProductDnaSummary.recutSuggestions.map((sug, idx) => (
                     <div key={idx} className="flex items-center gap-2 text-ink/80 font-medium">
-                      <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                       <span>{sug}</span>
                     </div>
                   ))}
@@ -351,13 +351,13 @@ export function ContentAnglesPage() {
           </Button>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-            <CheckCircle2 className="h-4 w-4 text-teal-600" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             Đã lưu 1 phút trước
           </div>
 
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-scarlet-500 px-6 text-xs font-bold text-white shadow-md shadow-scarlet-500/20 hover:bg-scarlet-600"
+            className="h-10 gap-2 rounded-xl bg-primary px-6 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
           >
             Tiếp tục đến Kịch bản
             <ArrowRight className="h-4 w-4" />

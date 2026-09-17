@@ -29,7 +29,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Creative Diagnosis & Smart Remake"
         subtitle="Phân tích creative quảng cáo, phát hiện vùng yếu và tái tạo thông minh để cải thiện hiệu suất."

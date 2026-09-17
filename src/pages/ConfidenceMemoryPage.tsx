@@ -17,7 +17,7 @@ export function ConfidenceMemoryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Bộ nhớ học hỏi"
         subtitle="Các pattern creative đã được kiểm chứng qua thử nghiệm."
@@ -35,13 +35,13 @@ export function ConfidenceMemoryPage() {
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">Đã kiểm chứng</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-teal-600">
+          <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {confidenceMemory.filter((r) => r.status === 'Đã kiểm chứng').length}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">Đang thử nghiệm</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600">
+          <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
             {confidenceMemory.filter((r) => r.status === 'Đang thử nghiệm').length}
           </p>
         </div>
@@ -59,7 +59,7 @@ export function ConfidenceMemoryPage() {
           <div className="rounded-xl border border-dashed border-border bg-surface-alt py-16 text-center">
             <Brain className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">Chưa có bài học nào được lưu.</p>
-            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-garnet text-white hover:bg-garnet/90 shadow-md shadow-garnet/20">
               Chạy thử nghiệm để tạo bài học
             </Button>
           </div>
@@ -68,8 +68,8 @@ export function ConfidenceMemoryPage() {
             <div
               key={record.id}
               className={cn(
-                'rounded-xl border bg-surface p-5 transition-colors hover:border-scarlet-500/20',
-                record.status === 'Đã kiểm chứng' ? 'border-teal-500/20' : 'border-amber-200'
+                'rounded-xl border bg-surface p-5 transition-colors hover:border-primary/30',
+                record.status === 'Đã kiểm chứng' ? 'border-emerald-500/20' : 'border-amber-200 dark:border-amber-900/40'
               )}
             >
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -78,11 +78,11 @@ export function ConfidenceMemoryPage() {
                   <div className="flex items-start gap-2">
                     <div className={cn(
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                      record.status === 'Đã kiểm chứng' ? 'bg-teal-50' : 'bg-amber-50'
+                      record.status === 'Đã kiểm chứng' ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-amber-50 dark:bg-amber-950/30'
                     )}>
                       <Sparkles className={cn(
                         'h-4 w-4',
-                        record.status === 'Đã kiểm chứng' ? 'text-teal-500' : 'text-amber-500'
+                        record.status === 'Đã kiểm chứng' ? 'text-emerald-500 dark:text-emerald-400' : 'text-amber-500 dark:text-amber-400'
                       )} />
                     </div>
                     <div>
@@ -101,7 +101,7 @@ export function ConfidenceMemoryPage() {
                 {/* Outcome */}
                 <div className="lg:col-span-2">
                   <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Kết quả</p>
-                  <p className="mt-1 text-sm font-medium text-teal-600">{record.outcome}</p>
+                  <p className="mt-1 text-sm font-medium text-emerald-600 dark:text-emerald-400">{record.outcome}</p>
                 </div>
 
                 {/* Confidence */}
@@ -112,7 +112,7 @@ export function ConfidenceMemoryPage() {
                       <div
                         className={cn(
                           'h-full rounded-full',
-                          record.confidence >= 90 ? 'bg-teal-500' : record.confidence >= 70 ? 'bg-amber-500' : 'bg-muted-foreground'
+                          record.confidence >= 90 ? 'bg-emerald-500' : record.confidence >= 70 ? 'bg-amber-500' : 'bg-muted-foreground'
                         )}
                         style={{ width: `${record.confidence}%` }}
                       />
@@ -124,7 +124,7 @@ export function ConfidenceMemoryPage() {
 
                 {/* Status + action */}
                 <div className="flex items-center justify-between gap-2 lg:col-span-2 lg:flex-col lg:items-end lg:justify-center">
-                  <StatusBadge variant={record.status === 'Đã kiểm chứng' ? 'teal' : 'amber'}>
+                  <StatusBadge variant={record.status === 'Đã kiểm chứng' ? 'success' : 'warning'}>
                     {record.status === 'Đã kiểm chứng' && <Check className="h-3 w-3" />}
                     {record.status}
                   </StatusBadge>

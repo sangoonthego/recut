@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,275 +6,191 @@
 
 @layer base {
   :root {
-    /* Foundation: clean unified appearance matching card background */
-    --surface: 0 0% 100%;
-    --background: var(--surface);
-    --foreground: 10 14% 9%;
-    --canvas: var(--surface);
-    --surface-subtle: 30 14% 95%;
-    --surface-elevated: 0 0% 100%;
-    --card: var(--surface);
-    --card-foreground: 10 14% 9%;
-    --popover: var(--surface-elevated);
-    --popover-foreground: 10 14% 9%;
+    /* ================================================================== */
+    /* ReCut Canonical Brand Primitives                                   */
+    /* ================================================================== */
+    /* ================================================================== */
+    /* ReCut Canonical Brand Primitives                                   */
+    /* ================================================================== */
+    --recut-bistro: #210100;
+    --recut-deep-burgundy: #3A000C;
+    --recut-deep-wine: #550B18;
+    --recut-burgundy: #75162E;
+    --recut-garnet: #8C0902;
+    --recut-indian-red: #B14A36;
+    --recut-gold: #E6A341;
+    --recut-butter: #FECE79;
+    --recut-cream: #F2E5C5;
+    --recut-cream-soft: #F8F1E3;
+
+    /* RGB Channel Primitives for Tailwind & alpha compositing */
+    --recut-bistro-rgb: 33 1 0;
+    --recut-deep-burgundy-rgb: 58 0 12;
+    --recut-deep-wine-rgb: 85 11 24;
+    --recut-burgundy-rgb: 117 22 46;
+    --recut-garnet-rgb: 140 9 2;
+    --recut-indian-red-rgb: 177 74 54;
+    --recut-gold-rgb: 230 163 65;
+    --recut-butter-rgb: 254 206 121;
+    --recut-cream-rgb: 242 229 197;
+    --recut-cream-soft-rgb: 248 241 227;
+
+    /* ================================================================== */
+    /* Light Appearance: Soft Cream Canvas (#F8F1E3) + Ivory Cards (#FFFDF8) */
+    /* ================================================================== */
+    --background: var(--recut-cream-soft-rgb); /* #F8F1E3: Light breathable canvas */
+    --foreground: var(--recut-deep-burgundy-rgb); /* #3A000C */
+    --foreground-strong: var(--recut-bistro-rgb); /* #210100 */
+
+    --canvas: var(--recut-cream-soft-rgb); /* #F8F1E3 */
+    --surface: 255 253 248; /* #FFFDF8: Bright warm ivory cards */
+    --surface-subtle: 251 246 234; /* #FBF6EA: Nested sections & field groups */
+    --surface-elevated: 255 255 255; /* #FFFFFF: Elevated controls & inputs */
+
+    --card: 255 253 248; /* #FFFDF8 */
+    --card-foreground: var(--recut-deep-burgundy-rgb);
+
+    --popover: 255 255 255; /* #FFFFFF */
+    --popover-foreground: var(--recut-deep-burgundy-rgb);
+
+    /* Primary: Burgundy #75162E with Warm Cream #F2E5C5 foreground */
+    --primary: var(--recut-burgundy-rgb);
+    --primary-hover: var(--recut-garnet-rgb);
+    --primary-active: var(--recut-deep-wine-rgb);
+    --primary-foreground: var(--recut-cream-rgb); /* #F2E5C5: Warm Cream text on brand buttons */
+    --primary-subtle: 250 238 240;
+
+    /* Secondary / Accent: Goldfinch #E6A341 & Butter #FECE79 */
     --secondary: var(--surface-subtle);
-    --secondary-foreground: 10 14% 9%;
+    --secondary-foreground: var(--recut-deep-burgundy-rgb);
+    --accent: var(--recut-gold-rgb);
+    --accent-foreground: var(--recut-deep-burgundy-rgb);
+    --accent-subtle: 253 244 227;
+
+    /* Muted & Borders */
     --muted: var(--surface-subtle);
-    --muted-foreground: 20 5% 37%;
-    --accent: var(--surface-subtle);
-    --accent-foreground: 10 14% 9%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 30 8% 89%;
-    --border-strong: 24 8% 78%;
-    --input: 30 8% 89%;
-    --sidebar: 0 0% 100%;
-    --sidebar-foreground: 10 14% 9%;
-    --sidebar-accent: 30 14% 95%;
-    --sidebar-accent-foreground: 10 14% 9%;
-    --sidebar-border: 24 14% 92%;
+    --muted-foreground: 124 82 79; /* Deep Burgundy at ~64% opacity */
+    --border: 228 214 198; /* Subtle warm border between cards and canvas */
+    --border-strong: 208 188 168; /* Stronger separation border */
+    --input: 255 255 255; /* #FFFFFF for inputs */
+    --ring: var(--recut-burgundy-rgb);
 
-    /* Kizuna / Scarlet brand scale — #F21B22 remains the default seed. */
-    --brand-50: 9 100% 97.5%;
-    --brand-100: 7 96% 94%;
-    --brand-200: 5 93% 87%;
-    --brand-300: 2 91% 76%;
-    --brand-400: 359 90% 63%;
-    --brand-500: 358 89.2% 52.7%;
-    --brand-600: 358 84.3% 44.9%;
-    --brand-700: 0 85.1% 34.3%;
-    --brand-800: 0 84.3% 24.9%;
-    --brand-900: 0 82% 18%;
-    --brand-foreground: 0 0% 100%;
+    /* Sidebar Tokens: Instagram-Style Compact Rail */
+    --sidebar: var(--background);
+    --sidebar-foreground: var(--recut-deep-burgundy-rgb);
+    --sidebar-accent: var(--surface-subtle);
+    --sidebar-accent-foreground: var(--recut-deep-burgundy-rgb);
+    --sidebar-border: var(--border);
+    --sidebar-collapsed-width: 72px;
+    --sidebar-expanded-width: 228px;
+    --sidebar-item-height: 46px;
+    --sidebar-hover-bg: rgba(128, 0, 32, 0.045);
+    --sidebar-active-bg: #FFF4F6;
+    --sidebar-active-fg: #800020;
 
-    --primary: var(--brand-500);
-    --primary-foreground: var(--brand-foreground);
-    --primary-hover: var(--brand-600);
-    --primary-active: var(--brand-700);
-    --primary-subtle: var(--brand-50);
-    --ring: var(--brand-500);
-    --theme-glow-primary: var(--brand-500);
-    --theme-glow-secondary: 318 30% 72%;
-    --theme-glow-primary-alpha: 0.075;
-    --theme-glow-secondary-alpha: 0.035;
+    /* Semantic Feedback Tokens */
+    --destructive: 140 9 2; /* Garnet */
+    --destructive-foreground: 255 255 255;
+    --success: 5 150 105; /* Emerald 600 */
+    --success-foreground: 255 255 255;
+    --warning: 217 119 6; /* Amber 600 */
+    --warning-foreground: 255 255 255;
+    --info: 37 99 235; /* Blue 600 */
+    --info-foreground: 255 255 255;
 
-    /* Status/data colors remain semantic and do not follow colorTheme. */
-    --chart-1: 173 58% 26%;
-    --chart-2: 210 30% 50%;
-    --chart-3: 318 30% 30%;
-    --chart-4: 35 84% 53%;
-    --chart-5: var(--brand-500);
+    /* Secondary emphasis */
+    --secondary-emphasis: var(--recut-indian-red-rgb);
+
+    /* Chart Semantic Colors */
+    --chart-1: var(--recut-burgundy-rgb);
+    --chart-2: var(--recut-gold-rgb);
+    --chart-3: var(--recut-indian-red-rgb);
+    --chart-4: 5 150 105;
+    --chart-5: var(--recut-deep-wine-rgb);
+
+    /* Glow Tokens */
+    --theme-glow-primary: var(--recut-burgundy-rgb);
+    --theme-glow-secondary: var(--recut-butter-rgb);
+    --theme-glow-primary-alpha: 0.06;
+    --theme-glow-secondary-alpha: 0.03;
+
     --radius: 0.75rem;
-  }
 
-  [data-theme='orchid'] {
-    --brand-50: 309 45% 97%;
-    --brand-100: 309 44% 94%;
-    --brand-200: 309 44% 90%;
-    --brand-300: 309 44% 85%;
-    --brand-400: 309 43.5% 82%;
-    --brand-500: 309 43.5% 82%;
-    --brand-600: 309 35% 66%;
-    --brand-700: 309 30% 48%;
-    --brand-800: 309 25% 34%;
-    --brand-900: 309 20% 22%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 330 28% 76%;
-  }
-
-  [data-theme='violet'] {
-    --brand-50: 258 75% 97%;
-    --brand-100: 258 74% 94%;
-    --brand-200: 258 74% 90%;
-    --brand-300: 258 73.9% 86.5%;
-    --brand-400: 258 62% 79%;
-    --brand-500: 258 73.9% 86.5%;
-    --brand-600: 258 45% 70%;
-    --brand-700: 259 42% 53%;
-    --brand-800: 259 43% 36%;
-    --brand-900: 259 40% 22%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 280 42% 74%;
-  }
-
-  [data-theme='ocean'] {
-    --brand-50: 199 50% 97%;
-    --brand-100: 199 50% 93%;
-    --brand-200: 199 50% 88%;
-    --brand-300: 199 50% 83%;
-    --brand-400: 199 49.5% 79.8%;
-    --brand-500: 199 49.5% 79.8%;
-    --brand-600: 199 43% 64%;
-    --brand-700: 199 40% 47%;
-    --brand-800: 199 38% 32%;
-    --brand-900: 199 35% 20%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 178 38% 72%;
-  }
-
-  [data-theme='vanilla'] {
-    --brand-50: 74 85% 98%;
-    --brand-100: 74 90% 95%;
-    --brand-200: 74 94% 92%;
-    --brand-300: 74 96.4% 89%;
-    --brand-400: 74 82% 82%;
-    --brand-500: 74 96.4% 89%;
-    --brand-600: 74 58% 68%;
-    --brand-700: 74 45% 49%;
-    --brand-800: 74 42% 33%;
-    --brand-900: 74 36% 21%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 48 54% 78%;
-    --theme-glow-primary-alpha: 0.055;
-  }
-
-  [data-theme='lime'] {
-    --brand-50: 77 85% 96%;
-    --brand-100: 77 90% 90%;
-    --brand-200: 77 94% 82%;
-    --brand-300: 77 98% 74%;
-    --brand-400: 77 100% 66%;
-    --brand-500: 77 100% 60.2%;
-    --brand-600: 77 82% 52%;
-    --brand-700: 77 74% 42%;
-    --brand-800: 77 66% 31%;
-    --brand-900: 77 58% 21%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 92 58% 62%;
-    --theme-glow-primary-alpha: 0.03;
-    --theme-glow-secondary-alpha: 0.018;
-  }
-
-  [data-theme='turquoise'] {
-    --brand-50: 173 55% 97%;
-    --brand-100: 173 55% 92%;
-    --brand-200: 173 55% 86%;
-    --brand-300: 173 54.5% 78%;
-    --brand-400: 173 54.5% 74.1%;
-    --brand-500: 173 54.5% 74.1%;
-    --brand-600: 173 42% 58%;
-    --brand-700: 173 40% 43%;
-    --brand-800: 173 38% 29%;
-    --brand-900: 173 34% 19%;
-    --brand-foreground: 10 14% 9%;
-    --theme-glow-secondary: 196 42% 72%;
+    /* Landing Layout Tokens */
+    --landing-max-width: 80rem;
+    --landing-gutter: clamp(20px, 2.5vw, 36px);
   }
 
   .dark {
-    --background: 10 14% 5%;
-    --foreground: 30 10% 90%;
-    --canvas: 10 14% 5%;
-    --surface: 10 14% 9%;
-    --surface-subtle: 10 10% 12%;
-    --surface-elevated: 10 10% 15%;
-    --card: var(--surface);
-    --card-foreground: 30 10% 90%;
+    /* ================================================================== */
+    /* Dark Appearance: Bistro canvas (#210100) + Layered Dark Wine Cards */
+    /* ================================================================== */
+    --background: var(--recut-bistro-rgb); /* #210100 Canvas */
+    --foreground: var(--recut-cream-rgb);
+    --foreground-strong: var(--recut-butter-rgb);
+
+    --canvas: var(--recut-bistro-rgb); /* #210100 */
+    --surface: var(--recut-deep-burgundy-rgb); /* #3A000C */
+    --surface-subtle: 69 7 19; /* #450713: Layered dark wine */
+    --surface-elevated: var(--recut-deep-wine-rgb); /* #550B18: Elevated surface */
+
+    --card: 69 7 19; /* #450713: Distinct from canvas */
+    --card-foreground: var(--recut-cream-rgb);
+
     --popover: var(--surface-elevated);
-    --popover-foreground: 30 10% 90%;
-    --secondary: var(--surface-subtle);
-    --secondary-foreground: 30 10% 90%;
+    --popover-foreground: var(--recut-cream-rgb);
+
+    /* Primary: Garnet #8C0902 with Warm Cream #F2E5C5 foreground */
+    --primary: var(--recut-garnet-rgb);
+    --primary-hover: var(--recut-indian-red-rgb);
+    --primary-active: var(--recut-burgundy-rgb);
+    --primary-foreground: var(--recut-cream-rgb); /* Preserves consistent Warm Cream button text */
+    --primary-subtle: 75 8 20;
+
+    /* Accent: Goldfinch #E6A341 */
+    --secondary: 75 8 20;
+    --secondary-foreground: var(--recut-cream-rgb);
+    --accent: var(--recut-gold-rgb);
+    --accent-foreground: var(--recut-bistro-rgb);
+    --accent-subtle: 84 24 20;
+
+    /* Muted & Borders */
     --muted: var(--surface-subtle);
-    --muted-foreground: 30 5% 55%;
-    --accent: var(--surface-subtle);
-    --accent-foreground: 30 10% 90%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 10 6% 18%;
-    --border-strong: 10 6% 27%;
-    --input: 10 6% 18%;
-    --sidebar: 10 14% 8%;
-    --sidebar-foreground: 30 10% 90%;
-    --sidebar-accent: 10 10% 13%;
-    --sidebar-accent-foreground: 30 10% 90%;
-    --sidebar-border: 10 7% 18%;
-    --theme-glow-primary-alpha: 0.09;
-    --theme-glow-secondary-alpha: 0.045;
-  }
+    --muted-foreground: 179 151 134; /* Warm Cream at ~66% */
+    --border: 80 27 34;
+    --border-strong: 95 46 49;
+    --input: 80 27 34;
+    --ring: var(--recut-gold-rgb);
 
-  .dark[data-theme='orchid'] {
-    --background: 0 0% 7%;
-    --canvas: 0 0% 7%;
-    --surface: 0 0% 11.4%;
-    --surface-subtle: 309 5% 15%;
-    --surface-elevated: 309 5% 18%;
-    --border: 309 5% 22%;
-    --border-strong: 309 6% 30%;
-    --input: 309 5% 22%;
-    --sidebar: 0 0% 10%;
-    --sidebar-accent: 309 6% 16%;
-    --sidebar-border: 309 5% 21%;
-  }
+    /* Sidebar Tokens */
+    --sidebar: var(--recut-deep-burgundy-rgb);
+    --sidebar-foreground: var(--recut-cream-rgb);
+    --sidebar-accent: var(--surface-elevated);
+    --sidebar-accent-foreground: var(--recut-cream-rgb);
+    --sidebar-border: 80 27 34;
 
-  .dark[data-theme='violet'] {
-    --background: 259 32% 9%;
-    --canvas: 259 32% 9%;
-    --surface: 259 30% 15%;
-    --surface-subtle: 259 30% 19%;
-    --surface-elevated: 259 29% 23%;
-    --border: 259 22% 27%;
-    --border-strong: 259 22% 35%;
-    --input: 259 22% 27%;
-    --sidebar: 259 32% 13%;
-    --sidebar-accent: 259 29% 20%;
-    --sidebar-border: 259 23% 27%;
-  }
+    /* Semantic Feedback Tokens */
+    --destructive: 140 9 2;
+    --destructive-foreground: 255 255 255;
+    --success: 16 185 129;
+    --success-foreground: 255 255 255;
+    --warning: 245 158 11;
+    --warning-foreground: 255 255 255;
+    --info: 59 130 246;
+    --info-foreground: 255 255 255;
 
-  .dark[data-theme='ocean'] {
-    --background: 0 0% 0.8%;
-    --canvas: 0 0% 0.8%;
-    --surface: 205 8% 7%;
-    --surface-subtle: 205 8% 10%;
-    --surface-elevated: 205 8% 13%;
-    --border: 205 7% 18%;
-    --border-strong: 205 7% 26%;
-    --input: 205 7% 18%;
-    --sidebar: 205 8% 5%;
-    --sidebar-accent: 205 8% 11%;
-    --sidebar-border: 205 7% 17%;
-  }
+    /* Chart Semantic Colors */
+    --chart-1: var(--recut-garnet-rgb);
+    --chart-2: var(--recut-gold-rgb);
+    --chart-3: var(--recut-indian-red-rgb);
+    --chart-4: 16 185 129;
+    --chart-5: var(--recut-burgundy-rgb);
 
-  .dark[data-theme='vanilla'] {
-    --background: 251 12% 8%;
-    --canvas: 251 12% 8%;
-    --surface: 251 14.3% 15.1%;
-    --surface-subtle: 251 13% 19%;
-    --surface-elevated: 251 13% 22%;
-    --border: 251 10% 27%;
-    --border-strong: 251 10% 35%;
-    --input: 251 10% 27%;
-    --sidebar: 251 14% 13%;
-    --sidebar-accent: 251 13% 19%;
-    --sidebar-border: 251 10% 26%;
-  }
-
-  .dark[data-theme='lime'] {
-    --background: 0 0% 5%;
-    --canvas: 0 0% 5%;
-    --surface: 0 0% 9%;
-    --surface-subtle: 77 4% 13%;
-    --surface-elevated: 77 4% 16%;
-    --border: 77 4% 21%;
-    --border-strong: 77 4% 29%;
-    --input: 77 4% 21%;
-    --sidebar: 0 0% 8%;
-    --sidebar-accent: 77 4% 14%;
-    --sidebar-border: 77 4% 20%;
-    --theme-glow-primary-alpha: 0.035;
-    --theme-glow-secondary-alpha: 0.02;
-  }
-
-  .dark[data-theme='turquoise'] {
-    --background: 320 10% 8%;
-    --canvas: 320 10% 8%;
-    --surface: 320 9.9% 17.8%;
-    --surface-subtle: 320 9% 21%;
-    --surface-elevated: 320 9% 24%;
-    --border: 320 8% 29%;
-    --border-strong: 320 8% 37%;
-    --input: 320 8% 29%;
-    --sidebar: 320 10% 15%;
-    --sidebar-accent: 320 9% 21%;
-    --sidebar-border: 320 8% 28%;
+    /* Glow Tokens */
+    --theme-glow-primary: var(--recut-burgundy-rgb);
+    --theme-glow-secondary: var(--recut-gold-rgb);
+    --theme-glow-primary-alpha: 0.16;
+    --theme-glow-secondary-alpha: 0.08;
   }
 }
 
@@ -284,52 +200,144 @@
   }
   body {
     @apply text-foreground;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     min-height: 100vh;
-    background-color: hsl(var(--card));
-    background-image: none;
+    background-color: rgb(var(--background));
+    background-image: radial-gradient(circle at 75% 0%, rgba(254, 206, 121, 0.07), transparent 30%),
+                      radial-gradient(circle at 5% 80%, rgba(117, 22, 46, 0.025), transparent 28%);
+    background-attachment: fixed;
     font-feature-settings: 'cv11', 'ss01';
     font-variation-settings: normal;
+  }
+  .font-serif {
+    font-family: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif !important;
+  }
+  .dark body {
+    background-image: radial-gradient(circle at 80% 0%, rgba(117, 22, 46, 0.20), transparent 34%),
+                      radial-gradient(circle at 10% 90%, rgba(230, 163, 65, 0.05), transparent 28%);
   }
   #root {
     min-height: 100vh;
   }
+
+  /* Global Scrollbar matching reference Image 1 (rounded soft pill on transparent track) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(58, 0, 12, 0.14) transparent;
+  }
+  .dark * {
+    scrollbar-color: rgba(242, 229, 197, 0.16) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(58, 0, 12, 0.14);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(58, 0, 12, 0.25);
+    background-clip: content-box;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: rgba(242, 229, 197, 0.16);
+    background-clip: content-box;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(242, 229, 197, 0.28);
+    background-clip: content-box;
+  }
 }
 
 @layer utilities {
+  .landing-container {
+    width: 100%;
+    max-width: var(--landing-max-width, 80rem);
+    margin-inline: auto;
+    padding-inline: var(--landing-gutter, clamp(20px, 2.5vw, 36px));
+  }
+
   .theme-canvas {
-    background-color: hsl(var(--card));
-    background-image: none;
+    background-color: rgb(var(--background));
+    background-image: radial-gradient(circle at 75% 0%, rgba(254, 206, 121, 0.07), transparent 30%),
+                      radial-gradient(circle at 5% 80%, rgba(117, 22, 46, 0.025), transparent 28%);
   }
+
+  .dark .theme-canvas {
+    background-color: rgb(var(--background));
+    background-image: radial-gradient(circle at 80% 0%, rgba(117, 22, 46, 0.20), transparent 34%),
+                      radial-gradient(circle at 10% 90%, rgba(230, 163, 65, 0.05), transparent 28%);
+  }
+
   .dark .bg-white {
-    background-color: hsl(var(--surface));
+    background-color: rgb(var(--surface));
   }
-  .bg-scarlet-500.text-white,
-  .bg-scarlet-600.text-white,
-  .bg-scarlet-700.text-white,
-  .bg-scarlet-800.text-white,
-  .bg-scarlet-900.text-white {
-    color: hsl(var(--primary-foreground));
+
+  /* All filled ReCut brand buttons MUST use Warm Cream (#F2E5C5) foreground */
+  .bg-primary,
+  .bg-garnet,
+  .bg-burgundy,
+  .bg-wine,
+  .bg-bistro,
+  .bg-scarlet-500,
+  .bg-scarlet-600,
+  .bg-scarlet-700,
+  .bg-scarlet-800,
+  .bg-scarlet-900,
+  [class*="bg-[#3A000C]"],
+  [class*="bg-[#8C0902]"],
+  [class*="bg-[#75162E]"],
+  [class*="bg-[#550B18]"],
+  [class*="bg-[#210100]"] {
+    color: rgb(var(--primary-foreground)) !important;
   }
+  .bg-primary svg,
+  .bg-garnet svg,
+  .bg-burgundy svg,
+  .bg-wine svg,
+  .bg-bistro svg,
+  .bg-scarlet-500 svg,
+  .bg-scarlet-600 svg,
+  .bg-scarlet-700 svg,
+  .bg-scarlet-800 svg,
+  .bg-scarlet-900 svg,
+  [class*="bg-[#3A000C]"] svg,
+  [class*="bg-[#8C0902]"] svg,
+  [class*="bg-[#75162E]"] svg,
+  [class*="bg-[#550B18]"] svg,
+  [class*="bg-[#210100]"] svg {
+    color: inherit;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
   .glass-light {
-    background: rgba(255, 255, 255, 0.78);
+    background: rgba(255, 253, 248, 0.85);
     backdrop-filter: blur(16px);
-    border: 1px solid rgba(24, 20, 20, 0.08);
+    border: 1px solid rgba(58, 0, 12, 0.08);
   }
   .glass-dark {
-    background: rgba(24, 20, 20, 0.78);
+    background: rgba(58, 0, 12, 0.85);
     backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(242, 229, 197, 0.08);
   }
   .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
-    border-radius: 3px;
+    background-color: rgba(58, 0, 12, 0.14);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
   }
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;

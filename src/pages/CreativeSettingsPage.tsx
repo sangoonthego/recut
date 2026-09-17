@@ -91,12 +91,12 @@ export function CreativeSettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pb-16">
-      <div className="mx-auto max-w-[1200px] px-4 pt-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-transparent pb-16">
+      <div className="mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
 
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-5">
-          <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-garnet dark:text-gold">
             Bước 3 / 7 · Generation
           </span>
           <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">
@@ -141,13 +141,13 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all',
                               isSelected
-                                ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                                ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                                 : 'border-border bg-surface text-ink hover:border-border/80 hover:bg-surface-alt'
                             )}
                           >
                             {tone}
                             {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                                 <Check className="h-2.5 w-2.5 stroke-[3]" />
                               </div>
                             )}
@@ -193,13 +193,13 @@ export function CreativeSettingsPage() {
                               className={cn(
                                 'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all',
                                 isSelected
-                                  ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                                  ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                                   : 'border-border bg-surface text-ink hover:bg-surface-alt'
                               )}
                             >
                               {dur}
                               {isSelected && (
-                                <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                                <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                                 </div>
                               )}
@@ -230,13 +230,13 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all',
                               isSelected
-                                ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                                ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                                 : 'border-border bg-surface text-ink hover:bg-surface-alt'
                             )}
                           >
                             {fmt}
                             {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                                 <Check className="h-2.5 w-2.5 stroke-[3]" />
                               </div>
                             )}
@@ -263,13 +263,13 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all',
                               isSelected
-                                ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                                ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                                 : 'border-border bg-surface text-ink hover:bg-surface-alt'
                             )}
                           >
                             {obj}
                             {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                                 <Check className="h-2.5 w-2.5 stroke-[3]" />
                               </div>
                             )}
@@ -294,14 +294,14 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3',
                         settings.platform === 'TikTok'
-                          ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                          ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                           : 'border-border bg-surface text-ink hover:bg-surface-alt'
                       )}
                     >
-                      <TikTokIcon className={cn("h-5 w-5", settings.platform === 'TikTok' ? "text-scarlet-600" : "text-ink")} />
+                      <TikTokIcon className={cn("h-5 w-5", settings.platform === 'TikTok' ? "text-primary" : "text-ink")} />
                       <span className="text-xs font-bold">TikTok</span>
                       {settings.platform === 'TikTok' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                           <Check className="h-2.5 w-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -314,14 +314,14 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3',
                         settings.platform === 'Meta Reels'
-                          ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                          ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                           : 'border-border bg-surface text-ink hover:bg-surface-alt'
                       )}
                     >
-                      <MetaReelsIcon className={cn("h-5 w-5", settings.platform === 'Meta Reels' ? "text-scarlet-600" : "text-pink-600")} />
+                      <MetaReelsIcon className={cn("h-5 w-5", settings.platform === 'Meta Reels' ? "text-primary" : "text-muted-foreground")} />
                       <span className="text-xs font-bold">Meta Reels</span>
                       {settings.platform === 'Meta Reels' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                           <Check className="h-2.5 w-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -334,14 +334,14 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3',
                         settings.platform === 'YouTube Shorts'
-                          ? 'border-2 border-scarlet-500 bg-scarlet-50 text-scarlet-600 shadow-sm font-bold'
+                          ? 'border-2 border-primary bg-primary/10 text-primary shadow-sm font-bold'
                           : 'border-border bg-surface text-ink hover:bg-surface-alt'
                       )}
                     >
-                      <YouTubeIcon className={cn("h-5 w-5", settings.platform === 'YouTube Shorts' ? "text-scarlet-600" : "text-red-600")} />
+                      <YouTubeIcon className={cn("h-5 w-5", settings.platform === 'YouTube Shorts' ? "text-primary" : "text-muted-foreground")} />
                       <span className="text-xs font-bold">YouTube Shorts</span>
                       {settings.platform === 'YouTube Shorts' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-sm">
+                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                           <Check className="h-2.5 w-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -360,10 +360,10 @@ export function CreativeSettingsPage() {
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
               <div className="flex items-center justify-between pb-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-purple-600" />
+                  <Sparkles className="h-4 w-4 text-accent" />
                   <h2 className="text-base font-bold text-ink">Tóm tắt insight sản phẩm</h2>
                 </div>
-                <span className="rounded-md bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-700 border border-purple-100">
+                <span className="rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground border border-accent/25">
                   Powered by Product DNA
                 </span>
               </div>
@@ -386,8 +386,8 @@ export function CreativeSettingsPage() {
               {/* 4 Insight Rows */}
               <div className="space-y-2">
                 {/* Benefit chính */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-purple-50/40 border border-purple-100/70 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Shield className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -397,8 +397,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Proof mạnh */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-purple-50/40 border border-purple-100/70 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Star className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -408,8 +408,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Tone gợi ý */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-purple-50/40 border border-purple-100/70 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Smile className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -419,8 +419,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Audience cue */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-purple-50/40 border border-purple-100/70 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Heart className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -433,13 +433,13 @@ export function CreativeSettingsPage() {
               {/* ReCut gợi ý */}
               <div className="mt-4 pt-4 border-t border-border/80">
                 <div className="flex items-center gap-2 mb-2.5">
-                  <Sparkles className="h-4 w-4 text-purple-600" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                   <h4 className="text-xs font-bold text-ink">ReCut gợi ý</h4>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   {demoProductDnaSummary.recutSuggestions.map((sug, idx) => (
                     <div key={idx} className="flex items-center gap-2 text-ink/80 font-medium">
-                      <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                       <span>{sug}</span>
                     </div>
                   ))}
@@ -465,13 +465,13 @@ export function CreativeSettingsPage() {
           </Button>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-            <CheckCircle2 className="h-4 w-4 text-teal-600" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             Đã lưu 1 phút trước
           </div>
 
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-scarlet-500 px-6 text-xs font-bold text-white shadow-md shadow-scarlet-500/20 hover:bg-scarlet-600"
+            className="h-10 gap-2 rounded-xl bg-garnet px-6 text-xs font-bold text-white shadow-md shadow-garnet/20 hover:bg-garnet/90"
           >
             Tiếp tục đến Góc nội dung
             <ArrowRight className="h-4 w-4" />

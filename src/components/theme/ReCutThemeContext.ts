@@ -1,17 +1,10 @@
-import { createContext, useContext } from 'react';
-import type { ReCutColorTheme } from '@/lib/theme';
-
-export interface ReCutThemeContextValue {
-  colorTheme: ReCutColorTheme;
-  setColorTheme: (theme: ReCutColorTheme) => void;
-}
-
-export const ReCutThemeContext = createContext<ReCutThemeContextValue | null>(null);
+import { useTheme } from 'next-themes';
 
 export function useReCutTheme() {
-  const context = useContext(ReCutThemeContext);
-  if (!context) {
-    throw new Error('useReCutTheme must be used inside ReCutThemeProvider');
-  }
-  return context;
+  const { theme, setTheme, resolvedTheme } = useTheme();
+  return {
+    appearance: theme ?? 'light',
+    resolvedAppearance: resolvedTheme ?? 'light',
+    setAppearance: setTheme,
+  };
 }

@@ -37,7 +37,7 @@ export function TimelinePage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu dòng thời gian.</p>
-        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
           Bắt đầu từ đầu
         </Button>
       </div>
@@ -45,12 +45,12 @@ export function TimelinePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Dòng thời gian chức năng"
         subtitle="Xem creative theo từng phân đoạn chức năng."
       >
-        <Button onClick={handleContinue} className="bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={handleContinue} className="bg-primary text-primary-foreground hover:bg-primary/90">
           Căn chỉnh với hiệu suất
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
@@ -79,12 +79,8 @@ export function TimelinePage() {
                     className={cn(
                       'flex flex-col items-center justify-center border-r border-border/50 text-xs font-medium transition-colors last:border-r-0',
                       isSelected
-                        ? 'bg-scarlet-500 text-white'
-                        : segment.name === 'Giới thiệu' || segment.name === 'CTA'
-                        ? 'bg-teal-50 text-teal-600 hover:bg-teal-50/70'
-                        : segment.name === 'Demo'
-                        ? 'bg-amber-50 text-amber-600 hover:bg-amber-50/70'
-                        : 'bg-surface-alt text-muted-foreground hover:bg-surface-alt/70'
+                        ? 'bg-primary text-primary-foreground font-semibold'
+                        : 'bg-surface-alt text-muted-foreground hover:bg-surface-alt/70 hover:text-ink'
                     )}
                   >
                     <span className="truncate px-1">{segment.name}</span>
@@ -108,7 +104,7 @@ export function TimelinePage() {
                   onClick={() => setSelectedSceneIndex(i)}
                   className={cn(
                     'shrink-0 overflow-hidden rounded-md border-2 transition-all',
-                    selectedSceneIndex === i ? 'border-scarlet-500' : 'border-transparent hover:border-border'
+                    selectedSceneIndex === i ? 'border-primary' : 'border-transparent hover:border-border'
                   )}
                 >
                   <div className="relative h-20 w-14">
@@ -148,7 +144,7 @@ export function TimelinePage() {
                       <div
                         className={cn(
                           'h-full rounded-full',
-                          selectedSegment.confidence >= 85 ? 'bg-teal-500' : selectedSegment.confidence >= 70 ? 'bg-amber-500' : 'bg-muted-foreground'
+                          selectedSegment.confidence >= 85 ? 'bg-primary' : selectedSegment.confidence >= 70 ? 'bg-accent' : 'bg-muted-foreground'
                         )}
                         style={{ width: `${selectedSegment.confidence}%` }}
                       />

@@ -1,10 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Check, Lock } from 'lucide-react';
 import { useReCutStore, getHighestUnlockedStep, getCompletedStep } from '@/store/useReCutStore';
 import { Progress } from '@/components/ui/progress';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { Check, Lock } from 'lucide-react';
 
 const stages = [
   { step: 1, label: 'Tải lên', path: '/app/projects/demo/upload' },
@@ -40,7 +39,7 @@ export function MobilePipelineProgress() {
               </span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-ink truncate">{currentLabel}</span>
+                  <span className="text-sm font-semibold text-foreground truncate">{currentLabel}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     Bước {currentStep} / 8
                   </span>
@@ -80,8 +79,8 @@ export function MobilePipelineProgress() {
                     className={cn(
                       'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0',
                       isCurrent && 'bg-primary text-primary-foreground',
-                      isCompleted && !isCurrent && 'bg-teal-500 text-white',
-                      !isCompleted && !isCurrent && 'bg-border text-muted-foreground'
+                      isCompleted && !isCurrent && 'bg-primary text-primary-foreground',
+                      !isCompleted && !isCurrent && 'bg-surface-alt border border-border text-muted-foreground'
                     )}
                   >
                     {isCompleted && !isCurrent ? (
@@ -95,9 +94,9 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'text-sm font-medium',
-                      isCurrent && 'text-primary',
-                      isCompleted && !isCurrent && 'text-teal-600',
-                      !isCompleted && !isCurrent && !isLocked && 'text-ink',
+                      isCurrent && 'text-primary font-semibold',
+                      isCompleted && !isCurrent && 'text-foreground font-semibold',
+                      !isCompleted && !isCurrent && !isLocked && 'text-foreground',
                       isLocked && 'text-muted-foreground'
                     )}
                   >

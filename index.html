@@ -23,15 +23,23 @@
     <meta name="twitter:description" content="Tạo mới. Tối ưu đúng chỗ. Test có kiểm soát." />
     <meta name="twitter:image" content="https://recut-ten.vercel.app/og-image.png" />
 
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="image_src" href="https://recut-ten.vercel.app/og-image.png" />
     <script>
       (function () {
         try {
           var root = document.documentElement;
-          var colorThemes = ['recut', 'orchid', 'violet', 'ocean', 'vanilla', 'lime', 'turquoise'];
+          try {
+            localStorage.removeItem('recut-color-theme');
+            delete root.dataset.theme;
+          } catch (_) {}
+
           var appearance = localStorage.getItem('recut-appearance') || 'light';
-          var colorTheme = localStorage.getItem('recut-color-theme') || 'recut';
           if (['light', 'dark', 'system'].indexOf(appearance) === -1) {
             appearance = 'light';
             localStorage.setItem('recut-appearance', appearance);
@@ -40,15 +48,12 @@
             ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
             : appearance;
 
-          if (colorThemes.indexOf(colorTheme) === -1) colorTheme = 'recut';
           if (resolvedAppearance !== 'dark') resolvedAppearance = 'light';
 
-          root.dataset.theme = colorTheme;
           root.dataset.appearance = resolvedAppearance;
           root.classList.toggle('dark', resolvedAppearance === 'dark');
           root.style.colorScheme = resolvedAppearance;
         } catch (_) {
-          document.documentElement.dataset.theme = 'recut';
           document.documentElement.dataset.appearance = 'light';
         }
       })();

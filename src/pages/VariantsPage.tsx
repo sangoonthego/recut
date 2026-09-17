@@ -118,14 +118,14 @@ export function VariantsPage() {
   const selectedCount = selectedTestVariantIds.length;
 
   return (
-    <div className="min-h-screen bg-canvas pb-16">
+    <div className="min-h-screen bg-transparent pb-16">
       <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-6 lg:px-8">
 
         {/* ======================================================== */}
         {/* TOP HEADER                                               */}
         {/* ======================================================== */}
         <div className="pb-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-garnet dark:text-gold">
             Bước 6 / 7 · Generation
           </span>
           <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
@@ -172,7 +172,7 @@ export function VariantsPage() {
 
           {/* Chip 6: Objective */}
           <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
-            <Target className="h-3.5 w-3.5 text-scarlet-500" />
+            <Target className="h-3.5 w-3.5 text-garnet" />
             <span>{creativeSettings.objective}</span>
           </div>
         </div>
@@ -199,28 +199,28 @@ export function VariantsPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-medium">Thay đổi duy nhất</span>
-              <span className="rounded-md bg-rose-50 border border-rose-200/80 px-2 py-0.5 text-xs font-bold text-scarlet-600">
+              <span className="rounded-md bg-primary/10 border border-primary/20 px-2 py-0.5 text-xs font-bold text-primary">
                 Hook execution
               </span>
             </div>
 
             <div className="mt-3 flex items-center gap-3 pt-2 border-t border-border/60 text-xs">
               <div className="flex items-center gap-1.5">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-[10px] font-bold text-white">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
                   A
                 </span>
                 <span className="font-semibold text-ink">Outcome Hook</span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-purple-600 text-[10px] font-bold text-white">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-garnet text-[10px] font-bold text-white">
                   B
                 </span>
                 <span className="font-semibold text-ink">Question Hook</span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-[10px] font-bold text-white">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-indian-red text-[10px] font-bold text-white">
                   C
                 </span>
                 <span className="font-semibold text-ink">Proof Preview</span>
@@ -297,7 +297,7 @@ export function VariantsPage() {
                     <div className="absolute top-2 left-2">
                       <span className={cn(
                         "flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold text-white shadow-sm",
-                        variant.letter === 'A' ? "bg-scarlet-500" : variant.letter === 'B' ? "bg-scarlet-500" : "bg-slate-600"
+                        variant.letter === 'A' ? "bg-primary" : variant.letter === 'B' ? "bg-garnet" : "bg-indian-red"
                       )}>
                         {variant.letter}
                       </span>
@@ -314,7 +314,7 @@ export function VariantsPage() {
                     <button
                       type="button"
                       onClick={() => setActivePreviewVariant(variant)}
-                      className="absolute inset-0 m-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs shadow-md group-hover:scale-110 group-hover:bg-scarlet-500 transition-all"
+                      className="absolute inset-0 m-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs shadow-md group-hover:scale-110 group-hover:bg-primary transition-all"
                       title="Xem video preview"
                     >
                       <Play className="h-4 w-4 fill-current ml-0.5" />
@@ -338,7 +338,7 @@ export function VariantsPage() {
                       <div className="flex items-start gap-1.5">
                         <span className={cn(
                           "flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white mt-0.5",
-                          variant.letter === 'A' ? "bg-scarlet-500" : variant.letter === 'B' ? "bg-scarlet-500" : "bg-slate-600"
+                          variant.letter === 'A' ? "bg-primary" : variant.letter === 'B' ? "bg-garnet" : "bg-indian-red"
                         )}>
                           {variant.letter}
                         </span>
@@ -346,7 +346,7 @@ export function VariantsPage() {
                           <h4 className="text-xs font-bold text-ink leading-snug">
                             {variant.title}
                           </h4>
-                          <span className="text-[10px] font-semibold text-purple-600">
+                          <span className="text-[10px] font-semibold text-primary">
                             {variant.tag}
                           </span>
                         </div>
@@ -361,10 +361,10 @@ export function VariantsPage() {
                       </div>
 
                       {/* Spoken Quote Box */}
-                      <div className="mt-2 rounded-xl bg-rose-50/50 border border-rose-100 p-2 text-[11px] font-medium text-ink leading-relaxed">
-                        <span className="text-scarlet-500 font-bold text-sm leading-none mr-1">“</span>
+                      <div className="mt-2 rounded-xl bg-primary/5 border border-primary/15 p-2 text-[11px] font-medium text-ink leading-relaxed">
+                        <span className="text-primary font-bold text-sm leading-none mr-1">“</span>
                         {variant.voiceoverQuote}
-                        <span className="text-scarlet-500 font-bold text-sm leading-none ml-1">”</span>
+                        <span className="text-primary font-bold text-sm leading-none ml-1">”</span>
                       </div>
                     </div>
 
@@ -392,13 +392,13 @@ export function VariantsPage() {
                     className={cn(
                       'w-full h-9 rounded-xl text-xs font-bold transition-all',
                       isSelected
-                        ? 'border-2 border-scarlet-500 bg-white text-scarlet-600 hover:bg-rose-50/50'
+                        ? 'border-2 border-primary bg-primary/10 text-primary hover:bg-primary/15'
                         : 'border-border bg-surface text-ink hover:bg-surface-alt font-semibold'
                     )}
                   >
                     {isSelected ? (
                       <div className="flex items-center justify-center gap-1.5">
-                        <Check className="h-3.5 w-3.5 stroke-[3] text-scarlet-600" />
+                        <Check className="h-3.5 w-3.5 stroke-[3] text-primary" />
                         <span>Đã chọn để test</span>
                       </div>
                     ) : (
@@ -425,14 +425,14 @@ export function VariantsPage() {
             Quay lại
           </Button>
 
-          <div className="flex items-center gap-1.5 text-xs text-teal-600 font-medium">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
             <CheckCircle2 className="h-4 w-4" />
             <span>Đã lưu 1 phút trước</span>
           </div>
 
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-scarlet-500 px-6 text-xs font-bold text-white shadow-md shadow-scarlet-500/20 hover:bg-scarlet-600 transition-all active:scale-95"
+            className="h-10 gap-2 rounded-xl bg-garnet px-6 text-xs font-bold text-white shadow-md shadow-garnet/20 hover:bg-garnet/90 transition-all active:scale-95"
           >
             Tiếp tục với {selectedCount} biến thể
             <ArrowRight className="h-4 w-4" />
@@ -445,12 +445,12 @@ export function VariantsPage() {
       {/* MODAL 1: VIDEO PREVIEW MODAL                             */}
       {/* ======================================================== */}
       <Dialog open={activePreviewVariant !== null} onOpenChange={(open) => !open && setActivePreviewVariant(null)}>
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-5">
+        <DialogContent className="sm:max-w-md bg-surface border-border rounded-2xl p-5">
           {activePreviewVariant && (
             <div>
               <DialogHeader>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded bg-scarlet-500 text-white text-xs font-bold">
+                  <span className="flex h-5 w-5 items-center justify-center rounded bg-primary text-primary-foreground text-xs font-bold">
                     {activePreviewVariant.letter}
                   </span>
                   <DialogTitle className="text-base font-bold text-ink">
@@ -473,7 +473,7 @@ export function VariantsPage() {
 
                 {/* Opening Overlay Text */}
                 <div className="absolute top-6 left-4 right-4">
-                  <span className="rounded bg-scarlet-500 text-white text-[10px] font-bold px-1.5 py-0.5 uppercase">
+                  <span className="rounded bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 uppercase">
                     {previewSeconds <= 3 ? '0–3s Hook' : '3–15s Body'}
                   </span>
                   <p className="mt-1.5 text-xs font-black text-white uppercase leading-tight drop-shadow-md">
@@ -483,7 +483,7 @@ export function VariantsPage() {
 
                 {/* Spoken Voice Subtitle Box */}
                 <div className="absolute bottom-12 left-3 right-3 rounded-xl bg-black/70 backdrop-blur-xs p-2.5 border border-white/10 text-white">
-                  <div className="flex items-center gap-1 text-[10px] text-purple-300 font-bold mb-0.5">
+                  <div className="flex items-center gap-1 text-[10px] text-accent font-bold mb-0.5">
                     <Volume2 className="h-3 w-3" />
                     <span>Lời thoại Voice-over:</span>
                   </div>
@@ -496,7 +496,7 @@ export function VariantsPage() {
                 <button
                   type="button"
                   onClick={handleTogglePreviewPlay}
-                  className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-xl hover:scale-105 transition-all"
+                  className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-garnet text-white shadow-xl hover:scale-105 hover:bg-garnet/90 transition-all"
                 >
                   {isPreviewPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />
@@ -513,7 +513,7 @@ export function VariantsPage() {
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
                     <div
-                      className="h-full bg-scarlet-500 transition-all duration-300"
+                      className="h-full bg-garnet transition-all duration-300"
                       style={{ width: `${(previewSeconds / 15) * 100}%` }}
                     />
                   </div>
@@ -523,7 +523,7 @@ export function VariantsPage() {
               <DialogFooter className="mt-4">
                 <Button
                   onClick={() => setActivePreviewVariant(null)}
-                  className="w-full rounded-xl bg-ink text-white hover:bg-ink/90 text-xs font-bold"
+                  className="w-full rounded-xl bg-surface-alt text-ink hover:bg-surface-alt/80 border border-border text-xs font-bold"
                 >
                   Đóng
                 </Button>
@@ -537,7 +537,7 @@ export function VariantsPage() {
       {/* MODAL 2: THAY ĐỔI BIẾN THỬ NGHIỆM MODAL                  */}
       {/* ======================================================== */}
       <Dialog open={isAxisModalOpen} onOpenChange={setIsAxisModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white rounded-2xl p-6">
+        <DialogContent className="sm:max-w-md bg-surface border-border rounded-2xl p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-ink">
               Thiết lập trục biến thể (Variation Axis)
@@ -548,10 +548,10 @@ export function VariantsPage() {
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
-            <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/40 p-3.5">
+            <div className="rounded-xl border-2 border-primary bg-primary/5 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-scarlet-700">Hook execution (Khuyên dùng)</span>
-                <span className="rounded bg-scarlet-500 text-white px-1.5 py-0.5 text-[10px] font-bold">Mặc định</span>
+                <span className="font-bold text-primary">Hook execution (Khuyên dùng)</span>
+                <span className="rounded bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-bold">Mặc định</span>
               </div>
               <p className="mt-1 text-muted-foreground leading-relaxed text-[11px]">
                 Chỉ thay đổi cách mở đầu 0–3s (Voice, overlay text & visual mở đầu). Phần thân 3–15s giữ nguyên 100%.
@@ -572,7 +572,7 @@ export function VariantsPage() {
           <DialogFooter>
             <Button
               onClick={() => setIsAxisModalOpen(false)}
-              className="w-full bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl text-xs font-bold"
+              className="w-full bg-garnet hover:bg-garnet/90 text-white rounded-xl text-xs font-bold shadow-md shadow-garnet/20"
             >
               Giữ cấu hình Hook execution
             </Button>

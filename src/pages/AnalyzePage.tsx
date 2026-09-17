@@ -23,6 +23,8 @@ import {
   Check,
   Link2,
   FileEdit,
+  Play,
+  CirclePlay,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -155,16 +157,26 @@ export function AnalyzePage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pb-16">
+    <div className="min-h-screen bg-transparent pb-16">
       {/* Top Main Container */}
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="relative mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
+        {/* Decorative Brand Watermark matching Image 4 */}
+        <div className="pointer-events-none absolute top-4 right-6 lg:right-10 select-none hidden lg:block text-right pr-2">
+          <div className="font-serif italic text-primary/30 transform -rotate-12 inline-block">
+            <span className="block text-2xl leading-tight font-serif">Good</span>
+            <span className="block text-2xl leading-tight font-serif -mt-1">Creative</span>
+            <span className="block text-xl leading-tight font-serif -mt-1">Brings</span>
+            <span className="block text-2xl leading-tight font-serif -mt-1">Good Beauty</span>
+          </div>
+        </div>
+
         {/* Stage Eyebrow & Title Area */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Bước 2 / 7 · Generation
+            <span className="text-xs font-bold uppercase tracking-wider text-primary">
+              BƯỚC 2 / 7 · GENERATION
             </span>
-            <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-bold text-ink font-serif sm:text-3xl">
               Hồ sơ sản phẩm
             </h1>
             <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
@@ -172,34 +184,32 @@ export function AnalyzePage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-            {/* Dynamic Source Badge */}
-            {data.sourceType === 'manual' ? (
-              <div className="flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-3 py-1.5 text-xs font-bold text-blue-700 shadow-sm">
-                <FileEdit className="h-3.5 w-3.5 text-blue-600" />
-                Nhập thủ công
-              </div>
-            ) : data.sourcePlatform === 'tiktok_shop' ? (
-              <div className="flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50/90 px-3 py-1.5 text-xs font-bold text-pink-700 shadow-sm">
-                <Globe className="h-3.5 w-3.5 text-pink-600" />
-                Đã nhập từ TikTok Shop
-              </div>
-            ) : data.sourcePlatform === 'shopee' ? (
-              <div className="flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50/90 px-3 py-1.5 text-xs font-bold text-orange-700 shadow-sm">
-                <Globe className="h-3.5 w-3.5 text-orange-600" />
-                Đã nhập từ Shopee
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-xs font-bold text-ink shadow-sm">
-                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                Đã nhập từ trang sản phẩm
-              </div>
-            )}
+          <div className="flex flex-col sm:items-end gap-2 shrink-0 relative z-10">
+            {/* Success Notification Banner matching Image 4 */}
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-xs">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>Đã lưu thông tin sản phẩm và tạo Hồ sơ sản phẩm</span>
+            </div>
 
-            {/* Status Badge */}
-            <div className="flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50/80 px-3.5 py-1.5 text-xs font-bold text-teal-700 shadow-sm">
-              <CheckCircle2 className="h-4 w-4 text-teal-600" />
-              Sẵn sàng tạo creative
+            {/* Action Buttons matching Image 4 */}
+            <div className="flex items-center gap-2 mt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/app/projects/demo/upload')}
+                className="h-9 gap-1.5 rounded-xl border-border bg-card text-ink hover:bg-surface-subtle text-xs font-semibold shadow-xs"
+              >
+                <FileEdit className="h-3.5 w-3.5 text-primary" />
+                Nhập thủ công
+              </Button>
+
+              <Button
+                onClick={handleContinue}
+                className="h-9 gap-2 rounded-xl bg-[#3A000C] hover:bg-[#210100] text-[#F2E5C5] text-xs font-bold shadow-xs cursor-pointer transition-colors"
+              >
+                <CirclePlay className="h-4 w-4 fill-current text-[#F2E5C5]" />
+                Sẵn sàng tạo creative
+              </Button>
             </div>
           </div>
         </div>
@@ -274,7 +284,7 @@ export function AnalyzePage() {
                   <div className="flex items-center justify-between p-3.5">
                     <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Danh mục</span>
                     <div className="flex flex-1 items-center justify-between gap-2 pl-2">
-                      <span className="inline-flex items-center rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 border border-teal-100">
+                      <span className="inline-flex items-center rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary border border-primary/20">
                         {data.category}
                       </span>
                       <button
@@ -316,20 +326,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 4: Lợi ích phát hiện */}
+                {/* Row 4: Lợi ích phát hiện (Burgundy subtle) */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Lợi ích phát hiện</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.benefits.map((benefit, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700 border border-teal-100"
+                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary border border-primary/20"
                       >
                         {benefit}
                         <button
                           type="button"
                           onClick={() => handleRemoveBenefit(i)}
-                          className="text-teal-500 hover:text-teal-800 ml-0.5"
+                          className="text-primary/60 hover:text-primary ml-0.5"
                           aria-label={`Xóa ${benefit}`}
                         >
                           <X className="h-3 w-3" />
@@ -339,7 +349,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('benefit')}
-                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -347,20 +357,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 5: Claim phát hiện */}
+                {/* Row 5: Claim phát hiện (Indian Red subtle) */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Claim phát hiện</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.claims.map((claim, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700 border border-purple-100"
+                        className="inline-flex items-center gap-1 rounded-md bg-indian-red/10 px-2.5 py-1 text-xs font-medium text-indian-red border border-indian-red/25"
                       >
                         {claim}
                         <button
                           type="button"
                           onClick={() => handleRemoveClaim(i)}
-                          className="text-purple-400 hover:text-purple-700 ml-0.5"
+                          className="text-indian-red/60 hover:text-indian-red ml-0.5"
                           aria-label={`Xóa ${claim}`}
                         >
                           <X className="h-3 w-3" />
@@ -370,7 +380,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('claim')}
-                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -378,20 +388,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 6: Thành phần chính */}
+                {/* Row 6: Thành phần chính (Gold/Butter subtle) */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Thành phần chính</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.ingredients.map((ing, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 border border-blue-100"
+                        className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-xs font-medium text-[#92540A] dark:text-gold border border-accent/30"
                       >
                         {ing}
                         <button
                           type="button"
                           onClick={() => handleRemoveIngredient(i)}
-                          className="text-blue-400 hover:text-blue-700 ml-0.5"
+                          className="text-[#92540A]/60 dark:text-gold/60 hover:text-[#92540A] dark:hover:text-gold ml-0.5"
                           aria-label={`Xóa ${ing}`}
                         >
                           <X className="h-3 w-3" />
@@ -401,7 +411,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('ingredient')}
-                      className="inline-flex items-center gap-1 rounded-md bg-scarlet-500 hover:bg-scarlet-600 text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -416,15 +426,15 @@ export function AnalyzePage() {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   {/* Left Stats Badges */}
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-purple-50/70 border border-purple-100 p-2.5 w-20 text-center">
-                      <MessageSquare className="h-4 w-4 text-purple-600 mb-0.5" />
+                    <div className="flex flex-col items-center justify-center rounded-xl bg-primary/10 border border-primary/20 p-2.5 w-20 text-center">
+                      <MessageSquare className="h-4 w-4 text-primary mb-0.5" />
                       <span className="text-base font-bold text-ink leading-tight">{data.reviews.total}</span>
                       <span className="text-[10px] text-muted-foreground font-medium">review</span>
                     </div>
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-teal-50/70 border border-teal-100 p-2.5 w-20 text-center">
-                      <ThumbsUp className="h-4 w-4 text-teal-600 mb-0.5" />
-                      <span className="text-base font-bold text-teal-700 leading-tight">{data.reviews.positivePercent}%</span>
-                      <span className="text-[10px] text-teal-600/80 font-medium">tích cực</span>
+                    <div className="flex flex-col items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 w-20 text-center">
+                      <ThumbsUp className="h-4 w-4 text-emerald-600 mb-0.5" />
+                      <span className="text-base font-bold text-emerald-700 dark:text-emerald-400 leading-tight">{data.reviews.positivePercent}%</span>
+                      <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">tích cực</span>
                     </div>
                   </div>
 
@@ -445,31 +455,31 @@ export function AnalyzePage() {
               </div>
 
               {/* Sub-section: Gợi ý creative từ AI (Tag Strip) */}
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-purple-100 bg-purple-50/30 px-4 py-3">
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 mr-2 shrink-0">
-                    <Sparkles className="h-3.5 w-3.5 text-purple-500" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-primary mr-2 shrink-0">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
                     Gợi ý creative từ AI
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-white px-2.5 py-1 text-xs font-medium text-purple-700">
-                    <Heart className="h-3 w-3 text-purple-500" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
+                    <Heart className="h-3 w-3 text-primary" />
                     Cream
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-white px-2.5 py-1 text-xs font-medium text-purple-700">
-                    <Star className="h-3 w-3 text-purple-500" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
+                    <Star className="h-3 w-3 text-primary" />
                     Hydrating
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-white px-2.5 py-1 text-xs font-medium text-purple-700">
-                    <Shield className="h-3 w-3 text-purple-500" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
+                    <Shield className="h-3 w-3 text-primary" />
                     Barrier repair
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-white px-2.5 py-1 text-xs font-medium text-purple-700">
-                    <Smile className="h-3 w-3 text-purple-500" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
+                    <Smile className="h-3 w-3 text-primary" />
                     Sensitive skin
                   </span>
                 </div>
-                <ChevronRight className="h-4 w-4 text-purple-400 shrink-0 hidden sm:block" />
+                <ChevronRight className="h-4 w-4 text-primary/40 shrink-0 hidden sm:block" />
               </div>
             </div>
           </div>
@@ -509,7 +519,7 @@ export function AnalyzePage() {
                       className={cn(
                         'relative aspect-[4/3] rounded-lg overflow-hidden border transition-all',
                         isSelected
-                          ? 'border-2 border-scarlet-500 ring-1 ring-scarlet-500 shadow-sm'
+                          ? 'border-2 border-primary ring-1 ring-primary shadow-sm'
                           : 'border-border opacity-70 hover:opacity-100'
                       )}
                     >
@@ -519,7 +529,7 @@ export function AnalyzePage() {
                         className="h-full w-full object-cover"
                       />
                       {isSelected && (
-                        <div className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-scarlet-500 text-white">
+                        <div className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                           <Check className="h-2.5 w-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -536,7 +546,7 @@ export function AnalyzePage() {
               <div className="grid grid-cols-3 gap-3">
                 {/* 1. Ảnh */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <ImageIcon className="h-4 w-4" />
                   </div>
                   <div>
@@ -547,7 +557,7 @@ export function AnalyzePage() {
 
                 {/* 2. Lợi ích */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Sparkles className="h-4 w-4" />
                   </div>
                   <div>
@@ -558,7 +568,7 @@ export function AnalyzePage() {
 
                 {/* 3. Claim */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indian-red/10 text-indian-red shrink-0">
                     <Megaphone className="h-4 w-4" />
                   </div>
                   <div>
@@ -580,7 +590,7 @@ export function AnalyzePage() {
 
                 {/* 5. Thành phần */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/20 text-accent-foreground shrink-0">
                     <FlaskConical className="h-4 w-4" />
                   </div>
                   <div>
@@ -591,7 +601,7 @@ export function AnalyzePage() {
 
                 {/* 6. Biến thể */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-garnet/10 text-garnet shrink-0">
                     <Boxes className="h-4 w-4" />
                   </div>
                   <div>
@@ -620,14 +630,14 @@ export function AnalyzePage() {
 
           {/* Center Autosave status */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-            <CheckCircle2 className="h-4 w-4 text-teal-600" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             Đã lưu 2 phút trước
           </div>
 
-          {/* Scarlet Primary CTA */}
+          {/* Primary CTA */}
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-scarlet-500 px-6 text-xs font-bold text-white shadow-md shadow-scarlet-500/20 hover:bg-scarlet-600"
+            className="h-10 gap-2 rounded-xl bg-primary px-6 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
           >
             Tiếp tục đến Thiết lập
             <ArrowRight className="h-4 w-4" />
@@ -639,7 +649,7 @@ export function AnalyzePage() {
       {/* MODAL 1: CHỈNH SỬA THÔNG TIN SẢN PHẨM                   */}
       {/* ======================================================== */}
       <Dialog open={isEditInfoOpen} onOpenChange={setIsEditInfoOpen}>
-        <DialogContent className="sm:max-w-lg bg-white rounded-2xl p-6">
+        <DialogContent className="sm:max-w-lg bg-card rounded-2xl p-6">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-ink">Chỉnh sửa thông tin sản phẩm</DialogTitle>
           </DialogHeader>
@@ -692,7 +702,7 @@ export function AnalyzePage() {
             <Button variant="outline" onClick={() => setIsEditInfoOpen(false)} className="rounded-xl">
               Hủy
             </Button>
-            <Button onClick={handleSaveInfo} className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl">
+            <Button onClick={handleSaveInfo} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl">
               Lưu thay đổi
             </Button>
           </DialogFooter>
@@ -703,7 +713,7 @@ export function AnalyzePage() {
       {/* MODAL 3: THÊM MỤC MỚI (LỢI ÍCH / CLAIM / THÀNH PHẦN)   */}
       {/* ======================================================== */}
       <Dialog open={addChipType !== null} onOpenChange={(open) => !open && setAddChipType(null)}>
-        <DialogContent className="sm:max-w-sm bg-white rounded-2xl p-6">
+        <DialogContent className="sm:max-w-sm bg-card rounded-2xl p-6">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-ink">
               Thêm {addChipType === 'benefit' ? 'lợi ích phát hiện' : addChipType === 'claim' ? 'claim phát hiện' : 'thành phần chính'}
@@ -731,7 +741,7 @@ export function AnalyzePage() {
             <Button variant="outline" onClick={() => setAddChipType(null)} className="rounded-xl">
               Hủy
             </Button>
-            <Button onClick={handleAddChip} className="bg-scarlet-500 hover:bg-scarlet-600 text-white rounded-xl">
+            <Button onClick={handleAddChip} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl">
               Thêm
             </Button>
           </DialogFooter>

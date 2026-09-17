@@ -24,7 +24,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           <input
             type="text"
             placeholder="Tìm kiếm dự án, creative hoặc insight…"
-            className="h-9 w-full rounded-lg border border-input bg-surface-alt pl-9 pr-3 text-sm text-ink placeholder:text-muted-foreground focus:border-scarlet-500 focus:outline-none focus:ring-1 focus:ring-scarlet-500"
+            className="h-9 w-full rounded-lg border border-input bg-surface-alt pl-9 pr-3 text-sm text-ink placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
 
@@ -44,11 +44,11 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           aria-label="Thông báo"
         >
           <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-scarlet-500" />
+          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
         </button>
 
         <div className="flex items-center gap-2 md:gap-3">
-          <div className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-full bg-scarlet-500 text-xs md:text-sm font-semibold text-white">
+          <div className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-full bg-primary text-xs md:text-sm font-semibold text-primary-foreground">
             NT
           </div>
           <div className="hidden md:block">
