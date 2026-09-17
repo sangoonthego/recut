@@ -40,7 +40,7 @@ export function PipelineStepper() {
                 <div
                   className={cn(
                     'absolute top-[16px] sm:top-[18px] right-1/2 left-[-50%] h-[2.5px] -translate-y-1/2 transition-colors duration-300 pointer-events-none',
-                    stage.step <= activeStep ? 'bg-scarlet-500' : 'bg-border/80'
+                    stage.step <= activeStep ? 'bg-primary' : 'bg-border/80'
                   )}
                 />
               )}
@@ -53,12 +53,12 @@ export function PipelineStepper() {
                 className={cn(
                   'relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed',
                   isCurrent &&
-                    'bg-scarlet-500 text-white font-extrabold shadow-md shadow-scarlet-500/30 ring-4 ring-scarlet-500/20 scale-105',
+                    'bg-garnet text-cream font-extrabold shadow-md shadow-garnet/30 ring-4 ring-garnet/20 scale-105',
                   isCompleted &&
-                    'bg-scarlet-500 text-white font-bold shadow-xs hover:bg-scarlet-600',
+                    'bg-primary text-primary-foreground font-bold shadow-xs hover:bg-primary-hover',
                   !isCurrent &&
                     !isCompleted &&
-                    'bg-white border-2 border-border text-muted-foreground/70 font-semibold hover:border-scarlet-300',
+                    'bg-surface border-2 border-border text-muted-foreground/70 font-semibold hover:border-primary/40',
                   isLocked && 'opacity-40 cursor-not-allowed'
                 )}
                 aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
@@ -73,9 +73,9 @@ export function PipelineStepper() {
                 onClick={() => canClick && navigate(stage.path)}
                 className={cn(
                   'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
-                  isCurrent && 'text-scarlet-600 font-bold',
-                  isCompleted && 'text-ink font-semibold hover:text-scarlet-600',
-                  !isCurrent && !isCompleted && 'text-muted-foreground/75 font-medium hover:text-ink',
+                  isCurrent && 'text-primary font-bold',
+                  isCompleted && 'text-foreground font-semibold hover:text-primary',
+                  !isCurrent && !isCompleted && 'text-muted-foreground/75 font-medium hover:text-foreground',
                   isLocked && 'opacity-40 cursor-not-allowed'
                 )}
               >
@@ -83,9 +83,9 @@ export function PipelineStepper() {
                   className={cn(
                     'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[90px] sm:max-w-[100px] block',
                     isCurrent
-                      ? 'font-bold text-scarlet-600'
+                      ? 'font-bold text-primary'
                       : isCompleted
-                      ? 'font-semibold text-ink'
+                      ? 'font-semibold text-foreground'
                       : 'font-medium text-muted-foreground/75'
                   )}
                 >

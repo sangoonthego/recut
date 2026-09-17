@@ -328,10 +328,10 @@ export const demoScripts: DemoScript[] = [
     sources: ['Product Analysis', 'Ingredients', 'Review Data', 'Pattern Memory'],
     recutInsight: 'Kịch bản này tập trung vào bằng chứng và trải nghiệm sản phẩm, phù hợp để tạo niềm tin nhanh trong 3 giây đầu.',
     timelineStructure: [
-      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 20 },
-      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–6s)', percentage: 20 },
-      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (6–11s)', percentage: 33.33 },
-      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (11–15s)', percentage: 26.67 },
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 20 },
+      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-garnet', legendColor: 'bg-garnet', label: 'Reveal (3–6s)', percentage: 20 },
+      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-accent-foreground', legendColor: 'bg-accent-foreground', label: 'Demo (6–11s)', percentage: 33.33 },
+      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-indian-red', legendColor: 'bg-indian-red', label: 'CTA (11–15s)', percentage: 26.67 },
     ],
   },
   {
@@ -382,10 +382,10 @@ export const demoScripts: DemoScript[] = [
     sources: ['Product Analysis', 'Review Data', 'Pattern Memory'],
     recutInsight: 'Kịch bản khai thác nỗi đau da suy yếu để tạo sự đồng cảm trước khi đưa ra sản phẩm như một giải pháp phục hồi tối ưu.',
     timelineStructure: [
-      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 20 },
-      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–6s)', percentage: 20 },
-      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (6–11s)', percentage: 33.33 },
-      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (11–15s)', percentage: 26.67 },
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 20 },
+      { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-garnet', legendColor: 'bg-garnet', label: 'Reveal (3–6s)', percentage: 20 },
+      { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-accent-foreground', legendColor: 'bg-accent-foreground', label: 'Demo (6–11s)', percentage: 33.33 },
+      { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-indian-red', legendColor: 'bg-indian-red', label: 'CTA (11–15s)', percentage: 26.67 },
     ],
   },
   {
@@ -436,10 +436,10 @@ export const demoScripts: DemoScript[] = [
     sources: ['Product Analysis', 'Claim', 'Pattern Memory'],
     recutInsight: 'Kịch bản ngắn gọn, phù hợp chạy chiến dịch reach rộng với thông điệp lợi ích trực diện và nhịp độ nhanh.',
     timelineStructure: [
-      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-[#FF7A7A]', legendColor: 'bg-[#FF7A7A]', label: 'Hook (0–3s)', percentage: 25 },
-      { role: 'REVEAL', range: '3–5s', startSec: 3, endSec: 5, color: 'bg-[#D199FF]', legendColor: 'bg-[#D199FF]', label: 'Reveal (3–5s)', percentage: 16.67 },
-      { role: 'DEMO', range: '5–9s', startSec: 5, endSec: 9, color: 'bg-[#54B8FF]', legendColor: 'bg-[#54B8FF]', label: 'Demo (5–9s)', percentage: 33.33 },
-      { role: 'CTA', range: '9–12s', startSec: 9, endSec: 12, color: 'bg-[#5CD6C5]', legendColor: 'bg-[#5CD6C5]', label: 'CTA (9–12s)', percentage: 25 },
+      { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 25 },
+      { role: 'REVEAL', range: '3–5s', startSec: 3, endSec: 5, color: 'bg-garnet', legendColor: 'bg-garnet', label: 'Reveal (3–5s)', percentage: 16.67 },
+      { role: 'DEMO', range: '5–9s', startSec: 5, endSec: 9, color: 'bg-accent-foreground', legendColor: 'bg-accent-foreground', label: 'Demo (5–9s)', percentage: 33.33 },
+      { role: 'CTA', range: '9–12s', startSec: 9, endSec: 12, color: 'bg-indian-red', legendColor: 'bg-indian-red', label: 'CTA (9–12s)', percentage: 25 },
     ],
   },
 ];
@@ -507,7 +507,7 @@ export const demoGenerationVariants: GenerationVariant[] = [
     },
     comparisonData: {
       hookType: 'Outcome',
-      hookColor: 'text-scarlet-600 font-bold',
+      hookColor: 'text-primary font-bold',
       angle: 'Giống nhau',
       proof: 'Giống nhau',
       cta: 'Giống nhau',
@@ -542,7 +542,7 @@ export const demoGenerationVariants: GenerationVariant[] = [
     },
     comparisonData: {
       hookType: 'Question',
-      hookColor: 'text-scarlet-600 font-bold',
+      hookColor: 'text-primary font-bold',
       angle: 'Giống nhau',
       proof: 'Giống nhau',
       cta: 'Giống nhau',
@@ -577,7 +577,7 @@ export const demoGenerationVariants: GenerationVariant[] = [
     },
     comparisonData: {
       hookType: 'Proof preview',
-      hookColor: 'text-purple-600 font-bold',
+      hookColor: 'text-primary font-bold',
       angle: 'Giống nhau',
       proof: 'Giống nhau',
       cta: 'Giống nhau',

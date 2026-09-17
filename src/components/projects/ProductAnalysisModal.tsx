@@ -141,7 +141,7 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
       onOpenChange(open);
     }}>
       <DialogContent 
-        className="max-w-[1080px] p-0 gap-0 bg-white sm:rounded-[24px] border border-border shadow-2xl outline-none flex flex-col overflow-hidden max-h-[90vh] h-[86vh] [&>button.absolute]:hidden"
+        className="max-w-[1080px] p-0 gap-0 bg-card sm:rounded-[24px] border border-border shadow-2xl outline-none flex flex-col overflow-hidden max-h-[90vh] h-[86vh] [&>button.absolute]:hidden"
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
@@ -151,10 +151,10 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
         </VisuallyHidden>
         
         {/* Header - More compact */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-white shrink-0">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-card shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-purple-50 flex items-center justify-center shrink-0 border border-purple-100">
-              <Sparkles className="h-5 w-5 text-purple-500" />
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/20">
+              <Sparkles className="h-5 w-5 text-primary" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-ink leading-tight">Đang phân tích sản phẩm...</h2>
@@ -184,7 +184,7 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
         <div className="flex flex-1 overflow-hidden">
           
           {/* Left Column (42%) */}
-          <div className="w-[42%] border-r border-border bg-white flex flex-col p-6 overflow-y-auto scrollbar-thin">
+          <div className="w-[42%] border-r border-border bg-card flex flex-col p-6 overflow-y-auto scrollbar-thin">
             <div className="w-full bg-surface-alt rounded-2xl relative overflow-hidden group aspect-square md:aspect-[4/3] shrink-0">
               <img src={product.image} alt={product.name} className="w-full h-full object-cover absolute inset-0" />
               <button className="absolute top-3 right-3 h-8 w-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-colors shadow-sm">
@@ -205,7 +205,7 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
               <div className="rounded-xl overflow-hidden bg-surface border-2 border-border p-0.5 opacity-60">
                 <img src={product.image} className="w-full h-full object-cover rounded-lg" />
               </div>
-              <div className="rounded-xl overflow-hidden bg-surface border border-border flex items-center justify-center text-[11px] font-bold text-ink bg-white">
+              <div className="rounded-xl overflow-hidden bg-surface border border-border flex items-center justify-center text-[11px] font-bold text-ink bg-card">
                 +1
               </div>
             </div>
@@ -217,45 +217,45 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
               </a>
               
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="bg-green-50 text-green-700 px-2.5 py-1 rounded-md text-[11px] font-bold">Skincare</span>
+                <span className="bg-primary/10 text-primary px-2.5 py-1 rounded-md text-[11px] font-bold">Skincare</span>
                 <span className="rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground">{product.type}</span>
-                {product.tags.length > 0 && <span className="bg-purple-50 text-purple-700 px-2.5 py-1 rounded-md text-[11px] font-bold">{product.tags[0]}</span>}
+                {product.tags.length > 0 && <span className="bg-accent/20 text-accent-foreground px-2.5 py-1 rounded-md text-[11px] font-bold">{product.tags[0]}</span>}
                 <span className="rounded-md bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{product.price}</span>
               </div>
             </div>
             
-            <div className="mt-6 bg-teal-50 border border-teal-100 rounded-xl p-4 flex gap-3">
+            <div className="mt-6 bg-surface-alt border border-border rounded-xl p-4 flex gap-3">
               <div className="mt-0.5">
-                <div className="h-5 w-5 bg-teal-500 rounded-full flex items-center justify-center text-white">
+                <div className="h-5 w-5 bg-emerald-600 rounded-full flex items-center justify-center text-white">
                   <CheckCircle2 className="h-3 w-3" />
                 </div>
               </div>
               <div>
-                <h4 className="text-[13px] font-bold text-teal-800">Đã nhận diện link sản phẩm</h4>
-                <p className="text-[11px] text-teal-600/80 mt-0.5">Bắt đầu phân tích và trích xuất dữ liệu...</p>
+                <h4 className="text-[13px] font-bold text-ink">Đã nhận diện link sản phẩm</h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Bắt đầu phân tích và trích xuất dữ liệu...</p>
               </div>
             </div>
           </div>
 
           {/* Right Column (58%) */}
-          <div className="w-[58%] bg-white flex flex-col overflow-hidden relative">
+          <div className="w-[58%] bg-card flex flex-col overflow-hidden relative">
             {/* Right Header Summary */}
-            <div className="px-6 py-5 shrink-0 bg-white z-10 border-b border-transparent">
+            <div className="px-6 py-5 shrink-0 bg-card z-10 border-b border-transparent">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <h3 className="text-[15px] font-bold text-ink">Tiến trình phân tích</h3>
-                  <span className="text-[12px] font-bold text-teal-600 bg-teal-50 px-2.5 py-1 rounded-full">
+                  <span className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full">
                     {Math.min(currentStep, TOTAL_STEPS)} / {TOTAL_STEPS} bước hoàn tất
                   </span>
                 </div>
-                <div className="text-[12px] font-medium text-scarlet-500 bg-scarlet-50 px-3 py-1 rounded-full">
+                <div className="text-[12px] font-medium text-primary bg-primary/10 px-3 py-1 rounded-full">
                   {currentPhaseLabel}
                 </div>
               </div>
               
               <div className="h-1.5 w-full bg-surface-alt rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-teal-500 transition-all duration-300 ease-out rounded-full"
+                  className="h-full bg-primary transition-all duration-300 ease-out rounded-full"
                   style={{ width: `${overallProgress}%` }}
                 />
               </div>
@@ -273,18 +273,18 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
                       key={idx} 
                       className={cn(
                         "flex items-start gap-3 p-3 rounded-xl transition-all duration-300 border",
-                        isCompleted ? "border-transparent bg-white" : 
-                        isActive ? "border-scarlet-100 bg-scarlet-50/30" : 
-                        "border-transparent bg-white opacity-60 grayscale-[0.5]"
+                        isCompleted ? "border-transparent bg-card" : 
+                        isActive ? "border-primary/20 bg-primary/5" : 
+                        "border-transparent bg-card opacity-60 grayscale-[0.5]"
                       )}
                     >
                       <div className="shrink-0 mt-0.5">
                         {isCompleted ? (
-                          <div className="h-5 w-5 bg-teal-500 rounded-full flex items-center justify-center text-white">
+                          <div className="h-5 w-5 bg-emerald-600 rounded-full flex items-center justify-center text-white">
                             <CheckCircle2 className="h-3 w-3" />
                           </div>
                         ) : isActive ? (
-                          <div className="h-5 w-5 border-[2px] border-scarlet-200 border-t-scarlet-500 rounded-full animate-spin" />
+                          <div className="h-5 w-5 border-[2px] border-primary/20 border-t-primary rounded-full animate-spin" />
                         ) : (
                           <div className="h-5 w-5 border border-border rounded-full flex items-center justify-center text-muted-foreground">
                             <Clock className="h-3 w-3" />
@@ -308,9 +308,9 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
                           
                           <div className="flex items-center gap-2 shrink-0">
                             {isCompleted ? (
-                              <span className="text-[12px] font-bold text-teal-600">100%</span>
+                              <span className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400">100%</span>
                             ) : isActive ? (
-                              <span className="text-[12px] font-bold text-scarlet-500">{stepPct}%</span>
+                              <span className="text-[12px] font-bold text-primary">{stepPct}%</span>
                             ) : (
                               <span className="text-[11px] text-muted-foreground">Chờ</span>
                             )}
@@ -321,18 +321,17 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
                         {step.chips.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mt-2.5">
                             {step.chips.map((chip, cIdx) => {
-                              // Style chips based on their content to match the design roughly
-                              let chipClass = "border-border text-muted-foreground bg-white";
+                              let chipClass = "border-border text-muted-foreground bg-card";
                               if (isActive && chip.includes("Đang tìm")) {
-                                chipClass = "border-scarlet-200 bg-scarlet-50 text-scarlet-600";
+                                chipClass = "border-primary/30 bg-primary/10 text-primary";
                               } else if (isActive) {
-                                chipClass = "border-scarlet-200 text-scarlet-600 bg-white";
+                                chipClass = "border-primary/20 text-primary bg-card";
                               } else if (chip === "Skincare" || chip === "Cream" || chip === "Serum" || chip === "Nuvia") {
-                                chipClass = "border-blue-100 bg-blue-50/50 text-blue-600";
+                                chipClass = "border-primary/20 bg-primary/10 text-primary";
                               } else if (chip === "4 ảnh") {
-                                chipClass = "border-border bg-white text-ink";
+                                chipClass = "border-border bg-card text-ink";
                               } else if (chip === "Vitamin C" || chip === "128 review") {
-                                chipClass = "border-blue-100 bg-blue-50/50 text-blue-700";
+                                chipClass = "border-accent/30 bg-accent/15 text-accent-foreground";
                               } else {
                                 chipClass = "border-border bg-surface text-ink";
                               }
@@ -353,11 +352,11 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
               
               {/* Findings Block - stays at the bottom of scroll area */}
               <div className={cn(
-                "mt-6 border border-border rounded-xl p-4 bg-green-50/30 transition-all duration-700",
+                "mt-6 border border-border rounded-xl p-4 bg-surface-alt/70 transition-all duration-700",
                 currentStep >= 3 ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none"
               )}>
                 <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="h-4 w-4 text-teal-600" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                   <h4 className="text-[13px] font-bold text-ink">Phát hiện bước đầu</h4>
                 </div>
                 <div className="grid grid-cols-4 gap-4">
@@ -384,16 +383,16 @@ export function ProductAnalysisModal({ isOpen, onOpenChange, product, onComplete
         </div>
 
         {/* Footer Strip */}
-        <div className="px-6 py-3 bg-purple-50/50 border-t border-purple-100 flex items-center justify-between shrink-0">
+        <div className="px-6 py-3 bg-primary/5 border-t border-primary/15 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <Sparkles className="h-4 w-4 text-purple-500" />
+            <Sparkles className="h-4 w-4 text-primary" />
             <div>
-              <p className="text-[12px] font-bold text-purple-700">ReCut đang xây Product DNA cho bạn...</p>
-              <p className="text-[11px] text-purple-600/70">Dữ liệu mô phỏng • Kết quả có thể thay đổi.</p>
+              <p className="text-[12px] font-bold text-primary">ReCut đang xây Product DNA cho bạn...</p>
+              <p className="text-[11px] text-muted-foreground">Dữ liệu mô phỏng • Kết quả có thể thay đổi.</p>
             </div>
           </div>
           {currentStep >= TOTAL_STEPS && (
-            <Button size="sm" onClick={onComplete} className="bg-scarlet-500 hover:bg-scarlet-600 text-white text-xs h-8">
+            <Button size="sm" onClick={onComplete} className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8">
               Tiếp tục <span className="ml-1">→</span>
             </Button>
           )}
