@@ -344,7 +344,7 @@ export function ProjectsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
+    <div className="mx-auto w-full max-w-[1140px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
       <PageHeader
         title="Dự án"
         subtitle="Quản lý creative xuyên suốt Generation, Optimization và Test & Learn."

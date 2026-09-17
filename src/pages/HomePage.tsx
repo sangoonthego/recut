@@ -44,7 +44,7 @@ export function HomePage() {
           </button>
           <button className="relative text-muted-foreground hover:text-ink transition-colors">
             <Bell className="h-5 w-5" />
-            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-scarlet-500 text-[9px] font-bold text-white border border-white">
+            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground border border-border">
               3
             </span>
           </button>
@@ -57,55 +57,72 @@ export function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] px-6 pb-20 pt-4 lg:px-8">
-        {/* Main Title */}
-        <section className="mx-auto flex flex-col items-center text-center">
-          <h1 className="text-[32px] font-bold tracking-tight text-ink">
-            Bạn muốn bắt đầu từ đâu?
-          </h1>
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground font-medium">
-            <WandSparkles className="h-4 w-4 text-plum-500" />
-            ReCut giúp bạn tạo, tối ưu và xác thực creative hiệu quả hơn.
-          </p>
-        </section>
+      <main className="relative mx-auto w-full max-w-[1140px] px-6 pb-20 pt-2 lg:px-10">
+        {/* Top Decorative Eyebrow (Left) & Cursive Script (Right) matching Image 2 */}
+        <div className="pointer-events-none relative mb-2 flex items-start justify-between">
+          <div className="hidden sm:block text-left select-none pt-1">
+            <div className="text-[9px] font-bold tracking-[0.25em] text-muted-foreground/80 uppercase leading-tight font-mono">
+              BEAUTY<br />IDEAS<br />THAT CONVERT
+            </div>
+            <div className="w-5 h-[1.5px] bg-primary/30 mt-1.5" />
+          </div>
 
-        {/* Hero Cards */}
-        <section className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Main Title Center */}
+          <section className="mx-auto flex flex-col items-center text-center">
+            <h1 className="text-[30px] sm:text-[34px] font-bold tracking-tight text-ink font-serif">
+              Bạn muốn bắt đầu từ đâu?
+            </h1>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground font-medium">
+              <WandSparkles className="h-4 w-4 text-accent" />
+              ReCut giúp bạn tạo, tối ưu và xác thực creative hiệu quả hơn.
+            </p>
+          </section>
+
+          <div className="hidden md:block text-right select-none pr-2">
+            <div className="font-serif italic text-primary/70 transform -rotate-12 inline-block">
+              <span className="block text-xl leading-tight font-serif">Good</span>
+              <span className="block text-xl leading-tight font-serif -mt-1">Creative</span>
+              <span className="block text-lg leading-tight font-serif -mt-1">Brings</span>
+              <span className="block text-xl leading-tight font-serif -mt-1">Good Beauty</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Hero Cards matching Image 2 */}
+        <section className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
           {/* Generation Card */}
-          <div className="group relative overflow-hidden rounded-2xl border border-scarlet-200 bg-white p-1 transition-shadow hover:shadow-lg hover:border-scarlet-300">
-            <div className="flex h-full flex-col sm:flex-row bg-white rounded-xl">
-              <div className="w-full sm:w-[180px] shrink-0 p-4">
-                <div className="h-[120px] sm:h-full w-full rounded-lg bg-scarlet-50 overflow-hidden relative">
-                  <img
-                    src="/mock/skincare_gen.jpg"
-                    alt="Generation"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-scarlet-500/10 mix-blend-multiply" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-scarlet-500 shadow-sm backdrop-blur-sm">
-                      <Play className="ml-0.5 h-4 w-4 fill-current" />
-                    </div>
-                  </div>
-                </div>
+          <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:shadow-md hover:border-primary/40">
+            <div className="flex h-full flex-col sm:flex-row gap-4 items-center">
+              <div className="w-full sm:w-[170px] h-[160px] shrink-0 rounded-xl overflow-hidden bg-primary/5 relative">
+                <img
+                  src="/mock/skincare_gen.jpg"
+                  alt="Generation"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <div className="flex flex-col p-4 pl-0 justify-center">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-bold text-scarlet-600">
-                    Generation
-                  </h3>
-                  <span className="rounded-full bg-scarlet-50 px-2 py-0.5 text-[10px] font-semibold text-scarlet-600 uppercase tracking-wider">
-                    Tạo mới
-                  </span>
+              <div className="flex flex-col flex-1 justify-between h-full py-1">
+                <div>
+                  <div className="flex items-center justify-end gap-2 text-[9px] font-semibold text-muted-foreground/80 tracking-widest uppercase mb-1.5">
+                    <span>TỪ Ý TƯỞNG ĐẾN HIỆN THỰC</span>
+                    <span className="w-5 h-[1px] bg-border" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-ink font-serif">
+                      Generation
+                    </h3>
+                    <span className="rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] font-bold text-[#8C0902] dark:text-[#FECE79] uppercase tracking-wider border border-accent/30">
+                      Tạo mới
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
+                    Tạo creative mới từ product link với AI. Tạo concept, script,
+                    storyboard và video ready-to-test.
+                  </p>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Tạo creative mới từ product link với AI. Tạo concept, script,
-                  storyboard và video ready-to-test.
-                </p>
-                <div className="mt-5">
+                <div className="mt-4">
                   <button
                     onClick={() => navigate("/app/projects/demo/upload")}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-scarlet-500 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-scarlet-600"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#8C0902] hover:bg-[#75162E] px-4 text-xs sm:text-sm font-semibold text-[#F2E5C5] shadow-xs transition-colors cursor-pointer"
                   >
                     Bắt đầu Generation
                     <ArrowRight className="h-4 w-4" />
@@ -116,38 +133,38 @@ export function HomePage() {
           </div>
 
           {/* Optimizer Card */}
-          <div className="group relative overflow-hidden rounded-2xl border border-plum-200 bg-white p-1 transition-shadow hover:shadow-lg hover:border-plum-300">
-            <div className="flex h-full flex-col sm:flex-row bg-white rounded-xl">
-              <div className="w-full sm:w-[180px] shrink-0 p-4">
-                <div className="h-[120px] sm:h-full w-full rounded-lg bg-plum-50 overflow-hidden relative">
-                  <img
-                    src="/mock/skincare_opt.jpg"
-                    alt="Optimizer"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-plum-500/10 mix-blend-multiply" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-plum-500 shadow-sm backdrop-blur-sm">
-                      <ScanSearch className="h-5 w-5" />
-                    </div>
-                  </div>
-                </div>
+          <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:shadow-md hover:border-primary/40">
+            <div className="flex h-full flex-col sm:flex-row gap-4 items-center">
+              <div className="w-full sm:w-[170px] h-[160px] shrink-0 rounded-xl overflow-hidden bg-primary/5 relative">
+                <img
+                  src="/mock/skincare_opt.jpg"
+                  alt="Optimizer"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <div className="flex flex-col p-4 pl-0 justify-center">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-bold text-plum-600">Optimizer</h3>
-                  <span className="rounded-full bg-plum-50 px-2 py-0.5 text-[10px] font-semibold text-plum-600 uppercase tracking-wider">
-                    Tối ưu
-                  </span>
+              <div className="flex flex-col flex-1 justify-between h-full py-1">
+                <div>
+                  <div className="flex items-center justify-end gap-2 text-[9px] font-semibold text-muted-foreground/80 tracking-widest uppercase mb-1.5">
+                    <span>TỐI ƯU HÔM NAY HIỆU QUẢ HƠN NGÀY MAI</span>
+                    <span className="w-5 h-[1px] bg-border" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-ink font-serif">
+                      Optimizer
+                    </h3>
+                    <span className="rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] font-bold text-[#8C0902] dark:text-[#FECE79] uppercase tracking-wider border border-accent/30">
+                      Tối ưu
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
+                    Phân tích hiệu suất, tìm điểm cải thiện và tạo variant thông
+                    minh dựa trên dữ liệu thực tế.
+                  </p>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Phân tích hiệu suất, tìm điểm cải thiện và tạo variant thông
-                  minh dựa trên dữ liệu thực tế.
-                </p>
-                <div className="mt-5">
+                <div className="mt-4">
                   <button
                     onClick={() => navigate("/app/projects")}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-plum-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-plum-700"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#3A000C] hover:bg-[#210100] px-4 text-xs sm:text-sm font-semibold text-[#F2E5C5] shadow-xs transition-colors cursor-pointer"
                   >
                     Bắt đầu Optimizer
                     <ArrowRight className="h-4 w-4" />
@@ -157,80 +174,89 @@ export function HomePage() {
             </div>
           </div>
         </section>
-
         {/* Input Launcher */}
-        <section className="mt-6 flex flex-col rounded-2xl border border-border bg-white p-2 shadow-sm">
-          <div className="flex items-center gap-2 px-3 py-2">
-            <LinkIcon className="h-4 w-4 text-muted-foreground" />
+        <section className="mt-6 flex flex-col rounded-2xl border border-border bg-card p-3 shadow-xs">
+          <div className="flex items-center gap-2.5 px-3 py-1.5">
+            <LinkIcon className="h-4 w-4 text-muted-foreground/80 shrink-0" />
             <input
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="Dán product link hoặc upload creative để bắt đầu..."
-              className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted-foreground"
+              className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted-foreground/60"
             />
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-2 pt-2">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-2 pt-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <button className="flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-ink bg-surface-alt hover:bg-black/5 transition-colors">
-                <LinkIcon className="h-3.5 w-3.5" /> Dán link
+              <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink bg-surface-subtle hover:bg-surface-elevated border border-border/60 transition-colors">
+                <LinkIcon className="h-3.5 w-3.5 text-muted-foreground" /> Dán link
               </button>
-              <button className="flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-ink bg-surface-alt hover:bg-black/5 transition-colors">
-                <Upload className="h-3.5 w-3.5" /> Upload file
+              <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink bg-surface-subtle hover:bg-surface-elevated border border-border/60 transition-colors">
+                <Upload className="h-3.5 w-3.5 text-muted-foreground" /> Upload file
               </button>
-              <button className="flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-ink bg-surface-alt hover:bg-black/5 transition-colors">
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
+              <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink bg-surface-subtle hover:bg-surface-elevated border border-border/60 transition-colors">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current text-[#EA4335]">
                   <path d="M14.5 4H2.74L.26 8.3c-.35.59-.35 1.3 0 1.89l11.75 20.3c.35.6 1.01.97 1.7.97h11.77c.69 0 1.35-.37 1.7-.97L11.08 4h3.42zm2.08 19.3H4.82l-2.08-3.6 11.76-20.3 2.08 3.6-11.76 20.3zm5.1-8.84l-2.08-3.6-5.87 10.15 2.07 3.6h11.76l-5.88-10.15z" />
-                </svg>{" "}
+                </svg>
                 Google Drive
               </button>
-              <button className="flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-ink bg-surface-alt hover:bg-black/5 transition-colors">
+              <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink bg-surface-subtle hover:bg-surface-elevated border border-border/60 transition-colors">
                 <svg
                   viewBox="0 0 24 24"
                   className="h-3.5 w-3.5 fill-current text-[#0061FF]"
                 >
                   <path d="M12 0l-5.65 4.67L12 9.34l5.65-4.67zM.7 9.34L6.35 14 12 9.34 6.35 4.67zM23.3 9.34L17.65 4.67 12 9.34l5.65 4.66zM12 24l5.65-4.67L12 14.66l-5.65 4.67z" />
-                </svg>{" "}
+                </svg>
                 Dropbox
               </button>
             </div>
             <button
               disabled={!inputValue.trim()}
-              className="flex h-8 items-center gap-2 rounded-md bg-surface-alt px-4 text-xs font-semibold text-muted-foreground disabled:opacity-50 hover:bg-black/5 transition-colors"
+              className="flex h-8 items-center gap-2 rounded-lg bg-surface-subtle px-4 text-xs font-bold text-muted-foreground border border-border/60 disabled:opacity-50 hover:bg-surface-elevated hover:text-ink transition-colors"
             >
               Bắt đầu <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </section>
 
-        {/* Tiếp tục công việc */}
-        <section className="mt-10">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-ink">Tiếp tục công việc</h2>
-            <button className="text-[11px] text-muted-foreground hover:text-ink transition-colors">
+        {/* Tiếp tục công việc matching Image 2 */}
+        <section className="mt-8">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="text-base font-bold text-ink font-serif">Tiếp tục công việc</h2>
+            <button
+              onClick={() => navigate("/app/projects")}
+              className="text-xs font-semibold text-primary hover:underline transition-colors flex items-center gap-1"
+            >
               Xem tất cả dự án &rarr;
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Project 1 */}
-            <div className="flex flex-col bg-white rounded-xl border border-border p-3 shadow-sm">
-              <div className="relative h-[160px] w-full rounded-lg overflow-hidden bg-surface-alt">
+            {/* Project 1: Glow Serum */}
+            <div
+              onClick={() => navigate("/app/projects/demo/upload")}
+              className="group flex flex-col bg-card rounded-2xl border border-border p-3 shadow-xs hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer"
+            >
+              <div className="relative h-[160px] w-full rounded-xl overflow-hidden bg-surface-subtle">
                 <img
                   src="/mock/skincare_serum.jpg"
                   alt="Serum"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
                 />
-                <div className="absolute inset-0 bg-black/10" />
-                <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md">
+                <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
                   <Play className="h-3 w-3 fill-current" /> 00:28
                 </div>
               </div>
               <div className="mt-3 px-1">
                 <div className="flex items-center justify-between">
-                  <span className="rounded bg-scarlet-50 px-1.5 py-0.5 text-[9px] font-semibold text-scarlet-600 uppercase">
-                    Generation
+                  <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary uppercase tracking-wider">
+                    GENERATION
                   </span>
-                  <button className="text-muted-foreground hover:text-ink">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                    }}
+                    className="text-muted-foreground hover:text-ink p-1"
+                  >
                     <svg
                       className="h-4 w-4"
                       fill="none"
@@ -243,79 +269,47 @@ export function HomePage() {
                     </svg>
                   </button>
                 </div>
-                <h3 className="mt-1 text-sm font-bold text-ink">
+                <h3 className="mt-1.5 text-sm font-bold text-ink">
                   Glow Serum – Launch Campaign
                 </h3>
-                <p className="text-[11px] text-muted-foreground">
-                  Cập nhật lần cuối • Hôm qua
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Cập nhật 2 giờ trước
                 </p>
-                <div className="mt-3 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Check className="h-3 w-3 text-scarlet-500" /> DNA
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex items-center gap-1">
-                      <Check className="h-3 w-3 text-scarlet-500" /> Hook
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex items-center gap-1">
-                      <Check className="h-3 w-3 text-scarlet-500" /> Script
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex items-center gap-1">
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-scarlet-500 text-[8px] text-white">
-                        4
-                      </span>{" "}
-                      Video
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface-alt text-[8px]">
-                      5
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-                  <p className="text-[11px] text-muted-foreground">
-                    Bước tiếp theo
-                    <br />
-                    <strong className="text-ink font-semibold">
-                      Xuất bản & Test creative
-                    </strong>
-                  </p>
-                  <button className="flex h-8 items-center gap-1.5 rounded-lg bg-scarlet-50 px-3 text-xs font-semibold text-scarlet-600 hover:bg-scarlet-100 transition-colors">
-                    Tiếp tục <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
               </div>
             </div>
 
-            {/* Project 2 */}
-            <div className="flex flex-col bg-white rounded-xl border border-border p-3 shadow-sm">
-              <div className="relative h-[160px] w-full rounded-lg overflow-hidden bg-surface-alt">
+            {/* Project 2: Hydra Lotion */}
+            <div
+              onClick={() => navigate("/app/projects")}
+              className="group flex flex-col bg-card rounded-2xl border border-border p-3 shadow-xs hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer"
+            >
+              <div className="relative h-[160px] w-full rounded-xl overflow-hidden bg-surface-subtle">
                 <img
                   src="/mock/skincare_lotion.jpg"
                   alt="Lotion"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
                 />
-                <div className="absolute inset-0 bg-black/10" />
-                <div className="absolute bottom-4 left-4 text-white">
-                  <h4 className="text-lg font-bold">
-                    DƯỠNG ẨM SÂU
-                    <br />
-                    CĂNG BÓNG TỨC THÌ
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute bottom-3 left-3 text-white">
+                  <h4 className="text-xs font-bold leading-tight drop-shadow-sm">
+                    DƯỠNG ẨM SÂU<br />CĂNG BÓNG TỨC THÌ
                   </h4>
                 </div>
-                <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md">
+                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
                   <Play className="h-3 w-3 fill-current" /> 00:21
                 </div>
               </div>
               <div className="mt-3 px-1">
                 <div className="flex items-center justify-between">
-                  <span className="rounded bg-plum-50 px-1.5 py-0.5 text-[9px] font-semibold text-plum-600 uppercase">
-                    Optimizer
+                  <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] font-bold text-[#8C0902] dark:text-[#FECE79] uppercase tracking-wider border border-accent/30">
+                    OPTIMIZER
                   </span>
-                  <button className="text-muted-foreground hover:text-ink">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                    }}
+                    className="text-muted-foreground hover:text-ink p-1"
+                  >
                     <svg
                       className="h-4 w-4"
                       fill="none"
@@ -328,50 +322,12 @@ export function HomePage() {
                     </svg>
                   </button>
                 </div>
-                <h3 className="mt-1 text-sm font-bold text-ink">
+                <h3 className="mt-1.5 text-sm font-bold text-ink">
                   Hydra Lotion – Performance Boost
                 </h3>
-                <p className="text-[11px] text-muted-foreground">
-                  Cập nhật lần cuối • 2 ngày trước
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Cập nhật 5 giờ trước
                 </p>
-                <div className="mt-3 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Check className="h-3 w-3 text-plum-500" /> Analyze
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex items-center gap-1">
-                      <Check className="h-3 w-3 text-plum-500" /> Insight
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex items-center gap-1">
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-plum-500 text-[8px] text-white">
-                        3
-                      </span>{" "}
-                      Intervention
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface-alt text-[8px]">
-                      4
-                    </span>
-                    <span className="text-border">—</span>
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface-alt text-[8px]">
-                      5
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-                  <p className="text-[11px] text-muted-foreground">
-                    Bước tiếp theo
-                    <br />
-                    <strong className="text-ink font-semibold">
-                      Tạo variant & Test
-                    </strong>
-                  </p>
-                  <button className="flex h-8 items-center gap-1.5 rounded-lg bg-plum-50 px-3 text-xs font-semibold text-plum-600 hover:bg-plum-100 transition-colors">
-                    Tiếp tục <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -387,45 +343,45 @@ export function HomePage() {
                 title: "Tạo từ product link",
                 desc: "AI tạo concept & video",
                 icon: WandSparkles,
-                color: "text-scarlet-500",
-                bg: "bg-scarlet-50",
+                color: "text-primary",
+                bg: "bg-primary/10",
               },
               {
                 id: "2",
                 title: "Phân tích creative",
                 desc: "Đánh giá hiệu suất",
                 icon: ScanSearch,
-                color: "text-plum-500",
-                bg: "bg-plum-50",
+                color: "text-primary",
+                bg: "bg-primary/10",
               },
               {
                 id: "3",
                 title: "Chẩn đoán điểm yếu",
                 desc: "Tìm vấn đề & cơ hội",
                 icon: ScanSearch,
-                color: "text-amber-500",
-                bg: "bg-amber-50",
+                color: "text-indian-red",
+                bg: "bg-indian-red/10",
               },
               {
                 id: "4",
                 title: "Tạo variant",
                 desc: "Nhiều phiên bản khác nhau",
                 icon: Layers3,
-                color: "text-teal-500",
-                bg: "bg-teal-50",
+                color: "text-accent-foreground",
+                bg: "bg-accent/20",
               },
               {
                 id: "5",
                 title: "Thử nghiệm A/B",
                 desc: "So sánh & xác thực",
                 icon: FlaskConical,
-                color: "text-slate-500",
-                bg: "bg-slate-50",
+                color: "text-muted-foreground",
+                bg: "bg-surface-alt",
               },
             ].map((item) => (
               <button
                 key={item.id}
-                className="group flex min-w-[200px] shrink-0 items-center justify-between rounded-xl border border-border bg-white p-3 hover:border-scarlet-200 hover:shadow-sm transition-all text-left"
+                className="group flex min-w-[200px] shrink-0 items-center justify-between rounded-xl border border-border bg-card p-3 hover:border-primary/40 hover:shadow-sm transition-all text-left"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -466,10 +422,10 @@ export function HomePage() {
                 type="button"
                 onClick={() => setActiveFilter(filter)}
                 className={cn(
-                  "h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500",
+                  "h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   activeFilter === filter
-                    ? "bg-scarlet-50 text-scarlet-600 ring-1 ring-inset ring-scarlet-200"
-                    : "bg-white border border-border text-muted-foreground hover:text-ink"
+                    ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/30"
+                    : "bg-card border border-border text-muted-foreground hover:text-ink"
                 )}
                 aria-pressed={activeFilter === filter}
               >
@@ -483,7 +439,7 @@ export function HomePage() {
               <button
                 key={video.id}
                 type="button"
-                className="group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-surface-alt text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 focus-visible:ring-offset-2"
+                className="group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-surface-alt text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
                 <div style={{ aspectRatio: video.aspectRatio }}>
                   <img

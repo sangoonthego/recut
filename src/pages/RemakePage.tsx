@@ -66,7 +66,7 @@ export function RemakePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Tái tạo thông minh cục bộ"
         subtitle="Chỉ thay đổi đúng một biến để kiểm chứng giả thuyết."

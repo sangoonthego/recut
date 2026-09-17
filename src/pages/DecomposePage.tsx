@@ -53,34 +53,34 @@ const defaultLayers: MediaOverlayLayer[] = ['ocr', 'product', 'motion', 'cta'];
 
 const roleStyles: Record<SceneFunction, { dot: string; text: string; soft: string }> = {
   'Móc câu': {
-    dot: 'bg-scarlet-500',
-    text: 'text-scarlet-600',
-    soft: 'border-scarlet-500/20 bg-scarlet-50',
+    dot: 'bg-primary',
+    text: 'text-primary',
+    soft: 'border-primary/20 bg-primary/10',
   },
   'Vấn đề': {
-    dot: 'bg-amber-500',
-    text: 'text-amber-600',
-    soft: 'border-amber-500/20 bg-amber-50',
+    dot: 'bg-garnet',
+    text: 'text-garnet',
+    soft: 'border-garnet/25 bg-garnet/10',
   },
   'Giới thiệu': {
-    dot: 'bg-teal-500',
-    text: 'text-teal-600',
-    soft: 'border-teal-500/20 bg-teal-50',
+    dot: 'bg-primary',
+    text: 'text-primary',
+    soft: 'border-primary/20 bg-primary/10',
   },
   Demo: {
-    dot: 'bg-plum-400',
-    text: 'text-plum-500',
-    soft: 'border-plum-400/20 bg-plum-50',
+    dot: 'bg-accent-foreground',
+    text: 'text-accent-foreground',
+    soft: 'border-accent/30 bg-accent/20',
   },
   'Bằng chứng': {
-    dot: 'bg-teal-500',
-    text: 'text-teal-600',
-    soft: 'border-teal-500/20 bg-teal-50',
+    dot: 'bg-indian-red',
+    text: 'text-indian-red',
+    soft: 'border-indian-red/25 bg-indian-red/10',
   },
   CTA: {
-    dot: 'bg-scarlet-500',
-    text: 'text-scarlet-600',
-    soft: 'border-scarlet-500/20 bg-scarlet-50',
+    dot: 'bg-primary',
+    text: 'text-primary',
+    soft: 'border-primary/20 bg-primary/10',
   },
 };
 
@@ -162,7 +162,7 @@ export function DecomposePage() {
         </p>
         <Button
           onClick={() => navigate('/app/projects/demo/upload')}
-          className="mt-5 rounded-xl bg-scarlet-500 text-white hover:bg-scarlet-600"
+          className="mt-5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
         >
           Tải lên creative
         </Button>
@@ -171,14 +171,14 @@ export function DecomposePage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
+    <div className="mx-auto w-full max-w-[1140px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
       <PageHeader
         title="Phân rã creative"
         subtitle="Đọc cấu trúc, tín hiệu và thông điệp để hiểu creative được xây dựng như thế nào."
       >
         <Button
           onClick={handleContinue}
-          className="mt-2 h-11 rounded-xl bg-scarlet-500 px-4 text-white shadow-theme-action hover:bg-scarlet-600 sm:mt-0"
+          className="mt-2 h-11 rounded-xl bg-primary px-4 text-primary-foreground shadow-sm hover:bg-primary/90 sm:mt-0"
         >
           Tiếp tục đến Dòng thời gian
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -224,7 +224,7 @@ export function DecomposePage() {
                 <button
                   type="button"
                   onClick={() => setOverlayLayers(defaultLayers)}
-                  className="flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-white/55 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:hidden"
+                  className="flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-white/55 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:hidden"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Đặt lại
@@ -241,7 +241,7 @@ export function DecomposePage() {
                       type="button"
                       onClick={() => toggleLayer(option.id)}
                       className={cn(
-                        'flex h-11 min-w-[132px] shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:min-w-0',
+                        'flex h-11 min-w-[132px] shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:min-w-0',
                         isActive
                           ? 'border-white/15 bg-white/10 text-white'
                           : 'border-white/[0.06] bg-white/[0.03] text-white/45 hover:bg-white/[0.07] hover:text-white/75'
@@ -254,7 +254,7 @@ export function DecomposePage() {
                         className={cn(
                           'ml-auto h-2.5 w-2.5 shrink-0 rounded-full border',
                           isActive
-                            ? 'border-scarlet-500 bg-scarlet-500 shadow-theme-ring'
+                            ? 'border-primary bg-primary shadow-sm'
                             : 'border-white/20 bg-transparent'
                         )}
                       />
@@ -265,7 +265,7 @@ export function DecomposePage() {
               <button
                 type="button"
                 onClick={() => setOverlayLayers(defaultLayers)}
-                className="mt-4 hidden h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-xs font-medium text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 xl:flex"
+                className="mt-4 hidden h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-xs font-medium text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:flex"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Đặt lại lớp
@@ -306,10 +306,10 @@ export function DecomposePage() {
                 type="button"
                 onClick={() => selectSegment(segment)}
                 className={cn(
-                  'min-w-[158px] flex-1 snap-start rounded-xl border bg-surface p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 lg:min-w-0',
+                  'min-w-[158px] flex-1 snap-start rounded-xl border bg-surface p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-w-0',
                   isSelected
-                    ? 'border-scarlet-500 shadow-theme-soft'
-                    : 'border-border hover:border-scarlet-500/25'
+                    ? 'border-primary shadow-sm'
+                    : 'border-border hover:border-primary/30'
                 )}
                 aria-pressed={isSelected}
               >
@@ -357,10 +357,10 @@ export function DecomposePage() {
                 type="button"
                 onClick={() => selectScene(scene)}
                 className={cn(
-                  'group min-w-0 snap-start overflow-hidden rounded-xl border-2 bg-surface text-left shadow-[0_5px_18px_rgba(24,20,20,0.04)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
+                  'group min-w-0 snap-start overflow-hidden rounded-xl border-2 bg-surface text-left shadow-[0_5px_18px_rgba(24,20,20,0.04)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   isSelected
-                    ? 'border-scarlet-500 shadow-theme-selected'
-                    : 'border-transparent hover:border-scarlet-500/25'
+                    ? 'border-primary shadow-sm'
+                    : 'border-transparent hover:border-primary/30'
                 )}
                 aria-label={`Chọn phân cảnh ${scene.function}, ${scene.startTime} đến ${scene.endTime} giây`}
                 aria-pressed={isSelected}
@@ -428,7 +428,7 @@ function AnalysisInspector({
               <TabsTrigger
                 key={value}
                 value={value}
-                className="h-12 rounded-none border-b-2 border-transparent px-4 text-xs shadow-none data-[state=active]:border-scarlet-500 data-[state=active]:bg-transparent data-[state=active]:text-scarlet-600 data-[state=active]:shadow-none"
+                className="h-12 rounded-none border-b-2 border-transparent px-4 text-xs shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
               >
                 {label}
               </TabsTrigger>
@@ -449,7 +449,7 @@ function AnalysisInspector({
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 min-[1500px]:grid-cols-2">
             <div className="rounded-xl border border-border p-3.5">
               <div className="flex items-center gap-2">
-                <ScanText className="h-4 w-4 text-teal-600" />
+                <ScanText className="h-4 w-4 text-primary" />
                 <h3 className="text-xs font-semibold text-ink">OCR nổi bật</h3>
               </div>
               <div className="mt-3 space-y-2.5">
@@ -462,10 +462,10 @@ function AnalysisInspector({
               </div>
             </div>
 
-            <div className="rounded-xl border border-plum-400/20 bg-plum-50 p-3.5">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-plum-500" />
-                <h3 className="text-xs font-semibold text-plum-500">Insight nhanh · AI mô phỏng</h3>
+                <Sparkles className="h-4 w-4 text-primary" />
+                <h3 className="text-xs font-semibold text-primary">Insight nhanh · AI mô phỏng</h3>
               </div>
               <ul className="mt-3 space-y-2.5">
                 <InsightBullet>Hook truyền đạt lời hứa trong 3 giây đầu.</InsightBullet>
@@ -493,28 +493,28 @@ function AnalysisInspector({
 
               return (
                 <div key={signal.id} className="flex items-start gap-3 rounded-xl bg-surface-alt p-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-teal-600 shadow-sm">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-primary shadow-sm">
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <p className="text-xs font-semibold text-ink">{signal.label}</p>
-                      <span className="text-[11px] font-semibold text-teal-600">{signal.value}</span>
+                      <span className="text-[11px] font-semibold text-primary">{signal.value}</span>
                     </div>
                     <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{signal.detail}</p>
                   </div>
                 </div>
               );
             })}
-            <div className="rounded-xl border border-teal-500/20 bg-teal-50 p-3.5">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-teal-600">Confidence tổng thể</span>
-                <span className="text-lg font-bold tabular-nums text-teal-600">{overallConfidence}%</span>
+                <span className="text-xs font-semibold text-primary">Confidence tổng thể</span>
+                <span className="text-lg font-bold tabular-nums text-primary">{overallConfidence}%</span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-500/15">
-                <div className="h-full rounded-full bg-teal-500" style={{ width: `${overallConfidence}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/15">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${overallConfidence}%` }} />
               </div>
-              <p className="mt-2 text-[10px] leading-4 text-teal-600/75">
+              <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
                 Trung bình từ confidence của 6 phân cảnh trong deterministic simulation.
               </p>
             </div>
@@ -524,7 +524,7 @@ function AnalysisInspector({
         <TabsContent value="dna" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
           <div className="rounded-xl border border-border p-4">
             <div className="flex items-center gap-2">
-              <Wand2 className="h-4 w-4 text-plum-500" />
+              <Wand2 className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-semibold text-ink">Creative DNA · 33 giây</h3>
             </div>
             <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-surface-alt">
@@ -547,8 +547,8 @@ function AnalysisInspector({
               ))}
             </div>
           </div>
-          <div className="mt-3 rounded-xl border border-plum-400/20 bg-plum-50 p-4">
-            <p className="text-xs font-semibold text-plum-500">Mẫu cấu trúc được nhận diện</p>
+          <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-xs font-semibold text-primary">Mẫu cấu trúc được nhận diện</p>
             <p className="mt-2 text-sm font-semibold leading-5 text-ink">
               Benefit hook → Pain point → Product reveal → Application demo → Proof → Offer CTA
             </p>
@@ -568,7 +568,7 @@ function AnalysisInspector({
                 </div>
               ))}
           </dl>
-          <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-600">
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-accent/20 p-3 text-[11px] leading-5 text-accent-foreground">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             Metadata và phân tích trên trang là deterministic simulation phục vụ prototype.
           </div>
@@ -601,7 +601,7 @@ function OverviewDatum({
 function InsightBullet({ children }: { children: string }) {
   return (
     <li className="flex items-start gap-2 text-[11px] leading-4 text-ink/70">
-      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-plum-400" />
+      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
       <span>{children}</span>
     </li>
   );
@@ -634,7 +634,7 @@ function SelectedSceneInspector({
             {scene.index}. {scene.name}
           </h2>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-plum-400/20 bg-plum-50 px-2.5 py-1 text-[10px] font-semibold text-plum-500">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">
           <Sparkles className="h-3 w-3" />
           AI insight mô phỏng
         </span>
@@ -663,10 +663,10 @@ function SelectedSceneInspector({
           </SceneField>
           <SceneField label="Độ tin cậy">
             <div className="flex items-center gap-2">
-              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-teal-500/15">
-                <div className="h-full rounded-full bg-teal-500" style={{ width: `${scene.confidence}%` }} />
+              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-primary/15">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${scene.confidence}%` }} />
               </div>
-              <span className="text-sm font-bold tabular-nums text-teal-600">{scene.confidence}%</span>
+              <span className="text-sm font-bold tabular-nums text-primary">{scene.confidence}%</span>
             </div>
           </SceneField>
         </div>
@@ -697,8 +697,8 @@ function SelectedSceneInspector({
         </div>
 
         <div className="border-t border-border p-4 lg:border-l lg:border-t-0">
-          <div className="rounded-xl border border-plum-400/20 bg-plum-50 p-3.5">
-            <div className="flex items-center gap-2 text-plum-500">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5">
+            <div className="flex items-center gap-2 text-primary">
               <Sparkles className="h-4 w-4" />
               <p className="text-xs font-semibold">AI insight</p>
             </div>
@@ -727,7 +727,7 @@ function SceneField({ label, children }: { label: string; children: React.ReactN
 
 function SignalTag({ children }: { children: string }) {
   return (
-    <span className="rounded-full border border-teal-500/20 bg-teal-50 px-2.5 py-1 text-[10px] font-semibold text-teal-600">
+    <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">
       {children}
     </span>
   );

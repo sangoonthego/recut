@@ -33,7 +33,7 @@ export function AlignmentPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu hiệu suất.</p>
-        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/upload')} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
           Bắt đầu từ đầu
         </Button>
       </div>
@@ -43,12 +43,12 @@ export function AlignmentPage() {
   const { campaignSummary, timeseries, benchmarks, segmentPerformance } = performanceData;
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Căn chỉnh hiệu suất"
         subtitle="Căn chỉnh các khoảnh khắc trong creative với hành vi người xem và KPI."
       >
-        <Button onClick={handleContinue} className="bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={handleContinue} className="bg-primary text-primary-foreground hover:bg-primary/90">
           Tạo giả thuyết
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
@@ -84,7 +84,7 @@ export function AlignmentPage() {
           <div className="rounded-xl border border-border bg-surface p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">Hiệu suất theo từng khoảnh khắc</h2>
-              <StatusBadge variant="amber">
+              <StatusBadge variant="warning">
                 <AlertTriangle className="h-3 w-3" />
                 Vùng yếu: Demo 13–21s
               </StatusBadge>
@@ -109,12 +109,12 @@ export function AlignmentPage() {
                     labelFormatter={(v) => `Giây ${v}`}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  {/* Weak region highlight */}
-                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#D97706" fillOpacity={0.06} />
-                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#087F72" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#6B315F" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="hsl(var(--primary))" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#94A3B8" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
+                  {/* Weak region highlight - Indian Red subtle fill */}
+                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#B14A36" fillOpacity={0.12} />
+                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#75162E" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#E6A341" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="#B14A36" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#8C0902" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -145,7 +145,7 @@ export function AlignmentPage() {
                     <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.completion)}</td>
                     <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.conversion)}</td>
                     <td className="px-4 py-3 text-center">
-                      <StatusBadge variant={row.status === 'good' ? 'teal' : row.status === 'weak' ? 'amber' : 'muted'}>
+                      <StatusBadge variant={row.status === 'good' ? 'success' : row.status === 'weak' ? 'warning' : 'muted'}>
                         {row.status === 'good' ? 'Tốt' : row.status === 'weak' ? 'Yếu' : 'Trung bình'}
                       </StatusBadge>
                     </td>
@@ -167,13 +167,13 @@ export function AlignmentPage() {
                   <div key={row.metric} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">{row.metric}</span>
-                      <span className={cn('font-semibold tabular-nums', isBelow ? 'text-amber-600' : 'text-teal-600')}>
+                      <span className={cn('font-semibold tabular-nums', isBelow ? 'text-indian-red' : 'text-emerald-700 dark:text-emerald-400')}>
                         {row.unit === 'đ' ? formatCurrency(row.value) : formatPercent(row.value)}
                       </span>
                     </div>
                     <div className="relative h-2 overflow-hidden rounded-full bg-border">
                       <div
-                        className={cn('h-full rounded-full', isBelow ? 'bg-amber-500' : 'bg-teal-500')}
+                        className={cn('h-full rounded-full', isBelow ? 'bg-indian-red' : 'bg-emerald-600')}
                         style={{ width: `${Math.min((row.value / row.benchmark) * 100, 100)}%` }}
                       />
                       <div
@@ -191,13 +191,13 @@ export function AlignmentPage() {
           </div>
 
           {/* Insight summary */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <div className="rounded-xl border border-indian-red/25 bg-indian-red/5 p-5">
             <div className="flex items-start gap-3">
-              <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-indian-red" />
               <div>
                 <h3 className="text-sm font-semibold text-ink">Tóm tắt insight</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Vùng yếu lớn nhất: <span className="font-semibold text-amber-600">Demo (13–21s)</span>
+                  Vùng yếu lớn nhất: <span className="font-semibold text-indian-red">Demo (13–21s)</span>
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Giữ chân giảm 32% trong đoạn Demo. CTR chỉ đạt 0,42% so với chuẩn 2,5%.
@@ -205,7 +205,7 @@ export function AlignmentPage() {
                 <Button
                   onClick={handleContinue}
                   variant="outline"
-                  className="mt-3 border-amber-500/30 text-amber-600 hover:bg-amber-50/70"
+                  className="mt-3 border-indian-red/30 text-indian-red hover:bg-indian-red/10"
                 >
                   <BarChart3 className="mr-2 h-4 w-4" />
                   Tạo giả thuyết

@@ -46,7 +46,7 @@ export function HypothesisPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-6 py-8">
+    <div className="mx-auto max-w-[1140px] px-6 py-8">
       <PageHeader
         title="Giả thuyết vùng yếu"
         subtitle="Xếp hạng nguyên nhân có thể gây tụt hiệu suất và chọn một can thiệp."
