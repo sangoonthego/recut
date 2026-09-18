@@ -1,0 +1,590 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReCut foundation boundary schemas",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "details",
+        "requestId"
+      ]
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "promptVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configurationVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputDigest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "simulated": {
+          "const": true
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "provider",
+        "modelVersion",
+        "promptVersion",
+        "configurationVersion",
+        "inputDigest",
+        "simulated",
+        "createdAt"
+      ]
+    },
+    "ProductInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "enum": [
+            "Skincare",
+            "Cosmetics"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 1,
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "category",
+        "description"
+      ]
+    },
+    "CreateProjectRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "Project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdAt"
+      ]
+    },
+    "ProductProfileRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/ProductInput"
+        }
+      },
+      "required": [
+        "input"
+      ]
+    },
+    "ProductFacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "enum": [
+            "Skincare",
+            "Cosmetics"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "category",
+        "summary",
+        "claims"
+      ]
+    },
+    "ProductProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "facts": {
+          "$ref": "#/$defs/ProductFacts"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "version",
+        "facts",
+        "provenance"
+      ]
+    },
+    "JobState": {
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED_RETRYABLE",
+        "FAILED_FINAL",
+        "CANCELLED"
+      ]
+    },
+    "ProcessingStage": {
+      "enum": [
+        "ANALYZING",
+        "PLANNING",
+        "GENERATING",
+        "VALIDATING",
+        "RENDERING"
+      ]
+    },
+    "ArtifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PRODUCT_PROFILE",
+            "VARIANT_VERSION"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ]
+    },
+    "Job": {
+      "type": "object",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "SUCCEEDED" } } },
+          "then": { "required": ["result"] },
+          "else": { "not": { "required": ["result"] } }
+        },
+        {
+          "if": { "properties": { "state": { "enum": ["FAILED_RETRYABLE", "FAILED_FINAL"] } } },
+          "then": { "required": ["error"] },
+          "else": { "not": { "required": ["error"] } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "RUNNING" } } },
+          "then": { "required": ["stage"], "properties": { "attempt": { "minimum": 1 } } }
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "stage": {
+          "$ref": "#/$defs/ProcessingStage"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "state",
+        "attempt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jobId": {
+          "$ref": "#/$defs/Id"
+        },
+        "statusUrl": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/api/v1/jobs/"
+        },
+        "simulated": {
+          "const": true
+        }
+      },
+      "required": [
+        "jobId",
+        "statusUrl",
+        "simulated"
+      ]
+    },
+    "Health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "mode": {
+          "const": "local-simulation"
+        }
+      },
+      "required": [
+        "status",
+        "mode"
+      ]
+    },
+    "ProductIntelligenceInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "input": {
+          "$ref": "#/$defs/ProductInput"
+        }
+      },
+      "required": [
+        "taskId",
+        "input"
+      ]
+    },
+    "ProductIntelligenceResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "facts": {
+          "$ref": "#/$defs/ProductFacts"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "taskId",
+        "facts",
+        "provenance"
+      ]
+    },
+    "ControlSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scriptVersionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "attributes": {
+          "type": "object",
+          "minProperties": 2,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "required": [
+        "scriptVersionId",
+        "durationSeconds",
+        "attributes"
+      ]
+    },
+    "SelectedIntervention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "hypothesisId": {
+          "$ref": "#/$defs/Id"
+        },
+        "targetRegion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "startSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "endSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "startSeconds",
+            "endSeconds"
+          ]
+        },
+        "changedVariable": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "hypothesisId",
+        "targetRegion",
+        "changedVariable"
+      ]
+    },
+    "VariantPlanInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "experimentId": {
+          "$ref": "#/$defs/Id"
+        },
+        "control": {
+          "$ref": "#/$defs/ControlSnapshot"
+        },
+        "intervention": {
+          "$ref": "#/$defs/SelectedIntervention"
+        },
+        "lockedVariables": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "targetValue": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "taskId",
+        "experimentId",
+        "control",
+        "intervention",
+        "lockedVariables",
+        "targetValue"
+      ]
+    },
+    "VariantPlanResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "experimentId": {
+          "$ref": "#/$defs/Id"
+        },
+        "interventionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "controlScriptVersionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "taskId",
+        "experimentId",
+        "interventionId",
+        "controlScriptVersionId",
+        "attributes",
+        "provenance"
+      ]
+    },
+    "VariantValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "valid",
+        "violations"
+      ]
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ReCut internal AI capability contract",
+    "version": "0.1.0",
+    "description": "In-process asynchronous adapter signatures expressed as OpenAPI. Paths are logical capability names, not public or deployed HTTP routes. No business persistence in AI."
+  },
+  "x-transport": "in-process",
+  "paths": {
+    "/capabilities/product-intelligence": {
+      "post": {
+        "operationId": "extractProductFacts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/ProductIntelligenceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ProductIntelligenceResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities/variant-planning": {
+      "post": {
+        "operationId": "planControlledVariant",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/VariantPlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/VariantPlanResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProductIntelligenceInput": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductIntelligenceInput"
+      },
+      "ProductIntelligenceResult": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductIntelligenceResult"
+      },
+      "VariantPlanInput": {
+        "$ref": "../schemas/foundation.json#/$defs/VariantPlanInput"
+      },
+      "VariantPlanResult": {
+        "$ref": "../schemas/foundation.json#/$defs/VariantPlanResult"
+      },
+      "VariantValidation": {
+        "$ref": "../schemas/foundation.json#/$defs/VariantValidation"
+      }
+    }
+  }
+}
