@@ -1,70 +1,56 @@
-# ReCut Agent Contract
+# ReCut agent contract
 
-> **SOT:** Repository execution contract for coding agents.
-> **Does not own:** Detailed product, pipeline, architecture, demo, design, roadmap, or QA rules.
-> **Depends on:** [`docs/index.md`](docs/index.md)
+Canonical global repository instructions. Read the [documentation registry](docs/index.md)
+and the relevant topic SOT before changing code. Scoped AGENTS files refine, not replace, this contract.
 
-## Identity
+## Product invariants
 
-ReCut is a desktop-first Creative Performance Operating System for short-form
-Beauty/Skincare ecommerce ads. It identifies a weak creative region, explains
-the evidence, changes one controlled variable, evaluates the result, and saves
-the learning.
+Beauty/Skincare short-form advertising only unless explicitly requested otherwise.
+Primary Generation pipeline: Product Information → Product Profile → Creative Setup →
+Creative Angle → Control Script/Storyboard → Controlled Video Variants → Review/Export/Test.
+Retain the existing Optimizer flow; see [pipeline semantics](docs/product/pipeline-contract.md).
 
-## Non-negotiables
+- One hypothesis, ONE intervention, ONE changed variable, explicit locked variables.
+- Same intervention/control → new variant version, same experiment; different intervention → new experiment.
+- Approved artifacts are immutable references; preserve lineage/provenance.
+- Correlation and Performance Prior are not causal truth or guaranteed uplift.
+- No winner/outcome before experiment completion. Label deterministic simulations honestly.
 
-- Evidence is not causation; estimated uplift is not a guaranteed outcome.
-- One experiment tests one hypothesis, one intervention, one target region, and
-  one controlled change family.
-- A winner and outcome do not exist before experiment completion.
-- Mock analysis and experiments must be labeled as deterministic simulation.
-- Keep the prototype in the Beauty/Skincare domain unless explicitly directed.
+## Ownership and contracts
 
-Read the detailed contracts in the [documentation registry](docs/index.md).
+- FE `src/`: UI/workflow; only public backend APIs, never AI providers or secrets.
+- BE `server/`: authoritative API business state, ownership, invariants, jobs and persistence.
+- AI `ai/`: stateless structured capabilities; no business DB writes or lifecycle ownership.
+- Existing frontend-local demo remains intentionally separate until an explicit integration.
+- Contract-first: requirement → OpenAPI/schema → validate/generate → BE/AI/FE → tests/docs.
+- Use generated DTOs; map domain/persistence/view differences explicitly.
+- Long AI/media work is async and recoverable. Retry must not duplicate artifacts.
 
-## Audit Before Change
+## Audit before change
 
-Before editing pipeline behavior:
+Inspect package/tooling, affected routes, PipelineStepper, store, types, fixtures and
+reusable components before pipeline edits. Trace actual reachability, prerequisites,
+state, persistence and empty states; do not infer missing behavior from a folder name.
+Read [architecture](docs/architecture/app-architecture.md) and the active
+[roadmap](docs/implementation/implementation-roadmap.md).
+Distinguish VERIFIED, INFERRED, PROPOSED and TODO VERIFY.
 
-1. Inspect `package.json`, `src/App.tsx`, `src/layout/PipelineStepper.tsx`, and
-   `src/store/useReCutStore.ts`.
-2. Inspect the affected page, fixtures in `src/data/`, contracts in `src/types/`,
-   and reusable components.
-3. Trace route reachability, prerequisites, state transitions, persistence, and
-   empty states before concluding that a stage is missing.
-4. Read the topic-specific SOT and the current roadmap phase.
+## Implementation and protected areas
 
-## Implementation Constraints
+Preserve unrelated changes, existing UI and deterministic demo facts.
+Use existing React/Vite/TypeScript/Zustand/Tailwind/shadcn/Radix/Recharts/Lucide stack.
+Do not add a framework, database, provider or distributed infrastructure without task authority.
+Do not move modules solely for aesthetics or broaden the research/training scope.
 
-- Use TypeScript, the existing React/Vite/Zustand architecture, Tailwind,
-  shadcn/Radix, Recharts, and Lucide.
-- Do not add a second global state system, UI framework, backend, database, or
-  external AI/API dependency without explicit approval.
-- Preserve unrelated user changes and working Stage 1–2 behavior.
-- Keep domain logic out of purely presentational components.
-- Use deterministic local fixtures for the core demo and do not invent demo
-  values outside the canonical demo SOT.
-- Prefer small incremental changes; do not move source modules solely to match
-  the target architecture.
+Treat contracts, architecture docs (including docs/03-system-design/ if later added),
+database migrations, production configuration and secrets as protected: change only
+when explicitly in scope. Never hand-edit generated contracts/build output.
+Identify the correct SOT when code and contracts disagree; do not weaken contracts to compile.
 
-## Sources of Truth
+## Completion
 
-| Topic | Source |
-|---|---|
-| Product scope | [`docs/product/product-scope.md`](docs/product/product-scope.md) |
-| Pipeline semantics | [`docs/product/pipeline-contract.md`](docs/product/pipeline-contract.md) |
-| Application architecture | [`docs/architecture/app-architecture.md`](docs/architecture/app-architecture.md) |
-| Canonical demo facts | [`docs/demo/canonical-demo.md`](docs/demo/canonical-demo.md) |
-| Demo presentation | [`docs/demo/demo-walkthrough.md`](docs/demo/demo-walkthrough.md) |
-| UI/UX system | [`docs/design/design-system.md`](docs/design/design-system.md) |
-| Implementation order | [`docs/implementation/implementation-roadmap.md`](docs/implementation/implementation-roadmap.md) |
-| Validation | [`docs/quality/qa-strategy.md`](docs/quality/qa-strategy.md) |
-
-## Completion Contract
-
-- Run the validation required by the QA SOT and the active roadmap phase.
-- Inspect rendered UI for meaningful visual changes.
-- Verify affected routes, interactions, state progression, mock disclosure, and
-  semantic-chain integrity.
-- Report audited files, implemented changes, validation results, and only
-  genuine remaining TODOs.
+Follow [QA](docs/quality/qa-strategy.md) and
+[development commands](docs/engineering/development-conventions.md).
+Validate contract/type synchronization and boundary imports for cross-layer changes.
+Inspect rendered UI for meaningful visual changes. Report audited paths, actual checks,
+warnings, affected behavior and only genuine unresolved items.
