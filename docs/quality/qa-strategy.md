@@ -4,8 +4,8 @@
 > **Does not own:** Product semantics, demo values, architecture, or implementation order.
 > **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md), [`../demo/canonical-demo.md`](../demo/canonical-demo.md), [`../design/design-system.md`](../design/design-system.md)
 
-The repository currently has lint, typecheck, and build scripts but no automated
-unit or E2E framework. Roadmap Phase 9 adds the minimum suitable tooling.
+The repository has lint/typecheck/build and Node tests via tsx for the contract
+foundation. Browser E2E is not implemented; domain/HTTP tests are not full UI coverage.
 
 ## 1. Static Validation
 
@@ -17,8 +17,12 @@ Run the repository's actual commands:
 | Typecheck | `npm run typecheck` | Exit 0 |
 | Production build | `npm run build` | Exit 0; report bundle warnings |
 
-Run tests only after a test script exists. Do not invent a successful test
-result when infrastructure is absent.
+Also run `npm run test`, `npm run contracts:validate`, `npm run contracts:check`,
+`npm run boundaries:check`, `npm run docs:check` and `npm run ai:check`.
+Foundation tests cover owned HTTP operations, errors, durable idempotency/recovery,
+profile versions, rejected AI output and controlled-plan locks/lineage.
+New Generation integrations must add approval, stale version, job refresh/retry/cancel
+and prerequisite tests. Static boundary checks do not replace dependency review.
 
 ## 2. Domain Integrity
 
@@ -65,7 +69,7 @@ Canonical fixture assertions:
 
 State-machine tests cover every transition and reject skipping prerequisites.
 
-## 3. E2E
+## 3. E2E (required coverage, not yet automated)
 
 Automated happy path:
 
@@ -116,7 +120,7 @@ Inspect:
 - Card hierarchy and spacing
 - Primary CTA placement and disabled/selected states
 - Evidence/AI/diagnostic/winner color semantics
-- Absence of page background gradients
+- Current semantic theme consistency, including existing restrained canvas ambience
 
 Follow the exact visual contract in the
 [design system](../design/design-system.md).
