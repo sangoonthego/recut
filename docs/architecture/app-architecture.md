@@ -1,150 +1,119 @@
-# Application Architecture
+# Application architecture
 
-> **SOT:** ReCut application architecture, module ownership, routing, Zustand progression, and technical naming.
-> **Does not own:** Product semantics, demo values, visual rules, or implementation order.
-> **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md)
+> SOT: runtime ownership, boundaries and Generation sequences.
+> Depends on [pipeline semantics](../product/pipeline-contract.md).
+> Physical layout/vocabulary: [project structure](../engineering/project-structure.md).
+> Wire shapes: [contracts](../engineering/api-contract.md).
 
-## Current Architecture
+## Current vs target
 
-The repository currently uses:
+VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Zustand persist,
+Tailwind/shadcn/Radix, Recharts and local media. No backend runtime or provider calls
+existed before the foundation. The existing demo remains frontend-local.
 
-| System | Responsibility |
-|---|---|
-| React + TypeScript + Vite | Frontend runtime and build |
-| React Router | URL navigation and route rendering |
-| Zustand + persist | Cross-stage business state and selected artifacts |
-| Tailwind + shadcn/Radix | UI primitives and styling |
-| Recharts | Performance visualization |
-| MockAdPlayer + SceneSVG | Deterministic media fallback |
-
-Current source ownership:
-
-| Path | Current responsibility |
-|---|---|
-| `src/App.tsx` | Route registration |
-| `src/layout/` | Shell, sidebar, topbar, pipeline stepper |
-| `src/pages/` | Route-level stage UI and some stage behavior |
-| `src/components/ui/` | shadcn/Radix primitives |
-| `src/components/shared/` | Reusable ReCut presentation |
-| `src/components/media/` | Player and deterministic scene art |
-| `src/store/` | Zustand progression and cross-stage selections |
-| `src/data/` | Deterministic fixtures |
-| `src/types/` | Domain contracts |
-
-## Runtime Ownership
-
-### App Layer
-
-Owns route registration, shell composition, route guards, and fallback routes.
-It does not own stage business completion.
-
-### Feature Modules
-
-Each pipeline feature owns its stage-specific UI, local interaction state, and
-calls to business transitions. A feature must not mutate another stage's local
-state directly.
-
-### Shared Layer
-
-Contains components, media, charts, and utilities used by multiple features.
-Do not move a component into shared until reuse is real.
-
-### Store
-
-Owns cross-stage business progression, selected domain artifacts, experiment
-lifecycle, and persisted learning. Do not duplicate business progression in
-page-local state or a second global store.
-
-### Data
-
-Owns deterministic fixtures. All values must implement the contract in
-[`../demo/canonical-demo.md`](../demo/canonical-demo.md); fixture files may split
-by domain but may not invent a second scenario.
-
-### Types
-
-Own domain contracts and relational IDs. UI-only props may remain beside their
-components.
-
-## Routing and Progression
+PROPOSED and implemented foundation: a TypeScript modular monolith using Node HTTP,
+a single-process durable local repository, one polling worker and stateless AI adapters.
+No new web framework, external database, queue service or provider dependency.
 
 ```text
-URL           = navigation state
-pipelineStage = business progression
+Existing demo UI → Zustand + deterministic fixtures (unchanged)
+Opt-in src/api → public OpenAPI → backend workflow → internal contract → AI
+                                      ↓
+                             domain rules + repository
 ```
 
-They are related but not interchangeable.
+Backend owns authoritative state for API-backed workflows. Frontend owns presentation,
+navigation and local interaction state; AI proposes structured outputs only.
+The opt-in client is tested but not connected to existing pages. Do not describe the
+whole app as server-backed yet.
 
-- Route paths are registered centrally.
-- Route guards derive access from business prerequisites.
-- `highestUnlockedStage` is derived from `pipelineStage`; do not persist a
-  contradictory duplicate.
-- Completed stages are revisitable; future locked stages are not directly
-  accessible.
-- CTA transitions update the store before navigating.
+## Module responsibilities
 
-Intended progression:
+- App/layout/pages: routing, shell and composed workflows; no domain rules in visual components.
+- FE store/data/types: existing simulated progression and fixtures; no duplicate global store.
+- FE API: public generated DTOs and view mapping; never server internals/providers.
+- Backend HTTP: authentication, body limits, schema validation and standard errors.
+- Backend workflow: ownership, idempotency, lifecycle, AI call and artifact commit.
+- Backend modules: private persistence records, mappers and controlled-change rules.
+- AI: deterministic product intelligence and variant planning; no business DB access.
+- Contracts: one schema/spec source; generated types are derived.
+- Add provider/render/storage adapters only when there is a real implementation.
+
+## SEQ-GEN-01 — Product input → profile
+
+Current UI: UploadPage/ProductAnalysisModal simulate analysis using local fixtures/timers.
+New optional foundation path, verified in HTTP tests:
 
 ```text
-PROJECT_READY
-→ DECOMPOSED
-→ TIMELINE_READY
-→ ALIGNED
-→ HYPOTHESES_READY
-→ INTERVENTION_SELECTED
-→ VARIANTS_READY
-→ EXPERIMENT_READY
-→ EXPERIMENT_RUNNING
-→ EXPERIMENT_COMPLETED
-→ LEARNING_SAVED
+Command + key → validate identity/input/ownership
+→ persist QUEUED job + command atomically → 202 + job ID
+→ worker: RUNNING/ANALYZING → structured AI input/output
+→ validate product identity → append profile version + SUCCEEDED atomically
+→ poll job → read result profile → map view
 ```
 
-## Target Module Boundaries
+Source URLs are metadata, never fetched. No scraper or trained product model is implemented.
 
-This is an incremental ownership target, not a completed refactor:
+## SEQ-GEN-02 — Creative angle → script
 
-```text
-src/
-├── app/
-│   ├── routing/
-│   └── shell/
-├── features/
-│   ├── upload/
-│   ├── decomposition/
-│   ├── timeline/
-│   ├── alignment/
-│   ├── hypothesis/
-│   ├── remake/
-│   ├── experiment/
-│   └── learning/
-├── shared/
-│   ├── ui/
-│   ├── media/
-│   ├── charts/
-│   └── utilities/
-├── store/
-├── data/
-└── types/
-```
+VERIFIED demo: selected angles live in the store; ScriptPage holds local alternatives
+and stores an approved script ID/version. No server request occurs.
+PROPOSED adoption: verify setup/angle ownership/version → async script capability →
+immutable ScriptVersion → approval command. These endpoints/persistence are not implemented.
 
-Do not move source files merely to match this tree. Migrate only when an active
-implementation phase benefits from clearer ownership.
+## SEQ-GEN-03 — Controlled variant generation
 
-## Technical Naming
+VERIFIED demo: VariantsPage uses GenerationVariant fixtures, not rendered output.
+Implemented domain seam: approved control + one selected intervention + changed variable +
+complete locks → structured parameter plan → backend rejects lock/region/lineage violations.
 
-- React components and page files: `PascalCase.tsx`.
-- Hooks: `useCamelCase.ts`.
-- Domain data modules: descriptive camelCase, with deterministic demo fixtures
-  prefixed `demo`.
-- Types/interfaces: PascalCase; IDs use stable kebab-case string values.
-- Business transitions use verbs that describe completed work, not route names.
-- New Markdown files use lowercase kebab-case.
+Target, NOT implemented: context/features → reference retrieval → planning → controlled
+video generator → perceptual/structural validation → composition/render/package.
+Pretrained video + LoRA/adapter fine-tuning is Step 6 research only. Parameter validation
+does not prove preservation in rendered video.
 
-## Change Boundaries
+## SEQ-GEN-04 — Async lifecycle
 
-- Prefer existing components and store shape before adding abstractions.
-- Keep route components composed; extract domain logic when it becomes shared or
-  difficult to test.
-- Do not replace the shell, router, store, or component system without evidence
-  that the current architecture blocks the prototype.
-- No backend or external AI dependency is required for the canonical demo.
+QUEUED → RUNNING → SUCCEEDED / FAILED_RETRYABLE / FAILED_FINAL.
+Retry requeues the same ID. Queued/retryable jobs can be cancelled; running cancellation
+is rejected. Restart makes interrupted RUNNING jobs retryable. An exclusive file lock
+prevents concurrent owners. Transient provider failures stop after three attempts.
+No invalid output is persisted as an artifact. Stage is separate from cosmetic progress.
+See [job contract](../engineering/api-contract.md#10-async-job-contract).
+
+## SEQ-GEN-05 — Regeneration
+
+Same intervention/control/specification → new source job → append VariantVersion with
+parent ID, same Experiment. Replay same job → same accepted version.
+Different intervention/control/approved script → conflict requiring a new Experiment.
+These are tested pure backend rules, not durable public variant-generation endpoints.
+Approved/generated artifacts must not be overwritten in later persistence integration.
+
+## Route, persistence and authorization audit
+
+URL is navigation, not business progression. Optimizer derives getHighestUnlockedStep.
+Generation currently bypasses RouteGuard; prerequisites are not enforced. Arrays contain
+dna, strategy, content and test-gen names that are not registered routes. Variants Continue
+uses the shared test route. These pre-existing gaps are preserved, not concealed.
+
+Store partialization omits productProfile, approvedScriptId/version and selectedTestVariantIds.
+Script bodies are page-local; refresh does not restore the full Generation chain.
+AuthPage is demo UI. API local token/owner checks are not shared production identity.
+
+API adoption must handle missing prerequisites, empty state, refresh recovery, stale approved
+versions, retry and cancellation. Never infer completion from navigation or an animation.
+
+## Decisions and trade-offs
+
+| Decision | Status | Reason | Trade-off |
+|---|---|---|---|
+| Keep demo/source layout | VERIFIED, retained | Working shell; no migration prerequisite | Demo remains local state |
+| OpenAPI 3.1 JSON/shared schema | PROPOSED, implemented | No contract mechanism existed | Adds codegen/validation |
+| Node modular monolith | PROPOSED, implemented | Empty backend; no framework migration | Explicit small routing layer |
+| Atomic file repository | PROPOSED, implemented | Durable local replay without external DB | Single process, not production storage |
+| In-process AI capabilities | PROPOSED, implemented | Testable boundary without paid inference | Deployment/providers deferred |
+| Production identity/DB/model | TODO VERIFY | Requirements/choices absent | No production-readiness claim |
+
+No monorepo/microservices or source-only feature moves. Extract modules when active work
+benefits. Components use PascalCase, hooks use useCamelCase, docs use kebab-case;
+business transitions name completed actions.

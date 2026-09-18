@@ -4,7 +4,29 @@
 > **Does not own:** Demo numbers, implementation state shape, or visual styling.
 > **Depends on:** [`product-scope.md`](product-scope.md)
 
-## Canonical Pipeline
+## Generation — primary current pipeline
+
+| Stage | Responsibility |
+|---:|---|
+| 1. Product Information | Capture product source/brief without inventing claims |
+| 2. Product Profile | Establish a structured versioned product understanding |
+| 3. Creative Setup | Set channel, audience, format and constraints |
+| 4. Creative Angle | Select a justified angle/hypothesis |
+| 5. Control Script / Storyboard | Approve an immutable control script version |
+| 6. Controlled Video Variant Generation | Change one variable under one intervention; preserve locks |
+| 7. Review / Export / Test | Compare, package and evaluate; no premature winner |
+
+One hypothesis → ONE intervention → ONE changed variable + locked variables →
+controlled variants. Same intervention/control regenerates a new variant version in
+the same experiment; a different intervention requires a new experiment. Important
+artifacts retain provenance and immutable approved-version references.
+
+Backend owns authoritative API workflow state and business validation. AI proposes
+structured outputs, never business state. Long operations use durable jobs; retry
+does not create another job/experiment/variant. Current UI simulation and actual
+implementation limits are documented in [architecture](../architecture/app-architecture.md).
+
+## Optimizer — retained eight-stage pipeline
 
 | Stage | Input | Responsibility | Output | Unlocks |
 |---:|---|---|---|---|
@@ -17,7 +39,7 @@
 | 7. Thử nghiệm | Control, variants, KPI config | Run a clearly labeled deterministic simulated experiment | Results, winner, confidence | Học hỏi |
 | 8. Học hỏi | Experiment outcome | Derive and save a contextual learning | Learning record in confidence memory | Next experiment |
 
-## Canonical Value Chain
+## Optimizer Value Chain
 
 ```text
 Creative
