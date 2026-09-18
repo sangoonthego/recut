@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Bell,
-  Check,
   CirclePlay,
   FlaskConical,
   Gift,

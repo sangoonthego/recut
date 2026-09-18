@@ -1,0 +1,384 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ReCut public foundation API",
+    "version": "0.1.0",
+    "description": "Implemented local simulation slice. Current UI remains offline demo. Production authentication/storage and Generation steps 2–7 are not implemented."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3001"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/projects": {
+      "post": {
+        "operationId": "createProject",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "description": "Scoped by owner and command route. Same key and payload returns original resource; different payload returns 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/CreateProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}": {
+      "get": {
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/product-profile-jobs": {
+      "post": {
+        "operationId": "analyzeProduct",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "description": "Scoped by owner and command route. Same key and payload returns original resource; different payload returns 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/product-profiles/{profileId}": {
+      "get": {
+        "operationId": "getProductProfile",
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ProductProfile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}": {
+      "get": {
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/retry": {
+      "post": {
+        "operationId": "retryJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "description": "Retries the same FAILED_RETRYABLE job, retaining input and identity. Repeated requests return current snapshot. No duplicate job.",
+        "responses": {
+          "200": {
+            "description": "Same durable job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/cancel": {
+      "post": {
+        "operationId": "cancelJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "description": "Cancel queued or failed-retryable work; repeated cancellation is safe. Terminal/running jobs return 409.",
+        "responses": {
+          "200": {
+            "description": "Cancelled snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Local RECut development token in this implementation; not production identity."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "$ref": "../schemas/foundation.json#/$defs/Error"
+      },
+      "Project": {
+        "$ref": "../schemas/foundation.json#/$defs/Project"
+      },
+      "CreateProjectRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/CreateProjectRequest"
+      },
+      "ProductInput": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductInput"
+      },
+      "ProductProfileRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest"
+      },
+      "ProductProfile": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductProfile"
+      },
+      "Job": {
+        "$ref": "../schemas/foundation.json#/$defs/Job"
+      },
+      "JobAccepted": {
+        "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+      },
+      "Health": {
+        "$ref": "../schemas/foundation.json#/$defs/Health"
+      }
+    }
+  }
+}

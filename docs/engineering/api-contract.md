@@ -1,0 +1,138 @@
+# API contract conventions
+
+## 1. Purpose
+
+Keep FE, BE and AI compatible without merging transport, domain, persistence and UI.
+This is a local-simulation foundation, not a complete Generation API.
+
+## 2. Source of Truth
+
+[Public OpenAPI](../../contracts/openapi/public.json) and
+[internal capability OpenAPI](../../contracts/openapi/internal-ai.json) reference
+[shared JSON Schema](../../contracts/schemas/foundation.json). OpenAPI 3.1 JSON is
+used instead of YAML to share tooling without a second authoring format.
+Generated TypeScript and examples are derived, never authoritative.
+
+## 3. FE ↔ BE Contract
+
+FE uses only the public API through `src/api/client.ts`.
+The existing demo is not wired to it. Supported operations:
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/v1/health | Local mode, no authentication |
+| POST | /api/v1/projects | 201 Project; idempotent command |
+| GET | /api/v1/projects/{projectId} | Owned Project |
+| POST | /api/v1/projects/{projectId}/product-profile-jobs | 202 job reference |
+| GET | /api/v1/product-profiles/{profileId} | Immutable profile version |
+| GET | /api/v1/jobs/{jobId} | Owned job snapshot |
+| POST | /api/v1/jobs/{jobId}/retry | Same job ID, current state |
+| POST | /api/v1/jobs/{jobId}/cancel | Cancelled snapshot or conflict |
+
+The local Bearer identity adapter protects all except health. Cross-owner lookup
+returns 404. This is not production login/session management.
+
+## 4. BE ↔ AI Contract
+
+The internal specification describes `product-intelligence` and `variant-planning`
+capabilities. `x-transport: in-process` means these are callable modules, not deployed
+HTTP endpoints. Backend validates structured output before business checks/persistence.
+AI never imports business repositories, receives credentials from FE or chooses job state.
+
+## 5. Resource Naming
+
+Plural business resources, explicit commands, stable IDs and `/api/v1`.
+No database-table endpoints. Do not add speculative script, export or experiment routes.
+
+## 6. Request / Response Rules
+
+JSON only for body-bearing operations; maximum 64 KiB. Unknown properties are rejected,
+not silently stripped. IDs are bounded strings; timestamps are UTC ISO date-time strings.
+AI input uses seconds explicitly. Output is validated too. 202 means accepted, not complete.
+Request IDs accompany responses; private provider errors are not returned.
+
+## 7. DTO Rules
+
+Import public/internal generated types at the correct boundary. Private records retain
+owner IDs and storage layout. Domain objects enforce meaning, not just schema shape.
+Existing FE fixture types are not API DTOs; do not replace them by similar names.
+
+## 8. Mapper Rules
+
+`server/src/modules/product/mappers.ts` translates title→name, revision→version,
+analysis→facts and removes ownership internals.
+`src/api/product-profile.ts` derives view labels without fabricating demo reviews/prices.
+Internal AI results are validated then mapped to records by the workflow.
+Do not introduce a mapper for unchanged passthrough fields.
+
+## 9. Error Contract
+
+Every application error is `{ code, message, details, requestId }` with a non-2xx status.
+400 invalid JSON/key, 401 authentication, 404 unknown/unowned resource, 409 state or
+idempotency conflict, 413 size, 415 media type, 422 input/domain validation, 500 internal.
+Job failures use this same shape inside the snapshot. Never use HTTP 200 success:false.
+
+## 10. Async Job Contract
+
+```text
+QUEUED → RUNNING → SUCCEEDED
+                → FAILED_RETRYABLE → QUEUED (explicit retry, same ID)
+                → FAILED_FINAL
+QUEUED / FAILED_RETRYABLE → CANCELLED
+```
+
+RUNNING has a processing stage (currently ANALYZING); stage is not a percentage.
+Success references an artifact ID/version; failed states carry an error.
+Create persists job and idempotency record before returning 202 + Location.
+The local worker claims one job at a time; profile insertion and success are one transaction.
+Transient failure is retryable up to three attempts; malformed AI/business output is final.
+Process restart converts interrupted RUNNING work to FAILED_RETRYABLE.
+Cancellation while RUNNING is rejected: cooperative provider cancellation is not implemented.
+Clients can recover by job ID; FE persistence/polling UX is a later integration step.
+
+## 11. Idempotency
+
+Creation requires Idempotency-Key (1–128 ASCII letters, digits, underscores or hyphens). Scope is owner + command + project
+where relevant. Canonical JSON payload digest detects changed input under the same key
+(409); identical input returns the original ID after restart. Retention currently lasts
+as long as the local repository. Retry/cancel address the existing job directly.
+A new intentional profile version needs a new key. Retries do not create another artifact.
+Pure variant acceptance deduplicates by source job; durable variant storage is not yet wired.
+
+## 12. Asset / Upload Contract
+
+No upload, URL scraper, signed URL or storage provider is exposed. Optional HTTPS sourceUrl
+is metadata only and is never fetched. Local mock assets remain under public/.
+A future ingestion contract needs size/MIME limits, ownership, SSRF protections, licensing,
+malware policy, storage retention and async media processing before implementation.
+
+## 13. Versioning
+
+API v1/spec 0.1.0 is a foundation contract. Each completed profile gets a new ID/version;
+old versions remain addressable. Provenance records simulation, provider, model/prompt/
+configuration versions, input digest and timestamp.
+Same intervention/control → new VariantVersion in the same Experiment.
+Different intervention/control → new Experiment. Approved script references are immutable.
+Backend parameter rules are tested; rendered-video preservation is not proven by them.
+
+## 14. Type / Client Generation
+
+`npm run contracts:generate` emits public/internal types with openapi-typescript.
+`contracts:check` regenerates in memory and compares checked-in output.
+The small FE fetch client derives path, body and result types from generated public paths.
+It is not a second schema system; runtime validation remains on the backend.
+
+## 15. Breaking Change Policy
+
+Requirement/architecture → schema/spec → validate → generate → BE → AI → FE → tests → docs.
+Explicitly review removed/renamed fields, required inputs, enum/lifecycle changes and
+semantic changes. Keep an adapter or plan coordinated version migration. Never weaken a
+contract just to compile existing code. Review approved artifacts/data migration separately.
+
+## 16. Validation
+
+`npm run contracts:validate`, `npm run contracts:check`, `npm run typecheck`,
+`npm run test`, `npm run ai:check`, `npm run boundaries:check`.
+Tests cover actual HTTP, structured failure, authorization, durable replay/recovery,
+profile versioning and controlled-plan locking/lineage. Static boundary checks assist
+review; they do not prove the absence of arbitrary dynamically constructed dependencies.

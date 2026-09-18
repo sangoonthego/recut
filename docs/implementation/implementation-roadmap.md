@@ -4,14 +4,27 @@
 > **Does not own:** Product rules, canonical values, architecture boundaries, visual details, or QA procedures.
 > **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md), [`../architecture/app-architecture.md`](../architecture/app-architecture.md), [`../demo/canonical-demo.md`](../demo/canonical-demo.md), [`../quality/qa-strategy.md`](../quality/qa-strategy.md)
 
-## Current State
+## Current engineering foundation — 2026-09-17
+
+Generation is the primary current flow; the nine phases below remain the legacy
+Optimizer roadmap, not evidence that Generation features are absent.
+The frontend/demo are retained. OpenAPI/generated types, a local async product-profile
+backend slice, stateless AI simulation capabilities, controlled-plan validation and
+Node tests now exist. The FE is not switched to API-backed state.
+
+Next phase: production-backed Generation product-profile vertical slice, with agreed
+identity/transactional persistence and explicit opt-in FE job/refresh integration.
+Exit requires contract compatibility, authorization, restart/retry tests and UI recovery QA.
+Video model training/rendering and unrelated Optimizer changes are outside this phase.
+
+## Legacy Optimizer baseline (historical, not a current validation result)
 
 - Stage 3–8 pages and routes exist.
 - The current React/Vite/Zustand/component architecture is reusable.
 - Main technical blocker: pipeline state progression and unlock semantics.
 - Main product blocker: inconsistent evidence-to-learning chain.
 - Main demo blocker: future outcome leakage and multi-variable variants.
-- Static validation passes; automated test infrastructure is absent.
+- Automated foundation tests now exist; full-pipeline UI/E2E coverage remains pending.
 
 ## Baseline Gate — Documentation Bootstrap
 

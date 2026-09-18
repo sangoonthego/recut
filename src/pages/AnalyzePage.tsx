@@ -17,13 +17,10 @@ import {
   Megaphone,
   FlaskConical,
   Boxes,
-  Globe,
   ArrowLeft,
   ArrowRight,
   Check,
-  Link2,
   FileEdit,
-  Play,
   CirclePlay,
 } from 'lucide-react';
 import { toast } from 'sonner';

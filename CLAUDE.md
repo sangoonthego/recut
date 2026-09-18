@@ -1,13 +1,8 @@
 @AGENTS.md
 
-# Claude Code Notes
+# Claude adapter
 
-> **SOT:** Claude-specific repository adapter.
-> **Does not own:** Shared repository or topic rules.
-> **Depends on:** [`AGENTS.md`](AGENTS.md)
-
-- Read the relevant topic SOT before editing.
-- Audit route, store, fixtures, and types before feature changes.
-- Do not bypass pipeline invariants or invent demo facts.
-- Do not add a second UI framework or global state mechanism.
-- Run the required validation before completion.
+Read the canonical [root AGENTS](AGENTS.md), applicable scoped AGENTS and
+[topic registry](docs/index.md). Do not maintain a parallel architecture rulebook here.
+Use repository skills in `.agents/skills/` when relevant; they reference the same SOTs.
+Report only checks actually executed and distinguish simulation from implemented services.

@@ -9,7 +9,13 @@
 ReCut is a desktop-first Creative Performance Operating System for short-form
 Beauty/Skincare ecommerce video ads.
 
-ReCut helps marketers:
+Primary current mode is **Generation**: product information → product profile →
+creative setup → creative angle → control script/storyboard → controlled video
+variants → review/export/test. This is controlled creative experimentation,
+not a generic video generator or viral-score predictor. Performance Prior is
+supporting evidence, never causal ground truth.
+
+The existing **Optimizer** mode helps marketers:
 
 ```text
 identify where an existing ad is weak
@@ -20,7 +26,7 @@ identify where an existing ad is weak
 → remember validated patterns
 ```
 
-The detailed eight-stage workflow is owned by the
+The Generation seven-stage and Optimizer eight-stage workflows are owned by the
 [pipeline contract](pipeline-contract.md).
 
 ## Domain
