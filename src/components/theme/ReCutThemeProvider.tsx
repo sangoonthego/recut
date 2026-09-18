@@ -21,7 +21,7 @@ export function ReCutThemeProvider({ children }: { children: ReactNode }) {
         window.localStorage.removeItem(LEGACY_COLOR_THEME_STORAGE_KEY);
         delete document.documentElement.dataset.theme;
       }
-    } catch (_) {
+    } catch {
       // ignore
     }
   }, []);

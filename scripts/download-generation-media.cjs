@@ -2,7 +2,7 @@ const fs = require('fs');
 const https = require('https');
 const path = require('path');
 
-const dir = path.join(__dirname, 'public', 'mock-media', 'generation');
+const dir = path.join(__dirname, '..', 'public', 'mock-media', 'generation');
 if (!fs.existsSync(dir)) {
   fs.mkdirSync(dir, { recursive: true });
 }
