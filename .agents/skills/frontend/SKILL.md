@@ -42,4 +42,3 @@ npm run boundaries:check
 
 Affected interactions work; meaningful visual changes have responsive light/dark inspection, no clipping or fabricated completion.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-

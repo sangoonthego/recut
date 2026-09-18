@@ -46,4 +46,3 @@ npm run docs:check
 
 Report exact commands/results and coverage limits; no invented PASS or skipped failures.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-

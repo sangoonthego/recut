@@ -42,4 +42,3 @@ npm run test
 
 Specs/types/runtime match; no private fields exposed or hidden endpoint drift.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-

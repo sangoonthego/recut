@@ -62,4 +62,3 @@ FAILED_RETRYABLE, retaining the same ID.
 Production requires real identity/tenant checks, transactional storage, worker leases,
 rate limits, safe ingestion/upload policy, retention, observability and deployment design.
 These are not silently implemented by this foundation.
-

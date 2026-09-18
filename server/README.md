@@ -31,4 +31,3 @@ See [architecture/sequences](../docs/architecture/app-architecture.md),
 [contract rules](../docs/engineering/api-contract.md) and [scoped agent rules](AGENTS.md).
 Pure controlled-variant rules are tested but not exposed as generation endpoints.
 No video model, renderer, production queue or business database is installed.
-

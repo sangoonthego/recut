@@ -24,4 +24,3 @@ timestamp and explicit simulation. Provider-specific SDKs belong behind adapters
 
 See [architecture](../docs/architecture/app-architecture.md),
 [contracts](../contracts/README.md) and [agent rules](AGENTS.md).
-

@@ -19,4 +19,3 @@ Do not update snapshots to hide unexplained drift.
 See [API conventions](../docs/engineering/api-contract.md) for endpoints, async jobs,
 errors, DTO mapping, security and limits. Generated types are compile-time support,
 not a replacement for server-side validation.
-

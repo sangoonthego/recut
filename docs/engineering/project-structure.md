@@ -55,4 +55,3 @@ not simply to satisfy a directory diagram.
 
 Only DTOs in migrated API code derive from generated types. Existing FE fixture/domain
 types are not duplicate API DTOs and must not be replaced indiscriminately.
-

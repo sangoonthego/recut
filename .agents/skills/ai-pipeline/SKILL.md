@@ -42,4 +42,3 @@ npm run boundaries:check
 
 Structured outputs and provenance verified; no business DB ownership; mock vs real model coverage explicit.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-

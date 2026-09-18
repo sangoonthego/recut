@@ -42,4 +42,3 @@ npm run boundaries:check
 
 No duplicate command artifacts, cross-owner leaks or bypassed controlled-change rules; startup/recovery checked.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-

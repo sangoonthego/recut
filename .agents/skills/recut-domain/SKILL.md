@@ -39,4 +39,3 @@ npm run typecheck
 
 One changed variable, no early winner, preserved lineage and explicit simulated evidence.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
-
