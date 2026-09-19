@@ -28,7 +28,7 @@ export function LearnPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có kết quả thử nghiệm. Vui lòng chạy thử nghiệm trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại thử nghiệm
         </Button>
       </div>
@@ -46,19 +46,19 @@ export function LearnPage() {
       />
 
       {/* Winner card */}
-      <div className="mt-8 rounded-xl border border-teal-500/30 bg-teal-50 p-6">
+      <div className="mt-8 rounded-xl border border-border bg-surface p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500">
-            <Trophy className="h-6 w-6 text-white" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+            <Trophy className="h-6 w-6 text-emerald-400" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-teal-600">Đã tìm thấy biến thể thắng</p>
+            <p className="text-sm font-semibold text-emerald-400">Đã tìm thấy biến thể thắng</p>
             <p className="text-2xl font-bold text-ink">Biến thể B</p>
           </div>
           <div className="ml-auto flex gap-6">
             <div className="text-right">
               <p className="text-xs text-muted-foreground">Uplift CTR</p>
-              <p className="text-2xl font-bold tabular-nums text-teal-600">{formatPercentSigned(winner.ctrUplift)}</p>
+              <p className="text-2xl font-bold tabular-nums text-emerald-400">{formatPercentSigned(winner.ctrUplift)}</p>
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground">Độ tin cậy</p>
@@ -96,10 +96,10 @@ export function LearnPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-teal-500/30 bg-teal-50/50 p-5">
+        <div className="rounded-xl border border-emerald-500/30 bg-surface p-5">
           <div className="mb-3 flex items-center gap-2">
             <span className="text-sm font-semibold text-ink">Biến thể thắng</span>
-            <StatusBadge variant="teal">
+            <StatusBadge variant="success">
               <Trophy className="h-3 w-3" />
               Winner
             </StatusBadge>
@@ -110,13 +110,13 @@ export function LearnPage() {
             </div>
           )}
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-white/60 px-3 py-2">
+            <div className="rounded-lg bg-surface-raised border border-border/60 px-3 py-2">
               <p className="text-xs text-muted-foreground">CTR</p>
-              <p className="font-semibold tabular-nums text-teal-600">{formatPercent(winner.ctr)}</p>
+              <p className="font-semibold tabular-nums text-emerald-400">{formatPercent(winner.ctr)}</p>
             </div>
-            <div className="rounded-lg bg-white/60 px-3 py-2">
+            <div className="rounded-lg bg-surface-raised border border-border/60 px-3 py-2">
               <p className="text-xs text-muted-foreground">CPA</p>
-              <p className="font-semibold tabular-nums text-teal-600">{formatCurrency(winner.cpa)}</p>
+              <p className="font-semibold tabular-nums text-emerald-400">{formatCurrency(winner.cpa)}</p>
             </div>
           </div>
         </div>
@@ -141,12 +141,12 @@ export function LearnPage() {
           </thead>
           <tbody className="divide-y divide-border">
             {experimentResults.map((r) => (
-              <tr key={r.variantId} className={cn('hover:bg-surface-alt', r.isWinner && 'bg-teal-50/50')}>
+              <tr key={r.variantId} className={cn('hover:bg-surface-alt', r.isWinner && 'bg-emerald-500/5')}>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-ink">{r.variantLabel}</span>
                     {r.isWinner && (
-                      <StatusBadge variant="teal">
+                      <StatusBadge variant="success">
                         <Trophy className="h-3 w-3" />
                         Winner
                       </StatusBadge>
@@ -155,7 +155,7 @@ export function LearnPage() {
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums text-ink">{formatPercent(r.ctr)}</td>
-                <td className={cn('px-4 py-3 text-right text-sm tabular-nums', r.ctrUplift > 0 ? 'text-teal-600' : 'text-muted-foreground')}>
+                <td className={cn('px-4 py-3 text-right text-sm tabular-nums', r.ctrUplift > 0 ? 'text-emerald-400' : 'text-muted-foreground')}>
                   {r.ctrUplift > 0 ? formatPercentSigned(r.ctrUplift) : '—'}
                 </td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(r.holdRate)}</td>
@@ -163,7 +163,7 @@ export function LearnPage() {
                 <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatNumber(r.purchases)}</td>
                 <td className="px-4 py-3 text-right">
                   {r.confidence > 0 ? (
-                    <span className={cn('text-sm font-semibold tabular-nums', r.confidence >= 90 ? 'text-teal-600' : r.confidence >= 70 ? 'text-amber-600' : 'text-muted-foreground')}>
+                    <span className={cn('text-sm font-semibold tabular-nums', r.confidence >= 90 ? 'text-emerald-400' : r.confidence >= 70 ? 'text-amber-400' : 'text-muted-foreground')}>
                       {r.confidence}%
                     </span>
                   ) : (
@@ -179,10 +179,10 @@ export function LearnPage() {
       {/* Learning summary */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <div className="rounded-xl border border-plum-400/30 bg-plum-50 p-5">
+          <div className="rounded-xl border border-border bg-surface p-5">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-plum-500" />
-              <h3 className="text-sm font-semibold text-plum-500">Tóm tắt bài học (AI mô phỏng)</h3>
+              <Sparkles className="h-5 w-5 text-primary" />
+              <h3 className="text-sm font-semibold text-foreground">Tóm tắt bài học (AI mô phỏng)</h3>
             </div>
             <p className="mt-3 text-sm font-medium text-ink">
               "Đưa lợi ích và sản phẩm lên sớm giúp CTR tăng và CPA giảm."
@@ -191,23 +191,23 @@ export function LearnPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Vì sao</p>
               <ul className="space-y-1.5 text-sm text-ink">
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   Lợi ích được truyền đạt sớm hơn
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   Sản phẩm trở nên trực quan nổi bật hơn
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   Bằng chứng xuất hiện sớm hơn
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   CTA giữ nguyên không đổi
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   Chỉ đúng một biến được thay đổi
                 </li>
               </ul>
@@ -223,8 +223,8 @@ export function LearnPage() {
           </p>
 
           {learningRecord && (
-            <div className="mt-3 rounded-lg bg-teal-50 px-3 py-2">
-              <p className="text-xs font-medium text-teal-600">Đã lưu bài học</p>
+            <div className="mt-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2">
+              <p className="text-xs font-medium text-emerald-400">Đã lưu bài học</p>
               <p className="text-xs text-muted-foreground">{learningRecord.pattern}</p>
             </div>
           )}
@@ -233,7 +233,7 @@ export function LearnPage() {
             <Button
               onClick={handleSave}
               disabled={!!learningRecord}
-              className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+              className="w-full bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
             >
               <Save className="mr-2 h-4 w-4" />
               {learningRecord ? 'Đã lưu bài học' : 'Lưu bài học'}
@@ -253,7 +253,7 @@ export function LearnPage() {
             {learningRecord && (
               <Button
                 variant="ghost"
-                className="w-full text-teal-600 hover:bg-teal-50"
+                className="w-full text-foreground hover:bg-surface-overlay"
                 onClick={() => navigate('/app/confidence-memory')}
               >
                 Xem Bộ nhớ học hỏi

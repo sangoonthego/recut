@@ -174,9 +174,9 @@ export function ScriptPage() {
       recutInsight: 'Kịch bản bổ sung giúp đa dạng hóa góc tiếp cận khi bước vào giai đoạn tạo biến thể.',
       timelineStructure: [
         { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 20 },
-        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-garnet', legendColor: 'bg-garnet', label: 'Reveal (3–6s)', percentage: 20 },
-        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-accent', legendColor: 'bg-accent', label: 'Demo (6–11s)', percentage: 33.33 },
-        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-indian-red', legendColor: 'bg-indian-red', label: 'CTA (11–15s)', percentage: 26.67 },
+        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#404040]', legendColor: 'bg-[#404040]', label: 'Reveal (3–6s)', percentage: 20 },
+        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#666666]', legendColor: 'bg-[#666666]', label: 'Demo (6–11s)', percentage: 33.33 },
+        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#888888]', legendColor: 'bg-[#888888]', label: 'CTA (11–15s)', percentage: 26.67 },
       ],
     };
 
@@ -212,7 +212,7 @@ export function ScriptPage() {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-garnet dark:text-gold">
+              <span className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Bước 5 / 7 · Generation
               </span>
               <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
@@ -225,7 +225,7 @@ export function ScriptPage() {
           </div>
 
           {/* Top-right Info Card */}
-          <div className="flex items-start gap-2.5 rounded-2xl bg-primary/5 border border-primary/15 p-3 max-w-xs md:max-w-sm shrink-0">
+          <div className="flex items-start gap-2.5 rounded-2xl bg-surface border border-border p-3 max-w-xs md:max-w-sm shrink-0">
             <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary mt-0.5">
               <Info className="h-3 w-3" />
             </div>
@@ -241,7 +241,7 @@ export function ScriptPage() {
         {/* ======================================================== */}
         {/* CONTEXT STRIP                                            */}
         {/* ======================================================== */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-primary/5 px-3.5 py-2 border border-primary/15 text-xs shadow-sm">
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-surface px-3.5 py-2 border border-border text-xs shadow-sm">
           <div className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-primary font-bold text-[10px]">
             !
           </div>
@@ -448,7 +448,7 @@ export function ScriptPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-alt px-2.5 py-1 text-xs font-semibold text-ink">
-                      <Target className="h-3.5 w-3.5 text-garnet" />
+                      <Target className="h-3.5 w-3.5 text-primary" />
                       <span>{creativeSettings.objective}</span>
                     </div>
                   </div>
@@ -535,9 +535,9 @@ export function ScriptPage() {
                       {/* Soundwave Bars */}
                       <div className="flex items-center gap-0.5 h-4">
                         <span className={cn("w-1 rounded-full bg-primary transition-all", isPlaying ? "h-3.5 animate-pulse" : "h-2")} />
-                        <span className={cn("w-1 rounded-full bg-garnet transition-all", isPlaying ? "h-4 animate-bounce" : "h-3")} />
+                        <span className={cn("w-1 rounded-full bg-muted-foreground transition-all", isPlaying ? "h-4 animate-bounce" : "h-3")} />
                         <span className={cn("w-1 rounded-full bg-primary transition-all", isPlaying ? "h-2.5 animate-pulse" : "h-1.5")} />
-                        <span className={cn("w-1 rounded-full bg-deep-wine transition-all", isPlaying ? "h-4.5 animate-bounce" : "h-2")} />
+                        <span className={cn("w-1 rounded-full bg-muted-foreground transition-all", isPlaying ? "h-4.5 animate-bounce" : "h-2")} />
                       </div>
                     </div>
                   </div>
@@ -619,7 +619,7 @@ export function ScriptPage() {
                   </div>
 
                   {/* 4. Gợi ý từ ReCut */}
-                  <div className="rounded-xl bg-primary/5 border border-primary/15 p-3.5">
+                  <div className="rounded-xl bg-surface-raised border border-border p-3.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
                       <Sparkles className="h-4 w-4 text-primary shrink-0" />
                       <span>Gợi ý từ ReCut</span>
@@ -665,7 +665,7 @@ export function ScriptPage() {
 
           <Button
             onClick={handleApproveAndContinue}
-            className="h-10 gap-2 rounded-xl bg-garnet px-6 text-xs font-bold text-white shadow-md shadow-garnet/20 hover:bg-garnet/90 transition-all active:scale-95"
+            className="h-10 gap-2 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-6 text-xs font-bold text-white shadow-md shadow-primary/20 transition-all active:scale-95 cursor-pointer"
           >
             Duyệt kịch bản & tạo biến thể
             <ArrowRight className="h-4 w-4" />
@@ -763,7 +763,7 @@ export function ScriptPage() {
                 setIsStoryboardOpen(false);
                 toast.success('Đã lưu cấu trúc storyboard');
               }}
-              className="bg-garnet hover:bg-garnet/90 text-white rounded-xl text-xs font-bold shadow-md shadow-garnet/20"
+              className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20 cursor-pointer"
             >
               Áp dụng storyboard này
             </Button>
@@ -818,7 +818,7 @@ export function ScriptPage() {
             </Button>
             <Button
               onClick={handleCreateNewScript}
-              className="bg-garnet hover:bg-garnet/90 text-white rounded-xl text-xs font-bold shadow-md shadow-garnet/20"
+              className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20 cursor-pointer"
             >
               Sinh kịch bản
             </Button>

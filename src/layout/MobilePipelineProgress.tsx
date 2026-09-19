@@ -78,9 +78,9 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0',
-                      isCurrent && 'bg-primary text-primary-foreground',
-                      isCompleted && !isCurrent && 'bg-primary text-primary-foreground',
-                      !isCompleted && !isCurrent && 'bg-surface-alt border border-border text-muted-foreground'
+                      isCurrent && 'bg-primary text-white shadow-xs',
+                      isCompleted && !isCurrent && 'bg-surface-selected text-[#F5F5F5] border border-border-strong',
+                      !isCompleted && !isCurrent && 'bg-surface-raised border border-border text-muted-foreground'
                     )}
                   >
                     {isCompleted && !isCurrent ? (

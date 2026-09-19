@@ -49,7 +49,7 @@ export function AppShell() {
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent
           side="left"
-          className="w-[240px] border-r border-border bg-background p-0 shadow-xl"
+          className="w-[240px] border-r border-border bg-sidebar p-0 shadow-xl"
         >
           <Sidebar onNavigate={() => setSidebarOpen(false)} isMobileDrawer />
         </SheetContent>
@@ -59,7 +59,7 @@ export function AppShell() {
       <button
         type="button"
         onClick={() => setSidebarOpen(true)}
-        className="fixed left-3 top-3 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-ink shadow-xs transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+        className="fixed left-3 top-3 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
         aria-label="Mở thanh điều hướng"
       >
         <Menu className="h-4 w-4" />

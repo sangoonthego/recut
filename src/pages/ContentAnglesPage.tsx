@@ -66,7 +66,7 @@ export function ContentAnglesPage() {
 
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-rose-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             Bước 4 / 7 · Generation
           </span>
           <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">
@@ -216,8 +216,8 @@ export function ContentAnglesPage() {
 
                     {/* Limited Warning Banner (For Angle 4) */}
                     {angle.isLimited && (
-                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-accent/20 border border-accent/30 px-3 py-2 text-xs font-semibold text-accent-foreground">
-                        <Lock className="h-3.5 w-3.5 text-accent-foreground shrink-0" />
+                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-400">
+                        <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                         <span>{angle.limitedReason}</span>
                       </div>
                     )}
@@ -227,7 +227,7 @@ export function ContentAnglesPage() {
                       {angle.sources.map((source, sIdx) => (
                         <span
                           key={sIdx}
-                          className="rounded-md border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary"
+                          className="rounded-md border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                         >
                           {source}
                         </span>

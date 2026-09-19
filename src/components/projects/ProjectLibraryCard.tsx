@@ -17,53 +17,50 @@ import type {
 const insightStyles = {
   'weak-region': {
     icon: TriangleAlert,
-    panel: 'border-amber-500/15 bg-amber-50 text-amber-600',
+    panel: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
   },
   intervention: {
     icon: Sparkles,
-    panel: 'border-plum-400/15 bg-plum-50 text-plum-500',
+    panel: 'border-primary/20 bg-primary/10 text-primary',
   },
   experiment: {
     icon: Beaker,
-    panel: 'border-scarlet-500/15 bg-scarlet-50 text-scarlet-600',
+    panel: 'border-primary/20 bg-primary/10 text-primary',
   },
   learning: {
     icon: Trophy,
-    panel: 'border-teal-400/15 bg-teal-50 text-teal-600',
+    panel: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
   },
   'generation-info': {
     icon: Info,
-    panel: 'border-scarlet-500/15 bg-scarlet-50 text-scarlet-600',
+    panel: 'border-border bg-surface-raised text-muted-foreground',
   }
 } as const;
 
 const metricToneStyles: Record<ProjectMetric['tone'], string> = {
   neutral: 'text-ink',
-  weak: 'text-amber-600',
-  positive: 'text-teal-600',
-  ai: 'text-plum-500',
+  weak: 'text-amber-400',
+  positive: 'text-emerald-400',
+  ai: 'text-primary',
 };
 
 const insightTextStyles: Record<ProjectInsight['kind'], string> = {
-  'weak-region': 'text-amber-600',
-  intervention: 'text-plum-500',
-  experiment: 'text-scarlet-600',
-  learning: 'text-teal-600',
-  'generation-info': 'text-scarlet-600'
+  'weak-region': 'text-amber-400',
+  intervention: 'text-primary',
+  experiment: 'text-primary',
+  learning: 'text-emerald-400',
+  'generation-info': 'text-muted-foreground'
 };
 
 export function ProjectPipelineProgress({
   currentStage,
-  mode,
+  mode: _mode,
   compact = false,
 }: {
   currentStage: number;
   mode: 'Generation' | 'Optimizer';
   compact?: boolean;
 }) {
-  const isGen = mode === 'Generation';
-  const primaryBg = isGen ? 'bg-scarlet-500 text-white border-scarlet-500' : 'bg-plum-500 text-white border-plum-500';
-
   return (
     <div
       className="flex min-w-0 items-center"
@@ -71,7 +68,8 @@ export function ProjectPipelineProgress({
     >
       {Array.from({ length: 7 }, (_, index) => {
         const step = index + 1;
-        const isCompleteOrCurrent = step <= currentStage;
+        const isCurrent = step === currentStage;
+        const isCompleted = step < currentStage;
 
         return (
           <div key={step} className="flex min-w-0 flex-1 items-center last:flex-none">
@@ -80,7 +78,11 @@ export function ProjectPipelineProgress({
               className={cn(
                 'flex shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold tabular-nums transition-colors',
                 compact ? 'h-4 w-4' : 'h-5 w-5',
-                isCompleteOrCurrent ? primaryBg : 'border-border bg-surface-alt text-muted-foreground'
+                isCurrent
+                  ? 'bg-primary text-white border-primary shadow-sm'
+                  : isCompleted
+                    ? 'bg-[#333333] text-white border-[#333333]'
+                    : 'border-border bg-surface-alt text-muted-foreground'
               )}
             >
               {step}
@@ -123,13 +125,13 @@ export function ProjectInsightPanel({
       </div>
       {experimentProgress !== undefined && (
         <div className="mt-2 flex items-center gap-2 pl-6">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-scarlet-500/15">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-border">
             <div
-              className="h-full rounded-full bg-scarlet-500"
+              className="h-full rounded-full bg-primary"
               style={{ width: `${experimentProgress}%` }}
             />
           </div>
-          <span className="text-[10px] font-semibold tabular-nums text-scarlet-600">
+          <span className="text-[10px] font-semibold tabular-nums text-foreground">
             {experimentProgress}%
           </span>
         </div>
@@ -157,10 +159,7 @@ export function ProjectMediaPreview({
         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
         style={{ objectPosition: project.objectPosition }}
       />
-      <span className={cn(
-        "absolute left-3 top-3 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white shadow-sm backdrop-blur-sm",
-        isGen ? "bg-scarlet-500" : "bg-plum-500"
-      )}>
+      <span className="absolute left-3 top-3 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-foreground bg-surface-raised border border-border shadow-sm backdrop-blur-sm">
         {project.mode}
       </span>
       {showPlay && !isGen && (
@@ -254,7 +253,7 @@ export function ProjectGridCard({
     <button
       type="button"
       onClick={() => onOpen(project)}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left shadow-[0_6px_22px_rgba(24,20,20,0.04)] transition-all hover:-translate-y-0.5 hover:border-scarlet-500/25 hover:shadow-[0_12px_32px_rgba(24,20,20,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 focus-visible:ring-offset-2"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       aria-label={`Mở dự án ${project.name}`}
     >
       <ProjectMediaPreview project={project} className="aspect-[16/9] w-full" />
@@ -279,7 +278,7 @@ export function ProjectGridCard({
         </div>
         <div className="mt-auto flex items-center justify-between pt-4 text-[10px] text-muted-foreground">
           <span>Cập nhật {project.updatedLabel}</span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-scarlet-50 text-scarlet-600 transition-colors group-hover:bg-scarlet-500 group-hover:text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-white">
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
@@ -299,7 +298,7 @@ export function ProjectListCard({
     <button
       type="button"
       onClick={() => onOpen(project)}
-      className="group grid w-full min-w-0 grid-cols-[220px_minmax(220px,0.8fr)_minmax(260px,1fr)_minmax(210px,0.65fr)_44px] items-center gap-5 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-[0_5px_18px_rgba(24,20,20,0.035)] transition-all hover:border-scarlet-500/25 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500 focus-visible:ring-offset-2"
+      className="group grid w-full min-w-0 grid-cols-[220px_minmax(220px,0.8fr)_minmax(260px,1fr)_minmax(210px,0.65fr)_44px] items-center gap-5 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-sm transition-all hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       aria-label={`Mở dự án ${project.name}`}
     >
       <ProjectMediaPreview project={project} className="aspect-[16/9] rounded-lg" />
@@ -321,7 +320,7 @@ export function ProjectListCard({
         </div>
       </div>
       <ProjectMetrics metrics={project.metrics} />
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-scarlet-50 text-scarlet-600 transition-colors group-hover:bg-scarlet-500 group-hover:text-white">
+      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-white">
         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </span>
     </button>
@@ -339,7 +338,7 @@ export function ProjectMobileCard({
     <button
       type="button"
       onClick={() => onOpen(project)}
-      className="group w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-[0_4px_18px_rgba(24,20,20,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+      className="group w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-[0_4px_18px_rgba(24,20,20,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label={`Mở dự án ${project.name}`}
     >
       <div className="grid min-w-0 grid-cols-[108px_minmax(0,1fr)] gap-3">
@@ -368,7 +367,7 @@ export function ProjectMobileCard({
         <div className="min-w-0 flex-1">
           <ProjectMetrics metrics={project.metrics} />
         </div>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-scarlet-50 text-scarlet-600">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground">
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </span>
       </div>

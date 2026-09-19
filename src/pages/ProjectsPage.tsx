@@ -106,7 +106,7 @@ function FilterSelect({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         className={cn(
-          'h-10 rounded-xl border-border bg-surface px-3 text-xs shadow-none focus:ring-scarlet-500',
+          'h-10 rounded-xl border-border bg-surface px-3 text-xs shadow-none focus:ring-primary',
           className
         )}
         aria-label={label}
@@ -127,9 +127,9 @@ function FilterSelect({
 
 const metricToneStyles: Record<string, string> = {
   neutral: 'text-ink',
-  weak: 'text-amber-600',
-  positive: 'text-teal-600',
-  ai: 'text-plum-500',
+  weak: 'text-amber-600 dark:text-amber-400',
+  positive: 'text-emerald-600 dark:text-emerald-400',
+  ai: 'text-primary',
 };
 
 function FeaturedProjectCard({
@@ -155,10 +155,7 @@ function FeaturedProjectCard({
         <div className="flex flex-col min-w-0">
           <div className="min-w-0">
             <span
-              className={cn(
-                'mb-2 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white shadow-sm min-[1440px]:text-[10px]',
-                isGen ? 'bg-scarlet-500' : 'bg-plum-500'
-              )}
+              className="mb-2 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-foreground bg-surface-raised border border-border shadow-sm min-[1440px]:text-[10px]"
             >
               {project.mode}
             </span>
@@ -192,11 +189,11 @@ function FeaturedProjectCard({
               </p>
               <ul className="space-y-2.5 text-xs min-[1440px]:text-[13px]">
                 <li className="flex items-center gap-2.5 text-ink">
-                  <CheckCircle2 className="h-4 w-4 text-teal-500 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
                   <span className="truncate">Product DNA</span>
                 </li>
                 <li className="flex items-center gap-2.5 text-ink font-semibold">
-                  <Circle className="h-4 w-4 text-scarlet-500 fill-scarlet-500 shrink-0" />
+                  <Circle className="h-4 w-4 text-primary fill-primary shrink-0" />
                   <span className="truncate">Strategy</span>
                 </li>
                 <li className="flex items-center gap-2.5 text-muted-foreground">
@@ -241,7 +238,7 @@ function FeaturedProjectCard({
             </div>
             <Button
               onClick={onClick}
-              className="h-10 w-full rounded-xl bg-scarlet-50 px-4 text-xs font-semibold text-scarlet-600 shadow-none hover:bg-scarlet-500 hover:text-white min-[1440px]:text-[13px]"
+              className="h-10 w-full rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white px-4 text-xs font-semibold shadow-sm min-[1440px]:text-[13px] cursor-pointer"
             >
               {ctaText}
               <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
@@ -352,28 +349,28 @@ export function ProjectsPage() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              className="mt-2 h-10 rounded-xl bg-scarlet-500 px-4 text-white shadow-theme-action hover:bg-scarlet-600 sm:mt-0"
+              className="mt-2 h-10 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-white shadow-md shadow-primary/20 sm:mt-0 cursor-pointer"
             >
               <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
               Dự án mới
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48 rounded-xl p-2">
+          <DropdownMenuContent align="end" className="w-48 rounded-xl p-2 bg-popover border-border">
             <DropdownMenuItem
-              className="cursor-pointer gap-2 rounded-lg p-2"
+              className="cursor-pointer gap-2 rounded-lg p-2 hover:bg-surface-overlay"
               onClick={() => navigate('/app/projects/demo/upload')}
             >
-              <Wand2 className="h-4 w-4 text-scarlet-500" />
+              <Wand2 className="h-4 w-4 text-primary" />
               <div className="flex flex-col">
                 <span className="font-semibold text-ink">Generation</span>
                 <span className="text-[10px] text-muted-foreground">Tạo creative mới</span>
               </div>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="mt-1 cursor-pointer gap-2 rounded-lg p-2"
+              className="mt-1 cursor-pointer gap-2 rounded-lg p-2 hover:bg-surface-overlay"
               onClick={() => navigate('/app/projects/demo/upload')}
             >
-              <LayoutTemplate className="h-4 w-4 text-plum-500" />
+              <LayoutTemplate className="h-4 w-4 text-primary" />
               <div className="flex flex-col">
                 <span className="font-semibold text-ink">Optimizer</span>
                 <span className="text-[10px] text-muted-foreground">Tối ưu creative có sẵn</span>
@@ -412,10 +409,10 @@ export function ProjectsPage() {
                   type="button"
                   onClick={() => setActiveStatus(status)}
                   className={cn(
-                    'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
+                    'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     isActive
-                      ? 'border-scarlet-500 bg-scarlet-500 text-white'
-                      : 'border-border bg-surface text-muted-foreground hover:border-scarlet-500/25 hover:text-ink'
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-surface text-muted-foreground hover:border-primary/40 hover:text-ink'
                   )}
                   aria-pressed={isActive}
                 >
@@ -437,7 +434,7 @@ export function ProjectsPage() {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Tìm project, brand, category…"
-                className="h-10 w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-xs text-ink outline-none transition-shadow placeholder:text-muted-foreground focus:border-scarlet-500/50 focus:ring-2 focus:ring-scarlet-500/10"
+                className="h-10 w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-xs text-ink outline-none transition-shadow placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
               />
             </label>
 
@@ -485,7 +482,7 @@ export function ProjectsPage() {
                   <SlidersHorizontal className="h-4 w-4 sm:mr-2" aria-hidden="true" />
                   <span className="hidden sm:inline">Bộ lọc</span>
                   {activeFilterCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-scarlet-500 px-1 text-[9px] font-bold text-white">
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
                       {activeFilterCount}
                     </span>
                   )}
@@ -547,7 +544,7 @@ export function ProjectsPage() {
                     Đặt lại
                   </Button>
                   <SheetClose asChild>
-                    <Button className="rounded-xl bg-scarlet-500 text-white hover:bg-scarlet-600">
+                    <Button className="rounded-xl bg-primary hover:bg-[#FF436B] text-white">
                       Áp dụng bộ lọc
                     </Button>
                   </SheetClose>
@@ -560,8 +557,8 @@ export function ProjectsPage() {
                 type="button"
                 onClick={() => setViewMode('grid')}
                 className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
-                  viewMode === 'grid' ? 'bg-scarlet-50 text-scarlet-600' : 'text-muted-foreground hover:bg-surface-alt'
+                  'flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  viewMode === 'grid' ? 'bg-surface-raised text-foreground' : 'text-muted-foreground hover:bg-surface-alt'
                 )}
                 aria-label="Xem dạng lưới"
                 aria-pressed={viewMode === 'grid'}
@@ -572,8 +569,8 @@ export function ProjectsPage() {
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500',
-                  viewMode === 'list' ? 'bg-scarlet-50 text-scarlet-600' : 'text-muted-foreground hover:bg-surface-alt'
+                  'flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  viewMode === 'list' ? 'bg-surface-raised text-foreground' : 'text-muted-foreground hover:bg-surface-alt'
                 )}
                 aria-label="Xem dạng danh sách"
                 aria-pressed={viewMode === 'list'}
@@ -597,7 +594,7 @@ export function ProjectsPage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="hidden shrink-0 items-center gap-1.5 text-xs font-medium text-scarlet-600 hover:text-scarlet-700 sm:flex"
+              className="hidden shrink-0 items-center gap-1.5 text-xs font-medium text-primary hover:text-[#FF436B] sm:flex"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Xóa bộ lọc
@@ -693,7 +690,7 @@ export function ProjectsPage() {
                 <DialogFooter className="mt-6 sm:justify-stretch sm:space-x-0">
                   <Button
                     onClick={handleDialogAction}
-                    className="h-11 w-full rounded-xl bg-scarlet-500 text-white hover:bg-scarlet-600"
+                    className="h-11 w-full rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white cursor-pointer"
                   >
                     {selectedProject.id === featuredOptimizer.id || selectedProject.id === featuredGeneration.id
                       ? 'Tiếp tục pipeline'

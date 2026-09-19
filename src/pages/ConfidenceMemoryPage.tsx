@@ -59,7 +59,7 @@ export function ConfidenceMemoryPage() {
           <div className="rounded-xl border border-dashed border-border bg-surface-alt py-16 text-center">
             <Brain className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">Chưa có bài học nào được lưu.</p>
-            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-garnet text-white hover:bg-garnet/90 shadow-md shadow-garnet/20">
+            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white shadow-md shadow-primary/20 cursor-pointer">
               Chạy thử nghiệm để tạo bài học
             </Button>
           </div>
@@ -69,7 +69,7 @@ export function ConfidenceMemoryPage() {
               key={record.id}
               className={cn(
                 'rounded-xl border bg-surface p-5 transition-colors hover:border-primary/30',
-                record.status === 'Đã kiểm chứng' ? 'border-emerald-500/20' : 'border-amber-200 dark:border-amber-900/40'
+                record.status === 'Đã kiểm chứng' ? 'border-emerald-500/20' : 'border-amber-500/20'
               )}
             >
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -78,11 +78,11 @@ export function ConfidenceMemoryPage() {
                   <div className="flex items-start gap-2">
                     <div className={cn(
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                      record.status === 'Đã kiểm chứng' ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-amber-50 dark:bg-amber-950/30'
+                      record.status === 'Đã kiểm chứng' ? 'bg-emerald-500/10' : 'bg-amber-500/10'
                     )}>
                       <Sparkles className={cn(
                         'h-4 w-4',
-                        record.status === 'Đã kiểm chứng' ? 'text-emerald-500 dark:text-emerald-400' : 'text-amber-500 dark:text-amber-400'
+                        record.status === 'Đã kiểm chứng' ? 'text-emerald-400' : 'text-amber-400'
                       )} />
                     </div>
                     <div>

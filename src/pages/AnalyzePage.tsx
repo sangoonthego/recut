@@ -183,8 +183,8 @@ export function AnalyzePage() {
 
           <div className="flex flex-col sm:items-end gap-2 shrink-0 relative z-10">
             {/* Success Notification Banner matching Image 4 */}
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-xs">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 text-xs font-semibold text-emerald-400 shadow-xs">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
               <span>Đã lưu thông tin sản phẩm và tạo Hồ sơ sản phẩm</span>
             </div>
 
@@ -194,7 +194,7 @@ export function AnalyzePage() {
                 variant="outline"
                 size="sm"
                 onClick={() => navigate('/app/projects/demo/upload')}
-                className="h-9 gap-1.5 rounded-xl border-border bg-card text-ink hover:bg-surface-subtle text-xs font-semibold shadow-xs"
+                className="h-9 gap-1.5 rounded-xl border-border bg-surface text-ink hover:bg-surface-alt text-xs font-semibold shadow-xs"
               >
                 <FileEdit className="h-3.5 w-3.5 text-primary" />
                 Nhập thủ công
@@ -202,9 +202,9 @@ export function AnalyzePage() {
 
               <Button
                 onClick={handleContinue}
-                className="h-9 gap-2 rounded-xl bg-[#3A000C] hover:bg-[#210100] text-[#F2E5C5] text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                className="h-9 gap-2 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
-                <CirclePlay className="h-4 w-4 fill-current text-[#F2E5C5]" />
+                <CirclePlay className="h-4 w-4 fill-current text-white" />
                 Sẵn sàng tạo creative
               </Button>
             </div>
@@ -323,20 +323,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 4: Lợi ích phát hiện (Burgundy subtle) */}
+                {/* Row 4: Lợi ích phát hiện */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Lợi ích phát hiện</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.benefits.map((benefit, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary border border-primary/20"
+                        className="inline-flex items-center gap-1 rounded-md bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground border border-border"
                       >
                         {benefit}
                         <button
                           type="button"
                           onClick={() => handleRemoveBenefit(i)}
-                          className="text-primary/60 hover:text-primary ml-0.5"
+                          className="text-muted-foreground hover:text-foreground ml-0.5"
                           aria-label={`Xóa ${benefit}`}
                         >
                           <X className="h-3 w-3" />
@@ -346,7 +346,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('benefit')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -354,20 +354,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 5: Claim phát hiện (Indian Red subtle) */}
+                {/* Row 5: Claim phát hiện */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Claim phát hiện</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.claims.map((claim, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-indian-red/10 px-2.5 py-1 text-xs font-medium text-indian-red border border-indian-red/25"
+                        className="inline-flex items-center gap-1 rounded-md bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground border border-border"
                       >
                         {claim}
                         <button
                           type="button"
                           onClick={() => handleRemoveClaim(i)}
-                          className="text-indian-red/60 hover:text-indian-red ml-0.5"
+                          className="text-muted-foreground hover:text-foreground ml-0.5"
                           aria-label={`Xóa ${claim}`}
                         >
                           <X className="h-3 w-3" />
@@ -377,7 +377,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('claim')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -385,20 +385,20 @@ export function AnalyzePage() {
                   </div>
                 </div>
 
-                {/* Row 6: Thành phần chính (Gold/Butter subtle) */}
+                {/* Row 6: Thành phần chính */}
                 <div className="flex flex-col md:flex-row md:items-center p-3.5 gap-2 md:gap-0">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground">Thành phần chính</span>
                   <div className="flex flex-1 flex-wrap items-center gap-1.5 pl-0 md:pl-2">
                     {data.ingredients.map((ing, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-xs font-medium text-[#92540A] dark:text-gold border border-accent/30"
+                        className="inline-flex items-center gap-1 rounded-md bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground border border-border"
                       >
                         {ing}
                         <button
                           type="button"
                           onClick={() => handleRemoveIngredient(i)}
-                          className="text-[#92540A]/60 dark:text-gold/60 hover:text-[#92540A] dark:hover:text-gold ml-0.5"
+                          className="text-muted-foreground hover:text-foreground ml-0.5"
                           aria-label={`Xóa ${ing}`}
                         >
                           <X className="h-3 w-3" />
@@ -408,7 +408,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('ingredient')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -423,15 +423,15 @@ export function AnalyzePage() {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   {/* Left Stats Badges */}
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-primary/10 border border-primary/20 p-2.5 w-20 text-center">
-                      <MessageSquare className="h-4 w-4 text-primary mb-0.5" />
-                      <span className="text-base font-bold text-ink leading-tight">{data.reviews.total}</span>
+                    <div className="flex flex-col items-center justify-center rounded-xl bg-surface-raised border border-border p-2.5 w-20 text-center">
+                      <MessageSquare className="h-4 w-4 text-muted-foreground mb-0.5" />
+                      <span className="text-base font-bold text-foreground leading-tight">{data.reviews.total}</span>
                       <span className="text-[10px] text-muted-foreground font-medium">review</span>
                     </div>
                     <div className="flex flex-col items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 w-20 text-center">
-                      <ThumbsUp className="h-4 w-4 text-emerald-600 mb-0.5" />
-                      <span className="text-base font-bold text-emerald-700 dark:text-emerald-400 leading-tight">{data.reviews.positivePercent}%</span>
-                      <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">tích cực</span>
+                      <ThumbsUp className="h-4 w-4 text-emerald-500 mb-0.5" />
+                      <span className="text-base font-bold text-emerald-400 leading-tight">{data.reviews.positivePercent}%</span>
+                      <span className="text-[10px] text-emerald-400/80 font-medium">tích cực</span>
                     </div>
                   </div>
 
@@ -543,8 +543,8 @@ export function AnalyzePage() {
               <div className="grid grid-cols-3 gap-3">
                 {/* 1. Ảnh */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                    <ImageIcon className="h-4 w-4" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
+                    <ImageIcon className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.images}</div>
@@ -554,8 +554,8 @@ export function AnalyzePage() {
 
                 {/* 2. Lợi ích */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                    <Sparkles className="h-4 w-4" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
+                    <Sparkles className="h-4 w-4 text-primary" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.benefits}</div>
@@ -565,8 +565,8 @@ export function AnalyzePage() {
 
                 {/* 3. Claim */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indian-red/10 text-indian-red shrink-0">
-                    <Megaphone className="h-4 w-4" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
+                    <Megaphone className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.claims}</div>
@@ -576,8 +576,8 @@ export function AnalyzePage() {
 
                 {/* 4. Review */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <MessageSquare className="h-4 w-4" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground">
+                    <MessageSquare className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.reviews}</div>
@@ -587,8 +587,8 @@ export function AnalyzePage() {
 
                 {/* 5. Thành phần */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/20 text-accent-foreground shrink-0">
-                    <FlaskConical className="h-4 w-4" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
+                    <FlaskConical className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.ingredients}</div>
@@ -598,8 +598,8 @@ export function AnalyzePage() {
 
                 {/* 6. Biến thể */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-garnet/10 text-garnet shrink-0">
-                    <Boxes className="h-4 w-4" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
+                    <Boxes className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-ink leading-none">{data.signals.variants}</div>

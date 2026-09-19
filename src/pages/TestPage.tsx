@@ -51,7 +51,7 @@ export function TestPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có biến thể để thử nghiệm. Vui lòng tạo biến thể trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại tái tạo
         </Button>
       </div>
@@ -114,10 +114,10 @@ export function TestPage() {
                     key={i}
                     className={cn(
                       'flex items-center justify-center text-xs font-medium text-white',
-                      i === 0 && 'bg-muted-foreground',
-                      i === 1 && 'bg-plum-500',
-                      i === 2 && 'bg-teal-500',
-                      i === 3 && 'bg-amber-500'
+                      i === 0 && 'bg-[#333333]',
+                      i === 1 && 'bg-[#444444]',
+                      i === 2 && 'bg-primary',
+                      i === 3 && 'bg-[#555555]'
                     )}
                     style={{ width: `${split.percentage}%` }}
                   >
@@ -147,11 +147,11 @@ export function TestPage() {
               ]).map((step, i) => (
                 <div key={i} className="flex items-center gap-3">
                   {step.status === 'completed' ? (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500">
                       <Check className="h-3.5 w-3.5 text-white" />
                     </div>
                   ) : step.status === 'active' ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-scarlet-500" />
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   ) : (
                     <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-border" />
                   )}
@@ -163,8 +163,8 @@ export function TestPage() {
             </div>
 
             {isCompleted && (
-              <div className="mt-4 rounded-lg bg-teal-50 px-3 py-2 text-center">
-                <p className="text-sm font-semibold text-teal-600">Thử nghiệm hoàn tất</p>
+              <div className="mt-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-center">
+                <p className="text-sm font-semibold text-emerald-400">Thử nghiệm hoàn tất</p>
               </div>
             )}
           </div>
@@ -174,7 +174,7 @@ export function TestPage() {
             <Button
               onClick={handleStart}
               disabled={isSimulating || isCompleted}
-              className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+              className="w-full bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
             >
               {isSimulating ? (
                 <>
@@ -200,7 +200,7 @@ export function TestPage() {
             {isCompleted && (
               <Button
                 onClick={() => navigate('/app/projects/demo/learn')}
-                className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600"
+                className="w-full bg-primary hover:bg-[#FF436B] text-white"
               >
                 Xem kết quả
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -209,10 +209,10 @@ export function TestPage() {
           </div>
 
           {/* Demo disclosure */}
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
             <div className="flex items-start gap-2">
-              <Beaker className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-              <p className="text-xs text-amber-600">
+              <Beaker className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs text-amber-400">
                 Đây là thử nghiệm mô phỏng. Kết quả được tạo deterministic cho mục đích demo, không phải dữ liệu chiến dịch thật.
               </p>
             </div>

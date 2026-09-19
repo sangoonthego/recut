@@ -96,7 +96,7 @@ export function CreativeSettingsPage() {
 
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-5">
-          <span className="text-xs font-semibold uppercase tracking-wider text-garnet dark:text-gold">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             Bước 3 / 7 · Generation
           </span>
           <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">
@@ -360,17 +360,17 @@ export function CreativeSettingsPage() {
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
               <div className="flex items-center justify-between pb-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-accent" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                   <h2 className="text-base font-bold text-ink">Tóm tắt insight sản phẩm</h2>
                 </div>
-                <span className="rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground border border-accent/25">
+                <span className="rounded-md bg-surface-raised px-2.5 py-1 text-[11px] font-medium text-muted-foreground border border-border">
                   Powered by Product DNA
                 </span>
               </div>
 
               {/* Product Preview Box */}
               <div className="flex items-center gap-3.5 rounded-xl bg-surface-alt/60 p-3 mb-4 border border-border/60">
-                <div className="h-14 w-14 overflow-hidden rounded-xl bg-white border border-border shrink-0">
+                <div className="h-14 w-14 overflow-hidden rounded-xl bg-surface-raised border border-border shrink-0">
                   <img
                     src={demoProductDnaSummary.image}
                     alt={demoProductDnaSummary.productName}
@@ -386,8 +386,8 @@ export function CreativeSettingsPage() {
               {/* 4 Insight Rows */}
               <div className="space-y-2">
                 {/* Benefit chính */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
                     <Shield className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -397,8 +397,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Proof mạnh */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
                     <Star className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -408,8 +408,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Tone gợi ý */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
                     <Smile className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -419,8 +419,8 @@ export function CreativeSettingsPage() {
                 </div>
 
                 {/* Audience cue */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-primary/5 border border-primary/15 p-2.5 text-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-2.5 text-xs">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
                     <Heart className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-1 items-center justify-between">
@@ -471,7 +471,7 @@ export function CreativeSettingsPage() {
 
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-garnet px-6 text-xs font-bold text-white shadow-md shadow-garnet/20 hover:bg-garnet/90"
+            className="h-10 gap-2 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-6 text-xs font-bold text-white shadow-md shadow-primary/20 cursor-pointer"
           >
             Tiếp tục đến Góc nội dung
             <ArrowRight className="h-4 w-4" />

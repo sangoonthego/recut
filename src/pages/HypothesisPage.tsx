@@ -38,7 +38,7 @@ export function HypothesisPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có giả thuyết.</p>
-        <Button onClick={() => navigate('/app/projects/demo/align')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/align')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại căn chỉnh
         </Button>
       </div>
@@ -54,7 +54,7 @@ export function HypothesisPage() {
         <Button
           onClick={handleContinue}
           disabled={!selectedInterventionId}
-          className="bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+          className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
         >
           Chọn can thiệp
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -72,14 +72,14 @@ export function HypothesisPage() {
               className={cn(
                 'w-full rounded-xl border p-4 text-left transition-all',
                 hypothesisId === hyp.id
-                  ? 'border-scarlet-500 bg-scarlet-50 shadow-sm'
-                  : 'border-border bg-surface hover:border-scarlet-500/30'
+                  ? 'border-2 border-primary bg-primary/10 shadow-sm'
+                  : 'border-border bg-surface hover:border-primary/40'
               )}
             >
               <div className="flex items-start gap-3">
                 <div className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                  hypothesisId === hyp.id ? 'bg-scarlet-500 text-white' : 'bg-surface-alt text-muted-foreground'
+                  hypothesisId === hyp.id ? 'bg-primary text-primary-foreground' : 'bg-surface-alt text-muted-foreground'
                 )}>
                   {hyp.rank}
                 </div>
@@ -88,11 +88,11 @@ export function HypothesisPage() {
                   <div className="mt-2 flex items-center gap-3">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-muted-foreground">Độ tin cậy</span>
-                      <span className="text-xs font-bold tabular-nums text-plum-500">{hyp.confidence}%</span>
+                      <span className="text-xs font-bold tabular-nums text-foreground">{hyp.confidence}%</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <TrendingUp className="h-3 w-3 text-teal-500" />
-                      <span className="text-xs font-medium text-teal-600">{hyp.estimatedUplift}</span>
+                      <TrendingUp className="h-3 w-3 text-emerald-400" />
+                      <span className="text-xs font-medium text-emerald-400">{hyp.estimatedUplift}</span>
                     </div>
                   </div>
                 </div>
@@ -107,14 +107,14 @@ export function HypothesisPage() {
           {selectedHypothesis && (
             <>
               {/* Observed evidence */}
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-5">
                 <div className="flex items-center gap-2">
-                  <Eye className="h-4 w-4 text-amber-500" />
-                  <h3 className="text-sm font-semibold text-amber-600">Bằng chứng quan sát được</h3>
+                  <Eye className="h-4 w-4 text-amber-400" />
+                  <h3 className="text-sm font-semibold text-amber-400">Bằng chứng quan sát được</h3>
                 </div>
                 <div className="mt-3 space-y-2">
                   {selectedHypothesis.evidence.map((ev) => (
-                    <div key={ev.label} className="flex items-center justify-between rounded-lg bg-white/60 px-3 py-2">
+                    <div key={ev.label} className="flex items-center justify-between rounded-lg bg-surface-raised border border-border/60 px-3 py-2">
                       <span className="text-sm text-muted-foreground">{ev.label}</span>
                       <span className="text-sm font-semibold tabular-nums text-ink">{ev.value}</span>
                     </div>
@@ -123,10 +123,10 @@ export function HypothesisPage() {
               </div>
 
               {/* AI reasoning */}
-              <div className="rounded-xl border border-plum-400/30 bg-plum-50 p-5">
+              <div className="rounded-xl border border-border bg-surface p-5">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-plum-500" />
-                  <h3 className="text-sm font-semibold text-plum-500">Lý giải của AI</h3>
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <h3 className="text-sm font-semibold text-foreground">Lý giải của AI</h3>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-ink">{selectedHypothesis.reasoning}</p>
               </div>
@@ -144,8 +144,8 @@ export function HypothesisPage() {
               className={cn(
                 'w-full overflow-hidden rounded-xl border text-left transition-all',
                 selectedInterventionId === intervention.id
-                  ? 'border-scarlet-500 shadow-sm ring-2 ring-scarlet-500/20'
-                  : 'border-border bg-surface hover:border-scarlet-500/30'
+                  ? 'border-2 border-primary shadow-sm ring-2 ring-primary/20'
+                  : 'border-border bg-surface hover:border-primary/40'
               )}
             >
               <div className="flex gap-3 p-4">
@@ -156,15 +156,15 @@ export function HypothesisPage() {
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold text-ink">{intervention.label}</p>
                     {selectedInterventionId === intervention.id && (
-                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-scarlet-500">
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
                         <Check className="h-3 w-3 text-white" />
                       </div>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{intervention.description}</p>
                   <div className="mt-2 flex items-center gap-3">
-                    <span className="text-xs font-medium text-plum-500">Độ tin cậy: {intervention.confidence}%</span>
-                    <span className="text-xs font-medium text-teal-600">↑ {intervention.estimatedUplift}</span>
+                    <span className="text-xs font-medium text-muted-foreground">Độ tin cậy: {intervention.confidence}%</span>
+                    <span className="text-xs font-medium text-emerald-400">↑ {intervention.estimatedUplift}</span>
                   </div>
                 </div>
               </div>

@@ -171,7 +171,7 @@ export function MockAdPlayer({
           {!isPlaying && (
             <button
               onClick={togglePlay}
-              className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-scarlet-500"
+              className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               aria-label="Phát video"
             >
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 shadow-lg">
@@ -197,7 +197,7 @@ export function MockAdPlayer({
           aria-label="Tua video"
         >
           <div
-            className="absolute left-0 top-0 h-full rounded-full bg-scarlet-500"
+            className="absolute left-0 top-0 h-full rounded-full bg-primary"
             style={{ width: `${(currentTime / duration) * 100}%` }}
           />
           {/* Scene markers */}
@@ -215,21 +215,21 @@ export function MockAdPlayer({
         <div className="flex items-center gap-2">
           <button
             onClick={togglePlay}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
           >
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
           <button
             onClick={() => { setCurrentTime(0); setIsPlaying(false); }}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Phát lại"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => setMuted((m) => !m)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={muted ? 'Bật âm' : 'Tắt âm'}
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -240,7 +240,7 @@ export function MockAdPlayer({
           <div className="flex-1" />
           <button
             onClick={enterFullscreen}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scarlet-500"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Toàn màn hình"
           >
             <Maximize className="h-3.5 w-3.5" />
@@ -268,15 +268,15 @@ function SceneDetectionOverlays({
   return (
     <div className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
       {layers.includes('product') && productVisible && (
-        <div className="absolute left-[26%] top-[20%] h-[42%] w-[48%] rounded-lg border-2 border-plum-400 shadow-[0_0_0_1px_rgba(13,11,11,0.45)]">
-          <span className="absolute -top-6 left-0 rounded bg-plum-500 px-1.5 py-1 text-[9px] font-semibold text-white">
+        <div className="absolute left-[26%] top-[20%] h-[42%] w-[48%] rounded-lg border-2 border-primary shadow-[0_0_0_1px_rgba(13,11,11,0.45)]">
+          <span className="absolute -top-6 left-0 rounded bg-primary px-1.5 py-1 text-[9px] font-semibold text-white">
             Sản phẩm
           </span>
         </div>
       )}
       {layers.includes('ocr') && hasOcr && (
-        <div className="absolute inset-x-[8%] bottom-[15%] rounded border-2 border-teal-400 bg-teal-500/5 px-2 py-6">
-          <span className="absolute -top-6 left-0 rounded bg-teal-500 px-1.5 py-1 text-[9px] font-semibold text-white">
+        <div className="absolute inset-x-[8%] bottom-[15%] rounded border-2 border-emerald-400 bg-emerald-500/10 px-2 py-6">
+          <span className="absolute -top-6 left-0 rounded bg-emerald-500 px-1.5 py-1 text-[9px] font-semibold text-white">
             OCR
           </span>
         </div>
@@ -289,8 +289,8 @@ function SceneDetectionOverlays({
         </div>
       )}
       {layers.includes('cta') && hasCta && (
-        <div className="absolute inset-x-[12%] top-[34%] h-[16%] rounded-xl border-2 border-scarlet-500 shadow-theme-media">
-          <span className="absolute -top-6 left-0 rounded bg-scarlet-500 px-1.5 py-1 text-[9px] font-semibold text-white">
+        <div className="absolute inset-x-[12%] top-[34%] h-[16%] rounded-xl border-2 border-primary shadow-theme-media">
+          <span className="absolute -top-6 left-0 rounded bg-primary px-1.5 py-1 text-[9px] font-semibold text-white">
             CTA
           </span>
         </div>

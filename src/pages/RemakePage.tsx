@@ -58,7 +58,7 @@ export function RemakePage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu để tái tạo. Vui lòng chọn can thiệp trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/hypothesis')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/hypothesis')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại giả thuyết
         </Button>
       </div>
@@ -74,7 +74,7 @@ export function RemakePage() {
         <Button
           onClick={handleContinue}
           disabled={!selectedVariant}
-          className="bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+          className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
         >
           Tiếp tục đến Thử nghiệm
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -93,7 +93,7 @@ export function RemakePage() {
         <div>
           <div className="mb-2 flex items-center gap-2">
             <span className="text-sm font-semibold text-ink">Xem trước biến thể</span>
-            <StatusBadge variant="scarlet">
+            <StatusBadge variant="primary">
               {previewVariant ? previewVariant.label : 'Chưa chọn'}
             </StatusBadge>
           </div>
@@ -116,7 +116,7 @@ export function RemakePage() {
         <div className="mt-4 flex h-14 w-full overflow-hidden rounded-lg border border-border">
           {[
             { name: 'Móc câu', time: '0–7s', locked: true, color: 'bg-surface-alt' },
-            { name: 'Bằng chứng', time: '8–15s', locked: false, color: 'bg-scarlet-50' },
+            { name: 'Bằng chứng', time: '8–15s', locked: false, color: 'bg-primary/10' },
             { name: 'Lợi ích', time: '16–22s', locked: true, color: 'bg-surface-alt' },
             { name: 'Vượt phản đối', time: '23–27s', locked: true, color: 'bg-surface-alt' },
             { name: 'CTA', time: '28–30s', locked: true, color: 'bg-surface-alt' },
@@ -126,7 +126,7 @@ export function RemakePage() {
               className={cn(
                 'flex flex-col items-center justify-center border-r border-border/50 px-2 last:border-r-0',
                 seg.color,
-                !seg.locked && 'ring-2 ring-inset ring-scarlet-500/30'
+                !seg.locked && 'ring-2 ring-inset ring-primary/30'
               )}
               style={{ flex: seg.name === 'Bằng chứng' ? 1.5 : 1 }}
             >
@@ -159,10 +159,10 @@ export function RemakePage() {
         </div>
 
         {/* Selected intervention */}
-        <div className="rounded-xl border border-plum-400/30 bg-plum-50 p-5">
+        <div className="rounded-xl border border-border bg-surface p-5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-plum-500" />
-            <h3 className="text-sm font-semibold text-plum-500">Can thiệp đã chọn</h3>
+            <Sparkles className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground">Can thiệp đã chọn</h3>
           </div>
           {selectedIntervention ? (
             <div className="mt-3 space-y-3">
@@ -209,7 +209,7 @@ export function RemakePage() {
           <Button
             onClick={handleGenerate}
             disabled={isGenerating || variants.length > 0}
-            className="bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+            className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
           >
             {isGenerating ? (
               <>
@@ -252,14 +252,14 @@ export function RemakePage() {
                   className={cn(
                     'overflow-hidden rounded-xl border text-left transition-all',
                     isSelected
-                      ? 'border-scarlet-500 shadow-sm ring-2 ring-scarlet-500/20'
-                      : 'border-border bg-surface hover:border-scarlet-500/30'
+                      ? 'border-2 border-primary shadow-sm ring-2 ring-primary/20'
+                      : 'border-border bg-surface hover:border-primary/40'
                   )}
                 >
                   <div className="relative mx-auto mt-3 h-40 w-24 overflow-hidden rounded-lg bg-dark-canvas">
                     <SceneSVG type={v.scenes[0].thumbnail as SceneThumb} variant={variantLetter as 'control' | 'A' | 'B' | 'C'} className="h-full w-full" />
                     {v.isWinner && (
-                      <div className="absolute right-1 top-1 rounded bg-teal-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                      <div className="absolute right-1 top-1 rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
                         WINNER
                       </div>
                     )}
@@ -271,7 +271,7 @@ export function RemakePage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-ink">{v.label}</p>
                       {isSelected && (
-                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-scarlet-500">
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
                           <Check className="h-3 w-3 text-white" />
                         </div>
                       )}

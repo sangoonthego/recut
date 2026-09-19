@@ -79,8 +79,8 @@ export function TimelinePage() {
                     className={cn(
                       'flex flex-col items-center justify-center border-r border-border/50 text-xs font-medium transition-colors last:border-r-0',
                       isSelected
-                        ? 'bg-primary text-primary-foreground font-semibold'
-                        : 'bg-surface-alt text-muted-foreground hover:bg-surface-alt/70 hover:text-ink'
+                        ? 'bg-surface-overlay border-b-2 border-primary text-foreground font-semibold shadow-inner'
+                        : 'bg-surface-raised text-muted-foreground hover:bg-surface-overlay hover:text-foreground'
                     )}
                   >
                     <span className="truncate px-1">{segment.name}</span>
