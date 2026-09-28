@@ -11,16 +11,16 @@ guaranteed uplift.
 
 ## Architecture and selected stack
 
-- `src/`: React 18 + Vite 5 + TypeScript frontend; Zustand holds local/demo state. The
-  generated OpenAPI/fetch client is present but the demo is not yet backend-connected.
-- `server/`: Node/TypeScript modular monolith. It currently runs on native Node HTTP with a
-  durable single-process JSON adapter. Node 24 LTS + Fastify 5 is the accepted production
-  target.
+- `src/`: React 18 + Vite 5 + TypeScript frontend. TanStack Query owns API-backed
+  Product/Profile/job state; Zustand retains local UI and the separate legacy demo.
+- `server/`: Fastify 5 TypeScript modular monolith with PostgreSQL repositories, Pino logging,
+  explicit workflows, and an in-process Product Profile dispatcher.
 - `contracts/`: canonical OpenAPI 3.1 and JSON Schema 2020-12, Ajv runtime validation and
   generated TypeScript types.
-- `database/`: protected 23-table logical PostgreSQL V1. PostgreSQL 18 + Drizzle +
-  `node-postgres`, pgvector and pg-boss are accepted but not implemented.
-- `ai/`: current deterministic TypeScript capabilities. Node owns orchestration; future local
+- `database/`: executable 23-table PostgreSQL 18 + pgvector physical model through Drizzle,
+  `node-postgres`, and six reviewed migrations. pg-boss remains deferred.
+- `ai/`: deterministic TypeScript capabilities plus an optional OpenAI adapter behind the same
+  provider boundary. Node owns orchestration; future local
   ML/video work uses Python 3.12, PyTorch, Diffusers and PEFT behind an internal boundary.
 - Media remains local in development; the target is private S3-compatible object storage.
 
@@ -51,9 +51,9 @@ npm install
 npm run dev
 ```
 
-The UI is a deterministic local demo and needs no backend or AI account. To run the optional
-local API/worker, follow [server setup](server/README.md). No PostgreSQL, queue, object store
-or Python product environment is provisioned yet.
+The legacy UI remains a deterministic local demo. The integrated Product Information → Product
+Profile route requires local PostgreSQL and the Fastify process; follow [server setup](server/README.md).
+The fake provider is the default and needs no AI account.
 
 ## Validate
 
@@ -80,6 +80,6 @@ Start at the [documentation registry](docs/index.md), then read the
 [pipeline contract](docs/product/pipeline-contract.md) and
 [development conventions](docs/engineering/development-conventions.md).
 
-This repository is still an architecture foundation: production persistence, identity,
-framework migration, FE/BE integration, real AI providers and video generation remain staged
-implementation work.
+The Product Profile vertical slice is production-shaped but local-development scoped. Production
+identity, a durable external dispatcher, object storage, deployed real-provider validation, and
+video generation remain staged work.
