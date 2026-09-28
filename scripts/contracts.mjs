@@ -4,6 +4,7 @@ import SwaggerParser from '@apidevtools/swagger-parser';
 import openapiTS, { astToString } from 'openapi-typescript';
 
 const mode = process.argv[2] ?? 'check';
+const normalizeNewlines = value => value.replace(/\r\n/g, '\n');
 if (!['generate', 'check', 'validate'].includes(mode)) throw new Error('Use generate, check or validate');
 for (const name of ['public', 'internal-ai']) {
   const input = new URL(`../contracts/openapi/${name}.json`, import.meta.url);
@@ -15,7 +16,7 @@ for (const name of ['public', 'internal-ai']) {
       const { mkdir } = await import('node:fs/promises');
       await mkdir(new URL('../contracts/generated/', import.meta.url), { recursive: true });
       await writeFile(output, generated);
-    } else if (await readFile(output, 'utf8') !== generated) {
+    } else if (normalizeNewlines(await readFile(output, 'utf8')) !== normalizeNewlines(generated)) {
       throw new Error(`${name} types are stale; run npm run contracts:generate`);
     }
   }

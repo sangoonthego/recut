@@ -133,9 +133,9 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/product-profile-jobs": {
-      "post": {
-        "operationId": "analyzeProduct",
+    "/api/v1/projects/{projectId}/product": {
+      "put": {
+        "operationId": "putProduct",
         "parameters": [
           {
             "name": "projectId",
@@ -144,18 +144,6 @@
             "schema": {
               "$ref": "../schemas/foundation.json#/$defs/Id"
             }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "pattern": "^[a-zA-Z0-9_-]+$"
-            },
-            "description": "Scoped by owner and command route. Same key and payload returns original resource; different payload returns 409."
           }
         ],
         "requestBody": {
@@ -163,18 +151,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest"
+                "$ref": "../schemas/foundation.json#/$defs/ProductInput"
               }
             }
           }
         },
         "responses": {
-          "202": {
+          "200": {
             "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                  "$ref": "../schemas/foundation.json#/$defs/Product"
                 }
               }
             }
@@ -189,6 +177,72 @@
               }
             }
           }
+        }
+      },
+      "get": {
+        "operationId": "getProduct",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Success", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Product" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/products/{productId}": {
+      "patch": {
+        "operationId": "updateProduct",
+        "parameters": [
+          { "name": "productId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/UpdateProductRequest" } } } },
+        "responses": {
+          "200": { "description": "Updated Product", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Product" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/products/{productId}/product-profile-jobs": {
+      "post": {
+        "operationId": "generateProductProfile",
+        "parameters": [
+          { "name": "productId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/GenerateProductProfileRequest" } } } },
+        "responses": {
+          "202": { "description": "Durable job accepted", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/product-profile": {
+      "get": {
+        "operationId": "getProductProfileState",
+        "description": "Refresh-recovery snapshot containing the Product and the latest Profile/Job when present.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Authoritative Product Profile state", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfileState" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/product-profile-jobs": {
+      "post": {
+        "operationId": "analyzeProductCompatibility",
+        "deprecated": true,
+        "description": "Compatibility command. Persists Product input, then starts the same Product Profile workflow.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest" } } } },
+        "responses": {
+          "202": { "description": "Durable job accepted", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
         }
       }
     },
@@ -226,6 +280,18 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/product-profiles/{profileId}/confirm": {
+      "post": {
+        "operationId": "confirmProductProfile",
+        "parameters": [
+          { "name": "profileId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Confirmed immutable Profile version", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfile" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
         }
       }
     },
@@ -364,11 +430,23 @@
       "ProductInput": {
         "$ref": "../schemas/foundation.json#/$defs/ProductInput"
       },
+      "Product": {
+        "$ref": "../schemas/foundation.json#/$defs/Product"
+      },
+      "UpdateProductRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/UpdateProductRequest"
+      },
+      "GenerateProductProfileRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/GenerateProductProfileRequest"
+      },
       "ProductProfileRequest": {
         "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest"
       },
       "ProductProfile": {
         "$ref": "../schemas/foundation.json#/$defs/ProductProfile"
+      },
+      "ProductProfileState": {
+        "$ref": "../schemas/foundation.json#/$defs/ProductProfileState"
       },
       "Job": {
         "$ref": "../schemas/foundation.json#/$defs/Job"
