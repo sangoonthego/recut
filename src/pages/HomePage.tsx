@@ -38,19 +38,19 @@ export function HomePage() {
       {/* Top Header */}
       <header className="flex h-16 items-center justify-end px-6 lg:px-10 py-3">
         <div className="flex items-center gap-4">
-          <button className="text-muted-foreground hover:text-ink transition-colors">
+          <button className="text-muted-foreground hover:text-foreground transition-colors">
             <Gift className="h-5 w-5" />
           </button>
-          <button className="relative text-muted-foreground hover:text-ink transition-colors">
+          <button className="relative text-muted-foreground hover:text-foreground transition-colors">
             <Bell className="h-5 w-5" />
             <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground border border-border">
               3
             </span>
           </button>
-          <button className="text-muted-foreground hover:text-ink transition-colors">
+          <button className="text-muted-foreground hover:text-foreground transition-colors">
             <HelpCircle className="h-5 w-5" />
           </button>
-          <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-alt text-xs font-semibold text-ink border border-border">
+          <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-alt text-xs font-semibold text-foreground border border-border">
             NT
           </button>
         </div>
@@ -68,7 +68,7 @@ export function HomePage() {
 
           {/* Main Title Center */}
           <section className="mx-auto flex flex-col items-center text-center">
-            <h1 className="text-[30px] sm:text-[34px] font-bold tracking-tight text-foreground font-serif">
+            <h1 className="text-[30px] sm:text-[34px] font-bold tracking-tight text-foreground font-heading">
               Bạn muốn bắt đầu từ đâu?
             </h1>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground font-medium">
@@ -106,7 +106,7 @@ export function HomePage() {
                     <span className="w-5 h-[1px] bg-border" />
                   </div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xl font-bold text-foreground font-serif">
+                    <h3 className="text-xl font-bold text-foreground font-heading">
                       Generation
                     </h3>
                     <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border border-border">
@@ -148,7 +148,7 @@ export function HomePage() {
                     <span className="w-5 h-[1px] bg-border" />
                   </div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xl font-bold text-foreground font-serif">
+                    <h3 className="text-xl font-bold text-foreground font-heading">
                       Optimizer
                     </h3>
                     <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border border-border">
@@ -182,7 +182,7 @@ export function HomePage() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="Dán product link hoặc upload creative để bắt đầu..."
-              className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted-foreground/60"
+              className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
             />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-2 pt-2.5">
@@ -211,7 +211,7 @@ export function HomePage() {
             </div>
             <button
               disabled={!inputValue.trim()}
-              className="flex h-8 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] px-4 text-xs font-bold text-white shadow-xs disabled:opacity-40 disabled:hover:bg-primary transition-colors"
+              className="flex h-8 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] px-4 text-xs font-bold text-white shadow-xs disabled:opacity-40 disabled:hover:bg-primary transition-colors cursor-pointer"
             >
               Bắt đầu <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -221,10 +221,10 @@ export function HomePage() {
         {/* Tiếp tục công việc matching Image 2 */}
         <section className="mt-8">
           <div className="flex items-center justify-between mb-3.5">
-            <h2 className="text-base font-bold text-foreground font-serif">Tiếp tục công việc</h2>
+            <h2 className="text-base font-bold text-foreground font-heading">Tiếp tục công việc</h2>
             <button
               onClick={() => navigate("/app/projects")}
-              className="text-xs font-semibold text-primary hover:underline transition-colors flex items-center gap-1"
+              className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 cursor-pointer"
             >
               Xem tất cả dự án &rarr;
             </button>
@@ -373,7 +373,7 @@ export function HomePage() {
                 className="group flex min-w-[200px] shrink-0 items-center justify-between rounded-xl border border-border bg-card p-3 hover:border-border-strong hover:bg-surface-raised transition-all text-left"
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-foreground border border-border group-hover:text-primary group-hover:border-primary/40 transition-colors">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-foreground border border-border group-hover:border-border-strong group-hover:text-white transition-colors">
                     <item.icon className="h-5 w-5" />
                   </div>
                   <div>
@@ -405,10 +405,10 @@ export function HomePage() {
                 type="button"
                 onClick={() => setActiveFilter(filter)}
                 className={cn(
-                  "h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                   activeFilter === filter
-                    ? "bg-primary/10 text-primary border border-primary/40 font-semibold"
-                    : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                    ? "bg-surface-selected border border-border-selected text-white font-medium shadow-xs"
+                    : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-surface-interactive"
                 )}
                 aria-pressed={activeFilter === filter}
               >

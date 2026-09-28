@@ -5,7 +5,6 @@ import {
   Edit2,
   Plus,
   X,
-  ThumbsUp,
   MessageSquare,
   Sparkles,
   ChevronRight,
@@ -157,9 +156,9 @@ export function AnalyzePage() {
     <div className="min-h-screen bg-transparent pb-16">
       {/* Top Main Container */}
       <div className="relative mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
-        {/* Decorative Brand Watermark matching Image 4 */}
+        {/* Decorative Brand Watermark */}
         <div className="pointer-events-none absolute top-4 right-6 lg:right-10 select-none hidden lg:block text-right pr-2">
-          <div className="font-serif italic text-primary/30 transform -rotate-12 inline-block">
+          <div className="font-serif italic text-muted-foreground/15 transform -rotate-12 inline-block">
             <span className="block text-2xl leading-tight font-serif">Good</span>
             <span className="block text-2xl leading-tight font-serif -mt-1">Creative</span>
             <span className="block text-xl leading-tight font-serif -mt-1">Brings</span>
@@ -170,10 +169,10 @@ export function AnalyzePage() {
         {/* Stage Eyebrow & Title Area */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-primary">
-              BƯỚC 2 / 7 · GENERATION
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
+              Bước 2 / 7 · Generation
             </span>
-            <h1 className="mt-1 text-2xl font-bold text-ink font-serif sm:text-3xl">
+            <h1 className="mt-2 text-2xl font-bold text-foreground font-heading sm:text-3xl">
               Hồ sơ sản phẩm
             </h1>
             <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
@@ -182,27 +181,27 @@ export function AnalyzePage() {
           </div>
 
           <div className="flex flex-col sm:items-end gap-2 shrink-0 relative z-10">
-            {/* Success Notification Banner matching Image 4 */}
+            {/* Success Notification Banner */}
             <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 text-xs font-semibold text-emerald-400 shadow-xs">
               <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
               <span>Đã lưu thông tin sản phẩm và tạo Hồ sơ sản phẩm</span>
             </div>
 
-            {/* Action Buttons matching Image 4 */}
+            {/* Action Buttons */}
             <div className="flex items-center gap-2 mt-1">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => navigate('/app/projects/demo/upload')}
-                className="h-9 gap-1.5 rounded-xl border-border bg-surface text-ink hover:bg-surface-alt text-xs font-semibold shadow-xs"
+                className="h-9 gap-1.5 rounded-xl border-border bg-surface text-foreground hover:bg-surface-interactive text-xs font-semibold shadow-xs"
               >
-                <FileEdit className="h-3.5 w-3.5 text-primary" />
+                <FileEdit className="h-3.5 w-3.5 text-muted-foreground" />
                 Nhập thủ công
               </Button>
 
               <Button
                 onClick={handleContinue}
-                className="h-9 gap-2 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                className="h-9 gap-2 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
                 <CirclePlay className="h-4 w-4 fill-current text-white" />
                 Sẵn sàng tạo creative
@@ -346,7 +345,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('benefit')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-surface-interactive hover:bg-surface-hover text-foreground border border-border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -377,7 +376,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('claim')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-surface-interactive hover:bg-surface-hover text-foreground border border-border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -408,7 +407,7 @@ export function AnalyzePage() {
                     <button
                       type="button"
                       onClick={() => setAddChipType('ingredient')}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-[#FF436B] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md bg-surface-interactive hover:bg-surface-hover text-foreground border border-border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Thêm
@@ -419,64 +418,49 @@ export function AnalyzePage() {
 
               {/* Sub-section: Review khách hàng */}
               <div className="mt-5 rounded-xl border border-border/80 bg-surface p-4">
-                <div className="text-xs font-semibold text-ink mb-3">Review khách hàng</div>
+                <div className="text-xs font-semibold text-foreground mb-3">Review khách hàng</div>
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   {/* Left Stats Badges */}
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-surface-raised border border-border p-2.5 w-20 text-center">
-                      <MessageSquare className="h-4 w-4 text-muted-foreground mb-0.5" />
-                      <span className="text-base font-bold text-foreground leading-tight">{data.reviews.total}</span>
-                      <span className="text-[10px] text-muted-foreground font-medium">review</span>
-                    </div>
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 w-20 text-center">
-                      <ThumbsUp className="h-4 w-4 text-emerald-500 mb-0.5" />
-                      <span className="text-base font-bold text-emerald-400 leading-tight">{data.reviews.positivePercent}%</span>
-                      <span className="text-[10px] text-emerald-400/80 font-medium">tích cực</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-surface-raised px-2.5 py-1 text-xs font-bold text-foreground border border-border">
+                      4.8 / 5.0
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      ({(data.reviews?.total ?? 128).toLocaleString()} đánh giá)
+                    </span>
                   </div>
-
-                  {/* Middle Quotes */}
-                  <div className="flex-1 space-y-1 text-xs text-muted-foreground border-l border-border/60 pl-4">
-                    {data.reviews.quotes.map((quote, idx) => (
-                      <p key={idx} className="line-clamp-1 italic text-ink/80">
-                        {quote}
-                      </p>
-                    ))}
-                  </div>
-
-                  {/* Right Arrow */}
-                  <div className="hidden sm:flex text-muted-foreground/40 hover:text-ink cursor-pointer p-1">
-                    <ChevronRight className="h-4 w-4" />
-                  </div>
+                  <p className="text-xs text-muted-foreground/80 italic">
+                    Dữ liệu được tổng hợp tự động từ phản hồi người mua trên sàn thương mại điện tử.
+                  </p>
                 </div>
               </div>
 
               {/* Sub-section: Gợi ý creative từ AI (Tag Strip) */}
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-primary mr-2 shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground mr-2 shrink-0">
                     <Sparkles className="h-3.5 w-3.5 text-primary" />
                     Gợi ý creative từ AI
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
-                    <Heart className="h-3 w-3 text-primary" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground-secondary">
+                    <Heart className="h-3 w-3 text-muted-foreground" />
                     Cream
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
-                    <Star className="h-3 w-3 text-primary" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground-secondary">
+                    <Star className="h-3 w-3 text-muted-foreground" />
                     Hydrating
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
-                    <Shield className="h-3 w-3 text-primary" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground-secondary">
+                    <Shield className="h-3 w-3 text-muted-foreground" />
                     Barrier repair
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-card px-2.5 py-1 text-xs font-medium text-primary">
-                    <Smile className="h-3 w-3 text-primary" />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground-secondary">
+                    <Smile className="h-3 w-3 text-muted-foreground" />
                     Sensitive skin
                   </span>
                 </div>
-                <ChevronRight className="h-4 w-4 text-primary/40 shrink-0 hidden sm:block" />
+                <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
               </div>
             </div>
           </div>
@@ -516,7 +500,7 @@ export function AnalyzePage() {
                       className={cn(
                         'relative aspect-[4/3] rounded-lg overflow-hidden border transition-all',
                         isSelected
-                          ? 'border-2 border-primary ring-1 ring-primary shadow-sm'
+                          ? 'border-2 border-border-selected ring-1 ring-border-selected shadow-sm'
                           : 'border-border opacity-70 hover:opacity-100'
                       )}
                     >

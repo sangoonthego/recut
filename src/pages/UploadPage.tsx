@@ -441,10 +441,10 @@ export function UploadPage() {
 
           {/* Stage Header */}
           <div className="mx-auto mb-8 max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
-              BƯỚC 1 / 7 · GENERATION
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
+              Bước 1 / 7 · Generation
             </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink font-serif md:text-3xl">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground font-heading md:text-3xl">
               Thông tin sản phẩm
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
@@ -462,14 +462,14 @@ export function UploadPage() {
               className={cn(
                 "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
                 inputMode === 'link'
-                  ? "border-2 border-primary shadow-xs"
-                  : "border-border hover:border-primary/40 hover:shadow-xs"
+                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
+                  : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-xs"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'link' ? "bg-primary/10 text-primary" : "bg-surface-subtle text-muted-foreground group-hover:text-ink"
+                  inputMode === 'link' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
                 )}>
                   <Link2 className="h-5 w-5" />
                 </div>
@@ -480,7 +480,7 @@ export function UploadPage() {
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập từ liên kết</h3>
                 {inputMode === 'link' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -497,14 +497,14 @@ export function UploadPage() {
               className={cn(
                 "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
                 inputMode === 'manual'
-                  ? "border-2 border-primary shadow-xs"
-                  : "border-border hover:border-border-strong hover:bg-surface-raised"
+                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
+                  : "border-border hover:border-border-strong hover:bg-surface-interactive"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'manual' ? "bg-primary/10 text-primary" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
+                  inputMode === 'manual' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
                 )}>
                   <FileEdit className="h-5 w-5" />
                 </div>
@@ -515,7 +515,7 @@ export function UploadPage() {
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập thủ công</h3>
                 {inputMode === 'manual' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -708,8 +708,8 @@ export function UploadPage() {
                     <h3 className="text-base font-bold text-ink">Thử nhanh với sản phẩm mẫu</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">Chọn một sản phẩm để tự động trích xuất và trải nghiệm toàn bộ quy trình.</p>
                   </div>
-                  <span className="hidden sm:inline-flex text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
-                    1-Click Auto Demo
+                  <span className="hidden sm:inline-flex text-xs font-medium text-foreground-secondary bg-surface-raised border border-border px-2.5 py-1 rounded-full">
+                    Gợi ý mẫu
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -724,8 +724,8 @@ export function UploadPage() {
                         className={cn(
                           "flex flex-col rounded-2xl border bg-card p-3 shadow-sm transition-all text-left relative group cursor-pointer",
                           isSelected
-                            ? "border-primary ring-2 ring-primary/20 shadow-md"
-                            : "border-border hover:border-primary/40 hover:shadow-md"
+                            ? "border-2 border-border-selected bg-surface-selected shadow-md"
+                            : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-md"
                         )}
                       >
                         <div className="w-full aspect-video rounded-xl overflow-hidden bg-surface-alt mb-2.5">
@@ -737,9 +737,9 @@ export function UploadPage() {
                         </div>
                         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                           <span>{product.brand}</span>
-                          <span className="text-primary font-bold">{product.price}</span>
+                          <span className="text-foreground-secondary font-semibold">{product.price}</span>
                         </div>
-                        <h4 className="mt-1 text-xs sm:text-sm font-bold text-ink line-clamp-1">{product.name}</h4>
+                        <h4 className="mt-1 text-xs sm:text-sm font-bold text-foreground line-clamp-1">{product.name}</h4>
                         <div className="mt-2 flex items-center justify-between pt-2 border-t border-border/60 text-[11px]">
                           <span className="text-muted-foreground">{product.type}</span>
                           <span className="text-primary font-semibold group-hover:underline flex items-center gap-0.5">
@@ -965,13 +965,13 @@ export function UploadPage() {
                         manualForm.benefits.map((benefit, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-semibold text-primary shadow-2xs"
+                            className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
                           >
                             {benefit}
                             <button
                               type="button"
                               onClick={() => removeBenefit(idx)}
-                              className="text-primary/70 hover:text-primary ml-0.5"
+                              className="text-muted-foreground hover:text-foreground ml-0.5"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -988,7 +988,7 @@ export function UploadPage() {
                           key={sug}
                           type="button"
                           onClick={() => addBenefit(sug)}
-                          className="rounded-md bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-primary/10 hover:text-primary border border-border/70 transition-colors"
+                          className="rounded-md bg-surface-interactive px-2 py-0.5 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground border border-border transition-colors"
                         >
                           + {sug}
                         </button>
@@ -1003,7 +1003,7 @@ export function UploadPage() {
 
                   {/* Row 6: Hình ảnh sản phẩm (Product Images) */}
                   <div>
-                    <label className="block text-xs font-bold text-ink mb-1.5">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Hình ảnh sản phẩm <span className="text-primary">*</span>
                     </label>
                     <p className="text-xs text-muted-foreground mb-3">
@@ -1022,16 +1022,16 @@ export function UploadPage() {
                             className={cn(
                               "relative flex flex-col items-center rounded-xl border p-2 text-center transition-all cursor-pointer group",
                               isChosen
-                                ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                                : "border-border hover:border-border/80 bg-surface-alt/30"
+                                ? "border-2 border-border-selected bg-surface-selected ring-1 ring-border-selected"
+                                : "border-border hover:border-border-strong bg-surface hover:bg-surface-interactive"
                             )}
                           >
                             <div className="w-full aspect-square rounded-lg overflow-hidden bg-card mb-1.5">
                               <img src={p.image} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             </div>
-                            <span className="text-[11px] font-semibold text-ink line-clamp-1">{p.name}</span>
+                            <span className="text-[11px] font-semibold text-foreground line-clamp-1">{p.name}</span>
                             {isChosen && (
-                              <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5">
+                              <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5 shadow-sm">
                                 <Check className="h-3 w-3" />
                               </span>
                             )}
