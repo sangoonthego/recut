@@ -1,7 +1,8 @@
 # Frontend scope
 
 Inherit [root rules](../AGENTS.md). Read [design usage](../docs/engineering/design-system.md)
-and [architecture](../docs/architecture/app-architecture.md).
+and [architecture](../docs/architecture/app-architecture.md). For dependency or integration
+choices, read the [technology stack](../docs/engineering/tech-stack.md).
 
 - Keep existing feature/page ownership; extract shared code only for real reuse.
 - Import generated public DTOs through src/api; no internal AI/server/provider imports.

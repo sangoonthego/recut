@@ -21,9 +21,9 @@ export function DashboardPage() {
   const statusVariant = (status: string) => {
     switch (status) {
       case 'Đang phân tích': return 'amber' as const;
-      case 'Sẵn sàng tái tạo': return 'plum' as const;
-      case 'Đang thử nghiệm': return 'scarlet' as const;
-      case 'Đã học': return 'teal' as const;
+      case 'Sẵn sàng tái tạo': return 'brand' as const;
+      case 'Đang thử nghiệm': return 'brand' as const;
+      case 'Đã học': return 'success' as const;
       default: return 'muted' as const;
     }
   };
@@ -43,7 +43,7 @@ export function DashboardPage() {
         </button>
         <button
           onClick={handleDemo}
-          className="flex h-10 items-center gap-2 rounded-lg bg-scarlet-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-scarlet-600"
+          className="flex h-10 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-sm font-semibold text-white transition-colors cursor-pointer"
         >
           <Play className="h-4 w-4" />
           Dùng dự án demo
@@ -82,7 +82,7 @@ export function DashboardPage() {
                   }}
                   className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-alt"
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-scarlet-500 to-scarlet-700 text-sm font-bold text-white">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-raised border border-border text-sm font-bold text-foreground">
                     {project.brand.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -124,7 +124,7 @@ export function DashboardPage() {
             action={
               <button
                 onClick={() => { if (!demoMode) loadDemo(); navigate('/app/projects/demo/hypothesis'); }}
-                className="flex items-center gap-1 text-sm font-medium text-plum-500 transition-colors hover:text-plum-400"
+                className="flex items-center gap-1 text-sm font-medium text-primary transition-colors hover:text-[#FF436B]"
               >
                 Tạo giả thuyết <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -138,7 +138,7 @@ export function DashboardPage() {
             action={
               <button
                 onClick={() => navigate('/app/confidence-memory')}
-                className="flex items-center gap-1 text-sm font-medium text-teal-600 transition-colors hover:text-teal-600/80"
+                className="flex items-center gap-1 text-sm font-medium text-emerald-400 transition-colors hover:text-emerald-300"
               >
                 Xem bộ nhớ <ArrowRight className="h-3.5 w-3.5" />
               </button>

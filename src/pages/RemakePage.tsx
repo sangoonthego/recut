@@ -58,7 +58,7 @@ export function RemakePage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có dữ liệu để tái tạo. Vui lòng chọn can thiệp trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/hypothesis')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/hypothesis')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại giả thuyết
         </Button>
       </div>
@@ -74,7 +74,7 @@ export function RemakePage() {
         <Button
           onClick={handleContinue}
           disabled={!selectedVariant}
-          className="bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+          className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
         >
           Tiếp tục đến Thử nghiệm
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -85,17 +85,17 @@ export function RemakePage() {
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-sm font-semibold text-ink">Bản gốc (Control)</span>
+            <span className="text-sm font-semibold text-foreground">Bản gốc (Control)</span>
             <StatusBadge variant="muted">Không thay đổi</StatusBadge>
           </div>
           <MockAdPlayer scenes={scenes} variant="control" compact />
         </div>
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-sm font-semibold text-ink">Xem trước biến thể</span>
-            <StatusBadge variant="scarlet">
+            <span className="text-sm font-semibold text-foreground">Xem trước biến thể</span>
+            <span className="inline-flex items-center rounded-full border border-border bg-surface-interactive px-2.5 py-0.5 text-xs font-semibold text-foreground">
               {previewVariant ? previewVariant.label : 'Chưa chọn'}
-            </StatusBadge>
+            </span>
           </div>
           {previewVariant ? (
             <MockAdPlayer
@@ -111,28 +111,28 @@ export function RemakePage() {
 
       {/* Timeline with locked/editable segments */}
       <div className="mt-6 rounded-xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-ink">Dòng thời gian tái tạo</h3>
+        <h3 className="text-sm font-semibold text-foreground">Dòng thời gian tái tạo</h3>
         <p className="mt-1 text-xs text-muted-foreground">Chỉ đoạn Bằng chứng là có thể chỉnh sửa. Các đoạn khác bị khóa.</p>
         <div className="mt-4 flex h-14 w-full overflow-hidden rounded-lg border border-border">
           {[
-            { name: 'Móc câu', time: '0–7s', locked: true, color: 'bg-surface-alt' },
-            { name: 'Bằng chứng', time: '8–15s', locked: false, color: 'bg-scarlet-50' },
-            { name: 'Lợi ích', time: '16–22s', locked: true, color: 'bg-surface-alt' },
-            { name: 'Vượt phản đối', time: '23–27s', locked: true, color: 'bg-surface-alt' },
-            { name: 'CTA', time: '28–30s', locked: true, color: 'bg-surface-alt' },
+            { name: 'Móc câu', time: '0–7s', locked: true, color: 'bg-surface-raised' },
+            { name: 'Bằng chứng', time: '8–15s', locked: false, color: 'bg-surface-interactive' },
+            { name: 'Lợi ích', time: '16–22s', locked: true, color: 'bg-surface-raised' },
+            { name: 'Vượt phản đối', time: '23–27s', locked: true, color: 'bg-surface-raised' },
+            { name: 'CTA', time: '28–30s', locked: true, color: 'bg-surface-raised' },
           ].map((seg, i) => (
             <div
               key={i}
               className={cn(
                 'flex flex-col items-center justify-center border-r border-border/50 px-2 last:border-r-0',
                 seg.color,
-                !seg.locked && 'ring-2 ring-inset ring-scarlet-500/30'
+                !seg.locked && 'ring-2 ring-inset ring-border-selected'
               )}
               style={{ flex: seg.name === 'Bằng chứng' ? 1.5 : 1 }}
             >
               <div className="flex items-center gap-1">
                 {seg.locked && <Lock className="h-3 w-3 text-muted-foreground" />}
-                <span className="text-xs font-medium text-ink">{seg.name}</span>
+                <span className="text-xs font-semibold text-foreground">{seg.name}</span>
               </div>
               <span className="text-[10px] text-muted-foreground">{seg.time}</span>
             </div>
@@ -146,37 +146,37 @@ export function RemakePage() {
         <div className="rounded-xl border border-border bg-surface p-5">
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-ink">Biến khóa</h3>
+            <h3 className="text-sm font-semibold text-foreground">Biến khóa</h3>
           </div>
           <div className="mt-3 space-y-2">
             {lockedVariables.map((v) => (
-              <div key={v.label} className="rounded-lg bg-surface-alt px-3 py-2">
+              <div key={v.label} className="rounded-lg bg-surface-interactive border border-border px-3 py-2">
                 <p className="text-xs text-muted-foreground">{v.label}</p>
-                <p className="text-sm font-medium text-ink">{v.value}</p>
+                <p className="text-sm font-semibold text-foreground">{v.value}</p>
               </div>
             ))}
           </div>
         </div>
 
         {/* Selected intervention */}
-        <div className="rounded-xl border border-plum-400/30 bg-plum-50 p-5">
+        <div className="rounded-xl border border-border bg-surface p-5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-plum-500" />
-            <h3 className="text-sm font-semibold text-plum-500">Can thiệp đã chọn</h3>
+            <Sparkles className="h-4 w-4 text-muted-foreground" />
+            <h3 className="text-sm font-semibold text-foreground">Can thiệp đã chọn</h3>
           </div>
           {selectedIntervention ? (
             <div className="mt-3 space-y-3">
               <div>
                 <p className="text-xs text-muted-foreground">Thay đổi gì</p>
-                <p className="text-sm font-medium text-ink">{selectedIntervention.label}</p>
+                <p className="text-sm font-semibold text-foreground">{selectedIntervention.label}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Vì sao</p>
-                <p className="text-sm text-ink">{selectedIntervention.description}</p>
+                <p className="text-sm text-foreground">{selectedIntervention.description}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Phần nào vẫn giữ nguyên</p>
-                <p className="text-sm text-ink">Sản phẩm, ưu đãi, khán giả, URL đích, thông điệp thương hiệu, thời lượng</p>
+                <p className="text-sm text-muted-foreground">Sản phẩm, ưu đãi, khán giả, URL đích, thông điệp thương hiệu, thời lượng</p>
               </div>
             </div>
           ) : (
@@ -186,13 +186,13 @@ export function RemakePage() {
 
         {/* Remake settings */}
         <div className="rounded-xl border border-border bg-surface p-5">
-          <h3 className="text-sm font-semibold text-ink">Cài đặt tái tạo</h3>
+          <h3 className="text-sm font-semibold text-foreground">Cài đặt tái tạo</h3>
           {remakeSettings ? (
             <div className="mt-3 space-y-2">
               {Object.entries(remakeSettings).map(([key, value]) => (
-                <div key={key} className="rounded-lg bg-surface-alt px-3 py-2">
+                <div key={key} className="rounded-lg bg-surface-interactive border border-border px-3 py-2">
                   <p className="text-xs text-muted-foreground">{settingsLabels[key] || key}</p>
-                  <p className="text-sm font-medium text-ink">{value}</p>
+                  <p className="text-sm font-semibold text-foreground">{value}</p>
                 </div>
               ))}
             </div>
@@ -205,11 +205,11 @@ export function RemakePage() {
       {/* Variant grid */}
       <div className="mt-8">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink">Lưới biến thể</h2>
+          <h2 className="text-lg font-semibold text-foreground">Lưới biến thể</h2>
           <Button
             onClick={handleGenerate}
             disabled={isGenerating || variants.length > 0}
-            className="bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 cursor-pointer font-bold"
           >
             {isGenerating ? (
               <>
@@ -234,9 +234,9 @@ export function RemakePage() {
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="animate-pulse rounded-xl border border-border bg-surface p-4">
-                <div className="mx-auto h-40 w-24 rounded-lg bg-surface-alt" />
-                <div className="mt-3 h-4 w-3/4 rounded bg-surface-alt" />
-                <div className="mt-2 h-3 w-full rounded bg-surface-alt" />
+                <div className="mx-auto h-40 w-24 rounded-lg bg-surface-raised" />
+                <div className="mt-3 h-4 w-3/4 rounded bg-surface-raised" />
+                <div className="mt-2 h-3 w-full rounded bg-surface-raised" />
               </div>
             ))}
           </div>
@@ -252,14 +252,14 @@ export function RemakePage() {
                   className={cn(
                     'overflow-hidden rounded-xl border text-left transition-all',
                     isSelected
-                      ? 'border-scarlet-500 shadow-sm ring-2 ring-scarlet-500/20'
-                      : 'border-border bg-surface hover:border-scarlet-500/30'
+                      ? 'bg-surface-selected border-border-selected ring-1 ring-border-selected shadow-sm'
+                      : 'border-border bg-surface hover:border-border-strong hover:bg-surface-hover'
                   )}
                 >
-                  <div className="relative mx-auto mt-3 h-40 w-24 overflow-hidden rounded-lg bg-dark-canvas">
+                  <div className="relative mx-auto mt-3 h-40 w-24 overflow-hidden rounded-lg bg-black border border-border">
                     <SceneSVG type={v.scenes[0].thumbnail as SceneThumb} variant={variantLetter as 'control' | 'A' | 'B' | 'C'} className="h-full w-full" />
                     {v.isWinner && (
-                      <div className="absolute right-1 top-1 rounded bg-teal-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                      <div className="absolute right-1 top-1 rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm">
                         WINNER
                       </div>
                     )}
@@ -269,10 +269,10 @@ export function RemakePage() {
                   </div>
                   <div className="p-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-ink">{v.label}</p>
+                      <p className={cn("text-sm font-semibold", isSelected ? "text-white" : "text-foreground")}>{v.label}</p>
                       {isSelected && (
-                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-scarlet-500">
-                          <Check className="h-3 w-3 text-white" />
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-sm">
+                          <Check className="h-3 w-3 text-primary-foreground stroke-[3]" />
                         </div>
                       )}
                     </div>
@@ -283,7 +283,7 @@ export function RemakePage() {
             })}
           </div>
         ) : (
-          <div className="mt-6 rounded-xl border border-dashed border-border bg-surface-alt py-12 text-center">
+          <div className="mt-6 rounded-xl border border-dashed border-border bg-surface-raised py-12 text-center">
             <Wand2 className="mx-auto h-8 w-8 text-muted-foreground" />
             <p className="mt-2 text-sm text-muted-foreground">Chưa có biến thể nào. Bấm "Tạo các biến thể có kiểm soát" để bắt đầu.</p>
           </div>

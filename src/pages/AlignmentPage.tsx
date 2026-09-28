@@ -58,23 +58,23 @@ export function AlignmentPage() {
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">Chi tiêu</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatCurrency(campaignSummary.spend)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{formatCurrency(campaignSummary.spend)}</p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">Lượt hiển thị</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatNumber(campaignSummary.impressions)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{formatNumber(campaignSummary.impressions)}</p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">CTR</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatPercent(campaignSummary.ctr)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{formatPercent(campaignSummary.ctr)}</p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">CPA</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatCurrency(campaignSummary.cpa)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{formatCurrency(campaignSummary.cpa)}</p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-muted-foreground">Mua hàng</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-ink">{formatNumber(campaignSummary.purchases)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{formatNumber(campaignSummary.purchases)}</p>
         </div>
       </div>
 
@@ -83,7 +83,7 @@ export function AlignmentPage() {
         <div className="lg:col-span-2">
           <div className="rounded-xl border border-border bg-surface p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-ink">Hiệu suất theo từng khoảnh khắc</h2>
+              <h2 className="text-base font-semibold text-foreground">Hiệu suất theo từng khoảnh khắc</h2>
               <StatusBadge variant="warning">
                 <AlertTriangle className="h-3 w-3" />
                 Vùng yếu: Demo 13–21s
@@ -109,12 +109,12 @@ export function AlignmentPage() {
                     labelFormatter={(v) => `Giây ${v}`}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  {/* Weak region highlight - Indian Red subtle fill */}
-                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#B14A36" fillOpacity={0.12} />
-                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#75162E" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#E6A341" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="#B14A36" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#8C0902" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
+                  {/* Weak region highlight - Diagnostic amber fill for dropoff region */}
+                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#F59E0B" fillOpacity={0.12} />
+                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#F5F5F5" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#A3A3A3" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="#737373" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#525252" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -123,10 +123,10 @@ export function AlignmentPage() {
           {/* Segment performance table */}
           <div className="mt-6 rounded-xl border border-border bg-surface">
             <div className="border-b border-border px-5 py-4">
-              <h2 className="text-base font-semibold text-ink">Phân rã hiệu suất theo segment</h2>
+              <h2 className="text-base font-semibold text-foreground">Phân rã hiệu suất theo segment</h2>
             </div>
             <table className="w-full">
-              <thead className="border-b border-border bg-surface-alt">
+              <thead className="border-b border-border bg-surface-raised">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Segment</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Giữ chân</th>
@@ -138,12 +138,12 @@ export function AlignmentPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {segmentPerformance.map((row) => (
-                  <tr key={row.segment} className="hover:bg-surface-alt">
-                    <td className="px-4 py-3 text-sm font-medium text-ink">{row.segment}</td>
-                    <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.retention)}</td>
-                    <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.ctr)}</td>
-                    <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.completion)}</td>
-                    <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatPercent(row.conversion)}</td>
+                  <tr key={row.segment} className="hover:bg-surface-hover">
+                    <td className="px-4 py-3 text-sm font-medium text-foreground">{row.segment}</td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{formatPercent(row.retention)}</td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{formatPercent(row.ctr)}</td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{formatPercent(row.completion)}</td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{formatPercent(row.conversion)}</td>
                     <td className="px-4 py-3 text-center">
                       <StatusBadge variant={row.status === 'good' ? 'success' : row.status === 'weak' ? 'warning' : 'muted'}>
                         {row.status === 'good' ? 'Tốt' : row.status === 'weak' ? 'Yếu' : 'Trung bình'}
@@ -159,7 +159,7 @@ export function AlignmentPage() {
         {/* Right side: Benchmark + insight */}
         <div className="space-y-6">
           <div className="rounded-xl border border-border bg-surface p-5">
-            <h2 className="text-sm font-semibold text-ink">So sánh chuẩn ngành</h2>
+            <h2 className="text-sm font-semibold text-foreground">So sánh chuẩn ngành</h2>
             <div className="mt-4 space-y-3">
               {benchmarks.map((row) => {
                 const isBelow = row.unit === 'đ' ? row.value > row.benchmark : row.value < row.benchmark;
@@ -167,17 +167,17 @@ export function AlignmentPage() {
                   <div key={row.metric} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">{row.metric}</span>
-                      <span className={cn('font-semibold tabular-nums', isBelow ? 'text-indian-red' : 'text-emerald-700 dark:text-emerald-400')}>
+                      <span className={cn('font-semibold tabular-nums', isBelow ? 'text-rose-400' : 'text-emerald-400')}>
                         {row.unit === 'đ' ? formatCurrency(row.value) : formatPercent(row.value)}
                       </span>
                     </div>
                     <div className="relative h-2 overflow-hidden rounded-full bg-border">
                       <div
-                        className={cn('h-full rounded-full', isBelow ? 'bg-indian-red' : 'bg-emerald-600')}
+                        className={cn('h-full rounded-full', isBelow ? 'bg-rose-500' : 'bg-emerald-500')}
                         style={{ width: `${Math.min((row.value / row.benchmark) * 100, 100)}%` }}
                       />
                       <div
-                        className="absolute top-0 h-full w-px bg-ink"
+                        className="absolute top-0 h-full w-px bg-foreground"
                         style={{ left: `${(row.benchmark / (row.value > row.benchmark ? row.value : row.benchmark)) * 100}%` }}
                       />
                     </div>
@@ -191,13 +191,13 @@ export function AlignmentPage() {
           </div>
 
           {/* Insight summary */}
-          <div className="rounded-xl border border-indian-red/25 bg-indian-red/5 p-5">
+          <div className="rounded-xl border border-border bg-surface p-5">
             <div className="flex items-start gap-3">
-              <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-indian-red" />
+              <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
               <div>
-                <h3 className="text-sm font-semibold text-ink">Tóm tắt insight</h3>
+                <h3 className="text-sm font-semibold text-foreground">Tóm tắt insight</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Vùng yếu lớn nhất: <span className="font-semibold text-indian-red">Demo (13–21s)</span>
+                  Vùng yếu lớn nhất: <span className="font-semibold text-amber-400">Demo (13–21s)</span>
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Giữ chân giảm 32% trong đoạn Demo. CTR chỉ đạt 0,42% so với chuẩn 2,5%.
@@ -205,7 +205,7 @@ export function AlignmentPage() {
                 <Button
                   onClick={handleContinue}
                   variant="outline"
-                  className="mt-3 border-indian-red/30 text-indian-red hover:bg-indian-red/10"
+                  className="mt-3 border-border bg-surface text-foreground hover:bg-surface-hover"
                 >
                   <BarChart3 className="mr-2 h-4 w-4" />
                   Tạo giả thuyết

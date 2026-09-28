@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { AppShell } from '@/layout/AppShell';
 import { AuthPage } from '@/pages/AuthPage';
 import { LandingPage } from '@/pages/landing/LandingPage';
+import { MagnificLandingPage } from '@/pages/magnific/MagnificLandingPage';
 import { HomePage } from '@/pages/HomePage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
@@ -114,6 +115,7 @@ function App() {
       <Routes>
         {/* Public landing page — outside AppShell */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/magnific" element={<MagnificLandingPage />} />
         
         {/* Auth page — outside AppShell */}
         <Route path="/auth" element={<AuthPage />} />

@@ -7,7 +7,7 @@ const mediaSlides = [
   {
     image: "/mock-media/auth/auth-bg-1.jpg",
     badge: "Generation",
-    badgeColor: "bg-scarlet-500",
+    badgeColor: "bg-primary",
     headline: "Creative tự động từ link sản phẩm",
     description:
       "Biến ý tưởng thành video hoàn chỉnh chỉ trong vài phút với AI chuyên biệt cho ngành Skincare.",
@@ -15,7 +15,7 @@ const mediaSlides = [
   {
     image: "/mock-media/auth/auth-bg-2.jpg",
     badge: "Optimizer",
-    badgeColor: "bg-plum-500",
+    badgeColor: "bg-primary",
     headline: "Tối ưu hiệu suất dựa trên dữ liệu",
     description:
       "Phân tích điểm rơi, tạo biến thể và kéo dài tuổi thọ của campaign.",
@@ -23,7 +23,7 @@ const mediaSlides = [
   {
     image: "/mock-media/auth/auth-bg-3.jpg",
     badge: "Pattern Memory",
-    badgeColor: "bg-teal-500",
+    badgeColor: "bg-primary",
     headline: "Thừa kế insights độc quyền",
     description:
       "ReCut học từ mỗi phiên bản thành công để liên tục cải thiện creative DNA.",
@@ -165,7 +165,7 @@ export function AuthPage() {
 
           {/* Logo & Header */}
           <div className="mb-10">
-            <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-scarlet-500 text-white shadow-sm mb-6">
+            <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary text-white shadow-sm mb-6">
               <svg viewBox="0 0 24 24" className="h-7 w-7 fill-current">
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
               </svg>
@@ -182,28 +182,28 @@ export function AuthPage() {
           <div className="space-y-3">
             <button
               onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-black/[0.02]"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
             >
-              <GoogleIcon className="h-5 w-5 text-ink" />
+              <GoogleIcon className="h-5 w-5 text-foreground" />
               Tiếp tục với Google
             </button>
             <button
               onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-black px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-black/80"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-surface-overlay"
             >
               <TikTokIcon className="h-5 w-5 text-white" />
               Tiếp tục với TikTok
             </button>
             <button
               onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-black/[0.02]"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
             >
               <Facebook className="h-5 w-5 text-[#1877F2]" />
               Tiếp tục với Facebook
             </button>
             <button
               onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-black/[0.02]"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
             >
               <Mail className="h-5 w-5 text-muted-foreground" />
               Tiếp tục với Email
@@ -215,7 +215,7 @@ export function AuthPage() {
             {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
             <button
               onClick={() => setIsLogin(!isLogin)}
-              className="font-bold text-scarlet-600 hover:text-scarlet-700 hover:underline underline-offset-4 transition-colors"
+              className="font-bold text-primary hover:text-[#FF436B] hover:underline underline-offset-4 transition-colors cursor-pointer"
             >
               {isLogin ? "Đăng ký ngay" : "Đăng nhập"}
             </button>

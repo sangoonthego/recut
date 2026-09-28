@@ -39,14 +39,14 @@ export function SettingsPage() {
           <div className="mt-4 flex items-center justify-between rounded-lg bg-surface-alt px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-ink">Trạng thái demo</span>
-              <StatusBadge variant={demoMode ? 'teal' : 'muted'}>
+              <StatusBadge variant={demoMode ? 'success' : 'muted'}>
                 {demoMode ? 'Đang hoạt động' : 'Chưa kích hoạt'}
               </StatusBadge>
             </div>
             <Button
               onClick={handleReset}
               variant="outline"
-              className="border-scarlet-500/30 text-scarlet-600 hover:bg-scarlet-50"
+              className="border-primary/30 text-primary hover:bg-primary/10"
             >
               <RotateCcw className="mr-2 h-4 w-4" />
               Đặt lại demo
@@ -105,12 +105,12 @@ export function SettingsPage() {
                 <p className="text-sm font-semibold text-ink">Gói Pro</p>
                 <p className="text-xs text-muted-foreground">Đã sử dụng 78% giới hạn</p>
               </div>
-              <Button className="bg-scarlet-500 text-white hover:bg-scarlet-600">
+              <Button className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white">
                 Nâng cấp gói
               </Button>
             </div>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border">
-              <div className="h-full rounded-full bg-scarlet-500" style={{ width: '78%' }} />
+              <div className="h-full rounded-full bg-primary" style={{ width: '78%' }} />
             </div>
           </div>
         </div>

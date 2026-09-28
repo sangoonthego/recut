@@ -41,11 +41,11 @@ import {
 import { toast } from 'sonner';
 
 const pipelineSteps = [
-  { step: '01', icon: FileText, color: 'bg-primary/10 text-primary', title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
-  { step: '02', icon: ImageIcon, color: 'bg-garnet/10 text-garnet', title: 'Thu thập hình ảnh', desc: 'Lấy hình ảnh sản phẩm, gallery và key visual' },
-  { step: '03', icon: FileText, color: 'bg-indian-red/10 text-indian-red', title: 'Phân tích nội dung', desc: 'Xác định lợi ích, claim, thành phần, công dụng' },
-  { step: '04', icon: Star, color: 'bg-accent/20 text-accent-foreground', title: 'Đọc review', desc: 'Tổng hợp đánh giá, phân tích sentiment' },
-  { step: '05', icon: Dna, color: 'bg-primary/10 text-primary', title: 'Tạo Product DNA', desc: 'Đề xuất USP, audience, insight và proof chính' },
+  { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
+  { step: '02', icon: ImageIcon, title: 'Thu thập hình ảnh', desc: 'Lấy hình ảnh sản phẩm, gallery và key visual' },
+  { step: '03', icon: FileText, title: 'Phân tích nội dung', desc: 'Xác định lợi ích, claim, thành phần, công dụng' },
+  { step: '04', icon: Star, title: 'Đọc review', desc: 'Tổng hợp đánh giá, phân tích sentiment' },
+  { step: '05', icon: Dna, title: 'Tạo Product DNA', desc: 'Đề xuất USP, audience, insight và proof chính' },
 ];
 
 const demoProducts = [
@@ -441,10 +441,10 @@ export function UploadPage() {
 
           {/* Stage Header */}
           <div className="mx-auto mb-8 max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
-              BƯỚC 1 / 7 · GENERATION
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
+              Bước 1 / 7 · Generation
             </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink font-serif md:text-3xl">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground font-heading md:text-3xl">
               Thông tin sản phẩm
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
@@ -462,25 +462,25 @@ export function UploadPage() {
               className={cn(
                 "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
                 inputMode === 'link'
-                  ? "border-2 border-primary shadow-xs"
-                  : "border-border hover:border-primary/40 hover:shadow-xs"
+                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
+                  : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-xs"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'link' ? "bg-primary/10 text-primary" : "bg-surface-subtle text-muted-foreground group-hover:text-ink"
+                  inputMode === 'link' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
                 )}>
                   <Link2 className="h-5 w-5" />
                 </div>
-                <span className="inline-flex items-center rounded-full bg-accent/20 px-2.5 py-0.5 text-[11px] font-bold text-[#8C0902] dark:text-[#FECE79] border border-accent/30">
+                <span className="inline-flex items-center rounded-full bg-surface-raised px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
                   Nhanh nhất
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-ink">Nhập từ liên kết</h3>
+                <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập từ liên kết</h3>
                 {inputMode === 'link' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-cream shrink-0">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -497,25 +497,25 @@ export function UploadPage() {
               className={cn(
                 "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
                 inputMode === 'manual'
-                  ? "border-2 border-primary shadow-xs"
-                  : "border-border hover:border-primary/40 hover:shadow-xs"
+                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
+                  : "border-border hover:border-border-strong hover:bg-surface-interactive"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'manual' ? "bg-primary/10 text-primary" : "bg-surface-subtle text-muted-foreground group-hover:text-ink"
+                  inputMode === 'manual' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
                 )}>
                   <FileEdit className="h-5 w-5" />
                 </div>
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary border border-primary/20">
+                <span className="inline-flex items-center rounded-full bg-surface-raised px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
                   Kiểm soát nhiều hơn
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-ink">Nhập thủ công</h3>
+                <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập thủ công</h3>
                 {inputMode === 'manual' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-cream shrink-0">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -669,10 +669,10 @@ export function UploadPage() {
                           {step.step}
                         </div>
                         <div className="relative z-10 flex flex-col h-full">
-                          <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl mb-3 shadow-sm", step.color)}>
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl mb-3 shadow-2xs bg-surface-raised text-foreground border border-border group-hover:border-primary/40 group-hover:text-primary transition-colors">
                             <step.icon className="h-4 w-4" />
                           </div>
-                          <h4 className="text-xs sm:text-sm font-bold text-ink">{step.title}</h4>
+                          <h4 className="text-xs sm:text-sm font-bold text-foreground">{step.title}</h4>
                           <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed flex-1">
                             {step.desc}
                           </p>
@@ -708,8 +708,8 @@ export function UploadPage() {
                     <h3 className="text-base font-bold text-ink">Thử nhanh với sản phẩm mẫu</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">Chọn một sản phẩm để tự động trích xuất và trải nghiệm toàn bộ quy trình.</p>
                   </div>
-                  <span className="hidden sm:inline-flex text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
-                    1-Click Auto Demo
+                  <span className="hidden sm:inline-flex text-xs font-medium text-foreground-secondary bg-surface-raised border border-border px-2.5 py-1 rounded-full">
+                    Gợi ý mẫu
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -724,8 +724,8 @@ export function UploadPage() {
                         className={cn(
                           "flex flex-col rounded-2xl border bg-card p-3 shadow-sm transition-all text-left relative group cursor-pointer",
                           isSelected
-                            ? "border-primary ring-2 ring-primary/20 shadow-md"
-                            : "border-border hover:border-primary/40 hover:shadow-md"
+                            ? "border-2 border-border-selected bg-surface-selected shadow-md"
+                            : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-md"
                         )}
                       >
                         <div className="w-full aspect-video rounded-xl overflow-hidden bg-surface-alt mb-2.5">
@@ -737,9 +737,9 @@ export function UploadPage() {
                         </div>
                         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                           <span>{product.brand}</span>
-                          <span className="text-primary font-bold">{product.price}</span>
+                          <span className="text-foreground-secondary font-semibold">{product.price}</span>
                         </div>
-                        <h4 className="mt-1 text-xs sm:text-sm font-bold text-ink line-clamp-1">{product.name}</h4>
+                        <h4 className="mt-1 text-xs sm:text-sm font-bold text-foreground line-clamp-1">{product.name}</h4>
                         <div className="mt-2 flex items-center justify-between pt-2 border-t border-border/60 text-[11px]">
                           <span className="text-muted-foreground">{product.type}</span>
                           <span className="text-primary font-semibold group-hover:underline flex items-center gap-0.5">
@@ -777,7 +777,7 @@ export function UploadPage() {
                       type="button"
                       size="sm"
                       onClick={handlePrefillManualSample}
-                      className="h-8 text-xs font-bold bg-[#3A000C] hover:bg-[#210100] text-[#F2E5C5] rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
+                      className="h-8 text-xs font-bold bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
                     >
                       Điền mẫu Nuvia
                     </Button>
@@ -799,8 +799,8 @@ export function UploadPage() {
                   {/* Row 1: Tên sản phẩm & Thương hiệu */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-ink mb-1.5">
-                        Tên sản phẩm <span className="text-garnet">*</span>
+                      <label className="block text-xs font-bold text-foreground mb-1.5">
+                        Tên sản phẩm <span className="text-primary">*</span>
                       </label>
                       <Input
                         type="text"
@@ -900,7 +900,7 @@ export function UploadPage() {
                   {/* Row 4: Mô tả ngắn sản phẩm */}
                   <div>
                     <label className="block text-xs font-bold text-ink mb-1.5">
-                      Mô tả ngắn sản phẩm <span className="text-garnet">*</span>
+                      Mô tả ngắn sản phẩm <span className="text-primary">*</span>
                     </label>
                     <Textarea
                       rows={3}
@@ -931,7 +931,7 @@ export function UploadPage() {
                   {/* Row 5: Lợi ích chính (Chips tag input) */}
                   <div>
                     <label className="block text-xs font-bold text-ink mb-1.5">
-                      Lợi ích chính <span className="text-garnet">*</span>
+                      Lợi ích chính <span className="text-primary">*</span>
                     </label>
                     <div className="flex items-center gap-2 mb-2">
                       <Input
@@ -957,7 +957,7 @@ export function UploadPage() {
                       </Button>
                     </div>
 
-                    {/* Selected benefits chips - Burgundy subtle */}
+                    {/* Selected benefits chips */}
                     <div className="flex flex-wrap gap-1.5 mb-2 min-h-[30px] p-2 rounded-xl bg-surface-alt/40 border border-border/60">
                       {manualForm.benefits.length === 0 ? (
                         <span className="text-xs text-muted-foreground/70 italic">Chưa có lợi ích nào được thêm</span>
@@ -965,13 +965,13 @@ export function UploadPage() {
                         manualForm.benefits.map((benefit, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-semibold text-primary shadow-2xs"
+                            className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
                           >
                             {benefit}
                             <button
                               type="button"
                               onClick={() => removeBenefit(idx)}
-                              className="text-primary/70 hover:text-primary ml-0.5"
+                              className="text-muted-foreground hover:text-foreground ml-0.5"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -988,7 +988,7 @@ export function UploadPage() {
                           key={sug}
                           type="button"
                           onClick={() => addBenefit(sug)}
-                          className="rounded-md bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-primary/10 hover:text-primary border border-border/70 transition-colors"
+                          className="rounded-md bg-surface-interactive px-2 py-0.5 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground border border-border transition-colors"
                         >
                           + {sug}
                         </button>
@@ -1003,8 +1003,8 @@ export function UploadPage() {
 
                   {/* Row 6: Hình ảnh sản phẩm (Product Images) */}
                   <div>
-                    <label className="block text-xs font-bold text-ink mb-1.5">
-                      Hình ảnh sản phẩm <span className="text-garnet">*</span>
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
+                      Hình ảnh sản phẩm <span className="text-primary">*</span>
                     </label>
                     <p className="text-xs text-muted-foreground mb-3">
                       Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.
@@ -1022,16 +1022,16 @@ export function UploadPage() {
                             className={cn(
                               "relative flex flex-col items-center rounded-xl border p-2 text-center transition-all cursor-pointer group",
                               isChosen
-                                ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                                : "border-border hover:border-border/80 bg-surface-alt/30"
+                                ? "border-2 border-border-selected bg-surface-selected ring-1 ring-border-selected"
+                                : "border-border hover:border-border-strong bg-surface hover:bg-surface-interactive"
                             )}
                           >
                             <div className="w-full aspect-square rounded-lg overflow-hidden bg-card mb-1.5">
                               <img src={p.image} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             </div>
-                            <span className="text-[11px] font-semibold text-ink line-clamp-1">{p.name}</span>
+                            <span className="text-[11px] font-semibold text-foreground line-clamp-1">{p.name}</span>
                             {isChosen && (
-                              <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5">
+                              <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5 shadow-sm">
                                 <Check className="h-3 w-3" />
                               </span>
                             )}
@@ -1080,9 +1080,9 @@ export function UploadPage() {
                   {showAdvancedDetails && (
                     <div className="p-5 sm:p-6 border-t border-border space-y-5 bg-surface-alt/20 animate-in fade-in-50 duration-200">
 
-                      {/* Thành phần nổi bật - Gold/Butter subtle */}
+                      {/* Thành phần nổi bật */}
                       <div>
-                        <label className="block text-xs font-bold text-ink mb-1.5">
+                        <label className="block text-xs font-bold text-foreground mb-1.5">
                           Thành phần nổi bật (Ingredients)
                         </label>
                         <div className="flex items-center gap-2 mb-2">
@@ -1175,10 +1175,10 @@ export function UploadPage() {
                             manualForm.claims.map((claim, idx) => (
                               <span
                                 key={idx}
-                                className="inline-flex items-center gap-1 rounded-lg bg-indian-red/10 border border-indian-red/25 px-2.5 py-1 text-xs font-semibold text-indian-red"
+                                className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground"
                               >
                                 {claim}
-                                <button type="button" onClick={() => removeClaim(idx)} className="text-indian-red/70 hover:text-indian-red ml-0.5">
+                                <button type="button" onClick={() => removeClaim(idx)} className="text-muted-foreground hover:text-foreground ml-0.5">
                                   <X className="h-3 w-3" />
                                 </button>
                               </span>
@@ -1268,23 +1268,23 @@ export function UploadPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-alt/70 border border-border/50">
-              <div className="h-6 w-6 rounded-full bg-indian-red/15 text-indian-red flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-raised border border-border">
+              <div className="h-6 w-6 rounded-full bg-surface-selected text-foreground border border-border flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
                 02
               </div>
               <div>
-                <p className="font-semibold text-ink">Xác thực tại Hồ sơ sản phẩm</p>
+                <p className="font-semibold text-foreground">Xác thực tại Hồ sơ sản phẩm</p>
                 <p className="text-muted-foreground mt-0.5 leading-relaxed">
                   Cho phép bạn kiểm tra, bổ sung thành phần, claims và chọn tài sản hình ảnh ưu tiên.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-alt/70 border border-border/50">
-              <div className="h-6 w-6 rounded-full bg-accent/20 text-accent-foreground flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-raised border border-border">
+              <div className="h-6 w-6 rounded-full bg-surface-selected text-foreground border border-border flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
                 03
               </div>
               <div>
-                <p className="font-semibold text-ink">Đồng bộ vào Generation Pipeline</p>
+                <p className="font-semibold text-foreground">Đồng bộ vào Generation Pipeline</p>
                 <p className="text-muted-foreground mt-0.5 leading-relaxed">
                   Tạo Product DNA để xây dựng góc sáng tạo, kịch bản và biến thể video tối ưu.
                 </p>

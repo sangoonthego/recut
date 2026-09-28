@@ -51,7 +51,7 @@ export function TestPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có biến thể để thử nghiệm. Vui lòng tạo biến thể trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-scarlet-500 text-white hover:bg-scarlet-600">
+        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
           Quay lại tái tạo
         </Button>
       </div>
@@ -86,7 +86,7 @@ export function TestPage() {
                   <div className="relative mx-auto h-32 w-20 overflow-hidden rounded-lg bg-dark-canvas">
                     <SceneSVG type={v.scenes[0].thumbnail as SceneThumb} variant={variantLetter as 'control' | 'A' | 'B' | 'C'} className="h-full w-full" />
                   </div>
-                  <p className="mt-2 text-center text-sm font-semibold text-ink">{v.label}</p>
+                  <p className="mt-2 text-center text-sm font-semibold text-foreground">{v.label}</p>
                   <p className="text-center text-xs text-muted-foreground">{v.isControl ? 'Control' : 'Biến thể'}</p>
                 </div>
               );
@@ -95,7 +95,7 @@ export function TestPage() {
 
           {/* Config */}
           <div className="rounded-xl border border-border bg-surface p-5">
-            <h2 className="text-base font-semibold text-ink">Cấu hình thử nghiệm</h2>
+            <h2 className="text-base font-semibold text-foreground">Cấu hình thử nghiệm</h2>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ConfigRow label="Mục tiêu thử nghiệm" value={experimentConfig?.objective || 'Tối ưu CTR'} />
               <ConfigRow label="KPI chính" value={experimentConfig?.primaryKpi || 'CTR'} />
@@ -107,17 +107,17 @@ export function TestPage() {
 
             {/* Traffic split */}
             <div className="mt-5">
-              <p className="text-sm font-medium text-ink">Phân phối traffic</p>
-              <div className="mt-2 flex h-8 overflow-hidden rounded-lg">
+              <p className="text-sm font-medium text-foreground">Phân phối traffic</p>
+              <div className="mt-2 flex h-8 overflow-hidden rounded-lg border border-border">
                 {experimentConfig?.trafficSplit.map((split, i) => (
                   <div
                     key={i}
                     className={cn(
-                      'flex items-center justify-center text-xs font-medium text-white',
-                      i === 0 && 'bg-muted-foreground',
-                      i === 1 && 'bg-plum-500',
-                      i === 2 && 'bg-teal-500',
-                      i === 3 && 'bg-amber-500'
+                      'flex items-center justify-center text-xs font-semibold text-white',
+                      i === 0 && 'bg-[#303030]',
+                      i === 1 && 'bg-[#444444]',
+                      i === 2 && 'bg-[#585858]',
+                      i === 3 && 'bg-[#707070]'
                     )}
                     style={{ width: `${split.percentage}%` }}
                   >
@@ -125,7 +125,7 @@ export function TestPage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+              <div className="mt-2 flex justify-between text-xs text-muted-foreground font-medium">
                 {experimentConfig?.trafficSplit.map((split, i) => (
                   <span key={i}>{split.variant}</span>
                 ))}
@@ -137,7 +137,7 @@ export function TestPage() {
         {/* Right: Experiment status */}
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-surface p-5">
-            <h3 className="text-sm font-semibold text-ink">Trạng thái thử nghiệm</h3>
+            <h3 className="text-sm font-semibold text-foreground">Trạng thái thử nghiệm</h3>
             <div className="mt-4 space-y-3">
               {(experimentProgress?.steps || [
                 { label: 'Khởi tạo', status: 'pending' as const },
@@ -147,15 +147,15 @@ export function TestPage() {
               ]).map((step, i) => (
                 <div key={i} className="flex items-center gap-3">
                   {step.status === 'completed' ? (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500">
                       <Check className="h-3.5 w-3.5 text-white" />
                     </div>
                   ) : step.status === 'active' ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-scarlet-500" />
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   ) : (
                     <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-border" />
                   )}
-                  <span className={cn('text-sm', step.status === 'pending' ? 'text-muted-foreground' : 'text-ink')}>
+                  <span className={cn('text-sm font-medium', step.status === 'pending' ? 'text-muted-foreground' : 'text-foreground')}>
                     {step.label}
                   </span>
                 </div>
@@ -163,8 +163,8 @@ export function TestPage() {
             </div>
 
             {isCompleted && (
-              <div className="mt-4 rounded-lg bg-teal-50 px-3 py-2 text-center">
-                <p className="text-sm font-semibold text-teal-600">Thử nghiệm hoàn tất</p>
+              <div className="mt-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-center">
+                <p className="text-sm font-semibold text-emerald-400">Thử nghiệm hoàn tất</p>
               </div>
             )}
           </div>
@@ -174,7 +174,7 @@ export function TestPage() {
             <Button
               onClick={handleStart}
               disabled={isSimulating || isCompleted}
-              className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600 disabled:opacity-50"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 cursor-pointer font-bold"
             >
               {isSimulating ? (
                 <>
@@ -192,7 +192,7 @@ export function TestPage() {
               onClick={handleFastForward}
               disabled={isSimulating || isCompleted}
               variant="outline"
-              className="w-full"
+              className="w-full border-border hover:bg-surface-hover font-semibold"
             >
               <FastForward className="mr-2 h-4 w-4" />
               Tua nhanh demo
@@ -200,7 +200,7 @@ export function TestPage() {
             {isCompleted && (
               <Button
                 onClick={() => navigate('/app/projects/demo/learn')}
-                className="w-full bg-scarlet-500 text-white hover:bg-scarlet-600"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
               >
                 Xem kết quả
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -209,10 +209,10 @@ export function TestPage() {
           </div>
 
           {/* Demo disclosure */}
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
             <div className="flex items-start gap-2">
-              <Beaker className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-              <p className="text-xs text-amber-600">
+              <Beaker className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs text-amber-400 font-medium">
                 Đây là thử nghiệm mô phỏng. Kết quả được tạo deterministic cho mục đích demo, không phải dữ liệu chiến dịch thật.
               </p>
             </div>
@@ -225,9 +225,9 @@ export function TestPage() {
 
 function ConfigRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-surface-alt px-3 py-2">
+    <div className="rounded-lg bg-surface-interactive border border-border px-3 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-medium text-ink">{value}</p>
+      <p className="text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }

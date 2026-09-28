@@ -14,8 +14,8 @@ for (const root of ['src', 'server', 'ai']) {
       const specifier = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier : undefined;
       if (specifier && ts.isStringLiteral(specifier)) {
         const name = specifier.text;
-        if (root === 'src' && /server\/|ai\/|internal-ai|contracts\/runtime|openai|anthropic|generative-ai|supabase/.test(name)) failures.push(`${file}: forbidden FE dependency ${name}`);
-        if (root === 'ai' && /server\/|src\/store|prisma|supabase|pg$|sqlite|node:fs/.test(name)) failures.push(`${file}: forbidden AI business/storage dependency ${name}`);
+        if (root === 'src' && /server\/|ai\/|internal-ai|contracts\/runtime|openai|anthropic|generative-ai|supabase|drizzle|(?:^|\/)pg$/.test(name)) failures.push(`${file}: forbidden FE dependency ${name}`);
+        if (root === 'ai' && /server\/|src\/store|prisma|supabase|drizzle|(?:^|\/)pg$|sqlite|node:fs/.test(name)) failures.push(`${file}: forbidden AI business/storage dependency ${name}`);
         if (root === 'server' && /openai|anthropic|generative-ai/.test(name) && !file.includes('/integrations/')) failures.push(`${file}: provider outside integration adapter`);
       }
       if (root === 'src' && ts.isCallExpression(node) && node.expression.getText(tree) === 'fetch' && !file.startsWith('src/api/')) failures.push(`${file}: fetch outside public data layer`);

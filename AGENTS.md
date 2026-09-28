@@ -31,7 +31,8 @@ Retain the existing Optimizer flow; see [pipeline semantics](docs/product/pipeli
 Inspect package/tooling, affected routes, PipelineStepper, store, types, fixtures and
 reusable components before pipeline edits. Trace actual reachability, prerequisites,
 state, persistence and empty states; do not infer missing behavior from a folder name.
-Read [architecture](docs/architecture/app-architecture.md) and the active
+Read [architecture](docs/architecture/app-architecture.md), the accepted
+[technology stack](docs/engineering/tech-stack.md) and the active
 [roadmap](docs/implementation/implementation-roadmap.md).
 Distinguish VERIFIED, INFERRED, PROPOSED and TODO VERIFY.
 
@@ -40,6 +41,8 @@ Distinguish VERIFIED, INFERRED, PROPOSED and TODO VERIFY.
 Preserve unrelated changes, existing UI and deterministic demo facts.
 Use existing React/Vite/TypeScript/Zustand/Tailwind/shadcn/Radix/Recharts/Lucide stack.
 Do not add a framework, database, provider or distributed infrastructure without task authority.
+Accepted target technologies in the tech-stack SOT are decisions, not permission to install
+or migrate them outside the authorized implementation phase.
 Do not move modules solely for aesthetics or broaden the research/training scope.
 
 Treat contracts, architecture docs (including docs/03-system-design/ if later added),

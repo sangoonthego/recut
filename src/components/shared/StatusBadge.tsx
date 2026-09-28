@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 export type BadgeVariant =
   | 'default'
   | 'brand'
+  | 'primary'
   | 'burgundy'
   | 'scarlet'
   | 'accent'
@@ -15,7 +16,8 @@ export type BadgeVariant =
   | 'destructive'
   | 'error'
   | 'plum'
-  | 'muted';
+  | 'muted'
+  | 'info';
 
 interface StatusBadgeProps {
   children: React.ReactNode;
@@ -24,21 +26,23 @@ interface StatusBadgeProps {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  default: 'bg-surface-alt text-foreground border-border',
-  brand: 'bg-primary/10 text-primary border-primary/20',
-  burgundy: 'bg-primary/10 text-primary border-primary/20',
-  scarlet: 'bg-primary/10 text-primary border-primary/20',
-  accent: 'bg-accent/15 text-[#92540A] dark:text-gold border-accent/30',
-  gold: 'bg-accent/15 text-[#92540A] dark:text-gold border-accent/30',
-  indianRed: 'bg-indian-red/10 text-indian-red border-indian-red/25',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50',
-  teal: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
-  destructive: 'bg-destructive/10 text-destructive border-destructive/25',
-  error: 'bg-destructive/10 text-destructive border-destructive/25',
-  plum: 'bg-primary/10 text-primary border-primary/20',
-  muted: 'bg-surface-alt text-muted-foreground border-border',
+  default: 'bg-surface-hover text-muted-foreground border-border-strong',
+  brand: 'bg-primary/10 text-primary border-primary/40',
+  primary: 'bg-primary/10 text-primary border-primary/40',
+  burgundy: 'bg-primary/10 text-primary border-primary/40',
+  scarlet: 'bg-primary/10 text-primary border-primary/40',
+  accent: 'bg-primary/10 text-primary border-primary/40',
+  gold: 'bg-surface-hover text-foreground border-border-strong',
+  indianRed: 'bg-primary/10 text-primary border-primary/40',
+  success: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  teal: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  warning: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  amber: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  destructive: 'bg-destructive/10 text-destructive border-destructive/30',
+  error: 'bg-destructive/10 text-destructive border-destructive/30',
+  plum: 'bg-primary/10 text-primary border-primary/40',
+  muted: 'bg-surface-raised text-muted-foreground border-border',
+  info: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
 };
 
 export function StatusBadge({ children, variant = 'default', className }: StatusBadgeProps) {

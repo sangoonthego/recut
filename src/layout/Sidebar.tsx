@@ -139,12 +139,12 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
         className={cn(
           "flex flex-col select-none",
           isMobileDrawer
-            ? "h-full w-full bg-background border-none"
+            ? "h-full w-full bg-sidebar border-none"
             : cn(
                 "fixed top-0 left-0 bottom-0 z-40 border-none",
                 "transition-[width,background-color] duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]",
                 isExpanded
-                  ? "w-[228px] bg-background theme-canvas border-none shadow-none"
+                  ? "w-[228px] bg-sidebar border-none shadow-none"
                   : "w-[72px] bg-transparent border-none shadow-none"
               )
         )}
@@ -183,7 +183,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Tìm kiếm nhanh (⌘K)"
-            className="w-full h-10 flex items-center rounded-xl transition-colors duration-150 text-muted-foreground hover:bg-primary/[0.045] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer group"
+            className="w-full h-10 flex items-center rounded-xl transition-colors duration-150 text-muted-foreground hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group"
           >
             <div className="w-[56px] min-w-[56px] h-full flex items-center justify-center shrink-0">
               <div className="h-9 w-9 flex items-center justify-center rounded-xl text-muted-foreground group-hover:text-foreground">
@@ -199,7 +199,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
               )}
             >
               <span className="text-[13px] font-medium text-left">Tìm kiếm...</span>
-              <kbd className="rounded border border-border/80 bg-surface-subtle px-1.5 py-0.5 font-sans text-[9px] font-bold text-muted-foreground shadow-2xs">
+              <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-sans text-[9px] font-bold text-muted-foreground shadow-2xs">
                 ⌘K
               </kbd>
             </div>
@@ -223,10 +223,10 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
           <div
             onClick={() => goTo("/app/settings")}
             aria-label="Tài khoản người dùng"
-            className="w-full h-11 flex items-center rounded-xl transition-colors duration-150 text-muted-foreground hover:bg-primary/[0.045] hover:text-foreground cursor-pointer group"
+            className="w-full h-11 flex items-center rounded-xl transition-colors duration-150 text-muted-foreground hover:bg-surface-raised hover:text-foreground cursor-pointer group"
           >
             <div className="w-[56px] min-w-[56px] h-full flex items-center justify-center shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary border border-primary/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-raised text-xs font-bold text-foreground border border-border">
                 NT
               </div>
             </div>
@@ -239,7 +239,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
               )}
             >
               <div className="min-w-0 flex flex-col text-left">
-                <span className="text-xs font-bold text-ink truncate">Ngọc Tuấn</span>
+                <span className="text-xs font-bold text-foreground truncate">Ngọc Tuấn</span>
                 <span className="text-[10px] text-muted-foreground truncate">Pro Workspace</span>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground/60 shrink-0" />
@@ -288,10 +288,10 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
       title={!isExpanded ? label : undefined}
       className={({ isActive }) =>
         cn(
-          "w-full h-[46px] flex items-center rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer group relative",
+          "w-full h-[46px] flex items-center rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group relative",
           isActive
-            ? "text-primary font-semibold"
-            : "text-muted-foreground hover:bg-primary/[0.045] hover:text-foreground"
+            ? "text-white font-semibold"
+            : "text-muted-foreground hover:bg-surface-raised hover:text-foreground"
         )
       }
     >
@@ -303,13 +303,17 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
               className={cn(
                 "h-9 w-9 flex items-center justify-center rounded-xl transition-all duration-150 relative",
                 isActive
-                  ? "bg-primary/12 text-primary font-bold dark:bg-primary/25 dark:text-primary-foreground"
-                  : "text-muted-foreground group-hover:text-foreground"
+                  ? "bg-surface-selected text-white font-bold"
+                  : "text-[#B5B5B5] group-hover:bg-surface-raised group-hover:text-[#F5F5F5]"
               )}
             >
+              {/* Optional left indicator: 2px #FE2C55 */}
+              {isActive && (
+                <span className="absolute -left-1.5 top-2 bottom-2 w-[2.5px] rounded-full bg-primary" />
+              )}
               <Icon className="h-5 w-5 stroke-[1.8]" />
               {badge && (
-                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-garnet ring-2 ring-background" />
+                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-primary ring-2 ring-sidebar" />
               )}
             </div>
           </div>
@@ -326,7 +330,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
             <span
               className={cn(
                 "text-[13px] font-medium truncate",
-                isActive ? "text-primary font-bold" : "text-foreground"
+                isActive ? "text-white font-bold" : "text-[#B5B5B5] group-hover:text-[#F5F5F5]"
               )}
             >
               {label}

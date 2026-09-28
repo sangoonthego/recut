@@ -12,7 +12,8 @@ Design or evolve ReCut public API and internal AI contracts, generated types and
 ## Required context
 
 Read [root AGENTS](../../../AGENTS.md), [engineering/api-contract.md](../../../docs/engineering/api-contract.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+[architecture](../../../docs/architecture/app-architecture.md). For stack implications, read
+[technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow

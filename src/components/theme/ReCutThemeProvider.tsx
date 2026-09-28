@@ -9,7 +9,7 @@ import {
 } from 'next-themes';
 import {
   APPEARANCE_STORAGE_KEY,
-  LEGACY_COLOR_THEME_STORAGE_KEY,
+  LEGACY_THEME_KEYS,
   beginThemeTransition,
 } from '@/lib/theme';
 
@@ -18,7 +18,7 @@ export function ReCutThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(LEGACY_COLOR_THEME_STORAGE_KEY);
+        LEGACY_THEME_KEYS.forEach((k) => window.localStorage.removeItem(k));
         delete document.documentElement.dataset.theme;
       }
     } catch {
@@ -29,7 +29,7 @@ export function ReCutThemeProvider({ children }: { children: ReactNode }) {
   return (
     <AppearanceProvider
       attribute="class"
-      defaultTheme="light"
+      defaultTheme="dark"
       enableSystem
       enableColorScheme
       storageKey={APPEARANCE_STORAGE_KEY}

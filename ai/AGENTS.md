@@ -1,7 +1,8 @@
 # AI scope
 
 Inherit [root rules](../AGENTS.md). Read [AI overview](README.md),
-[contracts](../docs/engineering/api-contract.md) and [sequences](../docs/architecture/app-architecture.md).
+[contracts](../docs/engineering/api-contract.md), [sequences](../docs/architecture/app-architecture.md)
+and the [technology stack](../docs/engineering/tech-stack.md).
 
 - Organize actual capabilities, not empty model folders. Receive/return validated structured IO.
 - Never own business state, database records, experiment identity or job transitions.

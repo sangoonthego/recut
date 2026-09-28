@@ -1,7 +1,8 @@
 # Backend scope
 
 Inherit [root rules](../AGENTS.md). Read [API conventions](../docs/engineering/api-contract.md)
-and [runtime sequences](../docs/architecture/app-architecture.md).
+and [runtime sequences](../docs/architecture/app-architecture.md). For runtime, persistence,
+queue or auth choices, read the [technology stack](../docs/engineering/tech-stack.md).
 
 - HTTP handles transport/auth/validation; workflows orchestrate; domain modules enforce invariants.
 - Use generated public/internal DTOs. Map private owner/storage fields rather than leaking records.

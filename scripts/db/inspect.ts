@@ -1,0 +1,33 @@
+import { createDatabaseContext, databaseConfig, describeDatabase } from '../../server/src/shared/database';
+
+const expectedTables = [
+  'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
+  'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings',
+  'pattern_retrievals', 'patterns', 'product_media', 'product_profile_versions',
+  'product_sources', 'products', 'projects', 'renders', 'script_scenes', 'scripts',
+  'users', 'variant_validations', 'variants',
+].sort();
+
+const config = databaseConfig();
+const context = createDatabaseContext(config);
+try {
+  const version = await context.pool.query<{ version: string }>('select version()');
+  const extension = await context.pool.query<{ extversion: string }>("select extversion from pg_extension where extname = 'vector'");
+  const tables = await context.pool.query<{ table_name: string }>(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
+  );
+  const actualTables = tables.rows.map((row) => row.table_name);
+  if (JSON.stringify(actualTables) !== JSON.stringify(expectedTables)) {
+    throw new Error(`Public table inventory mismatch. Expected ${expectedTables.join(', ')}, found ${actualTables.join(', ')}.`);
+  }
+  if (extension.rowCount !== 1) throw new Error('pgvector extension is not installed.');
+  console.log(JSON.stringify({
+    database: describeDatabase(config.connectionString),
+    server: version.rows[0]?.version,
+    vector: extension.rows[0]?.extversion,
+    businessTableCount: actualTables.length,
+    tables: actualTables,
+  }, null, 2));
+} finally {
+  await context.close();
+}

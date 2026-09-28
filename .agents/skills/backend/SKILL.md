@@ -12,7 +12,8 @@ Implement ReCut backend modules, jobs, ownership checks or persistence using can
 ## Required context
 
 Read [root AGENTS](../../../AGENTS.md), [engineering/api-contract.md](../../../docs/engineering/api-contract.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+[architecture](../../../docs/architecture/app-architecture.md). For runtime and persistence
+choices, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow

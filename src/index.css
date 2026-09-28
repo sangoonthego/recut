@@ -1,118 +1,146 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Playfair+Display:ital,wght@0,400..800;1,400..800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
+  :root,
+  .dark {
     /* ================================================================== */
-    /* ReCut Canonical Brand Primitives                                   */
+    /* ReCut Canonical Dark Primitives (Hex Reference)                   */
     /* ================================================================== */
-    /* ================================================================== */
-    /* ReCut Canonical Brand Primitives                                   */
-    /* ================================================================== */
-    --recut-bistro: #210100;
-    --recut-deep-burgundy: #3A000C;
-    --recut-deep-wine: #550B18;
-    --recut-burgundy: #75162E;
-    --recut-garnet: #8C0902;
-    --recut-indian-red: #B14A36;
-    --recut-gold: #E6A341;
-    --recut-butter: #FECE79;
-    --recut-cream: #F2E5C5;
-    --recut-cream-soft: #F8F1E3;
+    --recut-black: #000000;
+    --recut-canvas: #0D0D0D;
+    --recut-shell: #141414;
+    --recut-sidebar: #141414;
+    --recut-surface: #1A1A1A;
+    --recut-surface-raised: #202020;
+    --recut-surface-interactive: #262626;
+    --recut-surface-hover: #2D2D2D;
+    --recut-surface-selected: #353535;
+    --recut-border: #303030;
+    --recut-border-strong: #404040;
+    --recut-border-selected: #565656;
+    --recut-text-primary: #F5F5F5;
+    --recut-text-secondary: #B5B5B5;
+    --recut-text-muted: #7D7D7D;
+    --recut-text-disabled: #555555;
+    --recut-white: #FFFFFF;
+    --recut-primary: #FE2C55;
 
     /* RGB Channel Primitives for Tailwind & alpha compositing */
-    --recut-bistro-rgb: 33 1 0;
-    --recut-deep-burgundy-rgb: 58 0 12;
-    --recut-deep-wine-rgb: 85 11 24;
-    --recut-burgundy-rgb: 117 22 46;
-    --recut-garnet-rgb: 140 9 2;
-    --recut-indian-red-rgb: 177 74 54;
-    --recut-gold-rgb: 230 163 65;
-    --recut-butter-rgb: 254 206 121;
-    --recut-cream-rgb: 242 229 197;
-    --recut-cream-soft-rgb: 248 241 227;
+    --recut-black-rgb: 0 0 0;
+    --recut-canvas-rgb: 13 13 13;
+    --recut-shell-rgb: 20 20 20;
+    --recut-sidebar-rgb: 20 20 20;
+    --recut-surface-rgb: 26 26 26;
+    --recut-surface-raised-rgb: 32 32 32;
+    --recut-surface-interactive-rgb: 38 38 38;
+    --recut-surface-hover-rgb: 45 45 45;
+    --recut-surface-selected-rgb: 53 53 53;
+    --recut-border-rgb: 48 48 48;
+    --recut-border-strong-rgb: 64 64 64;
+    --recut-border-selected-rgb: 86 86 86;
+    --recut-text-primary-rgb: 245 245 245;
+    --recut-text-secondary-rgb: 181 181 181;
+    --recut-text-muted-rgb: 125 125 125;
+    --recut-text-disabled-rgb: 85 85 85;
+    --recut-white-rgb: 255 255 255;
+    --recut-primary-rgb: 254 44 85;
 
     /* ================================================================== */
-    /* Light Appearance: Soft Cream Canvas (#F8F1E3) + Ivory Cards (#FFFDF8) */
+    /* Centralized Typography Tokens                                      */
+    /* Headings / Titles: Klarheit (with Geist controlled fallback)       */
+    /* Body / General UI: Geist                                           */
     /* ================================================================== */
-    --background: var(--recut-cream-soft-rgb); /* #F8F1E3: Light breathable canvas */
-    --foreground: var(--recut-deep-burgundy-rgb); /* #3A000C */
-    --foreground-strong: var(--recut-bistro-rgb); /* #210100 */
+    --font-heading: 'Klarheit', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-    --canvas: var(--recut-cream-soft-rgb); /* #F8F1E3 */
-    --surface: 255 253 248; /* #FFFDF8: Bright warm ivory cards */
-    --surface-subtle: 251 246 234; /* #FBF6EA: Nested sections & field groups */
-    --surface-elevated: 255 255 255; /* #FFFFFF: Elevated controls & inputs */
+    /* ================================================================== */
+    /* Canonical Dark Appearance Semantic Tokens                          */
+    /* ================================================================== */
+    --background: var(--recut-canvas-rgb);       /* #0D0D0D: Main Canvas */
+    --foreground: var(--recut-text-primary-rgb);  /* #F5F5F5: Primary Text */
+    --foreground-secondary: var(--recut-text-secondary-rgb); /* #B5B5B5 */
 
-    --card: 255 253 248; /* #FFFDF8 */
-    --card-foreground: var(--recut-deep-burgundy-rgb);
+    --canvas: var(--recut-canvas-rgb);           /* #0D0D0D */
+    --shell: var(--recut-shell-rgb);             /* #141414: App Shell */
+    --sidebar: var(--recut-sidebar-rgb);         /* #141414: Left Rail */
 
-    --popover: 255 255 255; /* #FFFFFF */
-    --popover-foreground: var(--recut-deep-burgundy-rgb);
+    --surface: var(--recut-surface-rgb);         /* #1A1A1A: Cards & Panels */
+    --surface-raised: var(--recut-surface-raised-rgb); /* #202020: Nested panels */
+    --surface-interactive: var(--recut-surface-interactive-rgb); /* #262626: Controls */
+    --surface-hover: var(--recut-surface-hover-rgb);     /* #2D2D2D */
+    --surface-selected: var(--recut-surface-selected-rgb); /* #353535 */
+    --surface-subtle: var(--recut-surface-raised-rgb); /* #202020 */
+    --surface-elevated: var(--recut-surface-raised-rgb); /* #202020 */
 
-    /* Primary: Burgundy #75162E with Warm Cream #F2E5C5 foreground */
-    --primary: var(--recut-burgundy-rgb);
-    --primary-hover: var(--recut-garnet-rgb);
-    --primary-active: var(--recut-deep-wine-rgb);
-    --primary-foreground: var(--recut-cream-rgb); /* #F2E5C5: Warm Cream text on brand buttons */
-    --primary-subtle: 250 238 240;
+    --card: var(--recut-surface-rgb);            /* #1A1A1A */
+    --card-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
 
-    /* Secondary / Accent: Goldfinch #E6A341 & Butter #FECE79 */
-    --secondary: var(--surface-subtle);
-    --secondary-foreground: var(--recut-deep-burgundy-rgb);
-    --accent: var(--recut-gold-rgb);
-    --accent-foreground: var(--recut-deep-burgundy-rgb);
-    --accent-subtle: 253 244 227;
+    --popover: var(--recut-surface-raised-rgb);   /* #202020 */
+    --popover-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
+
+    /* Selection Tokens (Neutral Grayscale by Default) */
+    --selection-background: var(--recut-surface-selected-rgb); /* #353535 */
+    --selection-border: var(--recut-border-selected-rgb);       /* #565656 */
+    --selection-foreground: var(--recut-white-rgb);            /* #FFFFFF */
+    --selection-indicator: var(--recut-primary-rgb);           /* #FE2C55 */
+
+    /* Primary CTA & Brand Accent: #FE2C55 */
+    --primary: var(--recut-primary-rgb);
+    --primary-hover: 224 36 71;                  /* #E02447 */
+    --primary-active: 201 29 62;                 /* #C91D3E */
+    --primary-foreground: 255 255 255;          /* #FFFFFF: Pure White on CTA */
+    --primary-subtle: 254 44 85;
+    --primary-border: 254 44 85;
+
+    /* Secondary: Interactive Neutral */
+    --secondary: var(--recut-surface-interactive-rgb); /* #262626 */
+    --secondary-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
+
+    --accent: var(--recut-primary-rgb);
+    --accent-foreground: 255 255 255;
+    --accent-subtle: var(--recut-surface-raised-rgb);
 
     /* Muted & Borders */
-    --muted: var(--surface-subtle);
-    --muted-foreground: 124 82 79; /* Deep Burgundy at ~64% opacity */
-    --border: 228 214 198; /* Subtle warm border between cards and canvas */
-    --border-strong: 208 188 168; /* Stronger separation border */
-    --input: 255 255 255; /* #FFFFFF for inputs */
-    --ring: var(--recut-burgundy-rgb);
+    --muted: var(--recut-surface-raised-rgb);    /* #202020 */
+    --muted-foreground: var(--recut-text-muted-rgb); /* #7D7D7D */
+    --border: var(--recut-border-rgb);           /* #303030: Default Border */
+    --border-strong: var(--recut-border-strong-rgb); /* #404040: Strong Border */
+    --border-selected: var(--recut-border-selected-rgb); /* #565656: Selected Border */
+    --input: var(--recut-surface-rgb);           /* #1A1A1A */
+    --ring: 90 90 90;                            /* #5A5A5A: Restrained Neutral Focus Ring */
 
-    /* Sidebar Tokens: Instagram-Style Compact Rail */
-    --sidebar: var(--background);
-    --sidebar-foreground: var(--recut-deep-burgundy-rgb);
-    --sidebar-accent: var(--surface-subtle);
-    --sidebar-accent-foreground: var(--recut-deep-burgundy-rgb);
-    --sidebar-border: var(--border);
+    /* Sidebar Tokens */
+    --sidebar-foreground: var(--recut-text-secondary-rgb);
+    --sidebar-accent: var(--recut-surface-raised-rgb);
+    --sidebar-accent-foreground: var(--recut-text-primary-rgb);
+    --sidebar-border: var(--recut-border-rgb);
     --sidebar-collapsed-width: 72px;
     --sidebar-expanded-width: 228px;
     --sidebar-item-height: 46px;
-    --sidebar-hover-bg: rgba(128, 0, 32, 0.045);
-    --sidebar-active-bg: #FFF4F6;
-    --sidebar-active-fg: #800020;
+    --sidebar-hover-bg: #202020;
+    --sidebar-active-bg: #353535;
+    --sidebar-active-fg: #FFFFFF;
 
-    /* Semantic Feedback Tokens */
-    --destructive: 140 9 2; /* Garnet */
+    /* Semantic Status Tokens (System Feedback Only) */
+    --destructive: 239 68 68;                    /* #EF4444: Semantic Red */
     --destructive-foreground: 255 255 255;
-    --success: 5 150 105; /* Emerald 600 */
+    --success: 16 185 129;                       /* #10B981: Semantic Green */
     --success-foreground: 255 255 255;
-    --warning: 217 119 6; /* Amber 600 */
+    --warning: 245 158 11;                       /* #F59E0B: Semantic Amber */
     --warning-foreground: 255 255 255;
-    --info: 37 99 235; /* Blue 600 */
+    --info: 59 130 246;                          /* #3B82F6: Semantic Blue */
     --info-foreground: 255 255 255;
 
-    /* Secondary emphasis */
-    --secondary-emphasis: var(--recut-indian-red-rgb);
-
-    /* Chart Semantic Colors */
-    --chart-1: var(--recut-burgundy-rgb);
-    --chart-2: var(--recut-gold-rgb);
-    --chart-3: var(--recut-indian-red-rgb);
-    --chart-4: 5 150 105;
-    --chart-5: var(--recut-deep-wine-rgb);
-
-    /* Glow Tokens */
-    --theme-glow-primary: var(--recut-burgundy-rgb);
-    --theme-glow-secondary: var(--recut-butter-rgb);
-    --theme-glow-primary-alpha: 0.06;
-    --theme-glow-secondary-alpha: 0.03;
+    /* Chart Visualization (Grayscale + Pink Emphasis) */
+    --chart-1: 245 245 245;                      /* #F5F5F5: Primary observed */
+    --chart-2: 254 44 85;                        /* #FE2C55: Highlighted / Weak region */
+    --chart-3: 125 125 125;                      /* #7D7D7D: Baseline */
+    --chart-4: 181 181 181;                      /* #B5B5B5: Reference / Prior */
+    --chart-5: 16 185 129;                       /* #10B981: Success benchmark */
 
     --radius: 0.75rem;
 
@@ -120,113 +148,44 @@
     --landing-max-width: 80rem;
     --landing-gutter: clamp(20px, 2.5vw, 36px);
   }
-
-  .dark {
-    /* ================================================================== */
-    /* Dark Appearance: Bistro canvas (#210100) + Layered Dark Wine Cards */
-    /* ================================================================== */
-    --background: var(--recut-bistro-rgb); /* #210100 Canvas */
-    --foreground: var(--recut-cream-rgb);
-    --foreground-strong: var(--recut-butter-rgb);
-
-    --canvas: var(--recut-bistro-rgb); /* #210100 */
-    --surface: var(--recut-deep-burgundy-rgb); /* #3A000C */
-    --surface-subtle: 69 7 19; /* #450713: Layered dark wine */
-    --surface-elevated: var(--recut-deep-wine-rgb); /* #550B18: Elevated surface */
-
-    --card: 69 7 19; /* #450713: Distinct from canvas */
-    --card-foreground: var(--recut-cream-rgb);
-
-    --popover: var(--surface-elevated);
-    --popover-foreground: var(--recut-cream-rgb);
-
-    /* Primary: Garnet #8C0902 with Warm Cream #F2E5C5 foreground */
-    --primary: var(--recut-garnet-rgb);
-    --primary-hover: var(--recut-indian-red-rgb);
-    --primary-active: var(--recut-burgundy-rgb);
-    --primary-foreground: var(--recut-cream-rgb); /* Preserves consistent Warm Cream button text */
-    --primary-subtle: 75 8 20;
-
-    /* Accent: Goldfinch #E6A341 */
-    --secondary: 75 8 20;
-    --secondary-foreground: var(--recut-cream-rgb);
-    --accent: var(--recut-gold-rgb);
-    --accent-foreground: var(--recut-bistro-rgb);
-    --accent-subtle: 84 24 20;
-
-    /* Muted & Borders */
-    --muted: var(--surface-subtle);
-    --muted-foreground: 179 151 134; /* Warm Cream at ~66% */
-    --border: 80 27 34;
-    --border-strong: 95 46 49;
-    --input: 80 27 34;
-    --ring: var(--recut-gold-rgb);
-
-    /* Sidebar Tokens */
-    --sidebar: var(--recut-deep-burgundy-rgb);
-    --sidebar-foreground: var(--recut-cream-rgb);
-    --sidebar-accent: var(--surface-elevated);
-    --sidebar-accent-foreground: var(--recut-cream-rgb);
-    --sidebar-border: 80 27 34;
-
-    /* Semantic Feedback Tokens */
-    --destructive: 140 9 2;
-    --destructive-foreground: 255 255 255;
-    --success: 16 185 129;
-    --success-foreground: 255 255 255;
-    --warning: 245 158 11;
-    --warning-foreground: 255 255 255;
-    --info: 59 130 246;
-    --info-foreground: 255 255 255;
-
-    /* Chart Semantic Colors */
-    --chart-1: var(--recut-garnet-rgb);
-    --chart-2: var(--recut-gold-rgb);
-    --chart-3: var(--recut-indian-red-rgb);
-    --chart-4: 16 185 129;
-    --chart-5: var(--recut-burgundy-rgb);
-
-    /* Glow Tokens */
-    --theme-glow-primary: var(--recut-burgundy-rgb);
-    --theme-glow-secondary: var(--recut-gold-rgb);
-    --theme-glow-primary-alpha: 0.16;
-    --theme-glow-secondary-alpha: 0.08;
-  }
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+  html,
+  body,
+  #root {
+    font-family: var(--font-body);
+  }
   body {
     @apply text-foreground;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-body);
     min-height: 100vh;
-    background-color: rgb(var(--background));
-    background-image: radial-gradient(circle at 75% 0%, rgba(254, 206, 121, 0.07), transparent 30%),
-                      radial-gradient(circle at 5% 80%, rgba(117, 22, 46, 0.025), transparent 28%);
-    background-attachment: fixed;
+    background-color: #0D0D0D;
     font-feature-settings: 'cv11', 'ss01';
     font-variation-settings: normal;
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+  }
   .font-serif {
     font-family: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif !important;
-  }
-  .dark body {
-    background-image: radial-gradient(circle at 80% 0%, rgba(117, 22, 46, 0.20), transparent 34%),
-                      radial-gradient(circle at 10% 90%, rgba(230, 163, 65, 0.05), transparent 28%);
   }
   #root {
     min-height: 100vh;
   }
 
-  /* Global Scrollbar matching reference Image 1 (rounded soft pill on transparent track) */
+  /* Global Scrollbar (discreet dark rounded pill on transparent track) */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(58, 0, 12, 0.14) transparent;
-  }
-  .dark * {
-    scrollbar-color: rgba(242, 229, 197, 0.16) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -237,26 +196,26 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(58, 0, 12, 0.14);
+    background-color: rgba(255, 255, 255, 0.16);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(58, 0, 12, 0.25);
-    background-clip: content-box;
-  }
-  .dark ::-webkit-scrollbar-thumb {
-    background-color: rgba(242, 229, 197, 0.16);
-    background-clip: content-box;
-  }
-  .dark ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(242, 229, 197, 0.28);
+    background-color: rgba(255, 255, 255, 0.28);
     background-clip: content-box;
   }
 }
 
 @layer utilities {
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+
+  .font-body {
+    font-family: var(--font-body);
+  }
+
   .landing-container {
     width: 100%;
     max-width: var(--landing-max-width, 80rem);
@@ -265,76 +224,28 @@
   }
 
   .theme-canvas {
-    background-color: rgb(var(--background));
-    background-image: radial-gradient(circle at 75% 0%, rgba(254, 206, 121, 0.07), transparent 30%),
-                      radial-gradient(circle at 5% 80%, rgba(117, 22, 46, 0.025), transparent 28%);
-  }
-
-  .dark .theme-canvas {
-    background-color: rgb(var(--background));
-    background-image: radial-gradient(circle at 80% 0%, rgba(117, 22, 46, 0.20), transparent 34%),
-                      radial-gradient(circle at 10% 90%, rgba(230, 163, 65, 0.05), transparent 28%);
-  }
-
-  .dark .bg-white {
-    background-color: rgb(var(--surface));
-  }
-
-  /* All filled ReCut brand buttons MUST use Warm Cream (#F2E5C5) foreground */
-  .bg-primary,
-  .bg-garnet,
-  .bg-burgundy,
-  .bg-wine,
-  .bg-bistro,
-  .bg-scarlet-500,
-  .bg-scarlet-600,
-  .bg-scarlet-700,
-  .bg-scarlet-800,
-  .bg-scarlet-900,
-  [class*="bg-[#3A000C]"],
-  [class*="bg-[#8C0902]"],
-  [class*="bg-[#75162E]"],
-  [class*="bg-[#550B18]"],
-  [class*="bg-[#210100]"] {
-    color: rgb(var(--primary-foreground)) !important;
-  }
-  .bg-primary svg,
-  .bg-garnet svg,
-  .bg-burgundy svg,
-  .bg-wine svg,
-  .bg-bistro svg,
-  .bg-scarlet-500 svg,
-  .bg-scarlet-600 svg,
-  .bg-scarlet-700 svg,
-  .bg-scarlet-800 svg,
-  .bg-scarlet-900 svg,
-  [class*="bg-[#3A000C]"] svg,
-  [class*="bg-[#8C0902]"] svg,
-  [class*="bg-[#75162E]"] svg,
-  [class*="bg-[#550B18]"] svg,
-  [class*="bg-[#210100]"] svg {
-    color: inherit;
+    background-color: #0D0D0D;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
   .glass-light {
-    background: rgba(255, 253, 248, 0.85);
+    background: rgba(26, 26, 26, 0.85);
     backdrop-filter: blur(16px);
-    border: 1px solid rgba(58, 0, 12, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .glass-dark {
-    background: rgba(58, 0, 12, 0.85);
+    background: rgba(22, 22, 22, 0.85);
     backdrop-filter: blur(16px);
-    border: 1px solid rgba(242, 229, 197, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .scrollbar-thin::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: rgba(58, 0, 12, 0.14);
+    background-color: rgba(255, 255, 255, 0.16);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
@@ -348,7 +259,7 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
   transition-property: background-color, color, border-color, box-shadow, fill, stroke;
-  transition-duration: 220ms;
+  transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -360,14 +271,14 @@ html.theme-switching *::after {
   }
 }
 
-/* Sonner Toast Notification Styling — Light green notification theme */
+/* Sonner Toast Notification Styling — Dark theme with semantic borders */
 [data-sonner-toast] {
-  --normal-bg: #ECFDF5;
-  --normal-border: #A7F3D0;
-  --normal-text: #064E3B;
-  --success-bg: #ECFDF5;
-  --success-border: #A7F3D0;
-  --success-text: #064E3B;
+  --normal-bg: #1A1A1A;
+  --normal-border: #303030;
+  --normal-text: #F5F5F5;
+  --success-bg: #1A1A1A;
+  --success-border: #059669;
+  --success-text: #34D399;
 }
 
 [data-sonner-toast] [data-close-button] {
@@ -377,7 +288,7 @@ html.theme-switching *::after {
   transform: translateY(-50%) !important;
   background-color: transparent !important;
   border: none !important;
-  color: #047857 !important;
+  color: #B5B5B5 !important;
   opacity: 0.8 !important;
   transition: opacity 0.15s, background-color 0.15s, color 0.15s !important;
   cursor: pointer !important;
@@ -386,8 +297,7 @@ html.theme-switching *::after {
 }
 
 [data-sonner-toast] [data-close-button]:hover {
-  background-color: rgba(5, 150, 105, 0.15) !important;
-  color: #064E3B !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #F5F5F5 !important;
   opacity: 1 !important;
 }
-

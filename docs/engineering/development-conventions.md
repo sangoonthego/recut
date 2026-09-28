@@ -1,13 +1,15 @@
 # Development conventions
 
 > SOT: development workflow, environment and operational limits.
-> See [architecture](../architecture/app-architecture.md) and [API contract](api-contract.md).
+> See [architecture](../architecture/app-architecture.md), [technology stack](tech-stack.md)
+> and [API contract](api-contract.md).
 
 ## Local work
 
-Use Node 22+ and the root npm lockfile. `npm install`, then `npm run dev` for the
-unchanged frontend. The optional backend is started separately; see [server setup](../../server/README.md).
-No Docker, database or AI account is required.
+Node 24 LTS is the selected next-phase baseline; the current foundation is verified on
+Node 22.14.0. Use the root npm lockfile. `npm install`, then `npm run dev` for the unchanged
+frontend. The optional backend is started separately; see [server setup](../../server/README.md).
+No Docker, database or AI account is required for the current demo.
 
 Keep FE local state (dialogs, filters, selection) in existing React/Zustand ownership.
 The existing demo deliberately still owns simulated business state. When adopting the
