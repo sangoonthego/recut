@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type InferInsertModel, type InferSelectModel } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -465,3 +465,15 @@ export const exportsTable = pgTable('exports', {
   check('exports_kind_check', sql`${table.kind} IS NULL OR ${table.kind} IN ('creative_pack', 'experiment_pack')`),
   check('exports_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('preparing', 'ready', 'failed', 'expired')`),
 ]);
+
+// Persistence-only types. Public API and domain DTOs must be mapped explicitly.
+export type ProductRow = InferSelectModel<typeof products>;
+export type NewProductRow = InferInsertModel<typeof products>;
+export type ProductSourceRow = InferSelectModel<typeof productSources>;
+export type NewProductSourceRow = InferInsertModel<typeof productSources>;
+export type ProductProfileVersionRow = InferSelectModel<typeof productProfileVersions>;
+export type NewProductProfileVersionRow = InferInsertModel<typeof productProfileVersions>;
+export type JobRow = InferSelectModel<typeof jobs>;
+export type NewJobRow = InferInsertModel<typeof jobs>;
+export type AiRunRow = InferSelectModel<typeof aiRuns>;
+export type NewAiRunRow = InferInsertModel<typeof aiRuns>;
