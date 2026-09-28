@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Playfair+Display:ital,wght@0,400..800;1,400..800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -12,36 +12,50 @@
     /* ================================================================== */
     --recut-black: #000000;
     --recut-canvas: #0D0D0D;
-    --recut-shell: #121212;
-    --recut-sidebar: #161616;
+    --recut-shell: #141414;
+    --recut-sidebar: #141414;
     --recut-surface: #1A1A1A;
-    --recut-surface-raised: #212121;
-    --recut-surface-hover: #292929;
-    --recut-surface-selected: #333333;
+    --recut-surface-raised: #202020;
+    --recut-surface-interactive: #262626;
+    --recut-surface-hover: #2D2D2D;
+    --recut-surface-selected: #353535;
     --recut-border: #303030;
     --recut-border-strong: #404040;
+    --recut-border-selected: #565656;
     --recut-text-primary: #F5F5F5;
     --recut-text-secondary: #B5B5B5;
     --recut-text-muted: #7D7D7D;
     --recut-text-disabled: #555555;
+    --recut-white: #FFFFFF;
     --recut-primary: #FE2C55;
 
     /* RGB Channel Primitives for Tailwind & alpha compositing */
     --recut-black-rgb: 0 0 0;
     --recut-canvas-rgb: 13 13 13;
-    --recut-shell-rgb: 18 18 18;
-    --recut-sidebar-rgb: 22 22 22;
+    --recut-shell-rgb: 20 20 20;
+    --recut-sidebar-rgb: 20 20 20;
     --recut-surface-rgb: 26 26 26;
-    --recut-surface-raised-rgb: 33 33 33;
-    --recut-surface-hover-rgb: 41 41 41;
-    --recut-surface-selected-rgb: 51 51 51;
+    --recut-surface-raised-rgb: 32 32 32;
+    --recut-surface-interactive-rgb: 38 38 38;
+    --recut-surface-hover-rgb: 45 45 45;
+    --recut-surface-selected-rgb: 53 53 53;
     --recut-border-rgb: 48 48 48;
     --recut-border-strong-rgb: 64 64 64;
+    --recut-border-selected-rgb: 86 86 86;
     --recut-text-primary-rgb: 245 245 245;
     --recut-text-secondary-rgb: 181 181 181;
     --recut-text-muted-rgb: 125 125 125;
     --recut-text-disabled-rgb: 85 85 85;
+    --recut-white-rgb: 255 255 255;
     --recut-primary-rgb: 254 44 85;
+
+    /* ================================================================== */
+    /* Centralized Typography Tokens                                      */
+    /* Headings / Titles: Klarheit (with Geist controlled fallback)       */
+    /* Body / General UI: Geist                                           */
+    /* ================================================================== */
+    --font-heading: 'Klarheit', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
     /* ================================================================== */
     /* Canonical Dark Appearance Semantic Tokens                          */
@@ -51,31 +65,39 @@
     --foreground-secondary: var(--recut-text-secondary-rgb); /* #B5B5B5 */
 
     --canvas: var(--recut-canvas-rgb);           /* #0D0D0D */
-    --shell: var(--recut-shell-rgb);             /* #121212: App Shell */
-    --sidebar: var(--recut-sidebar-rgb);         /* #161616: Left Rail */
+    --shell: var(--recut-shell-rgb);             /* #141414: App Shell */
+    --sidebar: var(--recut-sidebar-rgb);         /* #141414: Left Rail */
 
     --surface: var(--recut-surface-rgb);         /* #1A1A1A: Cards & Panels */
-    --surface-subtle: var(--recut-surface-raised-rgb); /* #212121: Nested panels */
-    --surface-elevated: var(--recut-surface-raised-rgb); /* #212121: Popovers */
-    --surface-hover: var(--recut-surface-hover-rgb);     /* #292929 */
-    --surface-selected: var(--recut-surface-selected-rgb); /* #333333 */
+    --surface-raised: var(--recut-surface-raised-rgb); /* #202020: Nested panels */
+    --surface-interactive: var(--recut-surface-interactive-rgb); /* #262626: Controls */
+    --surface-hover: var(--recut-surface-hover-rgb);     /* #2D2D2D */
+    --surface-selected: var(--recut-surface-selected-rgb); /* #353535 */
+    --surface-subtle: var(--recut-surface-raised-rgb); /* #202020 */
+    --surface-elevated: var(--recut-surface-raised-rgb); /* #202020 */
 
     --card: var(--recut-surface-rgb);            /* #1A1A1A */
     --card-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
 
-    --popover: var(--recut-surface-raised-rgb);   /* #212121 */
+    --popover: var(--recut-surface-raised-rgb);   /* #202020 */
     --popover-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
+
+    /* Selection Tokens (Neutral Grayscale by Default) */
+    --selection-background: var(--recut-surface-selected-rgb); /* #353535 */
+    --selection-border: var(--recut-border-selected-rgb);       /* #565656 */
+    --selection-foreground: var(--recut-white-rgb);            /* #FFFFFF */
+    --selection-indicator: var(--recut-primary-rgb);           /* #FE2C55 */
 
     /* Primary CTA & Brand Accent: #FE2C55 */
     --primary: var(--recut-primary-rgb);
-    --primary-hover: 255 67 107;
-    --primary-active: 224 32 71;
+    --primary-hover: 224 36 71;                  /* #E02447 */
+    --primary-active: 201 29 62;                 /* #C91D3E */
     --primary-foreground: 255 255 255;          /* #FFFFFF: Pure White on CTA */
     --primary-subtle: 254 44 85;
     --primary-border: 254 44 85;
 
     /* Secondary: Interactive Neutral */
-    --secondary: var(--recut-surface-hover-rgb); /* #292929 */
+    --secondary: var(--recut-surface-interactive-rgb); /* #262626 */
     --secondary-foreground: var(--recut-text-primary-rgb); /* #F5F5F5 */
 
     --accent: var(--recut-primary-rgb);
@@ -83,10 +105,11 @@
     --accent-subtle: var(--recut-surface-raised-rgb);
 
     /* Muted & Borders */
-    --muted: var(--recut-surface-raised-rgb);    /* #212121 */
+    --muted: var(--recut-surface-raised-rgb);    /* #202020 */
     --muted-foreground: var(--recut-text-muted-rgb); /* #7D7D7D */
     --border: var(--recut-border-rgb);           /* #303030: Default Border */
     --border-strong: var(--recut-border-strong-rgb); /* #404040: Strong Border */
+    --border-selected: var(--recut-border-selected-rgb); /* #565656: Selected Border */
     --input: var(--recut-surface-rgb);           /* #1A1A1A */
     --ring: 90 90 90;                            /* #5A5A5A: Restrained Neutral Focus Ring */
 
@@ -98,8 +121,8 @@
     --sidebar-collapsed-width: 72px;
     --sidebar-expanded-width: 228px;
     --sidebar-item-height: 46px;
-    --sidebar-hover-bg: #212121;
-    --sidebar-active-bg: #333333;
+    --sidebar-hover-bg: #202020;
+    --sidebar-active-bg: #353535;
     --sidebar-active-fg: #FFFFFF;
 
     /* Semantic Status Tokens (System Feedback Only) */
@@ -131,13 +154,26 @@
   * {
     @apply border-border;
   }
+  html,
+  body,
+  #root {
+    font-family: var(--font-body);
+  }
   body {
     @apply text-foreground;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-body);
     min-height: 100vh;
     background-color: #0D0D0D;
     font-feature-settings: 'cv11', 'ss01';
     font-variation-settings: normal;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
   }
   .font-serif {
     font-family: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif !important;
@@ -172,6 +208,14 @@
 }
 
 @layer utilities {
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+
+  .font-body {
+    font-family: var(--font-body);
+  }
+
   .landing-container {
     width: 100%;
     max-width: var(--landing-max-width, 80rem);

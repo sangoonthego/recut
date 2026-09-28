@@ -10,8 +10,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        heading: ['Klarheit', 'Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        body: ['Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
         serif: ['"Playfair Display"', 'Georgia', 'serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -36,9 +39,16 @@ export default {
           DEFAULT: 'rgb(var(--surface) / <alpha-value>)',
           subtle: 'rgb(var(--surface-subtle) / <alpha-value>)',
           raised: 'rgb(var(--surface-raised) / <alpha-value>)',
+          interactive: 'rgb(var(--surface-interactive) / <alpha-value>)',
           hover: 'rgb(var(--surface-hover) / <alpha-value>)',
           selected: 'rgb(var(--surface-selected) / <alpha-value>)',
           elevated: 'rgb(var(--surface-elevated) / <alpha-value>)',
+        },
+        selection: {
+          DEFAULT: 'rgb(var(--selection-background) / <alpha-value>)',
+          border: 'rgb(var(--selection-border) / <alpha-value>)',
+          foreground: 'rgb(var(--selection-foreground) / <alpha-value>)',
+          indicator: 'rgb(var(--selection-indicator) / <alpha-value>)',
         },
         primary: {
           DEFAULT: 'rgb(var(--primary) / <alpha-value>)',
@@ -90,6 +100,7 @@ export default {
         border: {
           DEFAULT: 'rgb(var(--border) / <alpha-value>)',
           strong: 'rgb(var(--border-strong) / <alpha-value>)',
+          selected: 'rgb(var(--border-selected) / <alpha-value>)',
         },
         input: 'rgb(var(--input) / <alpha-value>)',
         ring: 'rgb(var(--ring) / <alpha-value>)',
