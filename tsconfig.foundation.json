@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["server/**/*.ts", "ai/**/*.ts", "contracts/**/*.ts", "tests/**/*.ts"]
+  "include": ["server/**/*.ts", "ai/**/*.ts", "contracts/**/*.ts", "tests/**/*.ts", "scripts/db/**/*.ts", "drizzle.config.ts"]
 }
