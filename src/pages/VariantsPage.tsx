@@ -125,10 +125,10 @@ export function VariantsPage() {
         {/* TOP HEADER                                               */}
         {/* ======================================================== */}
         <div className="pb-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Bước 6 / 7 · Generation
           </span>
-          <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
+          <h1 className="mt-0.5 text-2xl font-bold text-foreground sm:text-3xl">
             So sánh biến thể
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground max-w-2xl">
@@ -141,38 +141,38 @@ export function VariantsPage() {
         {/* ======================================================== */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {/* Chip 1: Angle */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Tag className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{activeAngle?.title || 'Proof-first Demo'}</span>
           </div>
 
           {/* Chip 2: Tone */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Gem className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{creativeSettings.tone}</span>
           </div>
 
           {/* Chip 3: Duration */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{creativeSettings.duration}</span>
           </div>
 
           {/* Chip 4: Language */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Globe className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{creativeSettings.language}</span>
           </div>
 
           {/* Chip 5: Format */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{creativeSettings.format}</span>
           </div>
 
           {/* Chip 6: Objective */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-xs">
-            <Target className="h-3.5 w-3.5 text-primary" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
+            <Target className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{creativeSettings.objective}</span>
           </div>
         </div>
@@ -185,12 +185,12 @@ export function VariantsPage() {
           {/* Card 1 (Left): Biến đang thử nghiệm */}
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
             <div className="flex items-center justify-between pb-2">
-              <h3 className="text-xs font-bold text-ink">Biến đang thử nghiệm</h3>
+              <h3 className="text-xs font-bold text-foreground">Biến đang thử nghiệm</h3>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsAxisModalOpen(true)}
-                className="h-7 gap-1.5 rounded-lg border-border text-[11px] font-semibold text-ink hover:bg-surface-alt px-2.5"
+                className="h-7 gap-1.5 rounded-lg border-border text-[11px] font-semibold text-foreground hover:bg-surface-hover px-2.5"
               >
                 <Edit2 className="h-3 w-3 text-muted-foreground" />
                 Thay đổi
@@ -199,61 +199,61 @@ export function VariantsPage() {
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-medium">Thay đổi duy nhất</span>
-              <span className="rounded-md bg-primary/10 border border-primary/20 px-2 py-0.5 text-xs font-bold text-primary">
+              <span className="rounded-md bg-surface-interactive border border-border px-2 py-0.5 text-xs font-semibold text-foreground">
                 Hook execution
               </span>
             </div>
 
-            <div className="mt-3 flex items-center gap-3 pt-2 border-t border-border/60 text-xs">
+            <div className="mt-3 flex items-center gap-3 pt-2 border-t border-border text-xs">
               <div className="flex items-center gap-1.5">
                 <span className="flex h-4 w-4 items-center justify-center rounded-full bg-surface-raised border border-border text-[10px] font-bold text-foreground">
                   A
                 </span>
-                <span className="font-semibold text-ink">Outcome Hook</span>
+                <span className="font-semibold text-foreground">Outcome Hook</span>
               </div>
 
               <div className="flex items-center gap-1.5">
                 <span className="flex h-4 w-4 items-center justify-center rounded-full bg-surface-raised border border-border text-[10px] font-bold text-foreground">
                   B
                 </span>
-                <span className="font-semibold text-ink">Question Hook</span>
+                <span className="font-semibold text-foreground">Question Hook</span>
               </div>
 
               <div className="flex items-center gap-1.5">
                 <span className="flex h-4 w-4 items-center justify-center rounded-full bg-surface-raised border border-border text-[10px] font-bold text-foreground">
                   C
                 </span>
-                <span className="font-semibold text-ink">Proof Preview</span>
+                <span className="font-semibold text-foreground">Proof Preview</span>
               </div>
             </div>
           </div>
 
           {/* Card 2 (Right): Giữ nguyên (không thay đổi) */}
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-            <h3 className="text-xs font-bold text-ink mb-2">Giữ nguyên (không thay đổi)</h3>
+            <h3 className="text-xs font-bold text-foreground mb-2">Giữ nguyên (không thay đổi)</h3>
 
             <div className="flex flex-wrap gap-2">
-              <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
+              <div className="flex items-center gap-1.5 rounded-lg bg-surface-interactive border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 <Lock className="h-3 w-3 text-muted-foreground" />
                 <span>Proof-first Demo</span>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
+              <div className="flex items-center gap-1.5 rounded-lg bg-surface-interactive border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 <Lock className="h-3 w-3 text-muted-foreground" />
                 <span>Ceramide + review</span>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
+              <div className="flex items-center gap-1.5 rounded-lg bg-surface-interactive border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 <Lock className="h-3 w-3 text-muted-foreground" />
                 <span>CTA mua ngay</span>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
+              <div className="flex items-center gap-1.5 rounded-lg bg-surface-interactive border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 <Lock className="h-3 w-3 text-muted-foreground" />
                 <span>15s</span>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg bg-surface-alt/70 border border-border/80 px-2.5 py-1 text-xs font-medium text-ink/80">
+              <div className="flex items-center gap-1.5 rounded-lg bg-surface-interactive border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 <Lock className="h-3 w-3 text-muted-foreground" />
                 <span>9:16</span>
               </div>
@@ -273,17 +273,17 @@ export function VariantsPage() {
               <div
                 key={variant.id}
                 className={cn(
-                  'flex flex-col rounded-2xl border bg-surface p-4 shadow-sm transition-all',
+                  'flex flex-col rounded-2xl border p-4 shadow-sm transition-all',
                   isSelected
-                    ? 'border-2 border-primary ring-1 ring-primary/20 shadow-md'
-                    : 'border-border/80 opacity-90'
+                    ? 'bg-surface-selected border-border-selected ring-1 ring-border-selected'
+                    : 'bg-surface border-border opacity-90 hover:opacity-100 hover:border-border-strong'
                 )}
               >
                 {/* Top Section: Split into 9:16 Preview + Info */}
                 <div className="grid grid-cols-12 gap-3 pb-3">
 
                   {/* Left (col-span-5): 9:16 Video Player Box */}
-                  <div className="col-span-5 relative aspect-[9/16] rounded-xl overflow-hidden bg-ink border border-border/80 shadow-xs group">
+                  <div className="col-span-5 relative aspect-[9/16] rounded-xl overflow-hidden bg-black border border-border shadow-xs group">
                     <img
                       src={variant.thumbnailSrc}
                       alt={variant.title}
@@ -333,14 +333,14 @@ export function VariantsPage() {
                     <div>
                       {/* Title & Tag */}
                       <div className="flex items-start gap-1.5">
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-bold bg-surface-raised border border-border text-foreground mt-0.5">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-bold bg-surface-interactive border border-border text-foreground mt-0.5">
                           {variant.letter}
                         </span>
                         <div>
-                          <h4 className="text-xs font-bold text-ink leading-snug">
+                          <h4 className={cn("text-xs font-bold leading-snug", isSelected ? "text-white" : "text-foreground")}>
                             {variant.title}
                           </h4>
-                          <span className="text-[10px] font-semibold text-primary">
+                          <span className="text-[10px] font-medium text-muted-foreground">
                             {variant.tag}
                           </span>
                         </div>
@@ -348,28 +348,28 @@ export function VariantsPage() {
 
                       {/* Thay đổi */}
                       <div className="mt-2 text-[11px]">
-                        <span className="font-bold text-ink">Thay đổi</span>
+                        <span className="font-bold text-foreground">Thay đổi</span>
                         <p className="text-muted-foreground mt-0.5 font-medium leading-tight">
                           {variant.changeDescription}
                         </p>
                       </div>
 
                       {/* Spoken Quote Box */}
-                      <div className="mt-2 rounded-xl bg-surface-raised border border-border p-2 text-[11px] font-medium text-ink leading-relaxed">
-                        <span className="text-primary font-bold text-sm leading-none mr-1">“</span>
+                      <div className="mt-2 rounded-xl bg-surface-raised border border-border p-2 text-[11px] font-medium text-foreground leading-relaxed">
+                        <span className="text-muted-foreground font-bold text-sm leading-none mr-1">“</span>
                         {variant.voiceoverQuote}
-                        <span className="text-primary font-bold text-sm leading-none ml-1">”</span>
+                        <span className="text-muted-foreground font-bold text-sm leading-none ml-1">”</span>
                       </div>
                     </div>
 
                     {/* Locked items */}
-                    <div className="mt-2 pt-2 border-t border-border/60 space-y-1 text-[10px] text-muted-foreground font-medium">
+                    <div className="mt-2 pt-2 border-t border-border space-y-1 text-[10px] text-muted-foreground font-medium">
                       <div className="flex items-center gap-1.5">
-                        <FileText className="h-3 w-3 text-muted-foreground/70" />
+                        <FileText className="h-3 w-3 text-muted-foreground" />
                         <span>Kịch bản: Giống nhau</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <Target className="h-3 w-3 text-muted-foreground/70" />
+                        <Target className="h-3 w-3 text-muted-foreground" />
                         <span>Góc nội dung: Giống nhau</span>
                       </div>
                     </div>
@@ -378,16 +378,16 @@ export function VariantsPage() {
                 </div>
 
                 {/* Bottom: Selection Button */}
-                <div className="mt-auto pt-2 border-t border-border/70">
+                <div className="mt-auto pt-2 border-t border-border">
                   <Button
                     type="button"
-                    variant={isSelected ? "outline" : "outline"}
+                    variant="outline"
                     onClick={() => handleToggleSelect(variant.id, variant.title)}
                     className={cn(
-                      'w-full h-9 rounded-xl text-xs font-bold transition-all',
+                      'w-full h-9 rounded-xl text-xs font-semibold transition-all',
                       isSelected
-                        ? 'border-2 border-primary bg-primary/10 text-primary hover:bg-primary/15'
-                        : 'border-border bg-surface text-ink hover:bg-surface-alt font-semibold'
+                        ? 'border-border-selected bg-surface-interactive text-white hover:bg-surface-hover font-bold'
+                        : 'border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground'
                     )}
                   >
                     {isSelected ? (
@@ -413,20 +413,20 @@ export function VariantsPage() {
           <Button
             variant="outline"
             onClick={() => navigate('/app/projects/demo/script')}
-            className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-ink shadow-sm hover:bg-surface-alt"
+            className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-hover"
           >
             <ArrowLeft className="h-4 w-4" />
             Quay lại
           </Button>
 
-          <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-medium">
             <CheckCircle2 className="h-4 w-4" />
             <span>Đã lưu 1 phút trước</span>
           </div>
 
           <Button
             onClick={handleContinue}
-            className="h-10 gap-2 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-6 text-xs font-bold text-white shadow-md shadow-primary/20 transition-all active:scale-95 cursor-pointer"
+            className="h-10 gap-2 rounded-xl bg-primary hover:bg-primary/90 px-6 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all active:scale-95 cursor-pointer"
           >
             Tiếp tục với {selectedCount} biến thể
             <ArrowRight className="h-4 w-4" />
@@ -444,10 +444,10 @@ export function VariantsPage() {
             <div>
               <DialogHeader>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded bg-primary text-primary-foreground text-xs font-bold">
+                  <span className="flex h-5 w-5 items-center justify-center rounded bg-surface-interactive border border-border text-foreground text-xs font-bold">
                     {activePreviewVariant.letter}
                   </span>
-                  <DialogTitle className="text-base font-bold text-ink">
+                  <DialogTitle className="text-base font-bold text-foreground">
                     {activePreviewVariant.title} · Xem trước
                   </DialogTitle>
                 </div>
@@ -456,7 +456,7 @@ export function VariantsPage() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="mt-4 relative aspect-[9/16] w-full max-w-[260px] mx-auto rounded-2xl overflow-hidden bg-ink shadow-lg border border-border">
+              <div className="mt-4 relative aspect-[9/16] w-full max-w-[260px] mx-auto rounded-2xl overflow-hidden bg-black shadow-lg border border-border">
                 <img
                   src={activePreviewVariant.thumbnailSrc}
                   alt={activePreviewVariant.title}
@@ -467,7 +467,7 @@ export function VariantsPage() {
 
                 {/* Opening Overlay Text */}
                 <div className="absolute top-6 left-4 right-4">
-                  <span className="rounded bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 uppercase">
+                  <span className="rounded bg-surface-interactive border border-border text-foreground text-[10px] font-semibold px-1.5 py-0.5 uppercase">
                     {previewSeconds <= 3 ? '0–3s Hook' : '3–15s Body'}
                   </span>
                   <p className="mt-1.5 text-xs font-black text-white uppercase leading-tight drop-shadow-md">
@@ -477,7 +477,7 @@ export function VariantsPage() {
 
                 {/* Spoken Voice Subtitle Box */}
                 <div className="absolute bottom-12 left-3 right-3 rounded-xl bg-black/70 backdrop-blur-xs p-2.5 border border-white/10 text-white">
-                  <div className="flex items-center gap-1 text-[10px] text-accent font-bold mb-0.5">
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-bold mb-0.5">
                     <Volume2 className="h-3 w-3" />
                     <span>Lời thoại Voice-over:</span>
                   </div>
@@ -490,7 +490,7 @@ export function VariantsPage() {
                 <button
                   type="button"
                   onClick={handleTogglePreviewPlay}
-                  className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary hover:bg-[#FF436B] text-white shadow-xl hover:scale-105 transition-all"
+                  className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl hover:scale-105 transition-all"
                 >
                   {isPreviewPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />
@@ -517,7 +517,7 @@ export function VariantsPage() {
               <DialogFooter className="mt-4">
                 <Button
                   onClick={() => setActivePreviewVariant(null)}
-                  className="w-full rounded-xl bg-surface-alt text-ink hover:bg-surface-alt/80 border border-border text-xs font-bold"
+                  className="w-full rounded-xl bg-surface-interactive text-foreground hover:bg-surface-hover border border-border text-xs font-semibold"
                 >
                   Đóng
                 </Button>
@@ -533,7 +533,7 @@ export function VariantsPage() {
       <Dialog open={isAxisModalOpen} onOpenChange={setIsAxisModalOpen}>
         <DialogContent className="sm:max-w-md bg-surface border-border rounded-2xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-ink">
+            <DialogTitle className="text-base font-bold text-foreground">
               Thiết lập trục biến thể (Variation Axis)
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
@@ -542,19 +542,19 @@ export function VariantsPage() {
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
-            <div className="rounded-xl border-2 border-primary bg-primary/5 p-3.5">
+            <div className="rounded-xl border-2 border-border-selected bg-surface-selected p-3.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-primary">Hook execution (Khuyên dùng)</span>
-                <span className="rounded bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-bold">Mặc định</span>
+                <span className="font-bold text-white">Hook execution (Khuyên dùng)</span>
+                <span className="rounded bg-surface-interactive border border-border text-foreground px-1.5 py-0.5 text-[10px] font-bold">Mặc định</span>
               </div>
               <p className="mt-1 text-muted-foreground leading-relaxed text-[11px]">
                 Chỉ thay đổi cách mở đầu 0–3s (Voice, overlay text & visual mở đầu). Phần thân 3–15s giữ nguyên 100%.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-surface-alt/40 p-3.5 opacity-60">
+            <div className="rounded-xl border border-border bg-surface-raised p-3.5 opacity-60">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-ink">CTA & Offer variation</span>
+                <span className="font-bold text-foreground">CTA & Offer variation</span>
                 <span className="text-[10px] text-muted-foreground">Sắp ra mắt</span>
               </div>
               <p className="mt-1 text-muted-foreground leading-relaxed text-[11px]">
@@ -566,7 +566,7 @@ export function VariantsPage() {
           <DialogFooter>
             <Button
               onClick={() => setIsAxisModalOpen(false)}
-              className="w-full bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-md shadow-primary/20"
             >
               Giữ cấu hình Hook execution
             </Button>
