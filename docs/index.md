@@ -16,8 +16,10 @@ ReCut documentation is modular. Each topic has exactly one Source of Truth
 | Demo presentation | [`demo/demo-walkthrough.md`](demo/demo-walkthrough.md) |
 | UI/UX system | [`engineering/design-system.md`](engineering/design-system.md) |
 | Physical boundaries and vocabulary | [`engineering/project-structure.md`](engineering/project-structure.md) |
+| Technology selection and version policy | [`engineering/tech-stack.md`](engineering/tech-stack.md) |
 | API conventions and workflow | [`engineering/api-contract.md`](engineering/api-contract.md) |
 | Wire schemas | [`../contracts/README.md`](../contracts/README.md) |
+| Database V1 implementation direction | [`../database/README.md`](../database/README.md) |
 | Development workflow | [`engineering/development-conventions.md`](engineering/development-conventions.md) |
 | Implementation roadmap | [`implementation/implementation-roadmap.md`](implementation/implementation-roadmap.md) |
 | QA | [`quality/qa-strategy.md`](quality/qa-strategy.md) |
