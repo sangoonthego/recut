@@ -4,7 +4,7 @@ export type ApiErrorDto = components['schemas']['Error'];
 export class PublicApiError extends Error {
   constructor(public readonly status: number, public readonly payload: ApiErrorDto) { super(payload.message); }
 }
-type HttpMethod = 'get' | 'post';
+type HttpMethod = 'get' | 'post' | 'put' | 'patch';
 type PathFor<M extends HttpMethod> = { [P in keyof paths]: paths[P][M] extends { responses: unknown } ? P : never }[keyof paths];
 type Operation<P extends keyof paths, M extends HttpMethod> = paths[P][M];
 type RequestBody<O> = O extends { requestBody: { content: { 'application/json': infer B } } } ? B : never;
@@ -34,3 +34,9 @@ export function createPublicClient(getToken: () => string | undefined, baseUrl =
     return result as ResponseBody<Operation<P, M>>;
   };
 }
+
+/** Browser client. Development authentication is injected by Vite's server-side proxy. */
+export const publicClient = createPublicClient(() => {
+  if (typeof window === 'undefined') return undefined;
+  return window.sessionStorage.getItem('recut.devToken') ?? undefined;
+});
