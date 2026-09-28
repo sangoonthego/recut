@@ -70,8 +70,8 @@ export function MobilePipelineProgress() {
                   }}
                   className={cn(
                     'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors',
-                    isCurrent && 'bg-primary/10',
-                    canClick && !isCurrent && 'hover:bg-surface-alt',
+                    isCurrent && 'bg-surface-selected border border-border-selected',
+                    canClick && !isCurrent && 'hover:bg-surface-interactive',
                     isLocked && 'opacity-40 cursor-not-allowed'
                   )}
                 >
@@ -79,8 +79,8 @@ export function MobilePipelineProgress() {
                     className={cn(
                       'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0',
                       isCurrent && 'bg-primary text-white shadow-xs',
-                      isCompleted && !isCurrent && 'bg-surface-selected text-[#F5F5F5] border border-border-strong',
-                      !isCompleted && !isCurrent && 'bg-surface-raised border border-border text-muted-foreground'
+                      isCompleted && !isCurrent && 'bg-surface-selected text-[#F5F5F5] border border-border-selected',
+                      !isCompleted && !isCurrent && 'bg-surface-raised border border-border-strong text-muted-foreground'
                     )}
                   >
                     {isCompleted && !isCurrent ? (
@@ -94,9 +94,9 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'text-sm font-medium',
-                      isCurrent && 'text-primary font-semibold',
+                      isCurrent && 'text-white font-bold',
                       isCompleted && !isCurrent && 'text-foreground font-semibold',
-                      !isCompleted && !isCurrent && !isLocked && 'text-foreground',
+                      !isCompleted && !isCurrent && !isLocked && 'text-foreground-secondary',
                       isLocked && 'text-muted-foreground'
                     )}
                   >

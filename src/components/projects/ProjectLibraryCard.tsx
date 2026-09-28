@@ -54,11 +54,10 @@ const insightTextStyles: Record<ProjectInsight['kind'], string> = {
 
 export function ProjectPipelineProgress({
   currentStage,
-  mode: _mode,
   compact = false,
 }: {
   currentStage: number;
-  mode: 'Generation' | 'Optimizer';
+  mode?: 'Generation' | 'Optimizer';
   compact?: boolean;
 }) {
   return (
