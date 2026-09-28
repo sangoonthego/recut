@@ -1,0 +1,467 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+const jsonObject = <T extends Record<string, unknown>>(name: string) => jsonb(name).$type<T>();
+const timestampUtc = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const vectorUnspecified = customType<{ data: number[]; driverData: string }>({
+  dataType: () => 'vector',
+  toDriver: (value) => `[${value.join(',')}]`,
+  fromDriver: (value) => value.slice(1, -1).split(',').filter(Boolean).map(Number),
+});
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey(),
+  email: varchar('email', { length: 255 }).notNull().unique('users_email_unique'),
+  fullName: varchar('full_name', { length: 255 }),
+  role: varchar('role', { length: 32 }),
+  avatarUrl: text('avatar_url'),
+  status: varchar('status', { length: 24 }),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  check('users_role_check', sql`${table.role} IS NULL OR ${table.role} IN ('marketer', 'reviewer', 'admin')`),
+  check('users_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('active', 'disabled')`),
+]);
+
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey(),
+  ownerUserId: uuid('owner_user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
+  title: varchar('title', { length: 255 }).notNull(),
+  description: text('description'),
+  status: varchar('status', { length: 32 }),
+  currentStage: varchar('current_stage', { length: 32 }),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  unique('projects_owner_idempotency_unique').on(table.ownerUserId, table.idempotencyKey),
+  index('projects_owner_user_id_idx').on(table.ownerUserId),
+  check('projects_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('DRAFT', 'PRODUCT_READY', 'PROFILE_CONFIRMED', 'SETUP_READY', 'ANGLE_SELECTED', 'SCRIPT_CONFIRMED', 'VARIANTS_READY', 'RENDERED', 'EXPORTED', 'FAILED', 'ARCHIVED')`),
+  check('projects_current_stage_check', sql`${table.currentStage} IS NULL OR ${table.currentStage} IN ('1', '2', '3', '4', '5', '6', '7')`),
+]);
+
+export const assets = pgTable('assets', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'restrict' }),
+  assetType: varchar('asset_type', { length: 24 }),
+  storageProvider: varchar('storage_provider', { length: 32 }),
+  storageKey: text('storage_key').notNull(),
+  originalFilename: text('original_filename'),
+  mimeType: varchar('mime_type', { length: 128 }).notNull(),
+  sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  durationMs: integer('duration_ms'),
+  checksum: varchar('checksum', { length: 128 }),
+  status: varchar('status', { length: 24 }),
+  metadata: jsonObject<Record<string, unknown>>('metadata'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('assets_project_id_idx').on(table.projectId),
+  check('assets_asset_type_check', sql`${table.assetType} IS NULL OR ${table.assetType} IN ('image', 'video', 'audio', 'thumbnail', 'json', 'export')`),
+  check('assets_storage_provider_check', sql`${table.storageProvider} IS NULL OR ${table.storageProvider} IN ('s3', 'gdrive', 'local', 'other')`),
+  check('assets_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('pending', 'ready', 'failed', 'deleted')`),
+  check('assets_size_bytes_check', sql`${table.sizeBytes} >= 0`),
+]);
+
+export const jobs = pgTable('jobs', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  jobType: varchar('job_type', { length: 64 }).notNull(),
+  targetType: varchar('target_type', { length: 64 }),
+  targetId: uuid('target_id'),
+  status: varchar('status', { length: 32 }).notNull(),
+  stage: varchar('stage', { length: 32 }),
+  idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
+  payload: jsonObject<Record<string, unknown>>('payload'),
+  result: jsonObject<Record<string, unknown>>('result'),
+  attempt: integer('attempt').default(0).notNull(),
+  maxAttempts: integer('max_attempts').default(3).notNull(),
+  errorCode: varchar('error_code', { length: 64 }),
+  errorMessage: text('error_message'),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+  startedAt: timestampUtc('started_at'),
+  completedAt: timestampUtc('completed_at'),
+}, (table) => [
+  unique('jobs_project_type_idempotency_unique').on(table.projectId, table.jobType, table.idempotencyKey),
+  index('jobs_project_status_idx').on(table.projectId, table.status),
+  index('jobs_status_created_at_idx').on(table.status, table.createdAt),
+  check('jobs_status_check', sql`${table.status} IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED_RETRYABLE', 'FAILED_FINAL', 'CANCELLED')`),
+  check('jobs_stage_check', sql`${table.stage} IS NULL OR ${table.stage} IN ('ANALYZING', 'PLANNING', 'GENERATING', 'VALIDATING', 'RENDERING')`),
+  check('jobs_attempt_check', sql`${table.attempt} >= 0 AND ${table.maxAttempts} > 0 AND ${table.attempt} <= ${table.maxAttempts}`),
+]);
+
+export const aiRuns = pgTable('ai_runs', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'restrict' }),
+  capability: varchar('capability', { length: 64 }),
+  provider: varchar('provider', { length: 64 }),
+  model: varchar('model', { length: 128 }),
+  modelVersion: varchar('model_version', { length: 128 }),
+  promptVersion: varchar('prompt_version', { length: 64 }),
+  inputSnapshot: jsonObject<Record<string, unknown>>('input_snapshot'),
+  outputSnapshot: jsonObject<Record<string, unknown>>('output_snapshot'),
+  config: jsonObject<Record<string, unknown>>('config'),
+  status: varchar('status', { length: 24 }),
+  latencyMs: integer('latency_ms'),
+  costMetadata: jsonObject<Record<string, unknown>>('cost_metadata'),
+  errorCode: varchar('error_code', { length: 64 }),
+  createdAt: timestampUtc('created_at').notNull(),
+  completedAt: timestampUtc('completed_at'),
+}, (table) => [
+  index('ai_runs_project_id_idx').on(table.projectId),
+  index('ai_runs_capability_created_at_idx').on(table.capability, table.createdAt),
+  check('ai_runs_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('running', 'succeeded', 'failed')`),
+  check('ai_runs_latency_ms_check', sql`${table.latencyMs} IS NULL OR ${table.latencyMs} >= 0`),
+]);
+
+export const products = pgTable('products', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().unique('products_project_id_unique')
+    .references(() => projects.id, { onDelete: 'restrict' }),
+  name: varchar('name', { length: 255 }),
+  brand: varchar('brand', { length: 255 }),
+  category: varchar('category', { length: 64 }),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+});
+
+export const productSources = pgTable('product_sources', {
+  id: uuid('id').primaryKey(),
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+  sourceType: varchar('source_type', { length: 24 }),
+  sourceUrl: text('source_url'),
+  rawPayload: jsonObject<Record<string, unknown>>('raw_payload'),
+  scrapeStatus: varchar('scrape_status', { length: 24 }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('product_sources_product_id_idx').on(table.productId),
+  check('product_sources_source_type_check', sql`${table.sourceType} IS NULL OR ${table.sourceType} IN ('url', 'manual', 'upload')`),
+]);
+
+export const productMedia = pgTable('product_media', {
+  id: uuid('id').primaryKey(),
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+  assetId: uuid('asset_id').notNull().references(() => assets.id, { onDelete: 'restrict' }),
+  role: varchar('role', { length: 32 }),
+  sortOrder: integer('sort_order').default(0),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  unique('product_media_product_asset_unique').on(table.productId, table.assetId),
+  check('product_media_role_check', sql`${table.role} IS NULL OR ${table.role} IN ('hero', 'gallery', 'demo', 'extra_upload')`),
+  check('product_media_sort_order_check', sql`${table.sortOrder} IS NULL OR ${table.sortOrder} >= 0`),
+]);
+
+export const productProfileVersions = pgTable('product_profile_versions', {
+  id: uuid('id').primaryKey(),
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+  versionNo: integer('version_no').notNull(),
+  status: varchar('status', { length: 24 }),
+  name: varchar('name', { length: 255 }),
+  brand: varchar('brand', { length: 255 }),
+  category: varchar('category', { length: 64 }),
+  description: text('description'),
+  benefits: jsonb('benefits').$type<unknown>(),
+  usps: jsonb('usps').$type<unknown>(),
+  ingredients: jsonb('ingredients').$type<unknown>(),
+  claims: jsonb('claims').$type<unknown>(),
+  targetAudience: text('target_audience'),
+  missingFields: jsonb('missing_fields').$type<unknown>(),
+  sourceTrace: jsonObject<Record<string, unknown>>('source_trace'),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'restrict' }),
+  confirmedAt: timestampUtc('confirmed_at'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  unique('product_profile_versions_product_version_unique').on(table.productId, table.versionNo),
+  check('product_profile_versions_version_check', sql`${table.versionNo} > 0`),
+  check('product_profile_versions_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('draft', 'approved', 'superseded')`),
+]);
+
+export const creativeSetupVersions = pgTable('creative_setup_versions', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  versionNo: integer('version_no').notNull(),
+  platform: varchar('platform', { length: 32 }),
+  objective: varchar('objective', { length: 64 }),
+  language: varchar('language', { length: 16 }),
+  tone: varchar('tone', { length: 64 }),
+  durationSec: integer('duration_sec'),
+  aspectRatio: varchar('aspect_ratio', { length: 16 }),
+  voiceConfig: jsonObject<Record<string, unknown>>('voice_config'),
+  brandConstraints: jsonObject<Record<string, unknown>>('brand_constraints'),
+  extraConstraints: jsonObject<Record<string, unknown>>('extra_constraints'),
+  status: varchar('status', { length: 24 }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  unique('creative_setup_versions_project_version_unique').on(table.projectId, table.versionNo),
+  check('creative_setup_versions_version_check', sql`${table.versionNo} > 0`),
+  check('creative_setup_versions_duration_check', sql`${table.durationSec} IS NULL OR ${table.durationSec} > 0`),
+  check('creative_setup_versions_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('draft', 'approved', 'superseded')`),
+]);
+
+export const creativeAngles = pgTable('creative_angles', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  setupVersionId: uuid('setup_version_id').references(() => creativeSetupVersions.id, { onDelete: 'restrict' }),
+  batchNo: integer('batch_no'),
+  rankNo: integer('rank_no'),
+  name: varchar('name', { length: 255 }),
+  description: text('description'),
+  rationale: text('rationale'),
+  status: varchar('status', { length: 24 }),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  selectedBy: uuid('selected_by').references(() => users.id, { onDelete: 'restrict' }),
+  selectedAt: timestampUtc('selected_at'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('creative_angles_project_id_idx').on(table.projectId),
+  check('creative_angles_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('candidate', 'selected', 'rejected')`),
+  check('creative_angles_rank_check', sql`(${table.batchNo} IS NULL OR ${table.batchNo} >= 0) AND (${table.rankNo} IS NULL OR ${table.rankNo} >= 0)`),
+]);
+
+export const scripts = pgTable('scripts', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  angleId: uuid('angle_id').references(() => creativeAngles.id, { onDelete: 'restrict' }),
+  parentScriptId: uuid('parent_script_id'),
+  versionNo: integer('version_no').notNull(),
+  role: varchar('role', { length: 24 }),
+  status: varchar('status', { length: 24 }),
+  language: varchar('language', { length: 16 }).notNull(),
+  features: jsonb('features').$type<unknown>(),
+  claimsUsed: jsonb('claims_used').$type<unknown>(),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'restrict' }),
+  confirmedAt: timestampUtc('confirmed_at'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  foreignKey({ name: 'scripts_parent_script_id_fk', columns: [table.parentScriptId], foreignColumns: [table.id] }).onDelete('restrict'),
+  index('scripts_project_id_idx').on(table.projectId),
+  check('scripts_version_check', sql`${table.versionNo} > 0`),
+  check('scripts_role_check', sql`${table.role} IS NULL OR ${table.role} IN ('control', 'variant')`),
+  check('scripts_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('draft', 'confirmed', 'superseded')`),
+]);
+
+export const scriptScenes = pgTable('script_scenes', {
+  id: uuid('id').primaryKey(),
+  scriptId: uuid('script_id').notNull().references(() => scripts.id, { onDelete: 'restrict' }),
+  sortOrder: integer('sort_order').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  functionalRole: varchar('functional_role', { length: 32 }),
+  voiceOver: text('voice_over'),
+  textOverlay: text('text_overlay'),
+  visualDirection: text('visual_direction'),
+  productState: jsonObject<Record<string, unknown>>('product_state'),
+  metadata: jsonObject<Record<string, unknown>>('metadata'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  unique('script_scenes_script_sort_unique').on(table.scriptId, table.sortOrder),
+  check('script_scenes_sort_check', sql`${table.sortOrder} >= 0`),
+  check('script_scenes_timing_check', sql`${table.startMs} >= 0 AND ${table.endMs} > ${table.startMs}`),
+]);
+
+export const patterns = pgTable('patterns', {
+  id: uuid('id').primaryKey(),
+  category: varchar('category', { length: 64 }),
+  objective: varchar('objective', { length: 64 }),
+  platform: varchar('platform', { length: 32 }),
+  structure: jsonObject<Record<string, unknown>>('structure'),
+  summary: text('summary'),
+  sourceType: varchar('source_type', { length: 32 }),
+  sourceRef: text('source_ref'),
+  provenance: jsonObject<Record<string, unknown>>('provenance'),
+  performancePrior: jsonObject<Record<string, unknown>>('performance_prior'),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestampUtc('created_at').notNull(),
+});
+
+export const patternEmbeddings = pgTable('pattern_embeddings', {
+  id: uuid('id').primaryKey(),
+  patternId: uuid('pattern_id').notNull().references(() => patterns.id, { onDelete: 'restrict' }),
+  embedding: vectorUnspecified('embedding'),
+  embeddingModel: varchar('embedding_model', { length: 128 }).notNull(),
+  modelVersion: varchar('model_version', { length: 128 }),
+  embeddingDim: integer('embedding_dim').notNull(),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('pattern_embeddings_pattern_id_idx').on(table.patternId),
+  check('pattern_embeddings_dimension_check', sql`${table.embeddingDim} > 0 AND (${table.embedding} IS NULL OR vector_dims(${table.embedding}) = ${table.embeddingDim})`),
+]);
+
+export const patternRetrievals = pgTable('pattern_retrievals', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  patternId: uuid('pattern_id').notNull().references(() => patterns.id, { onDelete: 'restrict' }),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  queryContext: jsonObject<Record<string, unknown>>('query_context'),
+  similarityScore: numeric('similarity_score', { precision: 8, scale: 6 }),
+  rerankScore: numeric('rerank_score', { precision: 8, scale: 6 }),
+  rankNo: integer('rank_no').notNull(),
+  reason: text('reason'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('pattern_retrievals_project_id_idx').on(table.projectId),
+  check('pattern_retrievals_rank_check', sql`${table.rankNo} > 0`),
+  check('pattern_retrievals_similarity_check', sql`${table.similarityScore} IS NULL OR (${table.similarityScore} >= 0 AND ${table.similarityScore} <= 1)`),
+  check('pattern_retrievals_rerank_check', sql`${table.rerankScore} IS NULL OR (${table.rerankScore} >= 0 AND ${table.rerankScore} <= 1)`),
+]);
+
+export const interventionCandidates = pgTable('intervention_candidates', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  controlScriptId: uuid('control_script_id').notNull().references(() => scripts.id, { onDelete: 'restrict' }),
+  batchNo: integer('batch_no'),
+  rankNo: integer('rank_no'),
+  interventionType: varchar('intervention_type', { length: 64 }),
+  target: varchar('target', { length: 64 }),
+  currentValue: jsonb('current_value').$type<unknown>(),
+  proposedValue: jsonb('proposed_value').$type<unknown>(),
+  observation: text('observation'),
+  hypothesis: text('hypothesis'),
+  confidence: numeric('confidence', { precision: 5, scale: 4 }),
+  status: varchar('status', { length: 24 }),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('intervention_candidates_project_id_idx').on(table.projectId),
+  check('intervention_candidates_rank_check', sql`(${table.batchNo} IS NULL OR ${table.batchNo} >= 0) AND (${table.rankNo} IS NULL OR ${table.rankNo} >= 0)`),
+  check('intervention_candidates_confidence_check', sql`${table.confidence} IS NULL OR (${table.confidence} >= 0 AND ${table.confidence} <= 1)`),
+  check('intervention_candidates_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('candidate', 'selected', 'rejected')`),
+]);
+
+export const evidenceItems = pgTable('evidence_items', {
+  id: uuid('id').primaryKey(),
+  interventionCandidateId: uuid('intervention_candidate_id').notNull()
+    .references(() => interventionCandidates.id, { onDelete: 'restrict' }),
+  evidenceType: varchar('evidence_type', { length: 32 }),
+  content: text('content').notNull(),
+  sourceType: varchar('source_type', { length: 32 }),
+  sourceRef: text('source_ref'),
+  weight: numeric('weight', { precision: 5, scale: 4 }),
+  metadata: jsonObject<Record<string, unknown>>('metadata'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('evidence_items_intervention_candidate_id_idx').on(table.interventionCandidateId),
+  check('evidence_items_type_check', sql`${table.evidenceType} IS NULL OR ${table.evidenceType} IN ('observation', 'reference', 'performance_prior', 'rule')`),
+  check('evidence_items_weight_check', sql`${table.weight} IS NULL OR (${table.weight} >= 0 AND ${table.weight} <= 1)`),
+]);
+
+export const experiments = pgTable('experiments', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  controlScriptId: uuid('control_script_id').notNull().references(() => scripts.id, { onDelete: 'restrict' }),
+  interventionCandidateId: uuid('intervention_candidate_id').notNull()
+    .references(() => interventionCandidates.id, { onDelete: 'restrict' }),
+  hypothesis: text('hypothesis').notNull(),
+  changedVariable: varchar('changed_variable', { length: 64 }).notNull(),
+  changedFrom: jsonb('changed_from').$type<unknown>().notNull(),
+  changedTo: jsonb('changed_to').$type<unknown>().notNull(),
+  lockedVariables: jsonb('locked_variables').$type<unknown>().notNull(),
+  status: varchar('status', { length: 24 }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  index('experiments_project_id_idx').on(table.projectId),
+  check('experiments_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('draft', 'generating', 'ready', 'invalid', 'archived')`),
+]);
+
+export const variants = pgTable('variants', {
+  id: uuid('id').primaryKey(),
+  experimentId: uuid('experiment_id').notNull().references(() => experiments.id, { onDelete: 'restrict' }),
+  parentVariantId: uuid('parent_variant_id'),
+  label: varchar('label', { length: 16 }),
+  kind: varchar('kind', { length: 24 }),
+  versionNo: integer('version_no').notNull(),
+  status: varchar('status', { length: 24 }),
+  scriptId: uuid('script_id').references(() => scripts.id, { onDelete: 'restrict' }),
+  changeSpec: jsonObject<Record<string, unknown>>('change_spec'),
+  lockedSnapshot: jsonObject<Record<string, unknown>>('locked_snapshot'),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  regenerateNote: text('regenerate_note'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  foreignKey({ name: 'variants_parent_variant_id_fk', columns: [table.parentVariantId], foreignColumns: [table.id] }).onDelete('restrict'),
+  unique('variants_experiment_label_version_unique').on(table.experimentId, table.label, table.versionNo),
+  index('variants_experiment_id_idx').on(table.experimentId),
+  check('variants_version_check', sql`${table.versionNo} > 0`),
+  check('variants_kind_check', sql`${table.kind} IS NULL OR ${table.kind} IN ('control', 'treatment')`),
+  check('variants_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('active', 'superseded', 'invalid', 'generating')`),
+]);
+
+export const variantValidations = pgTable('variant_validations', {
+  id: uuid('id').primaryKey(),
+  variantId: uuid('variant_id').notNull().references(() => variants.id, { onDelete: 'restrict' }),
+  status: varchar('status', { length: 16 }),
+  changedVariableValid: boolean('changed_variable_valid').notNull(),
+  lockedVariablesValid: boolean('locked_variables_valid').notNull(),
+  brandConstraintsValid: boolean('brand_constraints_valid').notNull(),
+  technicalValid: boolean('technical_valid').notNull(),
+  details: jsonObject<Record<string, unknown>>('details'),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('variant_validations_variant_id_idx').on(table.variantId),
+  check('variant_validations_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('pass', 'warning', 'fail')`),
+]);
+
+export const renders = pgTable('renders', {
+  id: uuid('id').primaryKey(),
+  variantId: uuid('variant_id').notNull().references(() => variants.id, { onDelete: 'restrict' }),
+  jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'restrict' }),
+  status: varchar('status', { length: 24 }),
+  assetId: uuid('asset_id').references(() => assets.id, { onDelete: 'restrict' }),
+  thumbnailAssetId: uuid('thumbnail_asset_id').references(() => assets.id, { onDelete: 'restrict' }),
+  durationMs: integer('duration_ms'),
+  aspectRatio: varchar('aspect_ratio', { length: 16 }),
+  renderConfig: jsonObject<Record<string, unknown>>('render_config'),
+  errorCode: varchar('error_code', { length: 64 }),
+  errorMessage: text('error_message'),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  index('renders_variant_id_idx').on(table.variantId),
+  check('renders_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('queued', 'running', 'ready', 'failed')`),
+  check('renders_duration_check', sql`${table.durationMs} IS NULL OR ${table.durationMs} >= 0`),
+]);
+
+export const exportsTable = pgTable('exports', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'restrict' }),
+  experimentId: uuid('experiment_id').references(() => experiments.id, { onDelete: 'restrict' }),
+  kind: varchar('kind', { length: 32 }),
+  assetId: uuid('asset_id').references(() => assets.id, { onDelete: 'restrict' }),
+  metadata: jsonObject<Record<string, unknown>>('metadata'),
+  targetPlatform: varchar('target_platform', { length: 32 }),
+  status: varchar('status', { length: 24 }),
+  expiresAt: timestampUtc('expires_at'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('exports_project_id_idx').on(table.projectId),
+  check('exports_kind_check', sql`${table.kind} IS NULL OR ${table.kind} IN ('creative_pack', 'experiment_pack')`),
+  check('exports_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('preparing', 'ready', 'failed', 'expired')`),
+]);
