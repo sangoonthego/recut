@@ -1,0 +1,405 @@
+// ReCut database v1 logical model. Drizzle schema + immutable migrations are the physical SOT.
+
+Table users {
+  id uuid [pk]
+  email varchar(255) [not null, unique]
+  full_name varchar(255)
+  role varchar(32)
+  avatar_url text
+  status varchar(24)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table projects {
+  id uuid [pk]
+  owner_user_id uuid [not null]
+  idempotency_key varchar(128) [not null]
+  title varchar(255) [not null]
+  description text
+  status varchar(32)
+  current_stage varchar(32)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes { (owner_user_id, idempotency_key) [unique] }
+}
+
+Table assets {
+  id uuid [pk]
+  project_id uuid [not null]
+  uploaded_by uuid
+  asset_type varchar(24)
+  storage_provider varchar(32)
+  storage_key text [not null]
+  original_filename text
+  mime_type varchar(128) [not null]
+  size_bytes bigint [not null]
+  width integer
+  height integer
+  duration_ms integer
+  checksum varchar(128)
+  status varchar(24)
+  metadata jsonb
+  created_at timestamptz [not null]
+}
+
+Table jobs {
+  id uuid [pk]
+  project_id uuid [not null]
+  job_type varchar(64) [not null]
+  target_type varchar(64)
+  target_id uuid
+  status varchar(32) [not null]
+  stage varchar(32)
+  idempotency_key varchar(128) [not null]
+  payload jsonb
+  result jsonb
+  attempt integer [not null, default: 0]
+  max_attempts integer [not null, default: 3]
+  error_code varchar(64)
+  error_message text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  started_at timestamptz
+  completed_at timestamptz
+  indexes { (project_id, job_type, idempotency_key) [unique] }
+}
+
+Table ai_runs {
+  id uuid [pk]
+  project_id uuid [not null]
+  job_id uuid
+  capability varchar(64)
+  provider varchar(64)
+  model varchar(128)
+  model_version varchar(128)
+  prompt_version varchar(64)
+  input_snapshot jsonb
+  output_snapshot jsonb
+  config jsonb
+  status varchar(24)
+  latency_ms integer
+  cost_metadata jsonb
+  error_code varchar(64)
+  created_at timestamptz [not null]
+  completed_at timestamptz
+}
+
+Table products {
+  id uuid [pk]
+  project_id uuid [not null, unique]
+  name varchar(255)
+  brand varchar(255)
+  category varchar(64)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table product_sources {
+  id uuid [pk]
+  product_id uuid [not null]
+  source_type varchar(24)
+  source_url text
+  raw_payload jsonb
+  scrape_status varchar(24)
+  created_by uuid
+  created_at timestamptz [not null]
+}
+
+Table product_media {
+  id uuid [pk]
+  product_id uuid [not null]
+  asset_id uuid [not null]
+  role varchar(32)
+  sort_order integer [default: 0]
+  created_at timestamptz [not null]
+  indexes { (product_id, asset_id) [unique] }
+}
+
+Table product_profile_versions {
+  id uuid [pk]
+  product_id uuid [not null]
+  version_no integer [not null]
+  status varchar(24)
+  name varchar(255)
+  brand varchar(255)
+  category varchar(64)
+  description text
+  benefits jsonb
+  usps jsonb
+  ingredients jsonb
+  claims jsonb
+  target_audience text
+  missing_fields jsonb
+  source_trace jsonb
+  ai_run_id uuid
+  confirmed_by uuid
+  confirmed_at timestamptz
+  created_at timestamptz [not null]
+  indexes { (product_id, version_no) [unique] }
+}
+
+Table creative_setup_versions {
+  id uuid [pk]
+  project_id uuid [not null]
+  version_no integer [not null]
+  platform varchar(32)
+  objective varchar(64)
+  language varchar(16)
+  tone varchar(64)
+  duration_sec integer
+  aspect_ratio varchar(16)
+  voice_config jsonb
+  brand_constraints jsonb
+  extra_constraints jsonb
+  status varchar(24)
+  created_by uuid
+  created_at timestamptz [not null]
+  indexes { (project_id, version_no) [unique] }
+}
+
+Table creative_angles {
+  id uuid [pk]
+  project_id uuid [not null]
+  setup_version_id uuid
+  batch_no integer
+  rank_no integer
+  name varchar(255)
+  description text
+  rationale text
+  status varchar(24)
+  ai_run_id uuid
+  selected_by uuid
+  selected_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table scripts {
+  id uuid [pk]
+  project_id uuid [not null]
+  angle_id uuid
+  parent_script_id uuid
+  version_no integer [not null]
+  role varchar(24)
+  status varchar(24)
+  language varchar(16) [not null]
+  features jsonb
+  claims_used jsonb
+  ai_run_id uuid
+  confirmed_by uuid
+  confirmed_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table script_scenes {
+  id uuid [pk]
+  script_id uuid [not null]
+  sort_order integer [not null]
+  start_ms integer [not null]
+  end_ms integer [not null]
+  functional_role varchar(32)
+  voice_over text
+  text_overlay text
+  visual_direction text
+  product_state jsonb
+  metadata jsonb
+  created_at timestamptz [not null]
+  indexes { (script_id, sort_order) [unique] }
+}
+
+Table patterns {
+  id uuid [pk]
+  category varchar(64)
+  objective varchar(64)
+  platform varchar(32)
+  structure jsonb
+  summary text
+  source_type varchar(32)
+  source_ref text
+  provenance jsonb
+  performance_prior jsonb
+  is_active boolean [default: true]
+  created_at timestamptz [not null]
+}
+
+Table pattern_embeddings {
+  id uuid [pk]
+  pattern_id uuid [not null]
+  embedding vector
+  embedding_model varchar(128) [not null]
+  model_version varchar(128)
+  embedding_dim integer [not null]
+  created_at timestamptz [not null]
+}
+
+Table pattern_retrievals {
+  id uuid [pk]
+  project_id uuid [not null]
+  pattern_id uuid [not null]
+  ai_run_id uuid
+  query_context jsonb
+  similarity_score numeric(8,6)
+  rerank_score numeric(8,6)
+  rank_no integer [not null]
+  reason text
+  created_at timestamptz [not null]
+}
+
+Table intervention_candidates {
+  id uuid [pk]
+  project_id uuid [not null]
+  control_script_id uuid [not null]
+  batch_no integer
+  rank_no integer
+  intervention_type varchar(64)
+  target varchar(64)
+  current_value jsonb
+  proposed_value jsonb
+  observation text
+  hypothesis text
+  confidence numeric(5,4)
+  status varchar(24)
+  ai_run_id uuid
+  created_at timestamptz [not null]
+}
+
+Table evidence_items {
+  id uuid [pk]
+  intervention_candidate_id uuid [not null]
+  evidence_type varchar(32)
+  content text [not null]
+  source_type varchar(32)
+  source_ref text
+  weight numeric(5,4)
+  metadata jsonb
+  created_at timestamptz [not null]
+}
+
+Table experiments {
+  id uuid [pk]
+  project_id uuid [not null]
+  control_script_id uuid [not null]
+  intervention_candidate_id uuid [not null]
+  hypothesis text [not null]
+  changed_variable varchar(64) [not null]
+  changed_from jsonb [not null]
+  changed_to jsonb [not null]
+  locked_variables jsonb [not null]
+  status varchar(24)
+  created_by uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table variants {
+  id uuid [pk]
+  experiment_id uuid [not null]
+  parent_variant_id uuid
+  label varchar(16)
+  kind varchar(24)
+  version_no integer [not null]
+  status varchar(24)
+  script_id uuid
+  change_spec jsonb
+  locked_snapshot jsonb
+  ai_run_id uuid
+  regenerate_note text
+  created_at timestamptz [not null]
+  indexes { (experiment_id, label, version_no) [unique] }
+}
+
+Table variant_validations {
+  id uuid [pk]
+  variant_id uuid [not null]
+  status varchar(16)
+  changed_variable_valid boolean [not null]
+  locked_variables_valid boolean [not null]
+  brand_constraints_valid boolean [not null]
+  technical_valid boolean [not null]
+  details jsonb
+  ai_run_id uuid
+  created_at timestamptz [not null]
+}
+
+Table renders {
+  id uuid [pk]
+  variant_id uuid [not null]
+  job_id uuid
+  status varchar(24)
+  asset_id uuid
+  thumbnail_asset_id uuid
+  duration_ms integer
+  aspect_ratio varchar(16)
+  render_config jsonb
+  error_code varchar(64)
+  error_message text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table exports {
+  id uuid [pk]
+  project_id uuid [not null]
+  experiment_id uuid
+  kind varchar(32)
+  asset_id uuid
+  metadata jsonb
+  target_platform varchar(32)
+  status varchar(24)
+  expires_at timestamptz
+  created_by uuid
+  created_at timestamptz [not null]
+}
+
+Ref: projects.owner_user_id > users.id [delete: restrict]
+Ref: assets.project_id > projects.id [delete: restrict]
+Ref: assets.uploaded_by > users.id [delete: restrict]
+Ref: jobs.project_id > projects.id [delete: restrict]
+Ref: ai_runs.project_id > projects.id [delete: restrict]
+Ref: ai_runs.job_id > jobs.id [delete: restrict]
+Ref: products.project_id > projects.id [delete: restrict]
+Ref: product_sources.product_id > products.id [delete: restrict]
+Ref: product_sources.created_by > users.id [delete: restrict]
+Ref: product_media.product_id > products.id [delete: restrict]
+Ref: product_media.asset_id > assets.id [delete: restrict]
+Ref: product_profile_versions.product_id > products.id [delete: restrict]
+Ref: product_profile_versions.ai_run_id > ai_runs.id [delete: restrict]
+Ref: product_profile_versions.confirmed_by > users.id [delete: restrict]
+Ref: creative_setup_versions.project_id > projects.id [delete: restrict]
+Ref: creative_setup_versions.created_by > users.id [delete: restrict]
+Ref: creative_angles.project_id > projects.id [delete: restrict]
+Ref: creative_angles.setup_version_id > creative_setup_versions.id [delete: restrict]
+Ref: creative_angles.ai_run_id > ai_runs.id [delete: restrict]
+Ref: creative_angles.selected_by > users.id [delete: restrict]
+Ref: scripts.project_id > projects.id [delete: restrict]
+Ref: scripts.angle_id > creative_angles.id [delete: restrict]
+Ref: scripts.parent_script_id > scripts.id [delete: restrict]
+Ref: scripts.ai_run_id > ai_runs.id [delete: restrict]
+Ref: scripts.confirmed_by > users.id [delete: restrict]
+Ref: script_scenes.script_id > scripts.id [delete: restrict]
+Ref: pattern_embeddings.pattern_id > patterns.id [delete: restrict]
+Ref: pattern_retrievals.project_id > projects.id [delete: restrict]
+Ref: pattern_retrievals.pattern_id > patterns.id [delete: restrict]
+Ref: pattern_retrievals.ai_run_id > ai_runs.id [delete: restrict]
+Ref: intervention_candidates.project_id > projects.id [delete: restrict]
+Ref: intervention_candidates.control_script_id > scripts.id [delete: restrict]
+Ref: intervention_candidates.ai_run_id > ai_runs.id [delete: restrict]
+Ref: evidence_items.intervention_candidate_id > intervention_candidates.id [delete: restrict]
+Ref: experiments.project_id > projects.id [delete: restrict]
+Ref: experiments.control_script_id > scripts.id [delete: restrict]
+Ref: experiments.intervention_candidate_id > intervention_candidates.id [delete: restrict]
+Ref: experiments.created_by > users.id [delete: restrict]
+Ref: variants.experiment_id > experiments.id [delete: restrict]
+Ref: variants.parent_variant_id > variants.id [delete: restrict]
+Ref: variants.script_id > scripts.id [delete: restrict]
+Ref: variants.ai_run_id > ai_runs.id [delete: restrict]
+Ref: variant_validations.variant_id > variants.id [delete: restrict]
+Ref: variant_validations.ai_run_id > ai_runs.id [delete: restrict]
+Ref: renders.variant_id > variants.id [delete: restrict]
+Ref: renders.job_id > jobs.id [delete: restrict]
+Ref: renders.asset_id > assets.id [delete: restrict]
+Ref: renders.thumbnail_asset_id > assets.id [delete: restrict]
+Ref: exports.project_id > projects.id [delete: restrict]
+Ref: exports.experiment_id > experiments.id [delete: restrict]
+Ref: exports.asset_id > assets.id [delete: restrict]
+Ref: exports.created_by > users.id [delete: restrict]
