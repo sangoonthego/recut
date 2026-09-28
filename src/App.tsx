@@ -127,6 +127,7 @@ function App() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/demo/upload" element={<RouteGuard><UploadPage /></RouteGuard>} />
           <Route path="projects/demo/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
+          <Route path="projects/:projectId/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
           <Route path="projects/demo/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
           <Route path="projects/demo/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />

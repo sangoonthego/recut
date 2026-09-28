@@ -39,6 +39,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { useCreateProductProfile } from '@/api/product-profile-hooks';
 
 const pipelineSteps = [
   { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
@@ -92,6 +93,7 @@ const claimSuggestions = [
 
 export function UploadPage() {
   const navigate = useNavigate();
+  const createProductProfile = useCreateProductProfile();
   const store = useReCutStore();
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
@@ -168,8 +170,29 @@ export function UploadPage() {
   };
 
   // Complete Link Analysis and converge into canonical product state
-  const handleAnalysisComplete = () => {
+  const handleAnalysisComplete = async () => {
     setIsModalOpen(false);
+    try {
+      const result = await createProductProfile.mutateAsync({ input: {
+        name: selectedDemo.name,
+        brand: selectedDemo.brand,
+        category: 'Skincare',
+        productType: selectedDemo.type,
+        description: demoNuviaProductAnalysis.description,
+        sourceUrl: url || `https://example.com/products/${selectedDemo.id}`,
+        benefits: demoNuviaProductAnalysis.benefits,
+        ingredients: demoNuviaProductAnalysis.ingredients,
+        claims: demoNuviaProductAnalysis.claims,
+        targetAudience: demoNuviaProductAnalysis.targetAudience,
+      } });
+      setAnalysisComplete(true);
+      toast.success('Sản phẩm đã được lưu và đang tạo hồ sơ.');
+      navigate(`/app/projects/${result.project.id}/analyze`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể tạo hồ sơ sản phẩm.');
+    }
+    if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
+
     setAnalysisComplete(true);
 
     // Identify platform
@@ -302,7 +325,7 @@ export function UploadPage() {
   };
 
   // Mode B: Submit Manual Form & Converge into Canonical Product Profile
-  const handleManualSubmit = (e?: React.FormEvent) => {
+  const handleManualSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
     const errors: Record<string, string> = {};
@@ -327,6 +350,25 @@ export function UploadPage() {
       toast.error('Vui lòng hoàn thành các thông tin bắt buộc');
       return;
     }
+
+    try {
+      const result = await createProductProfile.mutateAsync({ input: {
+        name: manualForm.name.trim(),
+        brand: manualForm.brand.trim() || 'Thương hiệu',
+        category: 'Skincare',
+        productType: manualForm.category.trim() || 'Skincare',
+        description: manualForm.description.trim(),
+        benefits: manualForm.benefits,
+        ingredients: manualForm.ingredients,
+        claims: manualForm.claims,
+        ...(manualForm.targetAudience.trim() ? { targetAudience: manualForm.targetAudience.trim() } : {}),
+      } });
+      toast.success('Thông tin sản phẩm đã được lưu và đang tạo hồ sơ.');
+      navigate(`/app/projects/${result.project.id}/analyze`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể tạo hồ sơ sản phẩm.');
+    }
+    if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
 
     // Build canonical ExtractedProductInfo
     const canonicalProfile: ExtractedProductInfo = {
@@ -493,6 +535,7 @@ export function UploadPage() {
             {/* Option B: Nhập thủ công */}
             <button
               type="button"
+              data-testid="product-manual-mode"
               onClick={() => setInputMode('manual')}
               className={cn(
                 "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
@@ -775,6 +818,7 @@ export function UploadPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <Button
                       type="button"
+                      data-testid="product-prefill"
                       size="sm"
                       onClick={handlePrefillManualSample}
                       className="h-8 text-xs font-bold bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
@@ -1221,6 +1265,8 @@ export function UploadPage() {
                     </Button>
                     <Button
                       type="submit"
+                      data-testid="product-submit"
+                      disabled={createProductProfile.isPending}
                       className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/25 cursor-pointer"
                     >
                       <span>Tiếp tục đến Hồ sơ sản phẩm</span>
