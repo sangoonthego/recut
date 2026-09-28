@@ -21,6 +21,7 @@ ReCut documentation is modular. Each topic has exactly one Source of Truth
 | Wire schemas | [`../contracts/README.md`](../contracts/README.md) |
 | Database V1 implementation direction | [`../database/README.md`](../database/README.md) |
 | Development workflow | [`engineering/development-conventions.md`](engineering/development-conventions.md) |
+| Current project state | [`report/current-state.md`](report/current-state.md) |
 | Implementation roadmap | [`implementation/implementation-roadmap.md`](implementation/implementation-roadmap.md) |
 | QA | [`quality/qa-strategy.md`](quality/qa-strategy.md) |
 
@@ -30,4 +31,5 @@ ReCut documentation is modular. Each topic has exactly one Source of Truth
 2. [`AGENTS.md`](../AGENTS.md)
 3. Topic-specific SOT
 4. Existing implementation
-5. Non-SOT reference material
+5. [`docs/report/current-state.md`](report/current-state.md) (current living snapshot)
+6. Non-SOT reference material and implementation reports
