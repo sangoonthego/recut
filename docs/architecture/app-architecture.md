@@ -7,13 +7,13 @@
 
 ## Current vs target
 
-VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Zustand persist,
-Tailwind/shadcn/Radix, Recharts and local media. No backend runtime or provider calls
-existed before the foundation. The existing demo remains frontend-local.
+VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Tailwind/shadcn/Radix,
+Recharts and local media. Zustand remains for local/demo state; TanStack Query owns the
+integrated Product/Profile/job snapshots.
 
-PROPOSED and implemented foundation: a TypeScript modular monolith using Node HTTP,
-a single-process durable local repository, one polling worker and stateless AI adapters.
-No new web framework, external database, queue service or provider dependency.
+VERIFIED Product Profile runtime: a Fastify 5 TypeScript modular monolith backed by PostgreSQL 18,
+Drizzle and a bounded `node-postgres` pool. One in-process polling dispatcher invokes stateless fake
+or optional OpenAI Product Intelligence adapters. The existing broader demo remains frontend-local.
 
 ```text
 Existing demo UI → Zustand + deterministic fixtures (unchanged)
@@ -22,10 +22,10 @@ Opt-in src/api → public OpenAPI → backend workflow → internal contract →
                              domain rules + repository
 ```
 
-Backend owns authoritative state for API-backed workflows. Frontend owns presentation,
-navigation and local interaction state; AI proposes structured outputs only.
-The opt-in client is tested but not connected to existing pages. Do not describe the
-whole app as server-backed yet.
+Backend owns authoritative state for the integrated Product/Profile workflow. Frontend owns
+presentation, navigation and local interaction state; AI proposes structured outputs only.
+Later Generation stages and the Optimizer demo remain frontend-local, so the whole app is not yet
+server-backed.
 
 ## Module responsibilities
 
@@ -41,8 +41,8 @@ whole app as server-backed yet.
 
 ## SEQ-GEN-01 — Product input → profile
 
-Current UI: UploadPage/ProductAnalysisModal simulate analysis using local fixtures/timers.
-New optional foundation path, verified in HTTP tests:
+The integrated UploadPage paths persist Product input and navigate with a real project UUID. The
+Profile page restores by that project identity; the compatibility demo path remains available.
 
 ```text
 Command + key → validate identity/input/ownership
@@ -53,6 +53,7 @@ Command + key → validate identity/input/ownership
 ```
 
 Source URLs are metadata, never fetched. No scraper or trained product model is implemented.
+OpenAI execution is optional and implemented but not runtime-verified without local credentials.
 
 ## SEQ-GEN-02 — Creative angle → script
 
