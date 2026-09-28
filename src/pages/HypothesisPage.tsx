@@ -64,7 +64,7 @@ export function HypothesisPage() {
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: Hypothesis ranking */}
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-ink">Các giả thuyết hàng đầu</h2>
+          <h2 className="text-sm font-semibold text-foreground">Các giả thuyết hàng đầu</h2>
           {hypotheses.map((hyp) => (
             <button
               key={hyp.id}
@@ -72,19 +72,19 @@ export function HypothesisPage() {
               className={cn(
                 'w-full rounded-xl border p-4 text-left transition-all',
                 hypothesisId === hyp.id
-                  ? 'border-2 border-primary bg-primary/10 shadow-sm'
-                  : 'border-border bg-surface hover:border-primary/40'
+                  ? 'bg-surface-selected border-border-selected ring-1 ring-border-selected shadow-sm'
+                  : 'border-border bg-surface hover:border-border-strong hover:bg-surface-hover'
               )}
             >
               <div className="flex items-start gap-3">
                 <div className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                  hypothesisId === hyp.id ? 'bg-primary text-primary-foreground' : 'bg-surface-alt text-muted-foreground'
+                  hypothesisId === hyp.id ? 'bg-surface-interactive border border-border-selected text-white' : 'bg-surface-raised border border-border text-muted-foreground'
                 )}>
                   {hyp.rank}
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink">{hyp.title}</p>
+                  <p className={cn("text-sm font-semibold", hypothesisId === hyp.id ? "text-white" : "text-foreground")}>{hyp.title}</p>
                   <div className="mt-2 flex items-center gap-3">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-muted-foreground">Độ tin cậy</span>
@@ -103,7 +103,7 @@ export function HypothesisPage() {
 
         {/* Center: Selected hypothesis detail */}
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold text-ink">Chi tiết giả thuyết được chọn</h2>
+          <h2 className="text-sm font-semibold text-foreground">Chi tiết giả thuyết được chọn</h2>
           {selectedHypothesis && (
             <>
               {/* Observed evidence */}
@@ -114,9 +114,9 @@ export function HypothesisPage() {
                 </div>
                 <div className="mt-3 space-y-2">
                   {selectedHypothesis.evidence.map((ev) => (
-                    <div key={ev.label} className="flex items-center justify-between rounded-lg bg-surface-raised border border-border/60 px-3 py-2">
+                    <div key={ev.label} className="flex items-center justify-between rounded-lg bg-surface-interactive border border-border px-3 py-2">
                       <span className="text-sm text-muted-foreground">{ev.label}</span>
-                      <span className="text-sm font-semibold tabular-nums text-ink">{ev.value}</span>
+                      <span className="text-sm font-semibold tabular-nums text-foreground">{ev.value}</span>
                     </div>
                   ))}
                 </div>
@@ -125,10 +125,10 @@ export function HypothesisPage() {
               {/* AI reasoning */}
               <div className="rounded-xl border border-border bg-surface p-5">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
+                  <Sparkles className="h-4 w-4 text-muted-foreground" />
                   <h3 className="text-sm font-semibold text-foreground">Lý giải của AI</h3>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-ink">{selectedHypothesis.reasoning}</p>
+                <p className="mt-3 text-sm leading-relaxed text-foreground">{selectedHypothesis.reasoning}</p>
               </div>
             </>
           )}
@@ -136,7 +136,7 @@ export function HypothesisPage() {
 
         {/* Right: Intervention selection */}
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-ink">Chọn một can thiệp</h2>
+          <h2 className="text-sm font-semibold text-foreground">Chọn một can thiệp</h2>
           {interventions.map((intervention) => (
             <button
               key={intervention.id}
@@ -144,20 +144,20 @@ export function HypothesisPage() {
               className={cn(
                 'w-full overflow-hidden rounded-xl border text-left transition-all',
                 selectedInterventionId === intervention.id
-                  ? 'border-2 border-primary shadow-sm ring-2 ring-primary/20'
-                  : 'border-border bg-surface hover:border-primary/40'
+                  ? 'border-2 border-primary bg-surface-selected ring-2 ring-primary/20 shadow-sm'
+                  : 'border-border bg-surface hover:border-border-strong hover:bg-surface-hover'
               )}
             >
               <div className="flex gap-3 p-4">
-                <div className="h-20 w-14 shrink-0 overflow-hidden rounded-md bg-dark-canvas">
+                <div className="h-20 w-14 shrink-0 overflow-hidden rounded-md bg-black border border-border">
                   <SceneSVG type={intervention.thumbnail as SceneThumb} variant="control" className="h-full w-full" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-ink">{intervention.label}</p>
+                    <p className={cn("text-sm font-semibold", selectedInterventionId === intervention.id ? "text-white" : "text-foreground")}>{intervention.label}</p>
                     {selectedInterventionId === intervention.id && (
-                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
-                        <Check className="h-3 w-3 text-white" />
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-sm">
+                        <Check className="h-3 w-3 text-primary-foreground stroke-[3]" />
                       </div>
                     )}
                   </div>
