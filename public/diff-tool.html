@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Visual Diff Tool</title>
+</head>
+<body style="background: #111; color: #eee; font-family: sans-serif; padding: 20px;">
+  <h1>Visual Diff Generator</h1>
+  <div id="status">Generating diffs...</div>
+
+  <h2>1440x900 Diff</h2>
+  <canvas id="canvas1440"></canvas>
+  <textarea id="diff_data_1440" style="display:none"></textarea>
+
+  <h2>390x844 Diff</h2>
+  <canvas id="canvas390"></canvas>
+  <textarea id="diff_data_390" style="display:none"></textarea>
+
+  <script>
+    async function computeDiff(refUrl, localUrl, canvasId, textareaId) {
+      const loadImg = (url) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+
+      try {
+        const [refImg, localImg] = await Promise.all([loadImg(refUrl), loadImg(localUrl)]);
+        const width = Math.min(refImg.width, localImg.width);
+        const height = Math.min(refImg.height, localImg.height);
+
+        const canvas = document.getElementById(canvasId);
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // Draw ref to temporary canvas
+        const c1 = document.createElement('canvas');
+        c1.width = width; c1.height = height;
+        const ctx1 = c1.getContext('2d');
+        ctx1.drawImage(refImg, 0, 0, width, height);
+        const imgData1 = ctx1.getImageData(0, 0, width, height);
+
+        // Draw local to temporary canvas
+        const c2 = document.createElement('canvas');
+        c2.width = width; c2.height = height;
+        const ctx2 = c2.getContext('2d');
+        ctx2.drawImage(localImg, 0, 0, width, height);
+        const imgData2 = ctx2.getImageData(0, 0, width, height);
+
+        // Compute pixel diff
+        const diffData = ctx.createImageData(width, height);
+        const d1 = imgData1.data;
+        const d2 = imgData2.data;
+        const out = diffData.data;
+
+        let diffPixels = 0;
+        for (let i = 0; i < d1.length; i += 4) {
+          const rDiff = Math.abs(d1[i] - d2[i]);
+          const gDiff = Math.abs(d1[i+1] - d2[i+1]);
+          const bDiff = Math.abs(d1[i+2] - d2[i+2]);
+          const delta = (rDiff + gDiff + bDiff) / 3;
+
+          if (delta > 35) {
+            // Highlight discrepancy in vivid magenta/pink
+            out[i] = 255;     // R
+            out[i+1] = 0;     // G
+            out[i+2] = 122;   // B
+            out[i+3] = 255;   // A
+            diffPixels++;
+          } else {
+            // Muted grayscale reference context
+            const gray = (d1[i] * 0.299 + d1[i+1] * 0.587 + d1[i+2] * 0.114) * 0.35;
+            out[i] = gray;
+            out[i+1] = gray;
+            out[i+2] = gray;
+            out[i+3] = 255;
+          }
+        }
+
+        ctx.putImageData(diffData, 0, 0);
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById(textareaId).value = dataUrl;
+        return { diffPixels, totalPixels: width * height };
+      } catch (e) {
+        console.error('Diff error:', e);
+        throw e;
+      }
+    }
+
+    Promise.all([
+      computeDiff('/screenshots/ref_1440.png', '/screenshots/local_1440.png', 'canvas1440', 'diff_data_1440'),
+      computeDiff('/screenshots/ref_390.png', '/screenshots/local_390.png', 'canvas390', 'diff_data_390')
+    ]).then(([res1440, res390]) => {
+      document.getElementById('status').innerText = 'Diffs generated successfully!';
+      console.log('1440 diff stats:', res1440);
+      console.log('390 diff stats:', res390);
+    });
+  </script>
+</body>
+</html>
