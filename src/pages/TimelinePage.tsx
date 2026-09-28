@@ -79,8 +79,8 @@ export function TimelinePage() {
                     className={cn(
                       'flex flex-col items-center justify-center border-r border-border/50 text-xs font-medium transition-colors last:border-r-0',
                       isSelected
-                        ? 'bg-surface-overlay border-b-2 border-primary text-foreground font-semibold shadow-inner'
-                        : 'bg-surface-raised text-muted-foreground hover:bg-surface-overlay hover:text-foreground'
+                        ? 'bg-surface-selected border-b-2 border-border-selected text-white font-semibold shadow-inner'
+                        : 'bg-surface-raised text-muted-foreground hover:bg-surface-hover hover:text-foreground'
                     )}
                   >
                     <span className="truncate px-1">{segment.name}</span>
@@ -93,7 +93,7 @@ export function TimelinePage() {
 
           {/* Scene filmstrip */}
           <div className="mt-4">
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Film className="h-4 w-4 text-muted-foreground" />
               Dải phân cảnh
             </h3>
@@ -104,7 +104,7 @@ export function TimelinePage() {
                   onClick={() => setSelectedSceneIndex(i)}
                   className={cn(
                     'shrink-0 overflow-hidden rounded-md border-2 transition-all',
-                    selectedSceneIndex === i ? 'border-primary' : 'border-transparent hover:border-border'
+                    selectedSceneIndex === i ? 'border-border-selected ring-1 ring-border-selected' : 'border-transparent hover:border-border'
                   )}
                 >
                   <div className="relative h-20 w-14">
@@ -124,7 +124,7 @@ export function TimelinePage() {
           {selectedSegment && (
             <div className="rounded-xl border border-border bg-surface p-5">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-ink">
+                <h3 className="text-base font-semibold text-foreground">
                   Chi tiết đoạn: {selectedSegment.name}
                 </h3>
                 <span className="text-sm tabular-nums text-muted-foreground">
@@ -142,14 +142,11 @@ export function TimelinePage() {
                   <dd className="flex items-center gap-2">
                     <div className="h-1.5 w-20 overflow-hidden rounded-full bg-border">
                       <div
-                        className={cn(
-                          'h-full rounded-full',
-                          selectedSegment.confidence >= 85 ? 'bg-primary' : selectedSegment.confidence >= 70 ? 'bg-accent' : 'bg-muted-foreground'
-                        )}
+                        className="h-full rounded-full bg-border-strong"
                         style={{ width: `${selectedSegment.confidence}%` }}
                       />
                     </div>
-                    <span className="text-sm font-semibold tabular-nums text-ink">{selectedSegment.confidence}%</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">{selectedSegment.confidence}%</span>
                   </dd>
                 </div>
               </dl>
@@ -165,7 +162,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-sm text-ink">{value}</dd>
+      <dd className="mt-1 text-sm font-medium text-foreground">{value}</dd>
     </div>
   );
 }
