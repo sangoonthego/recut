@@ -16,7 +16,9 @@ dist-ssr
 !.env.example
 .recut-data/
 *.pending
-
+public/screenshots
+reference
+database/migrations/meta
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -27,3 +29,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+video_analysis
+*.txt
+__pycache__/
+*.pyc
+
