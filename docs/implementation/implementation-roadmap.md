@@ -1,248 +1,1544 @@
 # Implementation Roadmap
 
-> **SOT:** ReCut implementation status, phase order, dependencies, invariants, exit criteria, and validation scope.
-> **Does not own:** Product rules, canonical values, architecture boundaries, visual details, or QA procedures.
-> **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md), [`../architecture/app-architecture.md`](../architecture/app-architecture.md), [`../demo/canonical-demo.md`](../demo/canonical-demo.md), [`../quality/qa-strategy.md`](../quality/qa-strategy.md)
+> **SOT:** ReCut implementation phase order, dependencies, phase invariants, outputs, exit gates, and validation scope for the current **Generation Mode** implementation.
+>
+> **Does not own:** Product rules, canonical domain values, detailed architecture boundaries, visual design specifications, model-training protocols, or QA procedures.
+>
+> **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md), [`../architecture/app-architecture.md`](../architecture/app-architecture.md), [`../demo/canonical-demo.md`](../demo/canonical-demo.md), [`../quality/qa-strategy.md`](../quality/qa-strategy.md), and [`../report/current-state.md`](../report/current-state.md).
 
-## Current engineering foundation — 2026-09-17
+---
 
-Generation is the primary current flow; the nine phases below remain the legacy
-Optimizer roadmap, not evidence that Generation features are absent.
-The frontend/demo are retained. OpenAPI/generated types, a local async product-profile
-backend slice, stateless AI simulation capabilities, controlled-plan validation and
-Node tests now exist. The FE is not switched to API-backed state.
+## 1. Current implementation direction
 
-Next phase: production-backed Generation product-profile vertical slice, with agreed
-identity/transactional persistence and explicit opt-in FE job/refresh integration.
-Exit requires contract compatibility, authorization, restart/retry tests and UI recovery QA.
-Video model training/rendering and unrelated Optimizer changes are outside this phase.
+ReCut is currently implementing **Generation Mode for Beauty/Skincare short-form ads**.
 
-## Legacy Optimizer baseline (historical, not a current validation result)
+Canonical user flow:
 
-- Stage 3–8 pages and routes exist.
-- The current React/Vite/Zustand/component architecture is reusable.
-- Main technical blocker: pipeline state progression and unlock semantics.
-- Main product blocker: inconsistent evidence-to-learning chain.
-- Main demo blocker: future outcome leakage and multi-variable variants.
-- Automated foundation tests now exist; full-pipeline UI/E2E coverage remains pending.
+```text
+1. Product Information
+2. Product Profile
+3. Creative Setup
+4. Creative Angle
+5. Control Script / Storyboard
+6. Controlled Video Variant Generation
+7. Review / Export / Test
+```
 
-## Baseline Gate — Documentation Bootstrap
+Core product invariant:
 
-This documentation task is a prerequisite and is not one of the nine
-implementation phases.
+```text
+Evidence / Context
+        ↓
+Hypothesis
+        ↓
+ONE Intervention
+        ↓
+ONE Changed Variable
+        ↓
+Locked Variables
+        ↓
+Controlled Variants
+```
 
-Exit criteria:
+ReCut must not drift into:
 
-- Documentation registry and topic ownership exist.
-- `AGENTS.md` references topic SOTs.
-- `CLAUDE.md` references `AGENTS.md` without duplicating it.
-- Canonical demo facts have one owner.
-- No overlapping SOT declarations or broken internal links remain.
+- generic AI video generation;
+- viral-score prediction;
+- views/likes prediction as primary ground truth;
+- uncontrolled multi-variable variants;
+- full autonomous campaign optimization;
+- unrelated domains outside the approved Beauty/Skincare scope.
 
-## Phase 1 — Canonical Demo Contract
+---
 
-**Goal:** Make every deterministic fixture tell one coherent experiment story.
+## 2. Current engineering baseline — Product Profile Vertical Slice
 
-**Depends on:** Baseline documentation gate.
+The **Product Profile vertical slice is the current implementation baseline** and is **not counted as one of the ten roadmap phases below**.
 
-**Primary files/modules:** `src/data/`, `SceneSVG`, media labels, initial memory
-fixtures, related domain types.
+Target baseline:
 
-**Required invariants:**
+```text
+Product Input UI
+        ↓
+Generated OpenAPI Client
+        ↓
+Fastify Backend
+        ↓
+Product Workflow
+        ↓
+PostgreSQL Product
+        ↓
+Persistent Job
+        ↓
+Product Intelligence Capability
+        ↓
+AI Runtime Validation
+        ↓
+ai_runs Provenance
+        ↓
+Product Profile Version
+        ↓
+TanStack Query
+        ↓
+Product Profile UI
+        ↓
+Refresh Recovery
+```
 
-- Implement [`../demo/canonical-demo.md`](../demo/canonical-demo.md) exactly.
-- One weak region connects to one hypothesis and one intervention.
-- Variants differ only by `proofPreviewStartTime`.
-- Current-experiment winner, outcome, and learning are absent before completion.
+### Baseline output
 
-**Exit criteria:** Weak region → evidence → hypothesis → intervention → variants
-→ experiment → learning is internally consistent.
+```text
+Confirmed Product Profile
+```
 
-**Validation:** Canonical-value review and Semantic Chain Integrity Test fixture
-contract from the [QA strategy](../quality/qa-strategy.md).
+### Baseline exit gate
 
-## Phase 2 — Pipeline State Machine
+The ten-phase roadmap begins only after the Product Profile slice satisfies all applicable checks:
 
-**Goal:** Fix progression, highest-unlocked stage, CTA transitions, and route
-guards.
+- FE ↔ BE contract is working;
+- Product/Profile state is backend-authoritative;
+- PostgreSQL persistence works;
+- `jobs` and `ai_runs` are integrated;
+- AI output is runtime validated;
+- Product Profile version persists;
+- browser refresh restores state;
+- backend/database integration tests pass;
+- Product Profile Playwright E2E passes;
+- relevant module README policies and `current-state.md` are updated.
+
+---
+
+# 3. Generation Mode — Ten-Phase Implementation Roadmap
+
+```text
+CURRENT BASELINE
+Product Profile
+      ↓
+PHASE 1
+Creative Setup
+      ↓
+PHASE 2
+Creative Angle
+      ↓
+PHASE 3
+Control Script + Storyboard
+      ↓
+PHASE 4
+Creative Context + Pattern Retrieval
+      ↓
+PHASE 5
+ONE Intervention Selection
+      ↓
+PHASE 6
+Experiment + A/B/C Variant Planning
+      ↓
+PHASE 7
+Controlled Video Generation
+      ↓
+PHASE 8
+Variant Validation
+      ↓
+PHASE 9
+Render + Packaging
+      ↓
+PHASE 10
+Compare + Export + Test Ready
+      ↓
+FINAL OUTPUT
+Control + Variant A + Variant B + Variant C
+ready for controlled testing
+```
+
+---
+
+## Phase 1 — Creative Setup Vertical Slice
+
+**Goal:** Turn the confirmed Product Profile into a persisted, versioned creative brief that constrains all later reasoning and generation.
+
+**Depends on:** Product Profile baseline.
+
+### Input
+
+```text
+Confirmed Product Profile
+```
+
+### Primary modules / data
+
+- Creative Setup UI;
+- generated OpenAPI client;
+- Creative Setup backend module/workflow;
+- `creative_setup_versions`;
+- TanStack Query server state;
+- rule-based validation;
+- optional lightweight AI assistance only where justified.
+
+### Implementation
+
+Capture and persist fields such as:
+
+```text
+objective
+platform
+duration
+aspect ratio
+language
+tone
+CTA
+creative constraints
+claim/safety constraints
+```
+
+Flow:
+
+```text
+Product Profile
+      ↓
+Creative Setup UI
+      ↓
+OpenAPI Contract
+      ↓
+Backend Validation
+      ↓
+Creative Setup Version
+      ↓
+PostgreSQL
+      ↓
+FE Read / Refresh Recovery
+```
+
+### Required invariants
+
+- Creative Setup is versioned.
+- Backend is authoritative.
+- Frontend does not persist business state only in Zustand.
+- Later phases consume the confirmed setup version, not an uncommitted draft.
+- No heavy video-generation AI is introduced here.
+
+### Output
+
+```text
+Confirmed Creative Setup Version
+```
+
+### Exit criteria
+
+- create/update/read/confirm flow works;
+- data survives refresh;
+- invalid setup values are rejected consistently;
+- integration and E2E tests pass.
+
+### Validation
+
+- OpenAPI contract validation;
+- persistence integration tests;
+- form/error-state tests;
+- refresh-recovery E2E.
+
+---
+
+## Phase 2 — Creative Angle Generation
+
+**Goal:** Generate a small set of structured strategic creative-angle candidates and allow the user to select exactly one direction for the Control creative.
 
 **Depends on:** Phase 1.
 
-**Primary files/modules:** Zustand store, `PipelineStepper`, route configuration,
-Dashboard shortcuts, Stage 1–8 CTAs.
+### Input
 
-**Required invariants:**
+```text
+Confirmed Product Profile
++
+Confirmed Creative Setup
+```
 
-- URL is navigation state; `pipelineStage` is business progression.
-- Completed, current, future unlocked, and future locked are distinct.
-- `highestUnlockedStage` is derived rather than persisted twice.
-- Direct URL access and stepper access use the same prerequisites.
-- Retire duplicate `currentStep` state if it has no independent purpose.
+### Primary modules / data
 
-**Exit criteria:** Every CTA records its stage output before navigation and a
-fresh user can reach Stage 8 without state gaps.
+- `CreativeReasoningProvider`;
+- fake deterministic provider for tests;
+- real LLM adapter behind the same interface;
+- `creative_angles`;
+- `ai_runs`;
+- Creative Angle UI.
 
-**Validation:** Store transition tests, route-guard matrix, back-navigation,
-refresh, and full manual stepper traversal.
+### Implementation
 
-## Phase 3 — Timeline + Alignment
+```text
+Product Profile
++
+Creative Setup
+      ↓
+CreativeReasoningInput
+      ↓
+CreativeReasoningProvider
+      ↓
+Runtime-validated candidates
+      ↓
+Persist Creative Angles
+      ↓
+User selects ONE angle
+```
 
-**Goal:** Complete Stage 3 and Stage 4 inspection and transitions.
+Candidate examples:
+
+```text
+Problem-first
+Benefit-first
+Demo-first
+```
+
+### Required invariants
+
+- Candidate output is structured and runtime validated.
+- One selected angle becomes the downstream source of truth.
+- Provider-specific SDK types do not leak into domain/API layers.
+- Selection is persisted and recoverable.
+
+### Output
+
+```text
+Selected Creative Angle
+```
+
+### Exit criteria
+
+- candidate generation succeeds;
+- candidates persist;
+- user can select exactly one;
+- selected angle restores after refresh;
+- AI provenance is recorded.
+
+### Validation
+
+- AI contract tests;
+- provider fake/real adapter tests;
+- persistence integration tests;
+- angle selection E2E.
+
+---
+
+## Phase 3 — Control Script + Storyboard
+
+**Goal:** Produce the canonical **Control Creative specification** that later variants must preserve except for the selected intervention.
 
 **Depends on:** Phase 2.
 
-**Primary files/modules:** Timeline page, Alignment page, MockAdPlayer,
-performance chart/storyboard components, timeline/performance fixtures.
+### Input
 
-**Required invariants:**
+```text
+Product Profile
++
+Creative Setup
++
+Selected Creative Angle
+```
 
-- Scene, segment, filmstrip, and player time remain synchronized.
-- Duration derives from creative/timeline data.
-- Stage 3 produces `TIMELINE_READY`.
-- Weak-region UI derives from canonical evidence.
-- Storyboard and performance moments align on the same timeline.
-- Stage 4 produces `ALIGNED`; charts do not mix unreadable scales.
+### Primary modules / data
 
-**Exit criteria:** Users can inspect and select the canonical weak region with
-clear evidence and proceed through both transitions.
+- Script Generation capability;
+- `scripts`;
+- `script_scenes`;
+- Script/Storyboard editor;
+- scene-role/timing validation.
 
-**Validation:** Interaction checks, chart tooltip checks, timestamp integrity,
-responsive visual QA, and transition tests.
+### Implementation
 
-## Phase 4 — Diagnosis Contract
+Generate a functional scene structure such as:
 
-**Goal:** Enforce Observed Evidence → Hypothesis → valid intervention candidates.
+```text
+Hook
+Problem
+Solution / Product Reveal
+Demo
+Proof / Testimonial
+Offer
+CTA
+```
+
+Flow:
+
+```text
+Selected Angle
+      ↓
+ScriptGenerationProvider
+      ↓
+Structured Script
+      ↓
+Script Scenes
+      ↓
+Storyboard
+      ↓
+User Review / Edit
+      ↓
+Confirm Control Script
+```
+
+### Required invariants
+
+- Script and scene timing are structured.
+- Functional roles are explicit.
+- User edits produce a deliberate version/state transition.
+- Confirmed Control Script becomes the reference for later controlled experiments.
+
+### Output
+
+```text
+Confirmed Control Script
++
+Confirmed Storyboard
++
+Structured Script Scenes
+```
+
+### Exit criteria
+
+- script generation and editing work;
+- scenes persist;
+- timing is internally consistent;
+- confirmed control version is immutable or version-safe for experiment creation.
+
+### Validation
+
+- structured-output tests;
+- scene timing integrity tests;
+- persistence tests;
+- script-edit/confirm E2E.
+
+---
+
+## Phase 4 — Creative Context + Pattern Retrieval
+
+**Goal:** Convert the Control specification into a structured Creative Context / Creative DNA and retrieve relevant Beauty/Skincare evidence and references.
 
 **Depends on:** Phase 3.
 
-**Primary files/modules:** Hypothesis types/fixtures, Hypothesis page, store
-selection actions, diagnostic selectors.
+### Input
 
-**Required invariants:**
+```text
+Product Profile
+Creative Setup
+Selected Angle
+Control Script
+Storyboard
+Available Product Assets
+```
 
-- Add stable `weakRegionId`, `hypothesisId`, and `targetRegionId` relationships.
-- Observed evidence stays separate from AI reasoning.
-- Intervention choices belong to the selected hypothesis and region.
-- Changing hypothesis invalidates incompatible intervention selection.
-- Estimated uplift is explicitly labeled estimated/prior-based.
+### Primary modules / data
 
-**Exit criteria:** Exactly one valid hypothesis/intervention pair is committed by
-the Stage 5 primary CTA.
+- feature extraction;
+- Creative DNA;
+- Pattern Memory;
+- retrieval pipeline;
+- embeddings/reranker where justified;
+- `patterns`;
+- `pattern_embeddings`;
+- `pattern_retrievals`;
+- `evidence_items`.
 
-**Validation:** Relationship tests, selection/reset interactions, copy/semantic
-review, and direct-route prerequisite checks.
+### Implementation
 
-## Phase 5 — ONE Intervention Enforcement
+Extract structured features such as:
 
-**Goal:** Make localized remake and controlled variants scientifically coherent.
+```text
+category
+objective
+hook_type
+product_reveal_time
+demo_start
+proof_type
+CTA
+face_present
+motion_first3s
+text_density
+scene timing
+```
+
+Then retrieve references filtered by context:
+
+```text
+Beauty/Skincare category
+product type
+objective
+platform
+duration
+creative structure
+```
+
+Evidence chain:
+
+```text
+Observation
++
+Evidence
++
+Reference
++
+Hypothesis candidate
+```
+
+### Required invariants
+
+- Performance Prior is not treated as causal ground truth.
+- Reach/views/likes are not treated as creative-quality ground truth.
+- Retrieved patterns are context-filtered.
+- Evidence and AI reasoning remain distinguishable.
+- Retrieval provenance is persisted.
+
+### Output
+
+```text
+Evidence-backed Creative Context
++
+Top-K Relevant Patterns / References
+```
+
+### Exit criteria
+
+- Creative DNA is generated;
+- relevant references are retrievable;
+- evidence items are traceable to source/context;
+- no unsupported causal claim is introduced.
+
+### Validation
+
+- feature-extraction checks;
+- retrieval relevance evaluation;
+- metadata-filter tests;
+- evidence-chain review.
+
+---
+
+## Phase 5 — ONE Intervention Selection
+
+**Goal:** Convert evidence into a small set of justified intervention candidates and commit exactly one intervention for the experiment.
 
 **Depends on:** Phase 4.
 
-**Primary files/modules:** Remake page, remake types, variant generation fixture,
-timeline locks, Control/Variant preview.
+### Input
 
-**Required invariants:**
+```text
+Creative Context
++
+Retrieved Patterns
++
+Evidence Items
+```
 
-- One hypothesis, intervention, target region, and change family.
-- Every changed property is a subset of `allowedChanges`.
-- Only `proofPreviewStartTime` differs in the canonical variants.
-- Locked regions and business variables remain unchanged.
-- Generation requires a committed intervention.
+### Primary modules / data
 
-**Exit criteria:** A Control-to-variant diff proves that no unrelated property
-changed.
+- Intervention Planning / Ranking capability;
+- rules;
+- `intervention_candidates`;
+- intervention-selection UI.
 
-**Validation:** Semantic Chain Integrity Test, structural variant diff, preview
-inspection, and locked-region interaction checks.
+### Implementation
 
-## Phase 6 — Experiment Leakage Removal
+Example candidates:
 
-**Goal:** Prevent future outcomes from appearing before experiment completion.
+```text
+Move product reveal earlier
+Increase motion in the hook
+Move demo before proof
+```
+
+Every candidate should contain:
+
+```text
+observation
+evidence
+reference
+hypothesis
+target region
+changed variable
+allowed change
+locked variables
+```
+
+User then commits exactly one intervention.
+
+### Required invariants
+
+- ONE hypothesis family.
+- ONE selected intervention.
+- ONE target change family.
+- Candidate explanation uses evidence without claiming observational causality.
+- Changing hypothesis invalidates incompatible intervention selection.
+
+### Output
+
+```text
+Selected ONE Intervention
+```
+
+Example:
+
+```text
+Move product reveal:
+5.8s → earlier
+```
+
+### Exit criteria
+
+- candidates are evidence-backed;
+- user selects exactly one;
+- target region and changed variable are explicit;
+- locked variables are defined before experiment planning.
+
+### Validation
+
+- semantic relationship tests;
+- hypothesis/intervention compatibility tests;
+- selection/reset tests;
+- direct-route prerequisite tests.
+
+---
+
+## Phase 6 — Experiment + A/B/C Variant Planning
+
+**Goal:** Turn the selected intervention into a controlled experiment with a Control and three planned variants.
 
 **Depends on:** Phase 5.
 
-**Primary files/modules:** Variant fixtures/types, SceneSVG/media artwork,
-Dashboard copy, initial confidence memory, remake previews.
+### Input
 
-**Required invariants:**
+```text
+Confirmed Control Script
++
+Selected ONE Intervention
++
+Target Region
++
+Changed Variable
++
+Locked Variables
+```
 
-- No preassigned winner.
-- No future CTR uplift, purchases, CPA, or final confidence in Stage 1–6.
-- Initial memory excludes the current experiment learning.
-- Winner is derived only from completed experiment results.
+### Primary modules / data
 
-**Exit criteria:** Repository search and UI traversal find no current-experiment
-outcome before Stage 7 completion.
+- Experiment Planning;
+- Variant Planning;
+- `experiments`;
+- `variants`;
+- experiment/variant contract validation.
 
-**Validation:** Forbidden-leakage search, fixture assertions, and pre-experiment
-visual walkthrough.
+### Implementation
 
-## Phase 7 — Test + Learn
+Example:
 
-**Goal:** Complete stable Stage 7 simulation and Stage 8 derived learning.
+```text
+Control
+product_reveal_time = 5.8s
+
+Variant A
+product_reveal_time = 2.5s
+
+Variant B
+product_reveal_time = 1.8s
+
+Variant C
+product_reveal_time = 1.2s
+```
+
+Locked example:
+
+```text
+hook wording
+CTA
+offer
+voice
+brand identity
+creative angle
+duration
+script meaning
+visual style
+```
+
+### Required invariants
+
+- Control + A/B/C test the **same hypothesis**.
+- A/B/C differ only within the selected intervention's allowed change family.
+- Locked variables are explicit.
+- No variant changes an unrelated business/creative variable.
+- Variant plans are validated before any expensive video generation starts.
+
+### Output
+
+```text
+Experiment Plan
++
+Control Specification
++
+Variant A Plan
++
+Variant B Plan
++
+Variant C Plan
+```
+
+### Exit criteria
+
+- structural diff proves only the allowed variable changes;
+- all variant plans satisfy constraints;
+- experiment lineage is persisted;
+- generation requests can be created deterministically.
+
+### Validation
+
+- controlled-diff tests;
+- locked-variable tests;
+- experiment contract tests;
+- lineage/persistence tests.
+
+---
+
+## Phase 7 — Controlled Video Generation
+
+**Goal:** Generate the actual raw Control/Variant video artifacts while preserving locked variables and applying the planned intervention.
 
 **Depends on:** Phase 6.
 
-**Primary files/modules:** Experiment page, Learn page, Zustand experiment
-lifecycle, experiment fixtures/types, confidence memory.
+### Input
 
-**Required invariants:**
+```text
+Control Script
+Storyboard
+Product Assets
+Experiment Plan
+Variant A/B/C Plans
+Locked Variables
+Reference Style / Context
+```
 
-- Config derives from actual Control and variants; traffic totals 100%.
-- Simulation status survives or safely recovers from navigation/refresh.
-- Winner follows the configured rule and completed results.
-- Learning derives from context, selected hypothesis/intervention, winner,
-  outcome, and confidence.
-- Save-to-memory is idempotent for one experiment.
+### Primary modules / data
 
-**Exit criteria:** Stage 7 completes deterministically, Stage 8 displays derived
-facts, and the saved record appears in Confidence Memory.
+Node side:
 
-**Validation:** Lifecycle tests, start/fast-forward/reload flows, result lookup by
-ID, memory persistence, and simulation disclosure review.
+- generation jobs;
+- orchestration;
+- experiment/variant state;
+- provider adapters;
+- provenance.
 
-## Phase 8 — Real MP4 Demo Wiring
+Python / media side when required:
 
-**Goal:** Make upload and playback real enough for a prototype demonstration
-while analysis remains simulated.
+- Python 3.12;
+- PyTorch;
+- Transformers;
+- Diffusers;
+- PEFT / LoRA;
+- Accelerate;
+- OpenCV;
+- FFmpeg;
+- video-model/provider adapters.
 
-**Depends on:** Phase 2; integrate after stable Stage 7–8 behavior.
+### Architecture
 
-**Primary files/modules:** Upload page, store upload state, MockAdPlayer,
-object-URL lifecycle, Stage 2/3 media wiring.
+```text
+Node Backend
+      ↓
+Generation Job
+      ↓
+VariantGenerationRequest
+      ↓
+Python Worker / Video Provider
+      ↓
+Model / Adapter / Inference
+      ↓
+Raw Video Artifact
+      ↓
+Backend records lineage/status
+```
 
-**Required invariants:**
+### Model strategy
 
-- Selected MP4 reaches the player.
-- `URL.createObjectURL` is created once and revoked on replacement/unmount.
-- Real-video time, seek, duration, and scene synchronization work.
-- Simulated analysis remains clearly disclosed.
-- MockAdPlayer remains the offline fallback.
+Implementation order:
 
-**Exit criteria:** A local MP4 can be selected, previewed, analyzed with disclosed
-mock behavior, and inspected in later stages without URL leaks.
+```text
+Pretrained model / API
+      ↓
+Controlled prompting / conditioning
+      ↓
+Baseline generation
+      ↓
+Evaluate controllability
+      ↓
+LoRA / Adapter fine-tuning only if justified
+```
 
-**Validation:** Upload/replace/cleanup checks, real-video controls, fallback flow,
-and browser memory/console smoke review.
+### Required invariants
 
-## Phase 9 — QA Automation
+- Node owns business state.
+- Python/media workers do not mutate business state directly.
+- Generation is tied to one experiment and one variant plan.
+- Provider/model provenance is recorded.
+- Fine-tuning is not introduced merely because it is available.
 
-**Goal:** Protect the complete ReCut product loop.
+### Output
 
-**Depends on:** Phases 1–8.
+```text
+Raw Control Video
++
+Raw Variant A
++
+Raw Variant B
++
+Raw Variant C
+```
 
-**Primary files/modules:** Test configuration, store/domain tests, one E2E spec,
-visual baselines or review procedure, validation scripts.
+### Exit criteria
 
-**Required invariants:**
+- all required raw artifacts are generated or have explicit failure states;
+- lineage to experiment/variant is complete;
+- retry/failure behavior is controlled;
+- outputs are ready for validation.
 
-- State transitions and semantic-chain relationships are automated.
-- One E2E happy path covers Stage 1 → 8 → Confidence Memory.
-- No dead primary CTA, leakage, or undisclosed simulation.
-- Visual and accessibility checks cover target desktop viewports.
+### Validation
 
-**Exit criteria:** Required static, domain, E2E, visual, and accessibility checks
-pass and can be run from documented commands.
+- provider contract tests;
+- job lifecycle tests;
+- artifact existence/integrity checks;
+- provenance checks;
+- controlled-generation evaluation.
 
-**Validation:** Execute the complete [QA strategy](../quality/qa-strategy.md) and
-record commands, exit codes, browser coverage, and unresolved risks.
+---
+
+## Phase 8 — Variant Validation
+
+**Goal:** Verify that every generated variant changed the intended intervention and preserved required locked variables before it can be rendered/exported.
+
+**Depends on:** Phase 7.
+
+### Input
+
+```text
+Control
++
+Raw Variant A/B/C
++
+Experiment Plan
++
+Locked Variables
+```
+
+### Primary modules / data
+
+- `variant_validations`;
+- rule-based validation;
+- CV;
+- OCR;
+- ASR;
+- embeddings/CLIP-like similarity where justified;
+- technical media checks.
+
+### Validation dimensions
+
+#### Intervention validation
+
+Example:
+
+```text
+Target:
+product reveal <= 2.5s
+
+Detected:
+2.2s
+
+PASS
+```
+
+#### Locked-variable validation
+
+Check relevant invariants such as:
+
+```text
+hook preserved
+CTA preserved
+offer preserved
+product identity preserved
+brand preserved
+voice preserved
+duration within tolerance
+```
+
+#### Technical validation
+
+```text
+duration
+resolution
+FPS
+aspect ratio
+audio
+frame integrity
+codec/container readability
+```
+
+#### Visual / semantic validation
+
+Use only models/checks justified by the specific variable being validated.
+
+### Required invariants
+
+- Generation success does not imply validation success.
+- FAIL variants cannot silently proceed to final export.
+- Validation result is persisted with evidence.
+- Regeneration preserves experiment lineage.
+
+### Output
+
+For each variant:
+
+```text
+PASS
+WARNING
+or
+FAIL
+```
+
+### Exit criteria
+
+- Control and all test-ready variants satisfy required validation;
+- failed variants are regenerated/repaired or explicitly excluded;
+- validation evidence is persisted.
+
+### Validation
+
+This phase is itself the validation gate and must also have automated tests for its rules and failure paths.
+
+---
+
+## Phase 9 — Render + Packaging
+
+**Goal:** Convert validated raw artifacts into deterministic platform-ready final video files.
+
+**Depends on:** Phase 8.
+
+### Input
+
+```text
+Validated Control
++
+Validated Variant A/B/C
++
+Audio/TTS
++
+Captions
++
+Brand Assets
++
+Render Configuration
+```
+
+### Primary modules / data
+
+- FFmpeg/media compositor;
+- optional TTS adapter;
+- caption/text overlays;
+- asset composition;
+- `renders`.
+
+### Implementation
+
+```text
+Validated Raw Video
+      ↓
+FFmpeg / Composition
+      ↓
+Audio / TTS
+      ↓
+Caption / Text Overlay
+      ↓
+Brand Assets
+      ↓
+Final MP4
+```
+
+Default short-form target where applicable:
+
+```text
+9:16
+1080×1920
+MP4
+H.264
+AAC
+~30 FPS
+```
+
+Exact export settings remain owned by the media/export specification.
+
+### Required invariants
+
+- Same deterministic render policy applies across Control/A/B/C.
+- Render must not introduce a new experimental variable.
+- Output metadata is recorded.
+- Failed renders have explicit status and retry path.
+
+### Output
+
+```text
+Control.mp4
+Variant-A.mp4
+Variant-B.mp4
+Variant-C.mp4
+```
+
+### Exit criteria
+
+- all required final videos exist;
+- media files pass technical checks;
+- rendering does not violate locked-variable constraints;
+- render records persist.
+
+### Validation
+
+- FFmpeg/media smoke tests;
+- codec/container checks;
+- aspect-ratio/resolution checks;
+- final locked-variable spot checks.
+
+---
+
+## Phase 10 — Compare + Export + Test Ready
+
+**Goal:** Present Control and A/B/C as one controlled experiment package and export everything needed for external testing.
+
+**Depends on:** Phase 9.
+
+### Input
+
+```text
+Control.mp4
+Variant-A.mp4
+Variant-B.mp4
+Variant-C.mp4
+Experiment Plan
+Validation Results
+Render Metadata
+```
+
+### Primary modules / data
+
+- Compare UI;
+- Export workflow;
+- `exports`;
+- experiment manifest;
+- validation manifest.
+
+### Compare UI must expose
+
+```text
+Control
+Variant A
+Variant B
+Variant C
+
+Selected intervention
+Changed value per variant
+Locked variables
+Validation status
+Experiment lineage
+```
+
+### Export package
+
+Expected conceptual package:
+
+```text
+control.mp4
+variant-a.mp4
+variant-b.mp4
+variant-c.mp4
+experiment.json
+validation.json
+manifest/readme
+```
+
+Example experiment semantics:
+
+```json
+{
+  "hypothesis": "Earlier product reveal may improve early creative clarity",
+  "intervention": "move_product_reveal",
+  "control": {
+    "product_reveal_time": 5.8
+  },
+  "variants": {
+    "A": 2.5,
+    "B": 1.8,
+    "C": 1.2
+  },
+  "locked_variables": [
+    "hook",
+    "CTA",
+    "offer",
+    "voice",
+    "brand_identity"
+  ]
+}
+```
+
+### Required invariants
+
+- Exported variants belong to one experiment.
+- No preassigned winner is included.
+- No causal uplift claim is included before controlled test results exist.
+- Every exported variant has acceptable validation status.
+- Experiment manifest identifies exactly what changed and what stayed locked.
+
+### Final output
+
+```text
+Control
++
+Variant A
++
+Variant B
++
+Variant C
++
+Experiment Manifest
++
+Validation Results
++
+Final Render Metadata
+=
+READY FOR CONTROLLED TESTING
+```
+
+### Exit criteria
+
+The Generation Mode roadmap reaches its first major implementation completion when:
+
+- Control + A/B/C are all available;
+- all required variants pass validation;
+- locked variables are preserved within defined tolerances;
+- MP4 files are platform-ready;
+- experiment/validation manifests are complete;
+- user can compare and export the full creative pack;
+- no winner/outcome is invented before real testing.
+
+### Validation
+
+- compare/export E2E;
+- export package integrity test;
+- manifest/variant lineage checks;
+- no-outcome-leakage check;
+- final media QA.
+
+---
+
+# 4. Engineering Milestones
+
+The ten phases are grouped into four delivery milestones.
+
+## Milestone A — Creative Specification
+
+**Phases:** 1–3
+
+```text
+Product Profile
+      ↓
+Creative Setup
+      ↓
+Creative Angle
+      ↓
+Control Script + Storyboard
+```
+
+### Outcome
+
+ReCut knows:
+
+- what product is being advertised;
+- the creative objective and constraints;
+- which strategic angle is selected;
+- what the canonical Control creative should say and show.
+
+---
+
+## Milestone B — Experiment Design
+
+**Phases:** 4–6
+
+```text
+Creative Context
+      ↓
+Pattern Retrieval
+      ↓
+Evidence
+      ↓
+ONE Intervention
+      ↓
+Control + A/B/C Variant Plan
+```
+
+### Outcome
+
+ReCut knows:
+
+```text
+WHAT should change
+WHERE it should change
+WHY it is justified
+WHAT must stay locked
+HOW A/B/C vary within the same hypothesis
+```
+
+---
+
+## Milestone C — Generation Engine
+
+**Phases:** 7–8
+
+```text
+Controlled Video Generation
+      ↓
+Variant Validation
+```
+
+### Outcome
+
+ReCut has real generated Control/A/B/C artifacts and evidence that the intended intervention was applied while required locked variables were preserved.
+
+---
+
+## Milestone D — Test Readiness
+
+**Phases:** 9–10
+
+```text
+Render + Packaging
+      ↓
+Compare
+      ↓
+Export
+```
+
+### Outcome
+
+```text
+Control
++
+Variant A
++
+Variant B
++
+Variant C
+```
+
+are technically valid, packaged, traceable, and ready for controlled external testing.
+
+---
+
+# 5. Global Definition of Done
+
+A phase is not `DONE` merely because its UI exists or an endpoint returns HTTP 200.
+
+Each implementation phase must satisfy all applicable layers:
+
+```text
+Contract
++
+Backend Workflow
++
+Persistence
++
+AI Capability if required
++
+Frontend Integration
++
+Runtime Validation
++
+Tests
++
+Refresh/Recovery where relevant
++
+README governance
++
+current-state.md update
+```
+
+Every material phase must distinguish:
+
+- **VERIFIED** — runtime/code evidence exists;
+- **INFERRED** — likely from code structure but not runtime-proven;
+- **ASSUMED** — required assumption due to missing evidence;
+- **TODO VERIFY** — requires validation before being marked done.
+
+---
+
+# 6. Cross-Phase Dependency Rules
+
+Do not implement the roadmap as:
+
+```text
+all FE
+→ all BE
+→ all AI
+→ integrate at the end
+```
+
+Implement one vertical slice at a time:
+
+```text
+Contract
+→ Backend
+→ Persistence
+→ AI boundary
+→ Frontend
+→ Tests
+→ Recovery
+→ Phase exit gate
+→ Next phase
+```
+
+No phase may silently depend on future state.
+
+Examples:
+
+- Creative Angle must not assume a Script already exists.
+- Pattern Retrieval must not use future experiment outcomes.
+- Intervention Selection must not preassign a winning variant.
+- Video Generation must not mutate the experiment definition.
+- Validation must not rewrite failed results into success.
+- Export must not invent performance uplift.
+
+---
+
+# 7. Async / Job Policy
+
+Long-running work should use explicit job state.
+
+Canonical business lifecycle:
+
+```text
+QUEUED
+RUNNING
+SUCCEEDED
+FAILED_RETRYABLE
+FAILED_FINAL
+CANCELLED
+```
+
+User-facing stages may include:
+
+```text
+ANALYZING
+PLANNING
+GENERATING
+VALIDATING
+RENDERING
+```
+
+Job execution architecture may evolve, but business state must remain durable and backend-authoritative.
+
+Before Phase 7, durable async execution becomes a hard requirement because video-generation workloads may be long-running and process-crash-sensitive.
+
+---
+
+# 8. AI / ML Boundary
+
+Node / TypeScript owns:
+
+```text
+business workflow
+AI orchestration
+provider adapters
+contracts
+prompt/config version
+jobs
+lineage
+provenance
+persistence decisions
+```
+
+Python / ML owns:
+
+```text
+training
+fine-tuning
+video inference
+CV
+media preprocessing
+model-specific compute
+```
+
+Python must not become the source of truth for:
+
+```text
+experiments
+variants
+selected intervention
+locked variables
+job status
+business lineage
+```
+
+---
+
+# 9. Controlled-Variant Scientific Guardrail
+
+The central requirement for Phase 5 onward is:
+
+```text
+ONE Hypothesis
+      ↓
+ONE Intervention
+      ↓
+ONE Changed Variable / Change Family
+      ↓
+Control + A/B/C
+      ↓
+Locked Variables Preserved
+```
+
+Valid example:
+
+```text
+Control: product reveal = 5.8s
+A:       product reveal = 2.5s
+B:       product reveal = 1.8s
+C:       product reveal = 1.2s
+```
+
+Invalid example:
+
+```text
+A: earlier product reveal
+B: different CTA
+C: different hook
+```
+
+The invalid example changes multiple experimental factors and cannot be presented as a controlled test of one intervention.
+
+---
+
+# 10. Evidence and Causality Guardrail
+
+ReCut may use:
+
+- observed first-party performance when available;
+- AdsTrace-derived temporal performance research;
+- TikTok Top Ads references;
+- Creative Patterns;
+- historical/reference priors.
+
+But:
+
+```text
+Correlation ≠ Causation
+Performance Prior ≠ Observed Ground Truth
+Reach ≠ Creative Quality
+Views/Likes ≠ CTR/CVR/ROAS
+```
+
+Without a controlled experiment, ReCut must phrase intervention logic as a **hypothesis**, not a proven causal conclusion.
+
+---
+
+# 11. README Governance Requirement
+
+Important architectural modules should contain concise `README.md` files documenting:
+
+1. purpose;
+2. responsibilities;
+3. non-responsibilities;
+4. public interfaces;
+5. dependencies;
+6. source of truth;
+7. allowed dependency direction;
+8. invariants;
+9. testing expectations;
+10. forbidden anti-patterns.
+
+Do not create README files for every small folder.
+
+Prioritize modules such as:
+
+```text
+contracts/
+database/
+server/
+server/src/modules/
+server/src/workflows/
+server/src/integrations/ai/
+ai/
+src/api/
+core Generation feature folders
+tests/
+```
+
+Each phase should update the README of any module whose responsibility materially changes.
+
+---
+
+# 12. Roadmap Completion State
+
+When Phase 10 is complete, the first full Generation Mode implementation target is:
+
+```text
+                         EXPERIMENT
+                              │
+                       ONE INTERVENTION
+                              │
+                ┌─────────────┼─────────────┐
+                │             │             │
+             CONTROL          A             B             C
+                │             │             │             │
+                └─────────────┴─────────────┴─────────────┘
+                              │
+                         VALIDATION
+                              │
+                         PASS / READY
+                              │
+                            RENDER
+                              │
+                         FINAL MP4s
+                              │
+                            EXPORT
+                              │
+                    READY FOR CONTROLLED TEST
+```
+
+The roadmap does **not** claim campaign uplift at this point.
+
+The next product loop begins only after external test results exist:
+
+```text
+Exported Control + A/B/C
+        ↓
+Platform / Campaign Test
+        ↓
+Observed Retention / CTR / CVR / CPA / ROAS
+        ↓
+Compare Outcome
+        ↓
+Save:
+Context
+Intervention
+Outcome
+Confidence
+        ↓
+Pattern Memory
+```
+
+That feedback loop is a subsequent implementation track and is not required to declare the ten-phase generation roadmap test-ready.
+
+---
+
+# 13. Historical Optimizer Baseline
+
+The previous nine-phase Optimizer roadmap is retained only as historical context and must not be interpreted as the current Generation implementation order.
+
+Historical work around:
+
+- timeline/alignment;
+- weak-region diagnosis;
+- ONE Intervention;
+- test/learn simulation;
+- real MP4 demo wiring;
+- QA automation;
+
+may still provide reusable components, fixtures, or validation ideas.
+
+However, current implementation priority is the Generation Mode roadmap defined above.
+
+No historical Optimizer phase may override the current Generation phase order or introduce future-result leakage into Generation.

@@ -48,6 +48,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProduct"];
+        put: operations["putProduct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateProduct"];
+        trace?: never;
+    };
+    "/api/v1/products/{productId}/product-profile-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateProductProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/product-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Refresh-recovery snapshot containing the Product and the latest Profile/Job when present. */
+        get: operations["getProductProfileState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/product-profile-jobs": {
         parameters: {
             query?: never;
@@ -57,7 +122,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["analyzeProduct"];
+        /**
+         * @deprecated
+         * @description Compatibility command. Persists Product input, then starts the same Product Profile workflow.
+         */
+        post: operations["analyzeProductCompatibility"];
         delete?: never;
         options?: never;
         head?: never;
@@ -74,6 +143,22 @@ export interface paths {
         get: operations["getProductProfile"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-profiles/{profileId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmProductProfile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -159,6 +244,48 @@ export interface components {
             description: string;
             /** Format: uri */
             sourceUrl?: string;
+            productType?: string;
+            benefits?: string[];
+            ingredients?: string[];
+            claims?: string[];
+            targetAudience?: string;
+        };
+        Product: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            name: string;
+            brand: string;
+            /** @enum {unknown} */
+            category: "Skincare" | "Cosmetics";
+            description: string;
+            /** Format: uri */
+            sourceUrl?: string;
+            productType?: string;
+            benefits: string[];
+            ingredients: string[];
+            claims: string[];
+            targetAudience?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateProductRequest: {
+            name?: string;
+            brand?: string;
+            /** @enum {unknown} */
+            category?: "Skincare" | "Cosmetics";
+            description?: string;
+            /** Format: uri */
+            sourceUrl?: string;
+            productType?: string;
+            benefits?: string[];
+            ingredients?: string[];
+            claims?: string[];
+            targetAudience?: string;
+        };
+        GenerateProductProfileRequest: {
+            reason?: string;
         };
         ProductProfileRequest: {
             input: components["schemas"]["ProductInput"];
@@ -166,9 +293,19 @@ export interface components {
         ProductProfile: {
             id: components["schemas"]["Id"];
             projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
             version: number;
             facts: components["schemas"]["ProductFacts"];
             provenance: components["schemas"]["Provenance"];
+            /** @enum {unknown} */
+            status: "draft" | "approved" | "superseded";
+            /** Format: date-time */
+            confirmedAt?: string;
+        };
+        ProductProfileState: {
+            product: components["schemas"]["Product"];
+            profile?: components["schemas"]["ProductProfile"];
+            job?: components["schemas"]["Job"];
         };
         Job: {
             id: components["schemas"]["Id"];
@@ -186,23 +323,36 @@ export interface components {
         JobAccepted: {
             jobId: components["schemas"]["Id"];
             statusUrl: string;
-            /** @constant */
-            simulated: true;
+            simulated: boolean;
         };
         Health: {
             /** @constant */
             status: "ok";
-            /** @constant */
-            mode: "local-simulation";
+            /** @enum {unknown} */
+            mode: "local-simulation" | "postgresql";
         };
         Id: string;
+        ProductEvidence: {
+            field: string;
+            value: string;
+            /** @enum {unknown} */
+            source: "product-input" | "user-claim" | "source-url";
+        };
         ProductFacts: {
             name: string;
             brand: string;
             /** @enum {unknown} */
             category: "Skincare" | "Cosmetics";
             summary: string;
+            productType?: string;
+            benefits: string[];
+            usps: string[];
+            ingredients: string[];
             claims: string[];
+            targetAudience?: string;
+            useCases: string[];
+            evidence: components["schemas"]["ProductEvidence"][];
+            missingFields: string[];
         };
         Provenance: {
             provider: string;
@@ -210,8 +360,7 @@ export interface components {
             promptVersion: string;
             configurationVersion: string;
             inputDigest: string;
-            /** @constant */
-            simulated: true;
+            simulated: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -330,11 +479,179 @@ export interface operations {
             };
         };
     };
-    analyzeProduct: {
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Standard error; never HTTP 200 for failure */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated Product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generateProductProfile: {
         parameters: {
             query?: never;
             header: {
-                /** @description Scoped by owner and command route. Same key and payload returns original resource; different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                productId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateProductProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Durable job accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProductProfileState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative Product Profile state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductProfileState"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    analyzeProductCompatibility: {
+        parameters: {
+            query?: never;
+            header: {
                 "Idempotency-Key": string;
             };
             path: {
@@ -348,7 +665,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Durable job accepted */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -357,7 +674,7 @@ export interface operations {
                     "application/json": components["schemas"]["JobAccepted"];
                 };
             };
-            /** @description Standard error; never HTTP 200 for failure */
+            /** @description Standard error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -389,6 +706,37 @@ export interface operations {
                 };
             };
             /** @description Standard error; never HTTP 200 for failure */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmProductProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed immutable Profile version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductProfile"];
+                };
+            };
+            /** @description Standard error */
             default: {
                 headers: {
                     [name: string]: unknown;

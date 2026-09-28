@@ -33,4 +33,5 @@ video_analysis
 *.txt
 __pycache__/
 *.pyc
-
+test-results/
+playwright-report/

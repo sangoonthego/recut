@@ -63,7 +63,7 @@
           "minLength": 1
         },
         "simulated": {
-          "const": true
+          "type": "boolean"
         },
         "createdAt": {
           "type": "string",
@@ -112,6 +112,31 @@
           "format": "uri",
           "pattern": "^https://",
           "maxLength": 2048
+        },
+        "productType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "benefits": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "ingredients": {
+          "type": "array",
+          "maxItems": 48,
+          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+        },
+        "claims": {
+          "type": "array",
+          "maxItems": 24,
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "targetAudience": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -170,6 +195,61 @@
         "input"
       ]
     },
+    "Product": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "projectId": { "$ref": "#/$defs/Id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "enum": ["Skincare", "Cosmetics"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+        "productType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "benefits": { "type": "array", "items": { "type": "string" } },
+        "ingredients": { "type": "array", "items": { "type": "string" } },
+        "claims": { "type": "array", "items": { "type": "string" } },
+        "targetAudience": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "name", "brand", "category", "description", "benefits", "ingredients", "claims", "createdAt", "updatedAt"]
+    },
+    "UpdateProductRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "enum": ["Skincare", "Cosmetics"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+        "productType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "benefits": { "type": "array", "maxItems": 24, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "ingredients": { "type": "array", "maxItems": 48, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+        "claims": { "type": "array", "maxItems": 24, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "targetAudience": { "type": "string", "minLength": 1, "maxLength": 1000 }
+      }
+    },
+    "GenerateProductProfileRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "ProductEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "source": { "enum": ["product-input", "user-claim", "source-url"] }
+      },
+      "required": ["field", "value", "source"]
+    },
     "ProductFacts": {
       "type": "object",
       "additionalProperties": false,
@@ -192,12 +272,44 @@
           "type": "string",
           "minLength": 1
         },
+        "productType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "benefits": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "usps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ingredients": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "claims": {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1
           }
+        },
+        "targetAudience": {
+          "type": "string",
+          "minLength": 1
+        },
+        "useCases": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProductEvidence" }
+        },
+        "missingFields": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
         }
       },
       "required": [
@@ -205,7 +317,13 @@
         "brand",
         "category",
         "summary",
-        "claims"
+        "benefits",
+        "usps",
+        "ingredients",
+        "claims",
+        "useCases",
+        "evidence",
+        "missingFields"
       ]
     },
     "ProductProfile": {
@@ -218,6 +336,9 @@
         "projectId": {
           "$ref": "#/$defs/Id"
         },
+        "productId": {
+          "$ref": "#/$defs/Id"
+        },
         "version": {
           "type": "integer",
           "minimum": 1
@@ -227,15 +348,34 @@
         },
         "provenance": {
           "$ref": "#/$defs/Provenance"
+        },
+        "status": {
+          "enum": ["draft", "approved", "superseded"]
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
         "id",
         "projectId",
+        "productId",
         "version",
         "facts",
-        "provenance"
+        "provenance",
+        "status"
       ]
+    },
+    "ProductProfileState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "product": { "$ref": "#/$defs/Product" },
+        "profile": { "$ref": "#/$defs/ProductProfile" },
+        "job": { "$ref": "#/$defs/Job" }
+      },
+      "required": ["product"]
     },
     "JobState": {
       "enum": [
@@ -355,7 +495,7 @@
           "pattern": "^/api/v1/jobs/"
         },
         "simulated": {
-          "const": true
+          "type": "boolean"
         }
       },
       "required": [
@@ -372,7 +512,7 @@
           "const": "ok"
         },
         "mode": {
-          "const": "local-simulation"
+          "enum": ["local-simulation", "postgresql"]
         }
       },
       "required": [

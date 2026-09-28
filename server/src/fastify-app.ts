@@ -1,0 +1,99 @@
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import Fastify, { type FastifyReply } from 'fastify';
+import { ContractViolation, validateContract } from '../../contracts/runtime';
+import type { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
+import { AppError, errorDto } from './shared/errors';
+
+type SchemaName = Parameters<typeof validateContract>[0];
+
+function tokenOwner(authorization: string | undefined, identities: ReadonlyMap<string, string>) {
+  const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
+  const supplied = Buffer.from(token);
+  return [...identities].find(([candidate]) => Buffer.byteLength(candidate) === supplied.length
+    && timingSafeEqual(Buffer.from(candidate), supplied))?.[1];
+}
+
+function send(reply: FastifyReply, status: number, schema: SchemaName, value: unknown) {
+  try {
+    validateContract(schema, value);
+  } catch {
+    throw new AppError(500, 'INVALID_RESPONSE', `Response failed ${schema} validation.`);
+  }
+  return reply.code(status).send(value);
+}
+
+export function buildFastifyApp(service: ProductProfileApplicationService, identities: ReadonlyMap<string, string>, logger = true) {
+  const app = Fastify({ logger, bodyLimit: 64 * 1024, requestIdHeader: 'x-request-id', genReqId: () => randomUUID() });
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (request.url === '/api/v1/health') return;
+    const ownerUserId = tokenOwner(request.headers.authorization, identities);
+    if (!ownerUserId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+    request.ownerUserId = ownerUserId;
+  });
+
+  app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
+
+  app.post('/api/v1/projects', async (request, reply) => {
+    const value = await service.createProject(request.ownerUserId, String(request.headers['idempotency-key'] ?? ''), request.body as never);
+    return send(reply, 201, 'Project', value);
+  });
+  app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId', async (request, reply) =>
+    send(reply, 200, 'Project', await service.getProject(request.ownerUserId, request.params.projectId)));
+  app.put<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/product', async (request, reply) =>
+    send(reply, 200, 'Product', await service.putProduct(request.ownerUserId, request.params.projectId, request.body as never)));
+  app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/product', async (request, reply) =>
+    send(reply, 200, 'Product', await service.getProduct(request.ownerUserId, request.params.projectId)));
+  app.patch<{ Params: { productId: string } }>('/api/v1/products/:productId', async (request, reply) =>
+    send(reply, 200, 'Product', await service.updateProduct(request.ownerUserId, request.params.productId, request.body as never)));
+  app.post<{ Params: { productId: string } }>('/api/v1/products/:productId/product-profile-jobs', async (request, reply) => {
+    const value = await service.startGeneration(request.ownerUserId, request.params.productId,
+      String(request.headers['idempotency-key'] ?? ''), request.body as never);
+    reply.header('Location', value.statusUrl);
+    return send(reply, 202, 'JobAccepted', value);
+  });
+  app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/product-profile', async (request, reply) =>
+    send(reply, 200, 'ProductProfileState', await service.getState(request.ownerUserId, request.params.projectId)));
+  app.post<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/product-profile-jobs', async (request, reply) => {
+    const body = request.body as { input: never };
+    const product = await service.putProduct(request.ownerUserId, request.params.projectId, body.input);
+    const value = await service.startGeneration(request.ownerUserId, product.id,
+      String(request.headers['idempotency-key'] ?? ''), {});
+    reply.header('Location', value.statusUrl);
+    return send(reply, 202, 'JobAccepted', value);
+  });
+  app.get<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId', async (request, reply) =>
+    send(reply, 200, 'ProductProfile', await service.getProfile(request.ownerUserId, request.params.profileId)));
+  app.post<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId/confirm', async (request, reply) =>
+    send(reply, 200, 'ProductProfile', await service.confirmProfile(request.ownerUserId, request.params.profileId)));
+  app.get<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId', async (request, reply) =>
+    send(reply, 200, 'Job', await service.getJob(request.ownerUserId, request.params.jobId)));
+  app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/retry', async (request, reply) =>
+    send(reply, 200, 'Job', await service.retryJob(request.ownerUserId, request.params.jobId)));
+  app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/cancel', async (request, reply) =>
+    send(reply, 200, 'Job', await service.cancelJob(request.ownerUserId, request.params.jobId)));
+
+  app.setNotFoundHandler(() => { throw new AppError(404, 'NOT_FOUND', 'Endpoint not found.'); });
+  app.setErrorHandler((error, request, reply) => {
+    const appError = error instanceof AppError ? error
+      : error instanceof ContractViolation ? new AppError(422, 'VALIDATION_ERROR', error.message, { issues: error.issues })
+        : typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 413
+          ? new AppError(413, 'BODY_TOO_LARGE', 'Maximum request size is 64 KiB.')
+          : typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 400
+            ? new AppError(400, 'INVALID_JSON', 'Invalid JSON body.')
+          : typeof error === 'object' && error !== null && 'code' in error && error.code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE'
+            ? new AppError(415, 'JSON_REQUIRED', 'Use application/json.')
+            : new AppError(500, 'INTERNAL_ERROR', 'Request could not be completed.');
+    if (appError.status >= 500) request.log.error({ err: error }, 'request failed');
+    return send(reply, appError.status, 'Error', errorDto(appError, request.id));
+  });
+
+  return app;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    ownerUserId: string;
+  }
+}

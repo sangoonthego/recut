@@ -3,7 +3,8 @@
 ## 1. Purpose
 
 Keep FE, BE and AI compatible without merging transport, domain, persistence and UI.
-This is a local-simulation foundation, not a complete Generation API.
+This contract includes the production-shaped Product Information to Product Profile vertical slice;
+later Generation stages remain outside the public API.
 
 ## 2. Source of Truth
 
@@ -15,16 +16,20 @@ Generated TypeScript and examples are derived, never authoritative.
 
 ## 3. FE ↔ BE Contract
 
-FE uses only the public API through `src/api/client.ts`.
-The existing demo is not wired to it. Supported operations:
+FE uses only the public API through `src/api/client.ts`. API-backed Product/Profile routes use
+TanStack Query; the legacy demo remains separate. Supported operations include:
 
 | Method | Path | Result |
 |---|---|---|
 | GET | /api/v1/health | Local mode, no authentication |
 | POST | /api/v1/projects | 201 Project; idempotent command |
 | GET | /api/v1/projects/{projectId} | Owned Project |
-| POST | /api/v1/projects/{projectId}/product-profile-jobs | 202 job reference |
+| PUT/GET | /api/v1/projects/{projectId}/product | Create/replace or read owned Product input |
+| PATCH | /api/v1/products/{productId} | Update Product input |
+| POST | /api/v1/products/{productId}/product-profile-jobs | 202 durable job reference |
+| GET | /api/v1/projects/{projectId}/product-profile | Product/Profile/latest Job recovery snapshot |
 | GET | /api/v1/product-profiles/{profileId} | Immutable profile version |
+| POST | /api/v1/product-profiles/{profileId}/confirm | Confirm owned profile version |
 | GET | /api/v1/jobs/{jobId} | Owned job snapshot |
 | POST | /api/v1/jobs/{jobId}/retry | Same job ID, current state |
 | POST | /api/v1/jobs/{jobId}/cancel | Cancelled snapshot or conflict |
@@ -88,7 +93,8 @@ The local worker claims one job at a time; profile insertion and success are one
 Transient failure is retryable up to three attempts; malformed AI/business output is final.
 Process restart converts interrupted RUNNING work to FAILED_RETRYABLE.
 Cancellation while RUNNING is rejected: cooperative provider cancellation is not implemented.
-Clients can recover by job ID; FE persistence/polling UX is a later integration step.
+Clients recover active/completed Product Profile state by project identity; the frontend polls only
+while the latest Job is queued/running and restores the same PostgreSQL state after refresh.
 
 ## 11. Idempotency
 

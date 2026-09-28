@@ -6,6 +6,6 @@ export function projectResponse(record: ProjectRecord): components['schemas']['P
   return { id: record.id, name: record.title, createdAt: record.createdAt };
 }
 export function profileResponse(record: ProfileRecord): components['schemas']['ProductProfile'] {
-  return { id: record.id, projectId: record.projectId, version: record.revision,
-    facts: record.analysis, provenance: record.provenance };
+  return { id: record.id, projectId: record.projectId, productId: record.projectId, version: record.revision,
+    facts: record.analysis, provenance: record.provenance, status: 'draft' };
 }

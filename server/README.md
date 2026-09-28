@@ -1,81 +1,50 @@
 # ReCut backend
 
-The backend is the authority for projects, ownership, approvals, idempotency, jobs,
-experiments, versions and artifact lineage. It validates AI output before persistence and
-keeps provider-specific code behind integrations.
+The backend is authoritative for ownership, Product input, Product Profile versions, confirmation,
+jobs, AI-run provenance, and workflow state. Fastify handlers validate transport and delegate to
+application workflows; PostgreSQL repositories own atomic persistence.
 
-## Current implementation
-
-The verified foundation is a TypeScript ESM modular monolith using native Node HTTP. It has
-manual routes, Ajv contract validation, a local bearer-token identity map, an exclusive-lock
-JSON snapshot repository and an in-process polling worker. This is a tested local adapter,
-not production infrastructure; only one process may open the data file.
+## Product Profile runtime
 
 ```text
-server/src/
-  modules/        domain rules and records
-  workflows/      use-case orchestration and job lifecycle
-  integrations/   AI/provider adapters
-  shared/         HTTP, persistence and cross-cutting utilities
+Fastify → ProductProfileApplicationService → repository contracts → PostgreSQL
+                                      ↘ ProductIntelligenceProvider → fake/OpenAI adapter
 ```
 
-## Selected target
+The fake provider is deterministic and default. `ai_runs`, Profile version, Job success, and Project
+stage are committed atomically after schema/evidence validation. A polling dispatcher runs in the
+web process; durable execution leasing/pg-boss is not implemented, although Job records survive
+restart and interrupted `RUNNING` work becomes retryable/final according to its attempt budget.
 
-- Runtime: Node 24 LTS, TypeScript ESM; `tsx` for development, compiled ESM for production.
-- Framework: Fastify 5, adopted before the Product Profile HTTP vertical slice.
-- Contracts: existing OpenAPI 3.1/JSON Schema and generated DTOs; Ajv validates envelopes,
-  domain code validates business meaning.
-- Persistence: PostgreSQL 18 through Drizzle and a bounded `node-postgres` Pool, behind the
-  existing repository boundary.
-- Jobs: ReCut's `jobs` table remains the business record; pg-boss runs durable work in a
-  separate Node worker and enqueues transactionally with business state.
-- Auth: Supabase Auth JWT/JWKS verification; backend ownership checks stay authoritative.
-- Logging: Fastify/Pino structured JSON with request/job/project/AI-run correlation IDs.
+## Local run
 
-These targets are decisions, not installed dependencies. See the
-[technology stack SOT](../docs/engineering/tech-stack.md) before infrastructure changes.
-
-## Run the current local foundation
-
-From the repository root in PowerShell:
+Start PostgreSQL and apply migrations, then provide a local-only bearer token:
 
 ```powershell
-npm install
+npm run db:up
+npm run db:migrate
 $env:RECUT_DEV_TOKEN = '<local-only-random-token-at-least-24-characters>'
 npm run dev:server
 ```
 
-Do not commit the token. The default address is `http://127.0.0.1:3001`.
-`GET /api/v1/health` is public; other endpoints require the bearer token. The Vite proxy
-forwards `/api` here, and the opt-in frontend client accepts a token in memory — never from a
-bundled server secret. Use a unique `Idempotency-Key` for create commands.
-
-Current optional environment variables:
+The API binds `127.0.0.1:3001`. Vite injects the same token server-side into local `/api` proxy
+requests; it is never included in the browser bundle.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `RECUT_DEV_TOKEN` | Required local bearer token, minimum 24 characters | none |
-| `PORT` | API port | `3001` |
-| `RECUT_DATA_FILE` | Local JSON snapshot path | `.recut-data/foundation.json` |
+| `DATABASE_URL` | PostgreSQL connection | required |
+| `RECUT_DEV_TOKEN` | local bearer token, minimum 24 chars | required |
+| `PORT` | Fastify port | `3001` |
+| `RECUT_AI_PROVIDER` | `fake` or `openai` | `fake` |
+| `OPENAI_API_KEY` | server-only real-provider credential | required only for `openai` |
+| `RECUT_OPENAI_MODEL` | explicit real-provider model | required only for `openai` |
 
-The server refuses production mode. Hard-kill lock recovery is documented in
-[development conventions](../docs/engineering/development-conventions.md).
+## Boundaries and checks
 
-## Checks
+HTTP → workflow → module/repository contracts. Provider adapters and persistence do not depend on
+each other; AI never writes business tables. Generated DTOs are mapped explicitly and database rows
+never leave the backend.
 
-```text
-npm run contracts:validate
-npm run contracts:check
-npm run lint
-npm run typecheck
-npm run test
-npm run ai:check
-npm run boundaries:check
-```
-
-HTTP behavior, ownership, idempotency, restart durability and worker recovery have Node test
-coverage. PostgreSQL, Fastify, Supabase Auth and pg-boss integration tests do not exist yet.
-
-See [architecture](../docs/architecture/app-architecture.md),
-[API conventions](../docs/engineering/api-contract.md) and
-[backend agent rules](AGENTS.md).
+Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
+boundaries, and docs checks from the repository root. See [backend rules](AGENTS.md) and the
+[Product Profile workflow](src/workflows/generate-product-profile/README.md).

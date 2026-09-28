@@ -16,6 +16,10 @@ FE → tests → documentation. Removing/renaming fields, changing meaning, maki
 required or changing lifecycle semantics requires an explicit compatibility/version plan.
 Do not update snapshots to hide unexplained drift.
 
+The Product/Profile surface owns Product create/read/update, durable Profile generation,
+project-scoped recovery state, immutable Profile reads, confirmation, and Job observation/retry.
+Provider internals and database representation remain private.
+
 See [API conventions](../docs/engineering/api-contract.md) for endpoints, async jobs,
 errors, DTO mapping, security and limits. Generated types are compile-time support,
 not a replacement for server-side validation.

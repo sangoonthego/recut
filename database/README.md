@@ -88,11 +88,10 @@ constraints, and indexes.
 
 ## Repository and async boundaries
 
-`server/src/modules/foundation/repository.ts` is the persistence contract and
-`server/src/shared/persistence/postgresFoundationRepository.ts` is the Drizzle adapter. The
-existing file repository remains the local API fallback until the Product Profile vertical slice
-wires PostgreSQL through the service. Frontend and AI capability code must never import Drizzle or
-`pg` directly.
+`server/src/modules/foundation/repository.ts` and `server/src/modules/product-profile/repository.ts`
+are persistence contracts. Their PostgreSQL adapters back the Fastify Product Profile runtime; the
+older file repository is retained only for legacy foundation regression tests. Frontend and AI
+capability code never import Drizzle or `pg` directly.
 
 The `jobs` table is the durable business job record. pg-boss wiring is intentionally deferred to
 the worker phase; its future queue tables do not replace ReCut job identity, ownership, or status.

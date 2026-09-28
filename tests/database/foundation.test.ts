@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { DatabaseContext } from '../../server/src/shared/database/client';
 import { createDatabaseContext } from '../../server/src/shared/database/client';
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
 import { PersistenceConflictError } from '../../server/src/modules/foundation/repository';
 import { PostgresFoundationRepository } from '../../server/src/shared/persistence/postgresFoundationRepository';
+import { PostgresProductProfileRepository } from '../../server/src/shared/persistence/postgresProductProfileRepository';
+import { ProductProfileApplicationService } from '../../server/src/workflows/generate-product-profile/service';
+import { FakeProductIntelligenceProvider } from '../../server/src/integrations/ai/product-intelligence';
+
+// The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
+process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
+const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
 
 const id = (suffix: number) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`;
 let container: StartedPostgreSqlContainer;
@@ -80,6 +87,20 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       context.pool.query('insert into products (id, project_id, created_at, updated_at) values ($1,$2,now(),now())', [id(100), id(101)]),
       (error: { code?: string }) => error.code === '23503',
     );
+    await assert.rejects(
+      context.pool.query(
+        'insert into variants (id, experiment_id, version_no, created_at) values ($1,$2,1,now())',
+        [id(102), id(103)],
+      ),
+      (error: { code?: string }) => error.code === '23503',
+    );
+    await assert.rejects(
+      context.pool.query(
+        'insert into renders (id, variant_id, created_at, updated_at) values ($1,$2,now(),now())',
+        [id(104), id(105)],
+      ),
+      (error: { code?: string }) => error.code === '23503',
+    );
     const { projectId } = await createOwnerProject(110);
     const first = await repository.createProduct({ id: id(112), projectId, name: 'Lumina Serum' });
     assert.equal(first.replayed, false);
@@ -87,6 +108,11 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal(replay.replayed, true);
     await assert.rejects(
       repository.createProduct({ projectId, name: 'Different product' }), PersistenceConflictError,
+    );
+    await assert.rejects(
+      context.pool.query('delete from projects where id=$1', [projectId]),
+      (error: { code?: string; constraint?: string }) => error.code === '23001'
+        && error.constraint === 'products_project_id_projects_id_fk',
     );
   });
 
@@ -118,6 +144,12 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal(replay.replayed, true);
     assert.equal(replay.value.id, first.value.id);
     await assert.rejects(repository.createJob({ ...input, payload: { url: 'https://example.test/other' } }), PersistenceConflictError);
+    const other = await createOwnerProject(133);
+    const sameKeyOtherProject = await repository.createJob({
+      id: id(135), projectId: other.projectId, jobType: input.jobType,
+      idempotencyKey: input.idempotencyKey, payload: input.payload,
+    });
+    assert.equal(sameKeyOtherProject.replayed, false);
   });
 
   it('enforces scene ordering and controlled variant version uniqueness', async () => {
@@ -133,6 +165,15 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       ),
       (error: { code?: string }) => error.code === '23505',
     );
+    const secondScriptId = id(149);
+    await context.pool.query(
+      'insert into scripts (id, project_id, version_no, role, status, language, created_at) values ($1,$2,2,$3,$4,$5,now())',
+      [secondScriptId, fixture.projectId, 'control', 'confirmed', 'vi'],
+    );
+    await context.pool.query(
+      'insert into script_scenes (id, script_id, sort_order, start_ms, end_ms, created_at) values ($1,$2,0,0,3000,now())',
+      [id(150), secondScriptId],
+    );
     await context.pool.query(
       'insert into variants (id, experiment_id, label, kind, version_no, status, created_at) values ($1,$2,$3,$4,1,$5,now())',
       [id(147), fixture.experimentId, 'A', 'treatment', 'active'],
@@ -143,6 +184,10 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
         [id(148), fixture.experimentId, 'A', 'treatment', 'active'],
       ),
       (error: { code?: string }) => error.code === '23505',
+    );
+    await context.pool.query(
+      'insert into variants (id, experiment_id, label, kind, version_no, status, created_at) values ($1,$2,$3,$4,2,$5,now())',
+      [id(151), fixture.experimentId, 'A', 'treatment', 'active'],
     );
   });
 
@@ -190,6 +235,58 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     }), /intentional rollback/);
     const result = await context.pool.query('select 1 from users where id=$1', [userId]);
     assert.equal(result.rowCount, 0);
+  });
+
+  it('persists the complete Product Profile workflow, provenance, confirmation and refresh state', async () => {
+    const { userId, projectId } = await createOwnerProject(200);
+    const productRepository = new PostgresProductProfileRepository(context.db);
+    const service = new ProductProfileApplicationService(repository, productRepository, new FakeProductIntelligenceProvider());
+    const product = await service.putProduct(userId, projectId, {
+      name: 'Nuvia Barrier Cream', brand: 'Nuvia', category: 'Skincare', productType: 'Cream',
+      description: 'User-provided ceramide moisturizer brief.', benefits: ['Supports the skin barrier'],
+      ingredients: ['Ceramide NP'], claims: ['Fragrance free'], targetAudience: 'Sensitive skin',
+    });
+    const accepted = await service.startGeneration(userId, product.id, 'profile-200', {});
+    assert.equal((await service.getJob(userId, accepted.jobId)).state, 'QUEUED');
+    assert.equal(await service.processNext(), true);
+    const state = await service.getState(userId, projectId);
+    assert.equal(state.job?.state, 'SUCCEEDED');
+    assert.equal(state.profile?.version, 1);
+    assert.equal(state.profile?.facts.ingredients[0], 'Ceramide NP');
+    assert.equal(state.profile?.provenance.simulated, true);
+    const confirmed = await service.confirmProfile(userId, state.profile!.id);
+    assert.equal(confirmed.status, 'approved');
+    const refreshed = await service.getState(userId, projectId);
+    assert.equal(refreshed.profile?.id, state.profile?.id);
+    assert.equal(refreshed.profile?.status, 'approved');
+    const persisted = await context.pool.query(
+      `select j.status as job_status, r.status as run_status, p.status as profile_status
+       from jobs j join ai_runs r on r.job_id=j.id
+       join product_profile_versions p on p.ai_run_id=r.id where j.id=$1`, [accepted.jobId],
+    );
+    assert.deepEqual(persisted.rows[0], { job_status: 'SUCCEEDED', run_status: 'succeeded', profile_status: 'approved' });
+  });
+
+  it('rejects schema-invalid AI output without a successful profile and records a final failure', async () => {
+    const { userId, projectId } = await createOwnerProject(220);
+    const productRepository = new PostgresProductProfileRepository(context.db);
+    const service = new ProductProfileApplicationService(repository, productRepository,
+      new FakeProductIntelligenceProvider('invalid-output'));
+    const product = await service.putProduct(userId, projectId, {
+      name: 'Lumina Serum', brand: 'Lumina', category: 'Skincare', description: 'User supplied brief.',
+    });
+    const accepted = await service.startGeneration(userId, product.id, 'profile-220', {});
+    await service.processNext();
+    const state = await service.getState(userId, projectId);
+    assert.equal(state.job?.state, 'FAILED_FINAL');
+    assert.equal(state.job?.error?.code, 'AI_SCHEMA_INVALID');
+    assert.equal(state.profile, undefined);
+    const counts = await context.pool.query(
+      `select (select count(*)::int from product_profile_versions where product_id=$1) profiles,
+              (select count(*)::int from ai_runs where job_id=$2 and status='failed') failed_runs`,
+      [product.id, accepted.jobId],
+    );
+    assert.deepEqual(counts.rows[0], { profiles: 0, failed_runs: 1 });
   });
 
   it('validates declared vector dimensions and creates no premature ANN index', async () => {

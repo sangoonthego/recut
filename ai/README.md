@@ -6,15 +6,17 @@ output and decide whether it may become a business artifact.
 
 ## Current implementation
 
-Today the subsystem is TypeScript-only and runs in process through a backend integration
-adapter. Implemented deterministic simulations are:
+The subsystem is TypeScript-only and runs in process through a backend integration adapter.
+Implemented capabilities/adapters are:
 
 - Product intelligence: normalize a supplied Beauty/Skincare brief without fetching source
   URLs or inventing claims, prices or reviews.
 - Variant planning: propose one parameter change from an explicit control snapshot. The
   backend still enforces ownership, approvals, locks, lineage and experiment identity.
+- Optional OpenAI Product Intelligence: Responses API structured output behind the same
+  `ProductIntelligenceProvider`; backend Ajv/evidence validation remains authoritative.
 
-There is no Python product project, model provider credential, trained model, downloaded
+There is no Python product project, committed model credential, trained model, downloaded
 weight, video generator or render pipeline. Provenance records provider, model/prompt/config
 versions, input digest, timestamp and explicit simulation state.
 
@@ -29,7 +31,7 @@ PEFT/LoRA, Accelerate, OpenCV and FFmpeg-driven media processing. The selected r
 Python 3.12 managed by `uv` in a future `ai/python/` project with `pyproject.toml` and
 `uv.lock`.
 
-Current calls stay in process. A future Python capability service receives validated internal
+Current capability calls stay in process. A future Python capability service receives validated internal
 JSON over private HTTP and object-store references. Node remains owner of the durable job and
 persists only schema- and business-validated results. Python never writes business tables.
 

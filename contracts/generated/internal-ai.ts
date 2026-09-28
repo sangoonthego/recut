@@ -76,6 +76,11 @@ export interface components {
             description: string;
             /** Format: uri */
             sourceUrl?: string;
+            productType?: string;
+            benefits?: string[];
+            ingredients?: string[];
+            claims?: string[];
+            targetAudience?: string;
         };
         Error: {
             code: string;
@@ -85,13 +90,27 @@ export interface components {
             };
             requestId: string;
         };
+        ProductEvidence: {
+            field: string;
+            value: string;
+            /** @enum {unknown} */
+            source: "product-input" | "user-claim" | "source-url";
+        };
         ProductFacts: {
             name: string;
             brand: string;
             /** @enum {unknown} */
             category: "Skincare" | "Cosmetics";
             summary: string;
+            productType?: string;
+            benefits: string[];
+            usps: string[];
+            ingredients: string[];
             claims: string[];
+            targetAudience?: string;
+            useCases: string[];
+            evidence: components["schemas"]["ProductEvidence"][];
+            missingFields: string[];
         };
         Provenance: {
             provider: string;
@@ -99,8 +118,7 @@ export interface components {
             promptVersion: string;
             configurationVersion: string;
             inputDigest: string;
-            /** @constant */
-            simulated: true;
+            simulated: boolean;
             /** Format: date-time */
             createdAt: string;
         };
