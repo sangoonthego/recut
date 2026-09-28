@@ -12,7 +12,8 @@ Implement ReCut frontend workflow or API integration changes while preserving th
 ## Required context
 
 Read [root AGENTS](../../../AGENTS.md), [engineering/design-system.md](../../../docs/engineering/design-system.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+[architecture](../../../docs/architecture/app-architecture.md). For dependencies and server
+state choices, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow

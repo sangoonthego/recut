@@ -12,7 +12,8 @@ Audit or change ReCut Generation domain semantics, experiment invariants or cano
 ## Required context
 
 Read [root AGENTS](../../../AGENTS.md), [product/pipeline-contract.md](../../../docs/product/pipeline-contract.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+[architecture](../../../docs/architecture/app-architecture.md). For stack implications, read
+[technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow

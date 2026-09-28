@@ -11,8 +11,9 @@ Implement or evaluate ReCut structured AI capabilities and controlled-variant pl
 
 ## Required context
 
-Read [root AGENTS](../../../AGENTS.md), [architecture/app-architecture.md](../../../docs/architecture/app-architecture.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+Read [root AGENTS](../../../AGENTS.md),
+[architecture](../../../docs/architecture/app-architecture.md) and
+[technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow

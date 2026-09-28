@@ -12,7 +12,8 @@ Validate ReCut cross-layer contracts, job recovery, controlled variants or affec
 ## Required context
 
 Read [root AGENTS](../../../AGENTS.md), [quality/qa-strategy.md](../../../docs/quality/qa-strategy.md) and
-[architecture](../../../docs/architecture/app-architecture.md). Consult the
+[architecture](../../../docs/architecture/app-architecture.md). For selected test/runtime
+tools, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
 
 ## Audit and implementation workflow
