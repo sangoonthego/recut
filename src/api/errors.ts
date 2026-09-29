@@ -105,6 +105,9 @@ export type UserErrorContext =
   | 'regenerate-product-profile-after-save'
   | 'confirm-product-profile'
   | 'retry-product-profile'
+  | 'load-creative-setup'
+  | 'save-creative-setup'
+  | 'confirm-creative-setup'
   | 'unexpected-ui';
 
 export interface UserFacingError {
@@ -129,6 +132,8 @@ const genericMessages: Record<string, string> = {
   BODY_TOO_LARGE: 'Dữ liệu gửi lên quá lớn. Vui lòng rút gọn và thử lại.',
   UNAUTHORIZED: 'Phiên làm việc không còn hợp lệ. Vui lòng tải lại trang.',
   NOT_FOUND: 'Không tìm thấy dữ liệu bạn cần. Vui lòng tải lại trang.',
+  PROFILE_NOT_CONFIRMED: 'Hồ sơ sản phẩm chưa được xác nhận. Vui lòng xác nhận Hồ sơ sản phẩm ở Bước 2 trước khi thiết lập creative.',
+  SETUP_NOT_CONFIRMABLE: 'Bản thiết lập này không còn là bản nháp mới nhất. Vui lòng tải lại trang trước khi xác nhận.',
   IDEMPOTENCY_KEY_REQUIRED: 'Yêu cầu chưa hợp lệ. Vui lòng thử lại.',
   IDEMPOTENCY_CONFLICT: 'Yêu cầu này đã được xử lý với dữ liệu khác. Vui lòng tải lại trang.',
   JOB_NOT_RETRYABLE: 'Công việc này không còn có thể thử lại.',
@@ -149,6 +154,9 @@ const contextFallbacks: Record<UserErrorContext, { title: string; message: strin
   'regenerate-product-profile-after-save': { title: 'Đã lưu một phần', message: 'Thông tin sản phẩm đã được lưu, nhưng chưa thể tạo Hồ sơ sản phẩm mới. Vui lòng thử lại.' },
   'confirm-product-profile': { title: 'Chưa thể xác nhận', message: 'Chưa thể xác nhận Hồ sơ sản phẩm. Vui lòng thử lại.' },
   'retry-product-profile': { title: 'Chưa thể thử lại', message: 'Chưa thể khởi động lại quá trình phân tích. Vui lòng thử lại sau.' },
+  'load-creative-setup': { title: 'Chưa thể tải thiết lập creative', message: 'Chưa thể tải dữ liệu thiết lập creative. Vui lòng thử lại.' },
+  'save-creative-setup': { title: 'Chưa thể lưu thiết lập', message: 'Chưa thể lưu thiết lập creative. Vui lòng thử lại.' },
+  'confirm-creative-setup': { title: 'Chưa thể xác nhận thiết lập', message: 'Chưa thể xác nhận thiết lập creative. Vui lòng thử lại.' },
   'unexpected-ui': { title: 'ReCut gặp sự cố', message: 'Màn hình chưa thể hiển thị. Vui lòng tải lại trang.' },
 };
 

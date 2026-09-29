@@ -331,8 +331,19 @@ export function AnalyzePage() {
                 className="h-9 gap-2 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
                 <CirclePlay className="h-4 w-4 fill-current text-white" />
-                Sẵn sàng tạo creative
+                {profileState.data?.profile?.status === 'approved' ? 'Đã xác nhận hồ sơ' : 'Sẵn sàng tạo creative'}
               </Button>
+
+              {isServerProfile && profileState.data?.profile?.status === 'approved' ? (
+                <Button
+                  onClick={() => navigate(`/app/projects/${projectId}/creative-settings`)}
+                  data-testid="continue-creative-setup"
+                  className="h-9 gap-2 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                >
+                  <ArrowRight className="h-4 w-4 text-white" />
+                  Tiếp tục thiết lập creative
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
