@@ -5,6 +5,7 @@ import { ContractViolation, validateContract } from '../../../../contracts/runti
 import type { FoundationRepository } from '../../modules/foundation/repository';
 import { PersistenceConflictError } from '../../modules/foundation/repository';
 import type { ProductProfileRepository } from '../../modules/product-profile/repository';
+import { ProductProfileJobStateError } from '../../modules/product-profile/repository';
 import { AppError } from '../../shared/errors';
 import {
   executeValidatedProductIntelligence,
@@ -78,7 +79,9 @@ export class ProductProfileApplicationService {
       const row = result.value as ProjectPersistenceRecord;
       return { id: row.id, name: row.title, createdAt: row.createdAt.toISOString() } satisfies PublicDto['Project'];
     } catch (error) {
-      if (error instanceof PersistenceConflictError) throw new AppError(409, error.code, error.message);
+      if (error instanceof PersistenceConflictError) {
+        throw new AppError(409, error.code, 'Request conflicts with existing state.', { cause: error });
+      }
       throw error;
     }
   }
@@ -126,7 +129,9 @@ export class ProductProfileApplicationService {
       };
       return accepted;
     } catch (error) {
-      if (error instanceof PersistenceConflictError) throw new AppError(409, error.code, error.message);
+      if (error instanceof PersistenceConflictError) {
+        throw new AppError(409, error.code, 'Request conflicts with existing state.', { cause: error });
+      }
       throw error;
     }
   }
@@ -169,7 +174,7 @@ export class ProductProfileApplicationService {
       if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
       return jobDto(job);
     } catch (error) {
-      if (error instanceof Error && error.message === 'JOB_NOT_RETRYABLE') {
+      if (error instanceof ProductProfileJobStateError && error.code === 'JOB_NOT_RETRYABLE') {
         throw new AppError(409, 'JOB_NOT_RETRYABLE', 'This job cannot be retried.');
       }
       throw error;
@@ -182,7 +187,7 @@ export class ProductProfileApplicationService {
       if (!job) throw new AppError(404, 'NOT_FOUND', 'Job not found.');
       return jobDto(job);
     } catch (error) {
-      if (error instanceof Error && error.message === 'JOB_NOT_CANCELLABLE') {
+      if (error instanceof ProductProfileJobStateError && error.code === 'JOB_NOT_CANCELLABLE') {
         throw new AppError(409, 'JOB_NOT_CANCELLABLE', 'This job cannot be cancelled.');
       }
       throw error;

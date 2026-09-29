@@ -11,6 +11,7 @@ import type {
   ProductProfileRepository,
   StartProfileJobInput,
 } from '../../modules/product-profile/repository';
+import { ProductProfileJobStateError } from '../../modules/product-profile/repository';
 import type { RecutDatabase } from '../database/client';
 import { aiRuns, jobs, productProfileVersions, productSources, products, projects } from '../database/schema';
 
@@ -286,7 +287,7 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
     const current = await this.getOwnedProductProfileJob(jobId, ownerUserId);
     if (!current) return undefined;
     if (['QUEUED', 'RUNNING', 'SUCCEEDED'].includes(current.status)) return current;
-    if (current.status !== 'FAILED_RETRYABLE') throw new Error('JOB_NOT_RETRYABLE');
+    if (current.status !== 'FAILED_RETRYABLE') throw new ProductProfileJobStateError('JOB_NOT_RETRYABLE');
     const [row] = await this.database.update(jobs).set({ status: 'QUEUED', stage: null, errorCode: null, errorMessage: null, updatedAt: now() })
       .where(eq(jobs.id, jobId)).returning();
     return jobRecord(row);
@@ -296,7 +297,7 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
     const current = await this.getOwnedProductProfileJob(jobId, ownerUserId);
     if (!current) return undefined;
     if (current.status === 'CANCELLED') return current;
-    if (!['QUEUED', 'FAILED_RETRYABLE'].includes(current.status)) throw new Error('JOB_NOT_CANCELLABLE');
+    if (!['QUEUED', 'FAILED_RETRYABLE'].includes(current.status)) throw new ProductProfileJobStateError('JOB_NOT_CANCELLABLE');
     const [row] = await this.database.update(jobs).set({ status: 'CANCELLED', stage: null, updatedAt: now(), completedAt: now() })
       .where(eq(jobs.id, jobId)).returning();
     return jobRecord(row);
@@ -326,7 +327,7 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   async completeProductProfile(input: CompleteProductProfileInput) {
     return this.database.transaction(async (transaction) => {
       const [job] = await transaction.select().from(jobs).where(eq(jobs.id, input.jobId)).limit(1);
-      if (!job || job.status !== 'RUNNING' || !job.targetId) throw new Error('JOB_NOT_RUNNING');
+      if (!job || job.status !== 'RUNNING' || !job.targetId) throw new ProductProfileJobStateError('JOB_NOT_RUNNING');
       await transaction.execute(sql`select id from ${products} where ${products.id} = ${job.targetId} for update`);
       const [version] = await transaction.select({ value: max(productProfileVersions.versionNo) }).from(productProfileVersions)
         .where(eq(productProfileVersions.productId, job.targetId));

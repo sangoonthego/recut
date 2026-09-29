@@ -34,8 +34,9 @@ export function jobDto(job: ProductProfileJobRecord): Dto['Job'] {
   if (job.errorCode) base.error = {
     code: job.errorCode,
     message: job.errorMessage ?? 'Product Profile generation failed.',
-    details: { retryable: job.status === 'FAILED_RETRYABLE' },
+    details: {},
     requestId: `job_${job.id}`,
+    retryable: job.status === 'FAILED_RETRYABLE',
   };
   return base;
 }

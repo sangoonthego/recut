@@ -47,6 +47,15 @@ export interface CompleteProductProfileInput {
   latencyMs: number;
 }
 
+export type ProductProfileJobStateCode = 'JOB_NOT_RETRYABLE' | 'JOB_NOT_CANCELLABLE' | 'JOB_NOT_RUNNING';
+
+export class ProductProfileJobStateError extends Error {
+  constructor(public readonly code: ProductProfileJobStateCode) {
+    super('Product Profile job state does not allow this operation.');
+    this.name = 'ProductProfileJobStateError';
+  }
+}
+
 export interface ProductProfileRepository {
   putProduct(projectId: string, ownerUserId: string, input: PublicDto['ProductInput']): Promise<ProductInformationRecord | undefined>;
   updateProduct(productId: string, ownerUserId: string, input: PublicDto['UpdateProductRequest']): Promise<ProductInformationRecord | undefined>;
