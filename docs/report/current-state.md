@@ -2,16 +2,30 @@
 
 ## 1. Current Phase
 
-**PRODUCT PROFILE END-TO-END VERTICAL SLICE**
+**ERROR HANDLING HARDENING — PRE-CREATIVE SETUP**
 
-- **Status:** DONE
+- **Status:** IMPLEMENTED — VERIFICATION BLOCKED
 - **Last updated:** 2026-09-29
-- **Next authorized phase:** Creative Setup (not implemented)
+- **Next authorized phase:** Re-run PostgreSQL/Playwright gates, then Creative Setup (not implemented)
 
 ---
 
 ## 2. What Is Working Now
 
+- **Platform-Wide Design Token & Theme Migration (Light / Dark System):**
+  - Canonical ReCut visual system: Dark Mode (`#0D0D0D` canvas, `#0D0D0D` sidebar, `#141414`–`#353535` surface hierarchy, `#FE2C55` primary brand accent) and Light Mode (`#F5F5F3` warm neutral canvas, `#F5F5F3` sidebar, `#FFFFFF`–`#DFDFDA` surface hierarchy, `#FE2C55` primary brand accent).
+  - Platform-wide typography strictly unified on **Geist** (`font-sans`, `font-heading`, `font-body`) via Google Fonts and root CSS custom properties. Times New Roman fallback eradicated.
+  - Active navigation items and filter tabs/chips (Inspiration filters, project status pills) utilize ReCut Pink (`bg-primary text-primary-foreground`) for unambiguous active status and high contrast.
+  - Interactive Quick Start card hover states fixed with `group-hover:bg-primary group-hover:text-primary-foreground` to prevent icon disappearance.
+  - "Selection is not action" invariant enforced: normal selections are neutral grayscale (`#353535` Dark / `#DFDFDA` Light); ReCut Pink is reserved for primary CTAs, active workflow step, ONE Intervention commitment, and final test selection.
+  - Production-ready theme engine: `next-themes` with `defaultTheme="system"` and `enableSystem={true}`, zero-FOUC startup script in `index.html`.
+  - Global `ThemeToggle` component with dynamic Lucide Sun / Moon icons and accessible ARIA attributes placed in Desktop Sidebar, Mobile Top Header, Landing Navigation, and Settings Page.
+  - Shared UI primitives, workflow steppers, and feature pages migrated from legacy/hardcoded colors (`#FF436B`, `#E02047`, `scarlet-*`, `rose-*`, `garnet`, `#ff007a`) to semantic tokens.
+  - Canonical design system documentation updated in `docs/engineering/design-system.md`.
+- **Error Handling Boundary:** Frontend transport failures are normalized once into stable codes with status, retryability and request ID. Empty, malformed, truncated, HTML/plain-text, aborted, timed-out and offline responses never expose native parser errors to pages.
+- **Error UX:** Upload and Product Profile pages use a centralized Vietnamese mapper, explicit retry/recovery actions, secondary support IDs, accessible alerts and accurate update/regeneration partial-success copy. A top-level Error Boundary handles unexpected render failures.
+- **Backend Error Safety:** Fastify returns a generated-contract envelope with neutral messages; Ajv/schema, SQL/persistence, provider and stack diagnostics remain in structured server logs. Important 4xx outcomes are warnings, 5xx outcomes are errors, and request IDs are validated/propagated.
+- **Operational Reliability:** Vite dev/preview proxy failures return normalizable 503 JSON, PostgreSQL pools own an error listener, Product Profile worker failures use structured Pino logging, and repository job transitions use typed codes instead of message-string control flow.
 - **Frontend Application & Demo:** React 18 / Vite 5 / Tailwind CSS / Zustand interactive demo remains available and intentionally separate from server-backed state.
 - **Product Information → Product Profile:** Product input persists through the public API; the generated Profile renders from PostgreSQL, can be confirmed, and restores after refresh by project identity.
 - **Frontend Server State:** TanStack Query owns Product/Profile/job queries, mutations, polling, invalidation, retry and refresh recovery. Zustand does not duplicate authoritative Product/Profile state on the integrated route.
@@ -33,12 +47,13 @@
 - **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
 - **Later Generation Stages:** Creative Setup and all later Generation stages remain outside this slice. The wider demo remains frontend-local.
 - **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
+- **Hardening Runtime Re-verification:** The implementation and deterministic suites pass, but the latest PostgreSQL/Testcontainers and Playwright runs are blocked because no container runtime/local PostgreSQL service is available in this environment.
 
 ---
 
 ## 4. Current Blockers
 
-None for the deterministic Product Information → Product Profile vertical slice or for beginning Creative Setup.
+The latest hardening gate cannot verify PostgreSQL integration or the real browser Product → Profile flow: Testcontainers reports `Could not find a working container runtime strategy`, and Playwright's Fastify web server cannot connect to `127.0.0.1:5432`. This is an environment blocker, not an assertion failure, but Creative Setup readiness remains blocked until both suites are re-run successfully.
 
 Live OpenAI adapter verification remains **TODO VERIFY** and requires external credentials/model configuration. This does not block the verified fake-provider architectural proof.
 
@@ -90,27 +105,23 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 | `npm run docs:check` | PASS | Local Markdown links |
 | `npm run lint` | PASS | 0 errors; 10 existing Fast Refresh warnings |
 | `npm run typecheck` | PASS | Application and foundation TypeScript configs |
-| `npm run test` | PASS | 13/13 non-database tests |
-| `npm run test:frontend` | PASS | 2/2 Product/Profile hook tests |
+| `npm run test` | PASS | 26/26 unit/backend/contract/proxy tests |
+| `npm run test:frontend` | PASS | 24/24 transport, mapper and Product/Profile hook tests |
 | `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
 | `npm run db:check` | PASS | Drizzle migration journal valid |
-| `npm run db:migrate` | PASS | Six migrations applied to local PostgreSQL |
-| `npm run db:inspect` | PASS | PostgreSQL 18.6, pgvector 0.8.6, exactly 23 tables |
-| `node --import tsx --test --test-concurrency=1 tests/database/foundation.test.ts` | PASS | 10/10 PostgreSQL/Testcontainers tests; no skips |
-| `npm run dev:server` + health request | PASS | `GET /api/v1/health` returned `{"status":"ok","mode":"postgresql"}` |
-| `GOMAXPROCS=2 npm run build` | PASS | 2632 modules; existing >500 kB chunk and stale caniuse-lite warnings |
-| `npx playwright test` | PASS | 1/1 Product → Profile → refresh → confirm → refresh E2E |
-| Visual QA | PASS | Inspected 375×812, 768×1024, 1440×900 and 1920×1080 screenshots |
-
-The direct Node database-test invocation avoids a transient Windows `tsx` child-process spawn failure under the elevated Docker shell; it executes the same test file and all ten tests pass. The build used `GOMAXPROCS=2` after Windows pagefile pressure caused an esbuild allocation failure at default concurrency.
+| `npm run db:test` | BLOCKED | No working container runtime; 10 tests cancelled before execution |
+| `npm run build` | PASS | 2635 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run test:e2e` | BLOCKED | Build passed; Fastify startup failed because PostgreSQL at `127.0.0.1:5432` was unavailable |
+| Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
+| `git diff --check` | PASS | No whitespace errors |
 
 ---
 
 ## 9. Next Concrete Step
 
-**CREATIVE SETUP VERTICAL SLICE**
+**RESTORE RUNTIME VALIDATION, THEN CREATIVE SETUP**
 
-Freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
+Start a compatible Docker/PostgreSQL runtime and re-run `npm run db:test` plus `npm run test:e2e`. After both pass, freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
 
 ---
 

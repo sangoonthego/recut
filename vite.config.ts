@@ -1,6 +1,37 @@
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
+
+export function createApiProxyOptions(devToken: string | undefined): ProxyOptions {
+  return {
+    target: 'http://127.0.0.1:3001',
+    changeOrigin: true,
+    configure(proxy) {
+      proxy.on('proxyReq', (request) => {
+        if (devToken && !request.hasHeader('authorization')) request.setHeader('Authorization', `Bearer ${devToken}`);
+      });
+      proxy.on('error', (_error, _request, response) => {
+        if (!('writeHead' in response) || response.headersSent || response.writableEnded) return;
+        const requestId = randomUUID();
+        const payload = JSON.stringify({
+          code: 'SERVER_UNAVAILABLE',
+          message: 'Service temporarily unavailable.',
+          details: {},
+          requestId,
+          retryable: true,
+        });
+        response.writeHead(503, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': Buffer.byteLength(payload),
+          'Cache-Control': 'no-store',
+          'X-Request-Id': requestId,
+        });
+        response.end(payload);
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -19,30 +50,14 @@ export default defineConfig(({ mode }) => {
     host: true,
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:3001',
-        changeOrigin: true,
-        configure(proxy) {
-          proxy.on('proxyReq', (request) => {
-            if (devToken && !request.hasHeader('authorization')) request.setHeader('Authorization', `Bearer ${devToken}`);
-          });
-        },
-      },
+      '/api': createApiProxyOptions(devToken),
     },
   },
   preview: {
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:3001',
-        changeOrigin: true,
-        configure(proxy) {
-          proxy.on('proxyReq', (request) => {
-            if (devToken && !request.hasHeader('authorization')) request.setHeader('Authorization', `Bearer ${devToken}`);
-          });
-        },
-      },
+      '/api': createApiProxyOptions(devToken),
     },
   },
 });

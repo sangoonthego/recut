@@ -46,7 +46,9 @@ describe('Product Profile query integration', () => {
       updatedAt: '2026-09-28T00:00:00.000Z' } };
     const fetchMock = vi.fn()
       .mockImplementationOnce(() => json(state))
-      .mockImplementationOnce(() => json({ code: 'CONFLICT', message: 'Cannot confirm', details: {}, requestId: 'req-1' }, 409));
+      .mockImplementationOnce(() => json({
+        code: 'CONFLICT', message: 'Cannot confirm', details: {}, requestId: 'req-1', retryable: false,
+      }, 409));
     vi.stubGlobal('fetch', fetchMock);
     const Wrapper = wrapper();
     const restored = renderHook(() => useProductProfileState('project-1'), { wrapper: Wrapper });
@@ -54,6 +56,6 @@ describe('Product Profile query integration', () => {
     const confirmed = renderHook(() => useConfirmProductProfile('project-1'), { wrapper: Wrapper });
     act(() => confirmed.result.current.mutate('profile-1'));
     await waitFor(() => expect(confirmed.result.current.isError).toBe(true));
-    expect(confirmed.result.current.error?.message).toBe('Cannot confirm');
+    expect(confirmed.result.current.error).toMatchObject({ code: 'CONFLICT', status: 409, requestId: 'req-1' });
   });
 });

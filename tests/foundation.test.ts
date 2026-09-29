@@ -169,7 +169,7 @@ test('HTTP startup, generated client, errors, authorization and async response c
   assert.equal((await client('get', '/api/v1/jobs/{jobId}', { params: { jobId: accepted.jobId } })).state, 'SUCCEEDED');
   const unauthorized = createPublicClient(() => undefined, origin);
   await assert.rejects(unauthorized('get', '/api/v1/projects/{projectId}', { params: { projectId: project.id } }),
-    (error: unknown) => error instanceof PublicApiError && error.status === 401 && !!error.payload.requestId);
+    (error: unknown) => error instanceof PublicApiError && error.status === 401 && !!error.requestId);
   const other = createPublicClient(() => 'other-token', origin);
   await assert.rejects(other('get', '/api/v1/jobs/{jobId}', { params: { jobId: accepted.jobId } }),
     (error: unknown) => error instanceof PublicApiError && error.status === 404);

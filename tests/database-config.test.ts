@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { databaseConfig, describeDatabase } from '../server/src/shared/database/config';
+import { createDatabaseContext } from '../server/src/shared/database/client';
 
 test('database configuration is explicit, bounded, and safe to describe', () => {
   const config = databaseConfig({
@@ -23,4 +24,15 @@ test('database configuration rejects missing URLs, wrong protocols, and invalid 
   assert.throws(() => databaseConfig({
     DATABASE_URL: 'postgresql://localhost/recut_test', DATABASE_POOL_MAX: '0',
   }), /DATABASE_POOL_MAX must be a positive integer/);
+});
+
+test('database context always owns an idle-pool error listener', async () => {
+  const context = createDatabaseContext({
+    connectionString: 'postgresql://localhost/recut_test',
+    poolMax: 1,
+    idleTimeoutMs: 1_000,
+    statementTimeoutMs: 1_000,
+  }, () => undefined);
+  assert.equal(context.pool.listenerCount('error'), 1);
+  await context.close();
 });
