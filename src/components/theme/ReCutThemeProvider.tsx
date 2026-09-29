@@ -29,7 +29,7 @@ export function ReCutThemeProvider({ children }: { children: ReactNode }) {
   return (
     <AppearanceProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme="system"
       enableSystem
       enableColorScheme
       storageKey={APPEARANCE_STORAGE_KEY}
