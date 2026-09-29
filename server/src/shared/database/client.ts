@@ -12,7 +12,21 @@ export interface DatabaseContext {
   check(): Promise<void>;
 }
 
-export function createDatabaseContext(config: DatabaseConfig = databaseConfig()): DatabaseContext {
+export type DatabasePoolErrorHandler = (error: Error) => void;
+
+const defaultPoolErrorHandler: DatabasePoolErrorHandler = (error) => {
+  process.stderr.write(`${JSON.stringify({
+    level: 'error',
+    event: 'postgres_pool_error',
+    errorClass: error.name,
+    message: error.message,
+  })}\n`);
+};
+
+export function createDatabaseContext(
+  config: DatabaseConfig = databaseConfig(),
+  onPoolError: DatabasePoolErrorHandler = defaultPoolErrorHandler,
+): DatabaseContext {
   const pool = new Pool({
     connectionString: config.connectionString,
     max: config.poolMax,
@@ -20,6 +34,7 @@ export function createDatabaseContext(config: DatabaseConfig = databaseConfig())
     statement_timeout: config.statementTimeoutMs,
     application_name: 'recut-api',
   });
+  pool.on('error', onPoolError);
   const db = drizzle(pool, { schema });
   return {
     pool,
