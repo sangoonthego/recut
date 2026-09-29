@@ -3,7 +3,9 @@ import { productIntelligenceProvider } from './integrations/ai/provider-factory'
 import { createDatabaseContext } from './shared/database/client';
 import { PostgresFoundationRepository } from './shared/persistence/postgresFoundationRepository';
 import { PostgresProductProfileRepository } from './shared/persistence/postgresProductProfileRepository';
+import { PostgresCreativeSetupRepository } from './shared/persistence/postgresCreativeSetupRepository';
 import { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
+import { CreativeSetupApplicationService } from './workflows/creative-setup/service';
 
 const token = process.env.RECUT_DEV_TOKEN;
 if (!token || token.length < 24) throw new Error('Set RECUT_DEV_TOKEN (at least 24 characters). Never use a VITE_ secret.');
@@ -23,7 +25,9 @@ if (!await foundation.findUser(localOwnerId)) {
 }
 const repository = new PostgresProductProfileRepository(database.db);
 const service = new ProductProfileApplicationService(foundation, repository, productIntelligenceProvider());
-const app = buildFastifyApp(service, new Map([[token, localOwnerId]]));
+const creativeSetupRepository = new PostgresCreativeSetupRepository(database.db);
+const creativeSetupService = new CreativeSetupApplicationService(foundation, creativeSetupRepository);
+const app = buildFastifyApp({ productProfile: service, creativeSetup: creativeSetupService }, new Map([[token, localOwnerId]]));
 reportPoolError = (error) => app.log.error({ err: error, event: 'postgres_pool_error' }, 'unexpected PostgreSQL pool failure');
 await service.recoverInterruptedJobs();
 let active: Promise<unknown> = Promise.resolve();
