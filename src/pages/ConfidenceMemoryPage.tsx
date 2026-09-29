@@ -59,7 +59,7 @@ export function ConfidenceMemoryPage() {
           <div className="rounded-xl border border-dashed border-border bg-surface-alt py-16 text-center">
             <Brain className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">Chưa có bài học nào được lưu.</p>
-            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white shadow-md shadow-primary/20 cursor-pointer">
+            <Button onClick={() => navigate('/app/projects/demo/test')} className="mt-4 bg-primary hover:bg-primary-hover active:bg-primary-active text-white shadow-md shadow-primary/20 cursor-pointer">
               Chạy thử nghiệm để tạo bài học
             </Button>
           </div>

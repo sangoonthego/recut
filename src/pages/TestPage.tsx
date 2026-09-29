@@ -51,7 +51,7 @@ export function TestPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có biến thể để thử nghiệm. Vui lòng tạo biến thể trước.</p>
-        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
+        <Button onClick={() => navigate('/app/projects/demo/remake')} className="mt-4 bg-primary hover:bg-primary-hover active:bg-primary-active text-white">
           Quay lại tái tạo
         </Button>
       </div>
@@ -114,10 +114,10 @@ export function TestPage() {
                     key={i}
                     className={cn(
                       'flex items-center justify-center text-xs font-semibold text-white',
-                      i === 0 && 'bg-[#303030]',
-                      i === 1 && 'bg-[#444444]',
-                      i === 2 && 'bg-[#585858]',
-                      i === 3 && 'bg-[#707070]'
+                      i === 0 && 'bg-surface-interactive',
+                      i === 1 && 'bg-surface-hover',
+                      i === 2 && 'bg-surface-selected',
+                      i === 3 && 'bg-border-selected'
                     )}
                     style={{ width: `${split.percentage}%` }}
                   >

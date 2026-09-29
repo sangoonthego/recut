@@ -43,7 +43,7 @@ export function DashboardPage() {
         </button>
         <button
           onClick={handleDemo}
-          className="flex h-10 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-sm font-semibold text-white transition-colors cursor-pointer"
+          className="flex h-10 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-sm font-semibold text-white transition-colors cursor-pointer"
         >
           <Play className="h-4 w-4" />
           Dùng dự án demo

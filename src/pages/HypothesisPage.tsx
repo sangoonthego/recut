@@ -38,7 +38,7 @@ export function HypothesisPage() {
     return (
       <div className="mx-auto max-w-[800px] px-6 py-16 text-center">
         <p className="text-muted-foreground">Chưa có giả thuyết.</p>
-        <Button onClick={() => navigate('/app/projects/demo/align')} className="mt-4 bg-primary hover:bg-[#FF436B] text-white">
+        <Button onClick={() => navigate('/app/projects/demo/align')} className="mt-4 bg-primary hover:bg-primary-hover text-white">
           Quay lại căn chỉnh
         </Button>
       </div>
@@ -54,7 +54,7 @@ export function HypothesisPage() {
         <Button
           onClick={handleContinue}
           disabled={!selectedInterventionId}
-          className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white disabled:opacity-50 cursor-pointer"
+          className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white disabled:opacity-50 cursor-pointer"
         >
           Chọn can thiệp
           <ArrowRight className="ml-2 h-4 w-4" />

@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useNavigate } from 'react-router-dom';
 import { RotateCcw, Settings as SettingsIcon, Bell, Globe, Shield, CreditCard } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -61,6 +62,10 @@ export function SettingsPage() {
             <h2 className="text-base font-semibold text-ink">Cài đặt chung</h2>
           </div>
           <div className="mt-4 space-y-3">
+            <div className="flex items-center justify-between rounded-lg bg-surface-alt px-4 py-3">
+              <span className="text-sm text-muted-foreground">Chế độ hiển thị (Sáng / Tối)</span>
+              <ThemeToggle className="h-8 w-8" />
+            </div>
             <SettingRow label="Ngôn ngữ" value="Tiếng Việt" />
             <SettingRow label="Múi giờ" value="ICT (UTC+7)" />
             <SettingRow label="Đơn vị tiền tệ" value="VND (đ)" />
@@ -105,7 +110,7 @@ export function SettingsPage() {
                 <p className="text-sm font-semibold text-ink">Gói Pro</p>
                 <p className="text-xs text-muted-foreground">Đã sử dụng 78% giới hạn</p>
               </div>
-              <Button className="bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white">
+              <Button className="bg-primary hover:bg-primary-hover active:bg-primary-active text-white">
                 Nâng cấp gói
               </Button>
             </div>
