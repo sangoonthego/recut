@@ -226,6 +226,7 @@ export interface components {
                 [key: string]: unknown;
             };
             requestId: string;
+            retryable?: boolean;
         };
         Project: {
             id: components["schemas"]["Id"];

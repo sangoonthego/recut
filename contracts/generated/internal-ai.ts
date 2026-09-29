@@ -89,6 +89,7 @@ export interface components {
                 [key: string]: unknown;
             };
             requestId: string;
+            retryable?: boolean;
         };
         ProductEvidence: {
             field: string;
