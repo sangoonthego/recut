@@ -52,10 +52,10 @@ export function PipelineStepper() {
                   isCurrent &&
                     'bg-primary text-white font-extrabold shadow-md shadow-primary/25 ring-4 ring-primary/20 scale-105',
                   isCompleted &&
-                    'bg-surface-selected text-[#F5F5F5] font-bold border border-border-selected shadow-2xs hover:border-white/40',
+                    'bg-surface-selected text-foreground font-bold border border-border-selected shadow-2xs hover:border-border-strong',
                   !isCurrent &&
                     !isCompleted &&
-                    'bg-surface-raised border border-border-strong text-muted-foreground font-semibold hover:border-white/20',
+                    'bg-surface-raised border border-border-strong text-muted-foreground font-semibold hover:border-border-strong',
                   isLocked && 'opacity-40 cursor-not-allowed'
                 )}
                 aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
@@ -70,7 +70,7 @@ export function PipelineStepper() {
                 onClick={() => canClick && navigate(stage.path)}
                 className={cn(
                   'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
-                  isCurrent && 'text-white font-bold',
+                  isCurrent && 'text-foreground font-bold',
                   isCompleted && 'text-foreground-secondary font-medium hover:text-foreground',
                   !isCurrent && !isCompleted && 'text-muted-foreground font-medium',
                   isLocked && 'opacity-40 cursor-not-allowed'
@@ -80,7 +80,7 @@ export function PipelineStepper() {
                   className={cn(
                     'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[90px] sm:max-w-[100px] block',
                     isCurrent
-                      ? 'font-bold text-white'
+                      ? 'font-bold text-foreground'
                       : isCompleted
                       ? 'font-medium text-foreground-secondary'
                       : 'font-normal text-muted-foreground'

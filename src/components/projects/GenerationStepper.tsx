@@ -53,10 +53,10 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
                   isCurrent &&
                     'bg-primary text-white font-extrabold shadow-md shadow-primary/25 ring-4 ring-primary/20 scale-105',
                   isCompleted &&
-                    'bg-surface-selected text-[#F5F5F5] font-bold border border-border-selected shadow-2xs hover:border-white/40',
+                    'bg-surface-selected text-foreground font-bold border border-border-selected shadow-2xs hover:border-border-strong',
                   !isCurrent &&
                     !isCompleted &&
-                    'bg-surface-raised border border-border-strong text-muted-foreground font-semibold hover:border-white/20'
+                    'bg-surface-raised border border-border-strong text-muted-foreground font-semibold hover:border-border-strong'
                 )}
                 aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
               >
@@ -70,7 +70,7 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
                 onClick={() => canClick && navigate(stage.path)}
                 className={cn(
                   'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
-                  isCurrent && 'text-white font-bold',
+                  isCurrent && 'text-foreground font-bold',
                   isCompleted && 'text-foreground-secondary font-medium hover:text-foreground',
                   !isCurrent && !isCompleted && 'text-muted-foreground font-medium'
                 )}
@@ -79,7 +79,7 @@ export function GenerationStepper({ currentStep = 1, completedStep = 0 }: Genera
                   className={cn(
                     'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[95px] sm:max-w-[110px] block',
                     isCurrent
-                      ? 'font-bold text-white'
+                      ? 'font-bold text-foreground'
                       : isCompleted
                         ? 'font-medium text-foreground-secondary'
                         : 'font-normal text-muted-foreground'

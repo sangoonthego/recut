@@ -79,7 +79,7 @@ export function MobilePipelineProgress() {
                     className={cn(
                       'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0',
                       isCurrent && 'bg-primary text-white shadow-xs',
-                      isCompleted && !isCurrent && 'bg-surface-selected text-[#F5F5F5] border border-border-selected',
+                      isCompleted && !isCurrent && 'bg-surface-selected text-foreground border border-border-selected',
                       !isCompleted && !isCurrent && 'bg-surface-raised border border-border-strong text-muted-foreground'
                     )}
                   >
@@ -94,7 +94,7 @@ export function MobilePipelineProgress() {
                   <span
                     className={cn(
                       'text-sm font-medium',
-                      isCurrent && 'text-white font-bold',
+                      isCurrent && 'text-foreground font-bold',
                       isCompleted && !isCurrent && 'text-foreground font-semibold',
                       !isCompleted && !isCurrent && !isLocked && 'text-foreground-secondary',
                       isLocked && 'text-muted-foreground'

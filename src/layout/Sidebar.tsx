@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -170,7 +171,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                   : "opacity-0 -translate-x-2 pointer-events-none"
               )}
             >
-              <span className="text-xl font-extrabold tracking-tight text-foreground font-serif">
+              <span className="text-xl font-extrabold tracking-tight text-foreground">
                 ReCut
               </span>
             </div>
@@ -217,6 +218,17 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             />
           ))}
         </nav>
+
+        {/* Theme Toggle Utility */}
+        <div className="px-2 py-1">
+          <ThemeToggle
+            className={cn(
+              "w-full h-10 border-0 bg-transparent hover:bg-surface-raised transition-colors duration-150 justify-start",
+              !isExpanded && "px-0 justify-center"
+            )}
+            showLabel={isExpanded}
+          />
+        </div>
 
         {/* Bottom Profile Row */}
         <div className="mt-auto px-2 pb-3 pt-2">
@@ -290,7 +302,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
         cn(
           "w-full h-[46px] flex items-center rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group relative",
           isActive
-            ? "text-white font-semibold"
+            ? "text-foreground font-semibold"
             : "text-muted-foreground hover:bg-surface-raised hover:text-foreground"
         )
       }
@@ -303,8 +315,8 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
               className={cn(
                 "h-9 w-9 flex items-center justify-center rounded-xl transition-all duration-150 relative",
                 isActive
-                  ? "bg-surface-selected text-white font-bold"
-                  : "text-[#B5B5B5] group-hover:bg-surface-raised group-hover:text-[#F5F5F5]"
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                  : "text-muted-foreground group-hover:bg-surface-raised group-hover:text-foreground"
               )}
             >
               {/* Optional left indicator: 2px #FE2C55 */}
@@ -330,7 +342,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
             <span
               className={cn(
                 "text-[13px] font-medium truncate",
-                isActive ? "text-white font-bold" : "text-[#B5B5B5] group-hover:text-[#F5F5F5]"
+                isActive ? "text-primary font-bold" : "text-muted-foreground group-hover:text-foreground"
               )}
             >
               {label}

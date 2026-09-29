@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -64,6 +65,11 @@ export function AppShell() {
       >
         <Menu className="h-4 w-4" />
       </button>
+
+      {/* Mobile Theme Toggle Button */}
+      <div className="fixed right-3 top-3 z-40 lg:hidden">
+        <ThemeToggle className="h-9 w-9 shadow-xs" />
+      </div>
 
       {/* Main Workspace — Constant 72px left offset on desktop: zero layout shift on sidebar hover */}
       <div className="flex min-w-0 min-h-screen flex-1 flex-col overflow-hidden bg-transparent lg:pl-[72px]">
