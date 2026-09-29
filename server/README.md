@@ -48,3 +48,9 @@ never leave the backend.
 Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
 boundaries, and docs checks from the repository root. See [backend rules](AGENTS.md) and the
 [Product Profile workflow](src/workflows/generate-product-profile/README.md).
+
+## Error and logging contract
+
+Fastify is the public error boundary. Every error response uses the generated OpenAPI `Error` schema with a stable code, neutral message, retryability flag and request ID. Contract diagnostics, persistence messages, provider payloads and stacks are retained only in structured server logs. Frontend localization must key off the code; backend messages are not user-facing copy.
+
+Important 4xx outcomes are warnings, unexpected 5xx outcomes are errors, and routine 404s are not promoted to error logs. The Product Profile worker and PostgreSQL pool report structured operational failures without logging credentials or product payloads.

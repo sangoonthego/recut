@@ -26,7 +26,13 @@ export function createApp(service: GenerationService, identities: ReadonlyMap<st
     response.setHeader('Cache-Control', 'no-store');
     const send = (status: number, schema: Parameters<typeof validateContract>[0], value: unknown) => {
       try { validateContract(schema, value); }
-      catch { throw new AppError(500, 'INVALID_RESPONSE', 'Response failed contract validation.'); }
+      catch (error) {
+        throw new AppError(500, 'INTERNAL_ERROR', 'An internal error occurred.', {
+          schema,
+          issues: error instanceof ContractViolation ? error.issues : undefined,
+          cause: error,
+        }, false);
+      }
       response.writeHead(status);
       response.end(JSON.stringify(value));
     };
@@ -63,8 +69,8 @@ export function createApp(service: GenerationService, identities: ReadonlyMap<st
       throw new AppError(404, 'NOT_FOUND', 'Endpoint not found.');
     } catch (error) {
       const appError = error instanceof AppError ? error : error instanceof ContractViolation
-        ? new AppError(422, 'VALIDATION_ERROR', error.message, { issues: error.issues })
-        : new AppError(500, 'INTERNAL_ERROR', 'Request could not be completed.');
+        ? new AppError(422, 'VALIDATION_ERROR', 'Invalid request.', { schema: error.schemaName, issues: error.issues })
+        : new AppError(500, 'INTERNAL_ERROR', 'An internal error occurred.');
       if (!response.headersSent) send(appError.status, 'Error', errorDto(appError, requestId));
       else response.destroy();
     }

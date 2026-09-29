@@ -10,7 +10,12 @@ if (!token || token.length < 24) throw new Error('Set RECUT_DEV_TOKEN (at least 
 const port = Number(process.env.PORT ?? 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT.');
 const localOwnerId = '00000000-0000-4000-8000-000000000001';
-const database = createDatabaseContext();
+let reportPoolError = (error: Error) => {
+  process.stderr.write(`${JSON.stringify({
+    level: 'error', event: 'postgres_pool_error', errorClass: error.name, message: error.message,
+  })}\n`);
+};
+const database = createDatabaseContext(undefined, (error) => reportPoolError(error));
 await database.check();
 const foundation = new PostgresFoundationRepository(database.db);
 if (!await foundation.findUser(localOwnerId)) {
@@ -18,15 +23,19 @@ if (!await foundation.findUser(localOwnerId)) {
 }
 const repository = new PostgresProductProfileRepository(database.db);
 const service = new ProductProfileApplicationService(foundation, repository, productIntelligenceProvider());
-await service.recoverInterruptedJobs();
 const app = buildFastifyApp(service, new Map([[token, localOwnerId]]));
+reportPoolError = (error) => app.log.error({ err: error, event: 'postgres_pool_error' }, 'unexpected PostgreSQL pool failure');
+await service.recoverInterruptedJobs();
 let active: Promise<unknown> = Promise.resolve();
 let workerBusy = false;
 const timer = setInterval(() => {
   if (workerBusy) return;
   workerBusy = true;
   active = service.processNext()
-    .catch(() => { console.error('Worker storage failure; investigate local repository.'); })
+    .catch((error: unknown) => {
+      app.log.error({ err: error, jobType: 'PRODUCT_PROFILE', event: 'worker_iteration_failed' },
+        'Product Profile worker iteration failed');
+    })
     .finally(() => { workerBusy = false; });
 }, 250);
 await app.listen({ port, host: '127.0.0.1' });
