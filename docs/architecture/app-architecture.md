@@ -17,9 +17,9 @@ or optional OpenAI Product Intelligence adapters. The existing broader demo rema
 
 ```text
 Existing demo UI → Zustand + deterministic fixtures (unchanged)
-Opt-in src/api → public OpenAPI → backend workflow → internal contract → AI
-                                      ↓
-                             domain rules + repository
+Product/Profile UI → TanStack Query/generated API → Fastify workflow → PostgreSQL
+                                                     ↓
+                                        internal contract → AI provider
 ```
 
 Backend owns authoritative state for the integrated Product/Profile workflow. Frontend owns
@@ -45,11 +45,12 @@ The integrated UploadPage paths persist Product input and navigate with a real p
 Profile page restores by that project identity; the compatibility demo path remains available.
 
 ```text
-Command + key → validate identity/input/ownership
-→ persist QUEUED job + command atomically → 202 + job ID
-→ worker: RUNNING/ANALYZING → structured AI input/output
-→ validate product identity → append profile version + SUCCEEDED atomically
-→ poll job → read result profile → map view
+Product input → PostgreSQL Product/source snapshot
+→ persist QUEUED Job → 202 + Job ID
+→ worker: RUNNING/ANALYZING → AI Run + structured provider output
+→ JSON Schema + identity + evidence validation
+→ atomically complete AI Run + append Profile version + succeed Job
+→ query recovery snapshot → confirm Profile → refresh same PostgreSQL state
 ```
 
 Source URLs are metadata, never fetched. No scraper or trained product model is implemented.
@@ -77,8 +78,9 @@ does not prove preservation in rendered video.
 
 QUEUED → RUNNING → SUCCEEDED / FAILED_RETRYABLE / FAILED_FINAL.
 Retry requeues the same ID. Queued/retryable jobs can be cancelled; running cancellation
-is rejected. Restart makes interrupted RUNNING jobs retryable. An exclusive file lock
-prevents concurrent owners. Transient provider failures stop after three attempts.
+is rejected. On startup, interrupted RUNNING jobs become FAILED_RETRYABLE when attempts
+remain, otherwise FAILED_FINAL. PostgreSQL row locks prevent two in-process claimers from
+claiming the same job. Transient provider failures stop after three attempts.
 No invalid output is persisted as an artifact. Stage is separate from cosmetic progress.
 See [job contract](../engineering/api-contract.md#10-async-job-contract).
 
@@ -109,11 +111,12 @@ versions, retry and cancellation. Never infer completion from navigation or an a
 | Decision | Status | Reason | Trade-off |
 |---|---|---|---|
 | Keep demo/source layout | VERIFIED, retained | Working shell; no migration prerequisite | Demo remains local state |
-| OpenAPI 3.1 JSON/shared schema | PROPOSED, implemented | No contract mechanism existed | Adds codegen/validation |
-| Node modular monolith | PROPOSED, implemented | Empty backend; no framework migration | Explicit small routing layer |
-| Atomic file repository | PROPOSED, implemented | Durable local replay without external DB | Single process, not production storage |
-| In-process AI capabilities | PROPOSED, implemented | Testable boundary without paid inference | Deployment/providers deferred |
-| Production identity/DB/model | TODO VERIFY | Requirements/choices absent | No production-readiness claim |
+| OpenAPI 3.1 JSON/shared schema | VERIFIED | Public and internal types regenerate with drift checks | Contract changes require coordinated regeneration |
+| Fastify modular monolith | VERIFIED | Product/Profile routes delegate to application workflows | Later feature routes remain unimplemented |
+| PostgreSQL repositories | VERIFIED for Product/Profile slice | Transactional version/job/AI-run persistence and refresh recovery | Requires PostgreSQL; legacy file adapter is regression-only |
+| In-process job dispatcher | VERIFIED, development-scoped | Persistent business jobs with a small local executor | No distributed lease/pg-boss worker yet |
+| Replaceable AI providers | Fake VERIFIED; OpenAI adapter IMPLEMENTED/TODO VERIFY | Deterministic E2E is offline; provider boundary stays vendor-neutral | Real runtime needs credentials/model configuration |
+| Production identity/deployment | TODO VERIFY | Local bearer identity and loopback runtime only | No production-readiness claim |
 
 No monorepo/microservices or source-only feature moves. Extract modules when active work
 benefits. Components use PascalCase, hooks use useCamelCase, docs use kebab-case;

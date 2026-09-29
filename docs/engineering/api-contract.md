@@ -100,8 +100,8 @@ while the latest Job is queued/running and restores the same PostgreSQL state af
 
 Creation requires Idempotency-Key (1–128 ASCII letters, digits, underscores or hyphens). Scope is owner + command + project
 where relevant. Canonical JSON payload digest detects changed input under the same key
-(409); identical input returns the original ID after restart. Retention currently lasts
-as long as the local repository. Retry/cancel address the existing job directly.
+(409); identical input returns the original ID after restart. Idempotency records persist in
+PostgreSQL and currently have no automated retention cleanup. Retry/cancel address the existing job directly.
 A new intentional profile version needs a new key. Retries do not create another artifact.
 Pure variant acceptance deduplicates by source job; durable variant storage is not yet wired.
 

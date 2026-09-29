@@ -33,21 +33,21 @@ not prose, remain authoritative for exact package resolution.
 |---|---|---|---|
 | Frontend | React + React DOM, Vite, TypeScript | `package-lock.json`: React 18.3.1, Vite 5.4.8, TypeScript 5.6.3 | VERIFIED |
 | Routing | React Router | 7.18.2; routes in `src/App.tsx` | VERIFIED |
-| Client state | Zustand persistence | 5.0.15; `src/store/useAppStore.ts` | VERIFIED, local/demo state |
-| API access | Generated OpenAPI types + native `fetch` wrapper | openapi-typescript 7.13.0; `src/api/client.ts`, `contracts/generated/public-api.ts` | VERIFIED, opt-in and not wired to the demo |
+| Client state | Zustand for local/demo state; TanStack Query for server state | Zustand 5.0.15, TanStack Query 5.104.0; `src/main.tsx`, `src/api/product-profile-hooks.ts` | VERIFIED for Product/Profile |
+| API access | Generated OpenAPI types + native `fetch` wrapper | openapi-typescript 7.13.0; `src/api/client.ts`, `contracts/generated/public.ts` | VERIFIED, wired to Product/Profile routes |
 | UI | Tailwind CSS, Radix/shadcn-style components, Lucide, Recharts | Tailwind 3.4.17, Lucide 0.446.0, Recharts 2.12.7; `src/components/ui/` | VERIFIED |
-| Backend | Native Node HTTP modular monolith in TypeScript ESM | `server/src/app.ts`, `server/src/main.ts` | VERIFIED, local foundation only |
+| Backend | Fastify 5 modular monolith in TypeScript ESM | `server/src/fastify-app.ts`, `server/src/main.ts` | VERIFIED for Product/Profile |
 | Backend execution | `tsx` for development/tests | 4.23.13; package scripts | VERIFIED |
 | Public contract | OpenAPI 3.1 | `contracts/openapi/public-api.json` | VERIFIED |
 | Internal AI contract | OpenAPI 3.1 + shared JSON Schema 2020-12 | `contracts/openapi/internal-ai.json`, `contracts/schemas/foundation.json` | VERIFIED |
 | Runtime validation | Ajv 2020 + `ajv-formats`; domain validation in workflows/modules | Ajv 8.20.0, ajv-formats 3.0.1; `contracts/runtime.ts` | VERIFIED |
-| Persistence | Exclusive-lock JSON snapshot repository | `server/src/shared/persistence/fileRepository.ts` | VERIFIED, single-process development adapter |
-| Async work | Durable business job records + polling worker in the Node process | `server/src/workflows/jobWorker.ts`, `server/src/main.ts` | VERIFIED, local foundation |
-| AI | Stateless deterministic TypeScript capabilities | `ai/capabilities/`, `ai/providers/` | VERIFIED simulation; no model runtime |
-| Database design | 23-table PostgreSQL logical reference | `database/schema/recut-db-v1.sql`, `docs/assets/recut-db-v1.svg` | VERIFIED at audit time; no migrations/DBML |
-| Tests | Node test runner through `tsx`, contract/static checks, AI smoke | `tests/*.test.ts`, `scripts/*.mjs` | VERIFIED |
+| Persistence | PostgreSQL repositories through Drizzle and `node-postgres` | `server/src/shared/persistence/postgresProductProfileRepository.ts` | VERIFIED for Product/Profile; file adapter regression-only |
+| Async work | Persistent business jobs + polling dispatcher in the Fastify process | `server/src/workflows/jobWorker.ts`, `server/src/main.ts` | VERIFIED local execution; no distributed lease |
+| AI | Replaceable fake and OpenAI Product Intelligence adapters | `ai/providers/`, `server/src/integrations/ai/` | Fake VERIFIED; OpenAI runtime TODO VERIFY |
+| Database | 23-table PostgreSQL 18 + pgvector physical model | Drizzle schema, six migrations, Compose and live inspection | VERIFIED |
+| Tests | Node/tsx, Vitest/RTL, Testcontainers PostgreSQL and Playwright | `tests/`, `vitest.config.ts`, `playwright.config.ts` | VERIFIED for Product/Profile |
 | Media | Repository/local filesystem assets | `public/`, `.recut-data/` convention | VERIFIED development behavior |
-| DevOps | Direct local processes | No Compose, Dockerfile, CI workflow or environment example found | VERIFIED gap |
+| DevOps | Direct app processes + Compose PostgreSQL | `compose.yaml`, `.env.example`, database scripts | VERIFIED local development; no production deployment |
 
 ### Dependency-use audit
 
@@ -56,17 +56,17 @@ not prose, remain authoritative for exact package resolution.
 | React / React DOM / Router | Yes — 18.3.1 / 18.3.1 / 7.18.2 | `src/` application and routing | Keep |
 | Zustand | Yes — 5.0.15 | `src/store/useAppStore.ts` | Keep for client-local workflow/UI state |
 | Native `fetch` | Built in | `src/api/client.ts` | Keep; do not add Axios |
-| TanStack Query | No | No manifest/import | Add only with FE/BE server-state integration |
+| TanStack Query | Yes — 5.104.0 | Product/Profile query, mutation, polling and recovery hooks | Keep for authoritative server state |
 | React Hook Form | Yes — 7.53.0 | Imported only by unused UI form wrapper | Keep temporarily; prove a form consumer or remove in dependency hygiene |
 | Zod / hookform resolvers | Yes — 3.23.8 / 3.9.0 | No application import found | Not canonical; remove later if no form adopts it |
 | Ajv / JSON Schema tooling | Yes — Ajv 8.20.0 | Contracts and server validation | Keep |
 | Supabase JS | Yes — 2.58.0 | No application import; FE boundary check forbids direct dependency | Use only when Auth is implemented; otherwise remove |
 | Recharts | Yes — 2.12.7 | `src/pages/AlignmentPage.tsx` | Keep |
 | Framer Motion | Yes — 13.1.1 | No source import found | Remove in a later dependency-hygiene change unless a real consumer is added |
-| Backend framework / ORM / PostgreSQL client | No | Native HTTP and file repository | Add selected targets in their implementation phase |
+| Backend framework / ORM / PostgreSQL client | Yes | Fastify 5, Drizzle ORM and bounded `pg` Pool | Keep for server-backed slices |
 | Queue / Redis / S3 SDK | No | No manifest/import | Add only the selected adapters when needed |
 | Python ML packages | No | No Python project/lock; Python scripts are visual tooling only | Add only in the Step 6 ML phase |
-| Vitest / Playwright / Cypress | No | No manifest/import | Add selected testing tools in the test-foundation phase |
+| Vitest / Playwright | Yes | Product/Profile hook tests and browser E2E | Keep; expand by vertical slice |
 
 ## 3. Final selected stack
 
@@ -74,19 +74,19 @@ not prose, remain authoritative for exact package resolution.
 |---|---|---|---|---|---|---|---|
 | Frontend | React/Vite/TS | Keep; framework rewrite | React 18 + Vite 5 + TS, coordinated supported-major upgrades only | VERIFIED / ACCEPTED | Existing UI is substantial and fit for purpose | No | Ongoing |
 | Routing | React Router | Keep; custom router | React Router | VERIFIED | Already integrated | No | Ongoing |
-| State | Zustand local demo | Zustand; Redux; all-query-cache | Zustand for local state; TanStack Query for server state | ACCEPTED | Separates draft/UI state from authoritative resources/jobs | Yes, additive | FE/BE integration |
+| State | Zustand local/demo + TanStack Query Product/Profile | Zustand; Redux; all-query-cache | Zustand for local state; TanStack Query for server state | VERIFIED / ACCEPTED | Separates draft/UI state from authoritative resources/jobs | Implemented for Product/Profile | Ongoing |
 | API client | Generated types + fetch | Fetch; Axios | Generated OpenAPI types + thin native fetch client | VERIFIED / ACCEPTED | Small surface and no duplicate client abstraction | No | Ongoing |
 | Forms | Partial RHF scaffold | RHF; custom | React Hook Form for non-trivial forms | ACCEPTED | Already installed; good field lifecycle | Only as used | Vertical slices |
 | FE validation | Ajv contracts; unused Zod | JSON Schema/Ajv; Zod | Contract-derived/Ajv at boundaries; optional Zod only for local form UX | ACCEPTED | Avoids a second canonical API schema | Minor | Vertical slices |
 | Backend runtime | Node 22.14 verified locally | Node 22; Node 24 | Node 24 LTS, TypeScript ESM | ACCEPTED | Supported LTS runway for the production baseline | Yes, runtime pin/CI | Before production persistence |
-| Backend framework | Native Node HTTP | Native; Express; Fastify; NestJS | Fastify 5 | ACCEPTED | JSON-Schema fit, plugin boundaries, request injection and Pino with modest migration cost | Yes | Before Product Profile HTTP vertical slice |
+| Backend framework | Fastify 5 Product/Profile runtime | Native; Express; Fastify; NestJS | Fastify 5 | VERIFIED / ACCEPTED | JSON-Schema fit, plugin boundaries, request injection and Pino | Implemented | Ongoing |
 | Backend production run | `tsx` only | `tsx`; ts-node; compiled JS | `tsx` for dev; dedicated `tsc` build and Node for production | ACCEPTED | Production does not depend on runtime transpilation | Yes | Fastify foundation |
-| Database | JSON file; 23-table SQL design | PostgreSQL; SQLite | PostgreSQL 18 | ACCEPTED | Relational invariants, JSONB and pgvector in one operational system | Yes | Next phase |
-| Query layer | Repository interfaces, no SQL client | Direct `pg`; Drizzle; Prisma; Kysely | Drizzle ORM + `node-postgres` Pool | ACCEPTED | SQL transparency, typed mappings and pgvector/JSONB fit | Yes | Next phase |
-| Migrations | None | Hand SQL; ORM push; Drizzle Kit | Reviewed immutable Drizzle Kit SQL plus explicit custom SQL where required | ACCEPTED | Reviewable deployment history without hiding PostgreSQL | Yes | Next phase |
+| Database | PostgreSQL 18 + pgvector, 23 tables | PostgreSQL; SQLite | PostgreSQL 18 | VERIFIED / ACCEPTED | Relational invariants, JSONB and pgvector in one operational system | Implemented | Ongoing |
+| Query layer | Drizzle schema + bounded `node-postgres` Pool | Direct `pg`; Drizzle; Prisma; Kysely | Drizzle ORM + `node-postgres` Pool | VERIFIED / ACCEPTED | SQL transparency, typed mappings and pgvector/JSONB fit | Implemented | Ongoing |
+| Migrations | Six reviewed immutable migrations | Hand SQL; ORM push; Drizzle Kit | Reviewed immutable Drizzle Kit SQL plus explicit custom SQL where required | VERIFIED / ACCEPTED | Reviewable deployment history without hiding PostgreSQL | Implemented | Ongoing |
 | Public API | OpenAPI 3.1 | Keep; code-first schemas | Keep OpenAPI 3.1 and generated TypeScript | VERIFIED / ACCEPTED | Existing canonical contract and drift checks | No | Ongoing |
 | Runtime validation | Ajv 2020 + domain functions | Ajv; Zod; framework-only | Ajv for contract/AI envelopes; domain code for business rules | VERIFIED / ACCEPTED | Schema validity and business validity remain separate | Small integration | Fastify migration |
-| Async jobs | JSON job records + timer | Custom PG polling; pg-boss; BullMQ | Business `jobs` table + pg-boss execution queue | ACCEPTED | Durable retries/scheduling without a Redis service | Yes | Persistence/worker phase |
+| Async jobs | PostgreSQL business jobs + in-process polling dispatcher | Custom PG polling; pg-boss; BullMQ | Business `jobs` table now; pg-boss execution queue before distributed operation | VERIFIED / ACCEPTED | Current slice proves lifecycle/recovery without claiming distributed leases | Partial | Async worker phase |
 | Media storage | Local repository assets | Filesystem; S3; provider-specific storage | Local filesystem in dev; S3-compatible object storage via AWS SDK v3 in target | ACCEPTED | Signed private access and portable object keys | Yes | First real upload/render slice |
 | AI orchestration | In-process deterministic TypeScript | All Node; all Python; split | Node/TypeScript owns orchestration and provider adapters | VERIFIED / ACCEPTED | Keeps contracts, jobs and business state together | No for current capabilities | Ongoing |
 | ML runtime | None | Node ML; Python | CPython 3.12 managed by `uv` when ML begins | ACCEPTED | PyTorch ecosystem and Windows compatibility | Yes | Step 6 research |
@@ -95,12 +95,12 @@ not prose, remain authoritative for exact package resolution.
 | Vector retrieval | Placeholder `vector` column | pgvector; separate vector DB | pgvector in PostgreSQL | ACCEPTED | One consistency/backup boundary at MVP scale | Yes | Pattern-memory phase |
 | Authentication | Local bearer-token map; unused Supabase package | Custom auth; Supabase Auth; Auth0 | Supabase Auth, backend JWT/JWKS verification; `users.id = sub` | ACCEPTED | Managed login with simple owner model and no team tenancy | Yes | Before public FE/BE integration |
 | Authorization | Owner checks in backend | FE guards; backend checks | Backend ownership checks remain authoritative | VERIFIED / ACCEPTED | UI cannot enforce data isolation | No | Ongoing |
-| Logging | Request ID + console | Pino; Winston | Fastify/Pino structured JSON | ACCEPTED | Native framework integration and low overhead | Yes | Fastify foundation |
-| Unit/component tests | `node:test`; no component runner | Node test; Vitest; Jest | Vitest + React Testing Library; preserve current tests during migration | ACCEPTED | Vite/TS/component fit | Yes | Test foundation |
-| Integration tests | HTTP and repository tests with temp files | Supertest; framework inject; real DB | Fastify `inject` + Testcontainers PostgreSQL/pgvector | ACCEPTED | Tests actual schemas/transactions without network-only harnesses | Yes | Database adapter phase |
+| Logging | Fastify/Pino request logging | Pino; Winston | Fastify/Pino structured JSON | VERIFIED / ACCEPTED | Native framework integration and low overhead | Implemented | Ongoing |
+| Unit/component tests | Node tests + Vitest/RTL | Node test; Vitest; Jest | Vitest + React Testing Library; preserve Node tests | VERIFIED / ACCEPTED | Vite/TS/component fit | Implemented | Ongoing |
+| Integration tests | Fastify/workflow + Testcontainers PostgreSQL | Supertest; framework inject; real DB | Fastify `inject` + Testcontainers PostgreSQL/pgvector | VERIFIED / ACCEPTED | Tests actual schemas/transactions | Implemented | Ongoing |
 | AI tests | Node smoke and contract tests | Keep; Python pytest | Keep Node contract/evaluation tests; add pytest for Python | ACCEPTED | Each runtime tests its own boundary | Additive | ML phase |
-| Browser E2E | None | Playwright; Cypress | Playwright | ACCEPTED | Multi-browser, trace/screenshot support and direct job-recovery flows | Yes | After first integrated vertical slice |
-| Dev environment | Direct npm processes | Everything local; full containers; hybrid | npm/uv processes directly; Compose for PostgreSQL+pgvector, optional MinIO profile | ACCEPTED | Reproducible stateful services without containerizing fast feedback loops | Yes | Next phase |
+| Browser E2E | Playwright Product/Profile refresh-recovery flow | Playwright; Cypress | Playwright | VERIFIED / ACCEPTED | Trace/screenshot support and direct job-recovery flows | Implemented for first slice | Expand by slice |
+| Dev environment | Direct npm processes + Compose PostgreSQL | Everything local; full containers; hybrid | npm/uv processes directly; Compose for PostgreSQL+pgvector, optional MinIO profile | VERIFIED / ACCEPTED | Reproducible stateful services without containerizing fast feedback loops | Implemented for PostgreSQL | Ongoing |
 | Deployment | None | Microservices; modular monolith | Static FE + Fastify web process + Node worker + managed PostgreSQL/S3; Python service only when needed | ACCEPTED | Small operational surface with replaceable boundaries | Yes | Deployment phase |
 
 ## 4. Frontend stack
@@ -109,21 +109,21 @@ not prose, remain authoritative for exact package resolution.
   Lucide and Recharts.
 - Zustand owns only local workflow drafts, transient UI state and the explicit demo. It
   must not become a cache of authoritative backend resources.
-- Add TanStack Query when the first real API vertical slice needs resource caching, job
-  polling, invalidation and refresh recovery. Do not introduce it into the local demo first.
+- TanStack Query owns Product/Profile resource caching, job polling, invalidation and refresh
+  recovery. Keep the unrelated local demo outside that query cache until its own integration.
 - Keep the generated OpenAPI types and thin fetch wrapper. Axios adds no needed capability.
 - React Hook Form is selected for non-trivial forms. API request/response validation stays
   contract-derived; Zod may validate local UI-only shapes but is not a second API SOT.
-- Select Vitest + React Testing Library for unit/component coverage and Playwright for E2E.
-  The exact Vitest version must be locked against the supported Vite line when installed.
+- Vitest + React Testing Library cover frontend query behavior; Playwright covers the integrated
+  Product/Profile browser journey. Expand both with each server-backed vertical slice.
 
 ## 5. Backend stack
 
 - Target Node 24 LTS, TypeScript ESM and Fastify 5.
 - Preserve the existing module/workflow/integration/shared boundaries. Fastify replaces
   transport plumbing, not domain rules or repository interfaces.
-- Migrate before implementing the public Product Profile vertical slice so handlers,
-  validation, auth, error mapping, logging and injection tests are written once.
+- The Product/Profile slice uses Fastify handlers, validation, auth, error mapping, logging and
+  application workflow injection; new slices reuse these seams rather than adding transport rules.
 - Use `tsx` for development and test discovery. Add a dedicated server TypeScript build;
   production starts compiled ESM with Node.
 - Enable Fastify's Pino logger and attach `requestId`, `jobId`, `projectId` and `aiRunId`
@@ -144,9 +144,9 @@ not prose, remain authoritative for exact package resolution.
   timeout and transaction timeout become explicit environment configuration.
 - PostgreSQL stores object metadata, keys, checksums and lineage — never video binaries.
 
-The logical baseline is `database/schema/recut-db-v1.sql`. A future Drizzle schema will be
-the desired physical schema; immutable migrations are the deployment ledger. The logical
-design remains the requirements reference and is not executed blindly.
+The logical baseline is `database/schema/recut-db-v1.sql`. The Drizzle schema is the desired
+physical schema and six immutable migrations are the deployment ledger. The logical design
+remains the requirements reference and is not executed blindly.
 
 ### Migration policy
 
@@ -161,25 +161,16 @@ design remains the requirements reference and is not executed blindly.
 - Development reset may drop/recreate only an explicitly named local/test database. No reset
   command may infer or target a production database.
 
-### Database V1 blockers found by audit
+### Database V1 audit resolution
 
-Do not generate the first migration until these are resolved explicitly:
-
-1. The reference SQL currently adds `projects.id -> products.project_id`. The relationship
-   appears reversed because `products.project_id` is the dependent unique column. Confirm
-   the intended cardinality, then correct the logical baseline through an approved schema
-   change before mapping it to Drizzle.
-2. `pattern_embeddings.embedding` uses `vector` without a fixed dimension and the reference
-   SQL does not create the vector extension. Select the embedding model/dimension first;
-   the physical migration must create pgvector explicitly and use `vector(D)`.
-3. No DBML artifact exists at the audited paths. SQL plus the SVG are the present logical
-   artifacts; do not claim DBML as canonical until one is created from an approved source.
-4. Review whether `jobs.idempotency_key` must be scoped by owner/project/operation before
-   enforcing its current global uniqueness physically.
+The physical-foundation phase resolved the initial logical blockers through reviewed schema and
+migration work. Runtime inspection verifies 23 tables, pgvector, relational constraints and six
+migration ledger entries. Product/Profile-specific Drizzle ↔ migration ↔ runtime comparison is
+recorded in [`../report/product-profile-schema-audit.md`](../report/product-profile-schema-audit.md).
 
 ## 7. Contracts and validation
 
-- Public API: `contracts/openapi/public-api.json` remains canonical OpenAPI 3.1.
+- Public API: `contracts/openapi/public.json` remains canonical OpenAPI 3.1.
 - Internal capability API: `contracts/openapi/internal-ai.json` plus shared JSON Schema.
 - Generated files are output only; regenerate and drift-check after intentional source edits.
 - Ajv 2020 validates HTTP envelopes and AI structured output. Domain modules separately
@@ -193,8 +184,9 @@ Do not generate the first migration until these are resolved explicitly:
 
 ## 8. Async stack
 
-Current local mode keeps the verified JSON repository and timer worker for deterministic
-tests. The MVP production direction is:
+Current Product/Profile mode persists the business job and idempotent command in PostgreSQL and
+uses an in-process polling dispatcher. The legacy JSON repository is regression-only. The next
+distributed-execution direction is:
 
 1. Commit the public/business `jobs` record and idempotent command state in PostgreSQL.
 2. Enqueue a pg-boss execution job in the same PostgreSQL transaction/connection.

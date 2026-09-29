@@ -2,53 +2,58 @@
 
 ## 1. Current Phase
 
-**POSTGRESQL PHYSICAL FOUNDATION**
+**PRODUCT PROFILE END-TO-END VERTICAL SLICE**
 
 - **Status:** DONE
-- **Last updated:** 2026-09-28
+- **Last updated:** 2026-09-29
+- **Next authorized phase:** Creative Setup (not implemented)
 
 ---
 
 ## 2. What Is Working Now
 
-- **Frontend Application & Demo:** React 18 / Vite 5 / Tailwind CSS / Zustand interactive workflow remains local and unchanged.
-- **Contract-First Specifications:** Public and Internal AI OpenAPI 3.1 contracts, JSON Schema 2020-12, Ajv runtime validation, and generated TypeScript types are validated and synchronized.
-- **Backend Foundation:** TypeScript ESM modular monolith with native Node HTTP, bearer authorization, the existing JSON fallback adapter, and in-process job worker.
-- **PostgreSQL Runtime:** Docker Compose runs a healthy loopback-only PostgreSQL 18.6 service with pgvector 0.8.6 and the persistent `recut_postgres_data` volume.
-- **Physical Database V1:** Six ordered Drizzle migrations apply from an empty database and create exactly 23 ReCut business tables; the migration ledger remains six unique entries on repeat execution.
-- **Relational Enforcement:** 52 live foreign keys use `ON DELETE RESTRICT`; required one-to-one, version, idempotency, scene-order, and variant-version uniqueness constraints are verified.
-- **Persistence Adapters:** PostgreSQL repositories for User, Project, Product, Product Profile, Job, and AI Run execute against real PostgreSQL.
-- **Recovery:** Repository state survives client/pool reconnect, and committed state survives PostgreSQL container restart with the named volume preserved.
-- **Database Integration Tests:** `npm run db:test` executes against isolated PostgreSQL 18 + pgvector and passes all 8 test groups with no skips.
-- **Deterministic AI Capabilities:** Stateless Product Profile and Variant capabilities pass `npm run ai:check`; no AI provider mutates business persistence directly.
+- **Frontend Application & Demo:** React 18 / Vite 5 / Tailwind CSS / Zustand interactive demo remains available and intentionally separate from server-backed state.
+- **Product Information → Product Profile:** Product input persists through the public API; the generated Profile renders from PostgreSQL, can be confirmed, and restores after refresh by project identity.
+- **Frontend Server State:** TanStack Query owns Product/Profile/job queries, mutations, polling, invalidation, retry and refresh recovery. Zustand does not duplicate authoritative Product/Profile state on the integrated route.
+- **Contract-First Specifications:** Product/Profile public OpenAPI, internal Product Intelligence schema, Ajv runtime validation and generated TypeScript types are synchronized and drift-checked.
+- **Backend Runtime:** Fastify 5 TypeScript modular monolith provides loopback HTTP, bearer ownership checks, 64 KiB body limits, structured errors/Pino logging, graceful shutdown and PostgreSQL-backed Product/Profile routes.
+- **PostgreSQL Runtime:** Docker Compose runs PostgreSQL 18.6 with pgvector 0.8.6. Six ordered migrations create exactly 23 business tables.
+- **Product Profile Persistence:** Products, versioned source snapshots, Product Profile versions, jobs, AI runs, confirmation and project-stage state are persisted through repository contracts. Profile completion commits AI run, Profile version, Job success and project stage atomically.
+- **Job Lifecycle:** QUEUED → RUNNING/ANALYZING → SUCCEEDED, FAILED_RETRYABLE or FAILED_FINAL is persisted. Retry reuses the Job ID; invalid output is final; interrupted work recovers according to the three-attempt budget.
+- **AI Boundary:** Deterministic fake Product Intelligence proves the complete workflow offline. An OpenAI Responses structured-output adapter exists behind the same provider interface and is selected only by explicit server configuration.
+- **Recovery:** Browser refresh restores Product, latest Profile and active/completed Job snapshots from PostgreSQL. Confirmed state remains authoritative after a second refresh.
+- **Automated Coverage:** Node tests, Vitest/React Testing Library, PostgreSQL Testcontainers and Playwright cover the Product/Profile vertical slice, including rejected AI output and refresh recovery.
 
 ---
 
 ## 3. What Is Not Yet Complete
 
-- **Runtime Adapter Switch:** Existing HTTP workflows still use the JSON repository fallback; PostgreSQL becomes the application path in the next vertical slice.
-- **Frontend/Backend Integration:** The frontend demo is intentionally not connected to backend PostgreSQL state.
-- **Durable Queue Execution:** pg-boss worker integration remains deferred to its dedicated async phase; ReCut `jobs` remains the business job model.
-- **Product Profile Vertical Slice:** End-to-end FE → API → Job → AI capability → PostgreSQL → refresh recovery has not started.
+- **Real Provider Runtime Verification:** The OpenAI adapter is implemented and configuration failure is tested, but no live request was run because `OPENAI_API_KEY` and `RECUT_OPENAI_MODEL` are unavailable.
+- **Distributed Job Execution:** The polling dispatcher runs inside the Fastify web process. PostgreSQL stores business Job state, but pg-boss leasing and a separate worker process remain future work.
+- **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
+- **Later Generation Stages:** Creative Setup and all later Generation stages remain outside this slice. The wider demo remains frontend-local.
+- **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
 
 ---
 
 ## 4. Current Blockers
 
-None for the PostgreSQL Physical Foundation.
+None for the deterministic Product Information → Product Profile vertical slice or for beginning Creative Setup.
+
+Live OpenAI adapter verification remains **TODO VERIFY** and requires external credentials/model configuration. This does not block the verified fake-provider architectural proof.
 
 ---
 
 ## 5. Architecture / Tech Stack Baseline
 
-- **Frontend:** React 18, Vite 5, TypeScript 5, Tailwind CSS, Zustand
-- **Backend:** Node 22/24 LTS direction, TypeScript ESM modular monolith, native Node HTTP (target: Fastify 5)
+- **Frontend:** React 18, Vite 5, TypeScript 5, React Router, Tailwind CSS, Zustand for local/demo state, TanStack Query for server state
+- **Backend:** Node 22.14 verified locally, TypeScript ESM, Fastify 5 modular monolith, Pino
 - **Contracts:** OpenAPI 3.1, JSON Schema 2020-12, Ajv 2020, generated TypeScript DTOs
-- **Database:** PostgreSQL 18.6, pgvector 0.8.6, Drizzle ORM, Drizzle Kit, bounded `node-postgres` Pool
-- **Async Work:** ReCut `jobs` table and local polling worker; pg-boss remains the accepted future execution mechanism
-- **Storage:** Local filesystem in development; S3-compatible object storage remains a future adapter
-- **AI Orchestration:** In-process stateless TypeScript capabilities; Python service remains future scope
-- **Testing:** Node test runner via `tsx`, Testcontainers PostgreSQL/pgvector, static boundaries, contract drift checks
+- **Database:** PostgreSQL 18.6, pgvector 0.8.6, Drizzle ORM/Kit, bounded `node-postgres` Pool
+- **Async Work:** PostgreSQL `jobs` business records and an in-process polling dispatcher; pg-boss remains the accepted future distributed executor
+- **Storage:** PostgreSQL metadata plus repository-local demo media; S3-compatible object storage remains a future adapter
+- **AI Orchestration:** Replaceable TypeScript Product Intelligence provider; deterministic fake verified, optional OpenAI adapter runtime-unverified
+- **Testing:** Node test runner via `tsx`, Vitest/React Testing Library, Testcontainers PostgreSQL/pgvector, Playwright, static boundaries and contract drift checks
 
 > See canonical SOT: [`docs/engineering/tech-stack.md`](../engineering/tech-stack.md).
 
@@ -58,11 +63,11 @@ None for the PostgreSQL Physical Foundation.
 
 - **Logical DB:** VERIFIED — 23 tables in [`database/schema/recut-db-v1.dbml`](../../database/schema/recut-db-v1.dbml) and the SQL reference.
 - **Physical Drizzle schema:** VERIFIED — [`server/src/shared/database/schema.ts`](../../server/src/shared/database/schema.ts).
-- **Migrations:** VERIFIED — six migrations apply from empty PostgreSQL and remain idempotent at six unique ledger hashes.
-- **Live PostgreSQL:** VERIFIED — PostgreSQL 18.6, pgvector 0.8.6, 23 public business tables.
-- **Relationships:** VERIFIED — 52 foreign keys, all `ON DELETE RESTRICT`; required self-references and composite uniqueness constraints exist.
-- **Vector policy:** VERIFIED — unsized `vector` plus row dimension validation; no HNSW/IVFFlat index and no invented model dimension.
-- **Persistence/recovery:** VERIFIED — repository operations, rollback, reconnect, and named-volume container restart pass.
+- **Migrations:** VERIFIED — six migrations apply from empty PostgreSQL; the ledger remains immutable and valid.
+- **Live PostgreSQL:** VERIFIED — PostgreSQL 18.6, pgvector 0.8.6 and exactly 23 public business tables.
+- **Product/Profile audit:** VERIFIED MATCH — `products`, `product_sources`, `product_media`, `product_profile_versions`, `jobs` and `ai_runs` match Drizzle, migration and runtime definitions. See [`product-profile-schema-audit.md`](product-profile-schema-audit.md).
+- **Persistence/recovery:** VERIFIED — Product/Profile workflow, provenance, failure rollback, confirmation, pool restart and refresh state pass integration tests.
+- **Schema change for this slice:** None; Database V1 already supported the required workflow.
 
 ---
 
@@ -71,6 +76,7 @@ None for the PostgreSQL Physical Foundation.
 - **Primary Mode:** Generation Mode for Beauty/Skincare short-form creative generation.
 - **Pipeline:** Product Information → Product Profile → Creative Setup → Creative Angle → Control Script/Storyboard → Controlled Video Variants → Review/Export/Test.
 - **Invariant:** Hypothesis → **ONE Intervention** → **ONE Changed Variable** → Locked Variables → Controlled Variants.
+- **Completed server-backed scope:** Product Information → Product Profile only.
 
 ---
 
@@ -78,30 +84,33 @@ None for the PostgreSQL Physical Foundation.
 
 | Command | Status | Notes |
 |---|---|---|
-| `docker compose config --quiet` | PASS | Pinned pgvector/PostgreSQL image, loopback port, healthcheck, named volume |
-| `docker compose up -d postgres` | PASS | Service healthy on `127.0.0.1:5432` |
-| `npm run db:migrate` | PASS | Six migrations applied; repeat run retained six unique ledger entries |
-| `npm run db:inspect` | PASS | PostgreSQL 18.6, pgvector 0.8.6, exactly 23 tables |
-| `npm run db:check` | PASS | Drizzle migration journal valid |
-| `npm run db:test` | PASS | 8/8 PostgreSQL integration test groups; no skip/cancel |
+| `npm run contracts:validate` | PASS | Public and Internal AI specifications |
+| `npm run contracts:check` | PASS | Generated public/internal types synchronized |
+| `npm run boundaries:check` | PASS | FE/BE/AI static import boundaries |
+| `npm run docs:check` | PASS | Local Markdown links |
 | `npm run lint` | PASS | 0 errors; 10 existing Fast Refresh warnings |
 | `npm run typecheck` | PASS | Application and foundation TypeScript configs |
-| `npm run test` | PASS | 9/9 non-database tests |
-| `npm run build` | PASS | Production build; existing large-chunk warning |
-| `npm run contracts:validate` | PASS | Public and Internal AI specifications |
-| `npm run contracts:check` | PASS | Generated types synchronized; cross-platform newline-safe check |
-| `npm run ai:check` | PASS | Deterministic simulation smoke test |
-| `npm run boundaries:check` | PASS | FE/BE/AI import boundaries |
-| `npm run docs:check` | PASS | Local Markdown links |
-| `git diff --check` | PASS | No whitespace errors; Windows CRLF notices only |
+| `npm run test` | PASS | 13/13 non-database tests |
+| `npm run test:frontend` | PASS | 2/2 Product/Profile hook tests |
+| `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
+| `npm run db:check` | PASS | Drizzle migration journal valid |
+| `npm run db:migrate` | PASS | Six migrations applied to local PostgreSQL |
+| `npm run db:inspect` | PASS | PostgreSQL 18.6, pgvector 0.8.6, exactly 23 tables |
+| `node --import tsx --test --test-concurrency=1 tests/database/foundation.test.ts` | PASS | 10/10 PostgreSQL/Testcontainers tests; no skips |
+| `npm run dev:server` + health request | PASS | `GET /api/v1/health` returned `{"status":"ok","mode":"postgresql"}` |
+| `GOMAXPROCS=2 npm run build` | PASS | 2632 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npx playwright test` | PASS | 1/1 Product → Profile → refresh → confirm → refresh E2E |
+| Visual QA | PASS | Inspected 375×812, 768×1024, 1440×900 and 1920×1080 screenshots |
+
+The direct Node database-test invocation avoids a transient Windows `tsx` child-process spawn failure under the elevated Docker shell; it executes the same test file and all ten tests pass. The build used `GOMAXPROCS=2` after Windows pagefile pressure caused an esbuild allocation failure at default concurrency.
 
 ---
 
 ## 9. Next Concrete Step
 
-**PRODUCT PROFILE END-TO-END VERTICAL SLICE**
+**CREATIVE SETUP VERTICAL SLICE**
 
-Connect the existing public API and validated Product Profile capability to the PostgreSQL repositories, durable job flow, frontend refresh/polling recovery, and ownership checks without changing the deterministic demo until integration is explicit.
+Freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
 
 ---
 
@@ -113,5 +122,5 @@ Connect the existing public API and validated Product Profile capability to the 
 - **Pipeline Semantics:** [`docs/product/pipeline-contract.md`](../product/pipeline-contract.md)
 - **Architecture:** [`docs/architecture/app-architecture.md`](../architecture/app-architecture.md)
 - **Database Guide:** [`database/README.md`](../../database/README.md)
-- **Logical Schema:** [`database/schema/recut-db-v1.dbml`](../../database/schema/recut-db-v1.dbml)
+- **Product/Profile Schema Audit:** [`product-profile-schema-audit.md`](product-profile-schema-audit.md)
 - **Contracts:** [`contracts/README.md`](../../contracts/README.md)

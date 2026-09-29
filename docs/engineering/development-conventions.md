@@ -6,14 +6,16 @@
 
 ## Local work
 
-Node 24 LTS is the selected next-phase baseline; the current foundation is verified on
-Node 22.14.0. Use the root npm lockfile. `npm install`, then `npm run dev` for the unchanged
-frontend. The optional backend is started separately; see [server setup](../../server/README.md).
-No Docker, database or AI account is required for the current demo.
+Node 24 LTS is the selected production-direction baseline; the current Product/Profile slice is
+verified on Node 22.14.0. Use the root npm lockfile. `npm install`, then `npm run dev` for the
+frontend. API-backed Product/Profile work also requires the Compose PostgreSQL service, migrations,
+and the separate Fastify process described in [server setup](../../server/README.md). The existing
+broader demo still runs without Docker, a database, or an AI account.
 
 Keep FE local state (dialogs, filters, selection) in existing React/Zustand ownership.
-The existing demo deliberately still owns simulated business state. When adopting the
-API, server snapshots become authoritative; do not mirror them into a competing state machine.
+The existing demo deliberately still owns simulated business state. Product/Profile API routes use
+TanStack Query and server snapshots as authoritative state; do not mirror them into a competing
+Zustand state machine.
 Persist job IDs for refresh recovery, not imaginary progress or success.
 
 ## Change workflow
@@ -37,8 +39,14 @@ npm run docs:check
 npm run lint
 npm run typecheck
 npm run test
+npm run test:frontend
+npm run db:check
+npm run db:migrate
+npm run db:inspect
+npm run db:test
 npm run ai:check
 npm run build
+npm run test:e2e
 git diff --check
 ```
 
@@ -47,19 +55,17 @@ git diff --check
 
 ## Environment and storage
 
-Only backend code reads `RECUT_DEV_TOKEN`, `RECUT_DATA_FILE` and `PORT`.
+Only backend/dev-proxy code reads `RECUT_DEV_TOKEN`, `DATABASE_URL`, `RECUT_AI_PROVIDER`,
+`OPENAI_API_KEY`, `RECUT_OPENAI_MODEL` and `PORT`.
 Never put secrets in `VITE_*`, source, fixtures, screenshots or generated contracts.
 Local token authentication is a development stand-in, not production identity.
 The server binds loopback and refuses `NODE_ENV=production`.
 
-The single-process JSON repository holds ownership, idempotency commands, jobs and
-versioned profiles in one atomic snapshot. It fsyncs the pending file before rename.
-This is local process-restart durability, NOT a distributed database or a claim of
-power-loss-safe directory durability. Back up local data before manual repair.
-A second process cannot open the same file. After a hard kill, confirm no process owns
-that exact data file before manually removing its adjacent `.lock`; never auto-delete
-a lock or point cleanup at a broad directory. Interrupted RUNNING jobs recover as
-FAILED_RETRYABLE, retaining the same ID.
+The Product/Profile runtime persists ownership, idempotency commands, jobs, AI runs and versioned
+profiles in PostgreSQL transactions. The polling executor currently runs inside the Fastify process;
+business Job rows survive restart, and interrupted RUNNING jobs recover as FAILED_RETRYABLE or
+FAILED_FINAL according to the attempt budget. This is not a distributed execution lease or pg-boss
+worker. The legacy JSON repository remains regression coverage only and is not the integrated path.
 
 Production requires real identity/tenant checks, transactional storage, worker leases,
 rate limits, safe ingestion/upload policy, retention, observability and deployment design.

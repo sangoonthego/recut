@@ -4,8 +4,10 @@
 > **Does not own:** Product semantics, demo values, architecture, or implementation order.
 > **Depends on:** [`../product/pipeline-contract.md`](../product/pipeline-contract.md), [`../demo/canonical-demo.md`](../demo/canonical-demo.md), [`../design/design-system.md`](../design/design-system.md)
 
-The repository has lint/typecheck/build and Node tests via tsx for the contract
-foundation. Browser E2E is not implemented; domain/HTTP tests are not full UI coverage.
+The repository has lint/typecheck/build, Node tests via tsx, Vitest/React Testing Library,
+PostgreSQL Testcontainers integration coverage, and Playwright. The Product Information →
+Product Profile path has automated browser coverage; later Generation stages still require
+the broader E2E coverage described below.
 
 ## 1. Static Validation
 
@@ -18,7 +20,9 @@ Run the repository's actual commands:
 | Production build | `npm run build` | Exit 0; report bundle warnings |
 
 Also run `npm run test`, `npm run contracts:validate`, `npm run contracts:check`,
-`npm run boundaries:check`, `npm run docs:check` and `npm run ai:check`.
+`npm run boundaries:check`, `npm run docs:check`, `npm run ai:check`,
+`npm run test:frontend`, `npm run db:test`, and `npm run test:e2e` when their runtime
+dependencies are available.
 Foundation tests cover owned HTTP operations, errors, durable idempotency/recovery,
 profile versions, rejected AI output and controlled-plan locks/lineage.
 New Generation integrations must add approval, stale version, job refresh/retry/cancel
@@ -69,7 +73,17 @@ Canonical fixture assertions:
 
 State-machine tests cover every transition and reject skipping prerequisites.
 
-## 3. E2E (required coverage, not yet automated)
+## 3. E2E
+
+### Product Profile vertical slice — automated
+
+`tests/e2e/product-profile.spec.ts` exercises Product input submission through the public API,
+job polling, generated Profile display, refresh recovery, Profile confirmation, and a second
+refresh of the approved state. It runs against the production frontend bundle, Fastify, and
+PostgreSQL with the deterministic fake provider. It captures 375×812, 768×1024, 1440×900,
+and 1920×1080 screenshots for visual inspection.
+
+### Full Generation journey — required, not yet automated
 
 Automated happy path:
 
@@ -105,6 +119,8 @@ and interrupted experiment recovery.
 
 Target viewports:
 
+- 375×812
+- 768×1024
 - 1366×768
 - 1440×900
 - 1920×1080
@@ -150,6 +166,7 @@ Follow the exact visual contract in the
 |---|---|
 | Documentation only | Naming, links, scope, `git diff --check` |
 | Store/domain logic | Lint, typecheck, domain tests, transition tests |
+| Product/Profile API slice | Contracts, backend tests, DB integration, frontend tests, Playwright refresh recovery |
 | Single-stage UI | Static checks, affected interactions, affected route visual QA |
 | Pipeline-wide | All static/domain checks, full E2E, three viewports |
 | Media | Static checks, mock + real player flow, cleanup, console review |

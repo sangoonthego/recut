@@ -51,11 +51,11 @@ ReCut must not drift into:
 
 ---
 
-## 2. Current engineering baseline — Product Profile Vertical Slice
+## 2. Completed engineering baseline — Product Profile Vertical Slice
 
-The **Product Profile vertical slice is the current implementation baseline** and is **not counted as one of the ten roadmap phases below**.
+The **Product Profile vertical slice is the verified implementation baseline** and is **not counted as one of the ten roadmap phases below**. The deterministic fake-provider path now passes contract, PostgreSQL, backend, frontend, refresh-recovery, and Playwright gates. The optional real OpenAI adapter is implemented but remains runtime-unverified without local credentials/model configuration.
 
-Target baseline:
+Verified baseline:
 
 ```text
 Product Input UI
@@ -93,7 +93,7 @@ Confirmed Product Profile
 
 ### Baseline exit gate
 
-The ten-phase roadmap begins only after the Product Profile slice satisfies all applicable checks:
+The Product Profile slice satisfied these applicable gates on 2026-09-29:
 
 - FE ↔ BE contract is working;
 - Product/Profile state is backend-authoritative;
@@ -106,13 +106,16 @@ The ten-phase roadmap begins only after the Product Profile slice satisfies all 
 - Product Profile Playwright E2E passes;
 - relevant module README policies and `current-state.md` are updated.
 
+Creative Setup is the next authorized implementation phase. This readiness decision does not
+implement Creative Setup or widen the current public API by itself.
+
 ---
 
 # 3. Generation Mode — Ten-Phase Implementation Roadmap
 
 ```text
-CURRENT BASELINE
-Product Profile
+VERIFIED BASELINE
+Product Profile complete
       ↓
 PHASE 1
 Creative Setup
