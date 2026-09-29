@@ -7,8 +7,12 @@ import { migrateDatabase } from '../../server/src/shared/database/migrate';
 import { PersistenceConflictError } from '../../server/src/modules/foundation/repository';
 import { PostgresFoundationRepository } from '../../server/src/shared/persistence/postgresFoundationRepository';
 import { PostgresProductProfileRepository } from '../../server/src/shared/persistence/postgresProductProfileRepository';
+import { PostgresCreativeSetupRepository } from '../../server/src/shared/persistence/postgresCreativeSetupRepository';
 import { ProductProfileApplicationService } from '../../server/src/workflows/generate-product-profile/service';
+import { CreativeSetupApplicationService } from '../../server/src/workflows/creative-setup/service';
 import { FakeProductIntelligenceProvider } from '../../server/src/integrations/ai/product-intelligence';
+import { AppError } from '../../server/src/shared/errors';
+import type { CreativeSetupInputRecord } from '../../server/src/modules/creative-setup/repository';
 
 // The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -307,5 +311,123 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       "select 1 from pg_indexes where schemaname='public' and (indexdef ilike '%hnsw%' or indexdef ilike '%ivfflat%')",
     );
     assert.equal(ann.rowCount, 0);
+  });
+
+  it('persists the complete Creative Setup workflow, versioning, prerequisite check, confirmation and refresh recovery on PostgreSQL', async () => {
+    const { userId, projectId } = await createOwnerProject(300);
+    const productRepository = new PostgresProductProfileRepository(context.db);
+    const profileService = new ProductProfileApplicationService(repository, productRepository, new FakeProductIntelligenceProvider());
+    const creativeRepo = new PostgresCreativeSetupRepository(context.db);
+    const creativeService = new CreativeSetupApplicationService(repository, creativeRepo);
+
+    const setupInput: CreativeSetupInputRecord = {
+      platform: 'TikTok',
+      objective: 'Chuyển đổi',
+      durationSeconds: 30,
+      aspectRatio: '9:16',
+      language: 'vi',
+      tone: 'Chuyên nghiệp',
+      cta: 'Mua ngay nhận ưu đãi',
+      creativeConstraints: ['Xuất hiện sản phẩm trong 3s đầu'],
+      claimSafetyConstraints: ['Không cam kết 100%'],
+      notes: 'Tập trung da nhạy cảm',
+    };
+
+    // 1. Trying to save setup before profile exists/approved fails with 409 PROFILE_NOT_CONFIRMED
+    await assert.rejects(
+      creativeService.saveSetup(userId, projectId, setupInput),
+      (err: unknown) => err instanceof AppError && err.status === 409 && err.code === 'PROFILE_NOT_CONFIRMED',
+    );
+
+    // 2. Put product and generate/confirm profile
+    const product = await profileService.putProduct(userId, projectId, {
+      name: 'Nuvia Moisturizer', brand: 'Nuvia', category: 'Skincare', description: 'Moisturizer brief.',
+      benefits: ['Hydration'], ingredients: ['Water'], claims: ['Safe'],
+    });
+    await profileService.startGeneration(userId, product.id, 'profile-300', {});
+    await profileService.processNext();
+    const profileState = await profileService.getState(userId, projectId);
+    await profileService.confirmProfile(userId, profileState.profile!.id);
+
+    // 3. Now profile is confirmed -> Creative Setup save succeeds as draft v1
+    const v1 = await creativeService.saveSetup(userId, projectId, setupInput);
+    assert.equal(v1.version, 1);
+    assert.equal(v1.status, 'draft');
+
+    let setupState = await creativeService.getState(userId, projectId);
+    assert.equal(setupState.creativeAngleReady, false);
+    assert.equal(setupState.setup?.id, v1.id);
+
+    // 4. Confirm v1 -> status approved, project status becomes SETUP_READY, stage 3
+    const v1Confirmed = await creativeService.confirmSetup(userId, v1.id);
+    assert.equal(v1Confirmed.status, 'approved');
+
+    setupState = await creativeService.getState(userId, projectId);
+    assert.equal(setupState.creativeAngleReady, true);
+    assert.equal(setupState.setup?.status, 'approved');
+
+    const projectRow = await repository.findOwnedProject(projectId, userId);
+    assert.equal(projectRow?.status, 'SETUP_READY');
+    assert.equal(projectRow?.currentStage, '3');
+
+    // 5. Subsequent edit creates v2 draft, leaving v1 immutable in PostgreSQL
+    const v2 = await creativeService.saveSetup(userId, projectId, { ...setupInput, tone: 'Luxury' });
+    assert.equal(v2.version, 2);
+    assert.equal(v2.status, 'draft');
+    assert.equal(v2.tone, 'Luxury');
+
+    const historicalV1 = await creativeService.getSetup(userId, v1.id);
+    assert.equal(historicalV1.version, 1);
+    assert.equal(historicalV1.status, 'approved');
+    assert.equal(historicalV1.tone, 'Chuyên nghiệp');
+
+    // 6. Confirm v2 -> v1 becomes superseded, v2 becomes approved
+    const v2Confirmed = await creativeService.confirmSetup(userId, v2.id);
+    assert.equal(v2Confirmed.status, 'approved');
+
+    const historicalV1After = await creativeService.getSetup(userId, v1.id);
+    assert.equal(historicalV1After.status, 'superseded');
+
+    // 7. Verify directly in PostgreSQL table creative_setup_versions
+    const dbRows = await context.pool.query(
+      `select version_no, status, platform, tone from creative_setup_versions where project_id=$1 order by version_no asc`,
+      [projectId],
+    );
+    assert.equal(dbRows.rowCount, 2);
+    assert.deepEqual(dbRows.rows, [
+      { version_no: 1, status: 'superseded', platform: 'TikTok', tone: 'Chuyên nghiệp' },
+      { version_no: 2, status: 'approved', platform: 'TikTok', tone: 'Luxury' },
+    ]);
+
+    // 8. Historical superseded versions cannot be promoted back into the active approved slot
+    await assert.rejects(
+      creativeService.confirmSetup(userId, v1.id),
+      (err: unknown) => err instanceof AppError && err.status === 409 && err.code === 'SETUP_NOT_CONFIRMABLE',
+    );
+
+    // 9. Ownership remains authoritative for setup IDs as well as project IDs
+    const { userId: otherUserId } = await createOwnerProject(400);
+    await assert.rejects(
+      creativeService.getSetup(otherUserId, v2.id),
+      (err: unknown) => err instanceof AppError && err.status === 404 && err.code === 'NOT_FOUND',
+    );
+    await assert.rejects(
+      creativeService.confirmSetup(otherUserId, v2.id),
+      (err: unknown) => err instanceof AppError && err.status === 404 && err.code === 'NOT_FOUND',
+    );
+
+    // 10. Project serialization prevents duplicate version allocation under concurrent saves
+    const concurrent = await Promise.all([
+      creativeService.saveSetup(userId, projectId, { ...setupInput, tone: 'Clinical' }),
+      creativeService.saveSetup(userId, projectId, { ...setupInput, tone: 'Tối giản' }),
+    ]);
+    assert.deepEqual(concurrent.map((setup) => setup.version), [3, 3]);
+    const latestRows = await context.pool.query(
+      `select version_no, status, tone from creative_setup_versions where project_id=$1 and version_no=3`,
+      [projectId],
+    );
+    assert.equal(latestRows.rowCount, 1);
+    assert.equal(latestRows.rows[0].status, 'draft');
+    assert.ok(['Clinical', 'Tối giản'].includes(latestRows.rows[0].tone));
   });
 });
