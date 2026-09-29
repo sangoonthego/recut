@@ -25,11 +25,11 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
             className={cn(
               'flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all',
               activeMode === 'generation'
-                ? 'bg-white text-scarlet-600 shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
+                ? 'bg-white text-primary shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
                 : 'text-muted-foreground hover:text-ink'
             )}
           >
-            <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>01 · Luồng Generation</span>
           </button>
 
@@ -39,18 +39,18 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
             className={cn(
               'flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all',
               activeMode === 'optimizer'
-                ? 'bg-white text-scarlet-600 shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
+                ? 'bg-white text-primary shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
                 : 'text-muted-foreground hover:text-ink'
             )}
           >
-            <Target className="h-3.5 w-3.5 text-scarlet-500" />
+            <Target className="h-3.5 w-3.5 text-primary" />
             <span>02 · Luồng Optimizer</span>
           </button>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-          <span className="h-2 w-2 rounded-full bg-teal-500 animate-pulse" />
-          <span className="text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200/70 px-2 py-0.5 rounded-full">
+          <span className="h-2 w-2 rounded-full bg-success/100 animate-pulse" />
+          <span className="text-[11px] font-semibold text-teal-800 bg-success/10 border border-success/20/70 px-2 py-0.5 rounded-full">
             {activeMode === 'generation' ? 'Interactive Flow · Product URL → Variants' : 'Interactive Flow · Creative → 1 Intervention'}
           </span>
         </div>
@@ -65,11 +65,11 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
           <div className="space-y-4 animate-in fade-in duration-300">
             {/* Step Bar Visual */}
             <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 text-[11px] font-bold text-muted-foreground">
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">1. Link Sản phẩm</span>
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">2. DNA Bằng chứng</span>
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">3. Góc nội dung</span>
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">4. Kịch bản</span>
-              <span className="text-scarlet-700 bg-scarlet-50 px-2 py-0.5 rounded-md border border-scarlet-200 font-extrabold">5. 3 Biến thể kiểm soát</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">1. Link Sản phẩm</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">2. DNA Bằng chứng</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">3. Góc nội dung</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">4. Kịch bản</span>
+              <span className="text-primary bg-scarlet-50 px-2 py-0.5 rounded-md border border-scarlet-200 font-extrabold">5. 3 Biến thể kiểm soát</span>
               <span className="text-muted-foreground opacity-60">6. A/B Test</span>
             </div>
 
@@ -81,7 +81,7 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
               <span className="text-xs text-ink/80 font-mono truncate">
                 https://nuviacosmetics.vn/products/ceramide-barrier-cream-50ml
               </span>
-              <span className="ml-auto flex items-center gap-1 text-[10px] font-bold text-teal-700 bg-teal-100/70 px-2 py-0.5 rounded-full shrink-0">
+              <span className="ml-auto flex items-center gap-1 text-[10px] font-bold text-success bg-success/15/70 px-2 py-0.5 rounded-full shrink-0">
                 <Check className="h-3 w-3" /> Đã phân tích
               </span>
             </div>
@@ -127,14 +127,14 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
               <div className="md:col-span-8 rounded-2xl border border-border bg-surface p-4">
                 <div className="flex items-center justify-between pb-3 border-b border-border/60">
                   <div>
-                    <span className="text-[10px] font-bold uppercase text-scarlet-600 tracking-wider">
+                    <span className="text-[10px] font-bold uppercase text-primary tracking-wider">
                       Trục thay đổi duy nhất
                     </span>
                     <h4 className="text-xs font-bold text-ink">
                       Hook Execution (0–3s) · Thân 3–15s Giữ Nguyên 🔒
                     </h4>
                   </div>
-                  <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold text-success bg-success/10 border border-success/20 px-2 py-0.5 rounded-full">
                     3 biến thể sẵn sàng
                   </span>
                 </div>
@@ -142,12 +142,12 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
                 {/* 3 mini variant cards */}
                 <div className="grid grid-cols-3 gap-2.5 pt-3">
                   {/* Variant A */}
-                  <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/20 p-2.5 space-y-1.5 shadow-xs">
+                  <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/20 p-2.5 space-y-1.5 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="flex h-4 w-4 items-center justify-center rounded bg-scarlet-500 text-[10px] font-bold text-white">
+                      <span className="flex h-4 w-4 items-center justify-center rounded bg-primary text-[10px] font-bold text-white">
                         A
                       </span>
-                      <span className="text-[9px] font-bold text-scarlet-600 uppercase">Outcome</span>
+                      <span className="text-[9px] font-bold text-primary uppercase">Outcome</span>
                     </div>
                     <p className="text-[10px] font-bold text-ink leading-tight">
                       “Sau 7 ngày, da mình đỡ khô căng rõ rệt.”
@@ -181,7 +181,7 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
                       <span className="flex h-4 w-4 items-center justify-center rounded bg-teal-600 text-[10px] font-bold text-white">
                         C
                       </span>
-                      <span className="text-[9px] font-bold text-teal-600 uppercase">Proof</span>
+                      <span className="text-[9px] font-bold text-success uppercase">Proof</span>
                     </div>
                     <p className="text-[10px] font-bold text-ink leading-tight">
                       “Ceramide có thực sự khóa ẩm 60 giờ?”
@@ -203,10 +203,10 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
           <div className="space-y-4 animate-in fade-in duration-300">
             {/* Top Analysis info */}
             <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 text-[11px] font-bold text-muted-foreground">
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">1. Creative 33s</span>
-              <span className="text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">2. Phân rã timeline</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">1. Creative 33s</span>
+              <span className="text-success bg-success/10 px-2 py-0.5 rounded-md border border-success/20">2. Phân rã timeline</span>
               <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-extrabold">3. Chẩn đoán vùng yếu</span>
-              <span className="text-scarlet-700 bg-scarlet-50 px-2 py-0.5 rounded-md border border-scarlet-200 font-extrabold">4. 1 Can thiệp duy nhất</span>
+              <span className="text-primary bg-scarlet-50 px-2 py-0.5 rounded-md border border-scarlet-200 font-extrabold">4. 1 Can thiệp duy nhất</span>
               <span className="text-muted-foreground opacity-60">5. Smart Remake</span>
               <span className="text-muted-foreground opacity-60">6. A/B Test</span>
             </div>
@@ -275,9 +275,9 @@ export function HeroProductDemo({ activeMode, onSelectMode }: HeroProductDemoPro
                     </ul>
                   </div>
 
-                  <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/20 p-3 space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-scarlet-700">
-                      <span className="h-2 w-2 rounded-full bg-scarlet-500" />
+                  <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/20 p-3 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <span className="h-2 w-2 rounded-full bg-primary" />
                       <span>1 Can thiệp duy nhất</span>
                     </div>
                     <p className="text-[11px] font-bold text-ink leading-tight">

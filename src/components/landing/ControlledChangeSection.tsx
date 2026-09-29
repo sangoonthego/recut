@@ -7,12 +7,12 @@ export function ControlledChangeSection() {
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600">
-            <ShieldCheck className="h-3.5 w-3.5 text-scarlet-500" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-3.5 py-1 text-xs font-bold text-primary">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
             <span>Khoa học thực nghiệm</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Một giả thuyết. <span className="text-scarlet-500">Một thay đổi duy nhất.</span>
+            Một giả thuyết. <span className="text-primary">Một thay đổi duy nhất.</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Khi thay đổi quá nhiều biến cùng lúc, bạn sẽ không bao giờ biết yếu tố nào tạo ra chiến thắng. ReCut cô lập một biến duy nhất để thử nghiệm.
@@ -88,12 +88,12 @@ export function ControlledChangeSection() {
             </div>
 
             {/* Remake Variant (Biến thể cải tiến) */}
-            <div className="flex flex-col rounded-2xl border-2 border-scarlet-500 bg-rose-50/20 p-5 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-rose-200">
-                <span className="text-xs font-bold uppercase tracking-wider text-scarlet-700">
+            <div className="flex flex-col rounded-2xl border-2 border-scarlet-500 bg-primary/10/20 p-5 space-y-4 shadow-xs">
+              <div className="flex items-center justify-between pb-2 border-b border-primary/20">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary">
                   Biến thể Remake (Variant A)
                 </span>
-                <span className="text-[11px] font-bold text-white bg-scarlet-500 px-2 py-0.5 rounded">
+                <span className="text-[11px] font-bold text-white bg-primary px-2 py-0.5 rounded">
                   1 Thay đổi duy nhất
                 </span>
               </div>
@@ -101,21 +101,21 @@ export function ControlledChangeSection() {
               {/* 0-3s Hook Details */}
               <div className="space-y-3 text-xs">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-scarlet-600">Voice-over 0–3s (Outcome Hook):</span>
-                  <p className="font-bold text-ink mt-0.5 bg-white p-2.5 rounded-xl border border-rose-200">
+                  <span className="text-[10px] font-bold uppercase text-primary">Voice-over 0–3s (Outcome Hook):</span>
+                  <p className="font-bold text-ink mt-0.5 bg-white p-2.5 rounded-xl border border-primary/20">
                     “Sau 7 ngày, da mình đỡ khô căng rõ rệt.”
                   </p>
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-scarlet-600">On-screen Text:</span>
-                  <p className="font-extrabold text-scarlet-600 mt-0.5">
+                  <span className="text-[10px] font-bold uppercase text-primary">On-screen Text:</span>
+                  <p className="font-extrabold text-primary mt-0.5">
                     SAU 7 NGÀY, DA MÌNH ĐỠ KHÔ CĂNG RÕ RỆT.
                   </p>
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-scarlet-600">Visual mở đầu:</span>
+                  <span className="text-[10px] font-bold uppercase text-primary">Visual mở đầu:</span>
                   <p className="text-ink font-medium mt-0.5">
                     Cận cảnh làn da căng mướt và texture kem thoa mượt mà
                   </p>

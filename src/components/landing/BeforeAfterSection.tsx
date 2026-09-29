@@ -66,12 +66,12 @@ export function BeforeAfterSection() {
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600">
-            <ArrowRightLeft className="h-3.5 w-3.5 text-scarlet-500" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-3.5 py-1 text-xs font-bold text-primary">
+            <ArrowRightLeft className="h-3.5 w-3.5 text-primary" />
             <span>Chuyển dịch phương pháp làm việc</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Từ creative theo cảm tính đến <span className="text-scarlet-500">creative có quy trình kiểm chứng</span>
+            Từ creative theo cảm tính đến <span className="text-primary">creative có quy trình kiểm chứng</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             ReCut không chỉ giúp tạo video nhanh hơn. Nó thay đổi cách marketer hiểu creative, ra quyết định, tạo biến thể và học từ kết quả test.
@@ -82,12 +82,12 @@ export function BeforeAfterSection() {
         <div className="flex justify-center mb-10">
           <div className="inline-flex items-center gap-2 sm:gap-3 rounded-2xl bg-surface-alt/70 border border-border/80 px-4 py-2 text-xs font-bold text-ink/80 shadow-xs">
             <span className="text-muted-foreground">Thủ công</span>
-            <span className="text-scarlet-500 font-bold">→</span>
+            <span className="text-primary font-bold">→</span>
             <span className="text-purple-700 font-bold">Có cấu trúc</span>
-            <span className="text-scarlet-500 font-bold">→</span>
+            <span className="text-primary font-bold">→</span>
             <span className="text-amber-700 font-bold">Kiểm soát 1 biến</span>
-            <span className="text-scarlet-500 font-bold">→</span>
-            <span className="text-teal-700 font-bold">Có tích lũy</span>
+            <span className="text-primary font-bold">→</span>
+            <span className="text-success font-bold">Có tích lũy</span>
           </div>
         </div>
 
@@ -139,20 +139,20 @@ export function BeforeAfterSection() {
           <div className="flex flex-col rounded-3xl border-2 border-scarlet-500/80 bg-surface p-6 sm:p-8 shadow-md ring-2 ring-scarlet-500/10">
             
             {/* Card Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-rose-200/80 mb-5">
+            <div className="flex items-center justify-between pb-4 border-b border-primary/20 mb-5">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-scarlet-500 text-white font-bold text-xs shadow-xs">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white font-bold text-xs shadow-xs">
                   ✓
                 </span>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-scarlet-600">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                     Hệ điều hành Creative OS
                   </span>
                   <h3 className="text-base font-bold text-ink">Với ReCut</h3>
                 </div>
               </div>
 
-              <span className="text-[11px] font-bold text-scarlet-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
+              <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-full">
                 Quy trình kiểm chứng
               </span>
             </div>
@@ -162,10 +162,10 @@ export function BeforeAfterSection() {
               {comparisonRows.map((row, idx) => (
                 <div
                   key={idx}
-                  className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-rose-50/30 border border-rose-200/70 min-h-[58px]"
+                  className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-primary/10/30 border border-primary/20/70 min-h-[58px]"
                 >
                   <div className="flex items-start gap-3">
-                    <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0 mt-0.5 stroke-[2.5]" />
+                    <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5 stroke-[2.5]" />
                     <span className="leading-snug text-ink pt-0.5">{row.after}</span>
                   </div>
 

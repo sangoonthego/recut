@@ -28,7 +28,7 @@ export function TwoModesSection() {
             <span>Hai luồng làm việc tích hợp</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Hai cách tiếp cận cho <span className="text-garnet">đội ngũ Creative</span>
+            Hai cách tiếp cận cho <span className="text-primary">đội ngũ Creative</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Dù bạn bắt đầu từ một sản phẩm mới toanh hay đang muốn cứu một quảng cáo đang hụt KPI.
@@ -65,7 +65,7 @@ export function TwoModesSection() {
             {/* Headline & Description */}
             <div className="mt-5 space-y-2">
               <h4 className="text-xl sm:text-2xl font-bold text-ink leading-snug">
-                Từ product link đến <span className="text-garnet">creative sẵn sàng test</span>.
+                Từ product link đến <span className="text-primary">creative sẵn sàng test</span>.
               </h4>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Tự động bóc tách thành phần, bằng chứng, tệp khách hàng từ đường dẫn sản phẩm, gợi ý góc nội dung và tạo 3 biến thể chỉ thay đổi đúng điểm mở đầu hook.
@@ -88,7 +88,7 @@ export function TwoModesSection() {
                 <span className="text-muted-foreground">→</span>
                 <span className="bg-surface border border-border px-2 py-1 rounded-lg text-ink">Kịch bản</span>
                 <span className="text-muted-foreground">→</span>
-                <span className="bg-garnet text-white px-2 py-1 rounded-lg shadow-xs">Biến thể</span>
+                <span className="bg-primary text-white px-2 py-1 rounded-lg shadow-xs">Biến thể</span>
               </div>
             </div>
 
@@ -111,8 +111,8 @@ export function TwoModesSection() {
                   <span className="font-bold text-primary block">Var A</span>
                   Outcome Hook
                 </div>
-                <div className="rounded-lg bg-garnet/10 border border-garnet/20 p-2 font-medium">
-                  <span className="font-bold text-garnet block">Var B</span>
+                <div className="rounded-lg bg-primary/10 border border-primary/20 p-2 font-medium">
+                  <span className="font-bold text-primary block">Var B</span>
                   Question Hook
                 </div>
                 <div className="rounded-lg bg-accent/15 border border-accent/25 p-2 font-medium">
@@ -126,7 +126,7 @@ export function TwoModesSection() {
             <div className="mt-auto pt-6">
               <Button
                 onClick={handleGoGeneration}
-                className="w-full h-11 rounded-xl bg-garnet hover:bg-garnet/90 text-white font-bold text-xs gap-2 shadow-sm shadow-garnet/20"
+                className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs gap-2 shadow-sm shadow-primary/20"
               >
                 <span>Khám phá luồng Generation</span>
                 <ArrowRight className="h-4 w-4" />
@@ -162,7 +162,7 @@ export function TwoModesSection() {
             {/* Headline & Description */}
             <div className="mt-5 space-y-2">
               <h4 className="text-xl sm:text-2xl font-bold text-ink leading-snug">
-                Từ creative hiện có đến <span className="text-garnet">một thay đổi có căn cứ</span>.
+                Từ creative hiện có đến <span className="text-primary">một thay đổi có căn cứ</span>.
               </h4>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Phân rã video thành timeline chức năng, đối chiếu retention để khoanh vùng chính xác 1 đoạn yếu duy nhất, đưa ra giả thuyết và Smart Remake cục bộ.
@@ -183,7 +183,7 @@ export function TwoModesSection() {
                 <span className="text-muted-foreground">→</span>
                 <span className="bg-accent/20 border border-accent/30 text-ink px-2 py-1 rounded-lg">Chẩn đoán</span>
                 <span className="text-muted-foreground">→</span>
-                <span className="bg-garnet text-white px-2 py-1 rounded-lg shadow-xs">1 Can thiệp</span>
+                <span className="bg-primary text-white px-2 py-1 rounded-lg shadow-xs">1 Can thiệp</span>
                 <span className="text-muted-foreground">→</span>
                 <span className="bg-surface border border-border px-2 py-1 rounded-lg text-ink">Smart Remake</span>
               </div>
@@ -205,7 +205,7 @@ export function TwoModesSection() {
                 <p className="font-semibold text-ink">
                   💡 Giả thuyết: <span className="font-normal text-muted-foreground">Proof xuất hiện quá muộn khiến người xem rời đi.</span>
                 </p>
-                <p className="font-semibold text-garnet">
+                <p className="font-semibold text-primary">
                   🎯 Can thiệp: <span className="font-normal text-ink">Đưa proof preview lên 0–3s hook, giữ nguyên thân.</span>
                 </p>
               </div>
@@ -215,7 +215,7 @@ export function TwoModesSection() {
             <div className="mt-auto pt-6">
               <Button
                 onClick={handleGoOptimizer}
-                className="w-full h-11 rounded-xl bg-garnet hover:bg-garnet/90 text-white font-bold text-xs gap-2 shadow-sm shadow-garnet/20"
+                className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs gap-2 shadow-sm shadow-primary/20"
               >
                 <span>Khám phá luồng Optimizer</span>
                 <ArrowRight className="h-4 w-4" />

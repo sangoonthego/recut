@@ -77,13 +77,13 @@ export function FaqSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-12 sm:mb-16">
-          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600">
-            <HelpCircle className="h-3.5 w-3.5 text-scarlet-500" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-3.5 py-1 text-xs font-bold text-primary">
+            <HelpCircle className="h-3.5 w-3.5 text-primary" />
             <span>FAQ</span>
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Có thể bạn <span className="text-scarlet-500">đang thắc mắc</span>
+            Có thể bạn <span className="text-primary">đang thắc mắc</span>
           </h2>
 
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
@@ -94,7 +94,7 @@ export function FaqSection() {
             <span>Không thấy câu trả lời bạn cần?</span>
             <a
               href="#how-it-works"
-              className="inline-flex items-center gap-1 font-bold text-scarlet-600 hover:text-scarlet-700 transition-colors"
+              className="inline-flex items-center gap-1 font-bold text-primary hover:text-primary transition-colors"
             >
               <span>Xem cách ReCut hoạt động</span>
               <ArrowRight className="h-3 w-3" />
@@ -120,7 +120,7 @@ export function FaqSection() {
                   <span
                     className={cn(
                       'text-sm sm:text-base font-semibold tracking-tight transition-colors leading-snug',
-                      isOpen ? 'text-scarlet-600' : 'text-ink group-hover:text-scarlet-600'
+                      isOpen ? 'text-primary' : 'text-ink group-hover:text-primary'
                     )}
                   >
                     {item.question}
@@ -129,7 +129,7 @@ export function FaqSection() {
                   <Plus
                     className={cn(
                       'h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out',
-                      isOpen ? 'rotate-45 text-scarlet-600' : 'group-hover:text-ink'
+                      isOpen ? 'rotate-45 text-primary' : 'group-hover:text-ink'
                     )}
                   />
                 </button>

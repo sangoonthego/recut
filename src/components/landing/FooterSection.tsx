@@ -8,7 +8,7 @@ export function FooterSection() {
           {/* Col 1: Brand */}
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-scarlet-500 text-white font-extrabold">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white font-extrabold">
                 R
               </div>
               <span className="text-base font-extrabold text-ink">ReCut</span>
@@ -23,13 +23,13 @@ export function FooterSection() {
             <h5 className="font-bold text-ink text-xs uppercase tracking-wider">Sản phẩm</h5>
             <ul className="space-y-1.5 font-medium">
               <li>
-                <a href="#product" className="hover:text-scarlet-600 transition-colors">Generation & Optimizer</a>
+                <a href="#product" className="hover:text-primary transition-colors">Generation & Optimizer</a>
               </li>
               <li>
-                <a href="#how-it-works" className="hover:text-scarlet-600 transition-colors">Trước & Với ReCut</a>
+                <a href="#how-it-works" className="hover:text-primary transition-colors">Trước & Với ReCut</a>
               </li>
               <li>
-                <a href="#beauty-library" className="hover:text-scarlet-600 transition-colors">Thư viện Beauty</a>
+                <a href="#beauty-library" className="hover:text-primary transition-colors">Thư viện Beauty</a>
               </li>
             </ul>
           </div>
@@ -39,13 +39,13 @@ export function FooterSection() {
             <h5 className="font-bold text-ink text-xs uppercase tracking-wider">Quy trình</h5>
             <ul className="space-y-1.5 font-medium">
               <li>
-                <a href="#how-it-works" className="hover:text-scarlet-600 transition-colors">5 Trạm Generation</a>
+                <a href="#how-it-works" className="hover:text-primary transition-colors">5 Trạm Generation</a>
               </li>
               <li>
-                <a href="#how-it-works" className="hover:text-scarlet-600 transition-colors">Chẩn đoán Timeline</a>
+                <a href="#how-it-works" className="hover:text-primary transition-colors">Chẩn đoán Timeline</a>
               </li>
               <li>
-                <a href="#why-recut" className="hover:text-scarlet-600 transition-colors">Bằng chứng 4 Tầng</a>
+                <a href="#why-recut" className="hover:text-primary transition-colors">Bằng chứng 4 Tầng</a>
               </li>
             </ul>
           </div>
@@ -55,7 +55,7 @@ export function FooterSection() {
             <h5 className="font-bold text-ink text-xs uppercase tracking-wider">Trí tuệ AI</h5>
             <ul className="space-y-1.5 font-medium">
               <li>
-                <a href="#why-recut" className="hover:text-scarlet-600 transition-colors">Nguyên tắc Kiểm soát 1 Biến</a>
+                <a href="#why-recut" className="hover:text-primary transition-colors">Nguyên tắc Kiểm soát 1 Biến</a>
               </li>
               <li>
                 <span className="text-muted-foreground">Pattern Memory Architecture</span>

@@ -28,12 +28,12 @@ export function ProductLauncherSection() {
 
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600">
-            <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-3.5 py-1 text-xs font-bold text-primary">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>Thử nghiệm trực tiếp</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            <span className="text-scarlet-500">Bắt đầu</span> từ đâu?
+            <span className="text-primary">Bắt đầu</span> từ đâu?
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Chọn điểm xuất phát phù hợp với tài nguyên hiện có của bạn.
@@ -51,11 +51,11 @@ export function ProductLauncherSection() {
               className={cn(
                 'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all',
                 activeTab === 'generation'
-                  ? 'bg-white text-scarlet-600 shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
+                  ? 'bg-white text-primary shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
                   : 'text-muted-foreground hover:text-ink'
               )}
             >
-              <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span>Tạo từ link sản phẩm (Generation)</span>
             </button>
 
@@ -65,11 +65,11 @@ export function ProductLauncherSection() {
               className={cn(
                 'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all',
                 activeTab === 'optimizer'
-                  ? 'bg-white text-scarlet-600 shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
+                  ? 'bg-white text-primary shadow-sm border border-scarlet-100 ring-1 ring-scarlet-500/20'
                   : 'text-muted-foreground hover:text-ink'
               )}
             >
-              <Target className="h-3.5 w-3.5 text-scarlet-500" />
+              <Target className="h-3.5 w-3.5 text-primary" />
               <span>Tối ưu creative hiện có (Optimizer)</span>
             </button>
           </div>
@@ -121,7 +121,7 @@ export function ProductLauncherSection() {
               <div className="pt-3">
                 <Button
                   onClick={handleStartGeneration}
-                  className="w-full h-11 rounded-xl bg-scarlet-500 hover:bg-scarlet-600 text-white font-bold text-xs gap-2 shadow-sm"
+                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs gap-2 shadow-sm"
                 >
                   <span>Bắt đầu tạo kịch bản & biến thể</span>
                   <ArrowRight className="h-4 w-4" />
@@ -143,7 +143,7 @@ export function ProductLauncherSection() {
               <div className="pt-2">
                 <Button
                   onClick={handleStartOptimizer}
-                  className="w-full h-11 rounded-xl bg-scarlet-500 hover:bg-scarlet-600 text-white font-bold text-xs gap-2 shadow-sm"
+                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs gap-2 shadow-sm"
                 >
                   <span>Phân tích & chẩn đoán vùng yếu</span>
                   <ArrowRight className="h-4 w-4" />

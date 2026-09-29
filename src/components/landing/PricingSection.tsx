@@ -89,13 +89,13 @@ export function PricingSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-10">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200/80 px-3.5 py-1 text-xs font-bold text-scarlet-600">
-            <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/20 px-3.5 py-1 text-xs font-bold text-primary">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>Pricing</span>
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Chọn gói phù hợp với <span className="text-scarlet-500">tốc độ sáng tạo của bạn</span>
+            Chọn gói phù hợp với <span className="text-primary">tốc độ sáng tạo của bạn</span>
           </h2>
 
           <p className="text-sm sm:text-base text-muted-foreground font-medium max-w-2xl mx-auto leading-relaxed">
@@ -151,7 +151,7 @@ export function PricingSection() {
                 {/* Growth Recommended Badge */}
                 {plan.recommended && plan.badge && (
                   <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-scarlet-500 text-white px-3.5 py-1 text-xs font-bold shadow-sm whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white px-3.5 py-1 text-xs font-bold shadow-sm whitespace-nowrap">
                       <Sparkles className="h-3 w-3 fill-white" />
                       <span>{plan.badge}</span>
                     </span>
@@ -167,14 +167,14 @@ export function PricingSection() {
 
                   {/* Price */}
                   <div className="mt-4 flex items-baseline gap-1.5">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-scarlet-600 tracking-tight">
+                    <span className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">
                       {price}
                     </span>
                     <span className="text-xs text-muted-foreground font-medium">/ tháng</span>
                   </div>
 
                   {billingCycle === 'yearly' && (
-                    <span className="text-[11px] text-teal-600 font-semibold block mt-0.5">
+                    <span className="text-[11px] text-success font-semibold block mt-0.5">
                       Thanh toán theo năm (tiết kiệm 20%)
                     </span>
                   )}
@@ -186,7 +186,7 @@ export function PricingSection() {
                   <ul className="space-y-3 mb-8">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-center gap-2.5 text-xs font-medium text-ink/85">
-                        <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                         <span>{feature}</span>
                       </li>
                     ))}
@@ -198,7 +198,7 @@ export function PricingSection() {
                   {plan.ctaVariant === 'filled' ? (
                     <Button
                       onClick={() => navigate('/app')}
-                      className="w-full h-11 rounded-xl bg-scarlet-500 text-white hover:bg-scarlet-600 text-xs font-bold shadow-md shadow-scarlet-500/20 active:scale-95 transition-all"
+                      className="w-full h-11 rounded-xl bg-primary text-white hover:bg-primary-hover text-xs font-bold shadow-md shadow-primary/20 active:scale-95 transition-all"
                     >
                       {plan.ctaText}
                     </Button>
@@ -206,7 +206,7 @@ export function PricingSection() {
                     <Button
                       variant="outline"
                       onClick={() => navigate('/app')}
-                      className="w-full h-11 rounded-xl border border-scarlet-500 bg-surface text-scarlet-600 hover:bg-rose-50/60 hover:text-scarlet-700 text-xs font-bold shadow-xs active:scale-95 transition-all"
+                      className="w-full h-11 rounded-xl border border-scarlet-500 bg-surface text-primary hover:bg-primary/10/60 hover:text-primary text-xs font-bold shadow-xs active:scale-95 transition-all"
                     >
                       {plan.ctaText}
                     </Button>
@@ -221,7 +221,7 @@ export function PricingSection() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto pt-10 mt-12 border-t border-border/70">
           {/* Item 1: Creative Credits */}
           <div className="flex items-start gap-3">
-            <Coins className="h-5 w-5 text-scarlet-500 shrink-0 mt-0.5" />
+            <Coins className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground font-medium leading-relaxed">
               Creative Credits được dùng cho các tác vụ tạo hoặc remake media bằng AI.
             </p>
@@ -229,7 +229,7 @@ export function PricingSection() {
 
           {/* Item 2: Extra Volume */}
           <div className="flex items-start gap-3 md:border-l md:border-border/60 md:pl-6">
-            <TrendingUp className="h-5 w-5 text-scarlet-500 shrink-0 mt-0.5" />
+            <TrendingUp className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground font-medium leading-relaxed">
               Cần thêm volume? Có thể mua thêm Creative Credits bất cứ lúc nào.
             </p>
@@ -237,7 +237,7 @@ export function PricingSection() {
 
           {/* Item 3: Controlled Experiment */}
           <div className="flex items-start gap-3 md:border-l md:border-border/60 md:pl-6">
-            <ShieldCheck className="h-5 w-5 text-scarlet-500 shrink-0 mt-0.5" />
+            <ShieldCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground font-medium leading-relaxed">
               Không cam kết uplift nếu chưa có controlled experiment.
             </p>

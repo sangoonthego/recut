@@ -12,7 +12,7 @@ export function EvidenceSection() {
             <span>Nguyên tắc sáng tạo dựa trên bằng chứng</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            <span className="text-scarlet-500">Bằng chứng</span> đi trước. <span className="text-scarlet-500">Giả thuyết</span> theo sau.
+            <span className="text-primary">Bằng chứng</span> đi trước. <span className="text-primary">Giả thuyết</span> theo sau.
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Tách biệt rành mạch giữa dữ liệu quan sát thực tế và suy luận AI. Không nhầm lẫn giữa tương quan và quan hệ nhân quả.
@@ -71,11 +71,11 @@ export function EvidenceSection() {
           {/* Tier 3: Comparable References */}
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 font-bold">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-success/15 text-teal-800 font-bold">
                 <Compass className="h-5 w-5" />
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-success">
                   Tầng 03 · Đối sánh tham chiếu ngành (Comparable Benchmark)
                 </span>
                 <h4 className="text-sm font-bold text-ink mt-0.5">
@@ -86,19 +86,19 @@ export function EvidenceSection() {
                 </p>
               </div>
             </div>
-            <span className="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200 shrink-0">
+            <span className="text-xs font-semibold text-success bg-success/10 px-2.5 py-1 rounded-lg border border-success/20 shrink-0">
               Beauty Benchmark
             </span>
           </div>
 
           {/* Tier 4: Hypothesis */}
-          <div className="rounded-2xl border-2 border-scarlet-500 bg-rose-50/20 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border-2 border-scarlet-500 bg-primary/10/20 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-scarlet-500 text-white font-bold shadow-xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white font-bold shadow-xs">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-scarlet-600">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                   Tầng 04 · Giả thuyết can thiệp (Hypothesis)
                 </span>
                 <h4 className="text-sm font-bold text-ink mt-0.5">
@@ -109,7 +109,7 @@ export function EvidenceSection() {
                 </p>
               </div>
             </div>
-            <span className="text-xs font-bold text-white bg-scarlet-500 px-3 py-1 rounded-lg shrink-0 shadow-xs">
+            <span className="text-xs font-bold text-white bg-primary px-3 py-1 rounded-lg shrink-0 shadow-xs">
               Sẵn sàng test
             </span>
           </div>

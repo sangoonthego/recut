@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, ArrowRight } from 'lucide-react';
@@ -81,7 +82,7 @@ export function LandingNav() {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-scarlet-500 text-white shadow-sm shadow-scarlet-500/20 group-hover:scale-105 transition-transform">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 group-hover:scale-105 transition-transform">
               <span className="text-lg font-black tracking-tight">R</span>
             </div>
             <div className="flex flex-col">
@@ -106,7 +107,7 @@ export function LandingNav() {
                   className={cn(
                     'text-xs font-semibold px-3 py-1.5 rounded-lg transition-all',
                     isActive
-                      ? 'text-scarlet-600 font-bold bg-rose-50 border border-rose-200/80 shadow-2xs'
+                      ? 'text-primary font-bold bg-primary/10 border border-primary/20 shadow-2xs'
                       : 'text-ink/75 hover:text-ink hover:bg-surface-alt/70'
                   )}
                 >
@@ -117,7 +118,8 @@ export function LandingNav() {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-2.5">
+            <ThemeToggle className="h-9 w-9 rounded-xl" />
             <Button
               variant="ghost"
               size="sm"
@@ -129,7 +131,7 @@ export function LandingNav() {
             <Button
               size="sm"
               onClick={handleStartApp}
-              className="h-9 gap-1.5 rounded-xl bg-scarlet-500 px-4 text-xs font-bold text-white shadow-sm shadow-scarlet-500/20 hover:bg-scarlet-600 transition-all active:scale-95"
+              className="h-9 gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-white shadow-sm shadow-primary/20 hover:bg-primary-hover active:bg-primary-active transition-all active:scale-95"
             >
               <span>Thử ReCut</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -138,10 +140,11 @@ export function LandingNav() {
 
           {/* Mobile Actions */}
           <div className="flex md:hidden items-center gap-2">
+            <ThemeToggle className="h-8 w-8 rounded-lg" />
             <Button
               size="sm"
               onClick={handleStartApp}
-              className="h-8 rounded-lg bg-scarlet-500 px-3 text-xs font-bold text-white shadow-xs"
+              className="h-8 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-xs"
             >
               Thử ReCut
             </Button>
@@ -157,7 +160,7 @@ export function LandingNav() {
               <SheetContent side="right" className="w-80 bg-canvas p-6 flex flex-col justify-between">
                 <div className="space-y-6">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-scarlet-500 text-white font-black">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-white font-black">
                       R
                     </div>
                     <span className="text-base font-extrabold text-ink">ReCut</span>
@@ -174,8 +177,8 @@ export function LandingNav() {
                           className={cn(
                             'text-left text-sm font-semibold py-2.5 px-3 rounded-xl border transition-all',
                             isActive
-                              ? 'text-scarlet-600 font-bold bg-rose-50 border-rose-200'
-                              : 'text-ink/80 hover:text-scarlet-600 border-transparent hover:bg-surface-alt'
+                              ? 'text-primary font-bold bg-primary/10 border-primary/20'
+                              : 'text-ink/80 hover:text-primary border-transparent hover:bg-surface-alt'
                           )}
                         >
                           {link.label}
@@ -201,7 +204,7 @@ export function LandingNav() {
                       handleStartApp();
                       setMobileOpen(false);
                     }}
-                    className="w-full h-10 rounded-xl bg-scarlet-500 hover:bg-scarlet-600 text-white text-xs font-bold gap-2"
+                    className="w-full h-10 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white text-xs font-bold gap-2"
                   >
                     Bắt đầu với ReCut
                     <ArrowRight className="h-4 w-4" />

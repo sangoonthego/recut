@@ -16,7 +16,7 @@ import { FooterSection } from '@/components/landing/FooterSection';
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-canvas text-ink antialiased selection:bg-rose-100 selection:text-scarlet-600">
+    <div className="min-h-screen bg-canvas text-ink antialiased selection:bg-primary/20 selection:text-primary">
       {/* 1. Sticky Navbar (Sản phẩm · Cách hoạt động · Thư viện Beauty · Vì sao ReCut đề xuất) */}
       <LandingNav />
 

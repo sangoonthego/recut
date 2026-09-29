@@ -7,14 +7,14 @@ export function TestLearnSection() {
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-14">
-          <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 border border-teal-200/80 px-3.5 py-1 text-xs font-bold text-teal-700">
-            <Brain className="h-3.5 w-3.5 text-teal-600" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-success/10 border border-success/20/80 px-3.5 py-1 text-xs font-bold text-success">
+            <Brain className="h-3.5 w-3.5 text-success" />
             <span>Vòng lặp học hỏi khép kín</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
             Creative tốt hơn không đến từ đoán mò.
             <br />
-            Nó đến từ <span className="text-scarlet-500">vòng lặp có tích lũy.</span>
+            Nó đến từ <span className="text-primary">vòng lặp có tích lũy.</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Mọi kết quả thử nghiệm đều được đúc kết thành bài học và lưu vào Pattern Memory để thông minh hóa các đề xuất tiếp theo.
@@ -41,26 +41,26 @@ export function TestLearnSection() {
               <h4 className="text-xs font-bold text-ink mt-1">Outcome & Winner</h4>
             </div>
 
-            <div className="rounded-2xl border-2 border-teal-500 bg-teal-50/40 p-3.5 shadow-xs">
-              <span className="text-[10px] font-bold text-teal-700 uppercase">Bước 4</span>
+            <div className="rounded-2xl border-2 border-teal-500 bg-success/10/40 p-3.5 shadow-xs">
+              <span className="text-[10px] font-bold text-success uppercase">Bước 4</span>
               <h4 className="text-xs font-bold text-teal-900 mt-1">Pattern Memory</h4>
             </div>
 
-            <div className="col-span-2 md:col-span-1 rounded-2xl border-2 border-scarlet-500 bg-rose-50/30 p-3.5 shadow-xs">
-              <span className="text-[10px] font-bold text-scarlet-700 uppercase">Bước 5</span>
+            <div className="col-span-2 md:col-span-1 rounded-2xl border-2 border-scarlet-500 bg-primary/10/30 p-3.5 shadow-xs">
+              <span className="text-[10px] font-bold text-primary uppercase">Bước 5</span>
               <h4 className="text-xs font-bold text-scarlet-900 mt-1">Đề xuất tiếp theo</h4>
             </div>
           </div>
 
           {/* Pattern Memory Card Showcase */}
-          <div className="rounded-3xl border border-teal-200 bg-teal-50/20 p-6 sm:p-8 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-teal-200/60">
+          <div className="rounded-3xl border border-success/20 bg-success/10/20 p-6 sm:p-8 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-success/20/60">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white font-bold shadow-xs">
                   <Database className="h-5 w-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-success">
                     Thẻ tri thức Pattern Memory đã lưu
                   </span>
                   <h4 className="text-sm font-bold text-ink">
@@ -70,7 +70,7 @@ export function TestLearnSection() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-teal-800 bg-teal-100/80 px-2.5 py-1 rounded-full">
+                <span className="text-xs font-bold text-teal-800 bg-success/15/80 px-2.5 py-1 rounded-full">
                   Độ tin cậy: 92% (High Confidence)
                 </span>
               </div>
@@ -86,13 +86,13 @@ export function TestLearnSection() {
 
               <div className="rounded-2xl border border-border bg-white p-4 space-y-1">
                 <span className="text-[10px] font-bold uppercase text-muted-foreground">Kết quả thử nghiệm:</span>
-                <p className="font-bold text-teal-700">
+                <p className="font-bold text-success">
                   Outcome Hook tăng +24% Retention 3s và +0,68% CTR so với Question Hook.
                 </p>
               </div>
 
               <div className="rounded-2xl border-2 border-teal-500 bg-white p-4 space-y-1">
-                <span className="text-[10px] font-bold uppercase text-teal-700">Bài học đúc kết:</span>
+                <span className="text-[10px] font-bold uppercase text-success">Bài học đúc kết:</span>
                 <p className="font-medium text-ink">
                   Ưu tiên Outcome Preview làm phương án gợi ý số 1 cho các sản phẩm Beauty có claim kiểm nghiệm.
                 </p>

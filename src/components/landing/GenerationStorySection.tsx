@@ -63,7 +63,7 @@ export function GenerationStorySection() {
             <span>Quy trình Generation</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            AI xử lý chiều sâu. <span className="text-scarlet-500">Bạn duyệt tại từng checkpoint.</span>
+            AI xử lý chiều sâu. <span className="text-primary">Bạn duyệt tại từng checkpoint.</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             ReCut không tự tiện sinh video ngẫu nhiên. Mọi kịch bản và biến thể đều đi qua 5 trạm kiểm soát logic rõ ràng.
@@ -93,7 +93,7 @@ export function GenerationStorySection() {
                     <div className="flex items-center gap-2.5">
                       <span className={cn(
                         'flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold shadow-xs',
-                        isActive ? 'bg-scarlet-500 text-white' : 'bg-surface-alt text-muted-foreground border border-border'
+                        isActive ? 'bg-primary text-white' : 'bg-surface-alt text-muted-foreground border border-border'
                       )}>
                         {stage.step}
                       </span>
@@ -124,7 +124,7 @@ export function GenerationStorySection() {
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <span className="text-xs font-bold text-purple-800">Trạm 01: Product DNA & Evidence</span>
-                    <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">Trích xuất hoàn tất</span>
+                    <span className="text-[11px] font-semibold text-success bg-success/10 px-2 py-0.5 rounded-full">Trích xuất hoàn tất</span>
                   </div>
 
                   <div className="flex items-center gap-4 bg-surface-alt/40 p-3.5 rounded-2xl border border-border/60">
@@ -164,41 +164,41 @@ export function GenerationStorySection() {
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <span className="text-xs font-bold text-purple-800">Trạm 02: Thiết lập tham số video</span>
-                    <span className="text-[11px] font-semibold text-scarlet-600 bg-rose-50 px-2 py-0.5 rounded-full">Đã khóa tham số</span>
+                    <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">Đã khóa tham số</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/30 p-3">
+                    <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/30 p-3">
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Sparkles className="h-3 w-3 text-scarlet-500" /> Tone giọng:
+                        <Sparkles className="h-3 w-3 text-primary" /> Tone giọng:
                       </span>
                       <span className="font-bold text-ink mt-1 block">Luxury & High-end</span>
                     </div>
 
-                    <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/30 p-3">
+                    <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/30 p-3">
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3 text-scarlet-500" /> Thời lượng:
+                        <Clock className="h-3 w-3 text-primary" /> Thời lượng:
                       </span>
                       <span className="font-bold text-ink mt-1 block">15 Giây (Chuẩn TikTok)</span>
                     </div>
 
-                    <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/30 p-3">
+                    <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/30 p-3">
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Globe className="h-3 w-3 text-scarlet-500" /> Ngôn ngữ:
+                        <Globe className="h-3 w-3 text-primary" /> Ngôn ngữ:
                       </span>
                       <span className="font-bold text-ink mt-1 block">Tiếng Việt (Bản địa)</span>
                     </div>
 
-                    <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/30 p-3">
+                    <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/30 p-3">
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Smartphone className="h-3 w-3 text-scarlet-500" /> Khung hình:
+                        <Smartphone className="h-3 w-3 text-primary" /> Khung hình:
                       </span>
                       <span className="font-bold text-ink mt-1 block">9:16 Dọc</span>
                     </div>
 
-                    <div className="rounded-xl border-2 border-scarlet-500 bg-rose-50/30 p-3">
+                    <div className="rounded-xl border-2 border-scarlet-500 bg-primary/10/30 p-3">
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Target className="h-3 w-3 text-scarlet-500" /> Mục tiêu:
+                        <Target className="h-3 w-3 text-primary" /> Mục tiêu:
                       </span>
                       <span className="font-bold text-ink mt-1 block">Chuyển đổi / Mua ngay</span>
                     </div>
@@ -210,13 +210,13 @@ export function GenerationStorySection() {
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <span className="text-xs font-bold text-purple-800">Trạm 03: Góc nội dung đề xuất</span>
-                    <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">Top 1 Pattern Memory</span>
+                    <span className="text-[11px] font-semibold text-success bg-success/10 px-2 py-0.5 rounded-full">Top 1 Pattern Memory</span>
                   </div>
 
-                  <div className="rounded-2xl border-2 border-scarlet-500 bg-rose-50/20 p-4 space-y-2">
+                  <div className="rounded-2xl border-2 border-scarlet-500 bg-primary/10/20 p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-scarlet-700">01 · Proof-first Demo (Khuyên dùng)</span>
-                      <span className="text-[10px] font-bold text-white bg-scarlet-500 px-2 py-0.5 rounded-full">Đã chọn</span>
+                      <span className="text-xs font-bold text-primary">01 · Proof-first Demo (Khuyên dùng)</span>
+                      <span className="text-[10px] font-bold text-white bg-primary px-2 py-0.5 rounded-full">Đã chọn</span>
                     </div>
                     <p className="text-xs text-ink font-medium leading-relaxed">
                       Mở đầu trực diện bằng kết quả 7 ngày phục hồi màng ẩm và texture thẩm thấu, tạo lòng tin tức thì.
@@ -238,12 +238,12 @@ export function GenerationStorySection() {
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <span className="text-xs font-bold text-purple-800">Trạm 04: Kịch bản Voice-over & Visual Direction</span>
-                    <span className="text-[11px] font-semibold text-scarlet-600 bg-rose-50 px-2 py-0.5 rounded-full">15s Flow</span>
+                    <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">15s Flow</span>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
                     <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-alt/60 border border-border">
-                      <span className="text-[10px] font-bold text-scarlet-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shrink-0">
+                      <span className="text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded shrink-0">
                         0–3s HOOK
                       </span>
                       <div>
@@ -279,12 +279,12 @@ export function GenerationStorySection() {
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <span className="text-xs font-bold text-purple-800">Trạm 05: 3 Biến thể kiểm soát 1 biến</span>
-                    <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">Thân 3–15s Khóa 100% 🔒</span>
+                    <span className="text-[11px] font-semibold text-success bg-success/10 px-2 py-0.5 rounded-full">Thân 3–15s Khóa 100% 🔒</span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-3 text-xs">
-                    <div className="rounded-2xl border-2 border-scarlet-500 bg-rose-50/30 p-3 space-y-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded bg-scarlet-500 text-white font-bold text-[10px]">A</span>
+                    <div className="rounded-2xl border-2 border-scarlet-500 bg-primary/10/30 p-3 space-y-2">
+                      <span className="flex h-5 w-5 items-center justify-center rounded bg-primary text-white font-bold text-[10px]">A</span>
                       <h5 className="font-bold text-ink text-[11px]">Outcome Hook</h5>
                       <p className="text-[10px] text-muted-foreground italic leading-tight">“Sau 7 ngày, da mình đỡ khô căng rõ rệt.”</p>
                     </div>
@@ -307,8 +307,8 @@ export function GenerationStorySection() {
 
             {/* Bottom Status bar */}
             <div className="pt-4 mt-6 border-t border-border/70 flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <div className="flex items-center gap-1.5 text-teal-700">
-                <CheckCircle2 className="h-4 w-4 text-teal-600" />
+              <div className="flex items-center gap-1.5 text-success">
+                <CheckCircle2 className="h-4 w-4 text-success" />
                 <span>Không có biến số ngoài ý muốn</span>
               </div>
               <span className="text-[11px] font-bold text-ink">Bước {activeStage + 1} / 5</span>

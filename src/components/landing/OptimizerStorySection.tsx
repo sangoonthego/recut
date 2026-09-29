@@ -25,7 +25,7 @@ export function OptimizerStorySection() {
             <span>Quy trình Optimizer</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            Biết quảng cáo yếu là chưa đủ. <span className="text-scarlet-500">Phải biết yếu ở đâu.</span>
+            Biết quảng cáo yếu là chưa đủ. <span className="text-primary">Phải biết yếu ở đâu.</span>
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground font-medium">
             Đừng vội đập đi làm lại toàn bộ video khi chỉ có 8 giây đang kéo tụt tỷ lệ giữ chân của cả chiến dịch.
@@ -145,7 +145,7 @@ export function OptimizerStorySection() {
               </div>
 
               {/* Hypothesis & Action Card */}
-              <div className="rounded-2xl border-2 border-scarlet-500 bg-rose-50/20 p-4 space-y-2 shadow-xs">
+              <div className="rounded-2xl border-2 border-scarlet-500 bg-primary/10/20 p-4 space-y-2 shadow-xs">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-plum-500" />
                   <h4 className="text-xs font-bold text-plum-900">Giả thuyết đề xuất (AI)</h4>
@@ -153,8 +153,8 @@ export function OptimizerStorySection() {
                 <p className="text-xs text-ink font-medium leading-relaxed">
                   “Proof và kết quả xuất hiện quá muộn (ở giây 21), khiến người xem rời đi ở đoạn Demo trước khi nhận diện giá trị.”
                 </p>
-                <div className="pt-2 border-t border-rose-200/60">
-                  <span className="text-[11px] font-bold text-scarlet-600 block">
+                <div className="pt-2 border-t border-primary/20/60">
+                  <span className="text-[11px] font-bold text-primary block">
                     🎯 1 Can thiệp duy nhất:
                   </span>
                   <span className="text-xs text-ink font-semibold">

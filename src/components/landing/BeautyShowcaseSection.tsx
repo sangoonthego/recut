@@ -82,12 +82,12 @@ export function BeautyShowcaseSection() {
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200/80 px-3 py-0.5 text-xs font-bold text-scarlet-600">
-              <Sparkles className="h-3.5 w-3.5 text-scarlet-500" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-3 py-0.5 text-xs font-bold text-primary">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span>Built for Beauty & Skincare</span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-ink">
-              Dành riêng cho ngành <span className="text-scarlet-500">Beauty & Skincare</span>
+              Dành riêng cho ngành <span className="text-primary">Beauty & Skincare</span>
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground font-medium">
               Không áp dụng template đại trà. ReCut hiểu đặc thù cấu trúc hook, texture, bằng chứng thành phần và CTA của sản phẩm làm đẹp.
@@ -95,7 +95,7 @@ export function BeautyShowcaseSection() {
           </div>
 
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground shrink-0">
-            <span className="h-2 w-2 rounded-full bg-scarlet-500" />
+            <span className="h-2 w-2 rounded-full bg-primary" />
             <span>Format chuẩn 9:16 · 10–20s TikTok / Reels</span>
           </div>
         </div>
@@ -132,7 +132,7 @@ export function BeautyShowcaseSection() {
 
                   {/* Center Play Button on Hover */}
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-scarlet-500 text-white shadow-xl shadow-scarlet-500/30 transform scale-90 group-hover:scale-100 transition-transform">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white shadow-xl shadow-scarlet-500/30 transform scale-90 group-hover:scale-100 transition-transform">
                       <Play className="h-5 w-5 fill-current ml-0.5" />
                     </div>
                   </div>
@@ -156,8 +156,8 @@ export function BeautyShowcaseSection() {
 
                 {/* Bottom Card Footer */}
                 <div className="p-2.5 bg-surface border-t border-border/60">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-teal-700 truncate">
-                    <CheckCircle2 className="h-3 w-3 shrink-0 text-teal-600" />
+                  <div className="flex items-center gap-1 text-[10px] font-semibold text-success truncate">
+                    <CheckCircle2 className="h-3 w-3 shrink-0 text-success" />
                     <span className="truncate">{item.proofBadge}</span>
                   </div>
                 </div>
