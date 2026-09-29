@@ -15,18 +15,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'group toast group-[.toaster]:bg-emerald-50 group-[.toaster]:text-emerald-950 group-[.toaster]:border-emerald-200 group-[.toaster]:shadow-md rounded-2xl p-4 font-medium text-sm flex items-center gap-2.5 pr-10',
+            'group toast group-[.toaster]:bg-surface group-[.toaster]:text-foreground group-[.toaster]:border-border-strong group-[.toaster]:shadow-md rounded-2xl p-4 font-medium text-sm flex items-center gap-2.5 pr-10',
           success:
-            '!bg-emerald-50 !text-emerald-950 !border-emerald-200 shadow-md',
+            '!bg-surface !text-foreground !border-success/60 shadow-md',
           info:
-            '!bg-blue-50 !text-blue-950 !border-blue-200 shadow-md',
+            '!bg-surface !text-foreground !border-info/60 shadow-md',
           error:
-            '!bg-red-50 !text-red-950 !border-red-200 shadow-md',
+            '!bg-surface !text-foreground !border-destructive/60 shadow-md',
           warning:
-            '!bg-amber-50 !text-amber-950 !border-amber-200 shadow-md',
-          description: '!text-emerald-800/80',
+            '!bg-surface !text-foreground !border-warning/60 shadow-md',
+          description: '!text-muted-foreground',
           actionButton:
-            'group-[.toast]:bg-emerald-600 group-[.toast]:text-white',
+            'group-[.toast]:bg-primary group-[.toast]:text-primary-foreground',
           cancelButton:
             'group-[.toast]:bg-muted group-[.toast]:text-muted-foreground',
           closeButton:

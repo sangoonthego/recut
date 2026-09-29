@@ -46,12 +46,12 @@ export const SelectableCard = React.forwardRef<HTMLButtonElement, SelectableCard
           // Normal selected state: Grayscale luminance hierarchy
           selected &&
             importance === 'normal' && [
-              'border-border-selected bg-surface-selected text-white font-semibold shadow-xs',
+              'border-border-selected bg-surface-selected text-foreground font-semibold shadow-xs',
             ],
           // Important selected state (final decision / commitment only)
           selected &&
             importance === 'important' && [
-              'border-primary/60 bg-surface-selected text-white font-semibold shadow-xs ring-1 ring-primary/20',
+              'border-primary/60 bg-surface-selected text-foreground font-semibold shadow-xs ring-1 ring-primary/20',
             ],
           disabled && 'opacity-40 cursor-not-allowed hover:bg-surface hover:border-border',
           className

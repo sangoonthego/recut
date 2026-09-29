@@ -34,15 +34,15 @@ const variantStyles: Record<BadgeVariant, string> = {
   accent: 'bg-primary/10 text-primary border-primary/40',
   gold: 'bg-surface-hover text-foreground border-border-strong',
   indianRed: 'bg-primary/10 text-primary border-primary/40',
-  success: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-  teal: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-  warning: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-  amber: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  success: 'bg-success/10 text-success border-success/30',
+  teal: 'bg-success/10 text-success border-success/30',
+  warning: 'bg-warning/10 text-warning border-warning/30',
+  amber: 'bg-warning/10 text-warning border-warning/30',
   destructive: 'bg-destructive/10 text-destructive border-destructive/30',
   error: 'bg-destructive/10 text-destructive border-destructive/30',
   plum: 'bg-primary/10 text-primary border-primary/40',
   muted: 'bg-surface-raised text-muted-foreground border-border',
-  info: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+  info: 'bg-info/10 text-info border-info/30',
 };
 
 export function StatusBadge({ children, variant = 'default', className }: StatusBadgeProps) {
