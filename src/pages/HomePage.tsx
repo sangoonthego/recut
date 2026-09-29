@@ -121,7 +121,7 @@ export function HomePage() {
                 <div className="mt-4">
                   <button
                     onClick={() => navigate("/app/projects/demo/upload")}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
                   >
                     Bắt đầu Generation
                     <ArrowRight className="h-4 w-4" />
@@ -163,7 +163,7 @@ export function HomePage() {
                 <div className="mt-4">
                   <button
                     onClick={() => navigate("/app/projects")}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
                   >
                     Bắt đầu Optimizer
                     <ArrowRight className="h-4 w-4" />
@@ -211,7 +211,7 @@ export function HomePage() {
             </div>
             <button
               disabled={!inputValue.trim()}
-              className="flex h-8 items-center gap-2 rounded-lg bg-primary hover:bg-[#FF436B] px-4 text-xs font-bold text-white shadow-xs disabled:opacity-40 disabled:hover:bg-primary transition-colors cursor-pointer"
+              className="flex h-8 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover px-4 text-xs font-bold text-white shadow-xs disabled:opacity-40 disabled:hover:bg-primary transition-colors cursor-pointer"
             >
               Bắt đầu <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -373,7 +373,7 @@ export function HomePage() {
                 className="group flex min-w-[200px] shrink-0 items-center justify-between rounded-xl border border-border bg-card p-3 hover:border-border-strong hover:bg-surface-raised transition-all text-left"
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-foreground border border-border group-hover:border-border-strong group-hover:text-white transition-colors">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-foreground border border-border group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
                     <item.icon className="h-5 w-5" />
                   </div>
                   <div>
@@ -383,7 +383,7 @@ export function HomePage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity -translate-x-2 group-hover:translate-x-0" />
+                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0" />
               </button>
             ))}
           </div>
@@ -407,7 +407,7 @@ export function HomePage() {
                 className={cn(
                   "h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                   activeFilter === filter
-                    ? "bg-surface-selected border border-border-selected text-white font-medium shadow-xs"
+                    ? "bg-primary border border-primary text-primary-foreground font-semibold shadow-xs"
                     : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-surface-interactive"
                 )}
                 aria-pressed={activeFilter === filter}

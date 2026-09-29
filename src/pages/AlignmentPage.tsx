@@ -92,17 +92,17 @@ export function AlignmentPage() {
             <div className="mt-4 h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={timeseries} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" opacity={0.5} />
                   <XAxis
                     dataKey="time"
-                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
                     tickFormatter={(v) => `${v}s`}
                   />
-                  <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: 'hsl(var(--popover))',
-                      border: '1px solid hsl(var(--border))',
+                      backgroundColor: 'rgb(var(--popover))',
+                      border: '1px solid rgb(var(--border))',
                       borderRadius: '8px',
                       fontSize: '12px',
                     }}
@@ -110,11 +110,11 @@ export function AlignmentPage() {
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   {/* Weak region highlight - Diagnostic amber fill for dropoff region */}
-                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="#F59E0B" fillOpacity={0.12} />
-                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="#F5F5F5" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="#A3A3A3" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="#737373" strokeWidth={1.5} dot={false} />
-                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="#525252" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
+                  <ReferenceArea x1={13} x2={21} y1={0} y2={100} fill="rgb(var(--warning))" fillOpacity={0.12} />
+                  <Line type="monotone" dataKey="retention" name="Giữ chân %" stroke="rgb(var(--chart-1))" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="engagement" name="Tương tác %" stroke="rgb(var(--chart-4))" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="ctr" name="CTR %" stroke="rgb(var(--chart-3))" strokeWidth={1.5} dot={false} />
+                  <Line type="monotone" dataKey="completion" name="Tỷ lệ xem hết %" stroke="rgb(var(--muted-foreground))" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useCreateProductProfile } from '@/api/product-profile-hooks';
+import { supportReference, toUserFacingError } from '@/api/errors';
 
 const pipelineSteps = [
   { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
@@ -189,7 +190,8 @@ export function UploadPage() {
       toast.success('Sản phẩm đã được lưu và đang tạo hồ sơ.');
       navigate(`/app/projects/${result.project.id}/analyze`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể tạo hồ sơ sản phẩm.');
+      const userError = toUserFacingError(error, 'create-product-profile');
+      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
     }
     if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
 
@@ -366,7 +368,8 @@ export function UploadPage() {
       toast.success('Thông tin sản phẩm đã được lưu và đang tạo hồ sơ.');
       navigate(`/app/projects/${result.project.id}/analyze`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể tạo hồ sơ sản phẩm.');
+      const userError = toUserFacingError(error, 'create-product-profile');
+      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
     }
     if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
 
@@ -821,7 +824,7 @@ export function UploadPage() {
                       data-testid="product-prefill"
                       size="sm"
                       onClick={handlePrefillManualSample}
-                      className="h-8 text-xs font-bold bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
+                      className="h-8 text-xs font-bold bg-primary hover:bg-primary-hover active:bg-primary-active text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
                     >
                       Điền mẫu Nuvia
                     </Button>
@@ -866,7 +869,7 @@ export function UploadPage() {
                         )}
                       />
                       {validationErrors.name && (
-                        <p className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
+                        <p role="alert" className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
                           <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.name}
                         </p>
                       )}
@@ -966,7 +969,7 @@ export function UploadPage() {
                       )}
                     />
                     {validationErrors.description && (
-                      <p className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
+                      <p role="alert" className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
                         <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.description}
                       </p>
                     )}
@@ -1039,7 +1042,7 @@ export function UploadPage() {
                       ))}
                     </div>
                     {validationErrors.benefits && (
-                      <p className="mt-1.5 text-[11.5px] text-red-600 flex items-center gap-1">
+                      <p role="alert" className="mt-1.5 text-[11.5px] text-red-600 flex items-center gap-1">
                         <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.benefits}
                       </p>
                     )}

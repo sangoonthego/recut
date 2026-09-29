@@ -46,6 +46,7 @@ import {
   useUpdateProduct,
 } from '@/api/product-profile-hooks';
 import { productProfileWorkspaceView } from '@/api/product-profile';
+import { supportReference, toUserFacingError } from '@/api/errors';
 
 export function AnalyzePage() {
   const navigate = useNavigate();
@@ -171,6 +172,7 @@ export function AnalyzePage() {
       description: editForm.description,
     };
     if (isServerProfile && profileState.data) {
+      let productSaved = false;
       try {
         const product = await updateProduct.mutateAsync({ productId: profileState.data.product.id, input: {
           name: editForm.name,
@@ -178,11 +180,15 @@ export function AnalyzePage() {
           productType: editForm.category,
           description: editForm.description,
         } });
+        productSaved = true;
         await regenerateProfile.mutateAsync(product.id);
         setIsEditInfoOpen(false);
         toast.success('Đã cập nhật sản phẩm và tạo phiên bản hồ sơ mới.');
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Không thể cập nhật sản phẩm.');
+        const userError = toUserFacingError(error,
+          productSaved ? 'regenerate-product-profile-after-save' : 'update-product');
+        if (productSaved) setIsEditInfoOpen(false);
+        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
       }
       return;
     }
@@ -199,7 +205,8 @@ export function AnalyzePage() {
         await confirmProfile.mutateAsync(profileState.data.profile.id);
         toast.success('Hồ sơ sản phẩm đã được xác nhận và lưu trên PostgreSQL.');
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Không thể xác nhận hồ sơ.');
+        const userError = toUserFacingError(error, 'confirm-product-profile');
+        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
       }
       return;
     }
@@ -208,16 +215,46 @@ export function AnalyzePage() {
     navigate('/app/projects/demo/creative-settings');
   };
 
+  const handleRetryProfile = async (jobId: string) => {
+    try {
+      await retryProfile.mutateAsync(jobId);
+      toast.success('Đã khởi động lại quá trình phân tích.');
+    } catch (error) {
+      const userError = toUserFacingError(error, 'retry-product-profile');
+      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
+    }
+  };
+
   if (isServerProfile && profileState.isError) {
-    return <div className="mx-auto max-w-2xl p-8 text-sm text-destructive">{profileState.error.message}</div>;
+    const userError = toUserFacingError(profileState.error, 'load-product-profile');
+    return (
+      <div className="mx-auto flex min-h-[65vh] max-w-3xl items-center px-4 py-12">
+        <div role="alert" aria-live="assertive" className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+            <RefreshCw className="h-6 w-6" />
+          </div>
+          <h1 className="mt-5 text-2xl font-bold text-foreground">{userError.title}</h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">{userError.message}</p>
+          {supportReference(userError) ? <p className="mt-3 text-xs text-muted-foreground">{supportReference(userError)}</p> : null}
+          {userError.retryable ? (
+            <Button className="mt-5" onClick={() => { void profileState.refetch(); }} disabled={profileState.isFetching}>
+              {profileState.isFetching ? 'Đang thử lại…' : 'Thử tải lại'}
+            </Button>
+          ) : (
+            <Button className="mt-5" variant="outline" onClick={() => navigate('/app/projects')}>Về Dự án</Button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   if (isServerProfile && (profileState.isPending || !profileState.data?.profile)) {
     const job = profileState.data?.job;
     const failed = job?.state === 'FAILED_FINAL' || job?.state === 'FAILED_RETRYABLE';
+    const jobError = failed && job?.error ? toUserFacingError(job.error, 'regenerate-product-profile') : undefined;
     return (
       <div className="mx-auto flex min-h-[65vh] max-w-3xl items-center px-4 py-12" data-testid="profile-recovery-state">
-        <div className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
+        <div role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             {failed ? <RefreshCw className="h-6 w-6" /> : <Loader2 className="h-6 w-6 animate-spin" />}
           </div>
@@ -225,12 +262,13 @@ export function AnalyzePage() {
             {failed ? 'Chưa thể tạo Hồ sơ sản phẩm' : 'Đang tạo Hồ sơ sản phẩm'}
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-            {failed ? job?.error?.message : 'Thông tin sản phẩm đã được lưu. Bạn có thể tải lại trang; trạng thái công việc sẽ được khôi phục từ PostgreSQL.'}
+            {failed ? jobError?.message : 'Thông tin sản phẩm đã được lưu. Bạn có thể tải lại trang; trạng thái công việc sẽ được khôi phục từ PostgreSQL.'}
           </p>
+          {jobError && supportReference(jobError) ? <p className="mt-3 text-xs text-muted-foreground">{supportReference(jobError)}</p> : null}
           {job ? <p className="mt-4 text-xs font-semibold text-muted-foreground" data-testid="profile-job-state">{job.state}</p> : null}
           {job?.state === 'FAILED_RETRYABLE' ? (
-            <Button className="mt-5" onClick={() => retryProfile.mutate(job.id)} disabled={retryProfile.isPending}>
-              Thử lại cùng công việc
+            <Button className="mt-5" onClick={() => { void handleRetryProfile(job.id); }} disabled={retryProfile.isPending}>
+              {retryProfile.isPending ? 'Đang thử lại…' : 'Thử lại cùng công việc'}
             </Button>
           ) : null}
         </div>

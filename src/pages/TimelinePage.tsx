@@ -79,7 +79,7 @@ export function TimelinePage() {
                     className={cn(
                       'flex flex-col items-center justify-center border-r border-border/50 text-xs font-medium transition-colors last:border-r-0',
                       isSelected
-                        ? 'bg-surface-selected border-b-2 border-border-selected text-white font-semibold shadow-inner'
+                        ? 'bg-surface-selected border-b-2 border-border-selected text-foreground font-semibold shadow-inner'
                         : 'bg-surface-raised text-muted-foreground hover:bg-surface-hover hover:text-foreground'
                     )}
                   >

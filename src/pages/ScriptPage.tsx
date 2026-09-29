@@ -174,9 +174,9 @@ export function ScriptPage() {
       recutInsight: 'Kịch bản bổ sung giúp đa dạng hóa góc tiếp cận khi bước vào giai đoạn tạo biến thể.',
       timelineStructure: [
         { role: 'HOOK', range: '0–3s', startSec: 0, endSec: 3, color: 'bg-primary', legendColor: 'bg-primary', label: 'Hook (0–3s)', percentage: 20 },
-        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-[#404040]', legendColor: 'bg-[#404040]', label: 'Reveal (3–6s)', percentage: 20 },
-        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-[#666666]', legendColor: 'bg-[#666666]', label: 'Demo (6–11s)', percentage: 33.33 },
-        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-[#888888]', legendColor: 'bg-[#888888]', label: 'CTA (11–15s)', percentage: 26.67 },
+        { role: 'REVEAL', range: '3–6s', startSec: 3, endSec: 6, color: 'bg-surface-hover border border-border-strong', legendColor: 'bg-surface-hover', label: 'Reveal (3–6s)', percentage: 20 },
+        { role: 'DEMO', range: '6–11s', startSec: 6, endSec: 11, color: 'bg-surface-interactive border border-border-strong', legendColor: 'bg-surface-interactive', label: 'Demo (6–11s)', percentage: 33.33 },
+        { role: 'CTA', range: '11–15s', startSec: 11, endSec: 15, color: 'bg-surface-selected border border-border-selected', legendColor: 'bg-surface-selected', label: 'CTA (11–15s)', percentage: 26.67 },
       ],
     };
 

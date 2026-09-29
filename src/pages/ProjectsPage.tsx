@@ -238,7 +238,7 @@ function FeaturedProjectCard({
             </div>
             <Button
               onClick={onClick}
-              className="h-10 w-full rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white px-4 text-xs font-semibold shadow-sm min-[1440px]:text-[13px] cursor-pointer"
+              className="h-10 w-full rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white px-4 text-xs font-semibold shadow-sm min-[1440px]:text-[13px] cursor-pointer"
             >
               {ctaText}
               <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
@@ -349,7 +349,7 @@ export function ProjectsPage() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              className="mt-2 h-10 rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] px-4 text-white shadow-md shadow-primary/20 sm:mt-0 cursor-pointer"
+              className="mt-2 h-10 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-white shadow-md shadow-primary/20 sm:mt-0 cursor-pointer"
             >
               <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
               Dự án mới
@@ -411,13 +411,13 @@ export function ProjectsPage() {
                   className={cn(
                     'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     isActive
-                      ? 'border-border-selected bg-surface-selected text-white font-semibold shadow-xs'
+                      ? 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs'
                       : 'border-border bg-surface text-muted-foreground hover:border-border-strong hover:text-foreground'
                   )}
                   aria-pressed={isActive}
                 >
                   {status}
-                  <span className={cn('text-[10px]', isActive ? 'text-white/80' : 'text-muted-foreground/70')}>
+                  <span className={cn('text-[10px]', isActive ? 'text-primary-foreground/90 font-bold' : 'text-muted-foreground/70')}>
                     {count}
                   </span>
                 </button>
@@ -544,7 +544,7 @@ export function ProjectsPage() {
                     Đặt lại
                   </Button>
                   <SheetClose asChild>
-                    <Button className="rounded-xl bg-primary hover:bg-[#FF436B] text-white">
+                    <Button className="rounded-xl bg-primary hover:bg-primary-hover text-white">
                       Áp dụng bộ lọc
                     </Button>
                   </SheetClose>
@@ -690,7 +690,7 @@ export function ProjectsPage() {
                 <DialogFooter className="mt-6 sm:justify-stretch sm:space-x-0">
                   <Button
                     onClick={handleDialogAction}
-                    className="h-11 w-full rounded-xl bg-primary hover:bg-[#FF436B] active:bg-[#E02047] text-white cursor-pointer"
+                    className="h-11 w-full rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active text-white cursor-pointer"
                   >
                     {selectedProject.id === featuredOptimizer.id || selectedProject.id === featuredGeneration.id
                       ? 'Tiếp tục pipeline'

@@ -187,19 +187,19 @@ export function DecomposePage() {
 
       <div className="mt-7 grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <section
-          className="min-w-0 overflow-hidden rounded-2xl bg-dark-canvas shadow-[0_14px_40px_rgba(13,11,11,0.16)]"
+          className="min-w-0 overflow-hidden rounded-2xl bg-card border border-border shadow-xs"
           aria-labelledby="media-workspace-title"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="min-w-0">
-              <h2 id="media-workspace-title" className="truncate text-xs font-semibold text-white">
+              <h2 id="media-workspace-title" className="truncate text-xs font-semibold text-foreground">
                 lumina_serum_tiktok_33s.mp4
               </h2>
-              <p className="mt-0.5 text-[10px] text-white/45">
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
                 Preview mô phỏng · 9:16 · {formatTime(currentTime)} / 00:33
               </p>
             </div>
-            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.07] px-2.5 py-1 text-[10px] font-medium text-white/65 backdrop-blur-md">
+            <span className="shrink-0 rounded-full border border-border bg-surface-interactive px-2.5 py-1 text-[10px] font-medium text-foreground-secondary">
               Dữ liệu mô phỏng
             </span>
           </div>
@@ -216,15 +216,15 @@ export function DecomposePage() {
               />
             </div>
 
-            <div className="border-t border-white/10 p-3 xl:border-l xl:border-t-0 xl:p-4">
+            <div className="border-t border-border p-3 xl:border-l xl:border-t-0 xl:p-4">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/45">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   Lớp phân tích
                 </p>
                 <button
                   type="button"
                   onClick={() => setOverlayLayers(defaultLayers)}
-                  className="flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-white/55 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:hidden"
+                  className="flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-muted-foreground hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:hidden"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Đặt lại
@@ -244,7 +244,7 @@ export function DecomposePage() {
                         'flex h-11 min-w-[132px] shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:min-w-0',
                         isActive
                           ? 'border-white/15 bg-white/10 text-white'
-                          : 'border-white/[0.06] bg-white/[0.03] text-white/45 hover:bg-white/[0.07] hover:text-white/75'
+                          : 'border-white/[0.06] bg-white/[0.03] text-muted-foreground hover:bg-white/[0.07] hover:text-white/75'
                       )}
                       aria-pressed={isActive}
                     >
@@ -255,7 +255,7 @@ export function DecomposePage() {
                           'ml-auto h-2.5 w-2.5 shrink-0 rounded-full border',
                           isActive
                             ? 'border-primary bg-primary shadow-sm'
-                            : 'border-white/20 bg-transparent'
+                            : 'border-border-strong bg-transparent'
                         )}
                       />
                     </button>
@@ -265,7 +265,7 @@ export function DecomposePage() {
               <button
                 type="button"
                 onClick={() => setOverlayLayers(defaultLayers)}
-                className="mt-4 hidden h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-xs font-medium text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:flex"
+                className="mt-4 hidden h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:flex"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Đặt lại lớp
@@ -317,7 +317,7 @@ export function DecomposePage() {
                   <span className={cn('flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white', isSelected ? 'bg-surface-interactive' : style.dot)}>
                     {timeline.indexOf(segment) + 1}
                   </span>
-                  <span className={cn('truncate text-xs font-semibold', isSelected ? 'text-white' : style.text)}>{segment.name}</span>
+                  <span className={cn('truncate text-xs font-semibold', isSelected ? 'text-foreground font-bold' : style.text)}>{segment.name}</span>
                 </div>
                 <p className="mt-2 text-xs font-medium tabular-nums text-foreground">
                   {formatTime(segment.startTime)} – {formatTime(segment.endTime)}
@@ -379,7 +379,7 @@ export function DecomposePage() {
                   </span>
                 </div>
                 <div className="p-3">
-                  <p className={cn('text-xs font-semibold', isSelected ? 'text-white' : style.text)}>{scene.function}</p>
+                  <p className={cn('text-xs font-semibold', isSelected ? 'text-foreground font-bold' : style.text)}>{scene.function}</p>
                   <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">{scene.name}</p>
                 </div>
               </button>

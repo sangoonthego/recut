@@ -337,7 +337,7 @@ export function VariantsPage() {
                           {variant.letter}
                         </span>
                         <div>
-                          <h4 className={cn("text-xs font-bold leading-snug", isSelected ? "text-white" : "text-foreground")}>
+                          <h4 className={cn("text-xs font-bold leading-snug", isSelected ? "text-foreground font-bold" : "text-foreground")}>
                             {variant.title}
                           </h4>
                           <span className="text-[10px] font-medium text-muted-foreground">
@@ -386,7 +386,7 @@ export function VariantsPage() {
                     className={cn(
                       'w-full h-9 rounded-xl text-xs font-semibold transition-all',
                       isSelected
-                        ? 'border-border-selected bg-surface-interactive text-white hover:bg-surface-hover font-bold'
+                        ? 'border-border-selected bg-surface-selected text-foreground hover:bg-surface-hover font-bold'
                         : 'border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground'
                     )}
                   >
@@ -544,7 +544,7 @@ export function VariantsPage() {
           <div className="space-y-3 py-2 text-xs">
             <div className="rounded-xl border-2 border-border-selected bg-surface-selected p-3.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-white">Hook execution (Khuyên dùng)</span>
+                <span className="font-bold text-foreground">Hook execution (Khuyên dùng)</span>
                 <span className="rounded bg-surface-interactive border border-border text-foreground px-1.5 py-0.5 text-[10px] font-bold">Mặc định</span>
               </div>
               <p className="mt-1 text-muted-foreground leading-relaxed text-[11px]">
