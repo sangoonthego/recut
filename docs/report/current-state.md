@@ -2,17 +2,24 @@
 
 ## 1. Current Phase
 
-**ERROR HANDLING HARDENING — DONE**
+**CREATIVE SETUP — DONE**
 
 - **Status:** DONE
-- **CREATIVE_SETUP_READY = YES**
+- **CREATIVE_ANGLE_READY = YES**
 - **Last updated:** 2026-09-29
-- **Next authorized phase:** Creative Setup (not implemented)
+- **Next authorized phase:** Creative Angle
 
 ---
 
 ## 2. What Is Working Now
 
+- **Creative Setup Vertical Slice:**
+  - Product Profile confirmed prerequisite enforced: attempts to read or modify Creative Setup before Product Profile is confirmed yield a typed 409 `PROFILE_NOT_CONFIRMED`.
+  - Authoritative backend state: Fastify endpoints (`GET /api/v1/projects/{projectId}/creative-setup`, `PUT /api/v1/projects/{projectId}/creative-setup`, `GET /api/v1/creative-setups/{setupId}`, `POST /api/v1/creative-setups/{setupId}/confirm`) with strict JSON Schema validation, project ownership checks, and structured error responses.
+  - PostgreSQL versioned persistence: Uses canonical `creative_setup_versions` table. Draft edits update the active draft in-place; edits after an approved version allocate a new draft version; confirming an approved version atomically marks status `approved`, supersedes prior approved versions, updates project status to `SETUP_READY` and stage to `'3'`, and establishes `creativeAngleReady: true`.
+  - Frontend integration & server state: `CreativeSettingsPage` connects to TanStack Query hooks (`useCreativeSetupState`, `useSaveCreativeSetup`, `useConfirmCreativeSetup`). Full bi-directional binding for canonical fields (objective, platform, target duration, aspect ratio, language, tone, CTA, creative constraints, safety constraints, extra notes).
+  - Refresh recovery & provenance: All edited setup fields and approved confirmation state survive hard browser reloads and re-render accurately.
+  - Gated navigation: `AnalyzePage` provides direct workflow progression to `projects/:projectId/creative-settings` once Product Profile is confirmed.
 - **Platform-Wide Design Token & Theme Migration (Light / Dark System):**
   - Canonical ReCut visual system: Dark Mode (`#0D0D0D` canvas, `#0D0D0D` sidebar, `#141414`–`#353535` surface hierarchy, `#FE2C55` primary brand accent) and Light Mode (`#F5F5F3` warm neutral canvas, `#F5F5F3` sidebar, `#FFFFFF`–`#DFDFDA` surface hierarchy, `#FE2C55` primary brand accent).
   - Platform-wide typography strictly unified on **Geist** (`font-sans`, `font-heading`, `font-body`) via Google Fonts and root CSS custom properties. Times New Roman fallback eradicated.
@@ -36,8 +43,8 @@
 - **Product Profile Persistence:** Products, versioned source snapshots, Product Profile versions, jobs, AI runs, confirmation and project-stage state are persisted through repository contracts. Profile completion commits AI run, Profile version, Job success and project stage atomically.
 - **Job Lifecycle:** QUEUED → RUNNING/ANALYZING → SUCCEEDED, FAILED_RETRYABLE or FAILED_FINAL is persisted. Retry reuses the Job ID; invalid output is final; interrupted work recovers according to the three-attempt budget.
 - **AI Boundary:** Deterministic fake Product Intelligence proves the complete workflow offline. An OpenAI Responses structured-output adapter exists behind the same provider interface and is selected only by explicit server configuration.
-- **Recovery:** Browser refresh restores Product, latest Profile and active/completed Job snapshots from PostgreSQL. Confirmed state remains authoritative after a second refresh.
-- **Automated Coverage:** Node tests, Vitest/React Testing Library, PostgreSQL Testcontainers and Playwright cover the Product/Profile vertical slice, including rejected AI output and refresh recovery.
+- **Recovery:** Browser refresh restores Product, latest Profile, active/completed Job snapshots, and Creative Setup version state from PostgreSQL. Confirmed state remains authoritative after subsequent refreshes.
+- **Automated Coverage:** Node tests, Vitest/React Testing Library, PostgreSQL Testcontainers and Playwright cover the Product/Profile and Creative Setup vertical slices, including rejected AI output, version increments, prerequisite enforcement, and refresh recovery.
 
 ---
 
@@ -46,14 +53,14 @@
 - **Real Provider Runtime Verification:** The OpenAI adapter is implemented and configuration failure is tested, but no live request was run because `OPENAI_API_KEY` and `RECUT_OPENAI_MODEL` are unavailable.
 - **Distributed Job Execution:** The polling dispatcher runs inside the Fastify web process. PostgreSQL stores business Job state, but pg-boss leasing and a separate worker process remain future work.
 - **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
-- **Later Generation Stages:** Creative Setup and all later Generation stages remain outside this slice. The wider demo remains frontend-local.
+- **Later Generation Stages:** Creative Angle, Control Script/Storyboard, Pattern Retrieval, Intervention Selection, Controlled Variant Generation, and Video Render/Export remain outside this slice. The wider demo remains frontend-local.
 - **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
 
 ---
 
 ## 4. Current Blockers
 
-No active blocker remains for Creative Setup. Docker/PostgreSQL/Testcontainers and the real browser Product → Profile flow were re-verified successfully on 2026-09-29.
+No blocker remains for TASK-CS01. Final independent revalidation verified the dirty-buffer/revision fix, full contract and architecture gates, PostgreSQL integration, refresh recovery, and both Playwright scenarios with clean exit code 0. Creative Setup is complete and the next slice is authorized (`CREATIVE_ANGLE_READY = YES`).
 
 Live OpenAI adapter verification remains **TODO VERIFY** and requires external credentials/model configuration. This does not block the verified fake-provider architectural proof.
 
@@ -81,8 +88,9 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 - **Migrations:** VERIFIED — six migrations apply from empty PostgreSQL; the ledger remains immutable and valid.
 - **Live PostgreSQL:** VERIFIED — PostgreSQL 18.6, pgvector 0.8.6 and exactly 23 public business tables.
 - **Product/Profile audit:** VERIFIED MATCH — `products`, `product_sources`, `product_media`, `product_profile_versions`, `jobs` and `ai_runs` match Drizzle, migration and runtime definitions. See [`product-profile-schema-audit.md`](product-profile-schema-audit.md).
-- **Persistence/recovery:** VERIFIED — Product/Profile workflow, provenance, failure rollback, confirmation, pool restart and refresh state pass integration tests.
-- **Schema change for this slice:** None; Database V1 already supported the required workflow.
+- **Creative Setup audit:** VERIFIED MATCH — `creative_setup_versions` matches Drizzle, migration and runtime definitions.
+- **Persistence/recovery:** VERIFIED — Product/Profile and Creative Setup workflows, versioning, prerequisite check, confirmation, pool restart and refresh state pass integration tests.
+- **Schema change for this slice:** None; Database V1 `creative_setup_versions` already supported the required workflow.
 
 ---
 
@@ -91,7 +99,7 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 - **Primary Mode:** Generation Mode for Beauty/Skincare short-form creative generation.
 - **Pipeline:** Product Information → Product Profile → Creative Setup → Creative Angle → Control Script/Storyboard → Controlled Video Variants → Review/Export/Test.
 - **Invariant:** Hypothesis → **ONE Intervention** → **ONE Changed Variable** → Locked Variables → Controlled Variants.
-- **Completed server-backed scope:** Product Information → Product Profile only.
+- **Completed server-backed scope:** Product Information → Product Profile → Creative Setup.
 
 ---
 
@@ -105,13 +113,14 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 | `npm run docs:check` | PASS | Local Markdown links |
 | `npm run lint` | PASS | 0 errors; 10 existing Fast Refresh warnings |
 | `npm run typecheck` | PASS | Application and foundation TypeScript configs |
-| `npm run test` | PASS | 26/26 unit/backend/contract/proxy tests |
-| `npm run test:frontend` | PASS | 24/24 transport, mapper and Product/Profile hook tests |
+| `npm run test` | PASS | 32/32 unit/backend/contract/proxy/API tests |
+| `npm run test:frontend` | PASS | 26/26 transport, mapper, Product/Profile, and Creative Setup hook tests |
 | `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
 | `npm run db:check` | PASS | Drizzle migration journal valid |
-| `npm run db:test` | PASS | 10/10 PostgreSQL 18 + pgvector Testcontainers integration tests |
-| `npm run build` | PASS | 2635 modules; existing >500 kB chunk and stale caniuse-lite warnings |
-| `npm run test:e2e` | PASS | Build passed; 1/1 Playwright Product → Profile persistence/recovery test |
+| `npm run db:test` | PASS | 11/11 PostgreSQL 18 + pgvector Testcontainers integration tests |
+| `npm run build` | PASS | 2637 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run test:e2e` | PASS | 2/2 Playwright tests passed with clean exit code 0; the 60% stale-form regression persists through confirmation and reload |
+| Independent Creative Setup validation | PASS | Final post-fix revalidation completed on the corrected tree (`FINAL_REVALIDATION_PASS`) |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
 | `git diff --check` | PASS | No whitespace errors |
 
@@ -119,9 +128,9 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 
 ## 9. Next Concrete Step
 
-**CREATIVE SETUP**
+**CREATIVE ANGLE**
 
-`CREATIVE_SETUP_READY = YES`. Freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
+`CREATIVE_ANGLE_READY = YES`. Creative Angle is the next authorized slice. This status update does not implement Creative Angle or any later Generation capability.
 
 ---
 

@@ -129,6 +129,7 @@ function App() {
           <Route path="projects/demo/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
           <Route path="projects/:projectId/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
           <Route path="projects/demo/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
+          <Route path="projects/:projectId/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
           <Route path="projects/demo/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />
           <Route path="projects/demo/variants" element={<RouteGuard><VariantsPage /></RouteGuard>} />

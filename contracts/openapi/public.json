@@ -295,6 +295,64 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/creative-setup": {
+      "get": {
+        "operationId": "getCreativeSetupState",
+        "description": "Refresh-recovery snapshot containing the latest and confirmed Creative Setup and angle readiness.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Authoritative Creative Setup state", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetupState" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      },
+      "put": {
+        "operationId": "saveCreativeSetup",
+        "description": "Save or update Creative Setup draft. If latest version is approved, creates a new draft version.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/CreativeSetupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Saved Creative Setup version", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/creative-setups/{setupId}": {
+      "get": {
+        "operationId": "getCreativeSetup",
+        "parameters": [
+          { "name": "setupId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Success", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
+          "default": { "description": "Standard error; never HTTP 200 for failure", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/creative-setups/{setupId}/confirm": {
+      "post": {
+        "operationId": "confirmCreativeSetup",
+        "parameters": [
+          { "name": "setupId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+        ],
+        "responses": {
+          "200": { "description": "Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
+          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}": {
       "get": {
         "operationId": "getJob",
@@ -447,6 +505,15 @@
       },
       "ProductProfileState": {
         "$ref": "../schemas/foundation.json#/$defs/ProductProfileState"
+      },
+      "CreativeSetupInput": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeSetupInput"
+      },
+      "CreativeSetup": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeSetup"
+      },
+      "CreativeSetupState": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeSetupState"
       },
       "Job": {
         "$ref": "../schemas/foundation.json#/$defs/Job"

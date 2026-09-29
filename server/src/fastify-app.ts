@@ -2,9 +2,15 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyReply } from 'fastify';
 import { ContractViolation, validateContract } from '../../contracts/runtime';
 import type { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
+import type { CreativeSetupApplicationService } from './workflows/creative-setup/service';
 import { AppError, errorDto } from './shared/errors';
 
 type SchemaName = Parameters<typeof validateContract>[0];
+
+export interface FastifyAppServices {
+  productProfile: ProductProfileApplicationService;
+  creativeSetup?: CreativeSetupApplicationService;
+}
 
 function tokenOwner(authorization: string | undefined, identities: ReadonlyMap<string, string>) {
   const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
@@ -34,7 +40,15 @@ function fastifyCode(error: unknown, code: string) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 }
 
-export function buildFastifyApp(service: ProductProfileApplicationService, identities: ReadonlyMap<string, string>, logger = true) {
+export function buildFastifyApp(
+  serviceOrServices: ProductProfileApplicationService | FastifyAppServices,
+  identities: ReadonlyMap<string, string>,
+  logger = true,
+  creativeSetupParam?: CreativeSetupApplicationService,
+) {
+  const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
+  const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
+
   const app = Fastify({
     logger,
     bodyLimit: 64 * 1024,
@@ -94,6 +108,20 @@ export function buildFastifyApp(service: ProductProfileApplicationService, ident
     send(reply, 200, 'Job', await service.retryJob(request.ownerUserId, request.params.jobId)));
   app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/cancel', async (request, reply) =>
     send(reply, 200, 'Job', await service.cancelJob(request.ownerUserId, request.params.jobId)));
+
+  if (creativeSetupService) {
+    app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/creative-setup', async (request, reply) =>
+      send(reply, 200, 'CreativeSetupState', await creativeSetupService.getState(request.ownerUserId, request.params.projectId)));
+
+    app.put<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/creative-setup', async (request, reply) =>
+      send(reply, 200, 'CreativeSetup', await creativeSetupService.saveSetup(request.ownerUserId, request.params.projectId, request.body as never)));
+
+    app.get<{ Params: { setupId: string } }>('/api/v1/creative-setups/:setupId', async (request, reply) =>
+      send(reply, 200, 'CreativeSetup', await creativeSetupService.getSetup(request.ownerUserId, request.params.setupId)));
+
+    app.post<{ Params: { setupId: string } }>('/api/v1/creative-setups/:setupId/confirm', async (request, reply) =>
+      send(reply, 200, 'CreativeSetup', await creativeSetupService.confirmSetup(request.ownerUserId, request.params.setupId)));
+  }
 
   app.setNotFoundHandler(() => { throw new AppError(404, 'NOT_FOUND', 'Endpoint not found.'); });
   app.setErrorHandler((error, request, reply) => {

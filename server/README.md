@@ -4,11 +4,12 @@ The backend is authoritative for ownership, Product input, Product Profile versi
 jobs, AI-run provenance, and workflow state. Fastify handlers validate transport and delegate to
 application workflows; PostgreSQL repositories own atomic persistence.
 
-## Product Profile runtime
+## Workflows & Runtime
 
 ```text
 Fastify → ProductProfileApplicationService → repository contracts → PostgreSQL
                                       ↘ ProductIntelligenceProvider → fake/OpenAI adapter
+Fastify → CreativeSetupApplicationService → CreativeSetupRepository → PostgreSQL
 ```
 
 The fake provider is deterministic and default. `ai_runs`, Profile version, Job success, and Project
@@ -47,7 +48,7 @@ never leave the backend.
 
 Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
 boundaries, and docs checks from the repository root. See [backend rules](AGENTS.md) and the
-[Product Profile workflow](src/workflows/generate-product-profile/README.md).
+[Product Profile workflow](src/workflows/generate-product-profile/README.md) and [Creative Setup workflow](src/workflows/creative-setup/README.md).
 
 ## Error and logging contract
 
