@@ -350,10 +350,10 @@ export function MagnificWorkflow() {
                       onClick={handleRunApp}
                       className={`relative z-20 inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-bold text-sm tracking-wider uppercase transition-all duration-200 cursor-pointer ${
                         isRunning
-                          ? 'bg-[#ff007a] text-white shadow-[0_0_32px_rgba(255,0,122,0.8)] scale-95'
+                          ? 'bg-[#FE2C55] text-white shadow-[0_0_32px_rgba(255,0,122,0.8)] scale-95'
                           : hasRun
                           ? 'bg-emerald-500 text-white shadow-[0_0_32px_rgba(16,185,129,0.8)]'
-                          : 'bg-black/70 backdrop-blur-md text-white border-2 border-[#ff007a] shadow-[0_0_24px_rgba(255,0,122,0.45)] hover:bg-[#ff007a] hover:shadow-[0_0_32px_rgba(255,0,122,0.7)] active:scale-95'
+                          : 'bg-black/70 backdrop-blur-md text-white border-2 border-[#FE2C55] shadow-[0_0_24px_rgba(255,0,122,0.45)] hover:bg-[#FE2C55] hover:shadow-[0_0_32px_rgba(255,0,122,0.7)] active:scale-95'
                       }`}
                     >
                       <Play className={`w-3.5 h-3.5 fill-current ${isRunning ? 'animate-spin' : ''}`} />

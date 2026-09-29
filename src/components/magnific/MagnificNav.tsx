@@ -36,7 +36,7 @@ export function MagnificNav() {
           href="https://www.freepik.com"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#ff007a] hover:text-[#ff3399] transition-colors group"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#FE2C55] hover:text-[#ff3399] transition-colors group"
         >
           <span>Freepik is now Magnific</span>
           <span className="transition-transform group-hover:translate-x-0.5">→</span>
@@ -78,31 +78,31 @@ export function MagnificNav() {
             >
               <a
                 href="#creative-suite"
-                className="hover:text-[#ff007a] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors"
               >
                 Creative Suite
               </a>
               <a
                 href="#stock"
-                className="hover:text-[#ff007a] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors"
               >
                 Stock
               </a>
               <a
                 href="#resources"
-                className="hover:text-[#ff007a] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors"
               >
                 Resources
               </a>
               <a
                 href="#enterprise"
-                className="hover:text-[#ff007a] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors"
               >
                 Enterprise
               </a>
               <a
                 href="#pricing"
-                className="hover:text-[#ff007a] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors"
               >
                 Pricing
               </a>
@@ -156,35 +156,35 @@ export function MagnificNav() {
               <a
                 href="#creative-suite"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-[#ff007a] transition-colors border-b border-white/5"
+                className="py-1 hover:text-[#FE2C55] transition-colors border-b border-white/5"
               >
                 Creative Suite
               </a>
               <a
                 href="#stock"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-[#ff007a] transition-colors border-b border-white/5"
+                className="py-1 hover:text-[#FE2C55] transition-colors border-b border-white/5"
               >
                 Stock
               </a>
               <a
                 href="#resources"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-[#ff007a] transition-colors border-b border-white/5"
+                className="py-1 hover:text-[#FE2C55] transition-colors border-b border-white/5"
               >
                 Resources
               </a>
               <a
                 href="#enterprise"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-[#ff007a] transition-colors border-b border-white/5"
+                className="py-1 hover:text-[#FE2C55] transition-colors border-b border-white/5"
               >
                 Enterprise
               </a>
               <a
                 href="#pricing"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1 hover:text-[#ff007a] transition-colors border-b border-white/5"
+                className="py-1 hover:text-[#FE2C55] transition-colors border-b border-white/5"
               >
                 Pricing
               </a>

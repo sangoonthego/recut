@@ -12,7 +12,7 @@ import { MagnificFooter } from '@/components/magnific/MagnificFooter';
 
 export function MagnificLandingPage() {
   return (
-    <div className="min-h-screen bg-black text-white antialiased selection:bg-[#ff007a] selection:text-white font-sans overflow-x-hidden">
+    <div className="min-h-screen bg-black text-white antialiased selection:bg-[#FE2C55] selection:text-white font-sans overflow-x-hidden">
       {/* 00 & 01. Sticky Announcement Banner & Navigation Header */}
       <MagnificNav />
 

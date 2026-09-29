@@ -126,7 +126,7 @@ export function MagnificPricing() {
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-4">
-            <Zap className="w-3.5 h-3.5 text-[#ff007a]" />
+            <Zap className="w-3.5 h-3.5 text-[#FE2C55]" />
             <span>Transparent Pricing</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-[48px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
@@ -175,7 +175,7 @@ export function MagnificPricing() {
                   }`}
               >
                 <span>Annual</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#ff007a] text-white">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FE2C55] text-white">
                   SAVE 25%
                 </span>
               </button>
@@ -194,13 +194,13 @@ export function MagnificPricing() {
               <div
                 key={tier.id}
                 className={`relative rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 ${tier.isPopular
-                    ? 'bg-[#18181B] text-white shadow-2xl ring-2 ring-[#ff007a]'
+                    ? 'bg-[#18181B] text-white shadow-2xl ring-2 ring-[#FE2C55]'
                     : 'bg-white text-[#1C1917] border border-black/8 shadow-sm hover:shadow-xl'
                   }`}
               >
                 {/* Popular Badge */}
                 {tier.badge && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#ff007a] text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#FE2C55] text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
                     {tier.badge}
                   </div>
                 )}
@@ -208,7 +208,7 @@ export function MagnificPricing() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-2xl font-bold tracking-tight">{tier.name}</h3>
-                    {tier.isPopular && <Sparkles className="w-5 h-5 text-[#ff007a]" />}
+                    {tier.isPopular && <Sparkles className="w-5 h-5 text-[#FE2C55]" />}
                   </div>
 
                   <p className={`text-xs sm:text-sm mb-6 ${tier.isPopular ? 'text-zinc-400' : 'text-[#57534E]'}`}>
@@ -240,7 +240,7 @@ export function MagnificPricing() {
                     {tier.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5 text-xs sm:text-sm">
                         <Check
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${tier.isPopular ? 'text-[#ff007a]' : 'text-black'
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${tier.isPopular ? 'text-[#FE2C55]' : 'text-black'
                             }`}
                         />
                         <span className={tier.isPopular ? 'text-zinc-300' : 'text-[#57534E]'}>
@@ -255,7 +255,7 @@ export function MagnificPricing() {
                 <button
                   type="button"
                   className={`w-full h-12 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 ${tier.isPopular
-                      ? 'bg-[#ff007a] hover:bg-[#ff007a]/90 text-white shadow-lg shadow-[#ff007a]/20'
+                      ? 'bg-[#FE2C55] hover:bg-[#FE2C55]/90 text-white shadow-lg shadow-[#FE2C55]/20'
                       : 'bg-black hover:bg-black/90 text-white shadow-md'
                     }`}
                 >
@@ -271,7 +271,7 @@ export function MagnificPricing() {
         <div id="faq" className="max-w-3xl mx-auto pt-12 border-t border-black/8">
           <div className="text-center mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
-              <HelpCircle className="w-3.5 h-3.5 text-[#ff007a]" />
+              <HelpCircle className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>Frequently Asked Questions</span>
             </div>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight">
@@ -290,7 +290,7 @@ export function MagnificPricing() {
                   <button
                     type="button"
                     onClick={() => toggleFaq(index)}
-                    className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 font-semibold text-base sm:text-lg text-[#1C1917] hover:text-[#ff007a] transition-colors"
+                    className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 font-semibold text-base sm:text-lg text-[#1C1917] hover:text-[#FE2C55] transition-colors"
                   >
                     <span>{faq.q}</span>
                     <div className="shrink-0 text-zinc-400">

@@ -120,7 +120,7 @@ export function MagnificProProduction() {
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-zinc-200 transition-colors group"
               >
                 <span>Take a tour</span>
-                <span className="text-[#ff007a] transition-transform group-hover:translate-x-1">
+                <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
                   →
                 </span>
               </a>
@@ -243,12 +243,12 @@ export function MagnificProProduction() {
 
                 {/* Pink Split Divider Line with < > Icon Handle */}
                 <div
-                  className="absolute top-0 bottom-0 w-[2px] bg-[#ff007a] pointer-events-none z-20 shadow-[0_0_8px_#ff007a]"
+                  className="absolute top-0 bottom-0 w-[2px] bg-[#FE2C55] pointer-events-none z-20 shadow-[0_0_8px_#FE2C55]"
                   style={{ left: `${sliderPos}%` }}
                 >
                   <div
                     className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-black/90 border border-white/40 text-white shadow-xl flex items-center justify-center transition-transform ${
-                      isDragging ? 'scale-110 border-[#ff007a]' : 'scale-100'
+                      isDragging ? 'scale-110 border-[#FE2C55]' : 'scale-100'
                     }`}
                   >
                     <ChevronsLeftRight className="w-4 h-4 text-white" />

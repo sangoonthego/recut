@@ -87,7 +87,7 @@ export function MagnificUseCases() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
-              <Target className="w-3.5 h-3.5 text-[#ff007a]" />
+              <Target className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>Creative Impact</span>
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
@@ -100,7 +100,7 @@ export function MagnificUseCases() {
 
           <a
             href="#signup"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-black hover:text-[#ff007a] transition-colors group"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-black hover:text-[#FE2C55] transition-colors group"
           >
             <span>Start creating</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -129,7 +129,7 @@ export function MagnificUseCases() {
           {/* Text & Metrics Column (col-span-6) */}
           <div className="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-between">
             <div>
-              <div className="inline-block px-3 py-1 rounded-md bg-[#ff007a]/10 text-[#ff007a] font-mono text-xs font-semibold mb-4">
+              <div className="inline-block px-3 py-1 rounded-md bg-[#FE2C55]/10 text-[#FE2C55] font-mono text-xs font-semibold mb-4">
                 CASE STUDY — {selectedCase.category.toUpperCase()}
               </div>
 

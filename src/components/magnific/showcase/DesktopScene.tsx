@@ -67,7 +67,7 @@ export function DesktopScene() {
             className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
             <span>Learn more</span>
-            <span className="text-[#ff007a] transition-transform group-hover:translate-x-1">
+            <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
           </a>
@@ -132,7 +132,7 @@ export function DesktopScene() {
             {/* Titlebar Tabs */}
             <div className="flex items-center gap-1 text-[11px]">
               <div className="px-3 py-1 rounded-t-md bg-[#24222B] text-white border-t border-x border-white/10 font-medium flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-[#ff007a]" />
+                <Sparkles className="w-3 h-3 text-[#FE2C55]" />
                 <span>Campaign Workspace</span>
               </div>
               <div className="px-3 py-1 text-zinc-400 hover:text-zinc-200">
@@ -193,7 +193,7 @@ export function DesktopScene() {
                     <span className="text-zinc-200 font-mono">72%</span>
                   </div>
                   <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-                    <div className="w-[72%] h-full bg-[#ff007a] rounded-full" />
+                    <div className="w-[72%] h-full bg-[#FE2C55] rounded-full" />
                   </div>
                 </div>
               </div>

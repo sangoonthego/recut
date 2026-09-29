@@ -128,7 +128,7 @@ export function MagnificModels() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
-              <Cpu className="w-3.5 h-3.5 text-[#ff007a]" />
+              <Cpu className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>Multi-Model Foundation</span>
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
@@ -197,7 +197,7 @@ export function MagnificModels() {
                   {model.badge && (
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${model.badge === 'HOT' || model.badge === 'NEW'
-                          ? 'bg-[#ff007a]/10 text-[#ff007a] border border-[#ff007a]/20'
+                          ? 'bg-[#FE2C55]/10 text-[#FE2C55] border border-[#FE2C55]/20'
                           : 'bg-black text-white'
                         }`}
                     >
@@ -207,7 +207,7 @@ export function MagnificModels() {
                 </div>
 
                 {/* Model Title & Tag */}
-                <h3 className="text-xl font-bold text-[#1C1917] tracking-tight group-hover:text-[#ff007a] transition-colors">
+                <h3 className="text-xl font-bold text-[#1C1917] tracking-tight group-hover:text-[#FE2C55] transition-colors">
                   {model.name}
                 </h3>
                 <div className="text-xs font-medium text-[#57534E] mt-0.5 flex items-center gap-1.5">

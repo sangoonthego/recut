@@ -125,7 +125,7 @@ export function MagnificToolSelector() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
-              <Wrench className="w-3.5 h-3.5 text-[#ff007a]" />
+              <Wrench className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>Creative Toolkit</span>
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
@@ -179,7 +179,7 @@ export function MagnificToolSelector() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-bold text-base text-[#1C1917]">{tool.name}</span>
                       {tool.badge && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#ff007a]/10 text-[#ff007a]">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FE2C55]/10 text-[#FE2C55]">
                           {tool.badge}
                         </span>
                       )}
@@ -202,7 +202,7 @@ export function MagnificToolSelector() {
           <div className="lg:col-span-7 rounded-3xl bg-[#18181B] text-white border border-white/10 p-6 sm:p-8 flex flex-col justify-between shadow-2xl relative overflow-hidden">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-mono uppercase tracking-widest text-[#ff007a] font-semibold">
+                <span className="text-xs font-mono uppercase tracking-widest text-[#FE2C55] font-semibold">
                   ACTIVE STUDIO TOOL
                 </span>
                 <span className="text-xs text-zinc-400 font-mono">v4.8 Studio Build</span>

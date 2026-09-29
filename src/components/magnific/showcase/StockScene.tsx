@@ -44,7 +44,7 @@ export function StockScene() {
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
             <span>More info</span>
-            <span className="text-[#ff007a] transition-transform group-hover:translate-x-1">
+            <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
           </a>

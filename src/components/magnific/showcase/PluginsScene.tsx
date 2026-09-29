@@ -66,7 +66,7 @@ export function PluginsScene() {
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
             <span>Learn more</span>
-            <span className="text-[#ff007a] transition-transform group-hover:translate-x-1">
+            <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
           </a>
@@ -145,7 +145,7 @@ export function PluginsScene() {
             </div>
 
             {/* User Avatar */}
-            <div className="w-6 h-6 rounded-full overflow-hidden border border-[#ff007a]/80 shadow-sm">
+            <div className="w-6 h-6 rounded-full overflow-hidden border border-[#FE2C55]/80 shadow-sm">
               <img
                 src="/images/hero/hero-skincare-model.jpg"
                 alt="User Profile"

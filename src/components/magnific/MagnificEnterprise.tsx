@@ -17,14 +17,14 @@ export function MagnificEnterprise() {
   return (
     <section id="enterprise" className="w-full bg-[#0E0E10] text-white py-24 px-4 sm:px-8 xl:px-12 relative overflow-hidden">
       {/* Ambient Lighting Gradient */}
-      <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-[#ff007a]/10 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-[#FE2C55]/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-0 left-1/4 w-[600px] h-[600px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-[1360px] mx-auto relative z-10">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white mb-4 border border-white/10">
-            <Building2 className="w-3.5 h-3.5 text-[#ff007a]" />
+            <Building2 className="w-3.5 h-3.5 text-[#FE2C55]" />
             <span>Scale & Security</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-[48px] font-bold tracking-tight leading-[1.15]">
@@ -52,7 +52,7 @@ export function MagnificEnterprise() {
               onClick={() => setActivePlan('enterprise')}
               className={`px-6 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all ${
                 activePlan === 'enterprise'
-                  ? 'bg-[#ff007a] text-white shadow-md'
+                  ? 'bg-[#FE2C55] text-white shadow-md'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -78,7 +78,7 @@ export function MagnificEnterprise() {
                 <span className="text-xs text-zinc-400 font-mono">
                   {activePlan === 'business' ? 'From 5 to 50 seats' : '50+ to Unlimited Seats'}
                 </span>
-                <span className="text-xs font-semibold text-[#ff007a]">SOC2 Type II Certified</span>
+                <span className="text-xs font-semibold text-[#FE2C55]">SOC2 Type II Certified</span>
               </div>
             </div>
 
@@ -201,7 +201,7 @@ export function MagnificEnterprise() {
                 className="p-6 rounded-2xl bg-zinc-900/40 border border-white/5 hover:border-white/15 transition-all"
               >
                 <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center mb-4">
-                  <Icon className="w-5 h-5 text-[#ff007a]" />
+                  <Icon className="w-5 h-5 text-[#FE2C55]" />
                 </div>
                 <h4 className="text-base font-bold text-white mb-2">{item.title}</h4>
                 <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{item.desc}</p>

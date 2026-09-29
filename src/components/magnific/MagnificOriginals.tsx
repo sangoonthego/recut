@@ -58,7 +58,7 @@ export function MagnificOriginals() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
-              <Film className="w-3.5 h-3.5 text-[#ff007a]" />
+              <Film className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>ReCut Creative Studies</span>
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
@@ -71,7 +71,7 @@ export function MagnificOriginals() {
 
           <a
             href="#explore-originals"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-black hover:text-[#ff007a] transition-colors group"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-black hover:text-[#FE2C55] transition-colors group"
           >
             <span>Explore all creative studies</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -116,10 +116,10 @@ export function MagnificOriginals() {
               {/* Text Info */}
               <div className="p-6 sm:p-7 flex flex-col justify-between flex-1">
                 <div>
-                  <div className="text-xs font-semibold text-[#ff007a] uppercase tracking-wider mb-1">
+                  <div className="text-xs font-semibold text-[#FE2C55] uppercase tracking-wider mb-1">
                     {film.category}
                   </div>
-                  <h3 className="text-xl font-bold text-[#1C1917] tracking-tight group-hover:text-[#ff007a] transition-colors">
+                  <h3 className="text-xl font-bold text-[#1C1917] tracking-tight group-hover:text-[#FE2C55] transition-colors">
                     {film.title}
                   </h3>
                   <div className="text-xs text-[#78716C] mt-0.5 font-medium">
@@ -132,7 +132,7 @@ export function MagnificOriginals() {
 
                 <div className="mt-6 pt-4 border-t border-black/5 flex items-center justify-between">
                   <span className="text-xs font-mono text-[#78716C]">Built with ReCut</span>
-                  <span className="text-xs font-semibold text-black group-hover:text-[#ff007a] flex items-center gap-1">
+                  <span className="text-xs font-semibold text-black group-hover:text-[#FE2C55] flex items-center gap-1">
                     Watch creative <ArrowRight className="w-3 h-3" />
                   </span>
                 </div>

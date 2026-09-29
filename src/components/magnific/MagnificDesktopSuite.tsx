@@ -30,7 +30,7 @@ export function MagnificDesktopSuite() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-5 flex flex-col justify-center">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white mb-4 w-fit border border-white/10">
-              <Monitor className="w-3.5 h-3.5 text-[#ff007a]" />
+              <Monitor className="w-3.5 h-3.5 text-[#FE2C55]" />
               <span>Native Performance</span>
             </div>
             <h3 className="text-2xl sm:text-3xl lg:text-[34px] font-bold text-white tracking-tight leading-[1.2]">
@@ -103,7 +103,7 @@ export function MagnificDesktopSuite() {
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-5 flex flex-col justify-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#ff007a]/20 text-[#ff007a] text-xs font-semibold mb-4 w-fit border border-[#ff007a]/30">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FE2C55]/20 text-[#FE2C55] text-xs font-semibold mb-4 w-fit border border-[#FE2C55]/30">
               <Terminal className="w-3.5 h-3.5" />
               <span>Model Context Protocol & APIs</span>
             </div>

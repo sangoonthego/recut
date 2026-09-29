@@ -3,14 +3,14 @@ import { Sparkles, ArrowRight, Globe, Github, Twitter, Instagram, Linkedin, Disc
 
 export function MagnificFooter() {
   return (
-    <footer className="w-full bg-black text-white selection:bg-[#ff007a] selection:text-white">
+    <footer className="w-full bg-black text-white selection:bg-[#FE2C55] selection:text-white">
       {/* Pre-Footer CTA Banner ("Be Magnific") */}
       <div className="w-full border-t border-b border-white/10 bg-gradient-to-b from-[#180a12] via-[#0d0509] to-black py-20 px-4 sm:px-8 xl:px-12 relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-[#ff007a]/15 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-[#FE2C55]/15 rounded-full blur-[120px] pointer-events-none" />
 
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white mb-6 border border-white/10">
-            <Sparkles className="w-3.5 h-3.5 text-[#ff007a]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#FE2C55]" />
             <span>Join 1M+ Creators Worldwide</span>
           </div>
 
@@ -47,7 +47,7 @@ export function MagnificFooter() {
           <div className="col-span-2 md:col-span-4 space-y-4">
             <div className="flex items-center gap-2">
               {/* Brand Glyph */}
-              <div className="w-8 h-8 rounded-lg bg-[#ff007a] flex items-center justify-center text-white font-black text-lg shadow-md">
+              <div className="w-8 h-8 rounded-lg bg-[#FE2C55] flex items-center justify-center text-white font-black text-lg shadow-md">
                 M
               </div>
               <span className="text-xl font-bold tracking-tight text-white">Magnific</span>
