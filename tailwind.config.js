@@ -10,11 +10,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        heading: ['Klarheit', 'Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        body: ['Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        serif: ['"Playfair Display"', 'Georgia', 'serif'],
-        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+        sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        heading: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        body: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'],
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -25,6 +24,7 @@ export default {
         background: 'rgb(var(--background) / <alpha-value>)',
         foreground: 'rgb(var(--foreground) / <alpha-value>)',
         'foreground-secondary': 'rgb(var(--foreground-secondary) / <alpha-value>)',
+        'foreground-inverse': 'rgb(var(--foreground-inverse) / <alpha-value>)',
         shell: 'rgb(var(--shell) / <alpha-value>)',
         canvas: 'rgb(var(--canvas) / <alpha-value>)',
         card: {
@@ -37,6 +37,8 @@ export default {
         },
         surface: {
           DEFAULT: 'rgb(var(--surface) / <alpha-value>)',
+          shell: 'rgb(var(--surface-shell) / <alpha-value>)',
+          primary: 'rgb(var(--surface-primary) / <alpha-value>)',
           subtle: 'rgb(var(--surface-subtle) / <alpha-value>)',
           raised: 'rgb(var(--surface-raised) / <alpha-value>)',
           interactive: 'rgb(var(--surface-interactive) / <alpha-value>)',
@@ -44,8 +46,15 @@ export default {
           selected: 'rgb(var(--surface-selected) / <alpha-value>)',
           elevated: 'rgb(var(--surface-elevated) / <alpha-value>)',
         },
+        'surface-shell': 'rgb(var(--surface-shell) / <alpha-value>)',
+        'surface-primary': 'rgb(var(--surface-primary) / <alpha-value>)',
+        'surface-raised': 'rgb(var(--surface-raised) / <alpha-value>)',
+        'surface-interactive': 'rgb(var(--surface-interactive) / <alpha-value>)',
+        'surface-hover': 'rgb(var(--surface-hover) / <alpha-value>)',
+        'surface-selected': 'rgb(var(--surface-selected) / <alpha-value>)',
         selection: {
           DEFAULT: 'rgb(var(--selection-background) / <alpha-value>)',
+          background: 'rgb(var(--selection-background) / <alpha-value>)',
           border: 'rgb(var(--selection-border) / <alpha-value>)',
           foreground: 'rgb(var(--selection-foreground) / <alpha-value>)',
           indicator: 'rgb(var(--selection-indicator) / <alpha-value>)',
@@ -58,6 +67,9 @@ export default {
           subtle: 'rgb(var(--primary) / 0.10)',
           border: 'rgb(var(--primary) / 0.40)',
         },
+        'primary-hover': 'rgb(var(--primary-hover) / <alpha-value>)',
+        'primary-active': 'rgb(var(--primary-active) / <alpha-value>)',
+        'brand-primary': 'rgb(var(--brand-primary) / <alpha-value>)',
         scarlet: {
           50: 'rgb(var(--primary) / 0.10)',
           100: 'rgb(var(--primary) / 0.15)',
@@ -99,9 +111,17 @@ export default {
         },
         border: {
           DEFAULT: 'rgb(var(--border) / <alpha-value>)',
+          default: 'rgb(var(--border-default) / <alpha-value>)',
           strong: 'rgb(var(--border-strong) / <alpha-value>)',
           selected: 'rgb(var(--border-selected) / <alpha-value>)',
         },
+        'border-default': 'rgb(var(--border-default) / <alpha-value>)',
+        'border-strong': 'rgb(var(--border-strong) / <alpha-value>)',
+        'border-selected': 'rgb(var(--border-selected) / <alpha-value>)',
+        'text-primary': 'rgb(var(--text-primary) / <alpha-value>)',
+        'text-secondary': 'rgb(var(--text-secondary) / <alpha-value>)',
+        'text-muted': 'rgb(var(--text-muted) / <alpha-value>)',
+        'text-disabled': 'rgb(var(--text-disabled) / <alpha-value>)',
         input: 'rgb(var(--input) / <alpha-value>)',
         ring: 'rgb(var(--ring) / <alpha-value>)',
         sidebar: {
@@ -121,6 +141,7 @@ export default {
         ink: 'rgb(var(--foreground) / <alpha-value>)',
         'surface-alt': 'rgb(var(--surface-subtle) / <alpha-value>)',
         'surface-elevated': 'rgb(var(--surface-elevated) / <alpha-value>)',
+        garnet: 'rgb(var(--primary) / <alpha-value>)',
       },
       boxShadow: {
         'theme-action': '0 4px 14px rgb(var(--primary) / 0.25)',

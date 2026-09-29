@@ -25,14 +25,14 @@
 
     <title>ReCut — Creative Performance OS</title>
 
-    <!-- Fonts: Geist (Primary Body/UI) & Playfair Display (Serif/Accent) -->
+    <!-- Fonts: Geist (Primary typography for the entire platform) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Playfair+Display:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="image_src" href="https://recut-ten.vercel.app/og-image.png" />
-    <script>
+        <script>
       (function () {
         try {
           var root = document.documentElement;
@@ -41,22 +41,20 @@
             delete root.dataset.theme;
           } catch (_) {}
 
-          var appearance = localStorage.getItem('recut-appearance') || 'light';
-          if (['light', 'dark', 'system'].indexOf(appearance) === -1) {
-            appearance = 'light';
-            localStorage.setItem('recut-appearance', appearance);
+          var appearance = localStorage.getItem('recut-appearance');
+          var resolvedAppearance;
+          if (!appearance || appearance === 'system') {
+            resolvedAppearance = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          } else {
+            resolvedAppearance = appearance === 'dark' ? 'dark' : 'light';
           }
-          var resolvedAppearance = appearance === 'system'
-            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-            : appearance;
-
-          if (resolvedAppearance !== 'dark') resolvedAppearance = 'light';
 
           root.dataset.appearance = resolvedAppearance;
           root.classList.toggle('dark', resolvedAppearance === 'dark');
           root.style.colorScheme = resolvedAppearance;
         } catch (_) {
-          document.documentElement.dataset.appearance = 'light';
+          document.documentElement.dataset.appearance = 'dark';
+          document.documentElement.classList.add('dark');
         }
       })();
     </script>
