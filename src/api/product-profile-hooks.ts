@@ -16,8 +16,9 @@ export function useProductProfileState(projectId: string | undefined) {
     }),
     enabled: Boolean(projectId && projectId !== 'demo'),
     refetchInterval(query) {
+      if (query.state.data?.profile) return false;
       const state = query.state.data?.job?.state;
-      return state === 'QUEUED' || state === 'RUNNING' ? 400 : false;
+      return state === 'QUEUED' || state === 'RUNNING' || state === 'SUCCEEDED' ? 400 : false;
     },
   });
 }

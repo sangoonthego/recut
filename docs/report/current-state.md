@@ -2,11 +2,12 @@
 
 ## 1. Current Phase
 
-**ERROR HANDLING HARDENING — PRE-CREATIVE SETUP**
+**ERROR HANDLING HARDENING — DONE**
 
-- **Status:** IMPLEMENTED — VERIFICATION BLOCKED
+- **Status:** DONE
+- **CREATIVE_SETUP_READY = YES**
 - **Last updated:** 2026-09-29
-- **Next authorized phase:** Re-run PostgreSQL/Playwright gates, then Creative Setup (not implemented)
+- **Next authorized phase:** Creative Setup (not implemented)
 
 ---
 
@@ -47,13 +48,12 @@
 - **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
 - **Later Generation Stages:** Creative Setup and all later Generation stages remain outside this slice. The wider demo remains frontend-local.
 - **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
-- **Hardening Runtime Re-verification:** The implementation and deterministic suites pass, but the latest PostgreSQL/Testcontainers and Playwright runs are blocked because no container runtime/local PostgreSQL service is available in this environment.
 
 ---
 
 ## 4. Current Blockers
 
-The latest hardening gate cannot verify PostgreSQL integration or the real browser Product → Profile flow: Testcontainers reports `Could not find a working container runtime strategy`, and Playwright's Fastify web server cannot connect to `127.0.0.1:5432`. This is an environment blocker, not an assertion failure, but Creative Setup readiness remains blocked until both suites are re-run successfully.
+No active blocker remains for Creative Setup. Docker/PostgreSQL/Testcontainers and the real browser Product → Profile flow were re-verified successfully on 2026-09-29.
 
 Live OpenAI adapter verification remains **TODO VERIFY** and requires external credentials/model configuration. This does not block the verified fake-provider architectural proof.
 
@@ -109,9 +109,9 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 | `npm run test:frontend` | PASS | 24/24 transport, mapper and Product/Profile hook tests |
 | `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
 | `npm run db:check` | PASS | Drizzle migration journal valid |
-| `npm run db:test` | BLOCKED | No working container runtime; 10 tests cancelled before execution |
+| `npm run db:test` | PASS | 10/10 PostgreSQL 18 + pgvector Testcontainers integration tests |
 | `npm run build` | PASS | 2635 modules; existing >500 kB chunk and stale caniuse-lite warnings |
-| `npm run test:e2e` | BLOCKED | Build passed; Fastify startup failed because PostgreSQL at `127.0.0.1:5432` was unavailable |
+| `npm run test:e2e` | PASS | Build passed; 1/1 Playwright Product → Profile persistence/recovery test |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
 | `git diff --check` | PASS | No whitespace errors |
 
@@ -119,9 +119,9 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 
 ## 9. Next Concrete Step
 
-**RESTORE RUNTIME VALIDATION, THEN CREATIVE SETUP**
+**CREATIVE SETUP**
 
-Start a compatible Docker/PostgreSQL runtime and re-run `npm run db:test` plus `npm run test:e2e`. After both pass, freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
+`CREATIVE_SETUP_READY = YES`. Freeze the Creative Setup contract and prerequisites before implementation, then extend the same OpenAPI → Fastify workflow → PostgreSQL → TanStack Query pattern. Do not infer later-stage readiness or implement Creative Angle in the same change.
 
 ---
 
