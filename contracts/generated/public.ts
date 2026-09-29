@@ -165,6 +165,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/creative-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Refresh-recovery snapshot containing the latest and confirmed Creative Setup and angle readiness. */
+        get: operations["getCreativeSetupState"];
+        /** @description Save or update Creative Setup draft. If latest version is approved, creates a new draft version. */
+        put: operations["saveCreativeSetup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/creative-setups/{setupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCreativeSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/creative-setups/{setupId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmCreativeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -307,6 +357,57 @@ export interface components {
             product: components["schemas"]["Product"];
             profile?: components["schemas"]["ProductProfile"];
             job?: components["schemas"]["Job"];
+        };
+        CreativeSetupInput: {
+            /** @enum {string} */
+            platform: "TikTok" | "Meta Reels" | "YouTube Shorts";
+            /** @enum {string} */
+            objective: "Chuyển đổi" | "Nhận biết" | "Click";
+            durationSeconds: number;
+            /** @enum {string} */
+            aspectRatio: "9:16" | "1:1" | "16:9";
+            language: string;
+            tone: string;
+            cta?: string;
+            creativeConstraints?: string[];
+            claimSafetyConstraints?: string[];
+            notes?: string;
+            voiceConfig?: {
+                [key: string]: unknown;
+            };
+        };
+        CreativeSetup: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            version: number;
+            /** @enum {unknown} */
+            status: "draft" | "approved" | "superseded";
+            /** @enum {string} */
+            platform: "TikTok" | "Meta Reels" | "YouTube Shorts";
+            /** @enum {string} */
+            objective: "Chuyển đổi" | "Nhận biết" | "Click";
+            durationSeconds: number;
+            /** @enum {string} */
+            aspectRatio: "9:16" | "1:1" | "16:9";
+            language: string;
+            tone: string;
+            cta?: string;
+            creativeConstraints?: string[];
+            claimSafetyConstraints?: string[];
+            notes?: string;
+            voiceConfig?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreativeSetupState: {
+            projectId: components["schemas"]["Id"];
+            setup?: components["schemas"]["CreativeSetup"];
+            creativeAngleReady: boolean;
+            versions?: components["schemas"]["CreativeSetup"][];
         };
         Job: {
             id: components["schemas"]["Id"];
@@ -735,6 +836,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductProfile"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCreativeSetupState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative Creative Setup state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeSetupState"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveCreativeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreativeSetupInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Creative Setup version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeSetup"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCreativeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeSetup"];
+                };
+            };
+            /** @description Standard error; never HTTP 200 for failure */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmCreativeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeSetup"];
                 };
             };
             /** @description Standard error */
