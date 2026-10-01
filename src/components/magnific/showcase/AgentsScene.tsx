@@ -202,7 +202,7 @@ export function AgentsScene() {
                 </div>
                 <button
                   type="button"
-                  className="w-7 h-7 rounded-full bg-stone-900 hover:bg-black text-white flex items-center justify-center transition-transform active:scale-95 shadow-sm"
+                  className="w-7 h-7 rounded-full bg-[#FE2C55] hover:bg-[#ff4065] text-white flex items-center justify-center transition-transform active:scale-95 shadow-sm shadow-[#FE2C55]/30"
                 >
                   <ArrowUp className="w-4 h-4" />
                 </button>

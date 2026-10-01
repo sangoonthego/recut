@@ -11,6 +11,13 @@ import { MagnificPricing } from '@/components/magnific/MagnificPricing';
 import { MagnificFooter } from '@/components/magnific/MagnificFooter';
 
 export function MagnificLandingPage() {
+  React.useEffect(() => {
+    document.documentElement.classList.add('landing-magnific');
+    return () => {
+      document.documentElement.classList.remove('landing-magnific');
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-black text-white antialiased selection:bg-[#FE2C55] selection:text-white font-sans overflow-x-hidden">
       {/* 00 & 01. Sticky Announcement Banner & Navigation Header */}

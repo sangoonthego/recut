@@ -81,8 +81,8 @@ export function MagnificUseCases() {
   const selectedCase = USE_CASES_DATA.find((c) => c.id === activeCase) || USE_CASES_DATA[0];
 
   return (
-    <section id="use-cases" className="w-full bg-[#F5F5F3] py-20 px-4 sm:px-8 xl:px-12 border-t border-black/5">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="use-cases" className="w-full bg-[#F5F5F3] py-20 border-t border-black/5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
@@ -115,8 +115,8 @@ export function MagnificUseCases() {
               type="button"
               onClick={() => setActiveCase(item.id)}
               className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 ${activeCase === item.id
-                ? 'bg-black text-white shadow-md'
-                : 'bg-white text-[#57534E] hover:text-black border border-black/8 hover:border-black/20'
+                ? 'bg-[#FE2C55] text-white shadow-md shadow-[#FE2C55]/25'
+                : 'bg-white text-[#57534E] hover:text-[#FE2C55] border border-black/8 hover:border-[#FE2C55]/20'
                 }`}
             >
               {item.category}
@@ -167,7 +167,7 @@ export function MagnificUseCases() {
 
               <a
                 href="#signup"
-                className="bg-black hover:bg-black/90 active:scale-[0.98] text-white font-semibold text-xs sm:text-sm h-11 px-6 rounded-xl transition-all flex items-center gap-2 shadow-md shrink-0"
+                className="bg-[#FE2C55] hover:bg-[#ff4065] active:scale-[0.98] text-white font-semibold text-xs sm:text-sm h-11 px-6 rounded-xl transition-all flex items-center gap-2 shadow-md shadow-[#FE2C55]/25 shrink-0"
               >
                 <span>Launch Workflow</span>
                 <ArrowRight className="w-4 h-4" />

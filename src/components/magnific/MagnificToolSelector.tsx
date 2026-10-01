@@ -119,8 +119,8 @@ export function MagnificToolSelector() {
   const selectedTool = TOOLS_DATA.find((t) => t.id === selectedToolId) || TOOLS_DATA[0];
 
   return (
-    <section id="tool-selector" className="w-full bg-[#F5F5F3] py-20 px-4 sm:px-8 xl:px-12 border-t border-black/5">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="tool-selector" className="w-full bg-[#F5F5F3] py-20 border-t border-black/5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
@@ -149,8 +149,8 @@ export function MagnificToolSelector() {
                 type="button"
                 onClick={() => setActiveCategory(cat.id as 'all' | 'image' | 'video' | 'audio')}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${activeCategory === cat.id
-                    ? 'bg-white text-black shadow-sm'
-                    : 'text-[#57534E] hover:text-black'
+                    ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
+                    : 'text-[#57534E] hover:text-[#FE2C55]'
                   }`}
               >
                 {cat.label}
@@ -188,7 +188,7 @@ export function MagnificToolSelector() {
                   </div>
 
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform ${isSelected ? 'bg-black text-white scale-110' : 'bg-black/5 text-[#78716C]'
+                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform ${isSelected ? 'bg-[#FE2C55] text-white scale-110 shadow-sm shadow-[#FE2C55]/30' : 'bg-black/5 text-[#78716C]'
                       }`}
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
