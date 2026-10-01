@@ -93,7 +93,7 @@ function jobRecord(row: typeof jobs.$inferSelect): ProductProfileJobRecord {
   };
 }
 
-function profileRecord(row: typeof productProfileVersions.$inferSelect, projectId: string): ProductProfileRecord {
+export function profileRecord(row: typeof productProfileVersions.$inferSelect, projectId: string): ProductProfileRecord {
   const trace = object(row.sourceTrace);
   const provenance = object(trace.provenance) as AiDto['ProductIntelligenceResult']['provenance'];
   const facts: AiDto['ProductIntelligenceResult']['facts'] = {
