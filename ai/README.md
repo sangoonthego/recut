@@ -9,6 +9,11 @@ output and decide whether it may become a business artifact.
 The subsystem is TypeScript-only and runs in process through a backend integration adapter.
 Implemented capabilities/adapters are:
 
+- Creative Angle: evidence-dependent deterministic persuasion templates produce exactly
+  three distinct directions from confirmed Profile/Setup. Backend enforces controlled-template
+  safety, provenance and ownership before committing existing jobs/ai_runs/creative_angles.
+  No real angle LLM adapter, DB ownership or downstream Script generation is included.
+
 - Product intelligence: normalize a supplied Beauty/Skincare brief without fetching source
   URLs or inventing claims, prices or reviews.
 - Variant planning: propose one parameter change from an explicit control snapshot. The
@@ -70,7 +75,7 @@ npm run typecheck
 npm run boundaries:check
 ```
 
-`ai:check` imports and exercises both deterministic capabilities. Tests cover invalid
+`ai:check` imports and exercises all three deterministic capabilities. Tests cover invalid
 structured results and downstream business validation. Python setup, pytest and model
 evaluation commands are not available yet.
 
