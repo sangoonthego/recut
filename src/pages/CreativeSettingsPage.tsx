@@ -257,7 +257,7 @@ export function CreativeSettingsPage() {
         const confirmed = await handleConfirm();
         if (!confirmed) return;
       }
-      toast.success('Thiết lập creative hoàn tất! Sẵn sàng cho Giai đoạn 4: Creative Angle.');
+      navigate(`/app/projects/${projectId}/angles`);
       return;
     }
     setLocalCreativeSettings(model);
@@ -426,8 +426,8 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                               isSelected
-                                ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                                : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                             )}
                           >
                             {tone}
@@ -478,8 +478,8 @@ export function CreativeSettingsPage() {
                               className={cn(
                                 'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                                 isSelected
-                                  ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                                  : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                                  ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                                  : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                               )}
                             >
                               {dur}
@@ -515,8 +515,8 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                               isSelected
-                                ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                                : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                             )}
                           >
                             {fmt}
@@ -548,8 +548,8 @@ export function CreativeSettingsPage() {
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                               isSelected
-                                ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                                : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                             )}
                           >
                             {obj}
@@ -579,8 +579,8 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
                         model.platform === 'TikTok'
-                          ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                          : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                       )}
                     >
                       <TikTokIcon className="h-5 w-5 text-foreground" />
@@ -599,8 +599,8 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
                         model.platform === 'Meta Reels'
-                          ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                          : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                       )}
                     >
                       <MetaReelsIcon className="h-5 w-5 text-foreground" />
@@ -619,8 +619,8 @@ export function CreativeSettingsPage() {
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
                         model.platform === 'YouTube Shorts'
-                          ? 'border-2 border-border-selected bg-surface-selected text-foreground shadow-xs font-bold'
-                          : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:bg-surface-interactive hover:text-foreground'
+                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
+                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
                       )}
                     >
                       <YouTubeIcon className="h-5 w-5 text-foreground" />

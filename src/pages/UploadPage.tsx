@@ -505,27 +505,37 @@ export function UploadPage() {
               type="button"
               onClick={() => setInputMode('link')}
               className={cn(
-                "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
+                "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group",
                 inputMode === 'link'
-                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
-                  : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-xs"
+                  ? "border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card shadow-lg shadow-primary/10 ring-1 ring-primary/20 bg-white dark:bg-card"
+                  : "border-border/80 bg-white dark:bg-card hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'link' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
+                  inputMode === 'link' ? "bg-primary text-white shadow-md shadow-primary/25" : "bg-surface-raised text-muted-foreground group-hover:text-primary group-hover:bg-primary/10"
                 )}>
                   <Link2 className="h-5 w-5" />
                 </div>
-                <span className="inline-flex items-center rounded-full bg-surface-raised px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
+                <span className={cn(
+                  "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold border transition-colors",
+                  inputMode === 'link'
+                    ? "bg-primary/10 text-primary border-primary/25"
+                    : "bg-surface-raised text-muted-foreground border-border group-hover:border-primary/25 group-hover:text-primary group-hover:bg-primary/5"
+                )}>
                   Nhanh nhất
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập từ liên kết</h3>
+                <h3 className={cn(
+                  "text-base sm:text-lg font-bold transition-colors",
+                  inputMode === 'link' ? "text-primary" : "text-foreground group-hover:text-primary"
+                )}>
+                  Nhập từ liên kết
+                </h3>
                 {inputMode === 'link' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm ring-2 ring-primary/20">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -541,27 +551,37 @@ export function UploadPage() {
               data-testid="product-manual-mode"
               onClick={() => setInputMode('manual')}
               className={cn(
-                "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group bg-card",
+                "relative flex flex-col p-5 sm:p-6 rounded-2xl border text-left transition-all duration-200 cursor-pointer group",
                 inputMode === 'manual'
-                  ? "border-2 border-border-selected bg-surface-selected shadow-xs"
-                  : "border-border hover:border-border-strong hover:bg-surface-interactive"
+                  ? "border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card shadow-lg shadow-primary/10 ring-1 ring-primary/20 bg-white dark:bg-card"
+                  : "border-border/80 bg-white dark:bg-card hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5"
               )}
             >
               <div className="flex items-center justify-between w-full mb-3">
                 <div className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                  inputMode === 'manual' ? "bg-surface text-white" : "bg-surface-raised text-muted-foreground group-hover:text-foreground"
+                  inputMode === 'manual' ? "bg-primary text-white shadow-md shadow-primary/25" : "bg-surface-raised text-muted-foreground group-hover:text-primary group-hover:bg-primary/10"
                 )}>
                   <FileEdit className="h-5 w-5" />
                 </div>
-                <span className="inline-flex items-center rounded-full bg-surface-raised px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
+                <span className={cn(
+                  "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold border transition-colors",
+                  inputMode === 'manual'
+                    ? "bg-primary/10 text-primary border-primary/25"
+                    : "bg-surface-raised text-muted-foreground border-border group-hover:border-primary/25 group-hover:text-primary group-hover:bg-primary/5"
+                )}>
                   Kiểm soát nhiều hơn
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-foreground">Nhập thủ công</h3>
+                <h3 className={cn(
+                  "text-base sm:text-lg font-bold transition-colors",
+                  inputMode === 'manual' ? "text-primary" : "text-foreground group-hover:text-primary"
+                )}>
+                  Nhập thủ công
+                </h3>
                 {inputMode === 'manual' && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shrink-0 shadow-sm ring-2 ring-primary/20">
                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                   </span>
                 )}
@@ -770,8 +790,8 @@ export function UploadPage() {
                         className={cn(
                           "flex flex-col rounded-2xl border bg-card p-3 shadow-sm transition-all text-left relative group cursor-pointer",
                           isSelected
-                            ? "border-2 border-border-selected bg-surface-selected shadow-md"
-                            : "border-border hover:border-border-strong hover:bg-surface-interactive hover:shadow-md"
+                            ? "border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card shadow-md ring-1 ring-primary/20 bg-white dark:bg-card"
+                            : "border-border/80 bg-white dark:bg-card hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5"
                         )}
                       >
                         <div className="w-full aspect-video rounded-xl overflow-hidden bg-surface-alt mb-2.5">
@@ -865,7 +885,7 @@ export function UploadPage() {
                         placeholder="Nuvia Ceramide Barrier Cream"
                         className={cn(
                           "h-10 text-sm rounded-xl",
-                          validationErrors.name && "border-red-400 focus-visible:ring-red-400"
+                          validationErrors.name && "border-red-400 focus:border-red-500 focus:ring-red-400/20 focus-visible:border-red-500 focus-visible:ring-red-400/20"
                         )}
                       />
                       {validationErrors.name && (
@@ -965,7 +985,7 @@ export function UploadPage() {
                       placeholder="Mô tả công dụng cốt lõi, cảm giác khi dùng và điểm khác biệt của sản phẩm..."
                       className={cn(
                         "text-sm rounded-xl resize-none",
-                        validationErrors.description && "border-red-400 focus-visible:ring-red-400"
+                        validationErrors.description && "border-red-400 focus:border-red-500 focus:ring-red-400/20 focus-visible:border-red-500 focus-visible:ring-red-400/20"
                       )}
                     />
                     {validationErrors.description && (
@@ -1069,8 +1089,8 @@ export function UploadPage() {
                             className={cn(
                               "relative flex flex-col items-center rounded-xl border p-2 text-center transition-all cursor-pointer group",
                               isChosen
-                                ? "border-2 border-border-selected bg-surface-selected ring-1 ring-border-selected"
-                                : "border-border hover:border-border-strong bg-surface hover:bg-surface-interactive"
+                                ? "border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card ring-1 ring-primary/20 bg-white dark:bg-card"
+                                : "border-border/80 bg-white dark:bg-card hover:border-primary/40 hover:shadow-xs"
                             )}
                           >
                             <div className="w-full aspect-square rounded-lg overflow-hidden bg-card mb-1.5">
