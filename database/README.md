@@ -96,6 +96,12 @@ capability code never import Drizzle or `pg` directly.
 The `jobs` table is the durable business job record. pg-boss wiring is intentionally deferred to
 the worker phase; its future queue tables do not replace ReCut job identity, ownership, or status.
 
+Creative Angle uses existing `creative_angles` batch/rank/setup/AI-run references; structured
+candidate content and Profile context live in validated immutable AI input/output snapshots.
+Rank is display position only. Project locks serialize acceptance, completion and ONE confirmation;
+historical selected batches remain unchanged. No migration was required for this vertical slice.
+Direct SQL bypasses these application invariants and is not an approved business write interface.
+
 See [pipeline semantics](../docs/product/pipeline-contract.md),
 [architecture](../docs/architecture/app-architecture.md), and
 [API conventions](../docs/engineering/api-contract.md).

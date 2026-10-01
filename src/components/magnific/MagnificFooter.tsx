@@ -5,10 +5,10 @@ export function MagnificFooter() {
   return (
     <footer className="w-full bg-black text-white selection:bg-[#FE2C55] selection:text-white">
       {/* Pre-Footer CTA Banner ("Be Magnific") */}
-      <div className="w-full border-t border-b border-white/10 bg-gradient-to-b from-[#180a12] via-[#0d0509] to-black py-20 px-4 sm:px-8 xl:px-12 relative overflow-hidden">
+      <div className="w-full border-t border-b border-white/10 bg-gradient-to-b from-[#180a12] via-[#0d0509] to-black py-20 relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-[#FE2C55]/15 rounded-full blur-[120px] pointer-events-none" />
 
-        <div className="max-w-4xl mx-auto text-center relative z-10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8 xl:px-12 text-center relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white mb-6 border border-white/10">
             <Sparkles className="w-3.5 h-3.5 text-[#FE2C55]" />
             <span>Join 1M+ Creators Worldwide</span>
@@ -25,14 +25,14 @@ export function MagnificFooter() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <a
               href="#signup"
-              className="bg-white text-black font-semibold text-sm sm:text-base h-12 px-8 rounded-xl hover:bg-white/90 active:scale-[0.98] transition-all flex items-center gap-2 shadow-xl"
+              className="bg-[#FE2C55] hover:bg-[#ff4065] text-white font-semibold text-sm sm:text-base h-12 px-8 rounded-xl active:scale-[0.98] transition-all flex items-center gap-2 shadow-xl shadow-[#FE2C55]/25"
             >
               <span>Start creating</span>
               <ArrowRight className="w-4 h-4" />
             </a>
             <a
               href="#contact-sales"
-              className="bg-zinc-900 text-white font-semibold text-sm sm:text-base h-12 px-8 rounded-xl hover:bg-zinc-800 border border-white/15 transition-all flex items-center gap-2"
+              className="bg-white/10 hover:bg-white/15 text-white font-semibold text-sm sm:text-base h-12 px-8 rounded-xl border border-white/20 transition-all flex items-center gap-2"
             >
               <span>Talk to Enterprise</span>
             </a>
@@ -41,7 +41,7 @@ export function MagnificFooter() {
       </div>
 
       {/* Main Multi-Column Directory Footer */}
-      <div className="max-w-[1360px] mx-auto py-16 px-4 sm:px-8 xl:px-12">
+      <div className="max-w-[1440px] mx-auto py-16 px-4 sm:px-6 md:px-8 xl:px-12">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-8 lg:gap-12">
           {/* Brand & Mission Column (col-span-4) */}
           <div className="col-span-2 md:col-span-4 space-y-4">

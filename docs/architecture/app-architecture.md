@@ -9,7 +9,7 @@
 
 VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Tailwind/shadcn/Radix,
 Recharts and local media. Zustand remains for local/demo state; TanStack Query owns the
-integrated Product/Profile/job snapshots.
+integrated Product/Profile, Creative Setup, Creative Angle and job snapshots.
 
 VERIFIED Product Profile runtime: a Fastify 5 TypeScript modular monolith backed by PostgreSQL 18,
 Drizzle and a bounded `node-postgres` pool. One in-process polling dispatcher invokes stateless fake
@@ -24,7 +24,8 @@ Product/Profile UI → TanStack Query/generated API → Fastify workflow → Pos
 
 Backend owns authoritative state for the integrated Product/Profile workflow. Frontend owns
 presentation, navigation and local interaction state; AI proposes structured outputs only.
-Later Generation stages and the Optimizer demo remain frontend-local, so the whole app is not yet
+Creative Setup and Creative Angle project routes are also backend-authoritative. Control Script
+and later Generation stages plus the Optimizer demo remain frontend-local; the whole app is not
 server-backed.
 
 ## Module responsibilities
@@ -35,7 +36,7 @@ server-backed.
 - Backend HTTP: authentication, body limits, schema validation and standard errors.
 - Backend workflow: ownership, idempotency, lifecycle, AI call and artifact commit.
 - Backend modules: private persistence records, mappers and controlled-change rules.
-- AI: deterministic product intelligence and variant planning; no business DB access.
+- AI: deterministic product intelligence, Creative Angle reasoning and variant planning; no business DB access.
 - Contracts: one schema/spec source; generated types are derived.
 - Add provider/render/storage adapters only when there is a real implementation.
 
@@ -58,10 +59,17 @@ OpenAI execution is optional and implemented but not runtime-verified without lo
 
 ## SEQ-GEN-02 — Creative angle → script
 
-VERIFIED demo: selected angles live in the store; ScriptPage holds local alternatives
-and stores an approved script ID/version. No server request occurs.
-PROPOSED adoption: verify setup/angle ownership/version → async script capability →
-immutable ScriptVersion → approval command. These endpoints/persistence are not implemented.
+Integrated Creative Angle: latest approved Profile + latest approved Setup → immutable accepted
+job context → PLANNING → stateless deterministic three-candidate capability → Ajv + controlled
+grounding policy → atomic AI-run/candidate/Job commit → explicit ONE confirmation. Project locks
+serialize generations and confirmation; stale batch/context is rejected. Existing batch/rank and
+AI snapshots preserve identity, explained content and historical selected batches without schema
+change. TanStack Query restores the same candidates and confirmation after refresh. No Script
+request is made; readiness is derived from current context and confirmed active batch.
+
+Separate demo: selected angles live in Zustand; ScriptPage remains frontend-local.
+PROPOSED next phase: verify setup/angle ownership/version → async script capability →
+immutable ScriptVersion → approval command. Script endpoints are not implemented.
 
 ## SEQ-GEN-03 — Controlled variant generation
 
@@ -95,7 +103,9 @@ Approved/generated artifacts must not be overwritten in later persistence integr
 ## Route, persistence and authorization audit
 
 URL is navigation, not business progression. Optimizer derives getHighestUnlockedStep.
-Generation currently bypasses RouteGuard; prerequisites are not enforced. Arrays contain
+The frontend-local Generation demo bypasses RouteGuard; its prerequisites are not enforced.
+Integrated Creative Setup/Angle commands enforce approved prerequisites and ownership in the backend.
+Arrays contain
 dna, strategy, content and test-gen names that are not registered routes. Variants Continue
 uses the shared test route. These pre-existing gaps are preserved, not concealed.
 
@@ -113,7 +123,7 @@ versions, retry and cancellation. Never infer completion from navigation or an a
 | Keep demo/source layout | VERIFIED, retained | Working shell; no migration prerequisite | Demo remains local state |
 | OpenAPI 3.1 JSON/shared schema | VERIFIED | Public and internal types regenerate with drift checks | Contract changes require coordinated regeneration |
 | Fastify modular monolith | VERIFIED | Product/Profile routes delegate to application workflows | Later feature routes remain unimplemented |
-| PostgreSQL repositories | VERIFIED for Product/Profile slice | Transactional version/job/AI-run persistence and refresh recovery | Requires PostgreSQL; legacy file adapter is regression-only |
+| PostgreSQL repositories | VERIFIED for Product/Profile, Setup and Angle | Transactional version/generation/job/AI-run persistence and refresh recovery | Requires PostgreSQL; legacy file adapter is regression-only |
 | In-process job dispatcher | VERIFIED, development-scoped | Persistent business jobs with a small local executor | No distributed lease/pg-boss worker yet |
 | Replaceable AI providers | Fake VERIFIED; OpenAI adapter IMPLEMENTED/TODO VERIFY | Deterministic E2E is offline; provider boundary stays vendor-neutral | Real runtime needs credentials/model configuration |
 | Production identity/deployment | TODO VERIFY | Local bearer identity and loopback runtime only | No production-readiness claim |

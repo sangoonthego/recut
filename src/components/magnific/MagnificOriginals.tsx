@@ -52,8 +52,8 @@ export function MagnificOriginals() {
   const [playingId, setPlayingId] = useState<string | null>(null);
 
   return (
-    <section id="gallery" className="w-full bg-[#F5F5F3] py-20 px-4 sm:px-8 xl:px-12 border-t border-black/5">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="gallery" className="w-full bg-[#F5F5F3] py-20 border-t border-black/5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">

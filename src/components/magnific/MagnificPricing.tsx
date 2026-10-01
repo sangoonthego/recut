@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, HelpCircle, ChevronDown, ChevronUp, Sparkles, ArrowRight, Zap } from 'lucide-react';
+import { Check, HelpCircle, ChevronDown, Sparkles, ArrowRight, Zap } from 'lucide-react';
 
 interface PricingTier {
   id: string;
@@ -121,8 +121,8 @@ export function MagnificPricing() {
   };
 
   return (
-    <section id="pricing" className="w-full bg-[#F5F5F3] py-24 px-4 sm:px-8 xl:px-12 border-t border-black/5">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="pricing" className="w-full bg-[#F5F5F3] py-24 border-t border-black/5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-4">
@@ -279,30 +279,62 @@ export function MagnificPricing() {
             </h3>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
             {FAQS_DATA.map((faq, index) => {
               const isOpen = openFaqIndex === index;
               return (
                 <div
                   key={faq.q}
-                  className="rounded-2xl bg-white border border-black/8 overflow-hidden transition-all shadow-sm"
+                  className={`group rounded-2xl bg-white border transition-all duration-300 ease-out overflow-hidden ${
+                    isOpen
+                      ? 'border-[#FE2C55]/30 shadow-md ring-1 ring-[#FE2C55]/15'
+                      : 'border-black/8 hover:border-black/15 shadow-sm hover:shadow-md'
+                  }`}
                 >
                   <button
                     type="button"
+                    id={`faq-trigger-${index}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-answer-${index}`}
                     onClick={() => toggleFaq(index)}
-                    className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 font-semibold text-base sm:text-lg text-[#1C1917] hover:text-[#FE2C55] transition-colors"
+                    className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 font-semibold text-base sm:text-lg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FE2C55] rounded-2xl"
                   >
-                    <span>{faq.q}</span>
-                    <div className="shrink-0 text-zinc-400">
-                      {isOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    <span
+                      className={`transition-colors duration-200 ${
+                        isOpen ? 'text-[#FE2C55]' : 'text-[#1C1917] group-hover:text-[#FE2C55]'
+                      }`}
+                    >
+                      {faq.q}
+                    </span>
+                    <div
+                      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ease-out ${
+                        isOpen
+                          ? 'bg-[#FE2C55]/10 text-[#FE2C55] rotate-180'
+                          : 'bg-black/5 text-zinc-400 group-hover:text-zinc-700 group-hover:bg-black/8 rotate-0'
+                      }`}
+                    >
+                      <ChevronDown className="w-4 h-4 transition-transform duration-300" />
                     </div>
                   </button>
 
-                  {isOpen && (
-                    <div className="px-5 sm:px-6 pb-6 text-sm sm:text-base text-[#57534E] leading-relaxed border-t border-black/5 pt-4">
-                      {faq.a}
+                  <div
+                    id={`faq-answer-${index}`}
+                    role="region"
+                    aria-labelledby={`faq-trigger-${index}`}
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div
+                        className={`px-5 sm:px-6 pb-6 text-sm sm:text-base text-[#57534E] leading-relaxed border-t border-black/5 pt-4 transition-transform duration-300 ease-out ${
+                          isOpen ? 'translate-y-0' : '-translate-y-1'
+                        }`}
+                      >
+                        {faq.a}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}

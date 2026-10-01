@@ -46,63 +46,63 @@ export function MagnificNav() {
       {/* 02. Main Header Navbar */}
       <header
         role="banner"
-        className={`w-full transition-all duration-200 ${
+        className={`w-full transition-all duration-200 relative ${
           isScrolled
             ? 'bg-black/80 backdrop-blur-md border-b border-white/10 shadow-lg'
             : 'bg-black/30 backdrop-blur-md border-b border-white/[0.06]'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto px-6 sm:px-8 h-16 flex items-center justify-between">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12 h-16 flex items-center justify-between">
           {/* Left: Logo & Desktop Links */}
-          <div className="flex items-center gap-8 xl:gap-10">
+          <div className="flex items-center gap-4 sm:gap-6 xl:gap-8 min-w-0">
             {/* Mobile Hamburger Toggle */}
             <button
               type="button"
               aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-1.5 text-white hover:text-zinc-300 focus:outline-none"
+              className="lg:hidden p-1.5 text-white hover:text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg shrink-0"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
 
             {/* Magnific Logo */}
-            <a href="#top" className="flex items-center">
+            <a href="#top" className="flex items-center shrink-0">
               <MagnificLogo size="md" />
             </a>
 
             {/* Desktop Navigation Links */}
             <nav
               aria-label="Main Navigation"
-              className="hidden lg:flex items-center gap-6 xl:gap-8 text-base font-normal text-white"
+              className="hidden lg:flex items-center gap-3.5 xl:gap-6 2xl:gap-8 text-sm xl:text-base font-normal text-white"
             >
               <a
                 href="#creative-suite"
-                className="hover:text-[#FE2C55] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors whitespace-nowrap"
               >
                 Creative Suite
               </a>
               <a
                 href="#stock"
-                className="hover:text-[#FE2C55] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors whitespace-nowrap"
               >
                 Stock
               </a>
               <a
                 href="#resources"
-                className="hover:text-[#FE2C55] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors whitespace-nowrap"
               >
                 Resources
               </a>
               <a
                 href="#enterprise"
-                className="hover:text-[#FE2C55] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors whitespace-nowrap"
               >
                 Enterprise
               </a>
               <a
                 href="#pricing"
-                className="hover:text-[#FE2C55] transition-colors"
+                className="hover:text-[#FE2C55] transition-colors whitespace-nowrap"
               >
                 Pricing
               </a>
@@ -110,15 +110,15 @@ export function MagnificNav() {
           </div>
 
           {/* Right: Search + Login + Signup */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 shrink-0">
             {/* Desktop Search / Prompt Pill */}
             <button
               type="button"
               onClick={() => {}}
-              className="hidden md:flex items-center gap-2 h-10 px-4 rounded-lg border border-white/15 bg-white/5 text-zinc-300 text-sm hover:border-white/30 hover:bg-white/10 transition-all cursor-text min-w-[180px] lg:min-w-[200px]"
+              className="hidden md:flex items-center gap-2 h-9 xl:h-10 px-3 xl:px-4 rounded-lg border border-white/15 bg-white/5 text-zinc-300 text-xs xl:text-sm hover:border-white/30 hover:bg-white/10 transition-all cursor-text w-[130px] lg:w-[155px] xl:w-[190px]"
             >
-              <Search className="w-4 h-4 text-zinc-400 shrink-0" />
-              <span className="text-zinc-400 font-normal">Search or create</span>
+              <Search className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-zinc-400 shrink-0" />
+              <span className="text-zinc-400 font-normal truncate">Search or create</span>
             </button>
 
             {/* Mobile Search Icon Button */}
@@ -133,7 +133,7 @@ export function MagnificNav() {
             {/* Log in */}
             <Link
               to="/auth"
-              className="text-white hover:text-zinc-200 text-sm font-medium px-3 py-2 transition-colors hidden sm:inline-block"
+              className="text-white hover:text-zinc-200 text-xs xl:text-sm font-medium px-2.5 xl:px-3 py-1.5 transition-colors hidden sm:inline-block whitespace-nowrap"
             >
               Log in
             </Link>
@@ -141,7 +141,7 @@ export function MagnificNav() {
             {/* Sign up / Mobile Log in Button */}
             <Link
               to="/auth"
-              className="bg-white text-black font-semibold text-sm px-4 py-2 rounded-lg hover:bg-white/90 active:scale-[0.98] transition-all shadow-sm"
+              className="bg-white text-black font-semibold text-xs xl:text-sm px-3.5 xl:px-4 py-2 rounded-lg hover:bg-white/90 active:scale-[0.98] transition-all shadow-sm whitespace-nowrap"
             >
               <span className="hidden sm:inline">Sign up</span>
               <span className="sm:hidden">Log in</span>
@@ -151,7 +151,7 @@ export function MagnificNav() {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-x-0 top-[104px] bg-black/95 backdrop-blur-xl border-b border-white/10 px-6 py-6 shadow-2xl flex flex-col gap-4 animate-in fade-in slide-in-from-top-2 duration-200 z-40">
+          <div className="lg:hidden absolute top-full inset-x-0 bg-black/95 backdrop-blur-xl border-b border-white/10 px-6 py-6 shadow-2xl flex flex-col gap-4 animate-in fade-in slide-in-from-top-2 duration-200 z-50 max-h-[calc(100vh-100%)] overflow-y-auto">
             <nav className="flex flex-col gap-4 text-lg font-medium text-white">
               <a
                 href="#creative-suite"

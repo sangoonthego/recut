@@ -14,14 +14,14 @@ export function MagnificContainer({
 }: MagnificContainerProps) {
   const sizeClasses = {
     narrow: 'max-w-4xl',
-    default: 'max-w-7xl',
-    wide: 'max-w-[1400px]',
+    default: 'max-w-[1440px]',
+    wide: 'max-w-[1440px]',
     full: 'w-full',
   }[size];
 
   return (
     <div
-      className={`mx-auto px-4 sm:px-6 lg:px-8 ${sizeClasses} ${className}`}
+      className={`w-full mx-auto px-4 sm:px-6 md:px-8 xl:px-12 ${sizeClasses} ${className}`}
       {...props}
     >
       {children}

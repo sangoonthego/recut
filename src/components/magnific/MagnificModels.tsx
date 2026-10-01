@@ -122,8 +122,8 @@ export function MagnificModels() {
   });
 
   return (
-    <section id="models" className="w-full bg-[#F5F5F3] py-20 px-4 sm:px-8 xl:px-12 border-t border-black/5">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="models" className="w-full bg-[#F5F5F3] py-20 border-t border-black/5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="max-w-2xl">
@@ -145,8 +145,8 @@ export function MagnificModels() {
               type="button"
               onClick={() => setFilter('all')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${filter === 'all'
-                  ? 'bg-white text-black shadow-sm'
-                  : 'text-[#57534E] hover:text-black'
+                  ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
+                  : 'text-[#57534E] hover:text-[#FE2C55]'
                 }`}
             >
               All Models ({MODELS_DATA.length})
@@ -155,8 +155,8 @@ export function MagnificModels() {
               type="button"
               onClick={() => setFilter('image')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${filter === 'image'
-                  ? 'bg-white text-black shadow-sm'
-                  : 'text-[#57534E] hover:text-black'
+                  ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
+                  : 'text-[#57534E] hover:text-[#FE2C55]'
                 }`}
             >
               <ImageIcon className="w-3 h-3" />
@@ -166,8 +166,8 @@ export function MagnificModels() {
               type="button"
               onClick={() => setFilter('video')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${filter === 'video'
-                  ? 'bg-white text-black shadow-sm'
-                  : 'text-[#57534E] hover:text-black'
+                  ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
+                  : 'text-[#57534E] hover:text-[#FE2C55]'
                 }`}
             >
               <Video className="w-3 h-3" />
@@ -198,7 +198,7 @@ export function MagnificModels() {
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${model.badge === 'HOT' || model.badge === 'NEW'
                           ? 'bg-[#FE2C55]/10 text-[#FE2C55] border border-[#FE2C55]/20'
-                          : 'bg-black text-white'
+                          : 'bg-[#FE2C55] text-white shadow-xs shadow-[#FE2C55]/25'
                         }`}
                     >
                       {model.badge}
@@ -236,7 +236,7 @@ export function MagnificModels() {
 
                 <button
                   type="button"
-                  className="w-full h-9 rounded-lg bg-black/5 hover:bg-black hover:text-white text-black font-semibold text-xs flex items-center justify-center gap-2 transition-all duration-200"
+                  className="w-full h-9 rounded-lg bg-black/5 hover:bg-[#FE2C55] hover:text-white text-black font-semibold text-xs flex items-center justify-center gap-2 transition-all duration-200 hover:shadow-md hover:shadow-[#FE2C55]/20"
                 >
                   <span>Open in Canvas</span>
                   <ArrowRight className="w-3.5 h-3.5" />

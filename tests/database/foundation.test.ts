@@ -13,6 +13,10 @@ import { CreativeSetupApplicationService } from '../../server/src/workflows/crea
 import { FakeProductIntelligenceProvider } from '../../server/src/integrations/ai/product-intelligence';
 import { AppError } from '../../server/src/shared/errors';
 import type { CreativeSetupInputRecord } from '../../server/src/modules/creative-setup/repository';
+import { PostgresCreativeAngleRepository } from '../../server/src/shared/persistence/postgresCreativeAngleRepository';
+import { CreativeAngleApplicationService } from '../../server/src/workflows/creative-angle/service';
+import { FakeCreativeAngleProvider, executeValidatedCreativeAngles } from '../../server/src/integrations/ai/creative-angle';
+import { buildFastifyApp } from '../../server/src/fastify-app';
 
 // The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -429,5 +433,169 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal(latestRows.rowCount, 1);
     assert.equal(latestRows.rows[0].status, 'draft');
     assert.ok(['Clinical', 'Tối giản'].includes(latestRows.rows[0].tone));
+  });
+
+  async function angleFixture(offset: number, behavior: 'valid' | 'invalid-output' | 'provider-error' = 'valid') {
+    const { userId, projectId } = await createOwnerProject(offset);
+    const profiles = new ProductProfileApplicationService(repository, new PostgresProductProfileRepository(context.db), new FakeProductIntelligenceProvider());
+    const setups = new CreativeSetupApplicationService(repository, new PostgresCreativeSetupRepository(context.db));
+    const repo = new PostgresCreativeAngleRepository(context.db);
+    const provider = new FakeCreativeAngleProvider(behavior);
+    const angles = new CreativeAngleApplicationService(repo, provider);
+    const product = await profiles.putProduct(userId, projectId, { name: 'Nuvia Barrier Cream', brand: 'Nuvia', category: 'Skincare',
+      description: 'Thông tin do người dùng cung cấp', benefits: ['Hỗ trợ dưỡng ẩm'], ingredients: ['Ceramide NP'] });
+    await profiles.startGeneration(userId, product.id, `profile-${offset}`, {});
+    await profiles.processNext();
+    const profile = (await profiles.getState(userId, projectId)).profile!;
+    await profiles.confirmProfile(userId, profile.id);
+    const setupInput: CreativeSetupInputRecord = { platform: 'Meta Reels', objective: 'Nhận biết', durationSeconds: 28,
+      aspectRatio: '1:1', language: 'vi', tone: 'Tự nhiên', claimSafetyConstraints: ['Không suy diễn hiệu quả'] };
+    const setup = await setups.saveSetup(userId, projectId, setupInput);
+    await setups.confirmSetup(userId, setup.id);
+    return { userId, projectId, repo, provider, angles, profiles, setups, setupInput, product };
+  }
+
+  it('Creative Angle HTTP/DB enforces prerequisites and ownership, persists three, confirms ONE, restores via fresh repository', async () => {
+    const f = await angleFixture(500);
+    const app = buildFastifyApp({ productProfile: f.profiles, creativeSetup: f.setups, creativeAngle: f.angles },
+      new Map([['angle-owner', f.userId], ['other-owner', id(400)]]), false);
+    const headers = { authorization: 'Bearer angle-owner' };
+    try {
+      const { userId, projectId } = await createOwnerProject(510);
+      await assert.rejects(f.angles.generate(userId, projectId, 'no-profile', {}), (e: unknown) => e instanceof AppError && e.code === 'PROFILE_NOT_CONFIRMED');
+      const path = `/api/v1/projects/${f.projectId}/creative-angles`;
+      assert.equal((await app.inject({ method: 'GET', url: path, headers: { authorization: 'Bearer other-owner' } })).statusCode, 404);
+      const accepted = await app.inject({ method: 'POST', url: path + '/generate', headers: { ...headers, 'idempotency-key': 'first' }, payload: {} });
+      assert.equal(accepted.statusCode, 202);
+      const jobId = accepted.json().jobId;
+      assert.equal((await app.inject({ method: 'GET', url: `/api/v1/jobs/${jobId}`, headers })).json().state, 'QUEUED');
+      await f.angles.processNext();
+      const state = (await app.inject({ method: 'GET', url: path, headers })).json();
+      assert.equal(state.candidates.length, 3);
+      assert.equal(state.controlScriptReady, false);
+      assert.equal(state.setup.platform, 'Meta Reels'); // Confirmed values override default TikTok/9:16/15s.
+      assert.equal(state.setup.durationSeconds, 28);
+      assert.equal(state.setup.aspectRatio, '1:1');
+      assert.ok(state.candidates.every((a: { profileId: string; setupId: string; generationId: string }) =>
+        a.profileId === state.profile.id && a.setupId === state.setup.id && a.generationId === jobId));
+      const chosenId = state.candidates[1].id;
+      assert.equal((await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers: { authorization: 'Bearer other-owner' } })).statusCode, 404);
+      const confirmed = await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers });
+      assert.equal(confirmed.json().status, 'selected');
+      assert.equal((await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers })).json().confirmedAt, confirmed.json().confirmedAt);
+      const reloaded = await new PostgresCreativeAngleRepository(context.db).getState(f.projectId, f.userId);
+      assert.deepEqual(reloaded.candidates.map(a => a.id), state.candidates.map((a: { id: string }) => a.id));
+      assert.equal(reloaded.candidates.filter(a => a.status === 'selected').length, 1);
+      assert.equal(reloaded.controlScriptReady, true);
+      const project = await repository.findOwnedProject(f.projectId, f.userId);
+      assert.equal(project?.status, 'ANGLE_SELECTED');
+      const runs = await context.pool.query('select input_snapshot, output_snapshot, config, status from ai_runs where job_id=$1', [jobId]);
+      assert.equal(runs.rows[0].status, 'succeeded');
+      assert.equal(runs.rows[0].input_snapshot.profile.id, state.profile.id);
+      assert.equal(runs.rows[0].output_snapshot.candidates.length, 3);
+      assert.equal(runs.rows[0].config.simulated, true);
+      const scripts = await context.pool.query('select count(*)::int n from scripts where project_id=$1', [f.projectId]);
+      assert.equal(scripts.rows[0].n, 0);
+    } finally { await app.close(); }
+  });
+
+  it('Creative Angle serializes duplicate generation, competing confirmations and regeneration while preserving confirmed history', async () => {
+    const f = await angleFixture(520);
+    const requests = await Promise.all([f.angles.generate(f.userId, f.projectId, 'double-a', {}), f.angles.generate(f.userId, f.projectId, 'double-a', {})]);
+    assert.equal(requests[0].jobId, requests[1].jobId);
+    await assert.rejects(f.angles.generate(f.userId, f.projectId, 'double-b', {}), (e: unknown) => e instanceof AppError && e.code === 'ANGLE_GENERATION_ACTIVE');
+    assert.equal((await f.angles.generate(f.userId, f.projectId, 'double-a', {})).jobId, requests[0].jobId);
+    await f.angles.processNext();
+    const first = await f.angles.getState(f.userId, f.projectId);
+    const results = await Promise.allSettled([f.angles.confirm(f.userId, first.candidates[0].id), f.angles.confirm(f.userId, first.candidates[1].id)]);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    const old = (await f.angles.getState(f.userId, f.projectId)).candidates.find(a => a.status === 'selected')!;
+    const race = await Promise.allSettled([f.angles.generate(f.userId, f.projectId, 'second', {}), f.angles.confirm(f.userId, old.id)]);
+    assert.equal(race[0].status, 'fulfilled');
+    await assert.rejects(f.angles.confirm(f.userId, old.id), (e: unknown) => e instanceof AppError && e.code === 'ANGLE_NOT_CONFIRMABLE');
+    const running = await f.angles.getState(f.userId, f.projectId);
+    assert.equal(running.controlScriptReady, false);
+    assert.equal(running.history[0].confirmedAt, old.confirmedAt);
+    await f.angles.processNext();
+    const second = await f.angles.getState(f.userId, f.projectId);
+    assert.equal(second.candidates[0].batch, 2);
+    await f.angles.confirm(f.userId, second.candidates[2].id);
+    const final = await f.angles.getState(f.userId, f.projectId);
+    assert.equal(final.history[0].id, old.id);
+    assert.equal(final.history[0].status, 'selected');
+    assert.equal(final.controlScriptReady, true);
+    const count = await context.pool.query('select count(*)::int n from creative_angles where project_id=$1', [f.projectId]);
+    assert.equal(count.rows[0].n, 6);
+  });
+
+  it('Creative Angle rejects stale setup/profile context at confirmation and completion without persisting artifacts', async () => {
+    const f = await angleFixture(540);
+    const pending = await f.angles.generate(f.userId, f.projectId, 'stale-run', {});
+    const job = (await f.repo.claim())!;
+    const runId = await f.repo.beginRun(job, f.provider.descriptor);
+    const output = await executeValidatedCreativeAngles(f.provider, job.input);
+    const newSetup = await f.setups.saveSetup(f.userId, f.projectId, { ...f.setupInput, tone: 'Tối giản' });
+    await assert.rejects(f.angles.getState(f.userId, f.projectId), (e: unknown) => e instanceof AppError && e.code === 'CREATIVE_SETUP_NOT_CONFIRMED');
+    await f.setups.confirmSetup(f.userId, newSetup.id);
+    await assert.rejects(f.repo.complete(job, runId, output, 1));
+    await f.repo.fail(job, runId, 'ANGLE_CONTEXT_STALE', false, 1);
+    const state = await f.angles.getState(f.userId, f.projectId);
+    assert.equal(state.candidates.length, 0);
+    assert.equal(state.job?.id, pending.jobId);
+    assert.equal(state.contextCurrent, false);
+    await f.angles.generate(f.userId, f.projectId, 'current-context', {});
+    await f.angles.processNext();
+    const generated = await f.angles.getState(f.userId, f.projectId);
+    const newerSetup = await f.setups.saveSetup(f.userId, f.projectId, { ...f.setupInput, durationSeconds: 20 });
+    await f.setups.confirmSetup(f.userId, newerSetup.id);
+    await assert.rejects(f.angles.confirm(f.userId, generated.candidates[0].id), (e: unknown) => e instanceof AppError && e.code === 'ANGLE_CONTEXT_STALE');
+    await f.profiles.startGeneration(f.userId, f.product.id, 'new-profile', {});
+    await f.profiles.processNext();
+    await assert.rejects(f.angles.generate(f.userId, f.projectId, 'profile-draft', {}), (e: unknown) => e instanceof AppError && e.code === 'PROFILE_NOT_CONFIRMED');
+    const profile = (await f.profiles.getState(f.userId, f.projectId)).profile!;
+    await f.profiles.confirmProfile(f.userId, profile.id);
+    assert.equal((await f.angles.getState(f.userId, f.projectId)).controlScriptReady, false);
+  });
+
+  it('Creative Angle invalid output fails finally and atomically creates no candidates', async () => {
+    const f = await angleFixture(560, 'invalid-output');
+    const accepted = await f.angles.generate(f.userId, f.projectId, 'invalid', {});
+    await f.angles.processNext();
+    const state = await f.angles.getState(f.userId, f.projectId);
+    assert.equal(state.job?.state, 'FAILED_FINAL');
+    assert.equal(state.job?.error?.code, 'AI_SCHEMA_INVALID');
+    assert.equal(state.candidates.length, 0);
+    const runs = await context.pool.query('select status, error_code, output_snapshot from ai_runs where job_id=$1', [accepted.jobId]);
+    assert.equal(runs.rows[0].status, 'failed');
+    assert.equal(runs.rows[0].output_snapshot, null);
+  });
+
+  it('Creative Angle worker interruption/retry reuses identity, bounds attempts, finishes failed AI runs and supports cancellation', async () => {
+    const f = await angleFixture(580);
+    const accepted = await f.angles.generate(f.userId, f.projectId, 'interrupted', {});
+    const job = (await f.repo.claim())!;
+    await f.repo.beginRun(job, f.provider.descriptor);
+    assert.equal(await f.angles.recoverInterruptedJobs(), 1);
+    assert.equal((await f.angles.getJob(f.userId, accepted.jobId)).state, 'FAILED_RETRYABLE');
+    const interruptedRuns = await context.pool.query('select status, error_code from ai_runs where job_id=$1', [accepted.jobId]);
+    assert.equal(interruptedRuns.rows[0].error_code, 'WORKER_INTERRUPTED');
+    const retries = await Promise.all([f.angles.retryJob(f.userId, accepted.jobId), f.angles.retryJob(f.userId, accepted.jobId)]);
+    assert.ok(retries.every(j => j.id === accepted.jobId));
+    await f.angles.processNext();
+    assert.equal((await f.angles.getState(f.userId, f.projectId)).candidates.length, 3);
+    const failed = new CreativeAngleApplicationService(f.repo, new FakeCreativeAngleProvider('provider-error'));
+    const errorJob = await failed.generate(f.userId, f.projectId, 'provider-error', {});
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await failed.processNext();
+      const state = await failed.getJob(f.userId, errorJob.jobId);
+      assert.equal(state.attempt, attempt);
+      assert.equal(state.state, attempt === 3 ? 'FAILED_FINAL' : 'FAILED_RETRYABLE');
+      if (attempt < 3) await failed.retryJob(f.userId, errorJob.jobId);
+    }
+    await assert.rejects(failed.retryJob(f.userId, errorJob.jobId), (e: unknown) => e instanceof AppError && e.code === 'JOB_NOT_RETRYABLE');
+    const cancelled = await f.angles.generate(f.userId, f.projectId, 'cancelled', {});
+    assert.equal((await f.angles.cancelJob(f.userId, cancelled.jobId)).state, 'CANCELLED');
+    assert.equal((await f.angles.cancelJob(f.userId, cancelled.jobId)).state, 'CANCELLED');
+    assert.equal(await f.angles.processNext(), false);
   });
 });

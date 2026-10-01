@@ -20,6 +20,13 @@ The Product/Profile surface owns Product create/read/update, durable Profile gen
 project-scoped recovery state, immutable Profile reads, confirmation, and Job observation/retry.
 Provider internals and database representation remain private.
 
+Creative Setup owns read/save/confirm version state. Creative Angle owns project state,
+async generate and ONE confirm; shared Job read/retry/cancel handles both Product Profile and
+Creative Angle. Internal `creative-angle-generation` input snapshots confirmed Profile/Setup;
+closed output requires exactly three explained candidates, grounding and simulation provenance.
+The angle-set artifact reference uses the first persisted candidate identity plus batch version;
+positions do not represent quality ranks.
+
 See [API conventions](../docs/engineering/api-contract.md) for endpoints, async jobs,
 errors, DTO mapping, security and limits. Generated types are compile-time support,
 not a replacement for server-side validation.

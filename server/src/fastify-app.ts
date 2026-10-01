@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply } from 'fastify';
 import { ContractViolation, validateContract } from '../../contracts/runtime';
 import type { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
 import type { CreativeSetupApplicationService } from './workflows/creative-setup/service';
+import type { CreativeAngleApplicationService } from './workflows/creative-angle/service';
 import { AppError, errorDto } from './shared/errors';
 
 type SchemaName = Parameters<typeof validateContract>[0];
@@ -10,6 +11,7 @@ type SchemaName = Parameters<typeof validateContract>[0];
 export interface FastifyAppServices {
   productProfile: ProductProfileApplicationService;
   creativeSetup?: CreativeSetupApplicationService;
+  creativeAngle?: CreativeAngleApplicationService;
 }
 
 function tokenOwner(authorization: string | undefined, identities: ReadonlyMap<string, string>) {
@@ -48,6 +50,9 @@ export function buildFastifyApp(
 ) {
   const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
   const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
+  const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
+  const jobService = async (ownerId: string, jobId: string) =>
+    creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
 
   const app = Fastify({
     logger,
@@ -103,11 +108,24 @@ export function buildFastifyApp(
   app.post<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId/confirm', async (request, reply) =>
     send(reply, 200, 'ProductProfile', await service.confirmProfile(request.ownerUserId, request.params.profileId)));
   app.get<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId', async (request, reply) =>
-    send(reply, 200, 'Job', await service.getJob(request.ownerUserId, request.params.jobId)));
+    send(reply, 200, 'Job', await (await jobService(request.ownerUserId, request.params.jobId)).getJob(request.ownerUserId, request.params.jobId)));
   app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/retry', async (request, reply) =>
-    send(reply, 200, 'Job', await service.retryJob(request.ownerUserId, request.params.jobId)));
+    send(reply, 200, 'Job', await (await jobService(request.ownerUserId, request.params.jobId)).retryJob(request.ownerUserId, request.params.jobId)));
   app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/cancel', async (request, reply) =>
-    send(reply, 200, 'Job', await service.cancelJob(request.ownerUserId, request.params.jobId)));
+    send(reply, 200, 'Job', await (await jobService(request.ownerUserId, request.params.jobId)).cancelJob(request.ownerUserId, request.params.jobId)));
+
+  if (creativeAngleService) {
+    app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/creative-angles', async (request, reply) =>
+      send(reply, 200, 'CreativeAngleState', await creativeAngleService.getState(request.ownerUserId, request.params.projectId)));
+    app.post<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/creative-angles/generate', async (request, reply) => {
+      const value = await creativeAngleService.generate(request.ownerUserId, request.params.projectId,
+        String(request.headers['idempotency-key'] ?? ''), request.body as never);
+      reply.header('Location', value.statusUrl);
+      return send(reply, 202, 'JobAccepted', value);
+    });
+    app.post<{ Params: { angleId: string } }>('/api/v1/creative-angles/:angleId/confirm', async (request, reply) =>
+      send(reply, 200, 'CreativeAngle', await creativeAngleService.confirm(request.ownerUserId, request.params.angleId)));
+  }
 
   if (creativeSetupService) {
     app.get<{ Params: { projectId: string } }>('/api/v1/projects/:projectId/creative-setup', async (request, reply) =>

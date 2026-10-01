@@ -11,6 +11,7 @@ import { UploadPage } from '@/pages/UploadPage';
 import { AnalyzePage } from '@/pages/AnalyzePage';
 import { CreativeSettingsPage } from '@/pages/CreativeSettingsPage';
 import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
+import { CreativeAnglePage } from '@/pages/CreativeAnglePage';
 import { ScriptPage } from '@/pages/ScriptPage';
 import { VariantsPage } from '@/pages/VariantsPage';
 import { DecomposePage } from '@/pages/DecomposePage';
@@ -131,6 +132,7 @@ function App() {
           <Route path="projects/demo/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/:projectId/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
+          <Route path="projects/:projectId/angles" element={<CreativeAnglePage />} />
           <Route path="projects/demo/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />
           <Route path="projects/demo/variants" element={<RouteGuard><VariantsPage /></RouteGuard>} />
           <Route path="projects/demo/decompose" element={<RouteGuard><DecomposePage /></RouteGuard>} />

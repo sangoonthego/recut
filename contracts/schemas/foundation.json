@@ -583,7 +583,8 @@
         "kind": {
           "enum": [
             "PRODUCT_PROFILE",
-            "VARIANT_VERSION"
+            "VARIANT_VERSION",
+            "CREATIVE_ANGLE_SET"
           ]
         },
         "id": {
@@ -699,6 +700,100 @@
         "status",
         "mode"
       ]
+    },
+    "CreativeAngleCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "angleType": { "enum": ["problem-solution", "demo", "ingredient", "routine", "benefit"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "targetProblem": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "corePromise": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "productRole": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "reasonToBelieve": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "hookDirection": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "proofDirection": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "emotionalDriver": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "whyFits": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "grounding": {
+          "type": "array", "minItems": 1, "maxItems": 12,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "source": { "enum": ["product-profile", "creative-setup"] },
+              "field": { "enum": ["name", "benefits", "ingredients", "targetAudience", "category", "objective", "tone", "platform"] },
+              "value": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            },
+            "required": ["source", "field", "value"]
+          }
+        }
+      },
+      "required": ["angleType", "title", "targetProblem", "corePromise", "productRole", "reasonToBelieve", "hookDirection", "proofDirection", "emotionalDriver", "whyFits", "grounding"]
+    },
+    "CreativeAngleGenerationInput": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "taskId": { "$ref": "#/$defs/Id" },
+        "projectId": { "$ref": "#/$defs/Id" },
+        "profile": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "version": { "type": "integer", "minimum": 1 },
+            "facts": { "$ref": "#/$defs/ProductFacts" }
+          },
+          "required": ["id", "version", "facts"]
+        },
+        "setup": { "$ref": "#/$defs/CreativeSetup" }
+      },
+      "required": ["taskId", "projectId", "profile", "setup"]
+    },
+    "CreativeAngleGenerationResult": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "taskId": { "$ref": "#/$defs/Id" },
+        "candidates": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "items": { "$ref": "#/$defs/CreativeAngleCandidate" }
+        },
+        "provenance": { "$ref": "#/$defs/Provenance" }
+      },
+      "required": ["taskId", "candidates", "provenance"]
+    },
+    "CreativeAngle": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "projectId": { "$ref": "#/$defs/Id" },
+        "profileId": { "$ref": "#/$defs/Id" },
+        "setupId": { "$ref": "#/$defs/Id" },
+        "generationId": { "$ref": "#/$defs/Id" },
+        "batch": { "type": "integer", "minimum": 1 },
+        "position": { "type": "integer", "minimum": 1, "maximum": 3, "description": "Display order only, not a quality ranking." },
+        "status": { "enum": ["candidate", "selected", "rejected"] },
+        "candidate": { "$ref": "#/$defs/CreativeAngleCandidate" },
+        "provenance": { "$ref": "#/$defs/Provenance" },
+        "confirmedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "profileId", "setupId", "generationId", "batch", "position", "status", "candidate", "provenance"]
+    },
+    "CreativeAngleState": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "projectId": { "$ref": "#/$defs/Id" },
+        "profile": { "$ref": "#/$defs/ProductProfile" },
+        "setup": { "$ref": "#/$defs/CreativeSetup" },
+        "candidates": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/CreativeAngle" } },
+        "history": { "type": "array", "items": { "$ref": "#/$defs/CreativeAngle" } },
+        "job": { "$ref": "#/$defs/Job" },
+        "contextCurrent": { "type": "boolean" },
+        "controlScriptReady": { "type": "boolean" }
+      },
+      "required": ["projectId", "profile", "setup", "candidates", "history", "contextCurrent", "controlScriptReady"]
+    },
+    "GenerateCreativeAnglesRequest": {
+      "type": "object", "additionalProperties": false,
+      "properties": {}
     },
     "ProductIntelligenceInput": {
       "type": "object",

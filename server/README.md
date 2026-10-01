@@ -1,6 +1,6 @@
 # ReCut backend
 
-The backend is authoritative for ownership, Product input, Product Profile versions, confirmation,
+The backend is authoritative for ownership, Product input, Product Profile versions, Creative Setup and Angle confirmation,
 jobs, AI-run provenance, and workflow state. Fastify handlers validate transport and delegate to
 application workflows; PostgreSQL repositories own atomic persistence.
 
@@ -10,12 +10,18 @@ application workflows; PostgreSQL repositories own atomic persistence.
 Fastify → ProductProfileApplicationService → repository contracts → PostgreSQL
                                       ↘ ProductIntelligenceProvider → fake/OpenAI adapter
 Fastify → CreativeSetupApplicationService → CreativeSetupRepository → PostgreSQL
+Fastify → CreativeAngleApplicationService → CreativeAngleRepository → PostgreSQL jobs/angles/ai_runs
+                                      ↘ CreativeAngleProvider → deterministic offline capability
 ```
 
 The fake provider is deterministic and default. `ai_runs`, Profile version, Job success, and Project
 stage are committed atomically after schema/evidence validation. A polling dispatcher runs in the
 web process; durable execution leasing/pg-boss is not implemented, although Job records survive
 restart and interrupted `RUNNING` work becomes retryable/final according to its attempt budget.
+Creative Angle inherits approved Profile/Setup context, persists exactly three candidates, and
+confirms ONE active candidate under a project lock. New generations preserve confirmed history;
+stale contexts cannot be confirmed. Its provider is simulated rules-based reasoning only, with
+validated controlled templates, not a live OpenAI adapter. Completion stops at Script readiness.
 
 ## Local run
 
@@ -48,7 +54,7 @@ never leave the backend.
 
 Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
 boundaries, and docs checks from the repository root. See [backend rules](AGENTS.md) and the
-[Product Profile workflow](src/workflows/generate-product-profile/README.md) and [Creative Setup workflow](src/workflows/creative-setup/README.md).
+[Product Profile workflow](src/workflows/generate-product-profile/README.md), [Creative Setup workflow](src/workflows/creative-setup/README.md), and [Creative Angle workflow](src/workflows/creative-angle/README.md).
 
 ## Error and logging contract
 

@@ -7,6 +7,16 @@
   },
   "x-transport": "in-process",
   "paths": {
+    "/capabilities/creative-angle-generation": {
+      "post": {
+        "operationId": "generateCreativeAngleCandidates",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleGenerationInput" } } } },
+        "responses": {
+          "200": { "description": "Exactly three grounded strategic directions", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleGenerationResult" } } } },
+          "default": { "description": "Capability failed; never persist as valid candidate output", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+        }
+      }
+    },
     "/capabilities/product-intelligence": {
       "post": {
         "operationId": "extractProductFacts",
@@ -86,6 +96,8 @@
   },
   "components": {
     "schemas": {
+      "CreativeAngleGenerationInput": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleGenerationInput" },
+      "CreativeAngleGenerationResult": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleGenerationResult" },
       "ProductIntelligenceInput": {
         "$ref": "../schemas/foundation.json#/$defs/ProductIntelligenceInput"
       },

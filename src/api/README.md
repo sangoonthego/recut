@@ -6,6 +6,11 @@ Source of truth is `contracts/openapi/public.json`; `contracts/generated/public.
 
 Tests cover request paths, pending/success/error states, cache invalidation, and recovery by project identity.
 
+`creative-angle-hooks.ts` owns integrated angle snapshots, queued/running polling,
+generation/confirmation and existing job retry/cancel commands. Tentative selection stays
+page-local; confirmed selection/history are backend snapshots. Generate keys survive ambiguous
+retries in memory. Refresh never generates automatically. The explicit demo route stays separate.
+
 ## Error ownership
 
 - `client.ts` reads status, content type and body text before parsing. Empty, non-JSON, malformed, aborted, timed-out and network responses become `PublicApiError`; native browser parser errors never leave this boundary.

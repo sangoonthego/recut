@@ -6,6 +6,9 @@ import { PostgresProductProfileRepository } from './shared/persistence/postgresP
 import { PostgresCreativeSetupRepository } from './shared/persistence/postgresCreativeSetupRepository';
 import { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
 import { CreativeSetupApplicationService } from './workflows/creative-setup/service';
+import { CreativeAngleApplicationService } from './workflows/creative-angle/service';
+import { PostgresCreativeAngleRepository } from './shared/persistence/postgresCreativeAngleRepository';
+import { FakeCreativeAngleProvider } from './integrations/ai/creative-angle';
 
 const token = process.env.RECUT_DEV_TOKEN;
 if (!token || token.length < 24) throw new Error('Set RECUT_DEV_TOKEN (at least 24 characters). Never use a VITE_ secret.');
@@ -27,18 +30,23 @@ const repository = new PostgresProductProfileRepository(database.db);
 const service = new ProductProfileApplicationService(foundation, repository, productIntelligenceProvider());
 const creativeSetupRepository = new PostgresCreativeSetupRepository(database.db);
 const creativeSetupService = new CreativeSetupApplicationService(foundation, creativeSetupRepository);
-const app = buildFastifyApp({ productProfile: service, creativeSetup: creativeSetupService }, new Map([[token, localOwnerId]]));
+const creativeAngleService = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database.db), new FakeCreativeAngleProvider());
+const app = buildFastifyApp({ productProfile: service, creativeSetup: creativeSetupService, creativeAngle: creativeAngleService }, new Map([[token, localOwnerId]]));
 reportPoolError = (error) => app.log.error({ err: error, event: 'postgres_pool_error' }, 'unexpected PostgreSQL pool failure');
 await service.recoverInterruptedJobs();
+await creativeAngleService.recoverInterruptedJobs();
 let active: Promise<unknown> = Promise.resolve();
 let workerBusy = false;
 const timer = setInterval(() => {
   if (workerBusy) return;
   workerBusy = true;
-  active = service.processNext()
-    .catch((error: unknown) => {
-      app.log.error({ err: error, jobType: 'PRODUCT_PROFILE', event: 'worker_iteration_failed' },
-        'Product Profile worker iteration failed');
+  active = Promise.allSettled([service.processNext(), creativeAngleService.processNext()])
+    .then(results => {
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') app.log.error({ err: result.reason,
+          jobType: index === 0 ? 'PRODUCT_PROFILE' : 'CREATIVE_ANGLE', event: 'worker_iteration_failed' },
+        'Generation worker iteration failed');
+      });
     })
     .finally(() => { workerBusy = false; });
 }, 250);

@@ -108,6 +108,9 @@ export type UserErrorContext =
   | 'load-creative-setup'
   | 'save-creative-setup'
   | 'confirm-creative-setup'
+  | 'load-creative-angles'
+  | 'generate-creative-angles'
+  | 'confirm-creative-angle'
   | 'unexpected-ui';
 
 export interface UserFacingError {
@@ -119,6 +122,11 @@ export interface UserFacingError {
 }
 
 const genericMessages: Record<string, string> = {
+  ANGLE_GENERATION_ACTIVE: 'Đã có công việc tạo góc nội dung đang hoạt động. Vui lòng chờ hoặc thử lại cùng công việc.',
+  CREATIVE_SETUP_NOT_CONFIRMED: 'Thiết lập creative chưa được xác nhận. Vui lòng xác nhận ở Bước 3 trước khi tạo góc nội dung.',
+  ANGLE_NOT_CONFIRMABLE: 'Góc nội dung này không còn có thể xác nhận. Vui lòng tải lại bộ đề xuất mới nhất.',
+  ANGLE_CONTEXT_STALE: 'Hồ sơ hoặc thiết lập đã thay đổi. Vui lòng tạo bộ góc nội dung mới từ dữ liệu đã xác nhận.',
+  AI_ANGLE_GROUNDING_INVALID: 'Đề xuất chưa đáp ứng yêu cầu bằng chứng và an toàn. Vui lòng kiểm tra hồ sơ sản phẩm và thử lại.',
   NETWORK_ERROR: 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.',
   SERVER_UNAVAILABLE: 'Máy chủ hiện chưa phản hồi. Vui lòng thử lại sau.',
   TIMEOUT: 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.',
@@ -147,6 +155,9 @@ const genericMessages: Record<string, string> = {
 };
 
 const contextFallbacks: Record<UserErrorContext, { title: string; message: string }> = {
+  'load-creative-angles': { title: 'Chưa thể tải góc nội dung', message: 'Chưa thể tải dữ liệu góc nội dung. Vui lòng thử lại.' },
+  'generate-creative-angles': { title: 'Chưa thể tạo góc nội dung', message: 'Chưa thể tạo bộ đề xuất. Vui lòng kiểm tra hồ sơ và thiết lập, rồi thử lại.' },
+  'confirm-creative-angle': { title: 'Chưa thể xác nhận góc nội dung', message: 'Góc nội dung chưa được xác nhận. Vui lòng tải lại dữ liệu và thử lại.' },
   'create-product-profile': { title: 'Chưa thể tạo hồ sơ', message: 'Chưa thể lưu sản phẩm và bắt đầu phân tích. Vui lòng thử lại.' },
   'load-product-profile': { title: 'Chưa thể tải hồ sơ', message: 'Chưa thể tải Hồ sơ sản phẩm. Vui lòng thử lại.' },
   'update-product': { title: 'Chưa thể cập nhật', message: 'Chưa thể cập nhật thông tin sản phẩm. Vui lòng thử lại.' },
@@ -163,7 +174,11 @@ const contextFallbacks: Record<UserErrorContext, { title: string; message: strin
 export function toUserFacingError(error: unknown, context: UserErrorContext): UserFacingError {
   const normalized = normalizeUnknownError(error);
   const fallback = contextFallbacks[context];
-  const contextMessage = context === 'regenerate-product-profile-after-save'
+  const angleAiError = context === 'generate-creative-angles' && normalized.code.startsWith('AI_');
+  const contextMessage = angleAiError
+    ? normalized.code === 'AI_PROVIDER_ERROR' ? 'Dịch vụ tạo góc nội dung đang gián đoạn. Bạn có thể thử lại cùng công việc.'
+      : 'Đề xuất chưa đáp ứng yêu cầu cấu trúc hoặc bằng chứng. Vui lòng kiểm tra hồ sơ và tạo lại.'
+    : context === 'regenerate-product-profile-after-save'
     ? fallback.message
     : genericMessages[normalized.code] ?? fallback.message;
   return {

@@ -26,8 +26,8 @@ export function MagnificWorkflow() {
   };
 
   return (
-    <section id="workflow" className="w-full bg-[#F5F5F3] py-20 sm:py-28 px-4 sm:px-8 xl:px-12">
-      <div className="max-w-[1360px] mx-auto">
+    <section id="workflow" className="w-full bg-[#F5F5F3] py-20 sm:py-28">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 lg:mb-16">
           <div className="max-w-2xl">
@@ -42,7 +42,7 @@ export function MagnificWorkflow() {
 
           <a
             href="#signup"
-            className="inline-flex items-center gap-2 bg-[#1C1917] hover:bg-black active:scale-[0.98] text-white font-medium text-sm sm:text-base px-6 py-3.5 rounded-xl transition-all duration-200 shrink-0 shadow-md group"
+            className="inline-flex items-center gap-2 bg-[#FE2C55] hover:bg-[#ff4065] active:scale-[0.98] text-white font-medium text-sm sm:text-base px-6 py-3.5 rounded-xl transition-all duration-200 shrink-0 shadow-md shadow-[#FE2C55]/25 group"
           >
             <span>Start creating</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -80,7 +80,7 @@ export function MagnificWorkflow() {
                     onClick={() => setActiveFilter(tab.id as 'all' | 'image' | 'video' | 'audio' | '3d')}
                     className={`px-3.5 py-1 rounded-lg text-xs font-bold tracking-wider transition-all ${
                       activeFilter === tab.id
-                        ? 'bg-[#1C1917] text-white shadow-sm'
+                        ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
                         : 'text-[#7E7975] hover:text-[#1C1917]'
                     }`}
                   >
@@ -353,7 +353,7 @@ export function MagnificWorkflow() {
                           ? 'bg-[#FE2C55] text-white shadow-[0_0_32px_rgba(255,0,122,0.8)] scale-95'
                           : hasRun
                           ? 'bg-emerald-500 text-white shadow-[0_0_32px_rgba(16,185,129,0.8)]'
-                          : 'bg-black/70 backdrop-blur-md text-white border-2 border-[#FE2C55] shadow-[0_0_24px_rgba(255,0,122,0.45)] hover:bg-[#FE2C55] hover:shadow-[0_0_32px_rgba(255,0,122,0.7)] active:scale-95'
+                          : 'bg-[#FE2C55] text-white shadow-[0_0_24px_rgba(254,44,85,0.45)] hover:bg-[#ff4065] hover:shadow-[0_0_32px_rgba(254,44,85,0.7)] active:scale-95'
                       }`}
                     >
                       <Play className={`w-3.5 h-3.5 fill-current ${isRunning ? 'animate-spin' : ''}`} />

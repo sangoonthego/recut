@@ -197,7 +197,7 @@ export function OnePlaceShowcase({
       id="one-place"
       className="w-full bg-[#F5F5F3] pt-20 sm:pt-24 lg:pt-28 pb-16 sm:pb-24 text-stone-900 overflow-x-hidden"
     >
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-8 xl:px-12 text-center">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12 text-center">
         {/* Section Heading: 44px bold on desktop, 32px on mobile */}
         <h2 className="text-[32px] sm:text-[38px] lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
           One place to create anything
@@ -218,7 +218,7 @@ export function OnePlaceShowcase({
               {/* Shared Sliding Active Pill Indicator */}
               {indicatorStyle.width > 0 && (
                 <div
-                  className="absolute top-1.5 bottom-1.5 bg-[#18181B] rounded-full pointer-events-none shadow-sm"
+                  className="absolute top-1.5 bottom-1.5 bg-[#FE2C55] rounded-full pointer-events-none shadow-md shadow-[#FE2C55]/30"
                   style={{
                     left: `${indicatorStyle.left}px`,
                     width: `${indicatorStyle.width}px`,

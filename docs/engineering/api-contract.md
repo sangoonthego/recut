@@ -4,7 +4,8 @@
 
 Keep FE, BE and AI compatible without merging transport, domain, persistence and UI.
 This contract includes the production-shaped Product Information to Product Profile vertical slice;
-later Generation stages remain outside the public API.
+Creative Setup and Creative Angle are also integrated; Control Script and later stages remain
+outside the public API.
 
 ## 2. Source of Truth
 
@@ -31,6 +32,11 @@ TanStack Query; the legacy demo remains separate. Supported operations include:
 | GET | /api/v1/product-profiles/{profileId} | Immutable profile version |
 | POST | /api/v1/product-profiles/{profileId}/confirm | Confirm owned profile version |
 | GET | /api/v1/jobs/{jobId} | Owned job snapshot |
+| GET/PUT | /api/v1/projects/{projectId}/creative-setup | Setup recovery state / save draft |
+| GET/POST | /api/v1/creative-setups/{setupId} (POST /confirm) | Owned version / confirm |
+| GET | /api/v1/projects/{projectId}/creative-angles | Confirmed context, active set, historical selections, latest Job, readiness |
+| POST | /api/v1/projects/{projectId}/creative-angles/generate | 202 durable CREATIVE_ANGLE job; Idempotency-Key required |
+| POST | /api/v1/creative-angles/{angleId}/confirm | Explicit ONE active-context angle; replay-safe |
 | POST | /api/v1/jobs/{jobId}/retry | Same job ID, current state |
 | POST | /api/v1/jobs/{jobId}/cancel | Cancelled snapshot or conflict |
 
@@ -43,6 +49,12 @@ The internal specification describes `product-intelligence` and `variant-plannin
 capabilities. `x-transport: in-process` means these are callable modules, not deployed
 HTTP endpoints. Backend validates structured output before business checks/persistence.
 AI never imports business repositories, receives credentials from FE or chooses job state.
+
+The `creative-angle-generation` capability receives confirmed Profile facts and Setup snapshot;
+closed structured output requires exactly three candidates with distinct types, explanations,
+grounding and provenance. Current provider is controlled deterministic/offline reasoning, not a
+real LLM. No predicted CTR/ROAS or proof invention. A real angle adapter requires an evaluated
+safety policy; no live angle provider is claimed.
 
 ## 5. Resource Naming
 
@@ -95,6 +107,12 @@ Process restart converts interrupted RUNNING work to FAILED_RETRYABLE.
 Cancellation while RUNNING is rejected: cooperative provider cancellation is not implemented.
 Clients recover active/completed Product Profile state by project identity; the frontend polls only
 while the latest Job is queued/running and restores the same PostgreSQL state after refresh.
+
+Creative Angle reuses these Job routes/lifecycle with PLANNING and CREATIVE_ANGLE_SET result.
+Project locks serialize accepted batch allocation; same-key requests return the existing job,
+while a different key during active work returns 409 ANGLE_GENERATION_ACTIVE. Confirm requires latest approved context and newest successful job, selects one and
+rejects siblings atomically. A different confirmed choice needs a new generation; historical
+selected content/identity remains unchanged. Startup also closes interrupted angle AI runs.
 
 ## 11. Idempotency
 

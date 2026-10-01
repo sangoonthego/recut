@@ -38,8 +38,8 @@ not simply to satisfy a directory diagram.
 | Project | FE `Project`; public `Project`; storage `ProjectRecord` | Explicit title/name and owner mapping; do not leak owner |
 | Product | Product brief `ProductInput` | No independent catalog entity without a use case |
 | ProductProfile / ProductProfileVersion | FE demo `ProductProfile`; public versioned `ProductProfile` | Not interchangeable: API has no invented reviews/prices |
-| CreativeSetup / Version | FE Generation configuration | Server approval/version endpoint is future work |
-| CreativeAngle | FE deterministic angles | Preserve current naming |
+| CreativeSetup / Version | Integrated PostgreSQL versions + separate demo configuration | Server read/save/approval and refresh recovery |
+| CreativeAngle | Integrated three-candidate generations + separate deterministic demo | ONE explicit confirmation; existing batch/rank/AI snapshot lineage |
 | Script / ScriptVersion | Page-local scripts; approved ID/version in store | Future immutable server artifact, not implemented persistence |
 | Scene | Existing scene/storyboard types | Retain domain-specific time units and IDs |
 | Creative | Existing creative/demo artifacts | Not synonymous with Project or Variant |

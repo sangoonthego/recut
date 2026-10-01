@@ -34,7 +34,7 @@ function aspectRatio(value: string | null): CreativeSetupRecord['aspectRatio'] {
   throw new Error('Stored Creative Setup aspect ratio violates the public contract.');
 }
 
-function creativeSetupRecord(row: typeof creativeSetupVersions.$inferSelect): CreativeSetupRecord {
+export function creativeSetupRecord(row: typeof creativeSetupVersions.$inferSelect): CreativeSetupRecord {
   const brand = (row.brandConstraints ?? {}) as Record<string, unknown>;
   const extra = (row.extraConstraints ?? {}) as Record<string, unknown>;
 

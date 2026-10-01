@@ -40,18 +40,18 @@ export const SelectableCard = React.forwardRef<HTMLButtonElement, SelectableCard
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
           // Normal unselected state
           !selected && [
-            'border-border bg-surface text-foreground-secondary',
-            'hover:border-border-strong hover:bg-surface-interactive hover:text-foreground',
+            'border-border/80 bg-white dark:bg-card text-foreground-secondary',
+            'hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-md hover:-translate-y-0.5',
           ],
-          // Normal selected state: Grayscale luminance hierarchy
+          // Normal selected state: Primary border and subtle brand tint
           selected &&
             importance === 'normal' && [
-              'border-border-selected bg-surface-selected text-foreground font-semibold shadow-xs',
+              'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-foreground font-semibold shadow-md ring-1 ring-primary/20',
             ],
           // Important selected state (final decision / commitment only)
           selected &&
             importance === 'important' && [
-              'border-primary/60 bg-surface-selected text-foreground font-semibold shadow-xs ring-1 ring-primary/20',
+              'border-2 border-primary bg-gradient-to-b from-primary/[0.07] to-white dark:from-primary/[0.16] dark:to-card bg-white dark:bg-card text-foreground font-semibold shadow-lg ring-2 ring-primary/30',
             ],
           disabled && 'opacity-40 cursor-not-allowed hover:bg-surface hover:border-border',
           className
@@ -60,7 +60,7 @@ export const SelectableCard = React.forwardRef<HTMLButtonElement, SelectableCard
       >
         {children}
         {selected && showIndicator && (
-          <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+          <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-white shadow-sm ring-2 ring-primary/20">
             <Check className="h-2.5 w-2.5 stroke-[3]" />
           </div>
         )}
