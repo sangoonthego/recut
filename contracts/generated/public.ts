@@ -248,6 +248,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/creative-angles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCreativeAngleState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/creative-angles/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key. */
+        post: operations["generateCreativeAngles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/creative-angles/{angleId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Select exactly one active-context candidate atomically. Same confirmation is replay-safe. A different choice requires a new generation. */
+        post: operations["confirmCreativeAngle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}/cancel": {
         parameters: {
             query?: never;
@@ -358,6 +408,53 @@ export interface components {
             profile?: components["schemas"]["ProductProfile"];
             job?: components["schemas"]["Job"];
         };
+        CreativeAngleCandidate: {
+            /** @enum {unknown} */
+            angleType: "problem-solution" | "demo" | "ingredient" | "routine" | "benefit";
+            title: string;
+            targetProblem: string;
+            corePromise: string;
+            productRole: string;
+            reasonToBelieve: string;
+            hookDirection: string;
+            proofDirection: string;
+            emotionalDriver: string;
+            whyFits: string;
+            grounding: {
+                /** @enum {unknown} */
+                source: "product-profile" | "creative-setup";
+                /** @enum {unknown} */
+                field: "name" | "benefits" | "ingredients" | "targetAudience" | "category" | "objective" | "tone" | "platform";
+                value: string;
+            }[];
+        };
+        CreativeAngle: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            profileId: components["schemas"]["Id"];
+            setupId: components["schemas"]["Id"];
+            generationId: components["schemas"]["Id"];
+            batch: number;
+            /** @description Display order only, not a quality ranking. */
+            position: number;
+            /** @enum {unknown} */
+            status: "candidate" | "selected" | "rejected";
+            candidate: components["schemas"]["CreativeAngleCandidate"];
+            provenance: components["schemas"]["Provenance"];
+            /** Format: date-time */
+            confirmedAt?: string;
+        };
+        CreativeAngleState: {
+            projectId: components["schemas"]["Id"];
+            profile: components["schemas"]["ProductProfile"];
+            setup: components["schemas"]["CreativeSetup"];
+            candidates: components["schemas"]["CreativeAngle"][];
+            history: components["schemas"]["CreativeAngle"][];
+            job?: components["schemas"]["Job"];
+            contextCurrent: boolean;
+            controlScriptReady: boolean;
+        };
+        GenerateCreativeAnglesRequest: Record<string, never>;
         CreativeSetupInput: {
             /** @enum {string} */
             platform: "TikTok" | "Meta Reels" | "YouTube Shorts";
@@ -472,12 +569,22 @@ export interface components {
         ProcessingStage: "ANALYZING" | "PLANNING" | "GENERATING" | "VALIDATING" | "RENDERING";
         ArtifactRef: {
             /** @enum {unknown} */
-            kind: "PRODUCT_PROFILE" | "VARIANT_VERSION";
+            kind: "PRODUCT_PROFILE" | "VARIANT_VERSION" | "CREATIVE_ANGLE_SET";
             id: components["schemas"]["Id"];
             version: number;
         };
     };
-    responses: never;
+    responses: {
+        /** @description Standard safe error envelope */
+        AngleError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -1037,6 +1144,81 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getCreativeAngleState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned context, active candidates, historical confirmations and durable job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeAngleState"];
+                };
+            };
+            default: components["responses"]["AngleError"];
+        };
+    };
+    generateCreativeAngles: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateCreativeAnglesRequest"];
+            };
+        };
+        responses: {
+            /** @description Durable generation accepted; no automatic confirmation */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            default: components["responses"]["AngleError"];
+        };
+    };
+    confirmCreativeAngle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                angleId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed angle; Script readiness only */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeAngle"];
+                };
+            };
+            default: components["responses"]["AngleError"];
         };
     };
     cancelJob: {

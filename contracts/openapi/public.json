@@ -428,6 +428,42 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/creative-angles": {
+      "get": {
+        "operationId": "getCreativeAngleState",
+        "parameters": [{ "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }],
+        "responses": {
+          "200": { "description": "Owned context, active candidates, historical confirmations and durable job", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState" } } } },
+          "default": { "$ref": "#/components/responses/AngleError" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/creative-angles/generate": {
+      "post": {
+        "operationId": "generateCreativeAngles",
+        "description": "Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key.",
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest" } } } },
+        "responses": {
+          "202": { "description": "Durable generation accepted; no automatic confirmation", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
+          "default": { "$ref": "#/components/responses/AngleError" }
+        }
+      }
+    },
+    "/api/v1/creative-angles/{angleId}/confirm": {
+      "post": {
+        "operationId": "confirmCreativeAngle",
+        "description": "Select exactly one active-context candidate atomically. Same confirmation is replay-safe. A different choice requires a new generation.",
+        "parameters": [{ "name": "angleId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }],
+        "responses": {
+          "200": { "description": "Confirmed angle; Script readiness only", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngle" } } } },
+          "default": { "$ref": "#/components/responses/AngleError" }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/cancel": {
       "post": {
         "operationId": "cancelJob",
@@ -468,6 +504,12 @@
     }
   },
   "components": {
+    "responses": {
+      "AngleError": {
+        "description": "Standard safe error envelope",
+        "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } }
+      }
+    },
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
@@ -506,6 +548,10 @@
       "ProductProfileState": {
         "$ref": "../schemas/foundation.json#/$defs/ProductProfileState"
       },
+      "CreativeAngleCandidate": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleCandidate" },
+      "CreativeAngle": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngle" },
+      "CreativeAngleState": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState" },
+      "GenerateCreativeAnglesRequest": { "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest" },
       "CreativeSetupInput": {
         "$ref": "../schemas/foundation.json#/$defs/CreativeSetupInput"
       },
