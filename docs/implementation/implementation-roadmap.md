@@ -106,8 +106,9 @@ The Product Profile slice satisfied these applicable gates on 2026-09-29:
 - Product Profile Playwright E2E passes;
 - relevant module README policies and `current-state.md` are updated.
 
-Creative Setup is the next authorized implementation phase. This readiness decision does not
-implement Creative Setup or widen the current public API by itself.
+Creative Setup (Phase 1) and Creative Angle (Phase 2) are DONE. The next authorized slice is
+Control Script / Storyboard (Phase 3), with `CONTROL_SCRIPT_READY = YES`. See the living
+current-state snapshot for empirical validation; this does not implement Phase 3.
 
 ---
 
@@ -155,6 +156,8 @@ ready for controlled testing
 ---
 
 ## Phase 1 — Creative Setup Vertical Slice
+
+**Implementation status: DONE.** Backend-authoritative confirmation and refresh recovery verified.
 
 **Goal:** Turn the confirmed Product Profile into a persisted, versioned creative brief that constrains all later reasoning and generation.
 
@@ -241,6 +244,10 @@ Confirmed Creative Setup Version
 ---
 
 ## Phase 2 — Creative Angle Generation
+
+**Implementation status: DONE (2026-10-01).** Exactly three grounded simulated candidates,
+explicit ONE confirmation, PostgreSQL persistence/history and hard-reload recovery verified.
+`CREATIVE_ANGLE_STATUS = DONE`; `CONTROL_SCRIPT_READY = YES`. Real Creative Angle LLM is not implemented.
 
 **Goal:** Generate a small set of structured strategic creative-angle candidates and allow the user to select exactly one direction for the Control creative.
 
