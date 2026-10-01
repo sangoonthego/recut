@@ -128,7 +128,7 @@ export function FaqSection() {
 
                   <Plus
                     className={cn(
-                      'h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out',
+                      'h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300 ease-out',
                       isOpen ? 'rotate-45 text-primary' : 'group-hover:text-ink'
                     )}
                   />
@@ -139,7 +139,7 @@ export function FaqSection() {
                   role="region"
                   aria-labelledby={`faq-trigger-${item.id}`}
                   className={cn(
-                    'grid transition-all duration-200 ease-in-out',
+                    'grid transition-[grid-template-rows,opacity] duration-300 ease-out',
                     isOpen ? 'grid-rows-[1fr] opacity-100 pb-5 sm:pb-6' : 'grid-rows-[0fr] opacity-0'
                   )}
                 >
