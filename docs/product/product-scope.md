@@ -26,7 +26,8 @@ identify where an existing ad is weak
 → remember validated patterns
 ```
 
-The Generation seven-stage and Optimizer eight-stage workflows are owned by the
+The Generation seven internal stages (presented as five primary UI steps) and
+Optimizer eight-stage workflows are owned by the
 [pipeline contract](pipeline-contract.md).
 
 ## Domain

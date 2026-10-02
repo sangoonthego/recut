@@ -6,6 +6,23 @@
 
 ## Generation — primary current pipeline
 
+### User-facing workflow
+
+The primary UI has five steps: **Sản phẩm → Thiết lập creative → Creative Angle →
+Script & Storyboard → Biến thể**. Product Information and Product Profile are input
+and inline review states of **Sản phẩm**, not separate navigation steps. Confirming
+the persisted Profile completes that step. Setup saves and confirms the current
+brief before advancing; Angle selection remains tentative until explicit confirmation.
+
+The mapping is presentation-only: internal stages, artifact versions, immutable
+approval, API readiness and Review/Export/Test responsibilities remain unchanged.
+Review is not a standalone primary UI step. Server-backed Script/Storyboard and
+Variants navigation may show an explicit unavailable state until implemented; it
+must not silently route real projects into local demo generation. Completion comes
+from current backend artifacts, never from visiting a URL.
+
+### Internal domain stages (unchanged)
+
 | Stage | Responsibility |
 |---:|---|
 | 1. Product Information | Capture product source/brief without inventing claims |

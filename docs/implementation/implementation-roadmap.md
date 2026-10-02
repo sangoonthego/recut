@@ -12,7 +12,7 @@
 
 ReCut is currently implementing **Generation Mode for Beauty/Skincare short-form ads**.
 
-Canonical user flow:
+Canonical internal implementation stages (not the primary UI step count):
 
 ```text
 1. Product Information
@@ -23,6 +23,10 @@ Canonical user flow:
 6. Controlled Video Variant Generation
 7. Review / Export / Test
 ```
+
+The primary UI presents **Sản phẩm → Thiết lập creative → Creative Angle →
+Script & Storyboard → Biến thể**. Profile review is inline within Sản phẩm;
+internal stage responsibilities and exit gates above remain unchanged.
 
 Core product invariant:
 

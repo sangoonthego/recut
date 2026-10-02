@@ -28,7 +28,38 @@ Creative Setup and Creative Angle project routes are also backend-authoritative.
 and later Generation stages plus the Optimizer demo remain frontend-local; the whole app is not
 server-backed.
 
-## Module responsibilities
+## Module boundaries
+
+This existing architecture SOT also owns the module-boundary rules; no parallel
+`03-system-design/module-boundaries.md` is needed. Task mutation rights are defined by
+[AGENTS](../../AGENTS.md), [ownership](../implementation/ownership.md) and the active task,
+not by the ability to import another layer.
+
+```text
+src/ UI → src/api/ generated public DTO client → server/src/fastify-app.ts
+→ server/src/workflows/ application service → modules/ domain/repository interface
+→ shared/persistence/ implementation → shared/database/ → PostgreSQL
+
+application workflow → integrations/ai/ provider interface + adapter
+→ ai/capabilities/ or provider SDK → validated internal IO → backend domain/persistence
+```
+
+| Forbidden dependency / shortcut | Required boundary |
+|---|---|
+| Frontend → PostgreSQL/business DB or provider SDK/secrets | Public API through src/api only |
+| Frontend → server internals/internal AI contracts | Generated public DTOs and explicit view mapping |
+| AI provider → React/UI or business DB writes/jobs | Stateless input/output; backend owns lifecycle/persistence |
+| Backend route → arbitrary frontend/Zustand state | Application service and authoritative owned records |
+| Persistence row → public response without intended mapping | Separate DB, domain, public DTO and AI representations |
+| Domain → vendor SDK-specific types | Provider interface and isolated integration adapter |
+
+Existing provider interfaces/adapters reside in `server/src/integrations/ai/` (BE-owned,
+AI review); stateless capabilities reside in `ai/` (AI-owned). Changing both requires an
+explicit multi-owner task. Future Python/data/model paths are not installed capabilities.
+Static `boundaries:check` catches obvious imports/fetch/secret misuse, not every dynamic
+dependency or semantic violation; task scope checking and review are complementary gates.
+
+### Module responsibilities
 
 - App/layout/pages: routing, shell and composed workflows; no domain rules in visual components.
 - FE store/data/types: existing simulated progression and fixtures; no duplicate global store.
@@ -42,8 +73,10 @@ server-backed.
 
 ## SEQ-GEN-01 — Product input → profile
 
-The integrated UploadPage paths persist Product input and navigate with a real project UUID. The
-Profile page restores by that project identity; the compatibility demo path remains available.
+The integrated Product stage reuses UploadPage for input and AnalyzePage for inline Profile
+review under `/app/projects/:projectId/product`. Input persistence establishes a real project
+UUID without adding a second visible step. Old upload/analyze links redirect safely; the
+compatibility demo review remains separate. Confirmation advances directly to Creative Setup.
 
 ```text
 Product input → PostgreSQL Product/source snapshot
@@ -65,7 +98,9 @@ grounding policy → atomic AI-run/candidate/Job commit → explicit ONE confirm
 serialize generations and confirmation; stale batch/context is rejected. Existing batch/rank and
 AI snapshots preserve identity, explained content and historical selected batches without schema
 change. TanStack Query restores the same candidates and confirmation after refresh. No Script
-request is made; readiness is derived from current context and confirmed active batch.
+request is made; readiness is derived from current context and confirmed active batch. The shared
+five-step shell displays backend-confirmed completion. Angle confirmation advances to an explicit
+unavailable Script/Storyboard view, not the local demo ScriptPage.
 
 Separate demo: selected angles live in Zustand; ScriptPage remains frontend-local.
 PROPOSED next phase: verify setup/angle ownership/version → async script capability →
