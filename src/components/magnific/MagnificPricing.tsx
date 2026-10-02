@@ -121,7 +121,7 @@ export function MagnificPricing() {
   };
 
   return (
-    <section id="pricing" className="w-full bg-[#F5F5F3] py-24 border-t border-black/5">
+    <section id="pricing" className="w-full bg-white py-24 border-t border-black/5">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">

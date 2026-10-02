@@ -26,7 +26,7 @@ export function MagnificWorkflow() {
   };
 
   return (
-    <section id="workflow" className="w-full bg-[#F5F5F3] py-20 sm:py-28">
+    <section id="workflow" className="w-full bg-white py-20 sm:py-28 border-t border-black/5">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 lg:mb-16">
@@ -52,7 +52,7 @@ export function MagnificWorkflow() {
         {/* Bento Grid Architecture matching live Magnific */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           {/* Card 1 (Left Tall Card): "Every tool, ready to go" (col-span-5) */}
-          <div className="lg:col-span-5 rounded-[28px] sm:rounded-[36px] bg-[#E8E7E2] p-6 sm:p-9 flex flex-col justify-between overflow-hidden relative shadow-sm border border-black/[0.04]">
+          <div className="lg:col-span-5 rounded-[28px] sm:rounded-[36px] bg-[#FBFBFA] p-6 sm:p-9 flex flex-col justify-between overflow-hidden relative shadow-sm border border-black/8">
             {/* Top Text Content */}
             <div>
               <h3 className="text-2xl sm:text-[28px] font-bold text-[#1C1917] tracking-tight">

@@ -95,7 +95,7 @@ export function MagnificProProduction() {
   return (
     <section
       id="pro-production"
-      className="w-full bg-[#F5F5F3] px-4 sm:px-8 xl:px-12 pb-20 sm:pb-28 text-stone-900"
+      className="w-full bg-white px-4 sm:px-8 xl:px-12 pb-20 sm:pb-28 text-stone-900 border-t border-black/5"
     >
       {/* Dark Studio Production Container Card */}
       <div className="max-w-[1360px] mx-auto rounded-[24px] sm:rounded-[32px] bg-[#18181B] text-white p-6 sm:p-10 lg:p-12 overflow-hidden border border-white/10 shadow-2xl relative">
