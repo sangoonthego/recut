@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Clock,
   Tag,
@@ -39,6 +39,8 @@ import { useReCutStore } from '@/store/useReCutStore';
 
 export function VariantsPage() {
   const navigate = useNavigate();
+  const { projectId = 'demo' } = useParams();
+  const isDemo = !projectId || projectId === 'demo';
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
   const creativeSettings = useReCutStore((state) => state.creativeSettings);
@@ -111,7 +113,7 @@ export function VariantsPage() {
       toast.error('Vui lòng chọn ít nhất 1 biến thể để test');
       return;
     }
-    toast.success(`Chuyển sang bước 7: Test (${selectedTestVariantIds.length} biến thể)`);
+    toast.success(`Mở thử nghiệm demo (${selectedTestVariantIds.length} biến thể)`);
     navigate('/app/projects/demo/test');
   };
 
@@ -126,7 +128,7 @@ export function VariantsPage() {
         {/* ======================================================== */}
         <div className="pb-3">
           <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Bước 6 / 7 · Generation
+            Bước 5 / 5 · Demo
           </span>
           <h1 className="mt-0.5 text-2xl font-bold text-foreground sm:text-3xl">
             So sánh biến thể
@@ -412,7 +414,7 @@ export function VariantsPage() {
         <div className="flex items-center justify-between pt-2">
           <Button
             variant="outline"
-            onClick={() => navigate('/app/projects/demo/script')}
+            onClick={() => navigate(isDemo ? '/app/projects/demo/script' : `/app/projects/${projectId}/script`)}
             className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-hover"
           >
             <ArrowLeft className="h-4 w-4" />
