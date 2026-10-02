@@ -21,7 +21,7 @@ export function MagnificDesktopSuite() {
   };
 
   return (
-    <div className="w-full bg-[#F5F5F3] px-4 sm:px-8 xl:px-12 pb-16 space-y-16">
+    <div className="w-full bg-white px-4 sm:px-8 xl:px-12 pb-16 space-y-16">
       {/* 05. Magnific, at home on your desktop */}
       <section
         id="desktop-app"

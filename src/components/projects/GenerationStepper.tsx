@@ -1,97 +1,136 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { LockKeyhole } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-
-const stages = [
-  { step: 1, label: 'Nhập sản phẩm', path: '/app/projects/demo/upload' },
-  { step: 2, label: 'Hồ sơ sản phẩm', path: '/app/projects/demo/analyze' },
-  { step: 3, label: 'Thiết lập creative', path: '/app/projects/demo/creative-settings' },
-  { step: 4, label: 'Creative Angle', path: '/app/projects/demo/angles' },
-  { step: 5, label: 'Script', path: '/app/projects/demo/script' },
-  { step: 6, label: 'Biến thể', path: '/app/projects/demo/variants' },
-  { step: 7, label: 'Review', path: '/app/projects/demo/test-gen' },
-];
+import { generationStages } from '@/lib/generation-workflow';
 
 interface GenerationStepperProps {
-  currentStep?: number;
-  completedStep?: number;
+  projectId?: string;
+  currentStep: number;
+  completedSteps?: number[];
+  enabledSteps?: number[];
 }
 
-export function GenerationStepper({ currentStep = 1, completedStep = 0 }: GenerationStepperProps) {
-  const navigate = useNavigate();
-  const location = useLocation();
+const stageDescriptions: Record<string, string> = {
+  product: 'Product DNA & Phân tích',
+  'creative-settings': 'Mục tiêu, nền tảng & CTA',
+  angles: 'Góc tiếp cận & Hook đề xuất',
+  script: 'Kịch bản phân cảnh & Visual cue',
+  variants: 'Biến thể video thử nghiệm',
+};
 
-  const currentPath = location.pathname;
-  const currentStageIndex = stages.findIndex((s) => s.path === currentPath);
-  const activeStep = currentStageIndex >= 0 ? currentStageIndex + 1 : currentStep;
-  const effectiveCompleted = Math.max(completedStep, activeStep - 1);
+/**
+ * Editorial Catalogue / Table of Contents stepper (Right Rail).
+ * Retains exact 5-button contract and accessible names for unit tests.
+ */
+export function GenerationStepper({
+  projectId = 'demo',
+  currentStep,
+  completedSteps = [],
+  enabledSteps = [1],
+}: GenerationStepperProps) {
+  const navigate = useNavigate();
 
   return (
-    <div className="w-full overflow-x-auto py-3.5 px-2 sm:px-4 scrollbar-none">
-      <div className="flex items-start justify-between min-w-[700px] lg:min-w-0 w-full relative">
-        {stages.map((stage, idx) => {
-          const isCompleted = stage.step <= effectiveCompleted && stage.step !== activeStep;
-          const isCurrent = stage.step === activeStep;
-          const canClick = stage.step <= effectiveCompleted + 1;
-          const isLocked = stage.step > effectiveCompleted + 1;
+    <nav
+      aria-label="Quy trình tạo creative"
+      className="w-full rounded-2xl border border-border/80 bg-card/90 backdrop-blur-sm p-4 sm:p-4.5 shadow-xs transition-all"
+    >
+      {/* Catalogue Header (Image 2 style) */}
+      <div className="flex items-center justify-between pb-3 mb-2.5 border-b border-border/50">
+        <span className="text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase font-sans">
+          QUY TRÌNH SÁNG TẠO
+        </span>
+        <span className="text-[10px] font-bold text-muted-foreground/80 tabular-nums">
+          {currentStep} / 5
+        </span>
+      </div>
+
+      {/* Ordered Catalogue List */}
+      <ol className="space-y-1">
+        {generationStages.map((stage, index) => {
+          const step = index + 1;
+          const current = currentStep === step;
+          const completed = completedSteps.includes(step);
+          const enabled = enabledSteps.includes(step);
 
           return (
-            <div key={stage.step} className="flex-1 relative flex flex-col items-center group">
-              {/* Connector line connecting from previous circle to current circle */}
-              {idx > 0 && (
-                <div
-                  className="absolute top-[16px] sm:top-[18px] right-1/2 left-[-50%] h-[2px] -translate-y-1/2 bg-border-strong transition-colors pointer-events-none"
-                />
-              )}
-
-              {/* Step Circle Button on Top */}
+            <li key={stage.slug} className="relative">
               <button
                 type="button"
-                disabled={isLocked}
-                onClick={() => canClick && navigate(stage.path)}
+                aria-current={current ? 'step' : undefined}
+                disabled={!enabled}
+                aria-label={`${stage.label}${completed ? ' — đã xác nhận' : ''}${!enabled ? ' — chưa mở' : ''}`}
+                onClick={() => navigate(`/app/projects/${projectId}/${stage.slug}`)}
                 className={cn(
-                  'relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed',
-                  isCurrent &&
-                    'bg-primary text-white font-extrabold shadow-md shadow-primary/25 ring-4 ring-primary/20 scale-105',
-                  isCompleted &&
-                    'bg-surface-selected text-foreground font-bold border border-border-selected shadow-2xs hover:border-border-strong',
-                  !isCurrent &&
-                    !isCompleted &&
-                    'bg-surface-raised border border-border-strong text-muted-foreground font-semibold hover:border-border-strong'
+                  'w-full text-left transition-all duration-150 group relative py-2 px-2.5 rounded-xl flex items-start justify-between gap-2 cursor-pointer',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
+                  current
+                    ? 'border-l-2 border-foreground bg-black/[0.03] dark:bg-white/[0.05] pl-3'
+                    : completed
+                    ? 'border-l-2 border-emerald-500/50 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] pl-3'
+                    : !enabled
+                    ? 'border-l-2 border-transparent opacity-40 pl-3'
+                    : 'border-l-2 border-transparent hover:border-border hover:bg-black/[0.02] dark:hover:bg-white/[0.03] pl-3'
                 )}
-                aria-label={`${stage.label}${isCompleted ? ' — hoàn thành' : ''}${isLocked ? ' — chưa mở' : ''}`}
               >
-                <span className="text-xs sm:text-sm font-bold">{stage.step}</span>
-              </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className={cn(
+                        'text-xs tabular-nums font-bold tracking-tight',
+                        current
+                          ? 'text-foreground'
+                          : completed
+                          ? 'text-foreground/80'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      {step}.
+                    </span>
+                    <span
+                      className={cn(
+                        'text-xs tracking-tight truncate leading-snug',
+                        current
+                          ? 'font-bold text-foreground'
+                          : completed
+                          ? 'font-semibold text-foreground/85 group-hover:text-foreground'
+                          : 'font-normal text-muted-foreground group-hover:text-foreground'
+                      )}
+                    >
+                      {stage.label}
+                    </span>
+                  </div>
+                  <p
+                    className={cn(
+                      'text-[10px] leading-tight mt-0.5 pl-3.5 truncate transition-colors',
+                      current
+                        ? 'text-primary font-medium'
+                        : completed
+                        ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                        : 'text-muted-foreground/60'
+                    )}
+                  >
+                    {completed ? 'Đã xác nhận' : stageDescriptions[stage.slug] || ''}
+                  </p>
+                </div>
 
-              {/* Step Label Underneath */}
-              <button
-                type="button"
-                disabled={isLocked}
-                onClick={() => canClick && navigate(stage.path)}
-                className={cn(
-                  'mt-2 text-center transition-colors px-1 cursor-pointer disabled:cursor-not-allowed flex flex-col items-center',
-                  isCurrent && 'text-foreground font-bold',
-                  isCompleted && 'text-foreground-secondary font-medium hover:text-foreground',
-                  !isCurrent && !isCompleted && 'text-muted-foreground font-medium'
-                )}
-              >
-                <span
-                  className={cn(
-                    'text-[11px] sm:text-xs leading-snug tracking-tight text-center max-w-[95px] sm:max-w-[110px] block',
-                    isCurrent
-                      ? 'font-bold text-foreground'
-                      : isCompleted
-                        ? 'font-medium text-foreground-secondary'
-                        : 'font-normal text-muted-foreground'
-                  )}
-                >
-                  {stage.label}
-                </span>
+                {/* Status indicator on the right */}
+                <div className="shrink-0 flex items-center pt-0.5">
+                  {completed && !current ? (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                      ✓
+                    </span>
+                  ) : !enabled && !current ? (
+                    <LockKeyhole aria-hidden="true" className="h-3 w-3 text-muted-foreground/50" />
+                  ) : current ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+                  ) : null}
+                </div>
               </button>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ol>
+    </nav>
   );
 }

@@ -2,11 +2,8 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
-  Bell,
   CirclePlay,
   FlaskConical,
-  Gift,
-  HelpCircle,
   Layers3,
   Link as LinkIcon,
   Play,
@@ -35,28 +32,7 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col w-full h-full bg-transparent">
-      {/* Top Header */}
-      <header className="flex h-16 items-center justify-end px-6 lg:px-10 py-3">
-        <div className="flex items-center gap-4">
-          <button className="text-muted-foreground hover:text-foreground transition-colors">
-            <Gift className="h-5 w-5" />
-          </button>
-          <button className="relative text-muted-foreground hover:text-foreground transition-colors">
-            <Bell className="h-5 w-5" />
-            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground border border-border">
-              3
-            </span>
-          </button>
-          <button className="text-muted-foreground hover:text-foreground transition-colors">
-            <HelpCircle className="h-5 w-5" />
-          </button>
-          <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-alt text-xs font-semibold text-foreground border border-border">
-            NT
-          </button>
-        </div>
-      </header>
-
-      <main className="relative mx-auto w-full max-w-[1140px] px-6 pb-20 pt-2 lg:px-10">
+      <main className="relative mx-auto w-full max-w-[1140px] px-6 pb-20 pt-6 lg:px-10">
         {/* Top Decorative Eyebrow (Left) & Cursive Script (Right) matching Image 2 */}
         <div className="pointer-events-none relative mb-2 flex items-start justify-between">
           <div className="hidden sm:block text-left select-none pt-1">

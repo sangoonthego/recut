@@ -21,6 +21,8 @@
     "media:download": "node scripts/download-generation-media.cjs",
     "boundaries:check": "node scripts/check-boundaries.mjs",
     "docs:check": "node scripts/check-docs.mjs",
+    "task:check": "node scripts/check-task-scope.mjs",
+    "test:governance": "node --test tests/governance/*.test.mjs",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",

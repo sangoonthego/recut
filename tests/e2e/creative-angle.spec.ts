@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { captureWorkflowQA } from './workflow-visual-qa';
 
 test('Creative Angle: inherits confirmed context, persists three distinct candidates, ONE confirmation and hard-reload readiness', async ({ page }, testInfo) => {
   const errors: string[] = [];
@@ -9,48 +10,54 @@ test('Creative Angle: inherits confirmed context, persists three distinct candid
   await page.getByTestId('product-submit').click();
   await expect(page.getByTestId('product-profile-heading')).toBeVisible({ timeout: 20000 });
   await page.getByTestId('profile-confirm').click();
-  await expect(page.getByTestId('profile-status')).toContainText('approved');
-  await page.mouse.move(0, 0);
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10000 });
-  await page.getByTestId('continue-creative-setup').click();
+
   await expect(page.getByTestId('setup-heading')).toBeVisible();
+  await expect.poll(() => page.getByRole('main').evaluate(element => element.scrollTop)).toBe(0);
   await page.getByTestId('setup-cta-input').fill('Tìm hiểu sản phẩm đã cung cấp');
-  await page.getByTestId('setup-confirm').click();
-  await expect(page.getByTestId('setup-status')).toContainText('Đã xác nhận');
   await page.getByTestId('setup-continue').click();
   await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]+\/angles$/);
+  const stepper = page.getByRole('navigation', { name: 'Quy trình tạo creative' });
+  await expect(stepper.getByRole('button')).toHaveCount(5);
+  await expect(stepper.getByRole('button', { name: /Script & Storyboard/ })).toBeDisabled();
+  await expect(stepper.getByRole('button', { name: /Biến thể/ })).toBeDisabled();
   await expect(page.getByTestId('angle-context')).toContainText('TikTok');
   await expect(page.getByTestId('angle-context')).toContainText('9:16');
   await expect(page.getByTestId('angle-context')).toContainText('Tìm hiểu sản phẩm đã cung cấp');
   await page.getByTestId('angle-generate').click();
   await expect(page.getByTestId('angle-card')).toHaveCount(3);
-  const ids = await page.getByTestId('angle-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-angle-id')));
+  let ids = await page.getByTestId('angle-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-angle-id')));
   const titles = await page.getByTestId('angle-card').locator('h3').allTextContents();
   expect(new Set(titles).size).toBe(3);
   await expect(page.getByTestId('angle-confirm')).toBeDisabled();
   await page.reload();
   await expect(page.getByTestId('angle-card')).toHaveCount(3);
   expect(await page.getByTestId('angle-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-angle-id')))).toEqual(ids);
-  await page.getByRole('radio').nth(0).click();
-  await page.getByRole('radio').nth(1).click();
+  // Regeneration is secondary and creates a new persisted batch, not a selected direction.
+  await page.getByTestId('angle-generate').click();
+  await expect(page.getByTestId('angle-card').first()).not.toHaveAttribute('data-angle-id', ids[0]!);
+  await expect(page.getByTestId('angle-card')).toHaveCount(3);
+  ids = await page.getByTestId('angle-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-angle-id')));
+  await page.reload();
+  await expect(page.getByTestId('angle-card')).toHaveCount(3);
+  expect(await page.getByTestId('angle-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-angle-id')))).toEqual(ids);
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  let confirmations = 0;
+  page.on('request', request => { if (/creative-angles\/[^/]+\/confirm$/.test(request.url())) confirmations++; });
+  await page.getByTestId('angle-card').nth(0).click({ position: { x: 80, y: 130 } });
+  await page.getByRole('radio').nth(0).press('ArrowRight');
+  expect(confirmations).toBe(0);
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
   await page.getByTestId('angle-confirm').click();
-  await expect(page.getByTestId('control-script-ready')).toContainText('YES');
+  await expect(page.getByTestId('generation-unavailable')).toBeVisible();
+  expect(confirmations).toBe(1);
+  await page.getByRole('link', { name: 'Quay lại Creative Angle', exact: true }).click();
   await page.reload();
   await expect(page.getByTestId('control-script-ready')).toBeVisible();
   await expect(page.getByTestId('angle-card').nth(1)).toHaveAttribute('data-angle-id', ids[1]!);
   await expect(page.getByTestId('angle-card').nth(1)).toContainText('Đã xác nhận');
-  await expect(page.getByText('Chưa tạo kịch bản.', { exact: false })).toBeVisible();
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => {
-      localStorage.setItem('recut-appearance', value);
-      document.documentElement.classList.toggle('dark', value === 'dark');
-    }, theme);
-    for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-      await page.setViewportSize(viewport);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`creative-angle-${theme}-${viewport.width}x${viewport.height}.png`), fullPage: true });
-    }
-  }
+  await expect(page.getByText('chưa tạo kịch bản.', { exact: false })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10000 });
+  await captureWorkflowQA(page, testInfo, 'creative-angle', 'angle-confirm', 'angle-card');
   expect(errors).toEqual([]);
 });

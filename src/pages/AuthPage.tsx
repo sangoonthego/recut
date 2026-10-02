@@ -1,64 +1,159 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Mail, Facebook } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, Moon, Sun } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
-const mediaSlides = [
+interface BeautySlide {
+  id: string;
+  tab: string;
+  title: string;
+  description: string;
+  type: 'image' | 'video';
+  image?: string;
+  video?: string;
+  poster?: string;
+}
+
+// Beauty & Skincare specific pipeline slides
+const BEAUTY_SLIDES: BeautySlide[] = [
   {
-    image: "/mock-media/auth/auth-bg-1.jpg",
-    badge: "Generation",
-    badgeColor: "bg-primary",
-    headline: "Creative tự động từ link sản phẩm",
-    description:
-      "Biến ý tưởng thành video hoàn chỉnh chỉ trong vài phút với AI chuyên biệt cho ngành Skincare.",
+    id: 'dna',
+    tab: 'DNA',
+    title: 'AI Product Intelligence for Skincare',
+    description: 'Trích xuất thành phần, công dụng và tâm lý khách hàng trực tiếp từ thông tin & tài sản sản phẩm mỹ phẩm.',
+    image: '/mock-media/auth/skincare-dna.jpg',
+    type: 'image',
   },
   {
-    image: "/mock-media/auth/auth-bg-2.jpg",
-    badge: "Optimizer",
-    badgeColor: "bg-primary",
-    headline: "Tối ưu hiệu suất dựa trên dữ liệu",
-    description:
-      "Phân tích điểm rơi, tạo biến thể và kéo dài tuổi thọ của campaign.",
+    id: 'angles',
+    tab: 'Angles',
+    title: 'Proven Hooks that Stop the Scroll',
+    description: 'Đề xuất các góc nội dung chuyển đổi cao: Proof-first Demo, Benefit-first Hook và Review-led UGC.',
+    image: '/mock-media/auth/skincare-angles.jpg',
+    type: 'image',
   },
   {
-    image: "/mock-media/auth/auth-bg-3.jpg",
-    badge: "Pattern Memory",
-    badgeColor: "bg-primary",
-    headline: "Thừa kế insights độc quyền",
-    description:
-      "ReCut học từ mỗi phiên bản thành công để liên tục cải thiện creative DNA.",
+    id: 'scripts',
+    tab: 'Scripts',
+    title: 'Pacing & Storyboards for TikTok & Reels',
+    description: 'Phân cảnh chi tiết từng giây với lời thoại và visual cue chuẩn tỷ lệ giữ chân 3s đầu cho ngành làm đẹp.',
+    image: '/mock-media/auth/skincare-scripts.jpg',
+    type: 'image',
+  },
+  {
+    id: 'variants',
+    tab: 'Variants',
+    title: 'Controlled Video Generation at Scale',
+    description: 'Tự động tạo các biến thể video thử nghiệm với nguyên lý Một Can Thiệp Duy Nhất để tìm ra công thức thắng.',
+    video: '/mock-media/auth/skincare-ad-cinematic.mp4',
+    poster: '/mock-media/auth/skincare-ad-poster.jpg',
+    type: 'video',
+  },
+  {
+    id: 'memory',
+    tab: 'Memory',
+    title: 'Pattern Memory & Continuous Growth',
+    description: 'Lưu giữ tri thức creative sau mỗi chiến dịch để liên tục nâng cao hiệu suất quảng cáo Skincare.',
+    image: '/mock-media/auth/skincare-memory.jpg',
+    type: 'image',
   },
 ];
 
+const SLIDE_DURATION = 5000; // 5 seconds per slide
+
+function ReCutBrandLogo({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex items-center justify-center rounded-[14px] bg-primary text-white shadow-sm transition-transform hover:scale-105", className)}>
+      <svg viewBox="0 0 24 24" className="h-6 w-6 fill-current">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+      </svg>
+    </div>
+  );
+}
+
 function GoogleIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className}>
+    <svg className={className} viewBox="0 0 24 24">
       <path
-        fill="currentColor"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
       />
       <path
-        fill="currentColor"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
       />
       <path
-        fill="currentColor"
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.16C1.43 8.55 1 10.22 1 12s.43 3.45 1.16 4.93l3.68-2.84z"
+        fill="#FBBC05"
+        d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
       />
       <path
-        fill="currentColor"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.16 7.07l3.68 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
       />
     </svg>
   );
 }
 
-function TikTokIcon({ className }: { className?: string }) {
+function AppleIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className}>
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M13.62 12.36c-.24.55-.52 1.06-.85 1.53-.45.64-.82 1.08-1.1 1.32-.43.4-.9.6-1.39.61-.36 0-.79-.1-1.29-.31-.5-.21-.95-.31-1.37-.31-.44 0-.91.1-1.41.31-.5.21-.91.32-1.22.33-.48.02-.95-.19-1.42-.62-.31-.26-.7-.71-1.16-1.37-.5-.7-.92-1.51-1.24-2.43C.79 10.42.55 9.45.55 8.5c0-1.09.24-2.03.71-2.82.37-.64.86-1.14 1.48-1.51.61-.37 1.27-.56 1.99-.57.39 0 .89.12 1.52.36s1.03.36 1.21.36c.13 0 .58-.14 1.34-.42.72-.26 1.33-.37 1.83-.33 1.36.11 2.38.65 3.06 1.62-1.22.74-1.82 1.78-1.81 3.11.01 1.04.39 1.9 1.13 2.59.33.32.71.56 1.12.74-.09.26-.18.51-.29.74zM10.74.32c0 .81-.3 1.58-.89 2.28-.71.84-1.58 1.32-2.51 1.25-.01-.1-.02-.21-.02-.32 0-.78.34-1.62.94-2.31C8.56.87 8.98.61 9.45.4c.47-.21.93-.32 1.36-.34.01.09.02.18.02.27z" />
+    </svg>
+  );
+}
+
+function SsoIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 13 16"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M5.82187 10.0938C5.62187 10.0938 5.42187 10.0188 5.27187 9.86563L3.325 7.92813C3.01875 7.625 3.01875 7.12813 3.32188 6.82188C3.625 6.51563 4.12187 6.51562 4.42812 6.81875L5.82813 8.2125L8.51875 5.56563C8.825 5.2625 9.32188 5.26562 9.625 5.575C9.92813 5.88125 9.925 6.37813 9.61563 6.68125L6.375 9.86875C6.21875 10.0187 6.01875 10.0938 5.82187 10.0938Z" />
+      <path d="M6.4375 15.6875C6.30625 15.6875 6.17812 15.6562 6.05937 15.5906L4.275 14.6062C1.6375 13.15 0 10.3719 0 7.35625V2.34375C0 1.99375 0.234375 1.68438 0.571875 1.59063L6.22813 0.028125C6.36563 -0.009375 6.50938 -0.009375 6.64375 0.028125L12.3 1.59063C12.6375 1.68438 12.8719 1.99375 12.8719 2.34375V7.35625C12.8719 10.3687 11.2344 13.1469 8.59688 14.6062L6.8125 15.5906C6.69688 15.6562 6.56875 15.6875 6.4375 15.6875ZM1.5625 2.94062V7.35938C1.5625 9.80313 2.89063 12.0594 5.03125 13.2406L6.4375 14.0156L7.84375 13.2406C9.98438 12.0594 11.3125 9.80625 11.3125 7.35938V2.94062L6.4375 1.59375L1.5625 2.94062Z" />
+    </svg>
+  );
+}
+
+function GradientTriangleIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 20 20"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient
+          id="recut-login-triangle-grad"
+          x1="2"
+          y1="16.5"
+          x2="18"
+          y2="16.5"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#FE2C55" />
+          <stop offset="0.33" stopColor="#FF6B8B" />
+          <stop offset="0.66" stopColor="#FF8A5B" />
+          <stop offset="1" stopColor="#7B61FF" />
+        </linearGradient>
+      </defs>
       <path
-        fill="currentColor"
-        d="M12.525.025c1.31-.02 2.61-.01 3.91.01.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93v7.06c0 4.3-3.22 8.16-7.53 8.32-4.14.16-7.79-2.8-8.23-6.9-.45-4.21 2.38-8 6.55-8.58 1.19-.17 2.39-.12 3.55.15V12.3c-1.87-.5-3.87-.22-5.46.75-1.43.89-2.39 2.45-2.58 4.1-.19 1.65.41 3.34 1.57 4.54 1.16 1.2 2.79 1.83 4.45 1.76 2.13-.09 3.98-1.53 4.46-3.56.12-.5.17-1.02.17-1.53V.025z"
+        d="M10 2L18.5 17H1.5L10 2Z"
+        stroke="url(#recut-login-triangle-grad)"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
       />
     </svg>
   );
@@ -66,175 +161,314 @@ function TikTokIcon({ className }: { className?: string }) {
 
 export function AuthPage() {
   const navigate = useNavigate();
-  const [isLogin, setIsLogin] = useState(false);
-  const [currentSlide, setCurrentSlide] = useState(0);
+  const { theme, setTheme } = useTheme();
 
-  // Auto-advance media carousel
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0); // Start with DNA slide
+  const [slideProgress, setSlideProgress] = useState(0);
+  const [email, setEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Auto-progress animation
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % mediaSlides.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [currentSlide]);
+    setSlideProgress(0);
+    const stepMs = 50;
+    const increment = (stepMs / SLIDE_DURATION) * 100;
+
+    const interval = setInterval(() => {
+      setSlideProgress((prev) => {
+        if (prev >= 100) {
+          setActiveSlideIndex((current) => (current + 1) % BEAUTY_SLIDES.length);
+          return 0;
+        }
+        return prev + increment;
+      });
+    }, stepMs);
+
+    return () => clearInterval(interval);
+  }, [activeSlideIndex]);
+
+  // Restart video playback whenever a video slide becomes active
+  useEffect(() => {
+    if (BEAUTY_SLIDES[activeSlideIndex].type === 'video' && videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [activeSlideIndex]);
+
+  const currentSlide = BEAUTY_SLIDES[activeSlideIndex];
+
+  const handleSelectTab = (index: number) => {
+    setActiveSlideIndex(index);
+    setSlideProgress(0);
+  };
+
+  const handleAuthSuccess = (provider: string) => {
+    setIsLoading(true);
+    toast.success(`Đăng nhập thành công với ${provider}`);
+    setTimeout(() => {
+      navigate('/app/projects');
+    }, 400);
+  };
+
+  const handleEmailSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !email.includes('@')) {
+      toast.error('Vui lòng nhập địa chỉ email hợp lệ');
+      return;
+    }
+    handleAuthSuccess(email);
+  };
 
   return (
-    <div className="flex min-h-screen w-full bg-white">
-      <style>{`
-        @keyframes progress {
-          from { width: 0%; }
-          to { width: 100%; }
-        }
-      `}</style>
-      {/* Left Media Panel (Hidden on Mobile, Visible on Tablet/Desktop) */}
-      <div className="relative hidden w-[40%] shrink-0 overflow-hidden bg-surface-alt md:block lg:w-[55%]">
-        {mediaSlides.map((slide, index) => (
-          <div
-            key={slide.image}
-            className={cn(
-              "absolute inset-0 transition-opacity duration-1000",
-              index === currentSlide ? "opacity-100 z-10" : "opacity-0 z-0",
-            )}
-          >
-            <img
-              src={slide.image}
-              alt={slide.headline}
-              className="h-full w-full object-cover"
-            />
-            {/* Subtle dark gradient overlay for text readability */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/0" />
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F2F3F5] dark:bg-[#080808] p-2 font-sans antialiased text-foreground select-none">
+      
+      {/* ======================================================== */}
+      {/* LEFT SHOWCASE PANEL (1/2 on lg+, Hidden on mobile)       */}
+      {/* ======================================================== */}
+      <div className="relative hidden h-full overflow-hidden rounded-2xl lg:flex lg:w-1/2 bg-black select-none">
+        
+        {/* Full-bleed media container */}
+        <div className="relative h-full w-full overflow-hidden">
+          {BEAUTY_SLIDES.map((slide, idx) => (
+            <div
+              key={slide.id}
+              className={cn(
+                'absolute inset-0 transition-opacity duration-700 ease-in-out',
+                idx === activeSlideIndex ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+              )}
+            >
+              {slide.type === 'video' ? (
+                <video
+                  ref={videoRef}
+                  src={slide.video}
+                  poster={slide.poster}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={slide.image}
+                  alt={slide.title}
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+          ))}
 
-            <div className="absolute bottom-0 left-0 right-0 p-10 pb-20 lg:p-14 lg:pb-24 text-white">
-              <span
-                className={cn(
-                  "inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider mb-4",
-                  slide.badgeColor,
-                )}
-              >
-                {slide.badge}
-              </span>
-              <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-3">
-                {slide.headline}
+          {/* Deep cinematic bottom gradient overlay */}
+          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-6 bg-gradient-to-b from-transparent via-black/55 to-black/95 px-8 pb-8 pt-24 text-left">
+            
+            {/* Title & Description */}
+            <div className="flex w-full flex-col gap-2">
+              <h2 className="!m-0 text-2xl font-bold tracking-tight text-[#E3E3E3] leading-[1.2]">
+                {currentSlide.title}
               </h2>
-              <p className="text-white/80 text-sm lg:text-base max-w-lg leading-relaxed">
-                {slide.description}
+              <p className="!m-0 text-xs font-medium text-[#C5C5C5] leading-relaxed max-w-lg">
+                {currentSlide.description}
               </p>
             </div>
-          </div>
-        ))}
 
-        {/* Carousel Indicators */}
-        <div className="absolute bottom-10 left-10 right-10 lg:bottom-14 lg:left-14 lg:right-14 flex gap-2.5 z-20">
-          {mediaSlides.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => setCurrentSlide(index)}
-              className="h-[3px] flex-1 cursor-pointer overflow-hidden rounded-full bg-white/30 backdrop-blur-sm"
-            >
-              <div
-                key={
-                  index === currentSlide
-                    ? `active-${currentSlide}`
-                    : `inactive-${index}`
-                }
-                className={cn(
-                  "h-full bg-white",
-                  index < currentSlide ? "w-full" : "w-0",
-                )}
-                style={
-                  index === currentSlide
-                    ? { animation: "progress 6s linear forwards" }
-                    : undefined
-                }
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Right Auth Panel */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-12 lg:px-24">
-        <div className="mx-auto w-full max-w-[420px]">
-          {/* Back Button */}
-          <button
-            onClick={() => navigate("/")}
-            className="mb-8 flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-ink transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Trở về trang chủ
-          </button>
-
-          {/* Logo & Header */}
-          <div className="mb-10">
-            <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary text-white shadow-sm mb-6">
-              <svg viewBox="0 0 24 24" className="h-7 w-7 fill-current">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+            {/* Bottom 5 Tab Selector Pills with Individual Progress Bars */}
+            <div className="-mb-1 -ml-2 flex w-full gap-2">
+              {BEAUTY_SLIDES.map((slide, idx) => {
+                const isActive = idx === activeSlideIndex;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => handleSelectTab(idx)}
+                    aria-label={slide.tab}
+                    aria-current={isActive}
+                    className={cn(
+                      'flex h-auto w-20 flex-col items-stretch gap-2 px-2 py-1 text-left rounded-md transition-colors cursor-pointer',
+                      isActive ? 'bg-white/10' : 'hover:bg-white/5 opacity-80 hover:opacity-100'
+                    )}
+                  >
+                    <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#E3E3E3]">
+                      {slide.tab}
+                    </span>
+                    <span className="block h-1 w-full overflow-hidden rounded-full bg-white/20">
+                      <span
+                        className="block h-full bg-white transition-[width] duration-75"
+                        style={{
+                          width: isActive ? `${slideProgress}%` : '0%',
+                        }}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-ink mb-2">
-              {isLogin ? "Chào mừng quay lại" : "Bắt đầu cùng ReCut"}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              Nền tảng tối ưu hiệu suất sáng tạo chuyên biệt cho Skincare.
-            </p>
-          </div>
 
-          {/* OAuth Buttons */}
-          <div className="space-y-3">
-            <button
-              onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
-            >
-              <GoogleIcon className="h-5 w-5 text-foreground" />
-              Tiếp tục với Google
-            </button>
-            <button
-              onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-surface-overlay"
-            >
-              <TikTokIcon className="h-5 w-5 text-white" />
-              Tiếp tục với TikTok
-            </button>
-            <button
-              onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
-            >
-              <Facebook className="h-5 w-5 text-[#1877F2]" />
-              Tiếp tục với Facebook
-            </button>
-            <button
-              onClick={() => navigate("/app")}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-surface-overlay"
-            >
-              <Mail className="h-5 w-5 text-muted-foreground" />
-              Tiếp tục với Email
-            </button>
           </div>
-
-          {/* Toggle Login/Signup */}
-          <div className="mt-8 text-center text-sm text-muted-foreground">
-            {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
-            <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="font-bold text-primary hover:text-[#FF436B] hover:underline underline-offset-4 transition-colors cursor-pointer"
-            >
-              {isLogin ? "Đăng ký ngay" : "Đăng nhập"}
-            </button>
-          </div>
-
-          {/* Footer Terms */}
-          <p className="mt-12 text-center text-xs text-muted-foreground/70 leading-relaxed">
-            Bằng việc đăng nhập, bạn đồng ý với{" "}
-            <a href="#" className="underline hover:text-ink transition-colors">
-              Điều khoản dịch vụ
-            </a>{" "}
-            và{" "}
-            <a href="#" className="underline hover:text-ink transition-colors">
-              Chính sách bảo mật
-            </a>{" "}
-            của chúng tôi.
-          </p>
         </div>
+
       </div>
+
+      {/* ======================================================== */}
+      {/* RIGHT AUTH PANEL (Centered form, exact Magnific tokens)  */}
+      {/* ======================================================== */}
+      <div className="relative flex h-full w-full flex-col overflow-y-auto rounded-2xl lg:w-1/2 bg-white dark:bg-[#141414] border border-border/40 shadow-xs">
+        
+        {/* Top bar controls (Home & Theme toggle) */}
+        <div className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between pointer-events-auto">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Trang chủ</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-interactive transition-colors cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {/* Vertically centered form container */}
+        <div className="relative flex w-full flex-1 flex-col items-center justify-center px-6 py-12">
+          
+          <div className="flex w-full max-w-[360px] flex-col items-stretch gap-6">
+
+            {/* Brand Logo Link */}
+            <Link
+              to="/"
+              className="mx-auto flex items-center justify-center text-foreground hover:opacity-85 transition-opacity"
+              aria-label="ReCut"
+            >
+              <ReCutBrandLogo className="h-11 w-11" />
+            </Link>
+
+            {/* Header: Title & Subtitle */}
+            <header className="flex flex-col gap-1 text-center">
+              <h1 className="text-[28px] font-bold tracking-tight text-foreground leading-tight">
+                Welcome to ReCut
+              </h1>
+            </header>
+
+            {/* Sub-label */}
+            <p className="-mb-4 text-center text-xs font-medium text-muted-foreground">
+              Log in with
+            </p>
+
+            {/* 3 OAuth Buttons */}
+            <div className="flex flex-col gap-2">
+              
+              {/* Google Button */}
+              <button
+                type="button"
+                onClick={() => handleAuthSuccess('Google')}
+                disabled={isLoading}
+                className="h-10 w-full rounded-lg border border-border bg-white dark:bg-[#1a1a1a] text-sm font-medium text-foreground hover:bg-muted/30 dark:hover:bg-[#222222] transition-colors shadow-2xs flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+              >
+                <GoogleIcon className="h-4 w-4 shrink-0" />
+                <span>Continue with Google</span>
+              </button>
+
+              {/* Apple Button */}
+              <button
+                type="button"
+                onClick={() => handleAuthSuccess('Apple')}
+                disabled={isLoading}
+                className="h-10 w-full rounded-lg bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-sm font-medium text-foreground hover:bg-[rgba(115,115,115,0.12)] dark:hover:bg-white/[0.12] transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+              >
+                <AppleIcon className="size-4 shrink-0 text-foreground" />
+                <span>Continue with Apple</span>
+              </button>
+
+              {/* SSO Button */}
+              <button
+                type="button"
+                onClick={() => handleAuthSuccess('SSO')}
+                disabled={isLoading}
+                className="h-10 w-full rounded-lg bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-sm font-medium text-foreground hover:bg-[rgba(115,115,115,0.12)] dark:hover:bg-white/[0.12] transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+              >
+                <SsoIcon className="h-4 shrink-0 text-foreground" />
+                <span>Continue with SSO</span>
+              </button>
+
+            </div>
+
+            {/* Divider */}
+            <div className="flex w-full items-center gap-2 text-xs font-medium text-muted-foreground my-1">
+              <span className="h-px flex-1 bg-border/80" />
+              <span>Or continue with email</span>
+              <span className="h-px flex-1 bg-border/80" />
+            </div>
+
+            {/* Email Form */}
+            <form onSubmit={handleEmailSubmit} className="flex w-full flex-col gap-3">
+              <div className="flex w-full flex-col gap-1">
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm font-normal text-foreground placeholder:text-muted-foreground focus:border-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/25 transition-all"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={!email.trim() || isLoading}
+                className={cn(
+                  'inline-flex items-center justify-center gap-2 font-medium transition duration-150 ease-in-out h-10 px-4 text-sm rounded-lg w-full',
+                  email.trim()
+                    ? 'bg-primary text-primary-foreground font-semibold hover:bg-primary/90 shadow-sm cursor-pointer'
+                    : 'bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-muted-foreground cursor-default opacity-60'
+                )}
+              >
+                {isLoading ? 'Processing...' : 'Continue'}
+              </button>
+            </form>
+
+            {/* Sign up prompt */}
+            <p className="text-center text-xs text-muted-foreground">
+              Don’t you have an account?{' '}
+              <button
+                type="button"
+                onClick={() => handleAuthSuccess('Sign up')}
+                className="font-medium text-foreground hover:underline cursor-pointer"
+              >
+                Sign up
+              </button>
+            </p>
+
+            {/* Looking for recut.ai notice */}
+            <div className="flex items-center justify-center mt-1">
+              <a
+                href="/"
+                className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline transition-colors"
+              >
+                <GradientTriangleIcon className="h-4 w-4 shrink-0" />
+                <span>
+                  Creative OS for <span className="font-semibold text-foreground">Beauty & Skincare</span>
+                </span>
+              </a>
+            </div>
+
+            {/* Footer notice */}
+            <p className="text-center text-xs font-medium text-muted-foreground/60 mt-1">
+              This site is protected by reCAPTCHA
+            </p>
+
+          </div>
+
+        </div>
+
+      </div>
+
     </div>
   );
 }

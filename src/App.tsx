@@ -7,11 +7,9 @@ import { MagnificLandingPage } from '@/pages/magnific/MagnificLandingPage';
 import { HomePage } from '@/pages/HomePage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
-import { UploadPage } from '@/pages/UploadPage';
-import { AnalyzePage } from '@/pages/AnalyzePage';
+import { ProductStagePage, ProductStageRedirect } from '@/pages/ProductStagePage';
 import { CreativeSettingsPage } from '@/pages/CreativeSettingsPage';
 import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
-import { CreativeAnglePage } from '@/pages/CreativeAnglePage';
 import { ScriptPage } from '@/pages/ScriptPage';
 import { VariantsPage } from '@/pages/VariantsPage';
 import { DecomposePage } from '@/pages/DecomposePage';
@@ -101,7 +99,12 @@ function LegacyRedirects() {
 
 function ScrollToTop() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    // Also support the app's independently scrollable workspace panel.
+    const workspace = document.querySelector('main');
+    if (workspace) workspace.scrollTop = 0;
+  }, [pathname]);
   return null;
 }
 
@@ -120,21 +123,24 @@ function App() {
         
         {/* Auth page — outside AppShell */}
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/login" element={<Navigate to="/auth" replace />} />
 
         {/* App workspace — inside AppShell */}
         <Route path="/app" element={<AppShell />}>
           <Route index element={<HomePage />} />
           <Route path="overview" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
-          <Route path="projects/demo/upload" element={<RouteGuard><UploadPage /></RouteGuard>} />
-          <Route path="projects/demo/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
-          <Route path="projects/:projectId/analyze" element={<RouteGuard><AnalyzePage /></RouteGuard>} />
+          <Route path="projects/demo/upload" element={<Navigate to="/app/projects/demo/product" replace />} />
+          <Route path="projects/:projectId/product" element={<ProductStagePage />} />
+          <Route path="projects/:projectId/analyze" element={<ProductStageRedirect />} />
           <Route path="projects/demo/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/:projectId/creative-settings" element={<RouteGuard><CreativeSettingsPage /></RouteGuard>} />
           <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
-          <Route path="projects/:projectId/angles" element={<CreativeAnglePage />} />
+          <Route path="projects/:projectId/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
           <Route path="projects/demo/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />
+          <Route path="projects/:projectId/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />
           <Route path="projects/demo/variants" element={<RouteGuard><VariantsPage /></RouteGuard>} />
+          <Route path="projects/:projectId/variants" element={<RouteGuard><VariantsPage /></RouteGuard>} />
           <Route path="projects/demo/decompose" element={<RouteGuard><DecomposePage /></RouteGuard>} />
           <Route path="projects/demo/timeline" element={<RouteGuard><TimelinePage /></RouteGuard>} />
           <Route path="projects/demo/align" element={<RouteGuard><AlignmentPage /></RouteGuard>} />

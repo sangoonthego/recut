@@ -195,7 +195,7 @@ export function OnePlaceShowcase({
   return (
     <section
       id="one-place"
-      className="w-full bg-[#F5F5F3] pt-20 sm:pt-24 lg:pt-28 pb-16 sm:pb-24 text-stone-900 overflow-x-hidden"
+      className="w-full bg-white pt-20 sm:pt-24 lg:pt-28 pb-16 sm:pb-24 text-stone-900 overflow-x-hidden border-t border-black/5"
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12 text-center">
         {/* Section Heading: 44px bold on desktop, 32px on mobile */}

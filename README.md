@@ -46,14 +46,106 @@ scripts/      Contract, boundary, docs and explicit media tooling
 Node 24 LTS is the selected next-phase baseline. The current foundation has also been
 verified on Node 22.14.0; exact JavaScript packages come from `package-lock.json`.
 
-```text
+Run all commands from the repository root. The examples below use PowerShell.
+Keep Docker Desktop running for PostgreSQL and API-backed workflows.
+
+### 1. Prepare the local environment
+
+```powershell
 npm install
+if (-not (Test-Path -LiteralPath .env)) {
+  Copy-Item -LiteralPath .env.example -Destination .env
+}
+```
+
+Edit the local `.env` before starting PostgreSQL or the backend:
+
+- Set a local-only `POSTGRES_PASSWORD` and the matching password in `DATABASE_URL`.
+- Set a random local-only `RECUT_DEV_TOKEN` of at least 24 characters.
+- Leave `RECUT_AI_PROVIDER=fake` for the verified offline workflow; no AI account is needed.
+
+Do not overwrite an existing `.env`, commit secrets, or use `VITE_*` names for credentials.
+The backend and Vite dev proxy load the same root `.env`; if overriding `RECUT_DEV_TOKEN`
+in terminal environments, use the same value in both terminals.
+
+### 2. Start PostgreSQL and apply migrations
+
+```powershell
+npm run db:up
+npm run db:migrate
+```
+
+PostgreSQL uses port `5432` by default (`POSTGRES_PORT` in `.env`). Run migrations after
+initial setup or when new reviewed migrations are added. Existing data is not reset by
+these commands.
+
+### 3. Start the backend — terminal 1
+
+```powershell
+npm run dev:server
+```
+
+Fastify listens at `http://127.0.0.1:3001`. Keep this terminal running. The backend also
+runs the existing local job dispatcher and AI capabilities; no separate worker or AI
+server needs to be started.
+
+### 4. Start the frontend — terminal 2
+
+```powershell
 npm run dev
 ```
 
-The legacy UI remains a deterministic local demo. The integrated Product Information → Product
-Profile route requires local PostgreSQL and the Fastify process; follow [server setup](server/README.md).
-The fake provider is the default and needs no AI account.
+Open `http://localhost:5173`, or the URL Vite prints if that port is occupied. The `/api`
+proxy forwards requests to the backend on port `3001`.
+
+The legacy UI remains a deterministic local demo. Integrated Product Information →
+Product Profile → Creative Setup → Creative Angle requires PostgreSQL and the backend.
+See [server setup](server/README.md) for runtime details.
+
+### 5. Check AI capabilities
+
+AI currently runs inside the backend process. This command is a smoke check, not a
+long-running AI service:
+
+```powershell
+npm run ai:check
+```
+
+Creative Angle uses deterministic simulated reasoning only. The optional real OpenAI
+adapter applies to Product Intelligence, is not live-verified, and is not required for
+local startup. See the [AI guide](ai/README.md).
+
+### 6. View and inspect the database
+
+To browse tables and rows in Drizzle Studio, open another terminal:
+
+```powershell
+node --env-file=.env .\node_modules\drizzle-kit\bin.cjs studio --config=drizzle.config.ts --host=127.0.0.1
+```
+
+Open [Drizzle Studio](https://local.drizzle.studio) and keep the terminal running.
+This explicitly loads `DATABASE_URL` from `.env` and binds the local Studio service to
+loopback (default port `4983`). Studio can edit/delete data; use read-only inspection
+when checking existing records.
+
+Useful tables: `projects`, `products`, `product_profile_versions`,
+`creative_setup_versions`, `creative_angles`, `jobs`, and `ai_runs`.
+
+For a terminal-only connection, PostgreSQL/pgvector version and table inventory check:
+
+```powershell
+npm run db:inspect
+```
+
+Other database commands:
+
+```powershell
+npm run db:logs  # Follow PostgreSQL logs; Ctrl+C stops following
+npm run db:down  # Stop Compose services; retained database volume is not deleted
+```
+
+See the [database guide](database/README.md). Use Ctrl+C in the FE, BE and Studio terminals
+to stop those processes; PostgreSQL remains running until `npm run db:down`.
 
 ## Validate
 

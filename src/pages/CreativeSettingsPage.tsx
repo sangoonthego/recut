@@ -20,7 +20,6 @@ import {
   AlertCircle,
   Save,
   Tag,
-  FileCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -85,13 +84,6 @@ const DURATION_OPTIONS: Array<CreativeSettings['duration']> = ['15s', '30s', '45
 const FORMAT_OPTIONS: Array<CreativeSettings['format']> = ['9:16', '1:1', '16:9'];
 const OBJECTIVE_OPTIONS: Array<CreativeSettings['objective']> = ['Chuyển đổi', 'Nhận biết', 'Click'];
 
-const DEFAULT_CTA_SUGGESTIONS = [
-  'Mua ngay nhận ưu đãi 30%',
-  'Trải nghiệm da ẩm mượt ngay',
-  'Đặt hàng chính hãng hôm nay',
-  'Nhận quà tặng độc quyền',
-];
-
 const DEFAULT_CREATIVE_CONSTRAINTS = [
   'Xuất hiện sản phẩm trong 3s đầu',
   'Phụ đề chữ lớn, độ tương phản cao',
@@ -105,6 +97,11 @@ const DEFAULT_CLAIM_CONSTRAINTS = [
 ];
 
 export function CreativeSettingsPage() {
+  const { projectId = 'demo' } = useParams();
+  return <CreativeSettingsWorkspace key={projectId} />;
+}
+
+function CreativeSettingsWorkspace() {
   const navigate = useNavigate();
   const { projectId = 'demo' } = useParams();
   const isServerSetup = projectId !== 'demo';
@@ -131,6 +128,7 @@ export function CreativeSettingsPage() {
   const [isDirty, setIsDirty] = useState(false);
   const isDirtyRef = useRef(false);
   const editRevisionRef = useRef(0);
+  const advancingRef = useRef(false);
 
   // Extra constraints inputs
   const [newCreativeConstraint, setNewCreativeConstraint] = useState('');
@@ -138,9 +136,10 @@ export function CreativeSettingsPage() {
 
   // Mode & step sync
   useEffect(() => {
+    if (isServerSetup) return;
     setProjectMode('Generation');
     setCurrentStep(3);
-  }, [setProjectMode, setCurrentStep]);
+  }, [isServerSetup, setProjectMode, setCurrentStep]);
 
   // Server state hydration & refresh recovery
   useEffect(() => {
@@ -237,7 +236,11 @@ export function CreativeSettingsPage() {
           isDirtyRef.current = false;
           setIsDirty(false);
         }
-        toast.success(`Phiên bản ${confirmed.version} đã được xác nhận. CREATIVE_ANGLE_READY = YES.`);
+        if (editRevisionRef.current !== submittedRevision) {
+          toast.info('Bạn đã có thay đổi mới. Hãy xác nhận lại trước khi tiếp tục.');
+          return false;
+        }
+        toast.success('Đã xác nhận thiết lập creative.');
         return true;
       } catch (error) {
         const userError = toUserFacingError(error, 'confirm-creative-setup');
@@ -252,17 +255,22 @@ export function CreativeSettingsPage() {
 
   // Continue to Next Step (Creative Angle)
   const handleContinue = async () => {
-    if (isServerSetup) {
-      if (model.status !== 'approved' || isDirty) {
-        const confirmed = await handleConfirm();
-        if (!confirmed) return;
+    if (advancingRef.current || saveSetup.isPending || confirmSetup.isPending) return;
+    advancingRef.current = true;
+    try {
+      if (isServerSetup) {
+        if (model.status !== 'approved' || isDirtyRef.current) {
+          const confirmed = await handleConfirm();
+          if (!confirmed) return;
+        }
+        navigate(`/app/projects/${projectId}/angles`);
+      } else {
+        setLocalCreativeSettings(model);
+        navigate('/app/projects/demo/angles');
       }
-      navigate(`/app/projects/${projectId}/angles`);
-      return;
+    } finally {
+      advancingRef.current = false;
     }
-    setLocalCreativeSettings(model);
-    toast.success('Chuyển sang bước 4: Chọn góc nội dung');
-    navigate('/app/projects/demo/angles');
   };
 
   // Prerequisite check error state
@@ -283,21 +291,21 @@ export function CreativeSettingsPage() {
           <h1 className="mt-5 text-2xl font-bold text-foreground">
             {isPrerequisiteError ? 'Chưa xác nhận Hồ sơ sản phẩm' : userError.title}
           </h1>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
             {isPrerequisiteError
-              ? 'Hồ sơ sản phẩm phải được xác nhận ở Bước 2 trước khi bạn có thể thiết lập creative.'
+              ? 'Hồ sơ sản phẩm phải được xác nhận trong bước Sản phẩm trước khi bạn có thể thiết lập creative.'
               : userError.message}
           </p>
           {supportReference(userError) ? (
-            <p className="mt-3 text-xs text-muted-foreground">{supportReference(userError)}</p>
+            <p className="mt-3 text-xs text-text-secondary">{supportReference(userError)}</p>
           ) : null}
           <div className="mt-6 flex items-center justify-center gap-3">
             <Button
-              onClick={() => navigate(`/app/projects/${projectId}/analyze`)}
+              onClick={() => navigate(`/app/projects/${projectId}/product`)}
               className="gap-2"
             >
               <ArrowLeft className="h-4 w-4" />
-              Quay lại Bước 2 (Hồ sơ sản phẩm)
+              Quay lại Sản phẩm
             </Button>
             {!isPrerequisiteError && userError.retryable ? (
               <Button
@@ -323,42 +331,42 @@ export function CreativeSettingsPage() {
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
           <h1 className="mt-5 text-2xl font-bold text-foreground">Đang tải thiết lập creative</h1>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-            Đang khôi phục trạng thái từ PostgreSQL…
+          <p className="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
+            Đang khôi phục thiết lập đã lưu…
           </p>
         </div>
       </div>
     );
   }
 
-  const isApproved = model.status === 'approved';
+  const isApproved = model.status === 'approved' && !isDirty;
   const currentVersion = model.version ?? 1;
-  const isAngleReady = Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
+  const isAngleReady = !isDirty && Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
 
   // Derived Product Insight Summary for Right Column
   const profileFacts = profileState.data?.profile?.facts;
   const productInfo = profileState.data?.product;
-  const insightProductName = productInfo?.name || demoProductDnaSummary.productName;
+  const insightProductName = isServerSetup ? profileFacts?.name ?? 'Sản phẩm của bạn' : demoProductDnaSummary.productName;
   const insightCategory = productInfo?.productType || profileFacts?.category || 'Chăm sóc da';
-  const insightBenefit = profileFacts?.benefits?.[0] || demoProductDnaSummary.benefit;
-  const insightProof = profileFacts?.claims?.[0] || demoProductDnaSummary.proof;
-  const insightAudience = profileFacts?.targetAudience || demoProductDnaSummary.audienceCue;
-  const insightIngredients = profileFacts?.ingredients?.slice(0, 3).join(', ') || 'Ceramide NP, Niacinamide';
+  const insightBenefit = isServerSetup ? profileFacts?.benefits?.[0] || 'Chưa cung cấp' : demoProductDnaSummary.benefit;
+  const insightProof = isServerSetup ? profileFacts?.claims?.[0] || 'Chưa cung cấp claim' : demoProductDnaSummary.proof;
+  const insightAudience = isServerSetup ? profileFacts?.targetAudience || 'Chưa cung cấp' : demoProductDnaSummary.audienceCue;
+  const insightIngredients = isServerSetup ? profileFacts?.ingredients?.slice(0, 3).join(', ') || 'Chưa cung cấp' : 'Ceramide NP, Niacinamide';
 
   return (
     <div className="min-h-screen bg-transparent pb-16">
-      <div className="mx-auto max-w-[1140px] px-4 pt-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-10">
 
         {/* Stage Eyebrow & Title Area */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
-              Bước 3 / 7 · Generation
+            <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary bg-surface-raised px-3 py-1 rounded-full border border-border">
+              Bước 2 / 5 · Generation
             </span>
             <h1 data-testid="setup-heading" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
               Thiết lập creative
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
+            <p className="mt-1 text-sm text-text-secondary max-w-2xl">
               Xác định các ràng buộc, thời lượng, nền tảng và thông điệp hành động trước khi xây dựng góc nội dung.
             </p>
           </div>
@@ -371,12 +379,12 @@ export function CreativeSettingsPage() {
                 className={cn(
                   'text-xs font-semibold px-3 py-1 rounded-full border flex items-center gap-1.5 shadow-xs',
                   isApproved
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                    : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                    ? 'bg-success/10 text-success border-success/20'
+                    : 'bg-warning/10 text-warning border-warning/20'
                 )}
               >
                 {isApproved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                Phiên bản {currentVersion} ({isApproved ? 'Đã xác nhận' : 'Bản nháp'})
+                Phiên bản {currentVersion} ({isDirty ? 'Đang chỉnh sửa' : isApproved ? 'Đã xác nhận' : 'Bản nháp'})
               </span>
             ) : null}
 
@@ -386,7 +394,7 @@ export function CreativeSettingsPage() {
                 className="text-xs font-bold px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5 shadow-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                CREATIVE_ANGLE_READY
+                Có thể chọn hướng sáng tạo
               </span>
             ) : null}
           </div>
@@ -413,7 +421,7 @@ export function CreativeSettingsPage() {
                   <div className="md:col-span-7">
                     <div className="flex items-center gap-1.5 mb-2.5">
                       <label className="text-xs font-bold text-foreground">Tone giọng</label>
-                      <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       {TONE_OPTIONS.map((tone) => {
@@ -448,7 +456,7 @@ export function CreativeSettingsPage() {
                     <div>
                       <div className="flex items-center gap-1.5 mb-2.5">
                         <label className="text-xs font-bold text-foreground">Ngôn ngữ</label>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                        <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                       </div>
                       <div className="relative">
                         <div className="flex h-11 w-full items-center justify-between rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground shadow-sm">
@@ -456,7 +464,7 @@ export function CreativeSettingsPage() {
                             <span className="flex h-4 w-5 items-center justify-center rounded text-sm">🇻🇳</span>
                             <span>{model.language || 'Tiếng Việt'}</span>
                           </div>
-                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          <ChevronDown className="h-4 w-4 text-text-secondary" />
                         </div>
                       </div>
                     </div>
@@ -465,7 +473,7 @@ export function CreativeSettingsPage() {
                     <div>
                       <div className="flex items-center gap-1.5 mb-2.5">
                         <label className="text-xs font-bold text-foreground">Thời lượng video</label>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                        <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {DURATION_OPTIONS.map((dur) => {
@@ -502,7 +510,7 @@ export function CreativeSettingsPage() {
                   <div>
                     <div className="flex items-center gap-1.5 mb-2.5">
                       <label className="text-xs font-bold text-foreground">Định dạng</label>
-                      <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       {FORMAT_OPTIONS.map((fmt) => {
@@ -535,7 +543,7 @@ export function CreativeSettingsPage() {
                   <div>
                     <div className="flex items-center gap-1.5 mb-2.5">
                       <label className="text-xs font-bold text-foreground">Mục tiêu</label>
-                      <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       {OBJECTIVE_OPTIONS.map((obj) => {
@@ -569,7 +577,7 @@ export function CreativeSettingsPage() {
                 <div className="pt-1">
                   <div className="flex items-center gap-1.5 mb-2.5">
                     <label className="text-xs font-bold text-foreground">Nền tảng</label>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {/* TikTok */}
@@ -638,7 +646,7 @@ export function CreativeSettingsPage() {
                 <div className="pt-2 border-t border-border/80">
                   <div className="flex items-center gap-1.5 mb-2">
                     <label className="text-xs font-bold text-foreground">Lời kêu gọi hành động (CTA)</label>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                   </div>
                   <Input
                     data-testid="setup-cta-input"
@@ -647,25 +655,13 @@ export function CreativeSettingsPage() {
                     placeholder="Ví dụ: Mua ngay để nhận ưu đãi 30%..."
                     className="h-10 rounded-xl text-xs"
                   />
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {DEFAULT_CTA_SUGGESTIONS.map((sug) => (
-                      <button
-                        key={sug}
-                        type="button"
-                        onClick={() => handleUpdateSetting('cta', sug)}
-                        className="text-[11px] px-2.5 py-1 rounded-lg border border-border bg-surface-raised hover:bg-surface-interactive text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                      >
-                        {sug}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 {/* 5. Ràng buộc sáng tạo (Creative Constraints) */}
                 <div className="pt-2 border-t border-border/80">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-bold text-foreground">Ràng buộc sáng tạo</label>
-                    <span className="text-[11px] text-muted-foreground">{model.creativeConstraints?.length ?? 0} ràng buộc</span>
+                    <span className="text-[11px] text-text-secondary">{model.creativeConstraints?.length ?? 0} ràng buộc</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mb-2.5">
                     {(model.creativeConstraints ?? []).map((constraint, idx) => (
@@ -678,7 +674,7 @@ export function CreativeSettingsPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveCreativeConstraint(idx)}
-                          className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="ml-1 text-text-secondary hover:text-foreground cursor-pointer"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -709,7 +705,7 @@ export function CreativeSettingsPage() {
                 <div className="pt-2 border-t border-border/80">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-bold text-foreground">Ràng buộc tuyên bố & an toàn (Claim Safety)</label>
-                    <span className="text-[11px] text-muted-foreground">{model.claimSafetyConstraints?.length ?? 0} ràng buộc</span>
+                    <span className="text-[11px] text-text-secondary">{model.claimSafetyConstraints?.length ?? 0} ràng buộc</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mb-2.5">
                     {(model.claimSafetyConstraints ?? []).map((claim, idx) => (
@@ -722,7 +718,7 @@ export function CreativeSettingsPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveClaimConstraint(idx)}
-                          className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="ml-1 text-text-secondary hover:text-foreground cursor-pointer"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -753,7 +749,7 @@ export function CreativeSettingsPage() {
                 <div className="pt-2 border-t border-border/80">
                   <div className="flex items-center gap-1.5 mb-2">
                     <label className="text-xs font-bold text-foreground">Ghi chú & Yêu cầu định hướng</label>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground/60" />
+                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                   </div>
                   <Textarea
                     data-testid="setup-notes-input"
@@ -778,23 +774,23 @@ export function CreativeSettingsPage() {
                   <Sparkles className="h-4 w-4 text-primary" />
                   <h2 className="text-base font-bold text-foreground">Insight từ Hồ sơ sản phẩm</h2>
                 </div>
-                <span className="rounded-md bg-surface-raised px-2.5 py-1 text-[11px] font-semibold text-muted-foreground border border-border">
-                  {isServerSetup ? 'Authoritative Profile' : 'Powered by Product DNA'}
+                <span className="rounded-md bg-surface-raised px-2.5 py-1 text-[11px] font-semibold text-text-secondary border border-border">
+                  {isServerSetup ? 'Hồ sơ đã xác nhận' : 'Powered by Product DNA'}
                 </span>
               </div>
 
               {/* Product Preview Box */}
               <div className="flex items-center gap-3.5 rounded-xl bg-surface-alt/60 p-3.5 border border-border/60">
                 <div className="h-14 w-14 overflow-hidden rounded-xl bg-surface-raised border border-border shrink-0 flex items-center justify-center">
-                  <img
+                  {isServerSetup ? <Tag aria-hidden="true" className="h-5 w-5 text-text-secondary" /> : <img
                     src={demoProductDnaSummary.image}
                     alt={insightProductName}
                     className="h-full w-full object-cover"
-                  />
+                  />}
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-foreground">{insightProductName}</h3>
-                  <p className="text-xs font-semibold text-muted-foreground mt-0.5">{insightCategory}</p>
+                  <p className="text-xs font-semibold text-text-secondary mt-0.5">{insightCategory}</p>
                 </div>
               </div>
 
@@ -806,7 +802,7 @@ export function CreativeSettingsPage() {
                     <Shield className="h-4 w-4" />
                   </div>
                   <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-muted-foreground font-medium">Lợi ích chính:</span>
+                    <span className="text-[11px] text-text-secondary font-medium">Lợi ích chính:</span>
                     <span className="font-semibold text-foreground">{insightBenefit}</span>
                   </div>
                 </div>
@@ -817,7 +813,7 @@ export function CreativeSettingsPage() {
                     <Star className="h-4 w-4" />
                   </div>
                   <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-muted-foreground font-medium">Cam kết & Chứng thực:</span>
+                    <span className="text-[11px] text-text-secondary font-medium">Cam kết & Chứng thực:</span>
                     <span className="font-semibold text-foreground">{insightProof}</span>
                   </div>
                 </div>
@@ -828,7 +824,7 @@ export function CreativeSettingsPage() {
                     <Smile className="h-4 w-4" />
                   </div>
                   <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-muted-foreground font-medium">Thành phần chính:</span>
+                    <span className="text-[11px] text-text-secondary font-medium">Thành phần chính:</span>
                     <span className="font-semibold text-foreground">{insightIngredients}</span>
                   </div>
                 </div>
@@ -839,7 +835,7 @@ export function CreativeSettingsPage() {
                     <Heart className="h-4 w-4" />
                   </div>
                   <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-muted-foreground font-medium">Đối tượng phù hợp:</span>
+                    <span className="text-[11px] text-text-secondary font-medium">Đối tượng phù hợp:</span>
                     <span className="font-semibold text-foreground">{insightAudience}</span>
                   </div>
                 </div>
@@ -878,11 +874,11 @@ export function CreativeSettingsPage() {
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border/80">
           <Button
             variant="outline"
-            onClick={() => navigate(isServerSetup ? `/app/projects/${projectId}/analyze` : '/app/projects/demo/analyze')}
+            onClick={() => navigate(isServerSetup ? `/app/projects/${projectId}/product` : '/app/projects/demo/upload')}
             className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-interactive cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
-            Quay lại Bước 2
+            Quay lại Sản phẩm
           </Button>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -892,42 +888,24 @@ export function CreativeSettingsPage() {
                   data-testid="setup-save-draft"
                   variant="outline"
                   onClick={handleSaveDraft}
-                  disabled={saveSetup.isPending}
+                  disabled={saveSetup.isPending || confirmSetup.isPending || (model.status === 'approved' && !isDirty)}
                   className="h-10 gap-2 rounded-xl border-border bg-surface px-4 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-interactive cursor-pointer"
                 >
                   {saveSetup.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   Lưu bản nháp
                 </Button>
 
-                <Button
-                  data-testid="setup-confirm"
-                  onClick={handleConfirm}
-                  disabled={confirmSetup.isPending || saveSetup.isPending || (isApproved && !isDirty)}
-                  className={cn(
-                    'h-10 gap-2 rounded-xl px-5 text-xs font-bold text-white shadow-xs cursor-pointer transition-colors',
-                    isApproved
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                      : 'bg-primary hover:bg-primary-hover active:bg-primary-active'
-                  )}
-                >
-                  {confirmSetup.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : isApproved ? (
-                    <FileCheck className="h-4 w-4" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4" />
-                  )}
-                  {isApproved ? 'Đã xác nhận thiết lập' : 'Xác nhận thiết lập'}
-                </Button>
+
               </>
             ) : null}
 
             <Button
               data-testid="setup-continue"
+              disabled={saveSetup.isPending || confirmSetup.isPending}
               onClick={handleContinue}
-              className="h-10 gap-2 rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active px-6 text-xs font-bold text-white shadow-md shadow-primary/20 cursor-pointer"
+              className="h-auto min-h-11 gap-2 whitespace-normal rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm cursor-pointer"
             >
-              Tiếp tục đến Góc nội dung
+              {(saveSetup.isPending || confirmSetup.isPending) ? 'Đang xác nhận…' : 'Xác nhận thiết lập & tiếp tục'}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>

@@ -1,11 +1,17 @@
 import {
-  ArrowUpRight,
+  ArrowRight,
   Beaker,
+  ChevronRight,
+  Clock,
+  Layers,
+  MoreHorizontal,
   Play,
   Sparkles,
+  TrendingDown,
+  TrendingUp,
   TriangleAlert,
   Trophy,
-  Info
+  Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type {
@@ -13,56 +19,94 @@ import type {
   ProjectInsight,
   ProjectMetric,
 } from '@/types/projectLibrary';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
-const insightStyles = {
+const insightConfig = {
   'weak-region': {
     icon: TriangleAlert,
-    panel: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
+    badgeBg: 'bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400',
+    iconColor: 'text-amber-500',
+    label: 'Chẩn đoán drop-off',
   },
   intervention: {
     icon: Sparkles,
-    panel: 'border-primary/20 bg-primary/10 text-primary',
+    badgeBg: 'bg-primary/10 border-primary/25 text-primary',
+    iconColor: 'text-primary',
+    label: 'Beauty Angle & Hook',
   },
   experiment: {
     icon: Beaker,
-    panel: 'border-primary/20 bg-primary/10 text-primary',
+    badgeBg: 'bg-indigo-500/10 border-indigo-500/25 text-indigo-600 dark:text-indigo-400',
+    iconColor: 'text-indigo-500',
+    label: 'Thử nghiệm biến thể',
   },
   learning: {
     icon: Trophy,
-    panel: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
+    badgeBg: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400',
+    iconColor: 'text-emerald-500',
+    label: 'Đã xác thực & Học',
   },
   'generation-info': {
-    icon: Info,
-    panel: 'border-border bg-surface-raised text-muted-foreground',
-  }
+    icon: Layers,
+    badgeBg: 'bg-muted/60 border-border text-muted-foreground',
+    iconColor: 'text-muted-foreground',
+    label: 'Product DNA',
+  },
 } as const;
 
-const metricToneStyles: Record<ProjectMetric['tone'], string> = {
-  neutral: 'text-ink',
-  weak: 'text-amber-400',
-  positive: 'text-emerald-400',
-  ai: 'text-primary',
-};
-
-const insightTextStyles: Record<ProjectInsight['kind'], string> = {
-  'weak-region': 'text-amber-400',
-  intervention: 'text-primary',
-  experiment: 'text-primary',
-  learning: 'text-emerald-400',
-  'generation-info': 'text-muted-foreground'
+const metricToneStyles: Record<ProjectMetric['tone'], { text: string; bg: string; icon?: typeof TrendingUp }> = {
+  neutral: { text: 'text-foreground', bg: 'bg-muted/40 text-muted-foreground' },
+  weak: { text: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', icon: TrendingDown },
+  positive: { text: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', icon: TrendingUp },
+  ai: { text: 'text-primary', bg: 'bg-primary/10 text-primary', icon: Sparkles },
 };
 
 export function ProjectPipelineProgress({
   currentStage,
+  mode = 'Optimizer',
   compact = false,
 }: {
   currentStage: number;
   mode?: 'Generation' | 'Optimizer';
   compact?: boolean;
 }) {
+  const percent = Math.round((currentStage / 7) * 100);
+
+  if (compact) {
+    return (
+      <div className="w-full space-y-1.5" aria-label={`Tiến độ pipeline: bước ${currentStage} trên 7 (${percent}%)`}>
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="font-semibold text-foreground">
+            Bước {currentStage}/7
+          </span>
+          <span className="text-[10px] tabular-nums text-muted-foreground font-medium">
+            {percent}% hoàn thành
+          </span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60 p-0.5">
+          <div
+            className={cn(
+              'h-full rounded-full transition-all duration-500',
+              mode === 'Generation'
+                ? 'bg-gradient-to-r from-pink-500 to-rose-500'
+                : 'bg-gradient-to-r from-primary to-indigo-600'
+            )}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className="flex min-w-0 items-center"
+      className="flex min-w-0 items-center gap-1.5"
       aria-label={`Tiến độ pipeline: bước ${currentStage} trên 7`}
     >
       {Array.from({ length: 7 }, (_, index) => {
@@ -75,21 +119,24 @@ export function ProjectPipelineProgress({
             <span
               aria-hidden="true"
               className={cn(
-                'flex shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold tabular-nums transition-colors',
-                compact ? 'h-4 w-4' : 'h-5 w-5',
+                'flex shrink-0 items-center justify-center rounded-full border text-[9px] font-bold tabular-nums transition-colors',
+                'h-5 w-5',
                 isCurrent
-                  ? 'bg-primary text-white border-primary shadow-sm'
+                  ? 'border-primary bg-primary text-white shadow-sm ring-2 ring-primary/20'
                   : isCompleted
-                    ? 'bg-[#333333] text-white border-[#333333]'
-                    : 'border-border bg-surface-alt text-muted-foreground'
+                    ? 'border-foreground/80 bg-foreground text-background font-semibold'
+                    : 'border-border bg-muted/40 text-muted-foreground'
               )}
             >
-              {step}
+              {isCompleted ? '✓' : step}
             </span>
             {step < 7 && (
               <span
                 aria-hidden="true"
-                className="h-px min-w-1 flex-1 bg-border"
+                className={cn(
+                  'h-0.5 min-w-2 flex-1 mx-1 rounded-full transition-colors',
+                  isCompleted ? 'bg-foreground/70' : 'bg-border'
+                )}
               />
             )}
           </div>
@@ -108,30 +155,38 @@ export function ProjectInsightPanel({
   experimentProgress?: number;
   compact?: boolean;
 }) {
-  const style = insightStyles[insight.kind] || insightStyles['generation-info'];
-  const Icon = style.icon;
+  const config = insightConfig[insight.kind] || insightConfig['generation-info'];
+  const Icon = config.icon;
 
   return (
-    <div className={cn('rounded-lg border', compact ? 'p-2.5' : 'p-3', style.panel)}>
+    <div
+      className={cn(
+        'rounded-xl border transition-colors',
+        compact ? 'p-2.5' : 'p-3',
+        config.badgeBg
+      )}
+    >
       <div className="flex items-start gap-2">
-        <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold leading-5">{insight.title}</p>
-          <p className="mt-0.5 text-[11px] leading-[1.45] text-current/80 whitespace-pre-wrap">
+        <Icon className={cn('h-4 w-4 shrink-0 mt-0.5', config.iconColor)} aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-xs font-semibold leading-tight">{insight.title}</p>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed opacity-90 line-clamp-2">
             {insight.description}
           </p>
         </div>
       </div>
       {experimentProgress !== undefined && (
-        <div className="mt-2 flex items-center gap-2 pl-6">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-border">
+        <div className="mt-2.5 flex items-center gap-2 pl-6">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted/60">
             <div
-              className="h-full rounded-full bg-primary"
+              className="h-full rounded-full bg-emerald-500 transition-all duration-500"
               style={{ width: `${experimentProgress}%` }}
             />
           </div>
-          <span className="text-[10px] font-semibold tabular-nums text-foreground">
-            {experimentProgress}%
+          <span className="text-[10px] font-bold tabular-nums">
+            {experimentProgress}% hoàn tất
           </span>
         </div>
       )}
@@ -149,51 +204,61 @@ export function ProjectMediaPreview({
   showPlay?: boolean;
 }) {
   const isGen = project.mode === 'Generation';
-  
+
   return (
-    <div className={cn('relative isolate overflow-hidden bg-surface-alt', className)}>
+    <div className={cn('group/media relative isolate overflow-hidden bg-muted/80', className)}>
       <img
         src={project.thumbnail}
         alt={`Mock creative ${project.name}`}
-        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-        style={{ objectPosition: project.objectPosition }}
+        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+        style={{ objectPosition: project.objectPosition || '50% 50%' }}
+        loading="lazy"
       />
-      <span className="absolute left-3 top-3 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-foreground bg-surface-raised border border-border shadow-sm backdrop-blur-sm">
-        {project.mode}
-      </span>
-      {showPlay && !isGen && (
-        <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-ink/60 text-white shadow-lg backdrop-blur-md transition-transform group-hover:scale-105">
-          <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+
+      {/* Subtle overlay vignette */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/40" />
+
+      {/* Top badges */}
+      <div className="absolute left-3 top-3 right-3 flex items-center justify-between gap-2 z-10">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm border',
+            isGen
+              ? 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+              : 'bg-indigo-600/30 border-indigo-400/40 text-indigo-100'
+          )}
+        >
+          {isGen ? <Sparkles className="h-3 w-3 text-rose-300" /> : <Zap className="h-3 w-3 text-indigo-300" />}
+          {project.mode}
+        </span>
+
+        <span className="rounded-full bg-black/50 border border-white/20 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-md">
+          {project.aspectRatio}
+        </span>
+      </div>
+
+      {/* Center play icon on hover */}
+      {showPlay && (
+        <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/60 text-white shadow-xl backdrop-blur-md opacity-0 scale-90 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100 z-10">
+          <Play className="ml-0.5 h-4 w-4 fill-white text-white" aria-hidden="true" />
         </span>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-ink/60 to-transparent px-3 pb-3 pt-9 text-[10px] font-semibold text-white">
-        <span className="rounded-md bg-ink/60 px-1.5 py-1 backdrop-blur-sm">{project.platform}</span>
-        <span className="rounded-md bg-ink/60 px-1.5 py-1 backdrop-blur-sm">{project.duration}</span>
+
+      {/* Bottom meta bar */}
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between px-3 pb-2.5 pt-6 text-[10px] font-medium text-white z-10">
+        <span className="inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 backdrop-blur-md border border-white/10 font-semibold">
+          {project.platform}
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 backdrop-blur-md border border-white/10 tabular-nums">
+          <Clock className="h-3 w-3 opacity-70" />
+          {project.duration}
+        </span>
       </div>
     </div>
   );
 }
 
-function ProjectIdentity({ project }: { project: CreativeLibraryProject }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink text-[10px] font-bold text-white">
-        {project.brand.slice(0, 2).toUpperCase()}
-      </span>
-      <div className="min-w-0">
-        <h3 className="truncate text-sm font-semibold tracking-[-0.01em] text-ink">
-          {project.name}
-        </h3>
-        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-          {project.brand} <span aria-hidden="true">·</span> {project.domain}{' '}
-          <span aria-hidden="true">·</span> {project.category}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ProjectMetrics({
+export function ProjectMetrics({
   metrics,
   hideContext = true,
   prominent = false,
@@ -203,40 +268,49 @@ function ProjectMetrics({
   prominent?: boolean;
 }) {
   return (
-    <div className={cn('grid grid-cols-3', prominent ? 'gap-5' : 'gap-2 sm:gap-3')}>
-      {metrics.map((metric) => (
-        <div key={metric.label} className="min-w-0">
-          <p
+    <div className={cn('grid grid-cols-3', prominent ? 'gap-4' : 'gap-2')}>
+      {metrics.map((metric) => {
+        const toneStyle = metricToneStyles[metric.tone] || metricToneStyles.neutral;
+        const Icon = toneStyle.icon;
+
+        return (
+          <div
+            key={metric.label}
             className={cn(
-              'font-semibold uppercase tracking-[0.08em] text-muted-foreground truncate',
-              prominent ? 'text-[11px]' : 'text-[9px]'
+              'min-w-0 rounded-xl border border-border/60 bg-muted/30 p-2 sm:p-2.5 transition-colors',
+              prominent && 'p-3'
             )}
-            title={metric.label}
           >
-            {metric.label}
-          </p>
-          <p
-            className={cn(
-              'mt-1 font-bold leading-none tracking-[-0.025em] tabular-nums truncate',
-              prominent ? 'text-[22px] xl:text-2xl' : 'text-[15px]',
-              metricToneStyles[metric.tone]
-            )}
-            title={metric.value}
-          >
-            {metric.value}
-          </p>
-          {!hideContext && (
             <p
-              className={cn(
-                'mt-1.5 leading-[1.3] text-muted-foreground',
-                prominent ? 'text-[10px]' : 'text-[9px]'
-              )}
+              className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate"
+              title={metric.label}
             >
-              {metric.context}
+              {metric.label}
             </p>
-          )}
-        </div>
-      ))}
+            <div className="mt-1 flex items-baseline gap-1">
+              <span
+                className={cn(
+                  'font-bold leading-tight tabular-nums truncate tracking-tight',
+                  prominent ? 'text-lg xl:text-xl' : 'text-sm sm:text-base',
+                  toneStyle.text
+                )}
+                title={metric.value}
+              >
+                {metric.value}
+              </span>
+              {Icon && <Icon className={cn('h-3 w-3 shrink-0', toneStyle.text)} />}
+            </div>
+            {!hideContext && metric.context && (
+              <p
+                className="mt-1 text-[10px] leading-tight text-muted-foreground truncate"
+                title={metric.context}
+              >
+                {metric.context}
+              </p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -248,23 +322,79 @@ export function ProjectGridCard({
   project: CreativeLibraryProject;
   onOpen: (project: CreativeLibraryProject) => void;
 }) {
+  const isGen = project.mode === 'Generation';
+
   return (
-    <button
-      type="button"
+    <div
       onClick={() => onOpen(project)}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(project);
+        }
+      }}
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card hover:border-primary/50 hover:shadow-xl transition-all duration-300 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       aria-label={`Mở dự án ${project.name}`}
     >
-      <ProjectMediaPreview project={project} className="aspect-[16/9] w-full" />
+      {/* Visual Thumbnail */}
+      <ProjectMediaPreview
+        project={project}
+        className="aspect-[16/10] w-full"
+      />
+
+      {/* Card Content */}
       <div className="flex min-h-0 flex-1 flex-col p-4">
-        <ProjectIdentity project={project} />
-        <div className="mt-4">
-          <ProjectPipelineProgress currentStage={project.currentStage} mode={project.mode} compact />
-          <p className="mt-2 text-[11px] font-medium text-ink">
-            Bước {project.currentStage} / 7 <span className="mx-1 text-border">·</span>{' '}
-            {project.currentStageLabel}
-          </p>
+        {/* Brand & Meta Row */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium">
+            <span className="font-bold text-foreground tracking-tight">
+              {project.brand}
+            </span>
+            <span>·</span>
+            <span>{project.category}</span>
+            <span>·</span>
+            <span className="truncate">{project.platform}</span>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              asChild
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                aria-label="Tùy chọn dự án"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44 rounded-xl">
+              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onOpen(project); }}>
+                Chi tiết dự án
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
+                Nhân bản creative
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
+                Xuất video MP4
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={(e) => e.stopPropagation()} className="text-destructive">
+                Xóa dự án
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+
+        {/* Project Title */}
+        <h3 className="mt-1.5 text-base font-bold text-foreground group-hover:text-primary transition-colors tracking-tight line-clamp-1">
+          {project.name}
+        </h3>
+
+        {/* Beauty Intelligence Tag / Diagnostic */}
         <div className="mt-3">
           <ProjectInsightPanel
             insight={project.insight}
@@ -272,17 +402,40 @@ export function ProjectGridCard({
             compact
           />
         </div>
-        <div className="mt-4 border-t border-border pt-3">
-          <ProjectMetrics metrics={project.metrics} />
+
+        {/* Pipeline or Metrics Row */}
+        <div className="mt-3.5 pt-3 border-t border-border/60">
+          {isGen ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-foreground">
+                  Giai đoạn {project.currentStage}/7
+                </span>
+                <span className="text-primary font-bold">
+                  {project.currentStageLabel}
+                </span>
+              </div>
+              <ProjectPipelineProgress
+                currentStage={project.currentStage}
+                mode={project.mode}
+                compact
+              />
+            </div>
+          ) : (
+            <ProjectMetrics metrics={project.metrics} hideContext />
+          )}
         </div>
-        <div className="mt-auto flex items-center justify-between pt-4 text-[10px] text-muted-foreground">
-          <span>Cập nhật {project.updatedLabel}</span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-white">
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+
+        {/* Card Footer */}
+        <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>{project.updatedLabel}</span>
+          <span className="inline-flex items-center gap-1 font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
+            Tiếp tục
+            <ChevronRight className="h-3.5 w-3.5" />
           </span>
         </div>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -293,36 +446,68 @@ export function ProjectListCard({
   project: CreativeLibraryProject;
   onOpen: (project: CreativeLibraryProject) => void;
 }) {
+  const isGen = project.mode === 'Generation';
+
   return (
-    <button
-      type="button"
+    <div
       onClick={() => onOpen(project)}
-      className="group grid w-full min-w-0 grid-cols-[220px_minmax(220px,0.8fr)_minmax(260px,1fr)_minmax(210px,0.65fr)_44px] items-center gap-5 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-sm transition-all hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(project);
+        }
+      }}
+      className="group grid w-full min-w-0 grid-cols-[160px_minmax(180px,1fr)_minmax(220px,1.2fr)_minmax(180px,0.8fr)_40px] items-center gap-4 overflow-hidden rounded-2xl border border-border/80 bg-card p-3 text-left shadow-xs transition-all hover:border-primary/50 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label={`Mở dự án ${project.name}`}
     >
-      <ProjectMediaPreview project={project} className="aspect-[16/9] rounded-lg" />
+      <ProjectMediaPreview
+        project={project}
+        className="aspect-[16/10] h-[95px] w-[160px] rounded-xl shrink-0"
+      />
+
       <div className="min-w-0">
-        <ProjectIdentity project={project} />
-        <p className="mt-3 text-[10px] text-muted-foreground">Cập nhật {project.updatedLabel}</p>
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          {project.brand} · {project.category}
+        </span>
+        <h3 className="truncate text-sm font-bold text-foreground group-hover:text-primary transition-colors tracking-tight mt-0.5">
+          {project.name}
+        </h3>
+        <p className="mt-1 text-[11px] text-muted-foreground">{project.updatedLabel}</p>
       </div>
+
       <div className="min-w-0">
-        <ProjectPipelineProgress currentStage={project.currentStage} mode={project.mode} compact />
-        <p className="mt-2 text-[11px] font-medium text-ink">
-          Bước {project.currentStage} / 7 · {project.currentStageLabel}
-        </p>
-        <div className="mt-2">
-          <ProjectInsightPanel
-            insight={project.insight}
-            experimentProgress={project.experimentProgress}
-            compact
-          />
-        </div>
+        <ProjectInsightPanel
+          insight={project.insight}
+          experimentProgress={project.experimentProgress}
+          compact
+        />
       </div>
-      <ProjectMetrics metrics={project.metrics} />
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-white">
-        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-      </span>
-    </button>
+
+      <div className="min-w-0">
+        {isGen ? (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-foreground">
+              Bước {project.currentStage}/7 · {project.currentStageLabel}
+            </p>
+            <ProjectPipelineProgress
+              currentStage={project.currentStage}
+              mode={project.mode}
+              compact
+            />
+          </div>
+        ) : (
+          <ProjectMetrics metrics={project.metrics} hideContext />
+        )}
+      </div>
+
+      <div className="flex justify-end">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-muted/60 text-muted-foreground group-hover:bg-primary group-hover:text-white transition-colors">
+          <ArrowRight className="h-4 w-4" />
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -334,44 +519,52 @@ export function ProjectMobileCard({
   onOpen: (project: CreativeLibraryProject) => void;
 }) {
   return (
-    <button
-      type="button"
+    <div
       onClick={() => onOpen(project)}
-      className="group w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface p-3 text-left shadow-[0_4px_18px_rgba(24,20,20,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(project);
+        }
+      }}
+      className="group w-full min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card p-3 text-left shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label={`Mở dự án ${project.name}`}
     >
-      <div className="grid min-w-0 grid-cols-[108px_minmax(0,1fr)] gap-3">
+      <div className="grid min-w-0 grid-cols-[100px_minmax(0,1fr)] gap-3">
         <ProjectMediaPreview
           project={project}
-          className="aspect-[4/5] h-[135px] rounded-lg"
+          className="aspect-[4/5] h-[120px] rounded-xl"
           showPlay={false}
         />
-        <div className="flex min-w-0 flex-col">
-          <h3 className="line-clamp-2 text-sm font-semibold leading-5 text-ink">{project.name}</h3>
-          <p className="mt-1 truncate text-[10px] text-muted-foreground">
-            {project.brand} · {project.category} · {project.platform}
-          </p>
-          <div className="mt-3">
-            <ProjectPipelineProgress currentStage={project.currentStage} mode={project.mode} compact />
-            <p className="mt-1.5 text-[10px] font-medium text-ink">
+        <div className="flex min-w-0 flex-col justify-between">
+          <div>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+              {project.brand} · {project.category}
+            </span>
+            <h3 className="line-clamp-2 text-sm font-bold text-foreground mt-0.5 leading-snug">
+              {project.name}
+            </h3>
+            <p className="mt-1 text-[10px] text-muted-foreground">
               Bước {project.currentStage}/7 · {project.currentStageLabel}
             </p>
           </div>
-          <p className={cn('mt-auto line-clamp-2 text-[11px] font-semibold leading-4', insightTextStyles[project.insight.kind] || insightTextStyles['generation-info'])}>
-            {project.insight.title}
-          </p>
+          <div className="mt-2">
+            <ProjectInsightPanel
+              insight={project.insight}
+              compact
+            />
+          </div>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-3 border-t border-border pt-3">
-        <div className="min-w-0 flex-1">
-          <ProjectMetrics metrics={project.metrics} />
-        </div>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground">
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+      <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
+        <span>{project.updatedLabel}</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-primary">
+          Tiếp tục
+          <ChevronRight className="h-3.5 w-3.5" />
         </span>
       </div>
-    </button>
+    </div>
   );
 }
-
-export { ProjectMetrics };
