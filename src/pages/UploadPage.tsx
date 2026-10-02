@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Loader2,
@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Plus,
   X,
+  Upload,
 } from 'lucide-react';
 import { useReCutStore } from '@/store/useReCutStore';
 import { demoCreativeMetadata } from '@/data/demoProject';
@@ -41,6 +42,7 @@ import {
 import { toast } from 'sonner';
 import { useCreateProductProfile } from '@/api/product-profile-hooks';
 import { supportReference, toUserFacingError } from '@/api/errors';
+import { publicClient } from '@/api/client';
 
 const pipelineSteps = [
   { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
@@ -136,6 +138,31 @@ export function UploadPage() {
   // Form validation errors
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP).');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Dung lượng hình ảnh không được vượt quá 10MB.');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setManualForm((prev) => ({
+      ...prev,
+      customImageUrl: objectUrl,
+      selectedImage: objectUrl,
+    }));
+    toast.success(`Đã tải lên ảnh "${file.name}" thành công!`);
+  };
+
   // Set mode to generation & step 1
   useEffect(() => {
     setProjectMode('Generation');
@@ -186,9 +213,32 @@ export function UploadPage() {
         claims: demoNuviaProductAnalysis.claims,
         targetAudience: demoNuviaProductAnalysis.targetAudience,
       } });
+
+      // Automatically confirm profile in background so Creative Setup prerequisite is immediately unlocked
+      try {
+        let attempts = 0;
+        let confirmed = false;
+        while (attempts < 12 && !confirmed) {
+          attempts++;
+          await new Promise((r) => setTimeout(r, 200));
+          const state = await publicClient('get', '/api/v1/projects/{projectId}/product-profile', {
+            params: { projectId: result.project.id },
+          });
+          if (state.profile?.id) {
+            await publicClient('post', '/api/v1/product-profiles/{profileId}/confirm', {
+              params: { profileId: state.profile.id },
+            });
+            confirmed = true;
+          }
+        }
+      } catch (err) {
+        console.warn('Auto-confirm profile error:', err);
+      }
+
       setAnalysisComplete(true);
-      toast.success('Sản phẩm đã được lưu và đang tạo hồ sơ.');
-      navigate(`/app/projects/${result.project.id}/analyze`);
+      toast.success('Sản phẩm đã được lưu. Chuyển sang Thiết lập creative.');
+      navigate(`/app/projects/${result.project.id}/creative-settings`);
+      return;
     } catch (error) {
       const userError = toUserFacingError(error, 'create-product-profile');
       toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
@@ -233,8 +283,8 @@ export function UploadPage() {
     store.startAnalysis();
     store.completeAnalysis();
 
-    toast.success('Đã lấy thông tin sản phẩm từ liên kết');
-    navigate('/app/projects/demo/analyze');
+    toast.success('Đã lấy thông tin sản phẩm từ liên kết. Chuyển sang Thiết lập creative.');
+    navigate('/app/projects/demo/creative-settings');
   };
 
   // Mode B: Tag Helpers
@@ -365,8 +415,30 @@ export function UploadPage() {
         claims: manualForm.claims,
         ...(manualForm.targetAudience.trim() ? { targetAudience: manualForm.targetAudience.trim() } : {}),
       } });
-      toast.success('Thông tin sản phẩm đã được lưu và đang tạo hồ sơ.');
-      navigate(`/app/projects/${result.project.id}/analyze`);
+      // Automatically confirm profile in background so Creative Setup prerequisite is immediately unlocked
+      try {
+        let attempts = 0;
+        let confirmed = false;
+        while (attempts < 12 && !confirmed) {
+          attempts++;
+          await new Promise((r) => setTimeout(r, 200));
+          const state = await publicClient('get', '/api/v1/projects/{projectId}/product-profile', {
+            params: { projectId: result.project.id },
+          });
+          if (state.profile?.id) {
+            await publicClient('post', '/api/v1/product-profiles/{profileId}/confirm', {
+              params: { profileId: state.profile.id },
+            });
+            confirmed = true;
+          }
+        }
+      } catch (err) {
+        console.warn('Auto-confirm profile error:', err);
+      }
+
+      toast.success('Thông tin sản phẩm đã được lưu. Chuyển sang Thiết lập creative.');
+      navigate(`/app/projects/${result.project.id}/creative-settings`);
+      return;
     } catch (error) {
       const userError = toUserFacingError(error, 'create-product-profile');
       toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
@@ -448,8 +520,8 @@ export function UploadPage() {
     store.startAnalysis();
     store.completeAnalysis();
 
-    toast.success('Đã lưu thông tin sản phẩm và tạo Hồ sơ sản phẩm');
-    navigate('/app/projects/demo/analyze');
+    toast.success('Đã lưu thông tin sản phẩm. Chuyển sang Thiết lập creative.');
+    navigate('/app/projects/demo/creative-settings');
   };
 
   return (
@@ -487,7 +559,7 @@ export function UploadPage() {
           {/* Stage Header */}
           <div className="mx-auto mb-8 max-w-2xl text-center">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
-              Bước 1 / 7 · Generation
+              Bước 1 / 5 · Sản phẩm
             </span>
             <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground font-heading md:text-3xl">
               Thông tin sản phẩm
@@ -835,7 +907,7 @@ export function UploadPage() {
                       Nhập thông tin sản phẩm trực tiếp
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Dữ liệu bạn nhập sẽ được chuyển thành <strong>Hồ sơ sản phẩm</strong> chuẩn cho bước thiết lập creative.
+                      Dữ liệu bạn nhập sẽ được lưu và chuyển ngay sang bước <strong>Thiết lập creative</strong>.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1107,20 +1179,49 @@ export function UploadPage() {
                       })}
                     </div>
 
-                    {/* Custom Image URL fallback */}
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="url"
-                        value={manualForm.customImageUrl}
-                        onChange={(e) => setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }))}
-                        placeholder="Hoặc dán URL hình ảnh online (https://...)"
-                        className="h-9 text-xs sm:text-sm rounded-xl flex-1"
-                      />
-                      {manualForm.customImageUrl && (
-                        <div className="h-9 w-9 rounded-xl border overflow-hidden shrink-0">
-                          <img src={manualForm.customImageUrl} alt="Preview" className="h-full w-full object-cover" />
-                        </div>
-                      )}
+                    {/* Hidden file input */}
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleImageFileUpload}
+                    />
+
+                    {/* Upload from machine & Custom Image URL */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-9 gap-2 rounded-xl border-dashed border-primary/50 bg-primary/[0.04] text-primary hover:bg-primary/10 hover:border-primary px-3.5 text-xs font-semibold shrink-0 cursor-pointer"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        Tải ảnh từ máy tính
+                      </Button>
+
+                      <div className="relative flex-1 flex items-center gap-2">
+                        <Input
+                          type="url"
+                          value={manualForm.customImageUrl}
+                          onChange={(e) => setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }))}
+                          placeholder="Hoặc dán URL hình ảnh online (https://...)"
+                          className="h-9 text-xs sm:text-sm rounded-xl flex-1"
+                        />
+                        {manualForm.customImageUrl && (
+                          <div className="relative h-9 w-9 rounded-xl border overflow-hidden shrink-0 group">
+                            <img src={manualForm.customImageUrl} alt="Preview" className="h-full w-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demoProducts[1].image }))}
+                              className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              title="Xóa ảnh tùy chỉnh"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1274,7 +1375,7 @@ export function UploadPage() {
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>Dữ liệu sẽ được chuẩn hóa thành Hồ sơ sản phẩm ở bước tiếp theo</span>
+                    <span>Dữ liệu sẽ được lưu và chuyển ngay sang bước Thiết lập creative</span>
                   </div>
 
                   <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1292,8 +1393,17 @@ export function UploadPage() {
                       disabled={createProductProfile.isPending}
                       className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/25 cursor-pointer"
                     >
-                      <span>Tiếp tục đến Hồ sơ sản phẩm</span>
-                      <ArrowRight className="h-4 w-4 ml-1.5" />
+                      {createProductProfile.isPending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                          <span>Đang lưu thông tin…</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Tiếp tục sang Thiết lập creative</span>
+                          <ArrowRight className="h-4 w-4 ml-1.5" />
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>
