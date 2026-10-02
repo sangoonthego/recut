@@ -123,7 +123,7 @@ export interface UserFacingError {
 
 const genericMessages: Record<string, string> = {
   ANGLE_GENERATION_ACTIVE: 'Đã có công việc tạo góc nội dung đang hoạt động. Vui lòng chờ hoặc thử lại cùng công việc.',
-  CREATIVE_SETUP_NOT_CONFIRMED: 'Thiết lập creative chưa được xác nhận. Vui lòng xác nhận ở Bước 3 trước khi tạo góc nội dung.',
+  CREATIVE_SETUP_NOT_CONFIRMED: 'Thiết lập creative chưa được xác nhận. Vui lòng xác nhận ở Bước 2 trước khi chọn hướng sáng tạo.',
   ANGLE_NOT_CONFIRMABLE: 'Góc nội dung này không còn có thể xác nhận. Vui lòng tải lại bộ đề xuất mới nhất.',
   ANGLE_CONTEXT_STALE: 'Hồ sơ hoặc thiết lập đã thay đổi. Vui lòng tạo bộ góc nội dung mới từ dữ liệu đã xác nhận.',
   AI_ANGLE_GROUNDING_INVALID: 'Đề xuất chưa đáp ứng yêu cầu bằng chứng và an toàn. Vui lòng kiểm tra hồ sơ sản phẩm và thử lại.',
@@ -140,7 +140,7 @@ const genericMessages: Record<string, string> = {
   BODY_TOO_LARGE: 'Dữ liệu gửi lên quá lớn. Vui lòng rút gọn và thử lại.',
   UNAUTHORIZED: 'Phiên làm việc không còn hợp lệ. Vui lòng tải lại trang.',
   NOT_FOUND: 'Không tìm thấy dữ liệu bạn cần. Vui lòng tải lại trang.',
-  PROFILE_NOT_CONFIRMED: 'Hồ sơ sản phẩm chưa được xác nhận. Vui lòng xác nhận Hồ sơ sản phẩm ở Bước 2 trước khi thiết lập creative.',
+  PROFILE_NOT_CONFIRMED: 'Hồ sơ sản phẩm chưa được xác nhận. Vui lòng xác nhận trong bước Sản phẩm trước khi thiết lập creative.',
   SETUP_NOT_CONFIRMABLE: 'Bản thiết lập này không còn là bản nháp mới nhất. Vui lòng tải lại trang trước khi xác nhận.',
   IDEMPOTENCY_KEY_REQUIRED: 'Yêu cầu chưa hợp lệ. Vui lòng thử lại.',
   IDEMPOTENCY_CONFLICT: 'Yêu cầu này đã được xử lý với dữ liệu khác. Vui lòng tải lại trang.',

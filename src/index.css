@@ -15,17 +15,17 @@
     --font-body: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
     /* Primitive Scale Tokens (Hex Reference in Comments) */
-    --background: 245 245 243;            /* #F5F5F3: Warm neutral background */
-    --surface-shell: 245 245 243;         /* #F5F5F3: Shell matches platform background */
+    --background: 255 255 255;            /* #FFFFFF: Pure White background */
+    --surface-shell: 245 245 245;         /* #F5F5F5: Exact Magnific outer backdrop */
     --surface-primary: 255 255 255;       /* #FFFFFF: Pure White cards / panels */
-    --surface-raised: 250 250 248;        /* #FAFAF8: Subtle raised surfaces */
-    --surface-interactive: 242 242 239;   /* #F2F2EF: Controls & interactive */
-    --surface-hover: 234 234 230;         /* #EAEAE6: Hover surfaces */
-    --surface-selected: 223 223 218;      /* #DFDFDA: Neutral selected surfaces */
+    --surface-raised: 250 250 250;        /* #FAFAFA: Subtle raised surfaces */
+    --surface-interactive: 245 245 245;   /* #F5F5F5: Controls & interactive */
+    --surface-hover: 240 240 240;         /* #F0F0F0: Hover surfaces */
+    --surface-selected: 232 232 232;      /* #E8E8E8: Neutral selected surfaces */
 
-    --border-default: 226 226 221;        /* #E2E2DD: Default Warm border */
-    --border-strong: 206 206 199;         /* #CECEC7: Strong border */
-    --border-selected: 183 183 175;       /* #B7B7AF: Neutral selected border */
+    --border-default: 235 235 235;        /* #EBEBEB: Delicate clean border */
+    --border-strong: 220 220 220;         /* #DCDCDC: Strong border */
+    --border-selected: 190 190 190;       /* #BEBEBE: Neutral selected border */
 
     --text-primary: 28 25 23;             /* #1C1917: Warm charcoal primary text */
     --text-secondary: 87 83 78;           /* #57534E: Secondary text */
@@ -42,12 +42,12 @@
     --foreground: 28 25 23;               /* #1C1917 */
     --foreground-secondary: 87 83 78;     /* #57534E */
 
-    --canvas: 245 245 243;                /* #F5F5F3 */
-    --shell: 245 245 243;                 /* #F5F5F3: Match platform background */
-    --sidebar: 245 245 243;               /* #F5F5F3: Match platform background */
+    --canvas: 245 245 245;                /* #F5F5F5: Exact Magnific outer backdrop */
+    --shell: 245 245 245;                 /* #F5F5F5: Match outer canvas */
+    --sidebar: 255 255 255;               /* #FFFFFF: Floating white panel */
 
     --surface: 255 255 255;               /* #FFFFFF */
-    --surface-subtle: 250 250 248;        /* #FAFAF8 */
+    --surface-subtle: 250 250 250;        /* #FAFAFA */
     --surface-elevated: 255 255 255;      /* #FFFFFF */
 
     --card: 255 255 255;                  /* #FFFFFF */
@@ -57,8 +57,8 @@
     --popover-foreground: 28 25 23;       /* #1C1917 */
 
     /* Selection Tokens (Neutral Grayscale by Default) */
-    --selection-background: 223 223 218;  /* #DFDFDA */
-    --selection-border: 183 183 175;      /* #B7B7AF */
+    --selection-background: 232 232 232;  /* #E8E8E8 */
+    --selection-border: 190 190 190;      /* #BEBEBE */
     --selection-foreground: 28 25 23;     /* #1C1917 */
     --selection-indicator: 254 44 85;     /* #FE2C55 */
 
@@ -71,32 +71,32 @@
     --primary-border: 254 44 85;
 
     /* Secondary: Interactive Neutral */
-    --secondary: 242 242 239;             /* #F2F2EF */
+    --secondary: 245 245 245;             /* #F5F5F5 */
     --secondary-foreground: 28 25 23;     /* #1C1917 */
 
     --accent: 254 44 85;
     --accent-foreground: 255 255 255;
-    --accent-subtle: 250 250 248;
+    --accent-subtle: 250 250 250;
 
     /* Muted & Borders */
-    --muted: 250 250 248;                 /* #FAFAF8 */
+    --muted: 248 248 248;                 /* #F8F8F8 */
     --muted-foreground: 120 113 108;      /* #78716C */
-    --border: 226 226 221;                /* #E2E2DD */
-    --border-strong: 206 206 199;         /* #CECEC7 */
-    --border-selected: 183 183 175;       /* #B7B7AF */
+    --border: 230 230 230;                /* #E6E6E6 */
+    --border-strong: 215 215 215;         /* #D7D7D7 */
+    --border-selected: 190 190 190;       /* #BEBEBE */
     --input: 255 255 255;                 /* #FFFFFF */
-    --ring: 183 183 175;                  /* #B7B7AF: Neutral Restrained Focus Ring */
+    --ring: 190 190 190;                  /* #BEBEBE: Neutral Restrained Focus Ring */
 
     /* Sidebar Tokens */
     --sidebar-foreground: 87 83 78;       /* #57534E */
-    --sidebar-accent: 234 234 230;        /* #EAEAE6 */
+    --sidebar-accent: 245 245 245;        /* #F5F5F5 */
     --sidebar-accent-foreground: 28 25 23;/* #1C1917 */
-    --sidebar-border: 226 226 221;        /* #E2E2DD */
+    --sidebar-border: 230 230 230;        /* #E6E6E6 */
     --sidebar-collapsed-width: 72px;
     --sidebar-expanded-width: 228px;
     --sidebar-item-height: 46px;
-    --sidebar-hover-bg: #EAEAE6;
-    --sidebar-active-bg: #DFDFDA;
+    --sidebar-hover-bg: #F5F5F5;
+    --sidebar-active-bg: #EAEAEA;
     --sidebar-active-fg: #1C1917;
 
     /* Semantic Status Tokens (Accessible Light Values) */
@@ -160,9 +160,9 @@
     --foreground: 245 245 245;            /* #F5F5F5 */
     --foreground-secondary: 181 181 181;  /* #B5B5B5 */
 
-    --canvas: 13 13 13;                   /* #0D0D0D */
-    --shell: 13 13 13;                    /* #0D0D0D: Match platform background */
-    --sidebar: 13 13 13;                  /* #0D0D0D: Match platform background */
+    --canvas: 13 13 13;                   /* #0D0D0D: Outer backdrop canvas */
+    --shell: 13 13 13;                    /* #0D0D0D: Match outer canvas */
+    --sidebar: 26 26 26;                  /* #1A1A1A: Floating dark panel */
 
     --surface: 26 26 26;                  /* #1A1A1A */
     --surface-subtle: 32 32 32;           /* #202020 */

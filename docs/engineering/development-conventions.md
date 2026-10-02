@@ -20,11 +20,15 @@ Persist job IDs for refresh recovery, not imaginary progress or success.
 
 ## Change workflow
 
-1. Audit route/store/fixtures and actual boundary callers.
-2. Identify the topic SOT and mark current vs proposed behavior.
-3. For API changes: edit schema/spec, validate, regenerate, implement BE/AI/FE, test.
+1. Resolve an approved [active task](../../tasks/README.md); follow AGENTS reading order,
+   ownership, allowed/protected paths and audit actual callers/state/fixtures.
+2. Identify the topic SOT and mark current vs proposed behavior; review the dirty baseline.
+3. Shared API/AI contract changes start as CONTRACT tasks: review, validate/generate, freeze.
+   Then separate BE/FE/AI tasks implement within their paths; an explicit INTEGRATION task wires
+   layers and runs E2E. The sequence does not authorize one ordinary task to change every layer.
 4. Map materially different representations explicitly. Avoid passthrough ceremony.
-5. Run relevant checks and document migrations, failure behavior and genuine limits.
+5. Run relevant checks plus task scope validation; report cross-scope blockers rather than fixing
+   them. Update the current-state snapshot when required; passing tests never expands scope.
 
 Use semantic design tokens, generated transport types and structured errors.
 Do not hand-edit generated contracts or make a contract looser merely to pass a build.
@@ -36,6 +40,8 @@ npm run contracts:validate
 npm run contracts:check
 npm run boundaries:check
 npm run docs:check
+npm run test:governance
+npm run task:check -- --task TASK-ID
 npm run lint
 npm run typecheck
 npm run test

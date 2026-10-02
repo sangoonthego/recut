@@ -8,13 +8,24 @@
 
 ## 1. Design Philosophy
 
+### Approved UI preservation
+
+Existing approved ReCut UI/UX is the visual source of truth. Backend integration
+is not authorization to redesign layout, interaction, component hierarchy,
+navigation continuity, responsive behavior or visual identity. Change those only
+when justified by an explicit product decision, improved flow, server persistence
+or loading/error behavior. Generation uses the five-step presentation defined in
+[pipeline-contract.md](../product/pipeline-contract.md); it does not renumber internal
+domain stages. Creative Angle cards use neutral selection surfaces, one temporary
+choice and a single explicit confirmation action.
+
 ReCut is a specialized AI platform for optimizing and generating short-form Beauty & Skincare advertising creatives.
 Its operational loop relies on disciplined visual clarity:
 **Observation → Evidence → Decision → ONE Intervention → Controlled Action**.
 
 To support this decision-making process without visual fatigue:
 - **Dark Mode**: Black creates depth (`#0D0D0D`). Charcoal creates hierarchy (`#1A1A1A`–`#353535`). Pink creates attention (`#FE2C55`).
-- **Light Mode**: Warm neutral creates space (`#F5F5F3`). White creates hierarchy (`#FFFFFF`). Pink creates attention (`#FE2C55`).
+- **Light Mode**: Pure white creates clarity (`#FFFFFF`). Clean neutral creates hierarchy. Pink creates attention (`#FE2C55`).
 - **Selection is NOT Action**: Normal selected UI elements must remain neutral grayscale. ReCut Pink is strictly reserved for primary actions, current workflow step, ONE Intervention commitment, final controlled test selection, and subtle brand accents.
 
 ---
@@ -48,8 +59,8 @@ To support this decision-making process without visual fatigue:
 
 | Token | Hex Value | RGB Channels | Role / Usage |
 |---|---|---|---|
-| `--background` | `#F5F5F3` | `245 245 243` | Warm neutral editorial canvas |
-| `--surface-shell` / `--sidebar` | `#F5F5F3` | `245 245 243` | App shell, navigation rail (matches canvas background) |
+| `--background` | `#FFFFFF` | `255 255 255` | Pure white platform foundation canvas |
+| `--surface-shell` / `--sidebar` | `#FFFFFF` | `255 255 255` | App shell, navigation rail (matches canvas background) |
 | `--surface-primary` | `#FFFFFF` | `255 255 255` | Pure white cards, content panels, containers |
 | `--surface-raised` | `#FAFAF8` | `250 250 248` | Subtle raised surfaces, nested cards |
 | `--surface-interactive` | `#F2F2EF` | `242 242 239` | Controls, secondary buttons, neutral input surfaces |
@@ -85,8 +96,8 @@ Status colors represent system feedback and diagnostic conditions only. They are
 ## 5. Surface Hierarchy
 
 Surfaces establish depth through luminance and borders rather than heavy shadows:
-1. **Canvas (`bg-background` / `bg-canvas`)**: Base viewport layer (`#0D0D0D` Dark / `#F5F5F3` Light).
-2. **Shell (`bg-shell` / `bg-sidebar`)**: Left rail navigation and top framing (`#141414` Dark / `#F0F0ED` Light).
+1. **Canvas (`bg-background` / `bg-canvas`)**: Base viewport layer (`#0D0D0D` Dark / `#FFFFFF` Light).
+2. **Shell (`bg-shell` / `bg-sidebar`)**: Left rail navigation and top framing (`#0D0D0D` Dark / `#FFFFFF` Light).
 3. **Card & Primary Surface (`bg-surface-primary` / `bg-card`)**: Work area cards and panels (`#1A1A1A` Dark / `#FFFFFF` Light).
 4. **Raised Surface (`bg-surface-raised` / `bg-popover`)**: Sub-cards, dropdowns, popovers, nested segments (`#202020` Dark / `#FAFAF8` Light).
 5. **Interactive Surface (`bg-surface-interactive`)**: Buttons, input backgrounds, chips (`#262626` Dark / `#F2F2EF` Light).
