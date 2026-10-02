@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Sparkles,
   Check,
@@ -27,16 +27,24 @@ import { useReCutStore } from '@/store/useReCutStore';
 
 export function ContentAnglesPage() {
   const navigate = useNavigate();
+  const { projectId = 'demo' } = useParams();
+  const isDemo = !projectId || projectId === 'demo';
+
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
   const creativeSettings = useReCutStore((state) => state.creativeSettings);
   const selectedContentAngle = useReCutStore((state) => state.selectedContentAngle);
   const setSelectedContentAngle = useReCutStore((state) => state.setSelectedContentAngle);
+  const productProfile = useReCutStore((state) => state.productProfile);
 
-  // Set mode to generation & step 4
+  const productName = productProfile?.name || demoProductDnaSummary.productName;
+  const productPrice = productProfile?.price || demoProductDnaSummary.price;
+  const productImage = productProfile?.assets?.[0]?.src || demoProductDnaSummary.image;
+
+  // Set mode to generation & step 3
   useEffect(() => {
     setProjectMode('Generation');
-    setCurrentStep(4);
+    setCurrentStep(3);
   }, [setProjectMode, setCurrentStep]);
 
   const [selectedAngleId, setSelectedAngleId] = useState<string>(selectedContentAngle || 'angle-1');
@@ -56,8 +64,8 @@ export function ContentAnglesPage() {
       toast.error('Vui lòng chọn một góc nội dung để tiếp tục');
       return;
     }
-    toast.success('Chuyển sang bước 5: Kịch bản');
-    navigate('/app/projects/demo/script');
+    toast.success('Chuyển sang Kịch bản & Phân cảnh');
+    navigate(isDemo ? '/app/projects/demo/script' : `/app/projects/${projectId}/script`);
   };
 
   return (
@@ -67,7 +75,7 @@ export function ContentAnglesPage() {
         {/* Stage Eyebrow & Title Area */}
         <div className="pb-4">
           <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Bước 4 / 7 · Generation
+            Bước 3 / 5
           </span>
           <h1 className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">
             Chọn góc nội dung
@@ -131,17 +139,17 @@ export function ContentAnglesPage() {
                     key={angle.id}
                     onClick={() => handleSelectAngle(angle.id, angle.isLimited)}
                     className={cn(
-                      'group relative flex flex-col rounded-2xl border p-5 transition-all cursor-pointer shadow-sm',
+                      'group relative flex flex-col rounded-2xl border p-5 transition-all cursor-pointer shadow-xs',
                       isSelected
-                        ? 'bg-surface-selected border-border-selected ring-1 ring-border-selected'
+                        ? 'border-2 border-primary bg-primary/[0.03] dark:bg-primary/[0.08] ring-1 ring-primary/20 shadow-md'
                         : angle.isLimited
-                          ? 'bg-surface border-border hover:border-border-strong opacity-80'
-                          : 'bg-surface border-border hover:border-border-strong hover:bg-surface-hover'
+                          ? 'bg-card border-border/80 hover:border-border-strong opacity-75'
+                          : 'bg-card border-border/80 hover:border-primary/40 hover:shadow-md'
                     )}
                   >
                     {/* Selected Micro Indicator */}
                     {isSelected && (
-                      <div className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                      <div className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white shadow-sm">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                     )}
@@ -152,32 +160,32 @@ export function ContentAnglesPage() {
                         <span className={cn(
                           'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors',
                           isSelected
-                            ? 'bg-surface-interactive text-white border border-border-selected'
-                            : 'bg-surface-raised border border-border text-muted-foreground'
+                            ? 'bg-primary text-white shadow-xs'
+                            : 'bg-muted border border-border text-muted-foreground'
                         )}>
                           {angle.rank}
                         </span>
-                        <h3 className={cn('text-base font-bold', isSelected ? 'text-white' : 'text-foreground')}>
+                        <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors">
                           {angle.title}
                         </h3>
                       </div>
 
-                      <div className={cn('text-right', isSelected && 'mr-6')}>
-                        <span className="text-sm font-semibold text-foreground">{angle.suitability}%</span>
+                      <div className={cn('text-right', isSelected && 'mr-7')}>
+                        <span className={cn('text-sm font-bold', isSelected ? 'text-primary' : 'text-foreground')}>{angle.suitability}%</span>
                         <div className="text-[10px] text-muted-foreground font-medium leading-none">Độ phù hợp</div>
                       </div>
                     </div>
 
                     {/* Image & Description Row */}
-                    <div className="flex gap-3 pb-3.5">
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-raised border border-border">
+                    <div className="flex gap-3.5 pb-3.5">
+                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-card border border-border/80 shadow-2xs">
                         <img
                           src={angle.image}
                           alt={angle.title}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         {angle.imageOverlayBadge && (
-                          <div className="absolute inset-x-0 bottom-0 bg-black/70 backdrop-blur-[2px] p-1 text-center">
+                          <div className="absolute inset-x-0 bottom-0 bg-black/75 backdrop-blur-[2px] p-1 text-center">
                             <span className="text-[9px] font-semibold text-white leading-tight block truncate">
                               {angle.imageOverlayBadge}
                             </span>
@@ -186,19 +194,19 @@ export function ContentAnglesPage() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs text-muted-foreground leading-relaxed">
+                        <p className="text-xs text-foreground/80 leading-relaxed font-normal">
                           {angle.description}
                         </p>
 
                         {/* "Vì sao phù hợp" section */}
                         {!angle.isLimited && (
                           <div className="mt-2.5">
-                            <div className="text-[11px] font-semibold text-foreground mb-1">Vì sao phù hợp</div>
+                            <div className="text-[11px] font-bold text-foreground mb-1">Vì sao phù hợp</div>
                             <ul className="space-y-0.5 text-[11px] text-muted-foreground">
                               {angle.reasons.map((reason, rIdx) => (
                                 <li key={rIdx} className="flex items-center gap-1.5 truncate">
-                                  <span className="h-1 w-1 rounded-full bg-border-strong shrink-0" />
-                                  <span className="truncate">{reason}</span>
+                                  <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', isSelected ? 'bg-primary' : 'bg-muted-foreground/60')} />
+                                  <span className="truncate text-foreground/80">{reason}</span>
                                 </li>
                               ))}
                             </ul>
@@ -209,18 +217,23 @@ export function ContentAnglesPage() {
 
                     {/* Limited Warning Banner (For Angle 4) */}
                     {angle.isLimited && (
-                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-400">
-                        <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                        <Lock className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                         <span>{angle.limitedReason}</span>
                       </div>
                     )}
 
                     {/* Bottom Sources Tags */}
-                    <div className="mt-auto flex flex-wrap gap-1.5 pt-2 border-t border-border">
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-2.5 border-t border-border/60">
                       {angle.sources.map((source, sIdx) => (
                         <span
                           key={sIdx}
-                          className="rounded-md border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                          className={cn(
+                            'rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors',
+                            isSelected
+                              ? 'border-primary/25 bg-primary/10 text-primary font-semibold'
+                              : 'border-border/60 bg-muted/40 text-muted-foreground'
+                          )}
                         >
                           {source}
                         </span>
@@ -251,14 +264,14 @@ export function ContentAnglesPage() {
               <div className="flex items-center gap-4 rounded-xl bg-surface-raised p-3.5 mb-5 border border-border">
                 <div className="h-16 w-16 overflow-hidden rounded-xl bg-surface border border-border shrink-0">
                   <img
-                    src={demoProductDnaSummary.image}
-                    alt={demoProductDnaSummary.productName}
+                    src={productImage}
+                    alt={productName}
                     className="h-full w-full object-cover"
                   />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">{demoProductDnaSummary.productName}</h3>
-                  <p className="text-sm font-semibold text-muted-foreground mt-0.5">{demoProductDnaSummary.price}</p>
+                  <h3 className="text-sm font-bold text-foreground">{productName}</h3>
+                  <p className="text-sm font-semibold text-muted-foreground mt-0.5">{productPrice}</p>
                 </div>
               </div>
 
@@ -336,7 +349,7 @@ export function ContentAnglesPage() {
         <div className="mt-8 flex items-center justify-between">
           <Button
             variant="outline"
-            onClick={() => navigate('/app/projects/demo/creative-settings')}
+            onClick={() => navigate(isDemo ? '/app/projects/demo/creative-settings' : `/app/projects/${projectId}/creative-settings`)}
             className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-hover"
           >
             <ArrowLeft className="h-4 w-4" />

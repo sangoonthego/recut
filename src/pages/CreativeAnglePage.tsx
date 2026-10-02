@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, Check, CheckCircle2, Eye, FlaskConical, Info, Lightbulb, Loader2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useCreativeAngleState, useGenerateCreativeAngles, useConfirmCreativeAngle, useCreativeAngleJobAction } from '@/api/creative-angle-hooks';
@@ -10,29 +10,33 @@ function AngleError({ error, context }: { error: unknown; context: UserErrorCont
   const copy = toUserFacingError(error, context);
   return <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-foreground">
     <p className="font-semibold">{copy.title}</p><p className="mt-1">{copy.message}</p>
-    {supportReference(copy) && <p className="mt-2 text-xs text-muted-foreground">{supportReference(copy)}</p>}
+    {supportReference(copy) && <p className="mt-2 text-xs text-text-secondary">{supportReference(copy)}</p>}
   </div>;
 }
 
 export function CreativeAnglePage() {
   const { projectId = '' } = useParams();
-  // Remount transient selection/key when navigating between project identities.
   return <CreativeAngleWorkspace key={projectId} projectId={projectId} />;
 }
 
 export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
+  const navigate = useNavigate();
   const state = useCreativeAngleState(projectId);
   const generate = useGenerateCreativeAngles(projectId);
   const confirm = useConfirmCreativeAngle(projectId);
   const jobAction = useCreativeAngleJobAction(projectId);
   const [selection, setSelection] = useState<{ id: string; generationId: string }>();
   const generationKey = useRef<string>();
+  const advancing = useRef(false);
+  const radios = useRef<Array<HTMLButtonElement | null>>([]);
   const data = state.data;
   const pending = Boolean(generate.isPending || ['QUEUED', 'RUNNING'].includes(data?.job?.state ?? ''));
   const confirmed = data?.candidates.find(c => c.status === 'selected');
   const selectedId = confirmed?.id ?? (selection?.generationId === data?.job?.id ? selection?.id : undefined);
-  const canConfirm = Boolean(!pending && !confirm.isPending && !confirmed && data?.contextCurrent
+  const canConfirm = Boolean(!pending && !confirm.isPending && !jobAction.isPending && !confirmed && data?.contextCurrent
     && data.job?.state === 'SUCCEEDED' && data.candidates.some(c => c.id === selectedId && c.status === 'candidate'));
+  const canContinue = Boolean(confirmed && data?.contextCurrent && data.controlScriptReady && !pending && !confirm.isPending && !jobAction.isPending);
+  const selectionLocked = Boolean(confirmed || pending || confirm.isPending || jobAction.isPending || !data?.contextCurrent);
   const mutationError = generate.error ?? confirm.error ?? jobAction.error;
   const mutationContext: UserErrorContext = confirm.error ? 'confirm-creative-angle' : 'generate-creative-angles';
   const runGeneration = () => {
@@ -41,95 +45,144 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
     jobAction.reset();
     generate.mutate(generationKey.current, { onSuccess: () => { generationKey.current = undefined; setSelection(undefined); } });
   };
+  const advance = async () => {
+    if (advancing.current || (!canConfirm && !canContinue)) return;
+    advancing.current = true;
+    try {
+      if (!canContinue && selectedId) await confirm.mutateAsync(selectedId);
+      // The confirm hook awaits authoritative query invalidation before navigation.
+      navigate(`/app/projects/${projectId}/script`);
+    } catch {
+      // Mutation error is rendered below with the shared safe mapper/support ID.
+    } finally { advancing.current = false; }
+  };
 
-  return <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 pb-16 text-foreground sm:px-6 lg:px-10">
-    <header>
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bước 4 / 7 · Generation</p>
-      <h1 data-testid="angle-heading" className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Chọn góc nội dung</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Ba hướng thuyết phục từ hồ sơ và thiết lập đã xác nhận. Bạn chọn một hướng, rồi xác nhận để làm nền tảng cho kịch bản.</p>
-    </header>
+  return <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 pb-12 text-foreground sm:px-6 lg:px-10">
     {state.isPending && <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Đang tải dữ liệu đã lưu…</p>}
     {state.isError && <><AngleError error={state.error} context="load-creative-angles" /><Button variant="outline" onClick={() => void state.refetch()}>Tải lại dữ liệu</Button>
-      <div className="flex flex-wrap gap-4 text-sm underline"><Link to={`/app/projects/${projectId}/analyze`}>Hồ sơ sản phẩm</Link><Link to={`/app/projects/${projectId}/creative-settings`}>Thiết lập creative</Link></div></>}
+      <div className="flex flex-wrap gap-4 text-sm underline"><Link to={`/app/projects/${projectId}/product`}>Sản phẩm</Link><Link to={`/app/projects/${projectId}/creative-settings`}>Thiết lập creative</Link></div></>}
     {data && <>
-      <section data-testid="angle-context" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 text-base font-semibold"><Lock className="h-4 w-4" />Bối cảnh kế thừa · Đã xác nhận</h2>
-        <p className="mt-3 text-lg font-semibold break-words">{data.profile.facts.name}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Hồ sơ v{data.profile.version} · Thiết lập v{data.setup.version}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {[data.profile.facts.category, data.setup.platform, data.setup.aspectRatio, data.setup.language, `${data.setup.durationSeconds}s`, data.setup.objective, data.setup.tone].map((label, index) =>
-            <span key={index} className="rounded-lg border border-border bg-surface-interactive px-3 py-1.5 text-xs font-medium break-words">{label}</span>)}
+      <section data-testid="angle-context" aria-label="Bối cảnh creative đã xác nhận" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <p className="text-xl font-semibold leading-snug break-words sm:text-2xl">{data.profile.facts.name}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[data.profile.facts.category, data.setup.platform, data.setup.aspectRatio, `${data.setup.durationSeconds}s`, data.setup.language, data.setup.objective, data.setup.tone].map((label, index) =>
+                <span key={index} className="rounded-lg border border-border bg-surface-interactive px-3 py-1.5 text-xs font-medium break-words">{label}</span>)}
+            </div>
+          </div>
+          <div className="min-w-0 border-t border-border pt-4 text-sm lg:max-w-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            <p className="break-words"><span className="text-text-secondary">CTA: </span><span className="font-medium">{data.setup.cta || 'Chưa có CTA bổ sung'}</span></p>
+            <p className="mt-2 text-xs text-text-secondary">Hồ sơ v{data.profile.version} · Thiết lập v{data.setup.version} · Đã xác nhận</p>
+          </div>
         </div>
-        {data.setup.cta && <p className="mt-4 text-sm break-words"><span className="text-muted-foreground">CTA kế thừa: </span>{data.setup.cta}</p>}
-        {(data.setup.creativeConstraints?.length || data.setup.claimSafetyConstraints?.length || data.setup.notes) ? <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Giới hạn creative và an toàn</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5">{[...(data.setup.creativeConstraints ?? []), ...(data.setup.claimSafetyConstraints ?? []), ...(data.setup.notes ? [data.setup.notes] : [])].map((c, i) => <li key={i} className="break-words">{c}</li>)}</ul>
-        </details> : null}
+        <details className="mt-4 text-sm">
+          <summary className="w-fit cursor-pointer rounded-sm text-text-secondary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Xem đầy đủ brief</summary>
+          <div className="mt-4 grid gap-5 border-t border-border pt-4 md:grid-cols-2">
+            <div className="min-w-0 space-y-3">
+              <h2 className="font-semibold">Thông tin sản phẩm đã xác nhận</h2>
+              <p className="break-words text-text-secondary">{data.profile.facts.summary}</p>
+              {[['Thương hiệu', data.profile.facts.brand], ['Lợi ích', data.profile.facts.benefits.join(' · ')], ['Thành phần', data.profile.facts.ingredients.join(' · ')], ['Claim được cung cấp', data.profile.facts.claims.join(' · ')]].map(([label, value]) => <p key={label} className="break-words"><span className="font-medium">{label}: </span><span className="text-text-secondary">{value || 'Chưa cung cấp'}</span></p>)}
+            </div>
+            <div className="min-w-0 space-y-3">
+              <h2 className="font-semibold">Giới hạn và ghi chú</h2>
+              {[['Giới hạn creative', data.setup.creativeConstraints?.join(' · ')], ['An toàn claim', data.setup.claimSafetyConstraints?.join(' · ')], ['Ghi chú', data.setup.notes]].map(([label, value]) => <p key={label} className="break-words"><span className="font-medium">{label}: </span><span className="text-text-secondary">{value || 'Không có bổ sung'}</span></p>)}
+            </div>
+          </div>
+        </details>
       </section>
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div><h2 className="text-lg font-semibold">{pending ? 'Đang tạo 3 hướng nội dung' : data.candidates.length ? 'Đọc bằng chứng, chọn một hướng' : 'Bắt đầu từ dữ liệu đã xác nhận'}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Đề xuất mô phỏng xác định, không phải dự báo hiệu suất hay kết quả chiến dịch.</p>
-          {data.job && <p role="status" className="mt-2 text-xs text-muted-foreground">Trạng thái: {({ QUEUED: 'Đã tiếp nhận', RUNNING: 'Đang phân tích hướng nội dung', SUCCEEDED: 'Đã tạo và lưu', FAILED_RETRYABLE: 'Có thể thử lại', FAILED_FINAL: 'Chưa thể tạo đề xuất', CANCELLED: 'Đã hủy' })[data.job.state]}</p>}
+
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 max-w-3xl">
+          <p className="text-xs font-medium text-text-secondary">Bước 3 / 5 · Creative Angle</p>
+          <h1 data-testid="angle-heading" className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Chọn một hướng sáng tạo</h1>
+          <p className="mt-3 text-sm leading-relaxed text-text-secondary sm:text-base">Dựa trên sản phẩm và thiết lập đã xác nhận, chọn một cách kể chuyện phù hợp nhất với mục tiêu của bạn.</p>
         </div>
-        <Button data-testid="angle-generate" disabled={pending || confirm.isPending || jobAction.isPending || data.job?.state === 'FAILED_RETRYABLE'} onClick={runGeneration}
-          variant={data.job ? 'outline' : 'default'} className="shrink-0 gap-2">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          {pending ? 'Đang tạo…' : data.job ? 'Tạo bộ đề xuất mới' : 'Tạo 3 góc nội dung'}
-        </Button>
-      </section>
+        <aside className="flex max-w-md items-start gap-3 rounded-xl border border-border bg-card p-4 text-xs leading-relaxed text-text-secondary">
+          <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>Các hướng gợi ý hỗ trợ sáng tạo, không phải dự đoán hiệu suất hay cam kết kết quả.</p>
+        </aside>
+      </header>
+
       {mutationError && <AngleError error={mutationError} context={mutationContext} />}
       {data.job?.error && <AngleError error={data.job.error} context="generate-creative-angles" />}
       {data.job?.state === 'FAILED_RETRYABLE' && <Button disabled={jobAction.isPending} onClick={() => jobAction.mutate({ jobId: data.job!.id, action: 'retry' })}>Thử lại cùng công việc</Button>}
       {['QUEUED', 'FAILED_RETRYABLE'].includes(data.job?.state ?? '') && <Button variant="outline" disabled={jobAction.isPending} onClick={() => jobAction.mutate({ jobId: data.job!.id, action: 'cancel' })}>Hủy công việc</Button>}
       {data.candidates.length > 0 && !data.contextCurrent && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Bối cảnh đã thay đổi. Bộ đề xuất cũ chỉ để tham khảo; hãy tạo bộ mới trước khi xác nhận.</p>}
-      <div role="radiogroup" aria-label="Chọn một góc nội dung" className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {data.candidates.map(angle => {
+      {!data.candidates.length && <div role="status" className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-10 text-center">
+        <Sparkles aria-hidden="true" className="mx-auto h-6 w-6 text-text-secondary" />
+        <h2 className="mt-3 text-lg font-semibold">{pending ? 'Đang tạo 3 hướng sáng tạo…' : 'Sẵn sàng khám phá 3 hướng sáng tạo'}</h2>
+        <p className="mt-2 text-sm text-text-secondary">Các hướng sẽ dựa trên brief đã xác nhận của sản phẩm này.</p>
+      </div>}
+
+      <div role="radiogroup" aria-label="Chọn một hướng sáng tạo" className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {data.candidates.map((angle, index) => {
           const c = angle.candidate;
           const selected = selectedId === angle.id;
-          return <article key={angle.id} data-testid="angle-card" data-angle-id={angle.id} className={cn('min-w-0 rounded-2xl border p-5 sm:p-6 transition-all duration-200',
-            selected ? 'border-2 border-primary bg-primary/[0.04] dark:bg-primary/[0.08] shadow-md ring-1 ring-primary/20' : 'border-border bg-card')}>
-            <div className="mb-4 flex items-start justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Hướng {angle.position}</span>
-              {angle.status === 'selected' && <span className="flex items-center gap-1 text-xs font-semibold text-primary"><CheckCircle2 className="h-4 w-4" />Đã xác nhận</span>}</div>
-            <h3 className="text-xl font-semibold leading-snug">{c.title}</h3>
-            <p className="mt-3 text-sm font-medium leading-relaxed break-words">{c.corePromise}</p>
-            <dl className="mt-5 space-y-4 text-sm leading-relaxed">
-              {[
-                ['Vấn đề / nhu cầu', c.targetProblem], ['Vai trò sản phẩm', c.productRole],
-                ['Hướng mở đầu', c.hookDirection], ['Hướng bằng chứng', c.proofDirection],
-                ['Động lực cảm xúc', c.emotionalDriver], ['Vì sao phù hợp', c.whyFits],
-                ['Cơ sở tin tưởng', c.reasonToBelieve],
-              ].map(([label, text]) => <div key={label}><dt className="mb-1 text-xs font-semibold text-text-secondary">{label}</dt><dd className="break-words">{text}</dd></div>)}
-            </dl>
-            <div className="mt-5 border-t border-border pt-4"><p className="text-xs font-semibold">Nguồn grounding · thông tin được cung cấp</p>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-text-secondary">{c.grounding.map((g, i) => <li key={i} className="break-words">{g.source === 'product-profile' ? 'Hồ sơ' : 'Thiết lập'} · {g.field}: {g.value}</li>)}</ul>
+          const Icon = c.angleType === 'demo' ? Eye : c.angleType === 'ingredient' ? FlaskConical : Target;
+          const choose = () => { if (!selectionLocked) setSelection({ id: angle.id, generationId: angle.generationId }); };
+          return <article key={angle.id} data-testid="angle-card" data-angle-id={angle.id}
+            onClick={event => { if (!(event.target as HTMLElement).closest('details')) choose(); }}
+            className={cn('relative flex min-w-0 flex-col rounded-2xl border p-5 transition-colors sm:p-6',
+              selected ? 'border-border-selected bg-surface-selected ring-1 ring-border-selected shadow-sm' : 'border-border bg-card')}>
+            <button type="button" ref={el => { radios.current[index] = el; }} role="radio" aria-checked={selected}
+              aria-labelledby={`angle-title-${angle.id}`} aria-describedby={`angle-promise-${angle.id}`}
+              disabled={selectionLocked} tabIndex={selected || (!selectedId && index === 0) ? 0 : -1}
+              onClick={event => { event.stopPropagation(); choose(); }}
+              onKeyDown={event => {
+                const offset = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
+                if (!offset || selectionLocked) return;
+                event.preventDefault();
+                const next = (index + offset + data.candidates.length) % data.candidates.length;
+                const candidate = data.candidates[next];
+                setSelection({ id: candidate.id, generationId: candidate.generationId });
+                radios.current[next]?.focus();
+              }}
+              className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-default" />
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <span className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold">HƯỚNG {angle.position}</span>
+              <span aria-hidden="true" className={cn('flex h-6 w-6 items-center justify-center rounded-full border', selected ? 'border-foreground bg-foreground text-card' : 'border-border-strong bg-card')}>{selected && <Check className="h-3.5 w-3.5" />}</span>
             </div>
-            <button type="button" role="radio" aria-checked={selected} disabled={Boolean(confirmed || pending || confirm.isPending || !data.contextCurrent)}
-              onClick={() => setSelection({ id: angle.id, generationId: angle.generationId })}
-              className={cn(
-                "mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-                selected
-                  ? "bg-primary text-white shadow-sm hover:bg-primary-hover active:scale-[0.99]"
-                  : "border border-border-strong bg-surface-interactive hover:bg-surface-hover"
-              )}>
-              {angle.status === 'selected' ? 'Hướng đã xác nhận' : selected ? 'Đang chọn · chưa xác nhận' : 'Chọn hướng này'}
-            </button>
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-interactive text-foreground"><Icon aria-hidden="true" className="h-6 w-6" /></div>
+            <h3 id={`angle-title-${angle.id}`} className="text-xl font-semibold leading-snug break-words sm:text-2xl">{c.title}</h3>
+            <p id={`angle-promise-${angle.id}`} className="mt-3 text-sm leading-relaxed break-words text-text-secondary">{c.corePromise}</p>
+            <dl className="mt-6 flex-1 space-y-5 text-sm leading-relaxed">
+              {[[Target, 'Vấn đề / nhu cầu', c.targetProblem], [Eye, 'Vai trò sản phẩm', c.productRole], [Lightbulb, 'Điểm nhấn', c.hookDirection]].map(([FieldIcon, label, value], i) => {
+                const Symbol = FieldIcon as typeof Target;
+                return <div key={i} className="flex items-start gap-3"><Symbol aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-foreground" /><div className="min-w-0"><dt className="font-medium">{label as string}</dt><dd className="mt-1 break-words text-text-secondary">{value as string}</dd></div></div>;
+              })}
+            </dl>
+            <p className="mt-5 flex min-h-5 items-center gap-2 text-xs font-medium" aria-live="polite">{angle.status === 'selected' ? <><CheckCircle2 aria-hidden="true" className="h-4 w-4" />Đã xác nhận</> : selected ? 'Đang chọn · chưa xác nhận' : null}</p>
+            <details className="relative z-20 mt-4 border-t border-border pt-4 text-xs leading-relaxed">
+              <summary className="w-fit cursor-pointer rounded-sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Vì sao hướng này phù hợp?</summary>
+              <dl className="mt-3 space-y-3">{[['Hướng bằng chứng', c.proofDirection], ['Động lực cảm xúc', c.emotionalDriver], ['Vì sao phù hợp', c.whyFits], ['Cơ sở tin tưởng', c.reasonToBelieve]].map(([label, value]) => <div key={label}><dt className="font-medium">{label}</dt><dd className="mt-1 break-words text-text-secondary">{value}</dd></div>)}</dl>
+              <p className="mt-4 font-medium">Thông tin làm cơ sở</p>
+              <ul className="mt-2 space-y-2 text-text-secondary">{c.grounding.map((g, i) => <li key={i} className="break-words">{g.source === 'product-profile' ? 'Hồ sơ' : 'Thiết lập'} · {g.field}: {g.value}</li>)}</ul>
+            </details>
           </article>;
         })}
       </div>
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div><h2 className="text-base font-semibold">{data.controlScriptReady ? 'Góc nội dung đã được xác nhận' : 'Xác nhận một hướng duy nhất'}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{data.controlScriptReady ? 'Sẵn sàng cho Control Script / Storyboard. Chưa tạo kịch bản.' : 'Chọn thẻ chỉ là bước xem xét; nhấn xác nhận để lưu quyết định.'}</p>
-          {data.controlScriptReady && <p data-testid="control-script-ready" className="mt-2 text-xs font-semibold">CONTROL_SCRIPT_READY = YES</p>}
-        </div>
-        <Button data-testid="angle-confirm" disabled={!canConfirm} onClick={() => selectedId && confirm.mutate(selectedId)} className="shrink-0 gap-2">
-          {confirm.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{confirmed ? 'Đã xác nhận' : 'Xác nhận góc nội dung'}
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Button data-testid="angle-generate" variant="outline" disabled={pending || confirm.isPending || jobAction.isPending || data.job?.state === 'FAILED_RETRYABLE'} onClick={runGeneration} className="h-auto min-h-11 gap-2 rounded-xl px-5 py-3">
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+          {pending ? 'Đang tạo…' : data.candidates.length ? 'Tạo lại 3 hướng' : 'Tạo 3 hướng sáng tạo'}
         </Button>
-      </section>
+        <Button data-testid="angle-confirm" disabled={!canConfirm && !canContinue} onClick={() => void advance()} className="h-auto min-h-11 gap-2 whitespace-normal rounded-xl px-6 py-3 text-sm leading-relaxed">
+          {confirm.isPending && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
+          {confirmed ? 'Tiếp tục đến Script & Storyboard' : 'Xác nhận hướng đã chọn & tiếp tục'}<ArrowRight className="h-4 w-4 shrink-0" />
+        </Button>
+      </div>
+      <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
+        <p role="status">{pending ? 'Đang xử lý và lưu các hướng. Bạn có thể tải lại trang để khôi phục tiến trình.' : confirmed ? 'Hướng đã xác nhận được lưu theo phiên bản; chưa tạo kịch bản.' : 'Chọn thẻ chỉ là xem xét. Quyết định được lưu khi bạn xác nhận.'}</p>
+        {data.controlScriptReady && <p data-testid="control-script-ready" className="font-medium text-foreground">Hướng sáng tạo đã xác nhận · Sẵn sàng cho bước tiếp theo</p>}
+        <p>Đề xuất mô phỏng xác định, không phải kết quả chiến dịch thực tế.</p>
+      </div>
       {data.history.length > 0 && <details className="rounded-2xl border border-border bg-card p-5 text-sm">
-        <summary className="cursor-pointer font-semibold">Lịch sử hướng đã xác nhận ({data.history.length})</summary>
-        <ul className="mt-3 space-y-2">{data.history.map(a => <li key={a.id}>Bộ {a.batch} · {a.candidate.title} · Hồ sơ {a.profileId.slice(0, 8)}</li>)}</ul>
+        <summary className="cursor-pointer font-medium">Lịch sử hướng đã xác nhận ({data.history.length})</summary>
+        <ul className="mt-3 space-y-2">{data.history.map(a => <li key={a.id} className="break-words">Bộ {a.batch} · {a.candidate.title} · Hồ sơ v{a.profileId === data.profile.id ? data.profile.version : 'trước'}</li>)}</ul>
       </details>}
-      <Link to={`/app/projects/${projectId}/creative-settings`} className="inline-block text-sm text-muted-foreground underline">Quay lại thiết lập creative</Link>
+      <Link to={`/app/projects/${projectId}/creative-settings`} className="inline-block text-sm text-text-secondary underline">Quay lại thiết lập creative</Link>
     </>}
   </div>;
 }

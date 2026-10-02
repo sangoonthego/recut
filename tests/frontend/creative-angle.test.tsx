@@ -51,7 +51,10 @@ it('renders exactly three candidates, no default selection, only one tentative c
   expect(screen.getByTestId('angle-confirm')).toBeDisabled();
   expect(screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true')).toHaveLength(0);
   fireEvent.click(screen.getAllByRole('radio')[0]);
-  fireEvent.click(screen.getAllByRole('radio')[1]);
+  fireEvent.keyDown(screen.getAllByRole('radio')[0], { key: 'ArrowRight' });
+  expect(screen.getAllByRole('radio')[1]).toHaveFocus();
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/confirm'))).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Chọn hướng này' })).not.toBeInTheDocument();
   expect(screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   expect(screen.getByTestId('angle-confirm')).toBeEnabled();
   fireEvent.click(screen.getByTestId('angle-confirm'));
@@ -61,7 +64,7 @@ it('renders exactly three candidates, no default selection, only one tentative c
   render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
   await screen.findByTestId('control-script-ready');
   expect(screen.getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'true');
-  expect(screen.getByTestId('angle-confirm')).toBeDisabled();
+  expect(screen.getByTestId('angle-confirm')).toBeEnabled();
 });
 
 it('generation hook preserves caller idempotency key, invalidates state and polls queued work', async () => {
@@ -84,6 +87,40 @@ it('generation hook preserves caller idempotency key, invalidates state and poll
   await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/creative-angles')).length).toBeGreaterThan(2), { timeout: 2000 });
 });
 
+it('secondary regeneration clears tentative selection and renders the new backend batch', async () => {
+  let current = snapshot;
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+    if (url.endsWith('/generate')) {
+      current = { ...snapshot, job: { ...snapshot.job!, id: 'job-2' }, candidates: snapshot.candidates.map(a => ({ ...a, id: `${a.id}-new`, generationId: 'job-2', batch: 2 })) };
+      return json({ jobId: 'job-2', statusUrl: '/api/v1/jobs/job-2', simulated: true }, 202);
+    }
+    return json(current);
+  }));
+  render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
+  await screen.findByTestId('angle-context');
+  fireEvent.click(screen.getAllByRole('radio')[0]);
+  expect(screen.getByTestId('angle-confirm')).toBeEnabled();
+  expect(screen.getByTestId('angle-generate')).toHaveTextContent('Tạo lại 3 hướng');
+  fireEvent.click(screen.getByTestId('angle-generate'));
+  await waitFor(() => expect(screen.getAllByTestId('angle-card')[0]).toHaveAttribute('data-angle-id', 'angle-0-new'));
+  expect(screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+  expect(screen.getByTestId('angle-confirm')).toBeDisabled();
+});
+
+it('failed page confirmation stays tentative and renders a safe support reference without advancing', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => url.endsWith('/confirm')
+    ? json({ code: 'ANGLE_NOT_CONFIRMABLE', message: 'SQL internal', requestId: 'req-page', details: {}, retryable: false }, 409)
+    : json(snapshot)));
+  render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
+  await screen.findByTestId('angle-context');
+  fireEvent.click(screen.getAllByRole('radio')[0]);
+  fireEvent.click(screen.getByTestId('angle-confirm'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Mã hỗ trợ: req-page');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('SQL internal');
+  expect(screen.queryByTestId('control-script-ready')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('radio')[0]).toHaveAttribute('aria-checked', 'true');
+});
+
 it('queued generation and stale context cannot be confirmed; missing prerequisite shows localized recovery', async () => {
   vi.stubGlobal('fetch', vi.fn().mockImplementation(() => json({ ...snapshot, contextCurrent: false })));
   const view = render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
@@ -100,7 +137,7 @@ it('queued generation and stale context cannot be confirmed; missing prerequisit
   vi.stubGlobal('fetch', vi.fn().mockImplementation(() => json({ code: 'CREATIVE_SETUP_NOT_CONFIRMED', message: 'internal diagnostic',
     details: {}, requestId: 'support-1', retryable: false }, 409)));
   render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
-  expect(await screen.findByRole('alert')).toHaveTextContent('Bước 3');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bước 2');
   expect(screen.getByRole('alert')).toHaveTextContent('Mã hỗ trợ: support-1');
   expect(screen.getByRole('alert')).not.toHaveTextContent('internal diagnostic');
 });
