@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { RightPanelHeader } from './RightPanelHeader';
 import { PipelineStepper } from './PipelineStepper';
 import { MobilePipelineProgress } from './MobilePipelineProgress';
-import { GenerationStepper } from '@/components/projects/GenerationStepper';
+import { GenerationWorkflowShell } from './GenerationWorkflowShell';
 import { useReCutStore } from '@/store/useReCutStore';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
@@ -35,14 +36,16 @@ export function AppShell() {
     location.pathname.startsWith(route)
   );
   const projectMode = useReCutStore((state) => state.projectMode);
-  const currentStep = useReCutStore((state) => state.currentStep);
+  const workflow = location.pathname.match(
+    /^\/app\/projects\/([^/]+)\/(product|creative-settings|angles|script|variants)$/
+  );
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="theme-canvas relative min-h-screen w-full overflow-x-hidden">
-      {/* Fixed Desktop Sidebar Rail (Instagram-style hover reveal) */}
-      <div className="hidden lg:block">
+    <div className="relative h-screen w-full overflow-hidden bg-canvas p-1 sm:p-[5px] flex gap-[5px]">
+      {/* Panel 1: Desktop Left Sidebar (Floating Island) */}
+      <div className="hidden lg:flex h-full shrink-0">
         <Sidebar />
       </div>
 
@@ -50,43 +53,54 @@ export function AppShell() {
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent
           side="left"
-          className="w-[240px] border-r border-border bg-sidebar p-0 shadow-xl"
+          className="w-[220px] border-r border-border bg-white dark:bg-[#141414] p-0 shadow-xl"
         >
           <Sidebar onNavigate={() => setSidebarOpen(false)} isMobileDrawer />
         </SheetContent>
       </Sheet>
 
-      {/* Mobile Menu Toggle Button */}
-      <button
-        type="button"
-        onClick={() => setSidebarOpen(true)}
-        className="fixed left-3 top-3 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-        aria-label="Mở thanh điều hướng"
-      >
-        <Menu className="h-4 w-4" />
-      </button>
+      {/* Panel 2: Right Main Content Panel (Floating Island with distinct background) */}
+      <div className="flex min-w-0 h-full flex-1 flex-col rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative">
+        {/* Desktop Top Header Bar (Magnific style) */}
+        <RightPanelHeader />
 
-      {/* Mobile Theme Toggle Button */}
-      <div className="fixed right-3 top-3 z-40 lg:hidden">
-        <ThemeToggle className="h-9 w-9 shadow-xs" />
-      </div>
+        {/* Mobile Top Header Bar */}
+        <div className="flex h-12 items-center justify-between px-3 border-b border-border/60 bg-white dark:bg-[#141414] lg:hidden shrink-0">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-raised text-foreground shadow-xs transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            aria-label="Mở thanh điều hướng"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <span className="text-sm font-extrabold tracking-tight text-foreground font-heading">
+            ReCut
+          </span>
+          <ThemeToggle className="h-8 w-8 shadow-xs border border-border bg-surface-raised" />
+        </div>
 
-      {/* Main Workspace — Constant 72px left offset on desktop: zero layout shift on sidebar hover */}
-      <div className="flex min-w-0 min-h-screen flex-1 flex-col overflow-hidden bg-transparent lg:pl-[72px]">
-        <main className="relative flex-1 overflow-y-auto bg-transparent pt-12 scrollbar-thin lg:pt-0">
-          {showStepper && (
-            <div className="mx-auto max-w-[1140px] px-4 pt-2 md:px-6 lg:px-10">
+        {/* Main Scrollable Workspace */}
+        <main className="relative flex-1 overflow-y-auto bg-transparent scrollbar-thin">
+          {showStepper && !workflow && projectMode !== 'Generation' && (
+            <div className="mx-auto max-w-[1140px] px-4 pt-3 md:px-6 lg:px-10">
               <div className="hidden md:block">
-                {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <PipelineStepper />}
+                <PipelineStepper />
               </div>
               <div className="md:hidden">
-                {projectMode === 'Generation' ? <GenerationStepper currentStep={currentStep} completedStep={currentStep - 1} /> : <MobilePipelineProgress />}
+                <MobilePipelineProgress />
               </div>
             </div>
           )}
 
           <div className="min-h-full bg-transparent">
-            <Outlet />
+            {workflow ? (
+              <GenerationWorkflowShell projectId={workflow[1]} slug={workflow[2]}>
+                <Outlet />
+              </GenerationWorkflowShell>
+            ) : (
+              <Outlet />
+            )}
           </div>
         </main>
       </div>
