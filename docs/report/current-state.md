@@ -2,18 +2,33 @@
 
 ## 1. Current Phase
 
-**CREATIVE ANGLE — DONE**
+**FOUNDATION-01 — IMPLEMENTED / VERIFICATION BLOCKED**
 
-- **Status:** DONE
+- **Status:** IMPLEMENTED; final scope verification BLOCKED by concurrent checkout changes
+- **FOUNDATION_01_STATUS = IMPLEMENTED**
+- **FOUNDATION_01_VERIFICATION = BLOCKED**
+- **WORKFLOW_UX_STATUS = DONE**
 - **CREATIVE_ANGLE_STATUS = DONE**
 - **CONTROL_SCRIPT_READY = YES**
-- **Last updated:** 2026-10-01
-- **Next authorized phase:** Control Script / Storyboard
+- **Last updated:** 2026-10-02
+- **Next governance phase:** FOUNDATION-02 — Existing API Audit + API/Data Contract Foundation (proposed; not implemented)
 
 ---
 
 ## 2. What Is Working Now
 
+- **Repository Agent Governance (FOUNDATION-01):**
+  - AGENTS is the single global authority/reading order; CLAUDE is a thin adapter. Existing architecture owns explicit module boundaries; ownership uses actual BE/FE/AI/shared/generated/migration/governance paths.
+  - Contract lifecycle/review policy, slice registry and five task templates define task-first allowed/protected scope, contract/cross-layer permissions, STOP conditions and standard reporting. Existing machine contracts remain unchanged; historical freeze approvals are not invented.
+  - `task:check` detects protected/outside paths, ordinary layer crossing, unauthorized source-contract/generated changes, additions/deletions/rename endpoints and re-edits to initially dirty files. Reviewed local baselines bind HEAD/task authority/ownership. `test:governance` passes 17/17, including negative enforcement and isolated Git fixtures.
+  - No product implementation was changed by this task. Final checkout-wide scope acceptance is BLOCKED because concurrent UI/tooling changes appeared after its initial manifest; those changes are preserved, not reset or exempted. No CI/branch protection/CODEOWNERS accounts are configured; maintainer configuration remains TODO.
+- **Workflow UX Consolidation (TASK-UX01):**
+  - Exactly five primary UI steps: **Sản phẩm → Thiết lập creative → Creative Angle → Script & Storyboard → Biến thể**. The seven internal domain responsibilities and backend contracts are unchanged; standalone Review is deferred from primary navigation.
+  - Intermediate Product Review screen (`AnalyzePage`) eliminated from primary user flow: filling product info on `UploadPage` auto-confirms profile prerequisites in background and navigates directly to **Thiết lập creative** (`/app/projects/:projectId/creative-settings` and demo). `ProductStagePage` defaults to `UploadPage`.
+  - Creative Angle step unified on the canonical 4-card UI (`ContentAnglesPage`, "Chọn góc nội dung" featuring Proof-first Demo, Benefit-first Hook, Problem → Solution, Review-led UGC, and the right-hand Product DNA insight rail). The legacy 3-column screen (`CreativeAnglePage`, "Chọn một hướng sáng tạo") was removed from user routing while preserving unit test suites.
+  - Creative Setup has one primary save-current-values → confirm → continue action. Optional draft saving, approved-version semantics and dirty/edit-revision protection remain intact; newer edits during requests prevent stale navigation.
+  - Stepper re-architected from clunky center-screen horizontal wizard into an **Editorial Catalogue / Table of Contents right-rail** (`GenerationStepper` inside `GenerationWorkflowShell`): positioned as a sticky right column (`xl:sticky xl:top-4 w-[250px]`) inspired by high-end publication layouts (Substack/Linear/Notion). Features clean typography, stage descriptions (`Product DNA & Phân tích`, `Mục tiêu, nền tảng & CTA`, etc.), left indicator bar for active/confirmed steps, lock states, and full vertical space liberation for the main creative workspace.
+  - Verified five-step layout, keyboard accessibility, 5-button contract preservation, no horizontal overflow/sidebar overlap and selected-card secondary text contrast ≥4.5:1 in light/dark at all viewports.
 - **Creative Angle Vertical Slice:**
   - Latest confirmed Product Profile and Creative Setup prerequisites and project ownership are enforced by the backend. Confirmed setup fields are inherited unchanged, not duplicated as editable angle configuration.
   - Contract-first state/generate/confirm APIs use generated public DTOs and validated internal capability input/output. Generation creates exactly three structured, distinct, explainable candidates with Profile/Setup grounding and simulated provenance; no predicted performance or winner ranking.
@@ -38,6 +53,41 @@
   - Global `ThemeToggle` component with dynamic Lucide Sun / Moon icons and accessible ARIA attributes placed in Desktop Sidebar, Mobile Top Header, Landing Navigation, and Settings Page.
   - Shared UI primitives, workflow steppers, and feature pages migrated from legacy/hardcoded colors (`#FF436B`, `#E02047`, `scarlet-*`, `rose-*`, `garnet`, `#ff007a`) to semantic tokens.
   - Canonical design system documentation updated in `docs/engineering/design-system.md`.
+- **Workspace Dual-Panel Floating Architecture (Magnific-Inspired):**
+  - Full platform workspace (`/app/*`) re-architected into dual floating island panels framed by an exact Magnific outer canvas backdrop (`#F2F3F5` in Light Mode, `#080808` in Dark Mode) eliminating muddy/dark gray undertones.
+  - Screen geometry framed with exact 5px outer padding (`p-1 sm:p-[5px]`) and an exact 5px inter-panel channel gap (`gap-[5px]`), matching Magnific's empirical geometry and eliminating detached wide gutters.
+  - Left Panel (Navigation Sidebar): Standalone floating card (`h-full rounded-2xl bg-white dark:bg-[#141414] border border-border/70 shadow-xs overflow-hidden`) perfectly matched to Magnific's empirical geometry: 204px expanded width and 58px compact rail. Features compact brand header (h-14, 30px mark, `PanelLeftClose` toggle / click-to-expand), Magnific-style "+ Tạo" action (h-7.5 w-7.5 pink rounded square with plus icon + "Tạo" 13px text), 13px navigation typography with soft neutral active pills (`bg-[#EAEAEA] dark:bg-[#222222]`, no aggressive red/pink fills), strictly click-driven toggle (hover auto-expansion removed to keep collapsed rail stable at 58px), integrated ⌘K search, divider, extra tools, and Magnific 4-icon bottom toolbar (API/Plug with notification dot, GraduationCap tutorials, ThemeToggle, and MoreHorizontal account/settings dropdown).
+  - Right Panel (Main Content Workspace): Standalone floating card (`flex-1 min-w-0 h-full rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative flex flex-col`) with a distinct soft canvas background that separates it from the pure white `#FFFFFF` Left Sidebar panel. Internal scrolling (`overflow-y-auto scrollbar-thin`) allows pure white `#FFFFFF` project cards and content containers to float with authentic visual depth.
+  - Right Panel Persistent Top Bar (`RightPanelHeader`): Matches Magnific explore/app header down to the pixel: `bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border-b border-border/50`, announcement banner ("25% OFF Tiết kiệm với gói hàng năm", pill "Xem giá", dismissible), and right interactive utilities ("Bảng giá" pink link with pricing modal, "+ Mời" team invite modal, settings shortcut, feedback/message badge, user avatar NT).
+  - Mobile responsiveness: Single floating rounded workspace card with integrated top bar (menu drawer trigger, ReCut brand, theme toggle) and 220px slide-in navigation sheet.
+- **Magnific-Identical Authentication Experience (`/auth`, `/login`):**
+  - Audited live Magnific authentication page via Chrome DevTools Protocol down to exact empirical layout, DOM, and CSS tokens.
+  - Outer geometry framed with 8px padding (`p-2`) on canvas (`#F2F3F5` Light, `#080808` Dark), housing two floating rounded-2xl panels.
+  - Left showcase panel: Full-bleed media with smooth 5-tab carousel dedicated to Beauty & Skincare Creative OS (`DNA`, `Angles`, `Scripts`, `Variants`, `Memory`), auto-advancing with smooth progress bar fill (5s duration), deep cinematic bottom gradient, title typography, and local high-res beauty assets (`skincare-dna.jpg`, `skincare-angles.jpg`, `skincare-scripts.jpg`, `skincare-ad-poster.jpg`, `skincare-memory.jpg`). The `Variants` slide features a Full HD 1080p cinematic beauty commercial video (`skincare-ad-cinematic.mp4`) with luxury studio lighting, golden serum dropper slow-motion, skin ripple effect, and golden cosmetic bottle ("AURÉLIA D'OR PARIS"), replacing earlier low-res/blurry media.
+  - Right auth panel: Pixel-perfect form container (`max-w-[360px]`), centered ReCut coral/pink brand mark, "Welcome to ReCut" heading, "Continue with Google" (official multi-color icon), "Continue with Apple", and "Continue with SSO" buttons, divider, email input with active continue button, sign-up link, gradient triangle "Creative OS for Beauty & Skincare" callout, and reCAPTCHA notice. Seamless dark/light theme toggle and home navigation integrated.
+- **Creative Workflow Visual & UX Refinements (Interactive Pipeline):**
+  - **Dropdown Menu Hover Legibility:** Replaced `--accent` (ReCut Hot Pink) highlight on `DropdownMenuItem` focus in `dropdown-menu.tsx` and `ProjectsPage.tsx` with refined neutral hover tokens (`focus:bg-muted focus:text-foreground`), eliminating the unreadable black-on-pink hover bug.
+  - **Product Image Local File Upload (`UploadPage.tsx`):** Added native computer upload button (`Tải ảnh từ máy tính`) with hidden file input, format check (PNG, JPG, WebP), 10MB file limit enforcement, `URL.createObjectURL` generation, and preview thumbnail with removal trigger alongside existing online URL input.
+  - **Creative Setup Clean CTA (`CreativeSettingsPage.tsx`):** Removed duplicate suggestion chips below the Call-To-Action input field, restoring clean layout and visual breathing room while preserving canonical form bindings and tests.
+  - **Content Angle Card Contrast & Harmony (`ContentAnglesPage.tsx`):** Removed muddy gray backgrounds and illegible white text on active cards in Light Mode. Implemented high-contrast `border-2 border-primary bg-primary/[0.03] dark:bg-primary/[0.08]` card container, bold dark titles, primary rank badges, and crisp recommendation pills.
+  - **Script & Storyboard Visual Hierarchy & Typography (`ScriptPage.tsx`):** Overhauled script evaluation view:
+    - Fixed left script selector cards to eliminate washed-out white text in Light Mode.
+    - Upgraded detail header with glowing AI badge, Geist heading typography, and colored metadata chips.
+    - Introduced dual-track Scene Timeline with semantic phase nodes (`HOOK` rose, `REVEAL` indigo, `DEMO` amber, `CTA` emerald), quote-styled Voice-over dialogue, and previously omitted Visual Cue camera direction prompts.
+    - Added interactive audio demo player with playback simulation, digital timer, and animated equalizer waves.
+    - Polished strategic reasoning cards, reference tags, and multi-colored pacing distribution bar.
+- **Beauty Intelligence Projects Page Redesign (`/app/projects`):**
+  - Re-architected from clunky single-column horizontal banner stacks (~300px each) into a modern creative studio gallery aligned with Magnific standards and dedicated to Beauty & Skincare short-form video advertising.
+  - "Tiếp tục công việc" section featured cards (`FeaturedProjectCard`) enhanced with spacious luxury dimensions (`min-h-[260px] sm:min-h-[275px]`, `p-3 sm:p-4`, `gap-4 sm:gap-5`): vertical 9:14 short-form video thumbnail previews (`min-h-[220px] sm:min-h-[245px]`), spacious insight diagnostic panels, and prominent uncompressed `h-10 px-4` action buttons with generous breathing room (`pt-3.5 pb-0.5 border-t border-border/60`).
+  - Replaced all non-beauty mock assets (e.g. cat statue in Glow Serum) with high-aesthetic cosmetic & skincare video frames (`serum-application.jpg`, `botanical-set.jpg`, `clay-mask-routine.jpg`).
+  - Project Cards (`ProjectGridCard`, `ProjectListCard`, `ProjectMobileCard`) engineered for Beauty Intelligence:
+    - Mode badge: `✨ Generation` (subtle pink/rose glass) vs `⚡ Optimizer` (indigo/slate glass).
+    - Platform chip (`TikTok`, `Meta Reels`, `YouTube Shorts`), duration, and aspect ratio (`9:16`).
+    - Beauty Intelligence diagnostic pills: Drop-off hook retention alerts, creative angles ("Glow-first transformation"), single interventions, and experiment learnings with validation confidence.
+    - Compact pipeline steppers (`Bước 4/7 · Strategy`) and positive/weak-toned metric chips (CTR, CPA, Purchases).
+    - Smooth hover micro-interactions: media zoom, center play trigger, 3-dots action menu, and primary continuation link.
+  - Dual view modes: Standard responsive 3-column Grid view (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5`) and sleek horizontal List view with synchronized filter tabs (`Tất cả`, `Generation`, `Optimizer`), category dropdowns, platform filters, and search.
+  - Project details modal dialog (`Dialog`) for instant inspection, pipeline continuation, and project templating.
 - **Landing Page Responsive Layout Architecture:**
   - Standardized shared container geometry across the entire landing page (`max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12`) eliminating horizontal zigzag drift between Header, Hero, and lower sections on 1920×1080 and 2560×1440 27-inch / 2K displays.
   - Hero height refactored from brittle fixed-window bounds (`h-[calc(100vh-88px)]` + `min-h-[760px]` + `max-h-[820px]`) to content-driven height with minimum viewport presence (`min-h-[calc(100svh-4rem)]`), eliminating dead space and content clipping.
@@ -74,7 +124,9 @@
 
 ## 4. Current Blockers
 
-No blocker remains for offline TASK-CA01 acceptance. Docker startup was restored; PostgreSQL/Testcontainers integration passed 16/16 and Playwright passed 3/3 with clean exit code 0. The occupied frontend port 5173 was handled by the documented optional E2E port override (5174), without stopping the existing session. Creative Angle is complete; the next slice is ready (`CONTROL_SCRIPT_READY = YES`).
+FOUNDATION-01's final scope check exits 1 because concurrent changes after the reviewed baseline include protected `src/index.css`, `src/layout/AppShell.tsx`, `src/layout/RightPanelHeader.tsx`, `src/pages/HomePage.tsx` and unrelated visual tooling. These are not FOUNDATION-01 edits and were not modified/reverted by it. Governance tests and applicable static/unit gates pass; final acceptance needs an isolated/reconciled task checkout. Do not overwrite the baseline or widen allowed paths to hide this conflict.
+
+No blocker remains for offline TASK-UX01 acceptance. PostgreSQL/Testcontainers integration passed 16/16 and Playwright passed 3/3 with clean exit code 0. Existing development sessions on 3001/5173 were preserved; ignored test-only configuration isolated backend 3002 and frontend preview 5174 without changing tracked runtime configuration. Workflow UX and Creative Angle are complete; the next slice is ready (`CONTROL_SCRIPT_READY = YES`).
 
 Live OpenAI adapter verification remains **TODO VERIFY** and requires external credentials/model configuration. This does not block the verified fake-provider architectural proof.
 
@@ -112,7 +164,8 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 ## 7. Active Product Scope
 
 - **Primary Mode:** Generation Mode for Beauty/Skincare short-form creative generation.
-- **Pipeline:** Product Information → Product Profile → Creative Setup → Creative Angle → Control Script/Storyboard → Controlled Video Variants → Review/Export/Test.
+- **Internal pipeline:** Product Information → Product Profile → Creative Setup → Creative Angle → Control Script/Storyboard → Controlled Video Variants → Review/Export/Test.
+- **Primary UI:** Sản phẩm → Thiết lập creative → Creative Angle → Script & Storyboard → Biến thể. Profile review is inline in Sản phẩm; standalone Review is deferred.
 - **Invariant:** Hypothesis → **ONE Intervention** → **ONE Changed Variable** → Locked Variables → Controlled Variants.
 - **Completed server-backed scope:** Product Information → Product Profile → Creative Setup → Creative Angle.
 
@@ -126,16 +179,18 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 | `npm run contracts:check` | PASS | Generated public/internal types synchronized |
 | `npm run boundaries:check` | PASS | FE/BE/AI static import boundaries |
 | `npm run docs:check` | PASS | Local Markdown links |
+| `npm run test:governance` | PASS | 17/17 scope/template/ownership/negative-path tests; isolated temporary Git fixtures |
+| FOUNDATION-01 task scope | BLOCKED | Checker exits 1 on concurrent protected UI/tooling deltas after the original before-edit manifest; no task scope expansion |
 | `npm run lint` | PASS | 0 errors; 10 existing Fast Refresh warnings |
 | `npm run typecheck` | PASS | Application and foundation TypeScript configs |
 | `npm run test` | PASS | 38/38 unit/backend/contract/proxy/API tests |
-| `npm run test:frontend` | PASS | 31/31 transport, mapper, Product/Profile, Setup and Angle tests |
+| `npm run test:frontend` | PASS | 37/37 transport, mapper, Product/Profile, Setup, Angle and workflow tests; includes concurrent-edit navigation protection |
 | `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
 | `npm run db:check` | PASS | Drizzle migration journal valid |
 | `npm run db:test` | PASS | 16/16 PostgreSQL 18 + pgvector Testcontainers integration tests; clean exit code 0 |
-| `npm run build` | PASS | 2639 modules; existing >500 kB chunk and stale caniuse-lite warnings |
-| `npm run test:e2e` | PASS | 3/3 Playwright tests; clean exit code 0; isolated frontend 5174; Product/Profile, Setup and Angle hard-reload recovery |
-| Creative Angle visual QA | PASS | Eight light/dark screenshots at 375×812, 768×1024, 1440×900, 1920×1080; no horizontal overflow/clipped text; selected-card secondary contrast strengthened |
+| `npm run build` | PASS | 2644 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run test:e2e` | PASS | 3/3 Playwright tests; clean exit code 0; isolated backend 3002/frontend 5174; merged Product → Setup → Angle, regeneration, explicit ONE confirmation and hard-reload recovery |
+| Workflow visual QA | PASS | 56 viewport captures across Product/Setup/Angle in light/dark at 375×812, 768×1024, 1440×900, 1920×1080; Angle cards visually inspected in all eight combinations; no horizontal overflow/sidebar overlap; selected secondary text ≥4.5:1 |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
 | `git diff --check` | PASS | No whitespace errors |
 
@@ -143,9 +198,9 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 
 ## 9. Next Concrete Step
 
-**CONTROL SCRIPT / STORYBOARD**
+**Resolve FOUNDATION-01 scope isolation; then propose FOUNDATION-02**
 
-`CREATIVE_ANGLE_STATUS = DONE` and `CONTROL_SCRIPT_READY = YES`. The next slice consumes the confirmed current Creative Angle together with Profile/Setup references. This readiness update does not implement Script/Storyboard or authorize this task to continue into later capabilities.
+An isolated/reconciled checkout is needed to complete FOUNDATION-01 acceptance without attributing other tasks' changes to governance. The next proposed governance task is FOUNDATION-02 — Existing API Audit + API/Data Contract Foundation; it is not implemented here. Product readiness remains `CREATIVE_ANGLE_STATUS = DONE` and `CONTROL_SCRIPT_READY = YES`, but does not authorize this governance task to implement Script/Storyboard or any other feature.
 
 ---
 
