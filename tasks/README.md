@@ -2,30 +2,38 @@
 
 > SOT: task metadata, file mutation scope, scope-check usage and standard final report.
 > Global authority: [AGENTS](../AGENTS.md). Path roles: [ownership](../docs/implementation/ownership.md).
+> Execution/recovery SOT: [agent execution policy](../docs/architecture/agent-execution-policy.md).
 
 ## Task lifecycle
 
-Every implementation run resolves one human-approved `tasks/<TASK-ID>.md` before mutation.
-Use one of the five [_templates](#templates), fill exact feature/path scope, review with affected
-owners and set READY; the run may set ACTIVE. DRAFT templates/proposals grant no implementation
-authority. End as DONE, PARTIAL or BLOCKED. Continuing a task retains its authority; expanding it
-requires explicit human approval and a reviewed task revision/new task, not an agent's self-edit.
+Every implementation run resolves approved intent and a concise `tasks/<TASK-ID>.md`. If an explicit
+human prompt supplies ID/derivable name, objective, scope, non-goals and acceptance/expected result,
+automatically derive READY/ACTIVE metadata, recording the prompt authorization; no second approval
+for the physical file. A matching DRAFT can be activated from that approval; templates alone grant
+none. Use the [_templates](#templates) as structure, not giant copied prompts. End DONE, PARTIAL or
+HARD_STOP/BLOCKED honestly. CONTRACT tasks may finish FROZEN after approved review and required
+validation PASS; this is contract readiness, never runtime feature completion. FROZEN is invalid
+for other task types and grants no broader mutation permission.
+Continuing retains authority; necessary support is pre-authorized,
+whereas changing product intent/hard authority requires a human-reviewed revision/new task.
 
-Required frontmatter: `task_id`, `task_type` (CONTRACT/BE/FE/AI/INTEGRATION), `owner`, `feature`,
+Required frontmatter: `task_id`, `task_type` (CONTRACT/BE/FE/AI/INTEGRATION/GOVERNANCE_POLICY), `owner`, `feature`,
 `status`, `allowed_paths`, `protected_paths`, `contract_mutation`, `cross_layer_mutation`,
 `required_reading`, `referenced_contracts`. Optional `generated_paths` authorizes only reproducible
 CONTRACT-generation outputs, never manual edits. Paths are repository-relative, case-sensitive
 POSIX paths. Exact names, `*` within one segment and `**` as whole segments are supported; `..`,
 absolute paths, negation, brace/extglob syntax and whole-repository wildcards are rejected.
 
-Protected paths override allowed paths. Do not copy a broad example unchanged: narrow it to the
-affected feature/files before approval. The owner matrix is an additional restriction, not a
-substitute for explicit allowed paths. GOV/DOCS edits must be relevant and named. Ordinary BE/FE/AI
-tasks cannot change another product layer even if it is erroneously listed as allowed.
+`allowed_paths` retains its machine name for PRIMARY EXPECTED PATHS, not an exhaustive prediction.
+Document necessary support below; do not change it to whole-repository globs. Legacy `protected_paths`
+is HARD_PROTECTED and wins over all expected/support declarations. BEHAVIOR_PROTECTED/SCOPE_PROTECTED
+may be described in task prose without silently downgrading existing hard protection. Ownership still
+restricts product-layer mutation. GOV/DOCS support does not authorize new policy/business semantics.
 
 Task body sections: Objective, Context, Audit Before Change, Scope, Out of Scope, Allowed Paths,
 Protected Paths, Implementation Requirements, Stop Conditions, Validation Commands, Acceptance
-Criteria, Final Report Format. Metadata is machine scope; prose must agree, never expand it.
+Criteria, Final Report Format. Prose/metadata must agree with approved intent; record support rather
+than silently widening objective, hard protections, contract or cross-layer flags.
 Referenced contracts should be pinned to the frozen revision in Context/requirements before
 independent implementation. No missing endpoint may be invented by an implementation task.
 
@@ -38,9 +46,43 @@ independent implementation. No missing endpoint may be invented by an implementa
 | FE | [FE-task.md](_templates/FE-task.md) | UI/client/query, frontend/E2E tests |
 | AI | [AI-task.md](_templates/AI-task.md) | Stateless capabilities/providers, AI/data evaluation |
 | INTEGRATION | [INTEGRATION-task.md](_templates/INTEGRATION-task.md) | Explicit existing multi-owner wiring; no shared source redesign |
+| GOVERNANCE_POLICY | [TASK-GOV01.md](TASK-GOV01.md) (concise example, not a template) | GOV-owned policy/docs/validation tooling, no business implementation |
 
-The current governance-only task is [FOUNDATION-01](FOUNDATION-01.md). Feature slices define
+Autonomous execution is established by [TASK-GOV01](TASK-GOV01.md). [FOUNDATION-01](FOUNDATION-01.md)
+records the original governance foundation. Feature slices define
 meaning, not task permissions; see [slice registry](../docs/implementation/slices/README.md).
+
+## Supporting change records
+
+Before an unexpected necessary supporting edit, add an exact auditable record to the active task:
+
+```yaml
+supporting_changes:
+  - path: .gitignore
+    necessity: The approved task's build produces a non-intentional cache.
+    intent_preserved: Ignore policy only; no product, data, security or contract change.
+    validation: Check ignore matching and rerun build/diff/scope checks; record actual results.
+```
+
+All four fields are nonempty strings, paths exact/unique and outside `protected_paths`. Explain
+root cause/classification and actual validation in run evidence. No routine human approval.
+Checker-supported neutral surfaces: `.gitignore`, root Playwright/Vitest config, relevant topic
+docs (not architecture/ownership policy), active task metadata, own-layer tests and nearby READMEs.
+It does not auto-authorize product sources, shared fixtures, schema/migrations, secrets, policy-guard
+rewrites, dependency upgrades or another owner's tests/code. Other necessary support needs explicit
+existing task/tool authority and documented review; the policy applies more broadly than this narrow
+path guard. Do not bypass a gate or forge evidence because semantic support is not machine-provable.
+
+Records are excluded from the approved-authority hash, like status, so support can be added after
+baseline capture without replacing initial evidence. Their schema, surface, protection and owner
+guards still run; CLI prints each changed supporting record for review. `allowed_paths`, protections,
+ownership and contract/cross-layer flags remain authority-bound. Removing a record makes its path
+fail unless already expected. No CLI blanket bypass is introduced.
+
+Existing `compiler_cache_untrack_paths` is a separate narrow INTEGRATION/GOV authorization: exact
+allowed root `tsconfig*.tsbuildinfo`, cross-layer true, contract mutation false, staged index deletion,
+retained ignored regular local file. That guard is unchanged; support is not a generated exemption.
+Other cache/build hygiene is policy-authorized but not inferred by this checker; disclose this limit.
 
 ## Scope check
 
@@ -72,14 +114,18 @@ npm run task:check -- --task TASK-ID --baseline .agent-runs/TASK-ID/scope-baseli
 Snapshots refuse overwrite, capture tracked/non-ignored untracked content hashes (including link
 targets/modes), bind HEAD and task mutation authority, and report initial dirty paths. Baseline
 comparison catches later edits to an already dirty file, not just newly appearing paths. If HEAD,
-ownership rules or task authority changed after capture, STOP and review/re-authorize; don't take
-a new snapshot to erase violations. Task status/reporting edits do not change scope authority.
+ownership rules or task authority changed after capture, review the original evidence and actual
+authorization; never replace a baseline to erase violations. Only a genuinely new authority decision
+needs HARD_STOP approval. Authorized governance revisions may bind the ORIGINAL manifest to reviewed
+new authority hashes with an immutable explanation, retaining original evidence and all file deltas.
+Task status/reporting/support evidence does not change approved scope authority.
 Never treat pre-existing product changes as FOUNDATION edits or claim the whole tree is clean.
 
 The check fails on missing/ambiguous metadata, draft task, unknown ownership, forbidden layer,
-protected/outside path, source-contract mutation outside CONTRACT, or undeclared generated output.
-It prints task, path, expected owner and reason, then exits nonzero. A red gate is a STOP signal,
-not permission to broaden allowed_paths or alter another layer.
+hard-protected/unrecorded outside path, source-contract mutation outside CONTRACT, or undeclared
+generated output. It prints task/path/owner/reason and exits nonzero. Classify the red gate before
+blocking: fix routine metadata/test/tool problems, document legitimate support, or HARD_STOP for an
+actual new authority decision. Never weaken guards to conceal another layer's business defect.
 
 Limits: path checks do not prove semantic correctness, human approval, generated provenance or
 absence of ignored/external writes. A snapshot intentionally excludes pre-existing work and is
@@ -93,10 +139,10 @@ Every task reports these fields, even when blocked:
 
 ```text
 TASK: <task ID>
-TYPE: <CONTRACT | BE | FE | AI | INTEGRATION>
+TYPE: <CONTRACT | BE | FE | AI | INTEGRATION | GOVERNANCE_POLICY>
 STATUS: <DONE | PARTIAL | BLOCKED>
 SUMMARY: <concise evidence-backed result>
-FILES CHANGED: <exact task-local list; distinguish initial dirty work>
+FILES CHANGED: <exact task-local list; distinguish initial dirty work and supporting records>
 ALLOWED PATH VIOLATIONS: NONE | <paths/reasons>
 PROTECTED PATH MODIFICATIONS: NONE | <paths/reasons>
 CONTRACT MODIFICATIONS: NONE | <exact sources/revisions and approval>
@@ -108,5 +154,6 @@ CURRENT-STATE UPDATED: YES | NO (reason)
 ```
 
 DONE requires applicable acceptance/validation evidence, not only a build. Follow AGENTS living
-snapshot requirements for material changes. A failing external-layer test is a dependency report,
-never opportunistic full-stack authority.
+snapshot requirements for material changes. A failing external-layer test is investigated and
+classified, never opportunistic full-stack authority. A genuine HARD_STOP also uses the actionable
+blocked-decision format in the execution SOT; routine verification failures are not automatically BLOCKED.

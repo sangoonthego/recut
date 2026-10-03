@@ -17,8 +17,10 @@ protected_paths:
 contract_mutation: false
 cross_layer_mutation: false
 generated_paths: []
+supporting_changes: []
 required_reading:
   - AGENTS.md
+  - docs/architecture/agent-execution-policy.md
   - docs/architecture/app-architecture.md
   - docs/implementation/ownership.md
   - contracts/README.md
@@ -50,30 +52,30 @@ Frontend integration/UI, AI/model work, contract/source redesign, persistence sc
 
 ## Allowed Paths
 
-Frontmatter is authoritative. Replace illustrative paths with the smallest approved feature paths; include exact relevant docs/tests. Permission to inspect elsewhere is not permission to edit.
+Frontmatter allowed_paths lists primary expected paths. Replace examples with the approved feature scope; record necessary exact support under tasks/README.md and the execution policy. Do not add new product intent.
 
 ## Protected Paths
 
-Frontmatter protection wins. Preserve unrelated edits, secrets, applied migrations and generated outputs. Ordinary tasks cannot widen protection/ownership to fix tests.
+Frontmatter protected_paths defaults to HARD_PROTECTED and wins over expected/support paths. Preserve unrelated edits, secrets, accepted migrations and intentional generated artifacts. Do not silently downgrade protection or product-owner authority.
 
 ## Implementation Requirements
 
-Honor approved artifacts, domain invariants, explicit DTO mapping, safe errors and task ownership. Do not implement adjacent layers to achieve end-to-end behavior. Review any proposed authority change with the human before work.
+Honor approved artifacts, invariants, explicit mapping, safe errors and ownership. Independently repair routine implementation/test/local-tool consequences and document support; do not implement adjacent product layers. Only new semantic/security/destructive authority needs human approval.
 
 ## Stop Conditions
 
-STOP on unsupported frozen contracts; required work outside allowed_paths; protected-path changes; unauthorized other-owner work; breaking shared semantics; architecture violation; conflicting SOTs; or scope expansion.
-Report blocker, why this task cannot legally fix it, smallest follow-up and affected owners. Do not implement that change. Passing tests does not authorize scope expansion.
+Classify surprises AUTO_RESOLVE / SELF_EXPAND_WITHIN_TASK / HARD_STOP under the execution SOT. Missing physical spec, unpredicted support or routine red validation is not automatically BLOCKED; diagnose/repair/revalidate within the three-cycle budget.
+HARD_STOP for unauthorized hard protection, breaking contracts, destructive data/history, auth/security/secrets, production/billing/irreversible effects or new product/architecture decisions. Use the actionable blocked-report format with affected owners; do not weaken meaningful tests or cross another product layer.
 
 ## Validation Commands
 
 npm run typecheck; npm run test; npm run db:test; npm run boundaries:check; npm run docs:check; npm run task:check -- --task TASK-ID; git diff --check.
-Select actual affected gates after audit; record runtime/environment blockers, never fix unrelated failures.
+Select actual affected gates after audit; classify/repair routine failures and revalidate. Report unavailable environment verification as PARTIAL unless an actual HARD_STOP decision remains; never claim unrun gates PASS or fix unrelated features.
 
 ## Acceptance Criteria
 
 Replace with observable BE outcomes. Approved contract consumed unchanged except explicitly scoped CONTRACT work; exact permitted delta; no protected modifications; tests pass or report PARTIAL/BLOCKED honestly.
-Update current-state after material implementation only within declared authority; if a shared update is needed outside scope, request the smallest follow-up.
+After applicable validation PASS and verified final state, update affected current-state facts as necessary documented support unless hard-protected; do not overwrite unrelated state or mark unverified work DONE.
 
 ## Final Report Format
 

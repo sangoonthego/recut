@@ -3,7 +3,7 @@ task_id: FOUNDATION-01
 task_type: CONTRACT
 owner: GOV
 feature: repository-agent-governance
-status: BLOCKED
+status: DONE
 allowed_paths:
   - AGENTS.md
   - CLAUDE.md
@@ -64,6 +64,10 @@ This explicit human-requested foundation is typed CONTRACT for shared governance
 User-authorized FOUNDATION-01 request. Existing architecture/contract registry and scoped AGENTS
 remain canonical. Prior dirty UX/README/visual changes are preserved and excluded using the
 before-edit content manifest, not reset/stash. No historical contract freeze sign-off is invented.
+
+Verification closed by FOUNDATION-01.1 (`tasks/FOUNDATION-01-1.md`) on 2026-10-02 using the
+reviewed isolated manifest and applicable gates; evidence is in
+`.agent-runs/foundation-01/03-scope-reconciliation.md`. Original scope authority is unchanged.
 
 ## Audit Before Change
 
