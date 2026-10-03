@@ -19,10 +19,30 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
+| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
+| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
 
 No historical multi-party freeze approval record is present. Do not invent one. Existing canonical
-sources remain read-only for ordinary implementation tasks. FOUNDATION-02 may audit/record status;
-this governance task introduces no fields, endpoints or endpoint semantic changes.
+sources remain read-only for ordinary implementation tasks. FOUNDATION-02 verified the existing
+inventory and boundaries; its description/tooling alignment introduces no fields, endpoints or
+endpoint semantic changes. See the [API/data foundation](../docs/architecture/api-contract-foundation.md)
+for the source-backed inventory, representation mapping, compatibility and explicit legacy limits.
+
+CS-CONTRACT-01 establishes the new Control Script V1 contract under explicit human freeze authority,
+with local review/validation, not fabricated independent BE/FE/AI signatures. See
+[feature semantics/handoffs](../docs/product/control-script-contract.md) and the manifest's status
+and exact semantic digests. Five public operations and one stateless capability are contract-only;
+the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
+The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
+Closed/exhaustive consumers must update before this new Job result kind is activated.
+
+CS-CONTRACT-01 establishes the new Control Script V1 contract under explicit human freeze authority,
+with local review/validation, not fabricated independent BE/FE/AI signatures. See
+[feature semantics/handoffs](../docs/product/control-script-contract.md) and the manifest's status
+and exact semantic digests. Five public operations and one stateless capability are contract-only;
+the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
+The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
+Closed/exhaustive consumers must update before this new Job result kind is activated.
 
 ## Lifecycle and mutation policy
 
@@ -62,6 +82,17 @@ Requirement → schema/spec → validation → generated types → BE → AI if 
 FE → tests → documentation. Removing/renaming fields, changing meaning, making inputs
 required or changing lifecycle semantics requires an explicit compatibility/version plan.
 Do not update snapshots to hide unexplained drift.
+
+Validation combines OpenAPI structure/ref checks with eager Ajv compilation of every shared definition
+and OpenAPI component/inline schema root. Generation remains derived; check compares normalized-newline
+output. Governance regressions cover invalid unused schemas, stale output, route registration/auth,
+same-name FE DTO duplication and inward domain imports; they do not prove full semantic compatibility.
+Control Script freeze validation also checks immutable/baseline definition and operation digests,
+with positive/negative fixtures and explicit delivery inventory. Route coverage never permits an old
+operation to become a contract-only exception. Semantic/application invariants still need BE tests.
+Control Script freeze validation also checks immutable/baseline definition and operation digests,
+with positive/negative fixtures and explicit delivery inventory. Route coverage never permits an old
+operation to become a contract-only exception. Semantic/application invariants still need BE tests.
 
 The Product/Profile surface owns Product create/read/update, durable Profile generation,
 project-scoped recovery state, immutable Profile reads, confirmation, and Job observation/retry.

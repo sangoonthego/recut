@@ -1,0 +1,321 @@
+{
+  "taskId": "CS-CONTRACT-01",
+  "schemaVersion": "control-script-v1",
+  "status": "FROZEN",
+  "authority": "Explicit human CS-CONTRACT-01 prompt, 2026-10-03; local contract review, not independent multi-party sign-off.",
+  "compatibility": "Additive contract-only operations and CONTROL_SCRIPT result discriminator; updated clients required before new jobs activate. No existing runtime payload changes.",
+  "runtimeImplemented": false,
+  "databaseSchemaChanged": false,
+  "sourceRevisionsNote": "Local raw-byte audit fingerprints; semantic member digests are normative across newline styles. No Git commit or independent multi-party signature is fabricated.",
+  "digestAlgorithm": "SHA-256 of UTF-8 JSON with recursively sorted object keys; array order preserved.",
+  "definitions": {
+    "ArtifactRef": "ecb98a47386e1dfe1ab1004a34c65b80d546df70952ba77b74b99721061fc981",
+    "ControlScriptContext": "cf5df7236fcfc9ab03facb3f914cebd214dc9aa73425685043dc74619eef2656",
+    "ControlScriptFunctionalRole": "40356caac5b7f5c5dbe817544057f09401edaac4a161b29d51ff996461b2a431",
+    "ControlScriptEvidence": "e9602c3b54cd53a48d5be259d708f5e7537ec7097ac1db8ad9770bcb5290d0ca",
+    "ControlScriptProductDirection": "17044ec78934e3f2d7a2a42db428b8def46952efc9d607860759aa428beab780",
+    "ControlScriptScene": "ce65ac1555d136316e68a59f2b6f8aac5563d7b6bd2154b4f06472edaf9f6eaf",
+    "ControlScriptContent": "056aa16251412d7916b8aea14d7ee05f14b0a8157c166512bfa5e64fb7426f02",
+    "ControlScript": "2ca830c57e67fcff94e562bf16f0022e6f255aeb31eff9d9c413584204c98002",
+    "ControlScriptState": "8c1d51dd6c6b0307da4092ba9855ddcb09cefa339008fdb044ef40a5063c3ebc",
+    "GenerateControlScriptRequest": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+    "UpdateControlScriptRequest": "2f4423d00e5fc1ef1dcda1733d26b7cccee73d863e65a1e531b58b21c5e0e966",
+    "ConfirmControlScriptRequest": "6633ce429e0ebe84970975adbc9360bd2bf5951b2c411318ea8e1df94a1c5828",
+    "ControlScriptGenerationInput": "d295e37e3c97e5933df3018d5f20d6104d75203693e6e3ec37f6a4b6a5250fd2",
+    "ControlScriptGenerationResult": "fe8394a1b69ad7aec47144c8b17f41e37639c9880a145bbbacf6dc2ee0bd8f31"
+  },
+  "publicOperations": [
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{projectId}/control-script",
+      "operationId": "getControlScriptState",
+      "digest": "56b5366d973d8f760f35db398d4c457927d965fc505ecc8df5340a059d5dde8c"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/{projectId}/control-scripts/generate",
+      "operationId": "generateControlScript",
+      "digest": "ccfc9495022e6aa35eede675e053487df752fc5d7d657713cabf42160885f197"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/control-scripts/{scriptId}",
+      "operationId": "getControlScript",
+      "digest": "3f78486f2390f756f6375000d87c2fdfbad4117ae970091ec05d8a93f1399beb"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/control-scripts/{scriptId}",
+      "operationId": "saveControlScript",
+      "digest": "416c506cfb230108461208ada87b1536c09c9a898d3a63f3c0c9725debc571ef"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/control-scripts/{scriptId}/confirm",
+      "operationId": "confirmControlScript",
+      "digest": "74d7b218e61b83bbba4e8e0a5c9e7f04d30bfcb831cad5cd0b58cd8aeec410f6"
+    }
+  ],
+  "internalOperations": [
+    {
+      "method": "POST",
+      "path": "/capabilities/control-script-generation",
+      "operationId": "generateControlScriptContent",
+      "digest": "8dc1d2f303fdf072241335b1c390407fbdf9221f963bbe2d968cb3c3e9927e14"
+    }
+  ],
+  "baseline": {
+    "definitions": {
+      "Id": "1a1a66f38a9117b31f86497ac6d301e315aea653f4a8e5ebe51b9bea286c3e4e",
+      "Error": "aa48c62e911798035287149aa074bb466724ef04b8a5b0ab8319d47bfba66289",
+      "Provenance": "f5f8edae5393548e69da17c39dce4047939a79a20920cd9a6fdd4a77492e7b79",
+      "ProductInput": "784b8f2496e45e8902f8fa4c1013e22f38f109b9b10a3af7c0f67893a7a32e15",
+      "CreateProjectRequest": "fe87bc98621fa9038bb37312cd092ad8b38c7612b6b80d3be7b0e870f6e0ad01",
+      "Project": "037ab27eee342e46db3db8435b877fa56257b6a10a4e8c447f31aa3619fe2639",
+      "ProductProfileRequest": "b2ca63068e00670bfe3c17f7a9eb1c7f6e98bd257bae94f45a947938e4745d67",
+      "Product": "fdd0a284753f236ddde5790f68fb50a9a68d64d0b38fb98a56b8152bcacb2829",
+      "UpdateProductRequest": "3f2fd36b556379fecae02ef2121e9066b27ada8fbc21d3cfd8b851368401e923",
+      "GenerateProductProfileRequest": "1ff555b81477bf2305c076bcdac0b28e0dcd162e8fdf3fa54ba3bd34d350048b",
+      "ProductEvidence": "0689328bbd68608a53ccd7581572734b56f09a0470dd1fa504cce85b5def9016",
+      "ProductFacts": "dfecedb0c61fc259a786a8e37d81c527715a27100a08ea8e09ea8f5d1e71f7ce",
+      "ProductProfile": "a22047fe4d9558ae673ab3681fc250161b891ae9f62aaadfd65f1b4694c2e637",
+      "ProductProfileState": "3b9fa373c65d8b5cf464c54842da73da42a0724bbab367836e30bba1688d1d95",
+      "CreativeSetupInput": "08376d205373623cbc57f474af7298beb6f3970724dd71e1dce63ae2ef7c4c8a",
+      "CreativeSetup": "b7dc07f278dbbe21444548cfe84ee99da3db61ada05700f95fd99cae879f1ca4",
+      "CreativeSetupState": "54fcfa9bf4ae16adbf627de37b8b3e8f525116133a7ab9f014a747e4892dc6ca",
+      "JobState": "d12cd158b56f9be164ace9d0a8be2a92a4ed33945d219a96a35276787bdfa895",
+      "ProcessingStage": "fc2c3dcf5245d0a5a6d15e6b129914925865edde4284d47e0561e8e3d5ede077",
+      "Job": "4cd77931ec199d3f76aa8f8942966e87cf9516ba59144d70f7ed4ea8d26f6653",
+      "JobAccepted": "4ae71fc6f746c2ef4785c9ae20c7d52e2e0f4a9447ebb9de240b310b4b5e2aa1",
+      "Health": "75c7645e8a5eee155b6d011edb440930d3a7735f61a6c598903f5d7a39a59898",
+      "CreativeAngleCandidate": "87a3c5d0ce371fcbaa9a67426495aed63458b2ef5fac3f5c85f12dd257065114",
+      "CreativeAngleGenerationInput": "3b4fb9e06a3f1c51882ba9313ae7d75891939c3910a6f7fd910030df5f27ad3c",
+      "CreativeAngleGenerationResult": "aed4f36115d9737bfeb158cbe882b510a2e1db05e90f4ef4046678bb805fa479",
+      "CreativeAngle": "7985a44ce13d2101f7bdabfc462ef508d64285ea38dd1f0f7597cdf297ca7f96",
+      "CreativeAngleState": "399c2f0f635fb79179e9feb4971abb1361ee5cabdfb3e9cfdd5deef1be517d70",
+      "GenerateCreativeAnglesRequest": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+      "ProductIntelligenceInput": "b0a4f4e8c45f559198b2482433481be090641998f13036a53dcc941446cd2532",
+      "ProductIntelligenceResult": "a11b2f3892b1e0fb8aa8ecd10faf4635146035096a862c93e0e7b63c3253b7d8",
+      "ControlSnapshot": "6bdd0e7f61a0843e6344887a171ca9f9db9e0107796f636a8600e6aa27387588",
+      "SelectedIntervention": "b9d20ca475c713d9499d33d098f358bd5d5b8105456159c9e944ce32366beb37",
+      "VariantPlanInput": "004e68dce39f99ca50f2016d9364ada37b0eb12566d326ec0e4c19fee0adc9e7",
+      "VariantPlanResult": "9dafc7f0374f9dba1aad6936007971aedaff83d77eef470664eb7811fdb8bc67",
+      "VariantValidation": "82e8390da48ffc2330eabb1f530b01fae3a4250d46106d3df9c7ad80c5881a4f"
+    },
+    "publicOperations": [
+      {
+        "method": "GET",
+        "path": "/api/v1/health",
+        "operationId": "health",
+        "digest": "da6938a56e0d9d19748485b96aa0437bb520cb4b77e3488c8947bf9e15b33c25"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects",
+        "operationId": "createProject",
+        "digest": "f79e7e9d38980952fb53773b1f24b491c0b1d206fcdc33d2b13dfe83783b3ca0"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}",
+        "operationId": "getProject",
+        "digest": "07dd24f387c7da2b389f57ed5bae61b378bc91a8fb5f64bcf3cf3be63e5743e4"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/projects/{projectId}/product",
+        "operationId": "putProduct",
+        "digest": "8e6c4d670051479e7d49067d3fad4170a9b35a96ed1b6103f2eca7d5bbf88c15"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/product",
+        "operationId": "getProduct",
+        "digest": "6a906ced3d1a06f52cf374d6f0c64c101afca507f61c4c3e0627f59ab3f21a89"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/products/{productId}",
+        "operationId": "updateProduct",
+        "digest": "208a130c7a4d5797d84b2dbcc8a3b8a60336902e600985fc1901de32a960be36"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/products/{productId}/product-profile-jobs",
+        "operationId": "generateProductProfile",
+        "digest": "9e6c7cb90893e268254c9ae87f846622d6466a4682155280ef2407dcdfb6259c"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/product-profile",
+        "operationId": "getProductProfileState",
+        "digest": "5a93fd52f037bec21a1d910356d5bb2fb54006cd160fa5a4f345619027e3ea2f"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/product-profile-jobs",
+        "operationId": "analyzeProductCompatibility",
+        "digest": "ad73ea81b650e0569ad43d7530157de244aa1a6676c87206fd6b6d8b6128d2ff"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/product-profiles/{profileId}",
+        "operationId": "getProductProfile",
+        "digest": "63d2c36df681112803514371dc21e4b55ab1e3c93a242f2d28cb07b1d2bba6da"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/product-profiles/{profileId}/confirm",
+        "operationId": "confirmProductProfile",
+        "digest": "4d3897cf87a1e009d17a00bb74b183ce57ec287cb0b661c88218cabb724eabb7"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/creative-setup",
+        "operationId": "getCreativeSetupState",
+        "digest": "c40ae165f60b215fb305e516764f80cfc0dd626cfbccb31a52195dc5a159e306"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/projects/{projectId}/creative-setup",
+        "operationId": "saveCreativeSetup",
+        "digest": "ef4625156692f462b36a5c3670e7b741f34e3341a302c4eed43edc9f3640b371"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/creative-setups/{setupId}",
+        "operationId": "getCreativeSetup",
+        "digest": "08fa80a7ff318ebff8bbb86e7952c60952c06a15801463cf4458508f2335de68"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-setups/{setupId}/confirm",
+        "operationId": "confirmCreativeSetup",
+        "digest": "29559b4d9aadc6e18189ca6387dfccd12b803602a3131ef09b57e10723833cc3"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/jobs/{jobId}",
+        "operationId": "getJob",
+        "digest": "1536dd030a1f65a4843bb1b166836163f5e2e7163b5cd80168a058d54f817425"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/jobs/{jobId}/retry",
+        "operationId": "retryJob",
+        "digest": "ea37c87d278e4951797a260cee94bc33560f611bed31b4f34fc8d25296f6b2b9"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/creative-angles",
+        "operationId": "getCreativeAngleState",
+        "digest": "9593c6b04f6ee7874e98a62bbb1f5429e167288d4e421c3209cb33bae99ec0a0"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/creative-angles/generate",
+        "operationId": "generateCreativeAngles",
+        "digest": "0774efe456bfaf05248f2a53b158d8deca5e8ebb6a72bcb238faa955b1571ae7"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-angles/{angleId}/confirm",
+        "operationId": "confirmCreativeAngle",
+        "digest": "2afb5c129b4c2a54b0e4d4f684e10b62133dfd074cfdfbc550446f82aaaa99eb"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/jobs/{jobId}/cancel",
+        "operationId": "cancelJob",
+        "digest": "ba1609056eccaf064f793ac027541b7bb4b7ced64384b9220f32306e41aa2e1a"
+      }
+    ],
+    "internalOperations": [
+      {
+        "method": "POST",
+        "path": "/capabilities/creative-angle-generation",
+        "operationId": "generateCreativeAngleCandidates",
+        "digest": "1ed10fc593d10a98fe135967f4415d8fbcb361835e1fd0655378440813d93c10"
+      },
+      {
+        "method": "POST",
+        "path": "/capabilities/product-intelligence",
+        "operationId": "extractProductFacts",
+        "digest": "c0a57fda62c150e9aeab274647558c63c8b2edbbd395cf3d3a638e473e85d0d2"
+      },
+      {
+        "method": "POST",
+        "path": "/capabilities/variant-planning",
+        "operationId": "planControlledVariant",
+        "digest": "24ca2a1eca1d3a28e0780b84d1cfc33bba6b429b79459d8e717f8c4de3c17d31"
+      }
+    ],
+    "artifactRefKinds": [
+      "PRODUCT_PROFILE",
+      "VARIANT_VERSION",
+      "CREATIVE_ANGLE_SET"
+    ],
+    "security": "0c43ad3178618491880b7c6e85c1c2fef567dc7656bca88b9e79556e6c8ac6c5",
+    "artifactRefDigest": "2ff0d84e0e0a3df55953e5246df6a85d3e9cf2b4f6432143cdf5062d336c4b5c"
+  },
+  "sourceRevisions": {
+    "contracts/schemas/foundation.json": "f198811f186cf13fec887dc94112933f8c90e9a863c3a810b002c1c1a8cb3e16",
+    "contracts/openapi/public.json": "98c2ddde0ce55c73b2018c7c31bd0c92e3aec910cb635f53e07c3d1676873493",
+    "contracts/openapi/internal-ai.json": "8c5cc24b95bace0cc34161b8d51901cc6ecf063c817b8eda5ab485b9856e9b12"
+  },
+  "publicComponents": {
+    "Error": "08ec9a6f4ba4feae287512df2128894adf06d6772bb626ced05260276aaa9b1a",
+    "Project": "af581b4779568b8c209ec6ee332b35ab35ab1749e9c595d6fd09031f5417ec88",
+    "CreateProjectRequest": "047c33cb5b0b90bbe2305ff915ecb9a5536166647a91984b0d9126aba1ed46a8",
+    "ProductInput": "f46e0c3793b7939bb89aa2d7f6bf45bfaedc0bb974c8076640ece045cdd9829e",
+    "Product": "765ccfd94276ad8eacf2cec0a48cc75491ef85dd9a7c7ed5ef4dc85289bd83c3",
+    "UpdateProductRequest": "d3162acd941fc9eda3d3f2c900c42cdb42aace87b2917c61404ac8acbe89be5a",
+    "GenerateProductProfileRequest": "696def7548797070185f3e12f20379a92805b081ab34685d75bf4ee8869e7267",
+    "ProductProfileRequest": "c6a6fddf5601c5f89642c562e5168cc4d9a6a5446263fb9c13c2026d279f778d",
+    "ProductProfile": "3d987bda0a8ec556277e50b13e200b5453e42b59e7823dbc335b0db4b08e4748",
+    "ProductProfileState": "b91ad0b1eff48b2aab5240387c3f4c6134e061e6e77926cf601cb9d0c67db703",
+    "CreativeAngleCandidate": "457d409386f5e3c3d9a1234f7f00ef927daf2c39d8d264e39ce1dfccc34a73eb",
+    "CreativeAngle": "897178e9bbb8563032cdbbf2be8e74dea3eb47cac70867b2a7e8a1bbd5acabe1",
+    "CreativeAngleState": "8228fb98944ea6890c8c2167df37f07da2e6cfdb4f27a15d06a1dd1b62f64570",
+    "GenerateCreativeAnglesRequest": "329c51b9fc83b4d2322d0f405eb55a27eb0af4e3849cb6390c76a127d0bd9974",
+    "CreativeSetupInput": "cf5f04f674a0b01f53c5ba827881834760cd46e3d1d50a7817e3b66983877d19",
+    "CreativeSetup": "91f8b2bee389fd45f360bddd6480edaaae419f6cbf49919cd4e546e478388d0f",
+    "CreativeSetupState": "f1a34a778e4978f851f3d0f649a54324dedecbe15240ea76169f41b8727cd8e4",
+    "Job": "23dbf9116b64d18a70da79bbc1a6f5046eecbc46ded5fdf890d209f29278f38e",
+    "JobAccepted": "ecbc3f4e12d59de943a37f0748ad02ea4334aacff634e7a7a343383dc95765e6",
+    "Health": "021c06d6b48a29252c500285bc5682b2696f5c5fbbe2a92b1eaccb5e77ace2f9",
+    "ControlScriptContext": "e92c208c1a82c841ac604c51caf0aaaa55f6bc308013f8935ec9748a3b6f3a86",
+    "ControlScriptFunctionalRole": "81644e75019b93ecf25a1e4e0350786b67a5273100c19a4fcc6f9c585130c61e",
+    "ControlScriptEvidence": "abd27c3e09ecb76001e53e8b924363df90796908b5f842e657b0d38559399ca5",
+    "ControlScriptProductDirection": "306f6d3674a96217ac39ede690384d23530f4f93bdca08b9b104ef1983d39db1",
+    "ControlScriptScene": "441abb02c3c0f93e687902774e602c96cb363ace6819c0e5fa25d7b207e5d429",
+    "ControlScriptContent": "54147938fda23ff2d4e3e333269ac6e40fa1012f8f50892a1f174a186eb3dad6",
+    "ControlScript": "9f6e079a5617bea59b6bd582cc3adbe3b828449c69d9732568ab26fb6cbf86f6",
+    "ControlScriptState": "2fc24f652a1cfb68683f85037d02694d9dcda7bd65faca4ca11426a150bf11c7",
+    "GenerateControlScriptRequest": "081b0ab19fb43f0c4f7ab6ff14ce47820e0e8ee8bf69ce4ef699e5ef6ac423c6",
+    "UpdateControlScriptRequest": "7e262b3a6f049cff89d566808c8fa067666d8d8b83c2fd4a683252a1649c483d",
+    "ConfirmControlScriptRequest": "f30a319347bd4dc931c29416baa83a226f104b2a6bc5766e3d7badc438269cc4"
+  },
+  "internalComponents": {
+    "CreativeAngleGenerationInput": "63d57c41d553bac1d004b0206339605a2c06fe6f56095e401abb7b95e9f6695c",
+    "CreativeAngleGenerationResult": "a865b7be340d356694db4d74ff1643c56a0d8473a482c3adda57d2ce082f34e1",
+    "ProductIntelligenceInput": "0b304f0c8968c99c9e29a13dfae52caa7c48a4a83e147e5b555353952fb427fe",
+    "ProductIntelligenceResult": "8df656120412fa4cde32a606ba63e6a16ebde247b00745875006f019a2453f30",
+    "VariantPlanInput": "c99bfba9ea716b5725ed1dfe9e3ccbcd7ce604d9c710eadb40c8780d60f902cb",
+    "VariantPlanResult": "e7b64abb19231260fb46cee541d30aa57307a4dd00606f7c006acb1b910bdf7e",
+    "VariantValidation": "369c22777389b416a149a6010de6b216ac86894d97cb2e0ea163ad5dc7b1c56d",
+    "ControlScriptGenerationInput": "fb2bb54fbd2dccf7b8352ec2556f0c37a2b36e8d0d7ec9a6cde6cfbfcd07456c",
+    "ControlScriptGenerationResult": "e7ba417d743b0f4f4dffb34076985bc02d9c32437e78a8f7e211d0634b687359",
+    "ControlScriptContent": "54147938fda23ff2d4e3e333269ac6e40fa1012f8f50892a1f174a186eb3dad6",
+    "ControlScriptScene": "441abb02c3c0f93e687902774e602c96cb363ace6819c0e5fa25d7b207e5d429",
+    "ControlScriptEvidence": "abd27c3e09ecb76001e53e8b924363df90796908b5f842e657b0d38559399ca5",
+    "ControlScriptProductDirection": "306f6d3674a96217ac39ede690384d23530f4f93bdca08b9b104ef1983d39db1",
+    "ControlScriptFunctionalRole": "81644e75019b93ecf25a1e4e0350786b67a5273100c19a4fcc6f9c585130c61e"
+  },
+  "review": {
+    "verdict": "APPROVED",
+    "date": "2026-10-03",
+    "record": ".agent-runs/cs-contract-01/05-final-review.md",
+    "scope": "Local explicit-task review, no independent multi-party approval claimed."
+  }
+}
