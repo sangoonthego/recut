@@ -3,7 +3,7 @@
   "info": {
     "title": "ReCut public foundation API",
     "version": "0.1.0",
-    "description": "Implemented local simulation slice. Current UI remains offline demo. Production authentication/storage and Generation steps 2–7 are not implemented."
+    "description": "Development API for PostgreSQL-backed Product Information, Product Profile, Creative Setup and Creative Angle. The integrated frontend consumes these resources; the separate wider demo remains frontend-local. Local Bearer identity and in-process workers are development-only. No public Control Script, Variants, production upload or production identity API is implemented."
   },
   "servers": [
     {
@@ -501,6 +501,653 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/control-script": {
+      "get": {
+        "operationId": "getControlScriptState",
+        "summary": "Recover latest script, current approved baseline and durable job",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "tags": [
+          "Control Script"
+        ],
+        "x-recut-delivery": {
+          "taskId": "CS-CONTRACT-01",
+          "schemaVersion": "control-script-v1",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recover latest script, current approved baseline and durable job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ControlScriptState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or cross-owner resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics logged, not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/control-scripts/generate": {
+      "post": {
+        "operationId": "generateControlScript",
+        "summary": "Generate a grounded draft asynchronously from authoritative approved context",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "tags": [
+          "Control Script"
+        ],
+        "x-recut-delivery": {
+          "taskId": "CS-CONTRACT-01",
+          "schemaVersion": "control-script-v1",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/GenerateControlScriptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Generate a grounded draft asynchronously from authoritative approved context",
+            "headers": {
+              "Location": {
+                "description": "Same existing /api/v1/jobs/{jobId} polling URL as statusUrl",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid/missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INVALID_JSON"
+            ]
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or cross-owner resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Prerequisite, stale context, revision or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "PROFILE_NOT_CONFIRMED",
+              "CREATIVE_SETUP_NOT_CONFIRMED",
+              "CREATIVE_ANGLE_NOT_CONFIRMED",
+              "SCRIPT_CONTEXT_STALE",
+              "SCRIPT_GENERATION_ACTIVE",
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          },
+          "413": {
+            "description": "Body exceeds 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "BODY_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "description": "Unsupported body content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "JSON_REQUIRED"
+            ]
+          },
+          "422": {
+            "description": "Request/schema or editable content is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics logged, not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/control-scripts/{scriptId}": {
+      "get": {
+        "operationId": "getControlScript",
+        "summary": "Read one owned version, including historical/stale versions",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "tags": [
+          "Control Script"
+        ],
+        "x-recut-delivery": {
+          "taskId": "CS-CONTRACT-01",
+          "schemaVersion": "control-script-v1",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one owned version, including historical/stale versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ControlScript"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or cross-owner resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics logged, not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveControlScript",
+        "summary": "Save draft or fork an approved baseline, preserving original content",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "tags": [
+          "Control Script"
+        ],
+        "x-recut-delivery": {
+          "taskId": "CS-CONTRACT-01",
+          "schemaVersion": "control-script-v1",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/UpdateControlScriptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save draft or fork an approved baseline, preserving original content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ControlScript"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid/missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INVALID_JSON"
+            ]
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or cross-owner resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Prerequisite, stale context, revision or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "PROFILE_NOT_CONFIRMED",
+              "CREATIVE_SETUP_NOT_CONFIRMED",
+              "CREATIVE_ANGLE_NOT_CONFIRMED",
+              "SCRIPT_CONTEXT_STALE",
+              "SCRIPT_GENERATION_ACTIVE",
+              "SCRIPT_NOT_EDITABLE",
+              "SCRIPT_REVISION_CONFLICT",
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          },
+          "413": {
+            "description": "Body exceeds 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "BODY_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "description": "Unsupported body content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "JSON_REQUIRED"
+            ]
+          },
+          "422": {
+            "description": "Request/schema or editable content is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics logged, not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/control-scripts/{scriptId}/confirm": {
+      "post": {
+        "operationId": "confirmControlScript",
+        "summary": "Approve latest valid draft as the one current-context control baseline",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "tags": [
+          "Control Script"
+        ],
+        "x-recut-delivery": {
+          "taskId": "CS-CONTRACT-01",
+          "schemaVersion": "control-script-v1",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/ConfirmControlScriptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approve latest valid draft as the one current-context control baseline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ControlScript"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid/missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INVALID_JSON"
+            ]
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or cross-owner resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Prerequisite, stale context, revision or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "PROFILE_NOT_CONFIRMED",
+              "CREATIVE_SETUP_NOT_CONFIRMED",
+              "CREATIVE_ANGLE_NOT_CONFIRMED",
+              "SCRIPT_CONTEXT_STALE",
+              "SCRIPT_GENERATION_ACTIVE",
+              "SCRIPT_NOT_CONFIRMABLE",
+              "SCRIPT_REVISION_CONFLICT"
+            ]
+          },
+          "413": {
+            "description": "Body exceeds 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "BODY_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "description": "Unsupported body content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "JSON_REQUIRED"
+            ]
+          },
+          "422": {
+            "description": "Request/schema or editable content is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics logged, not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -569,6 +1216,39 @@
       },
       "Health": {
         "$ref": "../schemas/foundation.json#/$defs/Health"
+      },
+      "ControlScriptContext": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptContext"
+      },
+      "ControlScriptFunctionalRole": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptFunctionalRole"
+      },
+      "ControlScriptEvidence": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptEvidence"
+      },
+      "ControlScriptProductDirection": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptProductDirection"
+      },
+      "ControlScriptScene": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptScene"
+      },
+      "ControlScriptContent": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptContent"
+      },
+      "ControlScript": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScript"
+      },
+      "ControlScriptState": {
+        "$ref": "../schemas/foundation.json#/$defs/ControlScriptState"
+      },
+      "GenerateControlScriptRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/GenerateControlScriptRequest"
+      },
+      "UpdateControlScriptRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/UpdateControlScriptRequest"
+      },
+      "ConfirmControlScriptRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/ConfirmControlScriptRequest"
       }
     }
   }

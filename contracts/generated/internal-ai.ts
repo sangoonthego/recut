@@ -48,6 +48,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capabilities/control-script-generation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description In-process stateless capability; contract-only, not a public HTTP endpoint. Approved snapshots in, structured untrusted content out. Semantic validation mandatory. */
+        post: operations["generateControlScriptContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -98,6 +115,68 @@ export interface components {
             valid: boolean;
             violations: string[];
         };
+        ControlScriptGenerationInput: {
+            /** @constant */
+            schemaVersion: "control-script-v1";
+            taskId: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            profile: components["schemas"]["ProductProfile"] & {
+                /** @constant */
+                status?: "approved";
+            };
+            setup: components["schemas"]["CreativeSetup"] & {
+                /** @constant */
+                status?: "approved";
+            };
+            angle: components["schemas"]["CreativeAngle"] & {
+                /** @constant */
+                status?: "selected";
+            };
+        };
+        ControlScriptGenerationResult: {
+            /** @constant */
+            schemaVersion: "control-script-v1";
+            taskId: components["schemas"]["Id"];
+            content: components["schemas"]["ControlScriptContent"];
+            provenance: components["schemas"]["Provenance"];
+        };
+        ControlScriptContent: {
+            title: string;
+            language: string;
+            durationSeconds: number;
+            cta: string;
+            scenes: components["schemas"]["ControlScriptScene"][];
+        };
+        ControlScriptScene: {
+            id: components["schemas"]["Id"];
+            order: number;
+            /** @description Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf). */
+            startSeconds: number;
+            /** @description Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf). */
+            endSeconds: number;
+            functionalRole: components["schemas"]["ControlScriptFunctionalRole"];
+            voiceOver: string;
+            onScreenText: string;
+            visualDirection: string;
+            cameraDirection?: string;
+            productDirection: components["schemas"]["ControlScriptProductDirection"];
+            isCTA: boolean;
+            evidence: components["schemas"]["ControlScriptEvidence"][];
+        };
+        ControlScriptEvidence: {
+            /** @enum {unknown} */
+            source: "product-profile" | "creative-setup" | "creative-angle";
+            /** @description JSON Pointer within the referenced snapshot. Source identity is supplied by context. */
+            field: string;
+            /** @description Exact source string, or JSON.stringify of a non-string value; attribution is not clinical proof. */
+            value: string;
+        };
+        ControlScriptProductDirection: {
+            visible: boolean;
+            action: string;
+        };
+        /** @enum {string} */
+        ControlScriptFunctionalRole: "HOOK" | "PROBLEM" | "SOLUTION" | "PRODUCT_REVEAL" | "DEMO" | "PROOF" | "TESTIMONIAL" | "OFFER" | "CTA";
         Id: string;
         ProductEvidence: {
             field: string;
@@ -217,6 +296,34 @@ export interface components {
             };
             changedVariable: string;
         };
+        ProductProfile: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            version: number;
+            facts: components["schemas"]["ProductFacts"];
+            provenance: components["schemas"]["Provenance"];
+            /** @enum {unknown} */
+            status: "draft" | "approved" | "superseded";
+            /** Format: date-time */
+            confirmedAt?: string;
+        };
+        CreativeAngle: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            profileId: components["schemas"]["Id"];
+            setupId: components["schemas"]["Id"];
+            generationId: components["schemas"]["Id"];
+            batch: number;
+            /** @description Display order only, not a quality ranking. */
+            position: number;
+            /** @enum {unknown} */
+            status: "candidate" | "selected" | "rejected";
+            candidate: components["schemas"]["CreativeAngleCandidate"];
+            provenance: components["schemas"]["Provenance"];
+            /** Format: date-time */
+            confirmedAt?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -315,6 +422,39 @@ export interface operations {
                 };
             };
             /** @description Standard error; never HTTP 200 for failure */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generateControlScriptContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlScriptGenerationInput"];
+            };
+        };
+        responses: {
+            /** @description Structured draft content and honest provenance; not an approved/persisted artifact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlScriptGenerationResult"];
+                };
+            };
+            /** @description Capability failed; do not persist invalid output */
             default: {
                 headers: {
                     [name: string]: unknown;
