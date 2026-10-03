@@ -11,3 +11,13 @@ This module defines the domain interfaces and contracts for the Creative Setup s
 - Does NOT interact with LLMs or AI providers.
 - Does NOT generate Creative Angles or scripts.
 - Implements authoritative business rules and persistence isolation.
+
+## Current and target placement
+
+CURRENT VERIFIED: `repository.ts` uses generated public types; workflow service performs setup
+orchestration and shared persistence implements storage. This is LEGACY_PLACEMENT.
+[Code organization](../../../../docs/architecture/code-organization.md) targets pure domain,
+application/use-cases/ports and explicit inbound/outbound adapters. TODO MIGRATE when materially
+touched under an approved task, not by changing Setup semantics or moving files here.
+Keep CreativeSetupRepository surface, prerequisite/version/approval rules and Node/DB/frontend/
+E2E regression coverage; no AI generation belongs in this module.
