@@ -5,6 +5,9 @@
 > Physical layout/vocabulary: [project structure](../engineering/project-structure.md).
 > Wire shapes: [contracts](../engineering/api-contract.md).
 
+Target file placement/dependency policy: [code organization](code-organization.md).
+The current paths below are retained LEGACY_PLACEMENT, not a completed migration to that target.
+
 ## Current vs target
 
 VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Tailwind/shadcn/Radix,
