@@ -21,14 +21,16 @@ Persist job IDs for refresh recovery, not imaginary progress or success.
 ## Change workflow
 
 1. Resolve an approved [active task](../../tasks/README.md); follow AGENTS reading order,
-   ownership, allowed/protected paths and audit actual callers/state/fixtures.
+   ownership, expected/protected paths and audit actual callers/state/fixtures. Derive a missing
+   task from sufficient explicit human intent under the [execution policy](../architecture/agent-execution-policy.md).
 2. Identify the topic SOT and mark current vs proposed behavior; review the dirty baseline.
 3. Shared API/AI contract changes start as CONTRACT tasks: review, validate/generate, freeze.
    Then separate BE/FE/AI tasks implement within their paths; an explicit INTEGRATION task wires
    layers and runs E2E. The sequence does not authorize one ordinary task to change every layer.
 4. Map materially different representations explicitly. Avoid passthrough ceremony.
-5. Run relevant checks plus task scope validation; report cross-scope blockers rather than fixing
-   them. Update the current-state snapshot when required; passing tests never expands scope.
+5. Run relevant checks plus task scope validation; classify failures before blocking. Repair
+   routine issues and record necessary supporting paths without approval pauses, never invent
+   another feature/contract/security decision. After PASS update verified affected current-state.
 
 Use semantic design tokens, generated transport types and structured errors.
 Do not hand-edit generated contracts or make a contract looser merely to pass a build.

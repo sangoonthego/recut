@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Generated compiler caches; builds may recreate them locally, never commit them.
+*.tsbuildinfo
 *.local
 .env
 .env.*

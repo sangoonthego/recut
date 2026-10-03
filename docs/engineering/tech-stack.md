@@ -38,7 +38,7 @@ not prose, remain authoritative for exact package resolution.
 | UI | Tailwind CSS, Radix/shadcn-style components, Lucide, Recharts | Tailwind 3.4.17, Lucide 0.446.0, Recharts 2.12.7; `src/components/ui/` | VERIFIED |
 | Backend | Fastify 5 modular monolith in TypeScript ESM | `server/src/fastify-app.ts`, `server/src/main.ts` | VERIFIED for Product/Profile |
 | Backend execution | `tsx` for development/tests | 4.23.13; package scripts | VERIFIED |
-| Public contract | OpenAPI 3.1 | `contracts/openapi/public-api.json` | VERIFIED |
+| Public contract | OpenAPI 3.1 | `contracts/openapi/public.json` | VERIFIED |
 | Internal AI contract | OpenAPI 3.1 + shared JSON Schema 2020-12 | `contracts/openapi/internal-ai.json`, `contracts/schemas/foundation.json` | VERIFIED |
 | Runtime validation | Ajv 2020 + `ajv-formats`; domain validation in workflows/modules | Ajv 8.20.0, ajv-formats 3.0.1; `contracts/runtime.ts` | VERIFIED |
 | Persistence | PostgreSQL repositories through Drizzle and `node-postgres` | `server/src/shared/persistence/postgresProductProfileRepository.ts` | VERIFIED for Product/Profile; file adapter regression-only |

@@ -584,7 +584,8 @@
           "enum": [
             "PRODUCT_PROFILE",
             "VARIANT_VERSION",
-            "CREATIVE_ANGLE_SET"
+            "CREATIVE_ANGLE_SET",
+            "CONTROL_SCRIPT"
           ]
         },
         "id": {
@@ -999,6 +1000,560 @@
       "required": [
         "valid",
         "violations"
+      ]
+    },
+    "ControlScriptContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profileId": {
+          "$ref": "#/$defs/Id"
+        },
+        "profileVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "setupId": {
+          "$ref": "#/$defs/Id"
+        },
+        "setupVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "angleId": {
+          "$ref": "#/$defs/Id"
+        },
+        "angleBatch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "angleGenerationId": {
+          "$ref": "#/$defs/Id"
+        },
+        "contextDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the exact context identity tuple defined in control-script-contract.md."
+        }
+      },
+      "required": [
+        "profileId",
+        "profileVersion",
+        "setupId",
+        "setupVersion",
+        "angleId",
+        "angleBatch",
+        "angleGenerationId",
+        "contextDigest"
+      ]
+    },
+    "ControlScriptFunctionalRole": {
+      "type": "string",
+      "enum": [
+        "HOOK",
+        "PROBLEM",
+        "SOLUTION",
+        "PRODUCT_REVEAL",
+        "DEMO",
+        "PROOF",
+        "TESTIMONIAL",
+        "OFFER",
+        "CTA"
+      ]
+    },
+    "ControlScriptEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "product-profile",
+            "creative-setup",
+            "creative-angle"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^/",
+          "description": "JSON Pointer within the referenced snapshot. Source identity is supplied by context."
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Exact source string, or JSON.stringify of a non-string value; attribution is not clinical proof."
+        }
+      },
+      "required": [
+        "source",
+        "field",
+        "value"
+      ]
+    },
+    "ControlScriptProductDirection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "type": "boolean"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "visible",
+        "action"
+      ]
+    },
+    "ControlScriptScene": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 19
+        },
+        "startSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300,
+          "description": "Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf)."
+        },
+        "endSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 300,
+          "description": "Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf)."
+        },
+        "functionalRole": {
+          "$ref": "#/$defs/ControlScriptFunctionalRole"
+        },
+        "voiceOver": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "onScreenText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "visualDirection": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "cameraDirection": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "productDirection": {
+          "$ref": "#/$defs/ControlScriptProductDirection"
+        },
+        "isCTA": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/ControlScriptEvidence"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "order",
+        "startSeconds",
+        "endSeconds",
+        "functionalRole",
+        "voiceOver",
+        "onScreenText",
+        "visualDirection",
+        "productDirection",
+        "isCTA",
+        "evidence"
+      ]
+    },
+    "ControlScriptContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 300
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "scenes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/ControlScriptScene"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "language",
+        "durationSeconds",
+        "cta",
+        "scenes"
+      ]
+    },
+    "ControlScript": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "approved",
+            "superseded"
+          ]
+        },
+        "parentScriptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "context": {
+          "$ref": "#/$defs/ControlScriptContext"
+        },
+        "content": {
+          "$ref": "#/$defs/ControlScriptContent"
+        },
+        "jobId": {
+          "$ref": "#/$defs/Id"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "userEdited": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "version",
+        "revision",
+        "status",
+        "context",
+        "content",
+        "jobId",
+        "provenance",
+        "userEdited",
+        "createdAt",
+        "updatedAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "confirmedAt"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "draft"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "confirmedAt"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ControlScriptState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "currentContext": {
+          "$ref": "#/$defs/ControlScriptContext"
+        },
+        "contextCurrent": {
+          "type": "boolean"
+        },
+        "controlledVariantsReady": {
+          "type": "boolean"
+        },
+        "script": {
+          "$ref": "#/$defs/ControlScript"
+        },
+        "approvedScript": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ControlScript"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "approved"
+                }
+              }
+            }
+          ]
+        },
+        "job": {
+          "$ref": "#/$defs/Job"
+        }
+      },
+      "required": [
+        "projectId",
+        "contextCurrent",
+        "controlledVariantsReady"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "controlledVariantsReady": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "approvedScript",
+              "currentContext"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "approvedScript"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "contextCurrent": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "script",
+              "currentContext"
+            ]
+          }
+        }
+      ]
+    },
+    "GenerateControlScriptRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "UpdateControlScriptRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "scenes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/ControlScriptScene"
+          }
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "title",
+        "scenes"
+      ]
+    },
+    "ConfirmControlScriptRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "expectedRevision"
+      ]
+    },
+    "ControlScriptGenerationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "control-script-v1"
+        },
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ProductProfile"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "confirmedAt"
+              ]
+            }
+          ]
+        },
+        "setup": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/CreativeSetup"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "confirmedAt"
+              ]
+            }
+          ]
+        },
+        "angle": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/CreativeAngle"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "selected"
+                }
+              },
+              "required": [
+                "confirmedAt"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "projectId",
+        "profile",
+        "setup",
+        "angle"
+      ]
+    },
+    "ControlScriptGenerationResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "control-script-v1"
+        },
+        "taskId": {
+          "$ref": "#/$defs/Id"
+        },
+        "content": {
+          "$ref": "#/$defs/ControlScriptContent"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "content",
+        "provenance"
       ]
     }
   }

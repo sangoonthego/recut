@@ -7,7 +7,9 @@
 Developer 1 = BE/domain/persistence; Developer 2 = FE/UX/query/E2E; Developer 3 = AI/data/research.
 SHARED means affected owners review together, not unilateral Backend ownership. GOV and DOCS
 mean shared governance/documentation maintenance, not a fourth product developer. TOOLING
-requires explicitly scoped shared review. Reviewer roles below are not GitHub account names.
+requires task-relevant recorded support or explicit primary scope. Reviewer roles below are not
+GitHub account names. [Execution policy](../architecture/agent-execution-policy.md) separates
+implementation autonomy from product/semantic authority.
 
 ## Ownership matrix
 
@@ -19,12 +21,14 @@ segments. Unmapped paths fail closed until ownership is reviewed. Rows cover exi
 | Path | Primary Owner | Secondary Reviewer | Mutation Rule |
 |---|---|---|---|
 | `contracts/README.md` | GOV | BE + FE + AI | Contract governance only; no field authority |
+| `contracts/AGENTS.md` | GOV | BE + FE + AI | Scoped guidance, not wire semantics |
 | `contracts/openapi/**` | SHARED | Public: BE + FE; internal: BE + AI | CONTRACT task only |
 | `contracts/schemas/**` | SHARED | Affected BE + FE + AI | CONTRACT task only |
 | `contracts/generated/**` | GENERATED | Affected consumers | Authorized CONTRACT generation only; never hand-edit |
 | `contracts/runtime.ts` | SHARED | BE + AI | Explicit CONTRACT or INTEGRATION validator/tooling work |
 | `contracts/**` | SHARED | Affected consumers | Shared review and explicit task |
 | `database/schema/**` | SHARED | BE + affected AI/FE | Approved persistence design; CONTRACT task only |
+| `database/AGENTS.md` | GOV | BE + affected owners | Scoped governance, not DB design |
 | `database/migrations/**` | BE | BE/domain + affected owners | Explicit forward migration; applied history immutable |
 | `database/**` | BE | AI for vector/model implications | Approved DB design; no schema invention |
 | `server/src/integrations/ai/**` | BE | AI | Application-side provider interface/adapter; no DB writes in providers |
@@ -32,7 +36,10 @@ segments. Unmapped paths fail closed until ownership is reviewed. Rows cover exi
 | `server/src/shared/persistence/**` | BE | BE/domain | Transactional repository implementations |
 | `server/src/modules/**` | BE | Affected FE/AI boundary consumers | Domain, repository interfaces and explicit mapping |
 | `server/src/workflows/**` | BE | AI/FE when affected | Application orchestration/jobs/lifecycle |
+| `server/AGENTS.md` | GOV | BE | Scoped governance, not backend behavior |
+| `server/src/AGENTS.md` | GOV | BE | Scoped source guidance, not backend behavior |
 | `server/**` | BE | Affected boundary consumers | Backend/runtime only |
+| `src/AGENTS.md` | GOV | FE | Scoped guidance, not UI behavior |
 | `src/**` | FE | BE for public integration | UI, client/query/view state; no DB/provider access |
 | `public/**` | FE | AI for actual generated-media provenance | Licensed demo/frontend assets only |
 | `ai/**` | AI | BE for capability IO | Stateless capability/provider/data/model work; no app persistence |
@@ -51,7 +58,7 @@ segments. Unmapped paths fail closed until ownership is reviewed. Rows cover exi
 | `scripts/capture*.py` | FE | UX | Visual QA tooling |
 | `scripts/download*` | FE | Licensing/provenance reviewer | Explicit asset maintenance |
 | `scripts/**` | TOOLING | Affected developers | Explicit shared tooling scope; no incidental upgrades |
-| `tasks/**` | GOV | Task owner + affected reviewers | Human-approved task scope; no self-expansion |
+| `tasks/**` | GOV | Task owner + affected reviewers | Derive explicit approved intent; record necessary support, no new objective |
 | `AGENTS.md` | GOV | BE + FE + AI | Canonical global governance |
 | `CLAUDE.md` | GOV | BE + FE + AI | Thin tool adapter only |
 | `.agents/**` | GOV | BE + FE + AI | Skills cannot expand task permission |
@@ -73,11 +80,11 @@ segments. Unmapped paths fail closed until ownership is reviewed. Rows cover exi
 
 ## Mutation permission
 
-Ownership is necessary, not sufficient. Every mutation must be in the active task's allowed
-paths and outside protected paths. Protected always wins. Normal BE/FE/AI tasks cannot change
-another product owner's implementation even if it appears in allowed_paths. Relevant GOV/DOCS
-edits are allowed only when exact paths are declared; they do not authorize changing governance
-or architecture policy opportunistically.
+Ownership is necessary, not sufficient. Mutations stay in primary expected paths (`allowed_paths`)
+or documented necessary supporting paths; HARD_PROTECTED always wins. Normal BE/FE/AI tasks cannot
+change another product owner's implementation even if listed. Relevant neutral docs/tests/local
+tooling support follows the execution policy; no opportunistic architecture/governance-policy change.
+GOVERNANCE_POLICY owns governance/docs/tooling, never business code; scoped AGENTS are GOV files.
 
 CONTRACT tasks may modify explicitly approved shared sources/documentation/tooling, not product
 implementation. INTEGRATION permits declared multi-owner code/tooling with

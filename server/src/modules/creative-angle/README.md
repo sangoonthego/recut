@@ -18,3 +18,14 @@ Creative Angle decision. Source of truth: [pipeline](../../../../docs/product/pi
   retry/recovery, ownership and append-only history.
 - Forbidden: raw Drizzle rows as DTOs, browser business state, direct database writes by AI,
   fabricated claims/performance scores, overwriting selected historical batches.
+
+## Current and target placement
+
+CURRENT VERIFIED: `repository.ts` uses generated DTO snapshots and a provider descriptor;
+orchestration is in workflows, AI boundary in integrations, PostgreSQL adapter in shared.
+LEGACY_PLACEMENT: the current title describes business ownership, not target core purity.
+[Code organization](../../../../docs/architecture/code-organization.md) targets pure domain,
+application-local repository/provider ports, inward use cases and explicit HTTP/persistence/AI
+adapters. TODO MIGRATE in approved material work only; generated snapshots must be mapped out of
+core before moving it into domain. Keep named interfaces/callers and current three-candidate/ONE
+confirmation/lineage behavior. Node, frontend, DB and E2E suites remain canonical regression gates.

@@ -315,6 +315,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/control-script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover latest script, current approved baseline and durable job
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         */
+        get: operations["getControlScriptState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/control-scripts/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a grounded draft asynchronously from authoritative approved context
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         */
+        post: operations["generateControlScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/control-scripts/{scriptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one owned version, including historical/stale versions
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         */
+        get: operations["getControlScript"];
+        /**
+         * Save draft or fork an approved baseline, preserving original content
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         */
+        put: operations["saveControlScript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/control-scripts/{scriptId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve latest valid draft as the one current-context control baseline
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         */
+        post: operations["confirmControlScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -530,6 +614,95 @@ export interface components {
             /** @enum {unknown} */
             mode: "local-simulation" | "postgresql";
         };
+        ControlScriptContext: {
+            profileId: components["schemas"]["Id"];
+            profileVersion: number;
+            setupId: components["schemas"]["Id"];
+            setupVersion: number;
+            angleId: components["schemas"]["Id"];
+            angleBatch: number;
+            angleGenerationId: components["schemas"]["Id"];
+            /** @description SHA-256 of the exact context identity tuple defined in control-script-contract.md. */
+            contextDigest: string;
+        };
+        /** @enum {string} */
+        ControlScriptFunctionalRole: "HOOK" | "PROBLEM" | "SOLUTION" | "PRODUCT_REVEAL" | "DEMO" | "PROOF" | "TESTIMONIAL" | "OFFER" | "CTA";
+        ControlScriptEvidence: {
+            /** @enum {unknown} */
+            source: "product-profile" | "creative-setup" | "creative-angle";
+            /** @description JSON Pointer within the referenced snapshot. Source identity is supplied by context. */
+            field: string;
+            /** @description Exact source string, or JSON.stringify of a non-string value; attribution is not clinical proof. */
+            value: string;
+        };
+        ControlScriptProductDirection: {
+            visible: boolean;
+            action: string;
+        };
+        ControlScriptScene: {
+            id: components["schemas"]["Id"];
+            order: number;
+            /** @description Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf). */
+            startSeconds: number;
+            /** @description Seconds, integer-millisecond precision enforced by application validation (not floating-point multipleOf). */
+            endSeconds: number;
+            functionalRole: components["schemas"]["ControlScriptFunctionalRole"];
+            voiceOver: string;
+            onScreenText: string;
+            visualDirection: string;
+            cameraDirection?: string;
+            productDirection: components["schemas"]["ControlScriptProductDirection"];
+            isCTA: boolean;
+            evidence: components["schemas"]["ControlScriptEvidence"][];
+        };
+        ControlScriptContent: {
+            title: string;
+            language: string;
+            durationSeconds: number;
+            cta: string;
+            scenes: components["schemas"]["ControlScriptScene"][];
+        };
+        ControlScript: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            version: number;
+            revision: number;
+            /** @enum {unknown} */
+            status: "draft" | "approved" | "superseded";
+            parentScriptId?: components["schemas"]["Id"];
+            context: components["schemas"]["ControlScriptContext"];
+            content: components["schemas"]["ControlScriptContent"];
+            jobId: components["schemas"]["Id"];
+            provenance: components["schemas"]["Provenance"];
+            userEdited: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            confirmedAt?: string;
+        } & (unknown & unknown);
+        ControlScriptState: {
+            projectId: components["schemas"]["Id"];
+            currentContext?: components["schemas"]["ControlScriptContext"];
+            contextCurrent: boolean;
+            controlledVariantsReady: boolean;
+            script?: components["schemas"]["ControlScript"];
+            approvedScript?: components["schemas"]["ControlScript"] & {
+                /** @constant */
+                status?: "approved";
+            };
+            job?: components["schemas"]["Job"];
+        } & (unknown & unknown);
+        GenerateControlScriptRequest: Record<string, never>;
+        UpdateControlScriptRequest: {
+            expectedRevision: number;
+            title: string;
+            scenes: components["schemas"]["ControlScriptScene"][];
+        };
+        ConfirmControlScriptRequest: {
+            expectedRevision: number;
+        };
         Id: string;
         ProductEvidence: {
             field: string;
@@ -569,7 +742,7 @@ export interface components {
         ProcessingStage: "ANALYZING" | "PLANNING" | "GENERATING" | "VALIDATING" | "RENDERING";
         ArtifactRef: {
             /** @enum {unknown} */
-            kind: "PRODUCT_PROFILE" | "VARIANT_VERSION" | "CREATIVE_ANGLE_SET";
+            kind: "PRODUCT_PROFILE" | "VARIANT_VERSION" | "CREATIVE_ANGLE_SET" | "CONTROL_SCRIPT";
             id: components["schemas"]["Id"];
             version: number;
         };
@@ -1243,6 +1416,404 @@ export interface operations {
             };
             /** @description Standard error; never HTTP 200 for failure */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getControlScriptState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recover latest script, current approved baseline and durable job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlScriptState"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or cross-owner resource */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generateControlScript: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateControlScriptRequest"];
+            };
+        };
+        responses: {
+            /** @description Generate a grounded draft asynchronously from authoritative approved context */
+            202: {
+                headers: {
+                    /** @description Same existing /api/v1/jobs/{jobId} polling URL as statusUrl */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Malformed JSON or invalid/missing idempotency key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or cross-owner resource */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Prerequisite, stale context, revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body exceeds 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported body content type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request/schema or editable content is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getControlScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scriptId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one owned version, including historical/stale versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlScript"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or cross-owner resource */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveControlScript: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                scriptId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateControlScriptRequest"];
+            };
+        };
+        responses: {
+            /** @description Save draft or fork an approved baseline, preserving original content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlScript"];
+                };
+            };
+            /** @description Malformed JSON or invalid/missing idempotency key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or cross-owner resource */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Prerequisite, stale context, revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body exceeds 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported body content type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request/schema or editable content is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmControlScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scriptId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmControlScriptRequest"];
+            };
+        };
+        responses: {
+            /** @description Approve latest valid draft as the one current-context control baseline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlScript"];
+                };
+            };
+            /** @description Malformed JSON or invalid/missing idempotency key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or cross-owner resource */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Prerequisite, stale context, revision or lifecycle conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body exceeds 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported body content type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request/schema or editable content is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

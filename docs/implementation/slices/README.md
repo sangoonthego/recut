@@ -18,9 +18,11 @@ slices into a new documentation tree:
 | Product/Profile | [Workflow](../../../server/src/workflows/generate-product-profile/README.md), [module](../../../server/src/modules/product-profile/README.md) |
 | Creative Setup | [Workflow](../../../server/src/workflows/creative-setup/README.md), [module](../../../server/src/modules/creative-setup/README.md) |
 | Creative Angle | [Workflow](../../../server/src/workflows/creative-angle/README.md), [module](../../../server/src/modules/creative-angle/README.md) |
+| Control Script / Storyboard V1 (contract-only) | [Semantic SOT / handoffs](../../product/control-script-contract.md), [frozen revision](../../../contracts/frozen/control-script-v1.json) |
 | All Generation/Optimizer semantics | [Pipeline contract](../../product/pipeline-contract.md) |
 
 Future slice checklist: Objective → Inputs/Outputs → Semantics/Invariants → Non-goals → Contract
 references → Ownership → Acceptance → Integration expectations. A missing contract/freeze is a
 dependency to resolve before independent implementation, not a license to design another layer.
-Control Script and later stages are not implemented by this registry or FOUNDATION-01.
+Control Script V1 has a contract-only CS-CONTRACT-01 freeze; runtime and later stages are not
+implemented by this registry or FOUNDATION-01.

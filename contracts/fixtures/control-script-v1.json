@@ -1,0 +1,1004 @@
+{
+  "input": {
+    "schemaVersion": "control-script-v1",
+    "taskId": "script-job-1",
+    "projectId": "project-1",
+    "profile": {
+      "id": "profile-1",
+      "projectId": "project-1",
+      "productId": "product-1",
+      "version": 1,
+      "facts": {
+        "name": "Nuvia Cream",
+        "brand": "Nuvia",
+        "category": "Skincare",
+        "summary": "Hồ sơ do người dùng cung cấp",
+        "benefits": [
+          "Hỗ trợ dưỡng ẩm"
+        ],
+        "ingredients": [
+          "Ceramide NP"
+        ],
+        "claims": [],
+        "usps": [],
+        "useCases": [],
+        "evidence": [
+          {
+            "field": "benefits",
+            "value": "Hỗ trợ dưỡng ẩm",
+            "source": "product-input"
+          }
+        ],
+        "missingFields": []
+      },
+      "provenance": {
+        "provider": "contract-fixture",
+        "modelVersion": "fixture-v1",
+        "promptVersion": "control-script-v1",
+        "configurationVersion": "fixture-v1",
+        "inputDigest": "fixture",
+        "simulated": true,
+        "createdAt": "2026-10-03T00:00:00.000Z"
+      },
+      "status": "approved",
+      "confirmedAt": "2026-10-03T00:00:00.000Z"
+    },
+    "setup": {
+      "id": "setup-1",
+      "projectId": "project-1",
+      "version": 1,
+      "status": "approved",
+      "platform": "TikTok",
+      "objective": "Chuyển đổi",
+      "durationSeconds": 15,
+      "aspectRatio": "9:16",
+      "language": "vi",
+      "tone": "Tự nhiên",
+      "cta": "Tìm hiểu sản phẩm",
+      "claimSafetyConstraints": [
+        "Không thêm tuyên bố lâm sàng hay cam kết hiệu quả"
+      ],
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "confirmedAt": "2026-10-03T00:00:00.000Z"
+    },
+    "angle": {
+      "id": "angle-1",
+      "projectId": "project-1",
+      "profileId": "profile-1",
+      "setupId": "setup-1",
+      "generationId": "angle-job-1",
+      "batch": 1,
+      "position": 2,
+      "status": "selected",
+      "confirmedAt": "2026-10-03T00:00:00.000Z",
+      "provenance": {
+        "provider": "contract-fixture",
+        "modelVersion": "fixture-v1",
+        "promptVersion": "control-script-v1",
+        "configurationVersion": "fixture-v1",
+        "inputDigest": "fixture",
+        "simulated": true,
+        "createdAt": "2026-10-03T00:00:00.000Z"
+      },
+      "candidate": {
+        "angleType": "demo",
+        "title": "Trải nghiệm sản phẩm trực quan",
+        "targetProblem": "Thiếu hình dung cụ thể về texture",
+        "corePromise": "Hỗ trợ dưỡng ẩm",
+        "productRole": "Bước dưỡng ẩm trong routine",
+        "reasonToBelieve": "Minh họa texture, không thay thế kiểm chứng",
+        "hookDirection": "Mở đầu bằng nhu cầu dưỡng ẩm",
+        "proofDirection": "Demo trực quan, không khẳng định lâm sàng",
+        "emotionalDriver": "Tự tin lựa chọn",
+        "whyFits": "Phù hợp mục tiêu và giọng tự nhiên",
+        "grounding": [
+          {
+            "source": "product-profile",
+            "field": "benefits",
+            "value": "Hỗ trợ dưỡng ẩm"
+          }
+        ]
+      }
+    }
+  },
+  "result": {
+    "schemaVersion": "control-script-v1",
+    "taskId": "script-job-1",
+    "content": {
+      "title": "Trải nghiệm dưỡng ẩm Nuvia",
+      "language": "vi",
+      "durationSeconds": 15,
+      "cta": "Tìm hiểu sản phẩm",
+      "scenes": [
+        {
+          "id": "scene-hook",
+          "order": 0,
+          "startSeconds": 0,
+          "endSeconds": 3,
+          "functionalRole": "HOOK",
+          "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+          "onScreenText": "Một bước dưỡng ẩm",
+          "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+          "cameraDirection": "Cận cảnh tự nhiên",
+          "productDirection": {
+            "visible": true,
+            "action": "Cầm lọ Nuvia Cream"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/name",
+              "value": "Nuvia Cream"
+            }
+          ]
+        },
+        {
+          "id": "scene-demo",
+          "order": 1,
+          "startSeconds": 3,
+          "endSeconds": 12,
+          "functionalRole": "DEMO",
+          "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+          "onScreenText": "Hỗ trợ dưỡng ẩm",
+          "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+          "productDirection": {
+            "visible": true,
+            "action": "Lấy một lượng nhỏ, minh họa texture"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/benefits/0",
+              "value": "Hỗ trợ dưỡng ẩm"
+            }
+          ]
+        },
+        {
+          "id": "scene-cta",
+          "order": 2,
+          "startSeconds": 12,
+          "endSeconds": 15,
+          "functionalRole": "CTA",
+          "voiceOver": "Tìm hiểu sản phẩm",
+          "onScreenText": "Tìm hiểu sản phẩm",
+          "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+          "productDirection": {
+            "visible": true,
+            "action": "Đặt lọ kem trong khung hình"
+          },
+          "isCTA": true,
+          "evidence": [
+            {
+              "source": "creative-setup",
+              "field": "/cta",
+              "value": "Tìm hiểu sản phẩm"
+            }
+          ]
+        }
+      ]
+    },
+    "provenance": {
+      "provider": "contract-fixture",
+      "modelVersion": "fixture-v1",
+      "promptVersion": "control-script-v1",
+      "configurationVersion": "fixture-v1",
+      "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+      "simulated": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    }
+  },
+  "draft": {
+    "id": "script-1",
+    "projectId": "project-1",
+    "version": 1,
+    "revision": 1,
+    "status": "draft",
+    "context": {
+      "profileId": "profile-1",
+      "profileVersion": 1,
+      "setupId": "setup-1",
+      "setupVersion": 1,
+      "angleId": "angle-1",
+      "angleBatch": 1,
+      "angleGenerationId": "angle-job-1",
+      "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+    },
+    "content": {
+      "title": "Trải nghiệm dưỡng ẩm Nuvia",
+      "language": "vi",
+      "durationSeconds": 15,
+      "cta": "Tìm hiểu sản phẩm",
+      "scenes": [
+        {
+          "id": "scene-hook",
+          "order": 0,
+          "startSeconds": 0,
+          "endSeconds": 3,
+          "functionalRole": "HOOK",
+          "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+          "onScreenText": "Một bước dưỡng ẩm",
+          "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+          "cameraDirection": "Cận cảnh tự nhiên",
+          "productDirection": {
+            "visible": true,
+            "action": "Cầm lọ Nuvia Cream"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/name",
+              "value": "Nuvia Cream"
+            }
+          ]
+        },
+        {
+          "id": "scene-demo",
+          "order": 1,
+          "startSeconds": 3,
+          "endSeconds": 12,
+          "functionalRole": "DEMO",
+          "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+          "onScreenText": "Hỗ trợ dưỡng ẩm",
+          "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+          "productDirection": {
+            "visible": true,
+            "action": "Lấy một lượng nhỏ, minh họa texture"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/benefits/0",
+              "value": "Hỗ trợ dưỡng ẩm"
+            }
+          ]
+        },
+        {
+          "id": "scene-cta",
+          "order": 2,
+          "startSeconds": 12,
+          "endSeconds": 15,
+          "functionalRole": "CTA",
+          "voiceOver": "Tìm hiểu sản phẩm",
+          "onScreenText": "Tìm hiểu sản phẩm",
+          "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+          "productDirection": {
+            "visible": true,
+            "action": "Đặt lọ kem trong khung hình"
+          },
+          "isCTA": true,
+          "evidence": [
+            {
+              "source": "creative-setup",
+              "field": "/cta",
+              "value": "Tìm hiểu sản phẩm"
+            }
+          ]
+        }
+      ]
+    },
+    "jobId": "script-job-1",
+    "provenance": {
+      "provider": "contract-fixture",
+      "modelVersion": "fixture-v1",
+      "promptVersion": "control-script-v1",
+      "configurationVersion": "fixture-v1",
+      "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+      "simulated": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    },
+    "userEdited": false,
+    "createdAt": "2026-10-03T00:00:00.000Z",
+    "updatedAt": "2026-10-03T00:00:00.000Z"
+  },
+  "approved": {
+    "id": "script-1",
+    "projectId": "project-1",
+    "version": 1,
+    "revision": 1,
+    "status": "approved",
+    "context": {
+      "profileId": "profile-1",
+      "profileVersion": 1,
+      "setupId": "setup-1",
+      "setupVersion": 1,
+      "angleId": "angle-1",
+      "angleBatch": 1,
+      "angleGenerationId": "angle-job-1",
+      "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+    },
+    "content": {
+      "title": "Trải nghiệm dưỡng ẩm Nuvia",
+      "language": "vi",
+      "durationSeconds": 15,
+      "cta": "Tìm hiểu sản phẩm",
+      "scenes": [
+        {
+          "id": "scene-hook",
+          "order": 0,
+          "startSeconds": 0,
+          "endSeconds": 3,
+          "functionalRole": "HOOK",
+          "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+          "onScreenText": "Một bước dưỡng ẩm",
+          "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+          "cameraDirection": "Cận cảnh tự nhiên",
+          "productDirection": {
+            "visible": true,
+            "action": "Cầm lọ Nuvia Cream"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/name",
+              "value": "Nuvia Cream"
+            }
+          ]
+        },
+        {
+          "id": "scene-demo",
+          "order": 1,
+          "startSeconds": 3,
+          "endSeconds": 12,
+          "functionalRole": "DEMO",
+          "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+          "onScreenText": "Hỗ trợ dưỡng ẩm",
+          "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+          "productDirection": {
+            "visible": true,
+            "action": "Lấy một lượng nhỏ, minh họa texture"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/benefits/0",
+              "value": "Hỗ trợ dưỡng ẩm"
+            }
+          ]
+        },
+        {
+          "id": "scene-cta",
+          "order": 2,
+          "startSeconds": 12,
+          "endSeconds": 15,
+          "functionalRole": "CTA",
+          "voiceOver": "Tìm hiểu sản phẩm",
+          "onScreenText": "Tìm hiểu sản phẩm",
+          "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+          "productDirection": {
+            "visible": true,
+            "action": "Đặt lọ kem trong khung hình"
+          },
+          "isCTA": true,
+          "evidence": [
+            {
+              "source": "creative-setup",
+              "field": "/cta",
+              "value": "Tìm hiểu sản phẩm"
+            }
+          ]
+        }
+      ]
+    },
+    "jobId": "script-job-1",
+    "provenance": {
+      "provider": "contract-fixture",
+      "modelVersion": "fixture-v1",
+      "promptVersion": "control-script-v1",
+      "configurationVersion": "fixture-v1",
+      "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+      "simulated": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    },
+    "userEdited": false,
+    "createdAt": "2026-10-03T00:00:00.000Z",
+    "updatedAt": "2026-10-03T00:00:00.000Z",
+    "confirmedAt": "2026-10-03T00:00:00.000Z"
+  },
+  "editFork": {
+    "id": "script-2",
+    "projectId": "project-1",
+    "version": 2,
+    "revision": 1,
+    "status": "draft",
+    "context": {
+      "profileId": "profile-1",
+      "profileVersion": 1,
+      "setupId": "setup-1",
+      "setupVersion": 1,
+      "angleId": "angle-1",
+      "angleBatch": 1,
+      "angleGenerationId": "angle-job-1",
+      "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+    },
+    "content": {
+      "title": "Nuvia — bản người dùng chỉnh sửa",
+      "language": "vi",
+      "durationSeconds": 15,
+      "cta": "Tìm hiểu sản phẩm",
+      "scenes": [
+        {
+          "id": "scene-hook",
+          "order": 0,
+          "startSeconds": 0,
+          "endSeconds": 3,
+          "functionalRole": "HOOK",
+          "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+          "onScreenText": "Một bước dưỡng ẩm",
+          "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+          "cameraDirection": "Cận cảnh tự nhiên",
+          "productDirection": {
+            "visible": true,
+            "action": "Cầm lọ Nuvia Cream"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/name",
+              "value": "Nuvia Cream"
+            }
+          ]
+        },
+        {
+          "id": "scene-demo",
+          "order": 1,
+          "startSeconds": 3,
+          "endSeconds": 12,
+          "functionalRole": "DEMO",
+          "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+          "onScreenText": "Hỗ trợ dưỡng ẩm",
+          "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+          "productDirection": {
+            "visible": true,
+            "action": "Lấy một lượng nhỏ, minh họa texture"
+          },
+          "isCTA": false,
+          "evidence": [
+            {
+              "source": "product-profile",
+              "field": "/facts/benefits/0",
+              "value": "Hỗ trợ dưỡng ẩm"
+            }
+          ]
+        },
+        {
+          "id": "scene-cta",
+          "order": 2,
+          "startSeconds": 12,
+          "endSeconds": 15,
+          "functionalRole": "CTA",
+          "voiceOver": "Tìm hiểu sản phẩm",
+          "onScreenText": "Tìm hiểu sản phẩm",
+          "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+          "productDirection": {
+            "visible": true,
+            "action": "Đặt lọ kem trong khung hình"
+          },
+          "isCTA": true,
+          "evidence": [
+            {
+              "source": "creative-setup",
+              "field": "/cta",
+              "value": "Tìm hiểu sản phẩm"
+            }
+          ]
+        }
+      ]
+    },
+    "jobId": "script-job-1",
+    "provenance": {
+      "provider": "contract-fixture",
+      "modelVersion": "fixture-v1",
+      "promptVersion": "control-script-v1",
+      "configurationVersion": "fixture-v1",
+      "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+      "simulated": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    },
+    "userEdited": true,
+    "createdAt": "2026-10-03T00:00:00.000Z",
+    "updatedAt": "2026-10-03T00:00:00.000Z",
+    "parentScriptId": "script-1"
+  },
+  "emptyState": {
+    "projectId": "project-1",
+    "contextCurrent": false,
+    "controlledVariantsReady": false
+  },
+  "readyState": {
+    "projectId": "project-1",
+    "currentContext": {
+      "profileId": "profile-1",
+      "profileVersion": 1,
+      "setupId": "setup-1",
+      "setupVersion": 1,
+      "angleId": "angle-1",
+      "angleBatch": 1,
+      "angleGenerationId": "angle-job-1",
+      "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+    },
+    "contextCurrent": true,
+    "controlledVariantsReady": true,
+    "script": {
+      "id": "script-1",
+      "projectId": "project-1",
+      "version": 1,
+      "revision": 1,
+      "status": "approved",
+      "context": {
+        "profileId": "profile-1",
+        "profileVersion": 1,
+        "setupId": "setup-1",
+        "setupVersion": 1,
+        "angleId": "angle-1",
+        "angleBatch": 1,
+        "angleGenerationId": "angle-job-1",
+        "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+      },
+      "content": {
+        "title": "Trải nghiệm dưỡng ẩm Nuvia",
+        "language": "vi",
+        "durationSeconds": 15,
+        "cta": "Tìm hiểu sản phẩm",
+        "scenes": [
+          {
+            "id": "scene-hook",
+            "order": 0,
+            "startSeconds": 0,
+            "endSeconds": 3,
+            "functionalRole": "HOOK",
+            "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+            "onScreenText": "Một bước dưỡng ẩm",
+            "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+            "cameraDirection": "Cận cảnh tự nhiên",
+            "productDirection": {
+              "visible": true,
+              "action": "Cầm lọ Nuvia Cream"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/name",
+                "value": "Nuvia Cream"
+              }
+            ]
+          },
+          {
+            "id": "scene-demo",
+            "order": 1,
+            "startSeconds": 3,
+            "endSeconds": 12,
+            "functionalRole": "DEMO",
+            "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+            "onScreenText": "Hỗ trợ dưỡng ẩm",
+            "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+            "productDirection": {
+              "visible": true,
+              "action": "Lấy một lượng nhỏ, minh họa texture"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/benefits/0",
+                "value": "Hỗ trợ dưỡng ẩm"
+              }
+            ]
+          },
+          {
+            "id": "scene-cta",
+            "order": 2,
+            "startSeconds": 12,
+            "endSeconds": 15,
+            "functionalRole": "CTA",
+            "voiceOver": "Tìm hiểu sản phẩm",
+            "onScreenText": "Tìm hiểu sản phẩm",
+            "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+            "productDirection": {
+              "visible": true,
+              "action": "Đặt lọ kem trong khung hình"
+            },
+            "isCTA": true,
+            "evidence": [
+              {
+                "source": "creative-setup",
+                "field": "/cta",
+                "value": "Tìm hiểu sản phẩm"
+              }
+            ]
+          }
+        ]
+      },
+      "jobId": "script-job-1",
+      "provenance": {
+        "provider": "contract-fixture",
+        "modelVersion": "fixture-v1",
+        "promptVersion": "control-script-v1",
+        "configurationVersion": "fixture-v1",
+        "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+        "simulated": true,
+        "createdAt": "2026-10-03T00:00:00.000Z"
+      },
+      "userEdited": false,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "confirmedAt": "2026-10-03T00:00:00.000Z"
+    },
+    "approvedScript": {
+      "id": "script-1",
+      "projectId": "project-1",
+      "version": 1,
+      "revision": 1,
+      "status": "approved",
+      "context": {
+        "profileId": "profile-1",
+        "profileVersion": 1,
+        "setupId": "setup-1",
+        "setupVersion": 1,
+        "angleId": "angle-1",
+        "angleBatch": 1,
+        "angleGenerationId": "angle-job-1",
+        "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+      },
+      "content": {
+        "title": "Trải nghiệm dưỡng ẩm Nuvia",
+        "language": "vi",
+        "durationSeconds": 15,
+        "cta": "Tìm hiểu sản phẩm",
+        "scenes": [
+          {
+            "id": "scene-hook",
+            "order": 0,
+            "startSeconds": 0,
+            "endSeconds": 3,
+            "functionalRole": "HOOK",
+            "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+            "onScreenText": "Một bước dưỡng ẩm",
+            "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+            "cameraDirection": "Cận cảnh tự nhiên",
+            "productDirection": {
+              "visible": true,
+              "action": "Cầm lọ Nuvia Cream"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/name",
+                "value": "Nuvia Cream"
+              }
+            ]
+          },
+          {
+            "id": "scene-demo",
+            "order": 1,
+            "startSeconds": 3,
+            "endSeconds": 12,
+            "functionalRole": "DEMO",
+            "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+            "onScreenText": "Hỗ trợ dưỡng ẩm",
+            "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+            "productDirection": {
+              "visible": true,
+              "action": "Lấy một lượng nhỏ, minh họa texture"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/benefits/0",
+                "value": "Hỗ trợ dưỡng ẩm"
+              }
+            ]
+          },
+          {
+            "id": "scene-cta",
+            "order": 2,
+            "startSeconds": 12,
+            "endSeconds": 15,
+            "functionalRole": "CTA",
+            "voiceOver": "Tìm hiểu sản phẩm",
+            "onScreenText": "Tìm hiểu sản phẩm",
+            "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+            "productDirection": {
+              "visible": true,
+              "action": "Đặt lọ kem trong khung hình"
+            },
+            "isCTA": true,
+            "evidence": [
+              {
+                "source": "creative-setup",
+                "field": "/cta",
+                "value": "Tìm hiểu sản phẩm"
+              }
+            ]
+          }
+        ]
+      },
+      "jobId": "script-job-1",
+      "provenance": {
+        "provider": "contract-fixture",
+        "modelVersion": "fixture-v1",
+        "promptVersion": "control-script-v1",
+        "configurationVersion": "fixture-v1",
+        "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+        "simulated": true,
+        "createdAt": "2026-10-03T00:00:00.000Z"
+      },
+      "userEdited": false,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "confirmedAt": "2026-10-03T00:00:00.000Z"
+    }
+  },
+  "staleState": {
+    "projectId": "project-1",
+    "contextCurrent": false,
+    "controlledVariantsReady": false,
+    "script": {
+      "id": "script-1",
+      "projectId": "project-1",
+      "version": 1,
+      "revision": 1,
+      "status": "approved",
+      "context": {
+        "profileId": "profile-1",
+        "profileVersion": 1,
+        "setupId": "setup-1",
+        "setupVersion": 1,
+        "angleId": "angle-1",
+        "angleBatch": 1,
+        "angleGenerationId": "angle-job-1",
+        "contextDigest": "ca04a9f1c3e1a57a1d17c6576d5310048deb1669b85fb995db2c40fdc565cf02"
+      },
+      "content": {
+        "title": "Trải nghiệm dưỡng ẩm Nuvia",
+        "language": "vi",
+        "durationSeconds": 15,
+        "cta": "Tìm hiểu sản phẩm",
+        "scenes": [
+          {
+            "id": "scene-hook",
+            "order": 0,
+            "startSeconds": 0,
+            "endSeconds": 3,
+            "functionalRole": "HOOK",
+            "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+            "onScreenText": "Một bước dưỡng ẩm",
+            "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+            "cameraDirection": "Cận cảnh tự nhiên",
+            "productDirection": {
+              "visible": true,
+              "action": "Cầm lọ Nuvia Cream"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/name",
+                "value": "Nuvia Cream"
+              }
+            ]
+          },
+          {
+            "id": "scene-demo",
+            "order": 1,
+            "startSeconds": 3,
+            "endSeconds": 12,
+            "functionalRole": "DEMO",
+            "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+            "onScreenText": "Hỗ trợ dưỡng ẩm",
+            "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+            "productDirection": {
+              "visible": true,
+              "action": "Lấy một lượng nhỏ, minh họa texture"
+            },
+            "isCTA": false,
+            "evidence": [
+              {
+                "source": "product-profile",
+                "field": "/facts/benefits/0",
+                "value": "Hỗ trợ dưỡng ẩm"
+              }
+            ]
+          },
+          {
+            "id": "scene-cta",
+            "order": 2,
+            "startSeconds": 12,
+            "endSeconds": 15,
+            "functionalRole": "CTA",
+            "voiceOver": "Tìm hiểu sản phẩm",
+            "onScreenText": "Tìm hiểu sản phẩm",
+            "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+            "productDirection": {
+              "visible": true,
+              "action": "Đặt lọ kem trong khung hình"
+            },
+            "isCTA": true,
+            "evidence": [
+              {
+                "source": "creative-setup",
+                "field": "/cta",
+                "value": "Tìm hiểu sản phẩm"
+              }
+            ]
+          }
+        ]
+      },
+      "jobId": "script-job-1",
+      "provenance": {
+        "provider": "contract-fixture",
+        "modelVersion": "fixture-v1",
+        "promptVersion": "control-script-v1",
+        "configurationVersion": "fixture-v1",
+        "inputDigest": "600e6c09cf40e6e420ef2f9170c3f88f308039287a79cfb5fb7df1e0bd811889",
+        "simulated": true,
+        "createdAt": "2026-10-03T00:00:00.000Z"
+      },
+      "userEdited": false,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "confirmedAt": "2026-10-03T00:00:00.000Z"
+    }
+  },
+  "jobAccepted": {
+    "jobId": "script-job-1",
+    "statusUrl": "/api/v1/jobs/script-job-1",
+    "simulated": true
+  },
+  "jobs": [
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "QUEUED",
+      "attempt": 0,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z"
+    },
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "RUNNING",
+      "attempt": 1,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "stage": "GENERATING"
+    },
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "SUCCEEDED",
+      "attempt": 1,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "result": {
+        "kind": "CONTROL_SCRIPT",
+        "id": "script-1",
+        "version": 1
+      }
+    },
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "FAILED_RETRYABLE",
+      "attempt": 1,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "error": {
+        "code": "AI_PROVIDER_ERROR",
+        "message": "Không thể hoàn tất tác vụ lúc này.",
+        "details": {},
+        "requestId": "fixture-request",
+        "retryable": true
+      }
+    },
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "FAILED_FINAL",
+      "attempt": 1,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z",
+      "error": {
+        "code": "AI_SCRIPT_OUTPUT_INVALID",
+        "message": "Nội dung chưa đáp ứng yêu cầu.",
+        "details": {},
+        "requestId": "fixture-request",
+        "retryable": false
+      }
+    },
+    {
+      "id": "script-job-1",
+      "projectId": "project-1",
+      "state": "CANCELLED",
+      "attempt": 1,
+      "createdAt": "2026-10-03T00:00:00.000Z",
+      "updatedAt": "2026-10-03T00:00:00.000Z"
+    }
+  ],
+  "generate": {},
+  "update": {
+    "expectedRevision": 1,
+    "title": "Trải nghiệm dưỡng ẩm Nuvia",
+    "scenes": [
+      {
+        "id": "scene-hook",
+        "order": 0,
+        "startSeconds": 0,
+        "endSeconds": 3,
+        "functionalRole": "HOOK",
+        "voiceOver": "Bạn đang tìm bước dưỡng ẩm cho routine?",
+        "onScreenText": "Một bước dưỡng ẩm",
+        "visualDirection": "Creator giới thiệu lọ kem trong routine, không hứa hẹn kết quả.",
+        "cameraDirection": "Cận cảnh tự nhiên",
+        "productDirection": {
+          "visible": true,
+          "action": "Cầm lọ Nuvia Cream"
+        },
+        "isCTA": false,
+        "evidence": [
+          {
+            "source": "product-profile",
+            "field": "/facts/name",
+            "value": "Nuvia Cream"
+          }
+        ]
+      },
+      {
+        "id": "scene-demo",
+        "order": 1,
+        "startSeconds": 3,
+        "endSeconds": 12,
+        "functionalRole": "DEMO",
+        "voiceOver": "Nuvia hỗ trợ dưỡng ẩm.",
+        "onScreenText": "Hỗ trợ dưỡng ẩm",
+        "visualDirection": "Cận texture kem; minh họa trải nghiệm, không phải kiểm chứng lâm sàng.",
+        "productDirection": {
+          "visible": true,
+          "action": "Lấy một lượng nhỏ, minh họa texture"
+        },
+        "isCTA": false,
+        "evidence": [
+          {
+            "source": "product-profile",
+            "field": "/facts/benefits/0",
+            "value": "Hỗ trợ dưỡng ẩm"
+          }
+        ]
+      },
+      {
+        "id": "scene-cta",
+        "order": 2,
+        "startSeconds": 12,
+        "endSeconds": 15,
+        "functionalRole": "CTA",
+        "voiceOver": "Tìm hiểu sản phẩm",
+        "onScreenText": "Tìm hiểu sản phẩm",
+        "visualDirection": "Packshot kem, CTA rõ ràng; không thêm ưu đãi chưa xác nhận.",
+        "productDirection": {
+          "visible": true,
+          "action": "Đặt lọ kem trong khung hình"
+        },
+        "isCTA": true,
+        "evidence": [
+          {
+            "source": "creative-setup",
+            "field": "/cta",
+            "value": "Tìm hiểu sản phẩm"
+          }
+        ]
+      }
+    ]
+  },
+  "confirm": {
+    "expectedRevision": 1
+  }
+}

@@ -15,8 +15,96 @@ const foundationText = readFileSync(resolve(repo, 'tasks/FOUNDATION-01.md'), 'ut
 const foundation = parseTask(foundationText);
 const body = foundationText.slice(foundationText.indexOf('## Objective'));
 const taskText = metadata => `---\n${stringify(metadata)}---\n\n${body}`;
-const taskFor = (type, allowed, extra = {}) => ({ ...foundation, task_id: `TEST-${type}`, owner: ['BE', 'FE', 'AI'].includes(type) ? type : 'SHARED', task_type: type,
+const taskFor = (type, allowed, extra = {}) => ({ ...foundation, task_id: `TEST-${type.replaceAll('_', '-')}`, owner: ['BE', 'FE', 'AI'].includes(type) ? type : 'SHARED', task_type: type,
     allowed_paths: allowed, protected_paths: ['.env', 'server/protected.ts'], contract_mutation: false, cross_layer_mutation: type === 'INTEGRATION', ...extra });
+const support = path => ({ path, necessity: 'Directly required isolated validation support for the approved task.',
+  intent_preserved: 'No product, API, auth, data or architecture change.', validation: 'Run affected tests, docs and task scope; retain actual evidence.' });
+
+test('FROZEN describes CONTRACT completion only and never relaxes source/owner/protected guards', () => {
+  const task = parseTask(taskText(taskFor('CONTRACT', ['contracts/openapi/public.json'], {
+    status: 'FROZEN', contract_mutation: true,
+  })));
+  assert.deepEqual(checkPaths(task, ['contracts/openapi/public.json'], rules), []);
+  assert.match(checkPaths(task, ['server/protected.ts'], rules)[0].reason, /Protected/);
+  assert.match(checkPaths({ ...task, allowed_paths: ['src/App.tsx'] }, ['src/App.tsx'], rules)[0].reason, /cannot mutate/);
+  assert.equal(taskAuthority(task), taskAuthority({ ...task, status: 'ACTIVE' }));
+  for (const type of ['BE', 'FE', 'AI', 'INTEGRATION', 'GOVERNANCE_POLICY']) {
+    assert.throws(() => parseTask(taskText(taskFor(type, ['tasks/README.md'], {
+      status: 'FROZEN', owner: type === 'GOVERNANCE_POLICY' ? 'GOV' : type === 'INTEGRATION' ? 'SHARED' : type,
+    }))), /FROZEN status requires CONTRACT/);
+  }
+});
+
+test('GOVERNANCE_POLICY is GOV-only and cannot implement business or change contracts', () => {
+  const task = parseTask(taskText(taskFor('GOVERNANCE_POLICY', ['AGENTS.md', 'src/AGENTS.md', 'scripts/check-task-scope.mjs'], { owner: 'GOV' })));
+  assert.deepEqual(checkPaths(task, task.allowed_paths, rules), []);
+  assert.throws(() => parseTask(taskText({ ...task, owner: 'FE' })), /requires GOV/);
+  assert.throws(() => parseTask(taskText({ ...task, contract_mutation: true })), /Only CONTRACT/);
+  assert.throws(() => parseTask(taskText({ ...task, cross_layer_mutation: true })), /Ordinary/);
+  for (const path of ['src/App.tsx', 'server/src/main.ts', 'ai/evaluation/smoke.ts', 'database/migrations/forward.sql']) {
+    assert.match(checkPaths({ ...task, allowed_paths: [path] }, [path], rules)[0].reason, /cannot mutate/);
+  }
+  assert.match(checkPaths({ ...task, allowed_paths: ['contracts/openapi/public.json'] }, ['contracts/openapi/public.json'], rules)[0].reason, /requires CONTRACT/);
+});
+
+test('supporting records allow unexpected ignore/config/docs and own-layer stale test repairs', () => {
+  const paths = ['.gitignore', 'playwright.config.ts', 'docs/report/current-state.md', 'src/README.md', 'tests/e2e/stale-approved-flow.spec.ts'];
+  const task = parseTask(taskText(taskFor('FE', ['src/features/approved/**'], { supporting_changes: paths.map(support) })));
+  assert.deepEqual(checkPaths(task, paths, rules), []);
+  assert.match(checkPaths({ ...task, supporting_changes: [] }, ['.gitignore'], rules)[0].reason, /Outside expected/);
+});
+
+test('support evidence requires exact unique paths and all four explanations', () => {
+  const task = taskFor('FE', ['src/**']);
+  const record = support('.gitignore');
+  for (const key of ['path', 'necessity', 'intent_preserved', 'validation']) {
+    const incomplete = { ...record }; delete incomplete[key];
+    assert.throws(() => parseTask(taskText({ ...task, supporting_changes: [incomplete] })), /Support requires/);
+    assert.throws(() => parseTask(taskText({ ...task, supporting_changes: [{ ...record, [key]: ' ' }] })), /Support requires/);
+  }
+  for (const records of [null, 'all', [null], [record, record], [{ ...record, bypass: true }], [support('tests/e2e/**')]]) {
+    assert.throws(() => parseTask(taskText({ ...task, supporting_changes: records })));
+  }
+});
+
+test('support cannot authorize product sources, policy rewrites, schema, secrets or generated outputs', () => {
+  for (const path of ['src/pages/UnrelatedFeature.tsx', 'server/src/main.ts', 'ai/providers/paid.ts',
+    'database/migrations/destructive.sql', 'database/schema/recut-db-v1.sql', 'contracts/openapi/public.json',
+    'contracts/generated/public.ts', '.env', '.env.example', 'AGENTS.md', 'CLAUDE.md', 'tasks/README.md',
+    'docs/architecture/app-architecture.md', 'docs/implementation/ownership.md', 'scripts/check-task-scope.mjs',
+    'scripts/check-boundaries.mjs', 'package.json', 'tests/fixtures/shared.json']) {
+    assert.throws(() => parseTask(taskText(taskFor('FE', ['src/**'], { supporting_changes: [support(path)] }))), /Not a neutral/);
+  }
+});
+
+test('hard protections and ownership still win over supporting records', () => {
+  assert.throws(() => parseTask(taskText(taskFor('FE', ['src/**'], { protected_paths: ['.gitignore'], supporting_changes: [support('.gitignore')] }))), /override protection/);
+  const own = taskFor('FE', ['src/**'], { supporting_changes: [support('tests/database/owned-by-be.test.ts')] });
+  assert.match(checkPaths(parseTask(taskText(own)), ['tests/database/owned-by-be.test.ts'], rules)[0].reason, /cannot mutate/);
+  const foreign = taskFor('AI', ['ai/**'], { supporting_changes: [support('tests/e2e/owned-by-fe.spec.ts')] });
+  assert.match(checkPaths(parseTask(taskText(foreign)), ['tests/e2e/owned-by-fe.spec.ts'], rules)[0].reason, /cannot mutate/);
+});
+
+test('support metadata cannot revise a different task', () => {
+  const task = taskFor('FE', ['src/**']);
+  assert.throws(() => parseTask(taskText({ ...task, supporting_changes: [support('tasks/OTHER-TASK.md')] })), /active task only/);
+  assert.deepEqual(checkPaths(parseTask(taskText({ ...task, supporting_changes: [support('tasks/TEST-FE.md')] })), ['tasks/TEST-FE.md'], rules), []);
+});
+
+test('support never excuses ordinary contract/cross-layer flags or generated output', () => {
+  const task = taskFor('FE', ['src/**'], { supporting_changes: [support('.gitignore')] });
+  assert.throws(() => parseTask(taskText({ ...task, contract_mutation: true })), /Only CONTRACT/);
+  assert.throws(() => parseTask(taskText({ ...task, cross_layer_mutation: true })), /Ordinary/);
+  assert.match(checkPaths({ ...task, allowed_paths: ['contracts/generated/public.ts'] }, ['contracts/generated/public.ts'], rules)[0].reason, /generated/);
+});
+
+test('support evidence preserves legacy hashes but never authority/protection changes', () => {
+  const legacy = { ...foundation }; delete legacy.supporting_changes;
+  assert.equal(taskAuthority(foundation), taskAuthority(legacy));
+  assert.equal(taskAuthority({ ...legacy, supporting_changes: [support('.gitignore')] }), taskAuthority(legacy));
+  assert.notEqual(taskAuthority({ ...legacy, protected_paths: ['.env'] }), taskAuthority(legacy));
+  assert.notEqual(taskAuthority({ ...legacy, allowed_paths: [...legacy.allowed_paths, 'server/**'] }), taskAuthority(legacy));
+});
 
 test('all five draft templates have complete metadata/body and truthful type defaults', () => {
   for (const type of ['CONTRACT', 'BE', 'FE', 'AI', 'INTEGRATION']) {
@@ -108,6 +196,32 @@ test('generated output is protected unless explicitly declared and authorized', 
   assert.match(checkPaths(taskFor('FE', [path]), [path], rules)[0].reason, /generated/);
 });
 
+const cachePath = 'tsconfig.app.tsbuildinfo';
+const cacheTask = (extra = {}) => taskFor('INTEGRATION', [cachePath, 'tasks/TEST-INTEGRATION.md', '.gitignore'], {
+  owner: 'GOV', compiler_cache_untrack_paths: [cachePath], required_reading: ['tasks/TEST-INTEGRATION.md'], referenced_contracts: [], ...extra,
+});
+
+test('cache metadata grants only exact root compiler-cache untracking to authorized governance', () => {
+  assert.deepEqual(parseTask(taskText(cacheTask())).compiler_cache_untrack_paths, [cachePath]);
+  for (const path of ['*.tsbuildinfo', 'nested/tsconfig.app.tsbuildinfo', 'contracts/generated/public.ts', 'other.tsbuildinfo']) {
+    assert.throws(() => parseTask(taskText(cacheTask({ allowed_paths: [path], compiler_cache_untrack_paths: [path] }))));
+  }
+  for (const extra of [{ owner: 'SHARED' }, { cross_layer_mutation: false }, { task_type: 'FE', owner: 'FE', cross_layer_mutation: false },
+    { allowed_paths: ['tsconfig*.tsbuildinfo'] }, { compiler_cache_untrack_paths: [cachePath, cachePath] }, { compiler_cache_untrack_paths: 'all' }]) {
+    assert.throws(() => parseTask(taskText(cacheTask(extra))));
+  }
+});
+
+test('cache declaration is not an exemption for generated edits or protected paths', () => {
+  assert.match(checkPaths(cacheTask(), [cachePath], rules)[0].reason, /generated/);
+  const proof = { untrackedCompilerCaches: [cachePath, 'contracts/generated/public.ts'] };
+  assert.deepEqual(checkPaths(cacheTask(), [cachePath], rules, proof), []);
+  assert.match(checkPaths(cacheTask({ protected_paths: [cachePath] }), [cachePath], rules, proof)[0].reason, /Protected/);
+  assert.match(checkPaths(cacheTask({ allowed_paths: ['tsconfig*.tsbuildinfo'] }), [cachePath], rules, proof)[0].reason, /generated/);
+  assert.match(checkPaths(cacheTask({ allowed_paths: [cachePath, 'contracts/generated/public.ts'] }), ['contracts/generated/public.ts'], rules, proof)[0].reason, /generated/);
+  assert.notEqual(taskAuthority(cacheTask()), taskAuthority(cacheTask({ compiler_cache_untrack_paths: [] })));
+});
+
 test('content baselines detect subsequent changes to initially dirty files plus additions/deletions', () => {
   assert.deepEqual(deltaPaths({ 'src/already-dirty.ts': 'a', 'deleted.ts': 'd' }, { 'src/already-dirty.ts': 'b', 'new.ts': 'n' }).sort(), ['deleted.ts', 'new.ts', 'src/already-dirty.ts']);
 });
@@ -116,6 +230,14 @@ test('baseline authority is stable for status edits, not scope/protection expans
   assert.equal(taskAuthority(foundation), taskAuthority({ ...foundation, status: 'DONE' }));
   assert.notEqual(taskAuthority(foundation), taskAuthority({ ...foundation, allowed_paths: [...foundation.allowed_paths, 'src/**'] }));
   assert.notEqual(taskAuthority(foundation), taskAuthority({ ...foundation, protected_paths: ['.env'] }));
+});
+
+test('optional absent cache permission preserves pre-existing task authority hashes', () => {
+  const legacy = { ...foundation };
+  delete legacy.compiler_cache_untrack_paths;
+  assert.equal(taskAuthority(foundation), taskAuthority(legacy));
+  assert.equal(taskAuthority({ ...legacy, compiler_cache_untrack_paths: [] }), taskAuthority(legacy));
+  assert.notEqual(taskAuthority(cacheTask()), taskAuthority(cacheTask({ compiler_cache_untrack_paths: [] })));
 });
 
 function withGitRepo(fn) {
@@ -138,6 +260,56 @@ function withGitRepo(fn) {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+function withTrackedCache(fn) {
+  return withGitRepo(({ root, git, put }) => {
+    put(cachePath, 'generated fixture cache');
+    put('tasks/TEST-INTEGRATION.md', taskText(cacheTask()));
+    git('add', cachePath, 'tasks/TEST-INTEGRATION.md');
+    git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Tracked compiler cache fixture');
+    const baseline = '.agent-runs/TEST-INTEGRATION/baseline.json';
+    runCLI(['--task', 'TEST-INTEGRATION', '--snapshot', baseline], root);
+    return fn({ root, git, put, baseline });
+  });
+}
+
+test('CLI permits declared staged cache removal only with retained ignored local file in both modes', () => withTrackedCache(({ root, git, put, baseline }) => {
+  put('.gitignore', '.agent-runs/\n*.tsbuildinfo\n');
+  git('rm', '--cached', '--', cachePath);
+  assert.equal(readFileSync(resolve(root, cachePath), 'utf8'), 'generated fixture cache');
+  for (const mode of [['--base', 'HEAD'], ['--baseline', baseline]]) {
+    assert.equal(runCLI(['--task', 'TEST-INTEGRATION', ...mode], root), 0);
+  }
+  // A later compiler run is local-only; no tracked generated edit is excused.
+  put(cachePath, 'locally recreated cache');
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--baseline', baseline], root), 0);
+}));
+
+test('CLI rejects tracked cache edits even with explicit permission and ignore rule', () => withTrackedCache(({ root, git, put }) => {
+  put('.gitignore', '.agent-runs/\n*.tsbuildinfo\n');
+  put(cachePath, 'unauthorized generated edit');
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--base', 'HEAD'], root), 1);
+  git('add', '-f', cachePath);
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--base', 'HEAD'], root), 1);
+}));
+
+test('CLI rejects cache removal without ignore rule or with deleted local file', () => withTrackedCache(({ root, git, put }) => {
+  git('rm', '--cached', '--', cachePath);
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--base', 'HEAD'], root), 1);
+  put('.gitignore', '.agent-runs/\n*.tsbuildinfo\n');
+  unlinkSync(resolve(root, cachePath));
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--base', 'HEAD'], root), 1);
+}));
+
+test('CLI still rejects other generated contract removals despite valid cache cleanup', () => withTrackedCache(({ root, git, put }) => {
+  put('contracts/generated/public.ts', 'generated contract fixture');
+  put('tasks/TEST-INTEGRATION.md', taskText(cacheTask({ allowed_paths: [...cacheTask().allowed_paths, 'contracts/generated/public.ts'] })));
+  git('add', 'contracts/generated/public.ts', 'tasks/TEST-INTEGRATION.md');
+  git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Generated contract fixture');
+  put('.gitignore', '.agent-runs/\n*.tsbuildinfo\ncontracts/generated/public.ts\n');
+  git('rm', '--cached', '--', cachePath, 'contracts/generated/public.ts');
+  assert.equal(runCLI(['--task', 'TEST-INTEGRATION', '--base', 'HEAD'], root), 1);
+}));
 
 test('actual Git enumeration includes staged rename endpoints, deletions and untracked files', () => withGitRepo(({ root, git, put }) => {
   renameSync(resolve(root, 'src/existing.ts'), resolve(root, 'src/renamed.ts'));
@@ -183,3 +355,33 @@ test('CLI baseline refuses changed authority or HEAD instead of hiding expansion
   git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--allow-empty', '--quiet', '-m', 'Changed base');
   assert.throws(() => runCLI(args, root), /HEAD\/task changed/);
 }));
+
+test('CLI missing-spec message directs explicit-prompt derivation and accepts the resulting spec', () => withGitRepo(({ root, put, task }) => {
+  unlinkSync(resolve(root, 'tasks/TEST-FE.md'));
+  assert.throws(() => runCLI(['--task', 'TEST-FE', '--validate'], root), /explicit approved prompt \(AUTO_RESOLVE\)/);
+  // Fixture models an agent deriving the already-approved task, not CLI inventing human intent.
+  put('tasks/TEST-FE.md', taskText(task));
+  assert.equal(runCLI(['--task', 'TEST-FE', '--validate'], root), 0);
+}));
+
+test('CLI admits recorded support after baseline without hiding initial file deltas', () => withGitRepo(({ root, put, task }) => {
+  const baseline = '.agent-runs/TEST-FE/support-baseline.json';
+  runCLI(['--task', 'TEST-FE', '--snapshot', baseline], root);
+  const initial = readFileSync(resolve(root, baseline), 'utf8');
+  put('.gitignore', '.agent-runs/\n*.tsbuildinfo\n');
+  assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 1);
+  put('tasks/TEST-FE.md', taskText({ ...task, supporting_changes: [support('.gitignore')] }));
+  assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 0);
+  assert.equal(runCLI(['--task', 'TEST-FE', '--base', 'HEAD'], root), 0);
+  assert.equal(readFileSync(resolve(root, baseline), 'utf8'), initial);
+  put('server/protected.ts', 'real cross-owner defect must not be hidden');
+  assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 1);
+}));
+
+test('all requested semantic cases are documented, with executable guard coverage kept separate', () => {
+  const policy = readFileSync(resolve(repo, 'docs/architecture/agent-execution-policy.md'), 'utf8');
+  for (const phrase of ['Explicit prompt, missing TASK-ID', 'E2E waits for removed Profile', 'Unpredicted `.gitignore`',
+    'Drop/rebuild business tables', 'Break public wire semantics', 'Expose a provider secret', 'Add an unrelated product feature']) assert.ok(policy.includes(phrase), phrase);
+  assert.match(policy, /not executable intent\/security inference/);
+  assert.match(policy, /three diagnose\/fix\/revalidate cycles/);
+});

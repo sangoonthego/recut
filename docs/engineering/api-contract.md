@@ -15,6 +15,10 @@ outside the public API.
 used instead of YAML to share tooling without a second authoring format.
 Generated TypeScript and examples are derived, never authoritative.
 
+The [API/data foundation](../architecture/api-contract-foundation.md) owns the audited complete
+inventory, representation boundaries and detailed compatibility guidance. This guide owns the
+engineering workflow, not a second schema. See its explicit legacy limits before inferring runtime guarantees.
+
 ## 3. FE ↔ BE Contract
 
 FE uses only the public API through `src/api/client.ts`. API-backed Product/Profile routes use
@@ -29,6 +33,7 @@ TanStack Query; the legacy demo remains separate. Supported operations include:
 | PATCH | /api/v1/products/{productId} | Update Product input |
 | POST | /api/v1/products/{productId}/product-profile-jobs | 202 durable job reference |
 | GET | /api/v1/projects/{projectId}/product-profile | Product/Profile/latest Job recovery snapshot |
+| POST | /api/v1/projects/{projectId}/product-profile-jobs | Legacy compatibility wrapper; 202 job reference, not an atomic Product+Job replay |
 | GET | /api/v1/product-profiles/{profileId} | Immutable profile version |
 | POST | /api/v1/product-profiles/{profileId}/confirm | Confirm owned profile version |
 | GET | /api/v1/jobs/{jobId} | Owned job snapshot |
@@ -63,8 +68,9 @@ No database-table endpoints. Do not add speculative script, export or experiment
 
 ## 6. Request / Response Rules
 
-JSON only for body-bearing operations; maximum 64 KiB. Unknown properties are rejected,
-not silently stripped. IDs are bounded strings; timestamps are UTC ISO date-time strings.
+JSON only for body-bearing operations; maximum 64 KiB. Controlled schemas reject unknown properties;
+the legacy compatibility wrapper has incomplete validation, recorded in the foundation. IDs are
+bounded ASCII strings (not UUID-format schemas); timestamps are UTC ISO date-time strings.
 AI input uses seconds explicitly. Output is validated too. 202 means accepted, not complete.
 Request IDs accompany responses; private provider errors are not returned.
 
@@ -76,18 +82,21 @@ Existing FE fixture types are not API DTOs; do not replace them by similar names
 
 ## 8. Mapper Rules
 
-`server/src/modules/product/mappers.ts` translates title→name, revision→version,
-analysis→facts and removes ownership internals.
-`src/api/product-profile.ts` derives view labels without fabricating demo reviews/prices.
+`server/src/modules/product/mappers.ts` and repository adapters translate DB names/version snapshots
+to explicit public fields, dates to ISO strings and remove ownership internals.
+`src/api/product-profile.ts` derives view labels; placeholder price/reviews and local preview are
+presentation defaults, not observed Product facts. See the foundation mapping table and lossy Setup view limits.
 Internal AI results are validated then mapped to records by the workflow.
 Do not introduce a mapper for unchanged passthrough fields.
 
 ## 9. Error Contract
 
-Every application error is `{ code, message, details, requestId }` with a non-2xx status.
+HTTP application errors require `{ code, message, details, requestId }`, with optional `retryable`
+and a non-2xx transport status (no body status field). Safe HTTP details are `{}`.
 400 invalid JSON/key, 401 authentication, 404 unknown/unowned resource, 409 state or
 idempotency conflict, 413 size, 415 media type, 422 input/domain validation, 500 internal.
-Job failures use this same shape inside the snapshot. Never use HTTP 200 success:false.
+Job failures use this same shape inside a snapshot that can arrive through HTTP 200. Never use
+HTTP 200 success:false for transport failure. See the foundation for actual code/owner/retryability mapping.
 
 ## 10. Async Job Contract
 
@@ -98,15 +107,15 @@ QUEUED → RUNNING → SUCCEEDED
 QUEUED / FAILED_RETRYABLE → CANCELLED
 ```
 
-RUNNING has a processing stage (currently ANALYZING); stage is not a percentage.
+RUNNING has a processing stage (Profile ANALYZING, Angle PLANNING); stage is not a percentage.
 Success references an artifact ID/version; failed states carry an error.
 Create persists job and idempotency record before returning 202 + Location.
-The local worker claims one job at a time; profile insertion and success are one transaction.
+The in-process dispatcher guards each service's claim loop; profile insertion and success are one transaction.
 Transient failure is retryable up to three attempts; malformed AI/business output is final.
-Process restart converts interrupted RUNNING work to FAILED_RETRYABLE.
+Process restart converts interrupted RUNNING work to FAILED_RETRYABLE or FAILED_FINAL according to remaining budget.
 Cancellation while RUNNING is rejected: cooperative provider cancellation is not implemented.
-Clients recover active/completed Product Profile state by project identity; the frontend polls only
-while the latest Job is queued/running and restores the same PostgreSQL state after refresh.
+Clients recover active/completed Product Profile state by project identity. Actual polling differs
+by feature and existing artifacts; see the foundation, including the failed-Profile cancel legacy gap.
 
 Creative Angle reuses these Job routes/lifecycle with PLANNING and CREATIVE_ANGLE_SET result.
 Project locks serialize accepted batch allocation; same-key requests return the existing job,
@@ -117,10 +126,12 @@ selected content/identity remains unchanged. Startup also closes interrupted ang
 ## 11. Idempotency
 
 Creation requires Idempotency-Key (1–128 ASCII letters, digits, underscores or hyphens). Scope is owner + command + project
-where relevant. Canonical JSON payload digest detects changed input under the same key
+where relevant for commands that declare the header. Canonical JSON payload digest detects changed input under the same key
 (409); identical input returns the original ID after restart. Idempotency records persist in
 PostgreSQL and currently have no automated retention cleanup. Retry/cancel address the existing job directly.
-A new intentional profile version needs a new key. Retries do not create another artifact.
+A new intentional profile version needs a new key. Job retry retains identity; the Profile worker
+loads current Product input, not an immutable acceptance snapshot. Not every PUT/POST or frontend
+multi-request submission is atomically idempotent; use the operation-specific foundation inventory.
 Pure variant acceptance deduplicates by source job; durable variant storage is not yet wired.
 
 ## 12. Asset / Upload Contract
@@ -160,3 +171,14 @@ contract just to compile existing code. Review approved artifacts/data migration
 Tests cover actual HTTP, structured failure, authorization, durable replay/recovery,
 profile versioning and controlled-plan locking/lineage. Static boundary checks assist
 review; they do not prove the absence of arbitrary dynamically constructed dependencies.
+
+## 17. Control Script V1 contract-only extension
+
+[Control Script semantics](../product/control-script-contract.md) and its
+[freeze manifest](../../contracts/frozen/control-script-v1.json) define five additive public operations
+and one in-process capability. Existing operations and Profile/Setup/Angle fields retain their meaning.
+Generate/save require Idempotency-Key; confirmation uses expectedRevision; draft edits and approved
+copy-on-write are explicit. Reuse Job read/retry/cancel, Error/Provenance and authoritative upstream
+snapshots. ArtifactRef.kind gains CONTROL_SCRIPT only for future Script jobs; clients with closed/
+exhaustive discriminators must update before runtime activation. No Script runtime/provider/DB change.
+Schema validation does not establish timing/evidence/ownership/stale-context application correctness.
