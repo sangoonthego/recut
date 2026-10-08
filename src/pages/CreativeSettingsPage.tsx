@@ -7,9 +7,6 @@ import {
   CheckCircle2,
   Sparkles,
   Shield,
-  Star,
-  Smile,
-  Heart,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
@@ -26,17 +23,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import {
-  demoProductDnaSummary,
-  type CreativeSettings,
-} from '@/data/demoGeneration';
+import { type CreativeSettings } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
 import {
   useCreativeSetupState,
   useSaveCreativeSetup,
   useConfirmCreativeSetup,
 } from '@/api/creative-setup-hooks';
-import { useProductProfileState } from '@/api/product-profile-hooks';
 import {
   creativeSetupWorkspaceView,
   creativeSetupInputFromView,
@@ -113,7 +106,6 @@ function CreativeSettingsWorkspace() {
 
   // Server state hooks
   const setupState = useCreativeSetupState(isServerSetup ? projectId : undefined);
-  const profileState = useProductProfileState(isServerSetup ? projectId : undefined);
   const saveSetup = useSaveCreativeSetup(projectId);
   const confirmSetup = useConfirmCreativeSetup(projectId);
 
@@ -343,16 +335,6 @@ function CreativeSettingsWorkspace() {
   const currentVersion = model.version ?? 1;
   const isAngleReady = !isDirty && Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
 
-  // Derived Product Insight Summary for Right Column
-  const profileFacts = profileState.data?.profile?.facts;
-  const productInfo = profileState.data?.product;
-  const insightProductName = isServerSetup ? profileFacts?.name ?? 'Sản phẩm của bạn' : demoProductDnaSummary.productName;
-  const insightCategory = productInfo?.productType || profileFacts?.category || 'Chăm sóc da';
-  const insightBenefit = isServerSetup ? profileFacts?.benefits?.[0] || 'Chưa cung cấp' : demoProductDnaSummary.benefit;
-  const insightProof = isServerSetup ? profileFacts?.claims?.[0] || 'Chưa cung cấp claim' : demoProductDnaSummary.proof;
-  const insightAudience = isServerSetup ? profileFacts?.targetAudience || 'Chưa cung cấp' : demoProductDnaSummary.audienceCue;
-  const insightIngredients = isServerSetup ? profileFacts?.ingredients?.slice(0, 3).join(', ') || 'Chưa cung cấp' : 'Ceramide NP, Niacinamide';
-
   return (
     <div className="min-h-screen bg-transparent pb-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-10">
@@ -400,13 +382,13 @@ function CreativeSettingsWorkspace() {
           </div>
         </div>
 
-        {/* 2-Column Main Workspace */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Creative configuration workspace */}
+        <div className="grid grid-cols-1 gap-6">
 
           {/* ======================================================== */}
-          {/* LEFT COLUMN (lg:col-span-7): Cấu hình creative          */}
+          {/* Cấu hình creative                                     */}
           {/* ======================================================== */}
-          <div className="lg:col-span-7 space-y-5">
+          <div className="space-y-5">
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <div className="flex items-center gap-2 pb-4 border-b border-border/80">
                 <Sliders className="h-5 w-5 text-foreground" />
@@ -761,108 +743,6 @@ function CreativeSettingsWorkspace() {
                 </div>
 
               </div>
-            </div>
-          </div>
-
-          {/* ======================================================== */}
-          {/* RIGHT COLUMN (lg:col-span-5): Tóm tắt insight sản phẩm  */}
-          {/* ======================================================== */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border/80">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <h2 className="text-base font-bold text-foreground">Insight từ Hồ sơ sản phẩm</h2>
-                </div>
-                <span className="rounded-md bg-surface-raised px-2.5 py-1 text-[11px] font-semibold text-text-secondary border border-border">
-                  {isServerSetup ? 'Hồ sơ đã xác nhận' : 'Powered by Product DNA'}
-                </span>
-              </div>
-
-              {/* Product Preview Box */}
-              <div className="flex items-center gap-3.5 rounded-xl bg-surface-alt/60 p-3.5 border border-border/60">
-                <div className="h-14 w-14 overflow-hidden rounded-xl bg-surface-raised border border-border shrink-0 flex items-center justify-center">
-                  {isServerSetup ? <Tag aria-hidden="true" className="h-5 w-5 text-text-secondary" /> : <img
-                    src={demoProductDnaSummary.image}
-                    alt={insightProductName}
-                    className="h-full w-full object-cover"
-                  />}
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">{insightProductName}</h3>
-                  <p className="text-xs font-semibold text-text-secondary mt-0.5">{insightCategory}</p>
-                </div>
-              </div>
-
-              {/* Insight Rows */}
-              <div className="space-y-2.5 text-xs">
-                {/* Benefit chính */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
-                    <Shield className="h-4 w-4" />
-                  </div>
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-text-secondary font-medium">Lợi ích chính:</span>
-                    <span className="font-semibold text-foreground">{insightBenefit}</span>
-                  </div>
-                </div>
-
-                {/* Proof mạnh */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
-                    <Star className="h-4 w-4" />
-                  </div>
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-text-secondary font-medium">Cam kết & Chứng thực:</span>
-                    <span className="font-semibold text-foreground">{insightProof}</span>
-                  </div>
-                </div>
-
-                {/* Thành phần */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
-                    <Smile className="h-4 w-4" />
-                  </div>
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-text-secondary font-medium">Thành phần chính:</span>
-                    <span className="font-semibold text-foreground">{insightIngredients}</span>
-                  </div>
-                </div>
-
-                {/* Audience cue */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-surface-raised border border-border p-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-elevated text-primary shrink-0">
-                    <Heart className="h-4 w-4" />
-                  </div>
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-[11px] text-text-secondary font-medium">Đối tượng phù hợp:</span>
-                    <span className="font-semibold text-foreground">{insightAudience}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* ReCut gợi ý */}
-              <div className="pt-3 border-t border-border/80">
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <h4 className="text-xs font-bold text-foreground">Gợi ý từ hệ thống</h4>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-start gap-2 text-foreground-secondary font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                    <span>Nên chọn thời lượng 30s để cân đối giữa tốc độ hook và giải thích cơ chế dưỡng ẩm.</span>
-                  </div>
-                  <div className="flex items-start gap-2 text-foreground-secondary font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                    <span>Định dạng 9:16 tối ưu hiển thị cho TikTok và Meta Reels.</span>
-                  </div>
-                  <div className="flex items-start gap-2 text-foreground-secondary font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                    <span>Ràng buộc an toàn giúp kịch bản tuân thủ chính sách quảng cáo.</span>
-                  </div>
-                </div>
-              </div>
-
             </div>
           </div>
 

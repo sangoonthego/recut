@@ -7,10 +7,6 @@ import {
   Lock,
   ArrowLeft,
   ArrowRight,
-  Shield,
-  Star,
-  Smile,
-  Heart,
   Gem,
   Clock,
   Smartphone,
@@ -19,10 +15,7 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import {
-  demoContentAngles,
-  demoProductDnaSummary,
-} from '@/data/demoGeneration';
+import { demoContentAngles } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
 
 export function ContentAnglesPage() {
@@ -35,11 +28,6 @@ export function ContentAnglesPage() {
   const creativeSettings = useReCutStore((state) => state.creativeSettings);
   const selectedContentAngle = useReCutStore((state) => state.selectedContentAngle);
   const setSelectedContentAngle = useReCutStore((state) => state.setSelectedContentAngle);
-  const productProfile = useReCutStore((state) => state.productProfile);
-
-  const productName = productProfile?.name || demoProductDnaSummary.productName;
-  const productPrice = productProfile?.price || demoProductDnaSummary.price;
-  const productImage = productProfile?.assets?.[0]?.src || demoProductDnaSummary.image;
 
   // Set mode to generation & step 3
   useEffect(() => {
@@ -123,13 +111,13 @@ export function ContentAnglesPage() {
           </div>
         </div>
 
-        {/* 2-Column Main Workspace */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Angle recommendation workspace */}
+        <div className="grid grid-cols-1 gap-6">
 
           {/* ======================================================== */}
-          {/* LEFT COLUMN (lg:col-span-8): 2x2 Recommendation Grid     */}
+          {/* 2x2 Recommendation Grid                               */}
           {/* ======================================================== */}
-          <div className="lg:col-span-8">
+          <div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {demoContentAngles.map((angle) => {
                 const isSelected = selectedAngleId === angle.id;
@@ -245,108 +233,12 @@ export function ContentAnglesPage() {
             </div>
           </div>
 
-          {/* ======================================================== */}
-          {/* RIGHT COLUMN (lg:col-span-4): Tóm tắt insight           */}
-          {/* ======================================================== */}
-          <div className="lg:col-span-4">
-            <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
-              <div className="flex items-center justify-between pb-5">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-muted-foreground" />
-                  <h2 className="text-base font-bold text-foreground">Tóm tắt insight</h2>
-                </div>
-                <span className="rounded-md bg-surface-interactive px-2.5 py-1 text-[11px] font-medium text-muted-foreground border border-border">
-                  Powered by Product DNA
-                </span>
-              </div>
-
-              {/* Product Preview Box */}
-              <div className="flex items-center gap-4 rounded-xl bg-surface-raised p-3.5 mb-5 border border-border">
-                <div className="h-16 w-16 overflow-hidden rounded-xl bg-surface border border-border shrink-0">
-                  <img
-                    src={productImage}
-                    alt={productName}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">{productName}</h3>
-                  <p className="text-sm font-semibold text-muted-foreground mt-0.5">{productPrice}</p>
-                </div>
-              </div>
-
-              {/* 4 Insight Rows */}
-              <div className="space-y-2.5">
-                {/* Benefit chính */}
-                <div className="flex items-center gap-3 rounded-xl bg-surface-raised border border-border p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-interactive text-muted-foreground border border-border shrink-0">
-                    <Shield className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex flex-1 items-center justify-between">
-                    <span className="text-muted-foreground font-medium">Benefit chính:</span>
-                    <span className="font-semibold text-foreground">{demoProductDnaSummary.benefit}</span>
-                  </div>
-                </div>
-
-                {/* Proof mạnh */}
-                <div className="flex items-center gap-3 rounded-xl bg-surface-raised border border-border p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-interactive text-muted-foreground border border-border shrink-0">
-                    <Star className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex flex-1 items-center justify-between">
-                    <span className="text-muted-foreground font-medium">Proof mạnh:</span>
-                    <span className="font-semibold text-foreground">{demoProductDnaSummary.proof}</span>
-                  </div>
-                </div>
-
-                {/* Audience cue */}
-                <div className="flex items-center gap-3 rounded-xl bg-surface-raised border border-border p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-interactive text-muted-foreground border border-border shrink-0">
-                    <Heart className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex flex-1 items-center justify-between">
-                    <span className="text-muted-foreground font-medium">Audience cue:</span>
-                    <span className="font-semibold text-foreground">{demoProductDnaSummary.audienceCue}</span>
-                  </div>
-                </div>
-
-                {/* Tone gợi ý */}
-                <div className="flex items-center gap-3 rounded-xl bg-surface-raised border border-border p-3 text-xs">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-interactive text-muted-foreground border border-border shrink-0">
-                    <Smile className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex flex-1 items-center justify-between">
-                    <span className="text-muted-foreground font-medium">Tone gợi ý:</span>
-                    <span className="font-semibold text-foreground">{demoProductDnaSummary.suggestedTone}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* ReCut gợi ý */}
-              <div className="mt-6 pt-5 border-t border-border">
-                <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="h-4 w-4 text-muted-foreground" />
-                  <h4 className="text-xs font-bold text-foreground">ReCut gợi ý</h4>
-                </div>
-                <div className="space-y-2 text-xs">
-                  {demoProductDnaSummary.recutSuggestions.map((sug, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-muted-foreground font-medium">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <span className="text-foreground">{sug}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-          </div>
-
         </div>
 
         {/* ======================================================== */}
         {/* BOTTOM ACTIONS (In-flow directly on the page canvas)    */}
         {/* ======================================================== */}
-        <div className="mt-8 flex items-center justify-between">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row">
           <Button
             variant="outline"
             onClick={() => navigate(isDemo ? '/app/projects/demo/creative-settings' : `/app/projects/${projectId}/creative-settings`)}

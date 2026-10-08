@@ -2,9 +2,11 @@
 
 ## 1. Current Phase
 
-**CS-CONTRACT-01 — Control Script / Storyboard V1 Contract FROZEN**
+**CA-AI-REAL-01 — Creative Angle real adapter IMPLEMENTED / mock VALIDATED; activation blocked**
 
-- **Status:** FROZEN (contract-only); applicable gates PASS and final local review APPROVED; no Control Script runtime implementation
+- **Status:** Real Creative Angle AI adapter/factory/evaluation implemented and mock-validated. Production activation requires separately authorized BE acceptance/error/composition work; live model quality TODO VERIFY.
+- **CA_AI_REAL_01_STATUS = PARTIAL** (AI implementation complete; production activation target not achieved)
+- **CS_AI_01_STATUS = DONE** (AI capability/evaluation only; no Script E2E completion)
 - **CS_CONTRACT_01_STATUS = FROZEN**
 - **BE_READY = YES**, **FE_READY = YES**, **AI_READY = YES** (frozen contract readiness, not runtime completion)
 - **FOUNDATION_02_STATUS = DONE**
@@ -12,10 +14,11 @@
 - **FOUNDATION_01_VERIFICATION = PASS**
 - **AGENT_EXECUTION_GOVERNANCE_STATUS = DONE** (TASK-GOV01; governance-only)
 - **WORKFLOW_UX_STATUS = DONE**
+- **FE_INSIGHT_REMOVE_01_STATUS = DONE** (two insight cards removed; frontend/demo layout validated)
 - **CREATIVE_ANGLE_STATUS = DONE**
 - **CONTROL_SCRIPT_READY = YES**
-- **Last updated:** 2026-10-03
-- **Next concrete step:** Authorize separate BE/FE/AI Control Script V1 implementation tasks pinned to the frozen contract; no runtime work performed by CS-CONTRACT-01
+- **Last updated:** 2026-10-04
+- **Next concrete step:** Separate BE/INTEGRATION activation task for real Creative Angle: approved free-form acceptance/safety policy, private error mapping and explicit provider selection. Existing Script BE/FE handoff remains separate.
 
 Product/UI readiness flags above remain historical upstream acceptance evidence, not newly reapproved
 runtime behavior by CS-CONTRACT-01. CONTROL_SCRIPT_READY means prerequisite readiness, not an implemented
@@ -25,8 +28,20 @@ Control Script feature.
 
 ## 2. What Is Working Now
 
+- **Real Creative Angle AI = IMPLEMENTED / mock VALIDATED (CA-AI-REAL-01):**
+  - [Isolated installed-SDK adapter](../../ai/providers/creative-angle-openai.ts), [explicit factory](../../ai/providers/creative-angle.ts), [production prompt/exact context](../../ai/prompts/creative-angle.ts) and [candidate-quality/provenance boundary](../../ai/capabilities/creative-angle-real.ts) consume current canonical generated IO. No contract, BE/FE, persistence/lifecycle or existing deterministic-generator edits.
+  - Canonical structured three-candidate result; exact grounding, distinct-type/duplicate-hook, concrete-direction, whyFits product/platform/duration/rationale, representative claim-safety and known Setup constraint guards. These are conservative heuristics, not proof of arbitrary semantic safety or real model quality. Model content is not replaced by production templates or a silent fake fallback.
+  - [AI evaluation](../../ai/evaluation/creative-angle-real.test.ts) PASS 20/20 using hand-authored mock content for serum, sunscreen without SPF, moisturizer, cosmetics and sparse profiles in vi/en. Tests include malformed/refused/incomplete output, classified errors, actual SDK timeout abort/zero retries, trusted provenance/key order and input snapshot integrity. Existing Node tests 38/38 and unchanged Script AI tests 17/17 PASS; live calls not run.
+  - AI-valid free-form output was reproducibly rejected by the unchanged BE validator as AI_ANGLE_GROUNDING_INVALID because its policy requires deep equality to deterministic templates. Fake still passes. Real adapter is not wired into application composition; no production-ready activation claim.
+
+- **Control Script AI = IMPLEMENTED / offline VALIDATED (CS-AI-01):**
+  - [Stateless capability](../../ai/capabilities/control-script-generation.ts), [explicit factory](../../ai/providers/control-script.ts), [versioned prompt/context](../../ai/prompts/control-script.ts) and [isolated OpenAI adapter](../../ai/providers/control-script-openai.ts) consume the frozen generated IO unchanged. No BE/FE/DB/lifecycle mutation.
+  - Offline templates preserve selected directions, supplied identity/angle-grounded benefit copy, Setup language/duration/CTA and contiguous millisecond scenes. Descriptor-matching provenance hashes exact JSON.stringify input order; clock-based execution timestamps remain honest. Conservative vi/en templates reject unsupported configurations explicitly; see [limits and handoff](../../ai/README.md#control-script-handoff).
+  - [AI evaluation](../../ai/evaluation/control-script.test.ts) PASS 17/17: serum/demo, sunscreen/problem-solution, moisturizer/routine, missing facts, English/30s/format/tone/voice, CTA/claims, 5–300s timing, long directions, bad shape/provenance and mock SDK request/errors. Existing Node suite 38/38 and Script contract/reference suite 13/13 PASS. No live provider or semantic marketing quality claim from mocks.
+  - AI result Ajv/provenance/timeline/setup/CTA/evidence checks are candidate-quality checks. BE still owns authoritative context/ownership, claim safety, jobs and artifact validation/persistence. Script E2E remains NOT DONE.
+
 - **Control Script / Storyboard V1 Contract = FROZEN (CS-CONTRACT-01):**
-  - [Semantic SOT and BE/FE/AI handoffs](../product/control-script-contract.md), [frozen semantic revision](../../contracts/frozen/control-script-v1.json), generated DTOs and contract fixtures are verified. Five new public operations and one internal capability are contract-only: totals 26 public operations (21 implemented), 49 shared definitions, four internal capabilities (three established).
+  - [Semantic SOT and BE/FE/AI handoffs](../product/control-script-contract.md), [frozen semantic revision](../../contracts/frozen/control-script-v1.json), generated DTOs and contract fixtures are verified. Five public Script operations remain contract-only: totals 26 public operations (21 implemented), 49 shared definitions, four implemented in-process AI capabilities; Script capability added by CS-AI-01, no public activation.
   - Draft editing, approved copy-on-write, immutable version/control lineage, explicit confirmation, stale-context guards, ordered timed scenes and reused Job linkage are defined. Existing Angle readiness, Error/Provenance and old operations keep their meanings. CONTROL_SCRIPT result kind requires regenerated closed consumers before future activation.
   - Applicable contract/generation/drift/type/unit/frontend/AI smoke/database journal/build/docs/boundary/scope gates PASS; governance 104/104. No FE/BE/AI runtime, database schema/migration, provider, auth/security or media implementation changed. Semantic/concurrency/safety behavior remains future BE/AI validation, not a claim from contract fixture tests.
   - Initial 52 dirty status entries preserved; exact task-local comparison uses the original before-edit manifest. Local audit/design/matrix/change/review/report/evidence are under `.agent-runs/cs-contract-01/`; no fabricated independent owner signatures or Git revision.
@@ -49,8 +64,8 @@ Control Script feature.
 - **Workflow UX Consolidation (TASK-UX01):**
   - Exactly five primary UI steps: **Sản phẩm → Thiết lập creative → Creative Angle → Script & Storyboard → Biến thể**. The seven internal domain responsibilities and backend contracts are unchanged; standalone Review is deferred from primary navigation.
   - Intermediate Product Review screen (`AnalyzePage`) eliminated from primary user flow: filling product info on `UploadPage` auto-confirms profile prerequisites in background and navigates directly to **Thiết lập creative** (`/app/projects/:projectId/creative-settings` and demo). `ProductStagePage` defaults to `UploadPage`.
-  - Creative Angle step unified on the canonical 4-card UI (`ContentAnglesPage`, "Chọn góc nội dung" featuring Proof-first Demo, Benefit-first Hook, Problem → Solution, Review-led UGC, and the right-hand Product DNA insight rail). The legacy 3-column screen (`CreativeAnglePage`, "Chọn một hướng sáng tạo") was removed from user routing while preserving unit test suites.
-  - Creative Setup has one primary save-current-values → confirm → continue action. Optional draft saving, approved-version semantics and dirty/edit-revision protection remain intact; newer edits during requests prevent stale navigation.
+  - Creative Angle uses the canonical 4-card UI (`ContentAnglesPage`, "Chọn góc nội dung" featuring Proof-first Demo, Benefit-first Hook, Problem → Solution and Review-led UGC). Its recommendation grid fills the main workspace; the product insight summary card is absent. Footer actions stack on mobile and retain a row from the sm breakpoint. The legacy 3-column screen (`CreativeAnglePage`, "Chọn một hướng sáng tạo") remains outside user routing with its unit tests preserved.
+  - Creative Setup configuration fills the main workspace without the "Insight từ Hồ sơ sản phẩm" card or its sidebar-only profile query. It has one primary save-current-values → confirm → continue action. Optional draft saving, approved-version semantics and dirty/edit-revision protection remain intact; newer edits during requests prevent stale navigation. FE-INSIGHT-REMOVE-01 verified both demo pages in light/dark at four viewports, remaining selection/navigation actions and the separate five-stage rail.
   - Stepper re-architected from clunky center-screen horizontal wizard into an **Editorial Catalogue / Table of Contents right-rail** (`GenerationStepper` inside `GenerationWorkflowShell`): positioned as a sticky right column (`xl:sticky xl:top-4 w-[250px]`) inspired by high-end publication layouts (Substack/Linear/Notion). Features clean typography, stage descriptions (`Product DNA & Phân tích`, `Mục tiêu, nền tảng & CTA`, etc.), left indicator bar for active/confirmed steps, lock states, and full vertical space liberation for the main creative workspace.
   - Verified five-step layout, keyboard accessibility, 5-button contract preservation, no horizontal overflow/sidebar overlap and selected-card secondary text contrast ≥4.5:1 in light/dark at all viewports.
 - **Creative Angle Vertical Slice:**
@@ -58,7 +73,7 @@ Control Script feature.
   - Contract-first state/generate/confirm APIs use generated public DTOs and validated internal capability input/output. Generation creates exactly three structured, distinct, explainable candidates with Profile/Setup grounding and simulated provenance; no predicted performance or winner ranking.
   - Existing `creative_angles`, `jobs` and `ai_runs` persist candidate identity, batch, context and structured evidence. Project-locked transactions serialize same-key generation, reject different-key active generation, confirm ONE active candidate, preserve historical confirmed references and reject stale context/results.
   - Existing dispatcher runs the deterministic offline Creative Angle provider; schema, provenance, grounding and controlled-template policy validate before atomic candidate/AI-run/Job success. Retry retains Job identity with a three-attempt budget; interrupted runs and cancellation are recoverable.
-  - Integrated `/app/projects/:projectId/angles` uses TanStack Query, inherited context, neutral single-selection cards, explicit confirmation and localized safe errors. Hard reload restores the same candidate IDs and confirmed selection from PostgreSQL. Local demo remains separate.
+  - Current routing audit: both demo and project `/angles` routes render `ContentAnglesPage`, which uses demo candidates and local selection. The API-backed `CreativeAnglePage` has TanStack Query/explicit confirmation/recovery unit coverage but is not routed. Persisted backend Angle behavior retains prior evidence; server-backed approval through the currently routed UI needs separate integration verification. FE-INSIGHT-REMOVE-01 changes presentation only.
   - `controlScriptReady` is derived from the current approved context and confirmed active candidate. Control Script / Storyboard is NOT implemented or generated. Light/dark responsive QA covers 375×812, 768×1024, 1440×900 and 1920×1080.
 - **Creative Setup Vertical Slice:**
   - Product Profile confirmed prerequisite enforced: attempts to read or modify Creative Setup before Product Profile is confirmed yield a typed 409 `PROFILE_NOT_CONFIRMED`.
@@ -139,21 +154,31 @@ Control Script feature.
 ## 3. What Is Not Yet Complete
 
 - **API Legacy Follow-ups:** Failed-retryable Profile cancellation retains error fields forbidden on CANCELLED (repository trace + mapper reproduction; PostgreSQL/HTTP regression and BE fix not run). Legacy compatibility-wrapper validation/atomicity, ASCII Id vs UUID storage, Profile current-input retry, Setup duration/tone/voiceConfig round-trip and existing-Profile regeneration polling limits are documented, not repaired by FOUNDATION-02.
-- **Real Provider Runtime Verification:** The Product Intelligence OpenAI adapter is implemented and configuration failure is tested, but no live request was run because `OPENAI_API_KEY` and `RECUT_OPENAI_MODEL` are unavailable. Creative Angle uses deterministic offline reasoning only; a real adapter and evaluated free-form safety policy are not implemented.
+- **Real Provider Runtime Verification:** Product Intelligence, Control Script and Creative Angle OpenAI adapters are implemented. Script/Angle SDK request/output/error behavior is mock-validated only; live execution and creative/language/claim-safety quality remain TODO VERIFY. Creative Angle application still selects deterministic reasoning and its BE policy rejects free-form output; real activation and authoritative free-form safety acceptance are not implemented. No paid call was run.
 - **Distributed Job Execution:** The polling dispatcher runs inside the Fastify web process. PostgreSQL stores business Job state, but pg-boss leasing and a separate worker process remain future work.
 - **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
-- **Later Generation Stages:** Control Script/Storyboard V1 contract is FROZEN, but its routes, persistence/worker, provider and frontend integration are not implemented. Pattern Retrieval, Intervention Selection, Controlled Variant Generation and Video Render/Export remain outside this slice. The wider demo remains frontend-local.
+- **Later Generation Stages:** Control Script/Storyboard V1 contract is FROZEN and AI capability is implemented/offline validated; its routes, persistence/worker and frontend integration are not implemented. Pattern Retrieval, Intervention Selection, Controlled Variant Generation and Video Render/Export remain outside this slice. The wider demo remains frontend-local.
 - **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
 
 ---
 
 ## 4. Current Blockers
 
-No CS-CONTRACT-01 contract acceptance blocker remains. Applicable validation and local review PASS/
-APPROVED; task and semantic manifest FROZEN. Original 52 dirty status entries and staged cache deletions
-are preserved by the reviewed before-edit scope. No Control Script runtime implemented; next owner
-tasks must prove application/DB/UX/provider behavior. FOUNDATION-02, FOUNDATION-01/01.1 and TASK-GOV01
+Real Creative Angle production activation is blocked by BE-owned exact-template acceptance in
+[validator](../../server/src/integrations/ai/creative-angle.ts), fake-only [composition](../../server/src/main.ts)
+and missing private-error classification in [workflow](../../server/src/workflows/creative-angle/service.ts).
+CA-AI-REAL-01 finishes its safe AI implementation/evaluation, but cannot achieve READY FOR PRODUCTION
+ACTIVATION without separately authorized BE/INTEGRATION work and reviewed safety acceptance. The
+blocker is reproduced offline with valid AI output, not inferred from a folder name. No contract gap.
+
+No CS-AI-01 offline acceptance blocker remains; the frozen contract is unchanged. BE and FE Script
+runtime remain separate unimplemented owner work. AI mocks do not prove live model quality,
+application/DB/UX behavior or claim-safety acceptance. FOUNDATION-02, FOUNDATION-01/01.1 and TASK-GOV01
 retain their prior DONE evidence. Failed-Profile cancellation remains a separate BE follow-up.
+
+The routed Creative Angle page currently uses local demo candidates/selection even for project
+routes; reconnecting persisted server-backed approval is separate FE/INTEGRATION work. The
+FE-INSIGHT-REMOVE-01 card removal is complete and does not establish that integration or rerun DB E2E.
 
 Historical offline TASK-UX01 acceptance: PostgreSQL/Testcontainers integration passed 16/16 and Playwright passed 3/3 with clean exit code 0. Existing development sessions on 3001/5173 were preserved; ignored test-only configuration isolated backend 3002 and frontend preview 5174 without changing tracked runtime configuration. Workflow UX/Creative Angle and `CONTROL_SCRIPT_READY = YES` remain prior product state; FOUNDATION-02 did not rerun or grant implementation authority from those gates.
 
@@ -169,7 +194,7 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 - **Database:** PostgreSQL 18.6, pgvector 0.8.6, Drizzle ORM/Kit, bounded `node-postgres` Pool
 - **Async Work:** PostgreSQL `jobs` business records and an in-process polling dispatcher; pg-boss remains the accepted future distributed executor
 - **Storage:** PostgreSQL metadata plus repository-local demo media; S3-compatible object storage remains a future adapter
-- **AI Orchestration:** Replaceable TypeScript Product Intelligence and Creative Angle provider boundaries; deterministic offline paths verified, optional Product Intelligence OpenAI adapter runtime-unverified; no real Creative Angle adapter
+- **AI Orchestration:** Four deterministic capabilities verified; Product Intelligence/Script/Creative Angle OpenAI adapters implemented, live runtime/quality TODO VERIFY. Angle and Script factories remain AI-owned, awaiting authorized BE composition; Angle additionally needs approved free-form acceptance/error mapping.
 - **Testing:** Node test runner via `tsx`, Vitest/React Testing Library, Testcontainers PostgreSQL/pgvector, Playwright, static boundaries and contract drift checks
 
 > See canonical SOT: [`docs/engineering/tech-stack.md`](../engineering/tech-stack.md).
@@ -206,9 +231,10 @@ mapping is audited contract design; Script persistence/concurrency is not yet im
 
 ## 8. Current Validation Status
 
-CS-CONTRACT-01 reran applicable contracts/generation/drift/boundaries/docs/governance/lint/typecheck/
-unit/frontend/AI/DB-journal/build/scope/diff gates. DB runtime, E2E, visual/manual QA and older task-scope
-rows remain historical; no runtime implementation changed. Contract fixtures are not Script runtime proof.
+FE-INSIGHT-REMOVE-01 verified typecheck, lint, 37 frontend tests, production build, boundaries, docs,
+task scope and a browser matrix for the two demo pages. Other rows retain prior task evidence:
+CA-AI-REAL-01 verified contract drift, Node tests, offline factory/capability smoke and targeted
+real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rerun for this UI task.
 
 | Command | Status | Notes |
 |---|---|---|
@@ -217,6 +243,13 @@ rows remain historical; no runtime implementation changed. Contract fixtures are
 | `npm run contracts:check` | PASS | Generated public/internal types synchronized |
 | `npm run boundaries:check` | PASS | FE/BE/AI static import boundaries |
 | `npm run docs:check` | PASS | Local Markdown links |
+| Real Angle AI evaluation | PASS | CA-AI-REAL-01: `node --import tsx --test ai/evaluation/creative-angle-real.test.ts`, 20/20 offline SDK + hand-authored mock quality fixtures |
+| Real Angle activation probe | BLOCKED (verified) | AI-valid free-form mock output fails existing BE exact-template policy; fake still passes, no network/DB |
+| CA-AI-REAL-01 task scope | PASS | Immutable before-edit content baseline binds HEAD/authority and preserves ten prior CS-AI-01 dirty files. Task-local paths only; not semantic/ignored/external attestation |
+| FE-INSIGHT-REMOVE-01 task scope | PASS | Immutable before-source-edit baseline preserves 17 prior CS/Angle AI dirty paths; exact task-local content deltas only. Path comparison excludes ignored captures/scripts and is not whole-tree/semantic attestation |
+| Script AI evaluation | PASS | CA-AI-REAL-01 reran unchanged suite: `node --import tsx --test ai/evaluation/control-script.test.ts`, 17/17 offline + mock SDK |
+| Script contract/reference tests | PASS | CS-AI-01: `node --test tests/governance/control-script-contract.test.mjs`, 13/13 |
+| CS-AI-01 task scope | PASS | Clean checkout before deriving task; immutable baseline contains only the new authorized spec. HEAD/authority-bound content comparison; exact paths only, not semantic/ignored/external attestation |
 | `npm run test:governance` | PASS | CS-CONTRACT-01: 104/104 (44 architecture + 36 scope + 11 API + 13 Script contract/reference tests); negative fixtures intentionally reject violations |
 | CS-CONTRACT-01 task scope | PASS | Original before-edit hashes/HEAD/authority/ownership; initial 52 dirty entries preserved; 23 task-local non-ignored paths, local path-only evidence, not whole-tree/ignored-file attestation |
 | FOUNDATION-02 task scope | PASS | Reviewed immutable original before-edit manifest; HEAD/task/ownership binding, initial 42 dirty paths preserved; path-only local evidence, not CI/whole-tree cleanliness |
@@ -226,13 +259,13 @@ rows remain historical; no runtime implementation changed. Contract fixtures are
 | `npm run lint` | PASS | 0 errors; 10 existing Fast Refresh warnings |
 | `npm run typecheck` | PASS | Application and foundation TypeScript configs |
 | `npm run test` | PASS | 38/38 unit/backend/contract/proxy/API tests |
-| `npm run test:frontend` | PASS | 37/37 transport, mapper, Product/Profile, Setup, Angle and workflow tests; includes concurrent-edit navigation protection |
-| `npm run ai:check` | PASS | Deterministic simulation smoke; no live provider claim |
+| `npm run test:frontend` | PASS | FE-INSIGHT-REMOVE-01: 37/37 transport, mapper, Product/Profile, Setup, Angle and workflow tests; includes concurrent-edit navigation protection |
+| `npm run ai:check` | PASS | CA-AI-REAL-01: four deterministic capabilities plus explicit Angle factory's fake mode; no live provider claim |
 | `npm run db:check` | PASS | Drizzle migration journal valid |
 | `npm run db:test` | PASS (historical) | Prior 16/16 PostgreSQL/pgvector tests; not rerun for contract-only CS-CONTRACT-01 (no persistence/runtime change) |
-| `npm run build` | PASS | CS-CONTRACT-01: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run build` | PASS | FE-INSIGHT-REMOVE-01: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings |
 | `npm run test:e2e` | PASS (historical) | Prior 3/3, isolated backend 3002/frontend 5174; not rerun for contract-only CS-CONTRACT-01 |
-| Workflow visual QA | PASS | 56 viewport captures across Product/Setup/Angle in light/dark at 375×812, 768×1024, 1440×900, 1920×1080; Angle cards visually inspected in all eight combinations; no horizontal overflow/sidebar overlap; selected secondary text ≥4.5:1 |
+| Workflow visual QA | PASS | FE-INSIGHT-REMOVE-01: 16 demo Setup/Angle route/theme/viewport combinations and 32 captures at 375×812, 768×1024, 1440×900, 1920×1080. Both cards absent, main content fills released width, no horizontal overflow/sidebar overlap, remaining actions and selection work in both themes, zero page errors. Prior Product/contrast evidence retained; no new server/DB integration claim |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
 | `git diff --check` | PASS | No whitespace errors |
 
@@ -240,16 +273,26 @@ rows remain historical; no runtime implementation changed. Contract fixtures are
 
 ## 9. Next Concrete Step
 
-**Authorize independent Control Script V1 owner implementation tasks**
+**Authorize real Creative Angle backend activation without weakening safety**
 
-CS-CONTRACT-01 is FROZEN: BE/FE/AI can implement independently against
+Real Angle adapter/factory and mock evaluation are available. A separate BE/INTEGRATION task must
+review free-form grounding/claim-safety acceptance alongside the retained deterministic policy,
+map private AI error/transient classifications into existing failure semantics, and compose explicit
+provider selection using existing configuration conventions. Preserve ownership, atomic persistence,
+three-attempt retries and offline CI; verify negative outputs and recovery before live activation.
+Live model access and actual creative/language/safety quality require separate verification.
+
+The existing Control Script AI handoff also remains available for its separate BE task:
+
+CS-CONTRACT-01 is FROZEN and CS-AI-01 supplies a callable AI handoff against
 [the pinned contract](../../contracts/frozen/control-script-v1.json) and
 [handoffs](../product/control-script-contract.md). BE needs five routes, Job dispatch, transactional
 version/confirmation/context guards and PostgreSQL evidence; FE needs editor/polling/recovery and safe
-errors; AI needs stateless structured generation/evaluation. Consumer upgrades precede activation of
-new CONTROL_SCRIPT Job results. No owner task/runtime implementation is started by this freeze.
+errors. BE must call the explicit AI provider/capability boundary and independently validate context,
+ownership, semantic/claim safety and trusted provenance before atomic persistence. Consumer upgrades
+precede activation of new CONTROL_SCRIPT Job results. No BE/FE runtime is implemented by CS-AI-01.
 Existing failed-Profile cancellation and other foundation legacy findings remain separate follow-ups.
-Retrieval, variants/video and deployment are not authorized; CS-CONTRACT-01 stops after its report.
+Retrieval, variants/video and deployment remain outside the completed AI task.
 
 ---
 

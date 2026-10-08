@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { extractProductFacts } from '../capabilities/product-intelligence';
 import { planControlledVariant } from '../capabilities/variant-planning';
 import { generateCreativeAngles } from '../capabilities/creative-angle-generation';
+import { generateControlScript } from '../capabilities/control-script-generation';
+import { controlScriptFixture } from './control-script-fixtures';
+import { generateCreativeAnglesWithProvider } from '../capabilities/creative-angle-real';
+import { creativeAngleProvider } from '../providers/creative-angle';
+import { realAngleFixture } from './creative-angle-real-fixtures';
 
 const product = await extractProductFacts({ taskId: 'smoke', input: {
   name: 'Local skincare input', brand: 'Demo', category: 'Skincare', description: 'User-supplied brief',
@@ -20,4 +25,12 @@ const angles = await generateCreativeAngles({ taskId: 'angle-smoke', projectId: 
 });
 assert.equal(angles.candidates.length, 3);
 assert.equal(new Set(angles.candidates.map(c => c.angleType)).size, 3);
+const script = await generateControlScript(controlScriptFixture());
+assert.equal(script.provenance.simulated, true);
+assert.equal(script.content.scenes[0].startSeconds, 0);
+assert.equal(script.content.scenes.at(-1)?.endSeconds, 15);
+assert.ok(script.content.scenes.some(s => s.functionalRole === 'DEMO'));
+const configuredAngles = await generateCreativeAnglesWithProvider(realAngleFixture().input, creativeAngleProvider());
+assert.equal(configuredAngles.candidates.length, 3);
+assert.equal(configuredAngles.provenance.simulated, true);
 console.log('AI capability import/structured-output smoke passed (simulation only)');
