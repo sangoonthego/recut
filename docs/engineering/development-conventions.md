@@ -8,7 +8,8 @@
 
 Node 24 LTS is the selected production-direction baseline; the current Product/Profile slice is
 verified on Node 22.14.0. Use the root npm lockfile. `npm install`, then `npm run dev` for the
-frontend. API-backed Product/Profile work also requires the Compose PostgreSQL service, migrations,
+frontend. API-backed Product/Profile work also requires initialized PostgreSQL (local Compose or
+verified Neon shared-dev), migrations,
 and the separate Fastify process described in [server setup](../../server/README.md). The existing
 broader demo still runs without Docker, a database, or an AI account.
 
@@ -68,6 +69,34 @@ Only backend/dev-proxy code reads `RECUT_DEV_TOKEN`, `DATABASE_URL`, `RECUT_AI_P
 Never put secrets in `VITE_*`, source, fixtures, screenshots or generated contracts.
 Local token authentication is a development stand-in, not production identity.
 The server binds loopback and refuses `NODE_ENV=production`.
+
+### Neon shared development connection
+
+[NEON-DEV-01](../../tasks/NEON-DEV-01.md) connected this working directory's ignored `.env` to
+project `tiny-pond-22967474`, branch `shared-dev` (`br-sweet-boat-b3p9u3p9`). `.neon` holds ignored
+local branch context. Only `DATABASE_URL` changed; `POSTGRES_*` still configures local Compose.
+The backend also reads `DATABASE_POOL_MAX`, `DATABASE_IDLE_TIMEOUT_MS` and
+`DATABASE_STATEMENT_TIMEOUT_MS`; their existing values are preserved. Drizzle CLI reads
+`process.env.DATABASE_URL`, so explicitly load the intended environment before any connection check.
+
+The pooled Neon URL uses `sslmode=verify-full`. The unchanged backend pool and Drizzle passed
+read-only queries with certificate-verified TLS 1.3. [NEON-DB-01](../../tasks/NEON-DB-01.md) then applied
+the six unchanged accepted migrations to the verified empty branch: PostgreSQL 18.6, installed
+pgvector 0.8.6, exact six-row ledger and 23-table physical schema verified. Bootstrap used a direct
+URL only in process memory; ordinary pooled .env stayed byte-identical. No business data was seeded.
+Schema-backed Drizzle/repository reads and Fastify GET injection passed in read-only transactions;
+full startup/workflow E2E was not run. Schema readiness does **not** establish production readiness.
+Backend main provisions a user and starts recovery/workers, so it is not a read-only validation tool.
+Future shared migrations, startup/business writes or data-mutating checks require task authority;
+never reset or push schema on shared-dev. Production remains untouched. See
+[database operating limits](../../database/README.md#neon-shared-development-database).
+
+The original local `.env` is in the ignored, owner-restricted
+`.env.local-postgres.neon-dev-01.backup`; the temporary credential pull was removed after verification.
+Restore only `DATABASE_URL` from that backup with a local editor if other settings have since changed.
+Restoring the entire backup is safe only when no later unrelated configuration edits would be lost.
+The connection task verified byte-exact reconstruction in memory, without switching the active target
+back or printing credentials. Keep the backup private; never commit it or paste its contents into logs.
 
 The Product/Profile runtime persists ownership, idempotency commands, jobs, AI runs and versioned
 profiles in PostgreSQL transactions. The polling executor currently runs inside the Fastify process;
