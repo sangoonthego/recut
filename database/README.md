@@ -43,6 +43,37 @@ approved metadata; do not reset a populated database or regenerate its historica
 
 Drizzle's migration ledger lives in its own `drizzle` schema and is not a business table.
 
+## Neon shared development database
+
+[NEON-DEV-01](../tasks/NEON-DEV-01.md) established the private local connection;
+[NEON-DB-01](../tasks/NEON-DB-01.md) initialized project `tiny-pond-22967474`, branch `shared-dev`
+(`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
+verified. All six accepted migrations and their exact ledger hashes/order match the repository.
+Independent read-only verification matches 23 business tables, 275 columns, 23 primary keys,
+52 RESTRICT foreign keys, nine uniques, 46 checks and 18 explicit indexes (50 including key indexes).
+No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
+This is shared-development schema readiness, not staging/production or complete application E2E.
+
+The application `.env` keeps its pooled `DATABASE_URL` with `sslmode=verify-full`; its pool/timeouts
+and `POSTGRES_*` local Compose values are unchanged. Bootstrap used an authoritatively verified
+branch-specific direct URL only in the migration process's environment, never in a committed file.
+Credentials were not printed or persisted. Normal migration tooling reads whichever DATABASE_URL
+is loaded; it does **not** independently validate Neon branch identity or serialize external runners.
+Do not run `db:migrate` blindly against the active shared target. Future migration/data work needs
+its own approved task, direct target verification, preflight and recovery review; never use push/reset.
+
+`npm run db:inspect` is read-only and loads `.env`; its table/version output is not a replacement
+for relational/ledger validation. Never run ordinary E2E or mutation-capable checks on shared-dev.
+Existing `db:test` owns an isolated Testcontainers URI, but requires Docker availability. Backend
+`main.ts` provisions the development owner and runs job recovery/dispatch; it is not a read-only smoke.
+NEON-DB-01 used repository reads and Fastify GET injection in read-only transactions without workers.
+
+The ignored owner-restricted `.env.local-postgres.neon-dev-01.backup` remains recoverable. Restore
+only its DATABASE_URL when newer unrelated settings must survive; copying the whole backup would
+replace those settings. The local setup below is for Compose: do not overwrite an existing Neon
+`.env` with the example. Local bearer authentication remains development-only; schema bootstrap
+does not authorize Auth, provider activation, services, deployment or new workflow behavior.
+
 ## Local setup
 
 Requirements: Node dependencies installed, Docker Desktop running, and enough free disk space

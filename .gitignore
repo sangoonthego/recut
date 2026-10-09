@@ -16,6 +16,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Neon local project/branch context; credentials remain in ignored environment files.
+.neon
 .recut-data/
 *.pending
 public/screenshots
