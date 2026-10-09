@@ -9,6 +9,14 @@ PostgreSQL Testcontainers integration coverage, and Playwright. The Product Info
 Product Profile path has automated browser coverage; later Generation stages still require
 the broader E2E coverage described below.
 
+## 0. Backend testcase-first gate
+
+Before behavioral BE implementation, define and use the task's
+[Test Contract](backend-test-contract.md): source-grounded Given/When/Then matrix, DB effects,
+Case-ID automated tests and a pre-change baseline. Final validation traces each required case
+to actual assertions/results; setup failure is not meaningful RED and unavailable execution is
+not PASS. The SOT includes safe fixture rules, preserved-behavior exceptions and oracle-change policy.
+
 ## 1. Static Validation
 
 Run the repository's actual commands:

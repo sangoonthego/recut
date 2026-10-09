@@ -15,10 +15,16 @@ Read [root AGENTS](../../../AGENTS.md), [quality/qa-strategy.md](../../../docs/q
 [architecture](../../../docs/architecture/app-architecture.md). For selected test/runtime
 tools, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
+For backend scenarios/baselines, read [Test Contract](../../../docs/quality/backend-test-contract.md).
 
 ## Audit and implementation workflow
 
-Inspect package scripts and changed paths before choosing checks. Test observable behavior and negative paths, not just file wording. Use isolated temporary data; never modify production state. Add regression assertions for demonstrated failures and separate domain/HTTP tests from browser coverage.
+Inspect package scripts and changed paths before choosing checks. For behavioral BE work, derive
+Given/When/Then cases from approved sources before implementation and map them to Case-ID tests.
+Run a pre-change baseline and distinguish behavioral RED from infrastructure failure; preserve
+the source-grounded oracle through the final run. Test observable behavior and negative paths,
+not just file wording. Use isolated temporary data; never use the shared Neon URL for mutations.
+Add regression assertions for demonstrated failures and separate domain/HTTP tests from browser coverage.
 
 ## Protected areas
 
@@ -47,3 +53,4 @@ npm run docs:check
 
 Report exact commands/results and coverage limits; no invented PASS or skipped failures.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
+For BE report case-level baseline/final coverage and any NOT_RUN/UNAVAILABLE acceptance gate.

@@ -99,6 +99,15 @@ Retain the existing Optimizer flow; see [pipeline semantics](docs/product/pipeli
 - Use generated DTOs; map domain/persistence/view differences explicitly.
 - Long AI/media work is async and recoverable. Retry must not duplicate artifacts.
 
+## Backend testcase-first acceptance
+
+Before behavior-changing BE implementation, prepare the task's source-grounded Test Contract,
+author or identify its automated tests, and record a pre-change baseline. Follow the canonical
+[backend testcase workflow](docs/quality/backend-test-contract.md). Case IDs link approved
+scenarios to observable API/domain/DB assertions and final evidence. Expected behavior must not
+be rewritten to fit the implementation; frozen wire/domain sources retain their authority.
+Reuse meaningful existing tests for preserved behavior; documentation-only work is exempt.
+
 ## Audit before change
 
 ### Code organization

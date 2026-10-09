@@ -37,6 +37,15 @@ than silently widening objective, hard protections, contract or cross-layer flag
 Referenced contracts should be pinned to the frozen revision in Context/requirements before
 independent implementation. No missing endpoint may be invented by an implementation task.
 
+Behavior-changing BE tasks additionally require a **Test Contract** section before product code:
+inline case matrix or an explicit case-document link, pinned sources, Given/When/Then, expected
+public/domain results and DB effects, test mapping and pre-change baseline evidence. Follow the
+[QA testcase SOT](../docs/quality/backend-test-contract.md) and the updated BE template. Scenarios
+determined by approved intent can be derived without a second permission request. Pure planning/docs
+may record N/A with a reason; completed tasks are not retroactively given fabricated RED evidence.
+BE reports add TEST CONTRACT, BASELINE, CASE COVERAGE and unavailable/deferred cases to the standard
+report. Existing path scope checks do not prove scenario semantics or test-before-code chronology.
+
 ## Templates
 
 | Type | Template | Intended permission |

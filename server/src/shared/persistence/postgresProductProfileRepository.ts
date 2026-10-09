@@ -284,23 +284,69 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async requeueProductProfileJob(jobId: string, ownerUserId: string) {
-    const current = await this.getOwnedProductProfileJob(jobId, ownerUserId);
-    if (!current) return undefined;
-    if (['QUEUED', 'RUNNING', 'SUCCEEDED'].includes(current.status)) return current;
-    if (current.status !== 'FAILED_RETRYABLE') throw new ProductProfileJobStateError('JOB_NOT_RETRYABLE');
-    const [row] = await this.database.update(jobs).set({ status: 'QUEUED', stage: null, errorCode: null, errorMessage: null, updatedAt: now() })
-      .where(eq(jobs.id, jobId)).returning();
-    return jobRecord(row);
+    return this.database.transaction(async (transaction) => {
+      // Serialize retry eligibility with cancellation and worker claim on the owned Job.
+      const locked = await transaction.execute<{ id: string }>(sql`
+        select j.id from ${jobs} j
+        inner join ${projects} p on p.id = j.project_id
+        where j.id = ${jobId} and j.job_type = 'PRODUCT_PROFILE' and p.owner_user_id = ${ownerUserId}
+        for update of j
+      `);
+      if (!locked.rows[0]) return undefined;
+      const [current] = await transaction.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+      if (!current) return undefined;
+      if (['QUEUED', 'RUNNING', 'SUCCEEDED'].includes(current.status)) return jobRecord(current);
+      if (current.status !== 'FAILED_RETRYABLE') throw new ProductProfileJobStateError('JOB_NOT_RETRYABLE');
+      const [row] = await transaction.update(jobs).set({ status: 'QUEUED', stage: null, errorCode: null, errorMessage: null, updatedAt: now() })
+        .where(eq(jobs.id, jobId)).returning();
+      return jobRecord(row);
+    });
   }
 
   async cancelProductProfileJob(jobId: string, ownerUserId: string) {
-    const current = await this.getOwnedProductProfileJob(jobId, ownerUserId);
-    if (!current) return undefined;
-    if (current.status === 'CANCELLED') return current;
-    if (!['QUEUED', 'FAILED_RETRYABLE'].includes(current.status)) throw new ProductProfileJobStateError('JOB_NOT_CANCELLABLE');
-    const [row] = await this.database.update(jobs).set({ status: 'CANCELLED', stage: null, updatedAt: now(), completedAt: now() })
-      .where(eq(jobs.id, jobId)).returning();
-    return jobRecord(row);
+    return this.database.transaction(async (transaction) => {
+      // 1. Validate ownership and lock the specific job row atomically
+      // This serializes cancel against worker claimNextProductProfileJob()
+      const locked = await transaction.execute<{ id: string }>(sql`
+        select j.id from ${jobs} j
+        inner join ${projects} p on p.id = j.project_id
+        where j.id = ${jobId} and j.job_type = 'PRODUCT_PROFILE' and p.owner_user_id = ${ownerUserId}
+        for update of j
+      `);
+
+      if (!locked.rows[0]) {
+        // Job not found or not owned by the requesting user
+        return undefined;
+      }
+
+      // 2. Read the authoritative locked job state within this transaction
+      const [current] = await transaction.select().from(jobs)
+        .where(eq(jobs.id, jobId)).limit(1);
+      if (!current) return undefined;
+
+      // 3. Replay check: already CANCELLED returns existing record unchanged (JR-TC-004)
+      if (current.status === 'CANCELLED') {
+        return jobRecord(current);
+      }
+
+      // 4. Eligibility check: only QUEUED and FAILED_RETRYABLE may be cancelled (JR-TC-005, JR-TC-006, JR-TC-015)
+      if (!['QUEUED', 'FAILED_RETRYABLE'].includes(current.status)) {
+        throw new ProductProfileJobStateError('JOB_NOT_CANCELLABLE');
+      }
+
+      // 5. Atomic state update: reset status, stage, error fields, and update timestamps (JR-TC-001, JR-TC-003)
+      const timestamp = now();
+      const [updated] = await transaction.update(jobs).set({
+        status: 'CANCELLED',
+        stage: null,
+        errorCode: null,
+        errorMessage: null,
+        updatedAt: timestamp,
+        completedAt: timestamp,
+      }).where(eq(jobs.id, jobId)).returning();
+
+      return jobRecord(updated);
+    });
   }
 
   async recoverInterruptedProductProfileJobs() {

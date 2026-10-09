@@ -30,13 +30,17 @@ export function jobDto(job: ProductProfileJobRecord): Dto['Job'] {
     updatedAt: job.updatedAt.toISOString(),
   };
   if (job.stage) base.stage = job.stage;
-  if (job.result) base.result = job.result;
-  if (job.errorCode) base.error = {
-    code: job.errorCode,
-    message: job.errorMessage ?? 'Product Profile generation failed.',
-    details: {},
-    requestId: `job_${job.id}`,
-    retryable: job.status === 'FAILED_RETRYABLE',
-  };
+  if (job.status === 'SUCCEEDED' && job.result) {
+    base.result = job.result;
+  }
+  if (['FAILED_RETRYABLE', 'FAILED_FINAL'].includes(job.status) && job.errorCode) {
+    base.error = {
+      code: job.errorCode,
+      message: job.errorMessage ?? 'Product Profile generation failed.',
+      details: {},
+      requestId: `job_${job.id}`,
+      retryable: job.status === 'FAILED_RETRYABLE',
+    };
+  }
   return base;
 }

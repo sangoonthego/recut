@@ -13,6 +13,22 @@ lineage; media binaries remain outside the database.
 Never use `drizzle-kit push` for deployment and never rewrite a migration that may have been
 applied. Generate forward-only SQL, then review it manually.
 
+## Required migration metadata
+
+Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
+These are deployment inputs, not disposable build caches. A fresh clone cannot run the
+Drizzle migrator without the journal. The latest `0005_snapshot.json` is the generated
+baseline for the approved 23-table model, so future generation does not recreate those tables.
+
+The original metadata directory was excluded by `.gitignore` and never committed. The restored
+six-entry journal uses the SQL introduction commit's timestamp with monotonic offsets; it does
+not claim to reconstruct lost local generation timestamps. Existing SQL files are unchanged.
+The application migrator validates an applied hash prefix (including unchanged LF/CRLF forms),
+keeps the database's recorded timestamps, and uses a temporary compatible journal when needed.
+It never updates/deletes applied ledger rows. Unknown/reordered history or pending timestamps
+that predate applied history fail before new SQL executes. Resolve those cases from the original
+approved metadata; do not reset a populated database or regenerate its historical SQL.
+
 ## Table inventory
 
 | Group | Tables | Count |

@@ -25,6 +25,7 @@ required_reading:
   - docs/implementation/ownership.md
   - contracts/README.md
   - docs/implementation/slices/README.md
+  - docs/quality/backend-test-contract.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -62,6 +63,24 @@ Frontmatter protected_paths defaults to HARD_PROTECTED and wins over expected/su
 
 Honor approved artifacts, invariants, explicit mapping, safe errors and ownership. Independently repair routine implementation/test/local-tool consequences and document support; do not implement adjacent product layers. Only new semantic/security/destructive authority needs human approval.
 
+## Test Contract
+
+Status: DRAFT. Replace every placeholder before behavioral implementation; this template grants no authority.
+Pin approved requirement/feature/frozen-contract references and record the matrix revision or content hash.
+Use an inline matrix or link a task-scoped case document. Follow the [testcase SOT](../../docs/quality/backend-test-contract.md).
+
+| Case ID | Source / acceptance criterion | Given / fixture | When | Then: public/domain result + DB effects | Test file/title + level | Baseline |
+|---|---|---|---|---|---|---|
+| TASK-TC-001 | Approved source section | Isolated valid context | Command/operation | Exact response/state; persisted changes and forbidden changes | Actual case-ID test + unit/HTTP/DB | NOT_RUN |
+| TASK-TC-002 | Approved failure/invariant | Invalid/conflicting context | Command/operation | Exact rejection; safe errors; no partial writes | Actual case-ID negative test | NOT_RUN |
+
+Cover relevant happy path, invalid inputs, ownership, prerequisites, revision/stale context,
+replay/conflicts, transaction/concurrency and Job retry/cancel/recovery. Mark genuinely irrelevant
+dimensions N/A with rationale, not fabricated scenarios. Author/reuse tests and execute the baseline
+before product code. Record meaningful RED or existing-behavior GREEN; setup failures are UNAVAILABLE.
+Do not weaken assertions/change fixtures to make incorrect behavior pass. Final evidence maps every
+required Case ID to PASS/FAIL/NOT_RUN/UNAVAILABLE and its actual command/result.
+
 ## Stop Conditions
 
 Classify surprises AUTO_RESOLVE / SELF_EXPAND_WITHIN_TASK / HARD_STOP under the execution SOT. Missing physical spec, unpredicted support or routine red validation is not automatically BLOCKED; diagnose/repair/revalidate within the three-cycle budget.
@@ -80,3 +99,5 @@ After applicable validation PASS and verified final state, update affected curre
 ## Final Report Format
 
 Use every standard field in tasks/README.md: TASK, TYPE, STATUS, SUMMARY, FILES CHANGED, ALLOWED PATH VIOLATIONS, PROTECTED PATH MODIFICATIONS, CONTRACT MODIFICATIONS, OUT-OF-SCOPE CHANGES, VALIDATION, BLOCKERS, FOLLOW-UP TASKS and CURRENT-STATE UPDATED.
+For behavioral work also report TEST CONTRACT (path/revision), BASELINE, CASE COVERAGE and remaining
+NOT_RUN/UNAVAILABLE cases. N/A is valid only for documented non-behavioral work.

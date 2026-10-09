@@ -15,10 +15,15 @@ Read [root AGENTS](../../../AGENTS.md), [engineering/api-contract.md](../../../d
 [architecture](../../../docs/architecture/app-architecture.md). For runtime and persistence
 choices, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
 [registry](../../../docs/index.md) for additional topic-specific sources.
+For behavioral changes, read [backend Test Contract](../../../docs/quality/backend-test-contract.md).
 
 ## Audit and implementation workflow
 
-Read server/AGENTS.md. Trace handler→workflow→domain→repository and current lock/transaction semantics. Apply ownership and business validation before persistence. Cover retry replay, interruption and invalid outputs; retain local-only limitations unless migration is authorized.
+Read server/AGENTS.md. Trace handler→workflow→domain→repository and current lock/transaction semantics.
+Before behavioral code, prepare the active task's source-grounded Test Contract, author/reuse Case-ID
+tests and record the pre-change baseline. Implement against those assertions; do not rewrite the
+oracle to fit incorrect code. Apply ownership and business validation before persistence. Cover
+retry replay, interruption and invalid outputs; retain local-only limitations unless migration is authorized.
 
 ## Protected areas
 
@@ -43,3 +48,4 @@ npm run boundaries:check
 
 No duplicate command artifacts, cross-owner leaks or bypassed controlled-change rules; startup/recovery checked.
 Report audited paths, implemented behavior, actual validation results and remaining limits.
+Report Test Contract revision, baseline and required-case coverage; unavailable execution is not PASS.

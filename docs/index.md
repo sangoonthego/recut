@@ -31,6 +31,16 @@ ReCut documentation is modular. Each topic has exactly one Source of Truth
 | Current project state | [`report/current-state.md`](report/current-state.md) |
 | Implementation roadmap | [`implementation/implementation-roadmap.md`](implementation/implementation-roadmap.md) |
 | QA | [`quality/qa-strategy.md`](quality/qa-strategy.md) |
+| Backend testcase-first acceptance workflow | [`quality/backend-test-contract.md`](quality/backend-test-contract.md) |
+
+Kế hoạch giao việc BE: [backend-plan.md](implementation/backend-plan.md). Đây là kế hoạch thực thi
+được suy ra từ roadmap và các contract đã freeze; các task tương lai vẫn cần scope riêng trước triển khai.
+Gap đăng ký/đăng nhập và các task AUTH theo owner đã được bổ sung ở backend-plan.md; mục tiêu
+Supabase Auth/JWT nằm trong [tech-stack SOT](engineering/tech-stack.md), chưa được triển khai.
+Gói P0 Job regression: [agent plan](implementation/job-regression-be-plan.md),
+[task BE-01 PARTIAL](../tasks/JOB-REGRESSION-BE-01.md), [original testcase matrix](quality/job-regression-test-contract.md).
+Job P0 closure: [remediation plan](implementation/job-regression-remediation-plan.md),
+[task BE-02 DONE](../tasks/JOB-REGRESSION-BE-02.md), [additive testcase agreement](quality/job-regression-remediation-test-contract.md).
 
 ## Precedence
 

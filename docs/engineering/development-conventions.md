@@ -27,7 +27,10 @@ Persist job IDs for refresh recovery, not imaginary progress or success.
 3. Shared API/AI contract changes start as CONTRACT tasks: review, validate/generate, freeze.
    Then separate BE/FE/AI tasks implement within their paths; an explicit INTEGRATION task wires
    layers and runs E2E. The sequence does not authorize one ordinary task to change every layer.
-4. Map materially different representations explicitly. Avoid passthrough ceremony.
+4. Before behavioral BE code, complete the [Test Contract](../quality/backend-test-contract.md),
+   author/reuse Case-ID automated tests and run the pre-change baseline. Implement against those
+   approved expectations; source changes, not implementation convenience, justify oracle updates.
+   Map materially different representations explicitly. Avoid passthrough ceremony.
 5. Run relevant checks plus task scope validation; classify failures before blocking. Repair
    routine issues and record necessary supporting paths without approval pauses, never invent
    another feature/contract/security decision. After PASS update verified affected current-state.

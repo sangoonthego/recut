@@ -11,6 +11,10 @@ intent-preserving test isolation or stale fixtures.
 
 - HTTP handles transport/auth/validation; workflows orchestrate; domain modules enforce invariants.
 - Use generated public/internal DTOs. Map private owner/storage fields rather than leaking records.
+- Before behavioral code, complete the active task's [Test Contract](../docs/quality/backend-test-contract.md),
+  write/reuse Case-ID tests and record their pre-change baseline. Implement against those assertions.
+- A missing feature or reproduced bug is a meaningful RED; broken setup/dependencies are not.
+  Keep case expectations source-grounded and record coverage/unavailable DB gates honestly.
 - Enforce ownership, approved versions, one intervention/change, locks and lineage server-side.
 - Validate AI schema then business meaning before persistence; integration adapters own provider calls.
 - Persist job acceptance/idempotency atomically. Retry reuses ID; immutable artifacts append versions.
