@@ -142,7 +142,42 @@ local review evidence, not a trusted CI attestation. Scripts can be bypassed abs
 branch protection. Use contract drift/import checks and review too. No hooks, GitHub owners or CI
 policy are invented in FOUNDATION-01.
 
+## Task naming convention and retention policy
+
+### Filename convention and tooling compatibility exception
+
+Active and canonical task specifications reside under `tasks/` using the exact pattern `tasks/<TASK-ID>.md`.
+The filename must match the internal uppercase `task_id` (`/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/`), as strictly
+enforced by repository scope validation tooling (`scripts/check-task-scope.mjs` lines 50 and 217:
+`Task filename must match task_id`). Template specifications under `tasks/_templates/` follow
+`${type}-task.md` (e.g., `BE-task.md`, `CONTRACT-task.md`) as enforced by governance test suites
+(`tests/governance/task-scope.test.mjs`). `tasks/README.md` retains its uppercase standard name.
+Renaming task specifications to lowercase kebab-case is strictly incompatible with existing repository
+scope checking tooling and governance tests without prior authorized governance tooling revision.
+
+### Retention and lifecycle cleanup policy
+
+Task specifications under `tasks/` are classified and managed under four lifecycle categories:
+
+1. **KEEP_ACTIVE:** Tasks in `READY`, `ACTIVE`, `IN_PROGRESS`, `PARTIAL`, `BLOCKED`, or `TODO VERIFY`
+   must never be deleted or archived while work remains open, pending, or blocked.
+2. **KEEP_CANONICAL:** Completed tasks (`DONE` or `FROZEN`) that define frozen machine contracts
+   (e.g., `CS-CONTRACT-01`), database bootstrap and migration foundations (e.g., `NEON-DB-01`, `DB-MIGRATION-META-01`),
+   core architecture/governance decisions (e.g., `FOUNDATION-01`, `TASK-GOV01`), or are actively cited by
+   canonical documentation and automated governance tests are permanently preserved as immutable lineage.
+3. **DELETE_SAFE:** Completed task files are eligible for safe removal only when ALL eight conditions hold:
+   - Status is genuinely DONE with all acceptance criteria verified.
+   - No unresolved actions or follow-ups remain.
+   - No active task depends on the file as an authoritative specification.
+   - No frozen contract or architecture decision depends exclusively on its content.
+   - Evidence is fully retained in Git history or canonical living documentation (`docs/report/current-state.md`).
+   - Removing the file introduces zero broken inbound markdown links across the workspace.
+   - No governance tooling, checker rule, or automated test references the file.
+4. **REVIEW_REQUIRED:** Completed tasks with human authorization prompts, ambiguous dependencies, or
+   superseded versions with retained references remain preserved pending explicit stakeholder review.
+
 ## Final report
+
 
 Every task reports these fields, even when blocked:
 
