@@ -9,6 +9,11 @@ Purpose: verify boundary contracts and observable behavior with isolated data.
 
 Tests must not use production data or credentials. A build is not a substitute for DB/browser checks; failures must not be hidden by snapshot updates.
 
+Behavioral backend tasks follow the [Test Contract workflow](../docs/quality/backend-test-contract.md).
+Prepare source-grounded scenarios and Case-ID tests before implementation; record their baseline
+and final results in the active task. Mutation fixtures must be isolated, never the shared Neon
+DATABASE_URL. Existing meaningful GREEN tests protect preserved behavior; missing setup is not RED.
+
 Creative Angle adds root contract/policy/provider/HTTP tests, real PostgreSQL batch/ONE selection/
 history/stale-context/retry concurrency, frontend rendering and mutation/error coverage, and a
 production-bundle browser scenario for generation → hard reload → explicit confirmation →

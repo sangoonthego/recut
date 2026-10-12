@@ -2,27 +2,30 @@
 
 ## 1. Current Phase
 
-**CA-AI-REAL-01 — Creative Angle real adapter IMPLEMENTED / mock VALIDATED; activation blocked**
+**Generation Phase 3 — Control Script scope/test preparation next; Job P0 VERIFIED**
 
-- **Status:** Real Creative Angle AI adapter/factory/evaluation implemented and mock-validated. Production activation requires separately authorized BE acceptance/error/composition work; live model quality TODO VERIFY.
+- **Status:** Job P0 is verified and closed; Control Script has frozen contracts/AI handoff but BE/FE runtime is pending. Real Creative Angle adapter remains mock-validated; production activation requires separate BE acceptance/error/composition work and live model quality verification.
 - **CA_AI_REAL_01_STATUS = PARTIAL** (AI implementation complete; production activation target not achieved)
+- **JOB_REGRESSION_BE_02_STATUS = DONE** (cancel/retry eligibility, mapper and all 25 JR/JRR cases verified; isolated PostgreSQL races/history PASS; docs dependency repaired by GOV-LINK-REPAIR-01)
 - **CS_AI_01_STATUS = DONE** (AI capability/evaluation only; no Script E2E completion)
 - **CS_CONTRACT_01_STATUS = FROZEN**
+- **DB_MIGRATION_META_01_STATUS = DONE** (clone-safe migration packaging and local PostgreSQL replay verified)
 - **BE_READY = YES**, **FE_READY = YES**, **AI_READY = YES** (frozen contract readiness, not runtime completion)
 - **FOUNDATION_02_STATUS = DONE**
 - **FOUNDATION_01_STATUS = DONE**
 - **FOUNDATION_01_VERIFICATION = PASS**
 - **AGENT_EXECUTION_GOVERNANCE_STATUS = DONE** (TASK-GOV01; governance-only)
+- **BE_TEST_FIRST_01_STATUS = DONE** (testcase-first workflow/template/skill adoption only)
 - **WORKFLOW_UX_STATUS = DONE**
 - **FE_INSIGHT_REMOVE_01_STATUS = DONE** (two insight cards removed; frontend/demo layout validated)
 - **CREATIVE_ANGLE_STATUS = DONE**
 - **CONTROL_SCRIPT_READY = YES**
-- **NEON_DB_01_STATUS = DONE** (shared-dev accepted schema bootstrap only)
+- **NEON_DB_01_STATUS = DONE** (shared-dev accepted schema bootstrap and read-only smoke only)
 - **NEON_SHARED_DEV_CONNECTION = READY**
 - **NEON_SHARED_DEV_SCHEMA = READY**
 - **NEON_SHARED_DEV_DB_READY = YES** (not staging/production or full workflow E2E)
-- **Last updated:** 2026-10-08
-- **Next concrete step:** Separate BE/INTEGRATION activation task for real Creative Angle: approved free-form acceptance/safety policy, private error mapping and explicit provider selection. Existing Script BE/FE handoff remains separate.
+- **Last updated:** 2026-10-09
+- **Next concrete step:** Prepare the scoped CS-BE-01 specification and testcase agreement for five frozen Control Script routes plus reused Job dispatch/persistence. Real Creative Angle activation remains separate BE/INTEGRATION work with reviewed safety acceptance.
 
 Product/UI readiness flags above remain historical upstream acceptance evidence, not newly reapproved
 runtime behavior by CS-CONTRACT-01. CONTROL_SCRIPT_READY means prerequisite readiness, not an implemented
@@ -32,11 +35,19 @@ Control Script feature.
 
 ## 2. What Is Working Now
 
+- **Product Profile Job Cancellation / Atomic Retry = VERIFIED (JOB-REGRESSION-BE-02):**
+  - [Repository](../../server/src/shared/persistence/postgresProductProfileRepository.ts) locks the owned, type-qualified Job before classifying retry/cancel state. Observed real PostgreSQL lock barriers verify both retry/cancel and claim/cancel orders. A stale retry cannot revive CANCELLED; worker-first cancellation returns 409 JOB_NOT_CANCELLABLE. Cancel clears current stage/errors atomically; rejected commands and replay retain input, attempts, timestamps and non-empty AI history.
+  - [Mapper](../../server/src/workflows/generate-product-profile/mappers.ts) emits result only for SUCCEEDED and error only for FAILED_RETRYABLE/FAILED_FINAL. Positive cancel returns 200; a separate invalid-DTO guard retains safe 500 validation. Legacy cancelled reads omit stale error without DB writes; corrupted failure records still fail validation.
+  - All 15 JR and 10 JRR acceptance IDs are mapped and PASS. Unit/HTTP 13/13 and focused PostgreSQL 17/17 independently reran on 2026-10-09. Source-bound implementation evidence retains full Node 58/58, full PostgreSQL 33/33 and isolated retry lifecycle 1/1 PASS. Before retry repair, PostgreSQL assertions caught resurrection and duplicate replay timestamp writes; no historical baseline is fabricated for BE-01.
+  - [GOV-LINK-REPAIR-01](../../tasks/GOV-LINK-REPAIR-01.md) repaired eleven historical teamwork link destinations with non-link bytes preserved; full docs gate PASS. [BE-02 closure](../../tasks/JOB-REGRESSION-BE-02.md) preserves original baseline/report and attributes GOV changes separately. The historical BE-01 PARTIAL report remains unchanged; current P0 proof comes from BE-02.
+
+- **Backend testcase-first acceptance = ADOPTED (BE-TEST-FIRST-01):** [QA workflow](../quality/backend-test-contract.md), root/scoped guidance, [BE task template](../../tasks/_templates/BE-task.md) and backend/testing skills require source-grounded Given/When/Then scenarios, Case-ID automated tests and a pre-code baseline for behavioral BE work. Expected behavior stays subordinate to frozen sources; unavailable infrastructure is not behavioral RED/PASS. The [24-case Control Script checklist](../quality/examples/control-script-testcases.md) is a starter specification only; Script automated-test mapping/execution and BE runtime remain unimplemented. Existing runtime/contracts/DB and prior completed-task evidence are preserved.
+
 - **Neon Shared Dev Database V1 = VERIFIED (NEON-DEV-01 / NEON-DB-01):**
   - Official Neon CLI 8.0.12 authenticated with the existing profile. Project `tiny-pond-22967474`, branch `shared-dev` (`br-sweet-boat-b3p9u3p9`) created non-destructively from `production`; production/default branch unchanged. Explicit local link used `--no-env-pull --no-config`.
   - Only backend `DATABASE_URL` in ignored `.env` changed to the pooled, certificate-verified SSL connection. All unrelated environment bytes/keys and local Compose credentials were preserved; the owner-restricted local backup supports byte-exact restoration. PostgreSQL-only temporary pull was removed after verification; no credentials tracked/staged or exposed.
   - After explicit bootstrap authority and direct human confirmation, authoritative branch/endpoint/database/role and empty preflight passed. Six unchanged accepted migrations applied through the existing Drizzle/node-postgres migrator using a direct URL only in process memory; pooled `.env` and original local backup stayed byte-identical. No production SQL, source/schema-version change or business data seed.
-  - Independent read-only catalog verification matches PostgreSQL 18.6, installed pgvector 0.8.6, six ordered ledger hashes, 23 business tables/275 columns, 23 PKs, 52 RESTRICT FKs, nine uniques, 46 checks and 18 explicit indexes (50 including key indexes). Types/nullability/defaults/check-expression structure and vector objects pass; 36 JSONB/one unsized vector column, no ANN index, no extra relations/extensions or PUBLIC business grants. All business tables remain empty.
+  - Independent read-only catalog verification on 2026-10-08 matched PostgreSQL 18.6, installed pgvector 0.8.6, six ordered ledger hashes, 23 business tables/275 columns, 23 PKs, 52 RESTRICT FKs, nine uniques, 46 checks and 18 explicit indexes (50 including key indexes). Types/nullability/defaults/check-expression structure and vector objects passed; 36 JSONB/one unsized vector column, no ANN index, no extra relations/extensions or PUBLIC business grants. All business tables were empty at verification.
   - Original pooled backend `SELECT 1`, schema-backed Drizzle read-only transaction, foundation/Profile repository reads and Fastify GET injection pass with certificate-authorized TLS 1.3. Health 200 and absent-project 404 are verified; no main startup/user provisioning/job recovery/worker/provider execution. Full application E2E and production readiness are not claimed.
 - **Real Creative Angle AI = IMPLEMENTED / mock VALIDATED (CA-AI-REAL-01):**
   - [Isolated installed-SDK adapter](../../ai/providers/creative-angle-openai.ts), [explicit factory](../../ai/providers/creative-angle.ts), [production prompt/exact context](../../ai/prompts/creative-angle.ts) and [candidate-quality/provenance boundary](../../ai/capabilities/creative-angle-real.ts) consume current canonical generated IO. No contract, BE/FE, persistence/lifecycle or existing deterministic-generator edits.
@@ -163,8 +174,8 @@ Control Script feature.
 
 ## 3. What Is Not Yet Complete
 
-- **Shared-dev application acceptance:** Connection/schema bootstrap and read-only backend smoke are complete; full worker/bootstrap/generation/UI E2E against shared-dev was not run. No data seeded. Existing local workflow acceptance remains historical; future shared-data writes need scoped authority, and production identity/deployment remains unimplemented.
-- **API Legacy Follow-ups:** Failed-retryable Profile cancellation retains error fields forbidden on CANCELLED (repository trace + mapper reproduction; PostgreSQL/HTTP regression and BE fix not run). Legacy compatibility-wrapper validation/atomicity, ASCII Id vs UUID storage, Profile current-input retry, Setup duration/tone/voiceConfig round-trip and existing-Profile regeneration polling limits are documented, not repaired by FOUNDATION-02.
+- **Shared-dev application acceptance:** Connection/schema bootstrap and read-only backend smoke are complete; full worker/bootstrap/generation/UI E2E against shared-dev was not run. No data was seeded during NEON-DB-01. Existing local workflow acceptance remains separate; future shared-data writes need scoped authority, and production identity/deployment remains unimplemented.
+- **API Legacy Follow-ups:** Job cancel/retry and PostgreSQL verification are complete in BE-02. Legacy compatibility-wrapper validation/atomicity, ASCII Id vs UUID storage, Profile current-input retry, Setup duration/tone/voiceConfig round-trip and existing-Profile regeneration polling limits remain separate findings; BE-02 did not repair them.
 - **Real Provider Runtime Verification:** Product Intelligence, Control Script and Creative Angle OpenAI adapters are implemented. Script/Angle SDK request/output/error behavior is mock-validated only; live execution and creative/language/claim-safety quality remain TODO VERIFY. Creative Angle application still selects deterministic reasoning and its BE policy rejects free-form output; real activation and authoritative free-form safety acceptance are not implemented. No paid call was run.
 - **Distributed Job Execution:** The polling dispatcher runs inside the Fastify web process. PostgreSQL stores business Job state, but pg-boss leasing and a separate worker process remain future work.
 - **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
@@ -176,9 +187,10 @@ Control Script feature.
 ## 4. Current Blockers
 
 No Neon connection/schema bootstrap blocker remains. NEON-DB-01 independently verified the accepted
-physical schema and read-only backend integration. Optional isolated Testcontainers rerun was unavailable:
-Docker Desktop Linux engine pipe was absent despite startup/readiness checks. No shared-data substitute
-or ordinary E2E was run. Original local configuration remains recoverable; no production-readiness claim.
+physical schema and read-only backend integration. The merged checkout also passes isolated
+Testcontainers acceptance (33/33) on 2026-10-09 after Docker recovery. No shared-dev business-write
+or ordinary E2E validation was run; original local configuration remains recoverable and production
+readiness is not claimed.
 
 Real Creative Angle production activation is blocked by BE-owned exact-template acceptance in
 [validator](../../server/src/integrations/ai/creative-angle.ts), fake-only [composition](../../server/src/main.ts)
@@ -190,7 +202,7 @@ blocker is reproduced offline with valid AI output, not inferred from a folder n
 No CS-AI-01 offline acceptance blocker remains; the frozen contract is unchanged. BE and FE Script
 runtime remain separate unimplemented owner work. AI mocks do not prove live model quality,
 application/DB/UX behavior or claim-safety acceptance. FOUNDATION-02, FOUNDATION-01/01.1 and TASK-GOV01
-retain their prior DONE evidence. Failed-Profile cancellation remains a separate BE follow-up.
+retain their prior DONE evidence. Product Profile cancel/retry, mapper isolation and real PostgreSQL concurrency/history are verified by JOB-REGRESSION-BE-02; its docs dependency is resolved. No Job P0 acceptance blocker remains.
 
 The routed Creative Angle page currently uses local demo candidates/selection even for project
 routes; reconnecting persisted server-backed approval is separate FE/INTEGRATION work. The
@@ -219,18 +231,20 @@ Live OpenAI adapter verification remains **TODO VERIFY** and requires external c
 
 ## 6. Database State
 
-NEON-DB-01 initialized the verified empty shared branch using six accepted immutable migrations, then
-independently verified its catalog/ledger/vector and read-only backend adapters. Schema sources unchanged.
-Historical local persistence/Testcontainers evidence is not proof of full shared-dev workflow acceptance.
-Existing scripts/scene JSONB mapping is audited contract design; Script persistence/concurrency is not
-yet implemented or verified.
+Business-slice database claims below retain prior evidence. DB-MIGRATION-META-01 reverified migration
+packaging, local PostgreSQL setup/repeat and isolated legacy/partial-history compatibility on 2026-10-08.
+CS-CONTRACT-01 itself reran only `db:check`; existing SQL/schema are unchanged. Script/scene JSONB
+mapping is audited contract design; Script persistence/concurrency is not yet implemented or verified.
+NEON-DB-01 separately initialized the empty shared-dev branch from the six accepted migrations and
+verified its catalog/ledger/vector plus read-only backend adapters on 2026-10-08. Historical local
+and Testcontainers acceptance does not establish full shared-dev workflow acceptance.
 
 - **Logical DB:** VERIFIED — 23 tables in [`database/schema/recut-db-v1.dbml`](../../database/schema/recut-db-v1.dbml) and the SQL reference.
 - **Physical Drizzle schema:** VERIFIED — [`server/src/shared/database/schema.ts`](../../server/src/shared/database/schema.ts).
-- **Migrations:** VERIFIED — six migrations apply from empty PostgreSQL; the ledger remains immutable and valid.
-- **Active Neon shared-dev:** VERIFIED — project `tiny-pond-22967474`, branch `shared-dev` (`br-sweet-boat-b3p9u3p9`), endpoint `ep-noisy-snow-b36io6e9`, database `neondb`, PostgreSQL 18.6 (c021049), installed vector 0.8.6, client TLS 1.3. Exact six-row Drizzle ledger/hash/order and 23-table/275-column catalog match accepted V1: 23 PKs, 52 RESTRICT FKs, nine uniques, 46 checks, 18 explicit/50 total indexes, 36 JSONB and one unsized vector. Only public/drizzle user schemas and expected relations; zero business rows, no PUBLIC business-table grants. No production SQL executed.
+- **Migrations:** VERIFIED — six unchanged SQL migrations apply from a fresh clone; required [journal](../../database/migrations/meta/_journal.json) and generated latest schema snapshot are now included rather than ignored. The original ignored metadata was never tracked; see [restoration/compatibility policy](../../database/README.md#required-migration-metadata). Applied hashes/timestamps remain intact; unknown/reordered history is rejected.
+- **Active Neon shared-dev:** VERIFIED on 2026-10-08 — project `tiny-pond-22967474`, branch `shared-dev` (`br-sweet-boat-b3p9u3p9`), endpoint `ep-noisy-snow-b36io6e9`, database `neondb`, PostgreSQL 18.6 (c021049), installed vector 0.8.6, client TLS 1.3. Exact six-row Drizzle ledger/hash/order and 23-table/275-column catalog matched accepted V1: 23 PKs, 52 RESTRICT FKs, nine uniques, 46 checks, 18 explicit/50 total indexes, 36 JSONB and one unsized vector. Only public/drizzle user schemas and expected relations; zero business rows at verification, no PUBLIC business-table grants. No production SQL executed.
 - **Backend/Drizzle smoke:** VERIFIED — original pooled config, schema-backed READ ONLY transactions, foundation/Profile repository reads and Fastify health/DB-backed absent-project GET injection; no startup/worker/provider or business-write execution. Direct migration URL was process-only; ordinary `.env`/backup unchanged.
-- **Local PostgreSQL baseline:** VERIFIED (historical) — PostgreSQL 18.6, installed pgvector 0.8.6 and exactly 23 public business tables. Original local `.env` securely backed up and byte-exact restoration verified in memory; local Compose variables unchanged.
+- **Local PostgreSQL baseline:** VERIFIED (historical) — PostgreSQL 18.6, installed pgvector 0.8.6 and exactly 23 public business tables. Original local `.env` securely backed up and byte-exact restoration verified in memory during NEON-DEV-01; local Compose variables unchanged.
 - **Product/Profile audit:** VERIFIED MATCH — `products`, `product_sources`, `product_media`, `product_profile_versions`, `jobs` and `ai_runs` match Drizzle, migration and runtime definitions. See [`product-profile-schema-audit.md`](product-profile-schema-audit.md).
 - **Creative Setup audit:** VERIFIED MATCH — `creative_setup_versions` matches Drizzle, migration and runtime definitions.
 - **Creative Angle audit:** VERIFIED MATCH — Database V1 `creative_angles` batch/rank/setup/AI-run references and structured `jobs`/`ai_runs` snapshots match the implemented mapping. Rank is display order; Profile context and rich candidate content come from validated immutable snapshots.
@@ -251,10 +265,11 @@ yet implemented or verified.
 
 ## 8. Current Validation Status
 
-NEON-DB-01 verified empty authoritative preflight, six accepted migrations, independent full physical
-catalog/ledger/vector and read-only Drizzle/repository/Fastify smoke, secrets/restore and the required
-static/governance/unit/build/scope/diff gates. Full backend startup, shared-data tests and E2E were not
-run; conditional isolated db:test unavailable because Docker engine was not running.
+NEON-DB-01 verified its empty preflight, six accepted migrations, physical catalog/ledger/vector,
+read-only Drizzle/repository/Fastify smoke, secrets/restore and scoped static/governance/unit/build
+gates on 2026-10-08. It did not run full backend startup or shared-data E2E; Docker was unavailable
+for its isolated db:test then. BE-02 and this merge review independently ran isolated PostgreSQL
+tests on 2026-10-09.
 FE-INSIGHT-REMOVE-01 verified typecheck, lint, 37 frontend tests, production build, boundaries, docs,
 task scope and a browser matrix for the two demo pages. Other rows retain prior task evidence:
 CA-AI-REAL-01 verified contract drift, Node tests, offline factory/capability smoke and targeted
@@ -262,6 +277,9 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 
 | Command | Status | Notes |
 |---|---|---|
+| `node --import tsx --test tests/job-regression.test.ts` | PASS | BE-02: 13/13, independently rerun 2026-10-09; positive cancel and negative validator guard separated |
+| `node --import tsx --test --test-concurrency=1 tests/database/job-regression.test.ts` | PASS | BE-02: 17/17, independently rerun 2026-10-09; owned Testcontainers, observed race orderings, history and full retry replay |
+| Server non-regression suites | PASS | JOB-REGRESSION-BE-01: `tests/product-profile.test.ts` 4/4 PASS, `tests/error-handling.test.ts` 12/12 PASS |
 | Neon bootstrap / physical verification | PASS | NEON-DB-01: verified empty shared-dev, six unchanged accepted migrations/ledger hashes; vector 0.8.6, exact 23 tables/275 columns, 23 PKs/52 FKs/9 uniques/46 checks/50 indexes, no business rows or PUBLIC grants |
 | Neon backend/Drizzle read-only smoke | PASS | NEON-DB-01: original pooled config and TLS 1.3, schema-backed READ ONLY selects/repository reads; Fastify inject health 200 and DB-backed absent-project 404; no workers/listener/provider |
 | Neon env/backup/secret checks | PASS | NEON-DB-01: .env/backup unchanged, original local restoration byte-exact in memory, secrets ignored/untracked/unstaged and private ACLs; direct credentials memory-only, no temporary credential file |
@@ -269,9 +287,10 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 | NEON-DEV-01 task scope | PASS | Clean checkout before deriving task; immutable baseline includes only the authorized spec. HEAD/authority-bound content comparison; ignored credentials/local tools and external actions separately reviewed, not attested by path checker |
 | `npm run contracts:validate` | PASS | CS-CONTRACT-01: public/internal structure/ref/eager schemas plus frozen/baseline definition/operation/component/auth digests |
 | `npm run contracts:generate` | PASS | Public/internal DTOs regenerated from canonical sources only |
-| `npm run contracts:check` | PASS | NEON-DB-01: generated public/internal types synchronized; no contract changes |
-| `npm run boundaries:check` | PASS | NEON-DB-01: FE/BE/AI static import boundaries; no runtime source changes |
-| `npm run docs:check` | PASS | NEON-DB-01: local Markdown links |
+| `npm run contracts:check` | PASS | Generated public/internal types synchronized; NEON-DB-01 changed no contract sources |
+| `npm run boundaries:check` | PASS | FE/BE/AI static import boundaries; NEON-DB-01 changed no runtime source |
+| `npm run docs:check` | PASS | GOV-LINK-REPAIR-01 fixed eleven historical local links; BE-02 closure and NEON-DB-01 each recorded a PASS |
+| Job P0 task scopes | PASS | GOV original content baseline: 3 paths; BE-02 closure baseline: task/current-state only. Original BE manifest retained, with separately authorized GOV changes attributed by owner; excludes ignored/external writes |
 | Real Angle AI evaluation | PASS | CA-AI-REAL-01: `node --import tsx --test ai/evaluation/creative-angle-real.test.ts`, 20/20 offline SDK + hand-authored mock quality fixtures |
 | Real Angle activation probe | BLOCKED (verified) | AI-valid free-form mock output fails existing BE exact-template policy; fake still passes, no network/DB |
 | CA-AI-REAL-01 task scope | PASS | Immutable before-edit content baseline binds HEAD/authority and preserves ten prior CS-AI-01 dirty files. Task-local paths only; not semantic/ignored/external attestation |
@@ -279,21 +298,24 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 | Script AI evaluation | PASS | CA-AI-REAL-01 reran unchanged suite: `node --import tsx --test ai/evaluation/control-script.test.ts`, 17/17 offline + mock SDK |
 | Script contract/reference tests | PASS | CS-AI-01: `node --test tests/governance/control-script-contract.test.mjs`, 13/13 |
 | CS-AI-01 task scope | PASS | Clean checkout before deriving task; immutable baseline contains only the new authorized spec. HEAD/authority-bound content comparison; exact paths only, not semantic/ignored/external attestation |
-| `npm run test:governance` | PASS | NEON-DB-01: 104/104; negative fixtures intentionally reject violations |
+| `npm run test:governance` | PASS | 104/104, rerun after merge with task-local TEMP/TMP and isolated Git fixtures; prior BE-TEST-FIRST-01 and NEON-DB-01 evidence retained |
+| Backend/testing skill validation | PASS | BE-TEST-FIRST-01: skill-creator quick_validate.py accepts both existing skills after workflow alignment |
 | CS-CONTRACT-01 task scope | PASS | Original before-edit hashes/HEAD/authority/ownership; initial 52 dirty entries preserved; 23 task-local non-ignored paths, local path-only evidence, not whole-tree/ignored-file attestation |
 | FOUNDATION-02 task scope | PASS | Reviewed immutable original before-edit manifest; HEAD/task/ownership binding, initial 42 dirty paths preserved; path-only local evidence, not CI/whole-tree cleanliness |
 | TASK-GOV01 task scope | PASS | Reviewed original before-edit manifest, bound to explicitly authorized governance metadata/ownership; unrelated initial dirty work excluded, not discarded |
 | FOUNDATION-01 task scope | PASS | Reviewed reconciled local manifest: final 20 paths = 19 original-owned deltas + separately attributed follow-up spec status; 72 foreign historical deltas preserved, original authority unchanged, no expansion/bypass; not a CI/full-tree attestation |
 | FOUNDATION-01.1 task scope | PASS | Machine ID FOUNDATION-01-1; immutable mini-task before-edit manifest detects exactly task spec, original task closure and current-state; protected UI re-edit negative probe also passes |
-| `npm run lint` | PASS | NEON-DB-01: 0 errors; 10 existing Fast Refresh warnings |
-| `npm run typecheck` | PASS | NEON-DB-01: application and foundation TypeScript configs |
-| `npm run test` | PASS | NEON-DB-01: 38/38 unit/backend/contract/proxy/API tests, no shared database writes |
+| `npm run lint` | PASS | BE-02 and NEON-DB-01: 0 errors; 10 existing Fast Refresh warnings |
+| `npm run typecheck` | PASS | BE-02 and NEON-DB-01: application and foundation TypeScript configs |
+| `npm run test` | PASS | 58/58 rerun after merge with local temp and loopback access; earlier NEON-DB-01 ran 38/38 before P0 test additions |
 | `npm run test:frontend` | PASS | FE-INSIGHT-REMOVE-01: 37/37 transport, mapper, Product/Profile, Setup, Angle and workflow tests; includes concurrent-edit navigation protection |
 | `npm run ai:check` | PASS | CA-AI-REAL-01: four deterministic capabilities plus explicit Angle factory's fake mode; no live provider claim |
-| `npm run db:check` | PASS | NEON-DB-01: offline accepted migration journal valid; sources unchanged |
-| `npm run db:test` | NOT RUN (NEON-DB-01) | Explicit isolated Testcontainers URI verified; Docker Linux engine pipe unavailable. Prior 16/16 PASS remains historical; no shared-data substitute |
-| `npm run build` | PASS | NEON-DB-01: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings |
-| `npm run test:e2e` | NOT RUN (NEON-DB-01) | Ordinary E2E starts mutation-capable app/workers; not run on shared-dev. Prior isolated 3/3 PASS remains historical |
+| `npm run db:check` | PASS | DB-MIGRATION-META-01 restored journal/latest snapshot with no SQL diff; NEON-DB-01 rechecked offline ledger |
+| Local migration setup / inspect / repeat | PASS | DB-MIGRATION-META-01: PostgreSQL 18.6, pgvector 0.8.6, 23 tables and six unique applied migrations in recut_dev |
+| Local migration compatibility checks | PASS | DB-MIGRATION-META-01: four focused PostgreSQL scenarios in isolated task-created databases: fresh/repeat, complete legacy history, partial legacy history plus pending SQL, unknown-history rejection; temporary databases removed |
+| `npm run db:test` | PASS (merged checkout); NOT RUN (NEON-DB-01) | Owned Testcontainers 33/33 rerun on 2026-10-09; BE-02 focused 17/17 previously; Docker was unavailable during earlier Neon bootstrap; no shared Neon mutation |
+| `npm run build` | PASS | FE-INSIGHT-REMOVE-01 and NEON-DB-01: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run test:e2e` | PASS (historical); NOT RUN (NEON-DB-01) | Prior isolated 3/3 on backend 3002/frontend 5174; shared-dev E2E not run because ordinary E2E starts mutation-capable workers |
 | Workflow visual QA | PASS | FE-INSIGHT-REMOVE-01: 16 demo Setup/Angle route/theme/viewport combinations and 32 captures at 375×812, 768×1024, 1440×900, 1920×1080. Both cards absent, main content fills released width, no horizontal overflow/sidebar overlap, remaining actions and selection work in both themes, zero page errors. Prior Product/contrast evidence retained; no new server/DB integration claim |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
 | `git diff --check` | PASS | NEON-DB-01: no whitespace errors; Git newline-conversion warnings only |
@@ -302,12 +324,14 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 
 ## 9. Next Concrete Step
 
-Shared-dev connection and accepted Database V1 bootstrap are complete. Next feature/runtime work
-needs its own task; the READY flags do not grant arbitrary shared-data writes, migrations, startup,
-paid providers or production deployment. Restore the preserved local DATABASE_URL for existing local
-workflows when needed; recover Docker before a new isolated Testcontainers/E2E validation task.
+**Prepare the scoped Control Script BE task and testcase agreement**
 
-**Authorize real Creative Angle backend activation without weakening safety**
+Job P0 is verified and BE-02 closed. The next primary BE slice is CS-BE-01 under the frozen Script
+contract: exact path scope, testcase-first acceptance and five routes plus reused Job orchestration.
+This snapshot does not activate or implement that task. Shared-dev connection and Database V1
+bootstrap are verified for read-only use; feature/runtime work needs its own task and must not infer
+shared-data writes, startup, paid providers or production deployment from READY flags. Use an owned
+isolated database for mutation tests. Real Angle activation remains independent:
 
 Real Angle adapter/factory and mock evaluation are available. A separate BE/INTEGRATION task must
 review free-form grounding/claim-safety acceptance alongside the retained deterministic policy,
@@ -325,7 +349,8 @@ version/confirmation/context guards and PostgreSQL evidence; FE needs editor/pol
 errors. BE must call the explicit AI provider/capability boundary and independently validate context,
 ownership, semantic/claim safety and trusted provenance before atomic persistence. Consumer upgrades
 precede activation of new CONTROL_SCRIPT Job results. No BE/FE runtime is implemented by CS-AI-01.
-Existing failed-Profile cancellation and other foundation legacy findings remain separate follow-ups.
+Product Profile cancel/retry and SQL proof are complete in JOB-REGRESSION-BE-02; original BE-01
+history remains unchanged. Remaining foundation legacy findings retain separate follow-ups.
 Retrieval, variants/video and deployment remain outside the completed AI task.
 
 ---

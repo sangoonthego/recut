@@ -22,7 +22,7 @@ dist-ssr
 *.pending
 public/screenshots
 reference
-database/migrations/meta
+# Drizzle migration journals/snapshots are intentional deployment metadata and must be committed.
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
