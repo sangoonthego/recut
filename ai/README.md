@@ -22,7 +22,9 @@ Implemented capabilities/adapters are:
 - Optional OpenAI Product Intelligence: Responses API structured output behind the same
   `ProductIntelligenceProvider`; backend Ajv/evidence validation remains authoritative.
 - Control Script / Storyboard (CS-AI-01): input-sensitive offline templates and an isolated
-  OpenAI Responses adapter consume frozen `control-script-v1` snapshots. AI schema,
+  OpenAI Responses adapter consume frozen `control-script-v1` snapshots. A Gemini SDK adapter
+  is also implemented/mock-validated (CS-AI-GEMINI-01); its first live request returned 503
+  UNAVAILABLE, so successful live output remains TODO VERIFY. AI schema,
   provenance and candidate-quality checks pass offline; live model execution is TODO VERIFY.
   Script routes, jobs, persistence, confirmation and frontend integration need separate tasks.
 
@@ -204,6 +206,23 @@ npm run test
 node --test tests/governance/control-script-contract.test.mjs
 ```
 
+Explicit live verification is available through
+[the isolated runner](evaluation/control-script-live.ts) and
+[developer commands / CS-AI-LIVE-01 evidence](evaluation/control-script-live-report.md).
+It reuses the same factory/adapter, canonical IO and capability validation, with no business
+storage, backend or DB access. `--live` is required; normal tests/imports never call a paid API.
+Serum/Texture Demo/15s runs first, at most three selected-provider attempts with no retry, and any
+failure stops optional cases. Sanitized stdout and safe request counts support local reports.
+The first live smoke received HTTP 429 after one attempt; no successful content, usage or
+live quality/strict-schema result is established. LIVE VERIFIED / READY FOR BE INTEGRATION
+remains unachieved; see the report for the external follow-up and exact verification levels.
+
+Offline runner regression command:
+
+```text
+node --import tsx --test ai/evaluation/control-script-live.test.ts
+```
+
 Fixtures cover serum/demo, sunscreen/problem-solution, moisturizer/routine, missing facts,
 English/30s/tone/format/voice, 5–300s timelines, CTA/claim constraints, long directions,
 schema/provenance failures and real-adapter mock behavior. This suite is not discovered by
@@ -211,6 +230,49 @@ the legacy root `npm run test` glob; run its explicit command. No paid/live API 
 Scope authority: [CS-AI-01](../tasks/CS-AI-01.md). Wire/semantic sources remain
 [frozen manifest](../contracts/frozen/control-script-v1.json) and
 [Control Script SOT](../docs/product/control-script-contract.md), read-only in this task.
+
+### Gemini Control Script handoff
+
+[Gemini adapter](providers/control-script-gemini.ts) uses the pinned official `@google/genai@2.28.0`
+SDK and generateContent with JSON MIME type/responseJsonSchema. The factory retains `fake` and
+`openai`, adding explicit `{provider:'gemini',apiKey,model,timeoutMs?}` configuration. The default
+remains offline. No BE runtime or provider environment selection is changed, and no error falls
+back to another provider. AI owns no business storage or Job state.
+
+The adapter reuses the existing prompt/full frozen context, adding only a versioned clarification
+that scene timestamps are seconds. Descriptor provider is `gemini`, modelVersion is the configured
+model, simulated=false; digest binds the accepted input snapshot before awaiting the SDK.
+The vendor schema resolves canonical refs and retains optional cameraDirection, enums, nested
+closed objects and supported ranges/array bounds. Unsupported length/pointer/exclusive bounds
+remain enforced by canonical Ajv; capability timing/CTA/evidence/provenance checks still apply.
+This projection follows the [official SDK schema subset](https://googleapis.github.io/js-genai/release_docs/interfaces/types.GenerateContentConfig.html),
+and is not a second business contract. Mock coverage does not establish live schema acceptance.
+
+SDK timeout defaults to 30 seconds, attempts=1 (zero retries). The live smoke used an explicit
+60-second deadline. Private sanitized diagnostics distinguish auth, permission, model access,
+quota, short-window rate, ambiguous 429, schema rejection, timeout, transport, blocked/empty/
+incomplete/malformed/canonical output and server errors. Daily/zero quota is not automatically
+retryable; unknown 429 is ambiguous. Retryable is metadata only; the runner never retries.
+
+Run offline evaluation explicitly (legacy root npm test does not discover AI tests):
+
+```text
+node --import tsx --test ai/evaluation/control-script-gemini.test.ts ai/evaluation/control-script.test.ts ai/evaluation/control-script-live.test.ts ai/evaluation/creative-angle-real.test.ts
+```
+
+The same live runner supports `--provider gemini` and requires `--live`, a local
+`GEMINI_API_KEY`, and explicit `--model` or optional `RECUT_GEMINI_MODEL`. No environment files
+are edited or committed. Its first Gemini run accepts only serum; optional cases require one
+successful same-provider/model capture on stdin with `--continue`. Count is preserved across
+continuation, capped at three. Official endpoint/POST guards reject other calls before dispatch.
+Gemini API token counters are retained as supplied, with separate thinking tokens and omitted
+unknown cached usage. No cost is invented when usage/billing evidence is missing.
+
+The 2026-10-09 run stopped at one real request: HTTP 503/UNAVAILABLE, canonical validation NOT_RUN,
+no content/usage/cost, no second/third case or retry. [Sanitized evaluation and BE handoff](evaluation/control-script-gemini-report.md)
+records MOCK VERIFIED, LIVE API NOT VERIFIED, CONTENT QUALITY NOT REVIEWED and BE E2E NOT VERIFIED.
+The developer command in that report documents the completed run; another live run requires
+fresh human authorization after provider recovery. Scope: [CS-AI-GEMINI-01](../tasks/CS-AI-GEMINI-01.md).
 
 See [architecture](../docs/architecture/app-architecture.md),
 [contracts](../contracts/README.md), [API conventions](../docs/engineering/api-contract.md)
