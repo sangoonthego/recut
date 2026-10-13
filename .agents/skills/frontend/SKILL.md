@@ -5,41 +5,22 @@ description: Implement ReCut frontend workflow or API integration changes while 
 
 # frontend
 
-## Purpose and use
+<a id="rules"></a>
 
-Implement ReCut frontend workflow or API integration changes while preserving the current theme and demo.
+## Required context and rules
 
-## Required context
+Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
 
-Read [root AGENTS](../../../AGENTS.md), [engineering/design-system.md](../../../docs/engineering/design-system.md) and
-[architecture](../../../docs/architecture/app-architecture.md). For dependencies and server
-state choices, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
-[registry](../../../docs/index.md) for additional topic-specific sources.
+Explicitly load architecture placement/imports, ownership and affected catalog; design-system approved UI/theme; affected generated public DTO/API conventions; runtime stack only if relevant.
 
-## Audit and implementation workflow
+Target Feature-first/FSL-lite: feature pages/ui, queries, generated-public API adaptation, pure model; optional pure domain/application only for complex rules. Browser infrastructure and genuinely reusable business-neutral shared UI/lib/config stay separate. Intentional feature indexes expose public surfaces; no cycles/deep imports or shared business dumping. Existing flat paths are LEGACY_PLACEMENT; migrate only during approved material work.
 
-Read src/AGENTS.md. Audit routes, local store partialization and fixtures; identify local UI vs server state. Use existing components and generated public client. Preserve demo mode; add explicit job recovery/error UX only within task scope.
+Frontend calls public backend APIs only through src/api; no server/DB/internal-AI/provider SDK/secret access or duplicate DTOs. Query owns server snapshots; React forms/selection and Zustand demo/local state remain separate. Do not replace the explicit demo or add another global state system.
 
-## Protected areas
+Audit routes, prerequisites, store partialization, fixtures and selected versions. Async UX distinguishes queued/running/retryable/final/cancelled, restores by Job ID; animation/navigation is not business success. Preserve theme/shared shadcn/media and approved layout. Routine affected FE fixtures/harness repairs stay in intent; no backend/AI implementation or new auth/workflow/contract policy.
 
-Keep unrelated changes, approved artifacts and demo facts intact. Contracts/architecture
-changes require task scope; generated code is regenerated only. Never edit secrets,
-production configuration or migrations merely to pass a test. This skill does not authorize
-external mutations or expand the user's request.
+Run applicable lint/typecheck/build/boundaries and affected FE/browser tests; inspect responsive light/dark UI/interactions for meaningful changes. No build-only visual correctness claim.
 
-## Validation
+## Safety and completion
 
-From repository root, use relevant actual commands:
-
-```text
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-npm run boundaries:check
-```
-
-## Acceptance and report
-
-Affected interactions work; meaningful visual changes have responsive light/dark inspection, no clipping or fabricated completion.
-Report audited paths, implemented behavior, actual validation results and remaining limits.
+This skill cannot expand task permission. Preserve unrelated edits, approved artifacts/demo facts, secrets, immutable migrations and frozen contracts; generated code only through approved regeneration. Follow [task execution](../../../tasks/README.md#execution) for recorded support, three-cycle repair and HARD_STOP. After applicable PASS, re-read/update current-state for material verified changes and report every standard field.

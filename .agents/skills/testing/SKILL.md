@@ -5,52 +5,18 @@ description: Validate ReCut cross-layer contracts, job recovery, controlled vari
 
 # testing
 
-## Purpose and use
+## Required context and rules
 
-Validate ReCut cross-layer contracts, job recovery, controlled variants or affected UI behavior.
+Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
 
-## Required context
+Explicitly load affected QA cases/acceptance and architecture boundaries; backend-testcase-workflow for behavioral BE work, database safety for DB tests, design/visual rules for meaningful UI validation.
 
-Read [root AGENTS](../../../AGENTS.md), [quality/qa-strategy.md](../../../docs/quality/qa-strategy.md) and
-[architecture](../../../docs/architecture/app-architecture.md). For selected test/runtime
-tools, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
-[registry](../../../docs/index.md) for additional topic-specific sources.
-For backend scenarios/baselines, read [Test Contract](../../../docs/quality/backend-test-contract.md).
+Inspect actual package scripts/side effects and changed paths first. Derive approved Given/When/Then and DB effects, map Case IDs to automated tests before BE implementation. Run pre-change baseline; behavioral RED differs from unavailable infrastructure. Preserve the source-grounded oracle and meaningful negative paths through final validation.
 
-## Audit and implementation workflow
+Test observable domain/HTTP/DB behavior, ownership, retry/replay/recovery, concurrent orders, history and controlled changes; API-only proof is not browser acceptance. Use isolated temporary data/Testcontainers, never shared Neon URL for mutations. No migrations/reset/workers/live providers just to test documentation. Respect exact target authorization for destructive cleanup.
 
-Inspect package scripts and changed paths before choosing checks. For behavioral BE work, derive
-Given/When/Then cases from approved sources before implementation and map them to Case-ID tests.
-Run a pre-change baseline and distinguish behavioral RED from infrastructure failure; preserve
-the source-grounded oracle through the final run. Test observable behavior and negative paths,
-not just file wording. Use isolated temporary data; never use the shared Neon URL for mutations.
-Add regression assertions for demonstrated failures and separate domain/HTTP tests from browser coverage.
+Run applicable lint/type/tests/build, contracts, ai:check, boundaries, docs, scope and affected FE/isolated DB/browser gates. Unrun/failed/unavailable is not PASS. Report exact exits/warnings and case-level baseline/final coverage; UI changes need responsive light/dark interaction/visual checks.
 
-## Protected areas
+## Safety and completion
 
-Keep unrelated changes, approved artifacts and demo facts intact. Contracts/architecture
-changes require task scope; generated code is regenerated only. Never edit secrets,
-production configuration or migrations merely to pass a test. This skill does not authorize
-external mutations or expand the user's request.
-
-## Validation
-
-From repository root, use relevant actual commands:
-
-```text
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-npm run contracts:validate
-npm run contracts:check
-npm run ai:check
-npm run boundaries:check
-npm run docs:check
-```
-
-## Acceptance and report
-
-Report exact commands/results and coverage limits; no invented PASS or skipped failures.
-Report audited paths, implemented behavior, actual validation results and remaining limits.
-For BE report case-level baseline/final coverage and any NOT_RUN/UNAVAILABLE acceptance gate.
+This skill cannot expand task permission. Preserve unrelated edits, approved artifacts/demo facts, secrets, immutable migrations and frozen contracts; generated code only through approved regeneration. Follow [task execution](../../../tasks/README.md#execution) for recorded support, three-cycle repair and HARD_STOP. After applicable PASS, re-read/update current-state for material verified changes and report every standard field.
