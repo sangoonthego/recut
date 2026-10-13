@@ -1,8 +1,8 @@
 # Active tasks and scope enforcement
 
 > SOT: task metadata, file mutation scope, scope-check usage and standard final report.
-> Global authority: [AGENTS](../AGENTS.md). Path roles: [ownership](../docs/implementation/ownership.md).
-> Execution/recovery SOT: [agent execution policy](../docs/architecture/agent-execution-policy.md).
+> Global authority: [AGENTS](../AGENTS.md). Path roles: [ownership](../docs/architecture/app-architecture.md#path-ownership).
+> Execution/recovery SOT: [agent execution policy](README.md#execution).
 
 ## Task lifecycle
 
@@ -40,7 +40,7 @@ independent implementation. No missing endpoint may be invented by an implementa
 Behavior-changing BE tasks additionally require a **Test Contract** section before product code:
 inline case matrix or an explicit case-document link, pinned sources, Given/When/Then, expected
 public/domain results and DB effects, test mapping and pre-change baseline evidence. Follow the
-[QA testcase SOT](../docs/quality/backend-test-contract.md) and the updated BE template. Scenarios
+[QA testcase SOT](../docs/quality/qa-strategy.md#backend-testcase-workflow) and the updated BE template. Scenarios
 determined by approved intent can be derived without a second permission request. Pure planning/docs
 may record N/A with a reason; completed tasks are not retroactively given fabricated RED evidence.
 BE reports add TEST CONTRACT, BASELINE, CASE COVERAGE and unavailable/deferred cases to the standard
@@ -48,18 +48,7 @@ report. Existing path scope checks do not prove scenario semantics or test-befor
 
 ## Templates
 
-| Type | Template | Intended permission |
-|---|---|---|
-| CONTRACT | [CONTRACT-task.md](_templates/CONTRACT-task.md) | Shared sources/review/freeze; no product implementation |
-| BE | [BE-task.md](_templates/BE-task.md) | Server, approved persistence, backend tests |
-| FE | [FE-task.md](_templates/FE-task.md) | UI/client/query, frontend/E2E tests |
-| AI | [AI-task.md](_templates/AI-task.md) | Stateless capabilities/providers, AI/data evaluation |
-| INTEGRATION | [INTEGRATION-task.md](_templates/INTEGRATION-task.md) | Explicit existing multi-owner wiring; no shared source redesign |
-| GOVERNANCE_POLICY | [TASK-GOV01.md](TASK-GOV01.md) (concise example, not a template) | GOV-owned policy/docs/validation tooling, no business implementation |
-
-Autonomous execution is established by [TASK-GOV01](TASK-GOV01.md). [FOUNDATION-01](FOUNDATION-01.md)
-records the original governance foundation. Feature slices define
-meaning, not task permissions; see [slice registry](../docs/implementation/slices/README.md).
+Use [the unified DRAFT template](_templates/TASK.md) and its six distinct role examples. A template grants no authority. Behavioral BE tasks require Test Contract/Case IDs/baseline; AI provenance, FE public-only, CONTRACT freeze, INTEGRATION owner limits and GOV no-business rules remain distinct.
 
 ## Supporting change records
 
@@ -116,8 +105,8 @@ For a dirty shared checkout, review/document existing changes BEFORE implementat
 an immutable local manifest:
 
 ```text
-npm run task:check -- --task TASK-ID --snapshot .agent-runs/TASK-ID/scope-baseline.json
-npm run task:check -- --task TASK-ID --baseline .agent-runs/TASK-ID/scope-baseline.json
+npm run task:check -- --task TASK-ID --snapshot .recut-data/governance/TASK-ID/scope-baseline.json
+npm run task:check -- --task TASK-ID --baseline .recut-data/governance/TASK-ID/scope-baseline.json
 ```
 
 Snapshots refuse overwrite, capture tracked/non-ignored untracked content hashes (including link
@@ -149,32 +138,12 @@ policy are invented in FOUNDATION-01.
 Active and canonical task specifications reside under `tasks/` using the exact pattern `tasks/<TASK-ID>.md`.
 The filename must match the internal uppercase `task_id` (`/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/`), as strictly
 enforced by repository scope validation tooling (`scripts/check-task-scope.mjs` lines 50 and 217:
-`Task filename must match task_id`). Template specifications under `tasks/_templates/` follow
-`${type}-task.md` (e.g., `BE-task.md`, `CONTRACT-task.md`) as enforced by governance test suites
-(`tests/governance/task-scope.test.mjs`). `tasks/README.md` retains its uppercase standard name.
-Renaming task specifications to lowercase kebab-case is strictly incompatible with existing repository
+`Task filename must match task_id`). The unified tasks/_templates/TASK.md is a DRAFT example with six role metadata blocks, not an active specification. Renaming task specifications to lowercase kebab-case is strictly incompatible with existing repository
 scope checking tooling and governance tests without prior authorized governance tooling revision.
 
 ### Retention and lifecycle cleanup policy
 
-Task specifications under `tasks/` are classified and managed under four lifecycle categories:
-
-1. **KEEP_ACTIVE:** Tasks in `READY`, `ACTIVE`, `IN_PROGRESS`, `PARTIAL`, `BLOCKED`, or `TODO VERIFY`
-   must never be deleted or archived while work remains open, pending, or blocked.
-2. **KEEP_CANONICAL:** Completed tasks (`DONE` or `FROZEN`) that define frozen machine contracts
-   (e.g., `CS-CONTRACT-01`), database bootstrap and migration foundations (e.g., `NEON-DB-01`, `DB-MIGRATION-META-01`),
-   core architecture/governance decisions (e.g., `FOUNDATION-01`, `TASK-GOV01`), or are actively cited by
-   canonical documentation and automated governance tests are permanently preserved as immutable lineage.
-3. **DELETE_SAFE:** Completed task files are eligible for safe removal only when ALL eight conditions hold:
-   - Status is genuinely DONE with all acceptance criteria verified.
-   - No unresolved actions or follow-ups remain.
-   - No active task depends on the file as an authoritative specification.
-   - No frozen contract or architecture decision depends exclusively on its content.
-   - Evidence is fully retained in Git history or canonical living documentation (`docs/report/current-state.md`).
-   - Removing the file introduces zero broken inbound markdown links across the workspace.
-   - No governance tooling, checker rule, or automated test references the file.
-4. **REVIEW_REQUIRED:** Completed tasks with human authorization prompts, ambiguous dependencies, or
-   superseded versions with retained references remain preserved pending explicit stakeholder review.
+Thirty-two is the steady-state permanent Markdown budget approved by BE-DEVELOPER-GUIDE-01 for the Backend guide and its reviewed task evidence, not a cap on valid new work. NEW → ACTIVE/PARTIAL/BLOCKED → IMPLEMENT+VALIDATE → DONE → PRESERVE APPROVED DECISIONS/EVIDENCE → RETIRE HISTORICAL TASK → FREE SLOT. READY/ACTIVE/PARTIAL/BLOCKED and FROZEN authority is protected; never mark DONE or delete open tasks to fit a count. Completed canonical tasks can retire only after unique rules enter SOT, source approval/evidence has a verified recoverable immutable Git object or durable record, active authoritative dependencies and tooling references are resolved, and links pass. FROZEN contract tasks remain while frozen sources rely on them. IDs stay stable; historical Git preserves retired IDs. Future authorized active tasks may temporarily exceed thirty-two; review retirement after completion. The docs checker retains this exact reviewed guide task; it still requires lifecycle review for other newly completed tasks, including BE-ARCH-SCAFFOLD-01. Guide approval does not change earlier task approvals.
 
 ## Final report
 
@@ -201,3 +170,195 @@ DONE requires applicable acceptance/validation evidence, not only a build. Follo
 snapshot requirements for material changes. A failing external-layer test is investigated and
 classified, never opportunistic full-stack authority. A genuine HARD_STOP also uses the actionable
 blocked-decision format in the execution SOT; routine verification failures are not automatically BLOCKED.
+
+<a id="execution"></a>
+
+## Execution
+
+> SOT: autonomous execution, issue classification and recovery. Adopted by
+> [TASK-GOV01](README.md#execution). [AGENTS](../AGENTS.md) owns repository-wide
+> authority/reading order; [tasks](README.md) owns metadata/checker mechanics.
+
+### Purpose
+
+Complete approved tasks end-to-end: audit → plan → implement → validate → repair → report.
+This governs execution strategy, not permission to invent product requirements.
+
+### Core Authority Principle
+
+Agents may autonomously change implementation strategy inside approved product intent.
+Agents may NOT autonomously change product intent. Classify every unexpected issue into
+exactly one of AUTO_RESOLVE, SELF_EXPAND_WITHIN_TASK or HARD_STOP before deciding to stop.
+
+### Approved Intent Boundary
+
+Use the objective, non-goals, acceptance criteria, approved semantics and affected owners.
+Root authority order still constrains tasks: frozen contracts/DB decisions are not overwritten
+by tests, implementation, or a current-state claim. A later explicit human decision can authorize
+a reviewed governance/CONTRACT revision; record it, do not silently invent that authority.
+Keep Beauty/Skincare scope, immutable lineage and ONE intervention/changed-variable invariants.
+Preserve FE Feature-first/FSL-lite, BE Modular Monolith + Clean/Hexagonal and gradual adoption.
+
+### AUTO_RESOLVE
+
+Diagnose → prove intent is preserved → smallest fix → document → affected validation → continue.
+Do not ask routine permission. Includes stale unit/integration/E2E expectations, fixtures, lint,
+types, imports, task metadata, README alignment, non-production local/test config, harness lifecycle,
+port isolation, safe retry and compiler caches. Regenerate contracts only after an already-approved
+source edit. Never delete assertions to conceal a real product defect or substitute API-only proof
+for required browser behavior. An unrelated failure is reported, not opportunistically fixed.
+
+### SELF_EXPAND_WITHIN_TASK
+
+An unpredicted supporting file is directly necessary for the approved objective, with no material
+new product behavior, public business semantics, security/auth policy or destructive operation.
+Proceed without asking: record exact unexpected path, necessity, why intent is preserved and
+regression validation. Examples: test helper, nearby README, `.gitignore`, local Playwright isolation,
+validation tooling, approved-move aliases or missing scoped guidance. Primary paths are expectations,
+not a complete prediction. Support never grants another owner's product implementation, an
+unapproved contract change or an exception to a HARD_PROTECTED area. A checker limitation is an
+execution issue to diagnose, not automatic new product authority; use the recorded support mechanism
+in [tasks](README.md#supporting-change-records) and report its limits.
+
+### HARD_STOP
+
+Require explicit human authorization for the exact action if not already authorized:
+
+1. Destructive database/data operations or deleting/overwriting user/business data.
+2. Rewriting accepted historical migrations.
+3. Breaking public API contract semantics (compatibility/version plan required).
+4. Material auth/authz changes or unclear security-sensitive policy.
+5. Exposing, committing, rotating or transmitting secrets. Do not print values in the request.
+6. Production deployment or external irreversible effects.
+7. Activating paid external services/billing-sensitive capabilities.
+8. Changing approved workflow/semantics or implementing an unrelated feature.
+9. Introducing a new major architecture paradigm.
+10. Destructive Git/history actions, force push or deleting unrelated local work.
+11. Genuinely ambiguous intent with materially different product decisions, or a required
+    hard-protected/cross-owner semantic revision not authorized by the task.
+
+This is not unrestricted autonomy. Do safe independent work first; ask a narrow actionable decision,
+never conceal the boundary by editing scope, tests or a validator. Read-only audit may continue.
+
+### Missing Task Specification
+
+If the human prompt provides a task ID/derivable name, objective, scope, non-goals and acceptance
+criteria/expected result, automatically create concise `tasks/<ID>.md` as READY/ACTIVE and record
+the approval source. No second approval is needed for the physical file. A sufficiently explicit
+approval can similarly activate a matching DRAFT. A template or vague "finish Script" is not intent;
+investigate first, HARD_STOP only if the material product choice remains ambiguous.
+The checker cannot read human intent or generate a specification from an unavailable prompt.
+
+### Expected vs Protected Paths
+
+`allowed_paths` is the backward-compatible machine name for PRIMARY EXPECTED PATHS; documented
+necessary support is additional, not a rewrite of the approved objective. Do not replace it with
+whole-repository globs. Categorize protection in task prose where appropriate:
+
+| Category | Meaning |
+|---|---|
+| HARD_PROTECTED | Explicit approval before mutation; legacy `protected_paths` defaults here |
+| BEHAVIOR_PROTECTED | Mechanical touches only, identical observable behavior proven by affected tests |
+| SCOPE_PROTECTED | No unrelated feature behavior; authorized feature/support edits only |
+
+Do not silently downgrade existing protection. Machine `protected_paths` always wins. Contracts,
+accepted migrations, secrets and production effects retain hard protections. Mechanical edits to
+other owners' product code still need authorized task ownership; neutral docs/tests/tooling support
+is not product-layer integration. Preserve initial dirty work, baseline hashes and full evidence.
+
+### Validation Recovery
+
+Failing validation → classify → inspect root cause → smallest repair → affected revalidation →
+required final gates. A red gate is evidence, not an automatic approval request. Distinguish stale
+assertions from actual implementation defects using approved behavior and observable evidence.
+For unavailable infrastructure, exhaust safe local diagnostics/isolation; do not improvise a
+refactor. Report verification PARTIAL/unavailable without claiming PASS. BLOCKED is normally reserved
+for a HARD_STOP human decision, not difficulty, a temporary red test or environmental waiting.
+
+### Repair Budget
+
+Up to three diagnose/fix/revalidate cycles per routine issue, without asking between cycles.
+After three failed cycles reassess root cause, narrow the problem and use higher reasoning/model
+effort if available; do not pretend to switch a model unavailable in the environment. Normal effort
+for lint/tests/docs/imports/caches; deeper reasoning for transactions, concurrency, migration ambiguity,
+cross-module invariants or architecture conflicts. Difficulty is not a HARD_STOP. Avoid endless loops;
+report PARTIAL if unresolved verification needs external recovery but no new human decision.
+
+### Stale Tests
+
+For resolving stale assertions: **Approved Product Intent > Canonical Current-State / Task
+Specification > Current Implementation > Tests > Generated Artifacts**. This is an evidence priority,
+not a second authority hierarchy: current-state describes observed reality and cannot authorize
+breaking frozen contracts, DB design or approved semantics. An unverified snapshot claim is not
+proof a failing test is stale. Align tests to a later explicit approved decision, retain meaningful
+negative paths and verify the actual flow. Do not revert approved UX just to satisfy obsolete tests.
+
+### Generated Artifacts
+
+Audit accidentally tracked, non-intentional caches/build/coverage/Playwright output; safely ignore
+and untrack without deleting local source/data, document and validate. Never hand-edit generated
+contracts; regenerate after an approved source edit and drift-check. Cache hygiene is not authority
+to remove intentional repository artifacts. The current checker verifies exact root TypeScript
+compiler-cache index removals in a declared INTEGRATION/GOV task with retained ignored regular files;
+that existing narrow guard is unchanged. Other task types/cache outputs are not inferred by this
+checker. Other generated hygiene needs
+reviewable provenance, not a blanket generated-path exemption.
+
+### Current-State Updates
+
+After applicable task validation PASS and verified final state, re-read and update
+[current-state](../docs/report/current-state.md) in place. Update only affected facts, blockers and
+validation; never a changelog, architecture replacement or claim that unrelated product gates passed.
+Do not mark incomplete/unverified work DONE. Use one orchestrator-owned task summary; no multi-file diagnostic Markdown family or replacement report tree. Immutable hash baselines may use ignored .recut-data/governance/<TASK-ID>/ JSON records only; they are checker evidence, not documentation or secret dumps.
+Routine failures fixed during the run do not cause premature BLOCKED status. If final verification
+remains unavailable, report it honestly and leave DONE claims unchanged.
+
+### Blocked Report Format
+
+```text
+BLOCKER TYPE:
+WHY IT IS HARD STOP:
+EXACT DECISION REQUIRED:
+OPTION A:
+OPTION B:
+IMPACT OF EACH:
+SAFE WORK COMPLETED BEFORE STOP:
+FILES UNCHANGED DUE TO BLOCKER:
+```
+
+Include affected owners and the smallest follow-up, with no secret values.
+
+### Examples
+
+| Case | Classification | Action |
+|---|---|---|
+| Explicit prompt, missing TASK-ID file | AUTO_RESOLVE | Derive concise task, record approval, continue |
+| E2E waits for removed Profile page; newer approved UX proves consolidation | AUTO_RESOLVE | Test approved Product → Setup flow, not weaker API-only substitutes |
+| Build dirties `tsconfig.app.tsbuildinfo` | AUTO_RESOLVE | Audit non-intentional cache, ignore/untrack safely, verify |
+| Unpredicted `.gitignore` support | SELF_EXPAND_WITHIN_TASK | Record necessity/preserved intent/validation; no approval pause |
+| Angle needs a non-semantic PostgreSQL index | SELF_EXPAND_WITHIN_TASK only if authorized DB owner/forward-migration policy permits | Audit benchmark/locks; protected design/history or unclear invariant needs explicit review, never rewrite history |
+| Drop/rebuild business tables | HARD_STOP | Ask exact target/data-loss decision, leave data intact |
+| Break public wire semantics | HARD_STOP | Obtain CONTRACT compatibility/version authorization |
+| Expose a provider secret | HARD_STOP | Leave credentials untouched; never log their value |
+| Replace fake Angle with unapproved paid API | HARD_STOP | Billing/provider/product authority required |
+| Add an unrelated product feature | HARD_STOP | Request a separate explicit objective |
+
+These are documented semantic decisions, not executable intent/security inference. Scope tests
+prove declared paths and negative guards, not whether a natural-language justification is true.
+
+### Agent Checklist
+
+- Resolve approved intent; auto-create missing concise task when sufficient.
+- Read global routing/applicable skills, task/SOT sections; review initial dirty baseline; audit and plan.
+- Classify surprises before stopping; document necessary supporting changes.
+- Preserve contracts, layer ownership, product invariants, data, secrets and unrelated edits.
+- Repair within budget, rerun affected/final gates, never weaken proof to claim completion.
+- After PASS update affected current-state facts, report exact files/checks/limits and stop at task end.
+
+## Execution records
+
+One Active teamwork summary section per authoritative task, updated only by orchestrator; subagents report to it and never write the same summary concurrently. Preserve original acceptance/authority metadata. taskAuthority hashes scope metadata, excluding status/support evidence, not summary prose; prose is not machine-secured approval. Routine summary changes do not change authority, but scope/protection/reading changes require recorded approved revision and must invalidate old baselines. No briefing/progress/handoff/report families. Read-only tasks produce chat evidence, not source writes.
+
+## Historical evidence
+
+All retired tracked source paths are recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5. Verify with git cat-file -e <revision>:<path> and git show <revision>:<path>; retain this reachable commit in repository history, never promise recovery after destructive history pruning. The 55 old .agents/teamwork Markdown files are historical collaboration evidence, not current authority. Approved unique job requirements are in QA, architecture and the open Job tasks. Fifteen DONE task specifications retain their original IDs/approval/results in that same commit; they grant no new work permission. Original local content baselines remain immutable checker evidence; an approved ownership/reading migration invalidates their direct current comparison, never rewrite them to hide it.

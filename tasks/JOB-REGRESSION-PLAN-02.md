@@ -35,24 +35,21 @@ protected_paths:
   - package.json
   - package-lock.json
   - compose.yaml
+  - docs/quality/qa-strategy.md
+  - docs/architecture/app-architecture.md
+  - docs/product/pipeline-contract.md
 contract_mutation: false
 cross_layer_mutation: false
 generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
-  - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
-  - contracts/README.md
-  - docs/implementation/slices/README.md
   - tasks/README.md
+  - docs/architecture/app-architecture.md
+  - contracts/README.md
   - tasks/JOB-REGRESSION-BE-01.md
-  - docs/engineering/api-contract.md
-  - docs/quality/backend-test-contract.md
-  - docs/quality/job-regression-test-contract.md
+  - docs/quality/qa-strategy.md
   - docs/report/current-state.md
-  - docs/implementation/job-regression-be-plan.md
 referenced_contracts:
   - contracts/openapi/public.json
   - contracts/schemas/foundation.json
@@ -115,7 +112,7 @@ invent product semantics or claim proposed concurrency tests have run.
 
     npm.cmd run docs:check
     npm.cmd run task:check -- --task JOB-REGRESSION-PLAN-02 --validate
-    npm.cmd run task:check -- --task JOB-REGRESSION-PLAN-02 --baseline .agent-runs/job-regression-plan-02/scope-baseline.json
+    npm.cmd run task:check -- --task JOB-REGRESSION-PLAN-02 --baseline .recut-data/governance/job-regression-plan-02/scope-baseline.json
     git -c safe.directory=D:/Hoclaptrinh/PBL6/recut diff --check
 
 Parse DRAFT metadata/required references and verify additive case IDs without activation.
@@ -130,28 +127,15 @@ and whitespace validation PASS; report exact planning delta and current-state no
 
 Standard task report; planning DONE and future runtime DRAFT distinguished. CURRENT-STATE UPDATED: NO.
 
-## Execution Report
 
-- TASK: JOB-REGRESSION-PLAN-02; TYPE: BE; STATUS: PARTIAL (planning outputs complete;
-  repository-wide documentation gate fails on pre-existing protected artifacts).
-- SUMMARY: Prepared BE-02 DRAFT, original-plus-additive acceptance, observed-lock race protocols,
-  test-first sequence, minimum retry repair and copyable agent assignment. Corrected stale plan links.
-- FILES CHANGED: tasks/JOB-REGRESSION-PLAN-02.md; tasks/JOB-REGRESSION-BE-02.md;
-  docs/quality/job-regression-remediation-test-contract.md;
-  docs/implementation/job-regression-remediation-plan.md;
-  docs/implementation/job-regression-be-plan.md; docs/implementation/backend-plan.md; docs/index.md.
-  Parent spec was created before snapshot; report/status changed afterward. All prior dirty work preserved.
-- ALLOWED PATH VIOLATIONS: NONE; PROTECTED PATH MODIFICATIONS: NONE;
-  CONTRACT MODIFICATIONS: NONE; OUT-OF-SCOPE CHANGES: NONE.
-- VALIDATION: task metadata PASS; future DRAFT/reference parsing PASS; ten unique ordered JRR IDs PASS;
-  task-local Markdown links PASS; content-baseline scope PASS; git diff --check PASS.
-  npm.cmd run docs:check FAIL: eleven links in two pre-existing .agents/teamwork files, outside scope.
-  No runtime/tests/DB checks run for this planning task; earlier review evidence is explicitly historical.
-- TEST CONTRACT: N/A for docs-only task. New cases scenario READY, new automation NOT_WRITTEN,
-  baseline/final NOT_RUN. BE-01 historical evidence and original matrix unchanged.
-- BLOCKERS: Full docs gate requires separate authorized GOV link repair for
-  .agents/teamwork/ORIGINAL_REQUEST.md and .agents/teamwork/tester_verify_1/skills/testing/SKILL.md.
-- FOLLOW-UP TASKS: Narrow GOV documentation-link repair; explicitly assign BE-02 to activate and
-  execute testcase-first isolated PostgreSQL remediation. Neither follow-up was activated here.
-- CURRENT-STATE UPDATED: NO (planning only). Scope uses reviewed local content baseline and proves
-  path delta only, not semantic correctness or future tests-before-code execution order.
+## Reading map
+
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/JOB-REGRESSION-PLAN-02.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
+
+## Active teamwork summary
+
+Owner: original task owner; orchestrator alone updates this section. Status: PARTIAL original planning/handoff retained historically; BE-02 later closed acceptance. QA job-remediation-cases preserves oracle/concurrency/evidence requirements. Original run directory was missing before migration.
+
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/JOB-REGRESSION-PLAN-02.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.
+
+Documentation migration protection transfer: retired exact protected paths remain historical guards and their consolidated destinations are additionally HARD_PROTECTED (whole-file, conservatively). No allowed product path was widened; a shared destination conflict requires separately reviewed scope, not a bypass. Original authority hashes are retained and direct old-baseline comparison must reject these explicit reading/protection revisions.
