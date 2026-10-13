@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, lstatSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,26 @@ export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01
   'JOB-REGRESSION-BE-01', 'JOB-REGRESSION-PLAN-02', 'TASK-ARCH01', 'CS-CONTRACT-01', 'DOC-REDESIGN-IMPL-01',
   'BE-DEVELOPER-GUIDE-01']; // Exact human-approved guide/task retention; no general DONE exemption.
 export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed guide task evidence.
+// Exact lifecycle review authorized by GOV-FE-BASELINE-CLOSE-01 (not baseline history).
+// Digests bind the complete retained task: approval, scope, acceptance, executed gates,
+// limitations and independent review. This is reviewed evidence, not runtime attestation.
+// New IDs or any substantive evidence edit require another explicit lifecycle review.
+const reviewedClosures = {
+  'FE-BASELINE-01': 'd9b468970fb69568a6ea6cb0d0d3588240f8580ebf3c7b231a185801a264ab6b',
+  'GOV-FE-BASELINE-CLOSE-01': '57c670d1277a114bbc66b50376bbfc677298a46134dcc06fbaacc631bc5ece45',
+};
+function matchesReviewedClosure(root, id) {
+  const path = resolve(root, `tasks/${id}.md`);
+  if (!Object.hasOwn(reviewedClosures, id) || !existsSync(path) || !lstatSync(path).isFile()) return false;
+  const text = readFileSync(path, 'utf8');
+  const task = parseTask(text);
+  return task.task_id === id && task.status === 'DONE'
+    && createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex') === reviewedClosures[id];
+}
+function hasReviewedClosure(root, task) {
+  return matchesReviewedClosure(root, task.task_id)
+    && matchesReviewedClosure(root, 'GOV-FE-BASELINE-CLOSE-01');
+}
 const generatedRoots = /^(?:node_modules|dist|dist-ssr|test-results|playwright-report)\//;
 
 export function markdownInventory(root) {
@@ -69,7 +90,8 @@ export function checkDocumentation(root) {
         try {
           const task = parseTask(text);
           if (file !== `tasks/${task.task_id}.md`) failures.push(`Task filename/ID mismatch: ${file}`);
-          if (!baselineTasks.includes(task.task_id) && !['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(task.status)) {
+          if (!baselineTasks.includes(task.task_id) && !['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(task.status)
+            && !(task.status === 'DONE' && hasReviewedClosure(root, task))) {
             failures.push(`Additional task requires lifecycle review: ${file}`);
           }
           for (const target of [...task.required_reading, ...task.referenced_contracts]) {

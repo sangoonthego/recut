@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Generation Phase 3: frozen Control Script semantics and offline AI handoff exist; BE/FE Script implementation and E2E remain pending. Job P0 is VERIFIED by fresh backend regressions. Documentation migration and BE-DEVELOPER-GUIDE-01 are DONE. BE-ARCH-SCAFFOLD-01 foundation/runtime verification passed with independent source review; task closure is PARTIAL pending a protected GOV lifecycle-checker fix. No Script or production readiness promotion. Updated 2026-10-13.
+Generation Phase 3: frozen Control Script semantics and offline AI handoff exist; BE/FE Script implementation and E2E remain pending. Job P0 is VERIFIED by fresh backend regressions. Documentation migration and BE-DEVELOPER-GUIDE-01 are DONE. BE-ARCH-SCAFFOLD-01 foundation/runtime verification passed with independent source review; task closure remains PARTIAL pending its own lifecycle review. FE-BASELINE-01 tests-only router/state/UI baseline and GOV-FE-BASELINE-CLOSE-01 are DONE following narrow newline repair and evidence-bound lifecycle review. Twenty FE product defects remain open. No Script or production readiness promotion. Updated 2026-10-13.
 
 ## Verified implemented capabilities
 
@@ -18,7 +18,8 @@ Generation Phase 3: frozen Control Script semantics and offline AI handoff exist
 
 | Capability / task | Actual limit |
 |---|---|
-| BE-ARCH-SCAFFOLD-01 — PARTIAL | Implementation/runtime checks and source review PASS. Protected docs checker rejects newly derived DONE tasks absent from baselineTasks; separate GOV authorization is required. Overall domain/application migration remains partial by explicit legacy retention, not a runtime defect. |
+| Frontend product defects (baseline task DONE) | Tests-only characterization, not functional repair:20 known defects, including Product false-success/grounding/recovery, lossy Setup mapping, real/demo Angle/Script/Variants boundaries, draft/effect cleanup and375px inner-workspace overflow. Canonical external font/golden visual acceptance and real-backend E2E remain unestablished. |
+| BE-ARCH-SCAFFOLD-01 — PARTIAL | Implementation/runtime checks and source review PASS. New DONE tasks require lifecycle review; the exact FE/GOV reviewed records grant no Backend closure authority. Overall domain/application migration remains partial by explicit legacy retention, not a runtime defect. |
 | CA-AI-REAL-01 — PARTIAL | Real adapter mock-validated; backend exact-template validator rejects valid free-form output. Fake-only composition and private-error/acceptance work remain separate BE/INTEGRATION scope. |
 | CS-AI-LIVE-01 — PARTIAL | 2026-10-08 OpenAI smoke: one HTTP 429, zero retries/successes; exact quota/rate cause, usage/cost and output/schema quality unknown. |
 | CS-AI-GEMINI-01 — PARTIAL | 2026-10-09 Gemini smoke: one HTTP 503/UNAVAILABLE, zero retries/successes; canonical/content validation NOT_RUN, usage/cost/access unknown. |
@@ -36,6 +37,7 @@ Five untracked Drizzle snapshots 0000–0004 predate this task. Journal/latest s
 
 | Evidence | Result / limit |
 |---|---|
+| FE-BASELINE-01 / GOV-FE-BASELINE-CLOSE-01 — DONE | Fresh GOV run reproduced114/122 (8 failures) before repair: seven null role-template matches, one0/6 role count; CRLF worktree template/tests normalize identically to original HEAD. Shared fixture extraction normalizes CRLF only; parser/raw scope hashes unchanged. Final governance136/136, no skips/TODOs; LF/CRLF positives and fail-closed metadata/ownership/protection/contract/scope/lifecycle tests PASS. Historical baselineTasks unchanged; exact retained FE/GOV specifications and completed governing review are SHA-bound, not blanket DONE approval or runtime attestation. Fresh frontend118 PASS/20 desired-acceptance TODOs across11 files; prior normal/shuffled seed12610 coverage81 new cases (35 regressions/46 characterizations) remains unchanged. Prior mocked browser20/20 with160 PNG/160 layout JSON and12 inspected captures; browser/build not rerun by GOV. Script435/365px and Variants392/365px at375px; Geist/golden equivalence unverified. Fresh lint (10 existing warnings), typecheck, boundaries/contracts validate/drift/docs/original scope/diff PASS, exit0. Docs35/budget32, temporary reviewed/open task excess3. Independent read-only review PASS; original authority bindings and358 production/media/contract/DB hashes unchanged, all existing FE tests/config preserved. Eight approved task-local deltas, zero violations/DB mutations/live AI. No replacement for failed historical full-stack E2E. |
 | Historical Job P0 | 2026-10-09: focused Node 13/13, PostgreSQL 17/17; source-bound full Node 58/58, PostgreSQL 33/33 and retry lifecycle 1/1. Not rerun by documentation work. |
 | Historical UI/E2E | Prior TASK-UX01 DB 16/16 and Playwright 3/3 remain historical; later TASK-ARCH01 failed acceptance above takes precedence over a blanket current E2E PASS. |
 | Historical AI | Script 17, runner 8, Angle 20, Gemini 13 offline tests; frozen Script 13 contract regressions. Live success remains NOT VERIFIED. |
@@ -45,7 +47,7 @@ Five untracked Drizzle snapshots 0000–0004 predate this task. Journal/latest s
 
 ## Next work
 
-Resolve the narrow GOV docs-checker lifecycle limitation before closing BE-ARCH-SCAFFOLD-01. Separately authorize CS-BE-01/Test Contract against the five frozen routes and reused Jobs. Routed Angle integration, real-Angle acceptance/activation, auth and snapshot reconciliation are distinct owner tasks, not automatic continuations. CONTROL_SCRIPT_READY means prerequisites/contract readiness, not runtime DONE. Review/stage the existing worktree only on explicit human Git authority.
+Individually authorize Product lifecycle/grounding, Setup fidelity or mobile CTA fixes against the captured FE baseline before architectural refactoring. BE-ARCH-SCAFFOLD-01 still needs its own approved lifecycle review; the exact FE/GOV closure records do not close it. Separately authorize CS-BE-01/Test Contract against the five frozen routes and reused Jobs. Routed Angle integration, real-Angle acceptance/activation, auth and snapshot reconciliation are distinct owner tasks, not automatic continuations. CONTROL_SCRIPT_READY means prerequisites/contract readiness, not runtime DONE. Review/stage the existing worktree only on explicit human Git authority.
 
 ## Authoritative evidence references
 

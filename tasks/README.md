@@ -145,8 +145,19 @@ scope checking tooling and governance tests without prior authorized governance 
 
 Thirty-two is the steady-state permanent Markdown budget approved by BE-DEVELOPER-GUIDE-01 for the Backend guide and its reviewed task evidence, not a cap on valid new work. NEW → ACTIVE/PARTIAL/BLOCKED → IMPLEMENT+VALIDATE → DONE → PRESERVE APPROVED DECISIONS/EVIDENCE → RETIRE HISTORICAL TASK → FREE SLOT. READY/ACTIVE/PARTIAL/BLOCKED and FROZEN authority is protected; never mark DONE or delete open tasks to fit a count. Completed canonical tasks can retire only after unique rules enter SOT, source approval/evidence has a verified recoverable immutable Git object or durable record, active authoritative dependencies and tooling references are resolved, and links pass. FROZEN contract tasks remain while frozen sources rely on them. IDs stay stable; historical Git preserves retired IDs. Future authorized active tasks may temporarily exceed thirty-two; review retirement after completion. The docs checker retains this exact reviewed guide task; it still requires lifecycle review for other newly completed tasks, including BE-ARCH-SCAFFOLD-01. Guide approval does not change earlier task approvals.
 
-## Final report
+### Reviewed closure evidence
 
+GOV-FE-BASELINE-CLOSE-01 explicitly reviews retention of only FE-BASELINE-01 and its own
+governance closure. The docs checker binds each complete retained DONE specification (authority,
+acceptance, executed validation, limitations and independent review) to a reviewed SHA-256,
+normalizing CRLF only. FE closure also requires the matching completed governance review.
+Missing, edited or unrelated records fail closed. These are exact reviewed records, not additions
+to historical baselineTasks, a generic DONE exemption or automatic authority from summary prose.
+Hashes are review evidence, not proof that commands ran; independent review remains necessary.
+Any new ID or substantive record edit requires explicit lifecycle review. Budget remains32;
+retirement/preservation requirements and BE-ARCH-SCAFFOLD-01 PARTIAL are unchanged.
+
+## Final report
 
 Every task reports these fields, even when blocked:
 

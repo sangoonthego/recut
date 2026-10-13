@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.app.json",
+  "compilerOptions": {
+    "baseUrl": "../..",
+    "paths": { "@/*": ["src/*"] },
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../e2e/baseline.config.ts", "../e2e/baseline-server.ts", "../e2e/baseline-teardown.ts", "../e2e/frontend-baseline.spec.ts"]
+}

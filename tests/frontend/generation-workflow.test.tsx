@@ -40,7 +40,7 @@ it('shell readiness comes from confirmed backend artifacts, not the Angle URL', 
   expect(screen.getByRole('button', { name: /Creative Angle/ })).toBeDisabled();
 });
 
-it('old Analyze deep link renders the merged Product review and one confirmation advances to Setup', async () => {
+it('DIRECT_COMPONENT synthetic Analyze→review wiring confirms once; not actual App router proof', async () => {
   let status = 'draft';
   const fetchMock = vi.fn().mockImplementation((url: string) => {
     if (url.endsWith('/confirm')) { status = 'approved'; return Promise.resolve(json({ ...profile, status })); }

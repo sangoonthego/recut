@@ -8,13 +8,16 @@ import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDocumentation, markdownInventory, operationalText, permanentMarkdown } from '../../scripts/check-docs.mjs';
 import { parseTask, parseOwnership, ownerOf } from '../../scripts/check-task-scope.mjs';
+import { taskRoleBlocks } from './markdown-fixture.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const read = path => readFileSync(resolve(repo, path), 'utf8');
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 function taskExample(id, status = 'ACTIVE') {
   const template = read('tasks/_templates/TASK.md');
-  const metadata = template.match(/^### GOVERNANCE_POLICY\n\n~~~yaml\n([\s\S]*?)\n~~~/m)[1]
+  const block = taskRoleBlocks(template).find(([, type]) => type === 'GOVERNANCE_POLICY');
+  assert.ok(block, 'Template must contain the GOVERNANCE_POLICY role');
+  const metadata = block[2]
     .replace('TEMPLATE-GOVERNANCE-POLICY', id).replace('status: DRAFT', `status: ${status}`);
   const body = template.slice(template.indexOf('## Objective'), template.indexOf('## Role examples'))
     .replaceAll('../../', '../');
@@ -328,6 +331,69 @@ test('invalid task metadata and duplicate teamwork summaries fail closed', () =>
   put('tasks/TEST-DOCS-01.md', task + '\n## Active teamwork summary\n\nSecond writer.\n');
   assert.ok(checkDocumentation(root).failures.some(x => x.includes('exactly one teamwork summary')));
 }));
+
+for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const encode = text => text.replaceAll('\r\n', '\n').replaceAll('\n', newline);
+  test(`${style}: only exact reviewed FE/GOV DONE records retain closure`, () => fixture(({ root, put }) => {
+    for (const id of ['FE-BASELINE-01', 'GOV-FE-BASELINE-CLOSE-01']) {
+      const text = read(`tasks/${id}.md`);
+      assert.equal(parseTask(text).status, 'DONE', 'Reviewed records must carry actual completed evidence');
+      put(`tasks/${id}.md`, encode(text));
+    }
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ['UNREVIEWED-DOCS-01', 'BE-ARCH-SCAFFOLD-01']) {
+      put(`tasks/${id}.md`, encode(taskExample(id, 'DONE')));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+    }
+  }));
+  test(`${style}: stale evidence/scope and invalid acceptance cannot self-authorize reviewed DONE`, () => fixture(({ root, put }) => {
+    for (const id of ['FE-BASELINE-01', 'GOV-FE-BASELINE-CLOSE-01']) {
+      const path = `tasks/${id}.md`; const original = read(path).replaceAll('\r\n', '\n');
+      for (const changed of [original + '\nUnreviewed acceptance claim.\n',
+        original.replace('contract_mutation: false', 'contract_mutation: true'),
+        original.replace('## Acceptance Criteria', '## Missing acceptance'),
+        original.replace('  - AGENTS.md', '  - CLAUDE.md'),
+        original.replace('status: DONE', 'status: DRAFT')]) {
+        assert.notEqual(changed, original, 'Negative fixture must actually mutate its review record');
+        put(path, encode(changed));
+        assert.ok(checkDocumentation(root).failures.some(error => error.includes(path)), path);
+      }
+      put(path, encode(original));
+      assert.deepEqual(checkDocumentation(root).failures, []);
+    }
+  }));
+  test(`${style}: FE DONE requires present, valid and completed governing review`, () => fixture(({ root, put }) => {
+    const path = 'tasks/GOV-FE-BASELINE-CLOSE-01.md';
+    const original = read(path).replaceAll('\r\n', '\n');
+    for (const changed of [original.replace('status: DONE', 'status: ACTIVE'),
+      original.replace('owner: GOV', 'owner: FE'), taskExample('GOV-FE-BASELINE-CLOSE-01', 'DONE')]) {
+      put(path, encode(changed));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes('tasks/FE-BASELINE-01.md')));
+    }
+    unlinkSync(resolve(root, path));
+    assert.ok(checkDocumentation(root).failures.some(error => error.includes('tasks/FE-BASELINE-01.md')));
+    put(path, encode(original));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+  }));
+  test(`${style}: documentation accepts active authority but rejects missing/invalid approval and lifecycle`, () => fixture(({ root, put }) => {
+    const text = taskExample('TEST-DOCS-01').replaceAll('\r\n', '\n');
+    const write = value => put('tasks/TEST-DOCS-01.md', value.replaceAll('\n', newline));
+    write(text);
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const [value, expected] of [
+      [text.replace('## Acceptance Criteria', '## Not acceptance'), /Missing section/],
+      [text.replace('task_type: GOVERNANCE_POLICY', 'task_type: UNKNOWN'), /Invalid task_type/],
+      [text.replace('owner: GOV', 'owner: FE'), /requires GOV/],
+      [text.replace('status: ACTIVE', 'status: DRAFT'), /lifecycle review/],
+      [text.replace('status: ACTIVE', 'status: DONE'), /lifecycle review/],
+      [text.replace('status: ACTIVE', 'status: FROZEN'), /requires CONTRACT/],
+      [text.replace('---\n', ''), /frontmatter/],
+    ]) {
+      write(value);
+      assert.ok(checkDocumentation(root).failures.some(error => expected.test(error)), expected.toString());
+    }
+  }));
+}
 
 test('frozen historical review identifier resolves to byte-bound original evidence, never a new freeze', () => {
   const frozen = JSON.parse(read('contracts/frozen/control-script-v1.json'));

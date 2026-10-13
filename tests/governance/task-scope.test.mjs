@@ -7,6 +7,7 @@ import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
 import { parseTask, parseOwnership, checkPaths, matches, ownerOf, deltaPaths, taskAuthority, gitChangedPaths, runCLI } from '../../scripts/check-task-scope.mjs';
+import { taskRoleBlocks } from './markdown-fixture.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const ownership = readFileSync(resolve(repo, 'docs/architecture/app-architecture.md'), 'utf8');
@@ -108,7 +109,7 @@ test('support evidence preserves legacy hashes but never authority/protection ch
 });
 
 test('unified template preserves all six DRAFT roles and truthful authority defaults', () => {
-  const blocks = [...templateText.matchAll(/^### ([A-Z_]+)\n\n~~~yaml\n([\s\S]*?)\n~~~/gm)];
+  const blocks = taskRoleBlocks(templateText);
   assert.equal(blocks.length, 6);
   for (const [, type, metadata] of blocks) {
     const task = parseTask(`---\n${metadata}\n---\n\n${body}`);
@@ -262,7 +263,7 @@ test('optional absent cache permission preserves pre-existing task authority has
   assert.notEqual(taskAuthority(cacheTask()), taskAuthority(cacheTask({ compiler_cache_untrack_paths: [] })));
 });
 
-function withGitRepo(fn) {
+function withGitRepo(fn, newline = '\n') {
   const root = mkdtempSync(resolve(tmpdir(), 'recut-scope-test-'));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
   const put = (path, value) => { mkdirSync(dirname(resolve(root, path)), { recursive: true }); writeFileSync(resolve(root, path), value); };
@@ -273,7 +274,7 @@ function withGitRepo(fn) {
     put('server/protected.ts', 'before');
     put('docs/architecture/app-architecture.md', ownership);
     const task = taskFor('FE', ['src/**', 'tasks/TEST-FE.md'], { required_reading: ['tasks/TEST-FE.md'], referenced_contracts: [] });
-    put('tasks/TEST-FE.md', taskText(task));
+    put('tasks/TEST-FE.md', taskText(task).replaceAll('\r\n', '\n').replaceAll('\n', newline));
     git('add', '.');
     git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Isolated governance fixture');
     return fn({ root, git, put, task });
@@ -281,6 +282,58 @@ function withGitRepo(fn) {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep) && root.includes('recut-scope-test-'), 'Only remove the exact isolated fixture directory');
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const encode = text => text.replaceAll('\r\n', '\n').replaceAll('\n', newline);
+  test(`${style}: all six role fixtures preserve exact metadata and strict extraction`, () => {
+    const blocks = taskRoleBlocks(encode(templateText));
+    assert.equal(blocks.length, 6);
+    for (const [, type, metadata] of blocks) {
+      const parsed = parseTask(encode(`---\n${metadata}\n---\n\n${body}`));
+      assert.equal(parsed.task_type, type);
+      assert.equal(parsed.status, 'DRAFT');
+    }
+    assert.equal(taskRoleBlocks(encode(templateText.replaceAll('~~~yaml', '~~~json'))).length, 0);
+  });
+  test(`${style}: mandatory sections, metadata, owners and contract/protected guards fail closed`, () => {
+    const text = encode(taskText(taskFor('FE', ['src/**', 'server/**', 'contracts/openapi/public.json'])));
+    const parsed = parseTask(text);
+    assert.deepEqual(checkPaths(parsed, ['src/allowed.ts'], rules), []);
+    for (const heading of ['Objective', 'Context', 'Audit Before Change', 'Scope', 'Out of Scope', 'Allowed Paths',
+      'Protected Paths', 'Implementation Requirements', 'Stop Conditions', 'Validation Commands', 'Acceptance Criteria', 'Final Report Format']) {
+      assert.throws(() => parseTask(text.replace(`## ${heading}${newline}`, `## Missing${newline}`)), /Missing section/);
+    }
+    for (const [value, expected] of [
+      [text.replace('task_type: FE', 'task_type: UNKNOWN'), /Invalid task_type/],
+      [text.replace('owner: FE', 'owner: BE'), /owner must match/],
+      [text.replace('status: ACTIVE', 'status: FROZEN'), /requires CONTRACT/],
+      [text.replace('contract_mutation: false', 'contract_mutation: true'), /Only CONTRACT/],
+      [text.replace('cross_layer_mutation: false', 'cross_layer_mutation: true'), /Ordinary/],
+      [text.replace(`---${newline}`, ''), /frontmatter/],
+    ]) assert.throws(() => parseTask(value), expected);
+    assert.match(checkPaths(parsed, ['server/protected.ts'], rules)[0].reason, /Protected/);
+    assert.match(checkPaths(parsed, ['server/src/main.ts'], rules)[0].reason, /cannot mutate/);
+    assert.match(checkPaths(parsed, ['contracts/openapi/public.json'], rules)[0].reason, /requires CONTRACT/);
+  });
+  test(`${style}: original scope evidence detects dirty re-edits, authority drift and missing/DRAFT approval`, () => withGitRepo(({ root, put, task }) => {
+    const baseline = '.recut-data/governance/TEST-FE/newline-baseline.json';
+    const args = ['--task', 'TEST-FE', '--baseline', baseline];
+    put('server/protected.ts', 'original dirty content');
+    assert.equal(runCLI(['--task', 'TEST-FE', '--snapshot', baseline], root), 0);
+    const original = readFileSync(resolve(root, baseline), 'utf8');
+    assert.equal(runCLI(args, root), 0);
+    put('server/protected.ts', 'unauthorized re-edit');
+    assert.equal(runCLI(args, root), 1);
+    put('server/protected.ts', 'original dirty content');
+    put('tasks/TEST-FE.md', encode(taskText({ ...task, allowed_paths: [...task.allowed_paths, 'server/**'] })));
+    assert.throws(() => runCLI(args, root), /authority\/ownership changed/);
+    put('tasks/TEST-FE.md', encode(taskText({ ...task, status: 'DRAFT' })));
+    assert.throws(() => runCLI(args, root), /DRAFT/);
+    unlinkSync(resolve(root, 'tasks/TEST-FE.md'));
+    assert.throws(() => runCLI(args, root), /Task file missing/);
+    assert.equal(readFileSync(resolve(root, baseline), 'utf8'), original);
+  }, newline));
 }
 
 function withTrackedCache(fn) {

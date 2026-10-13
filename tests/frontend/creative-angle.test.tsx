@@ -60,11 +60,13 @@ it('renders exactly three candidates, no default selection, only one tentative c
   fireEvent.click(screen.getByTestId('angle-confirm'));
   await screen.findByTestId('control-script-ready');
   expect(fetchMock.mock.calls.some(([url]) => url === '/api/v1/creative-angles/angle-1/confirm')).toBe(true);
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/confirm'))).toHaveLength(1);
   view.unmount();
   render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
   await screen.findByTestId('control-script-ready');
   expect(screen.getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByTestId('angle-confirm')).toBeEnabled();
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/confirm'))).toHaveLength(1);
 });
 
 it('generation hook preserves caller idempotency key, invalidates state and polls queued work', async () => {
