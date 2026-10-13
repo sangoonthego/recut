@@ -33,6 +33,14 @@ FE src/: public APIs only, no DB/internal AI/providers/secrets; Query server sta
 
 Classify surprises AUTO_RESOLVE / SELF_EXPAND_WITHIN_TASK / HARD_STOP; record exact necessary support, repair/revalidate up to three cycles per issue, never weaken meaningful tests. Preserve original baseline/authority bindings. HARD_STOP unauthorized destructive data/Git/history, accepted migration rewrite, breaking contract/cross-owner semantics, auth/security/secrets, production/deployment, paid/external irreversible effects, new product/architecture or materially ambiguous intent. Complete safe independent work; ask only the exact new decision using [blocked report](tasks/README.md#execution).
 
+## Permanent temporary-storage ban
+
+Explicit human revision 2026-10-13: NEVER create or recreate `.recut-data/`, including evidence, tests or future tasks. This overrides historical storage conventions. Never create nested repositories, Git worktrees or duplicated source trees inside ReCut. All implementation targets the canonical repository: FE `src/`, BE `server/`, AI `ai/`.
+
+The subsequent explicit integration approval permits only the already registered `fe/remediation-arch-01` worktree to finish its existing six-phase task before verified Git integration into canonical `src/`. Do not create another tree or directory; final delivery is canonical only. Classify/stage exact approved baseline files separately and retain unmerged work/evidence until all cleanup gates pass.
+
+Use OS-managed temporary storage outside the repository or explicitly approved tracked evidence; preserve original immutable hashes and reproducibility. If a protected checker still requires the banned location, stop that operation and request narrow governance authorization; never bypass checks or create the directory. Preserve existing unmerged work and required evidence until safe integration and byte-preserving migration are verified. Remove a registered worktree only with `git worktree remove` after clean/merged verification; delete the validated directory only after all preservation preconditions. See [active migration authority/blockers](tasks/RECUT-DATA-BAN-01.md).
+
 ## Product invariants
 
 Beauty/Skincare short-form ads. Generation: Product Information → Profile → Setup → Angle → Control Script/Storyboard → Controlled Variants → Review/Export/Test. Pipeline defines five-step UI and retained Optimizer. One hypothesis, ONE intervention, ONE changed variable, explicit locks. Same control/intervention: new variant version, same experiment; different intervention: new experiment. Immutable approved references/lineage/provenance; preserve canonical demo facts. Correlation/Performance Prior is not causal truth/guaranteed uplift. No winner/outcome before completion; disclose deterministic simulation.

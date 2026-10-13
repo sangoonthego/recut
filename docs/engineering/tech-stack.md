@@ -46,7 +46,7 @@ not prose, remain authoritative for exact package resolution.
 | AI | Replaceable fake and OpenAI Product Intelligence adapters | `ai/providers/`, `server/src/integrations/ai/` | Fake VERIFIED; OpenAI runtime TODO VERIFY |
 | Database | 23-table PostgreSQL 18 + pgvector physical model | Drizzle schema, six migrations, Compose and live inspection | VERIFIED |
 | Tests | Node/tsx, Vitest/RTL, Testcontainers PostgreSQL and Playwright | `tests/`, `vitest.config.ts`, `playwright.config.ts` | VERIFIED for Product/Profile |
-| Media | Repository/local filesystem assets | `public/`, `.recut-data/` convention | VERIFIED development behavior |
+| Media / execution evidence | Licensed repository assets; external OS-managed temporary evidence | `public/`; portable logical evidence names via task checker | `.recut-data/` permanently banned; no new nested worktrees/source copies |
 | DevOps | Direct app processes + Compose PostgreSQL | `compose.yaml`, `.env.example`, database scripts | VERIFIED local development; no production deployment |
 
 ### Dependency-use audit

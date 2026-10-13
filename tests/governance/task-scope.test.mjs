@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, unlinkSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
-import { parseTask, parseOwnership, checkPaths, matches, ownerOf, deltaPaths, taskAuthority, gitChangedPaths, runCLI } from '../../scripts/check-task-scope.mjs';
+import { parseTask, parseOwnership, checkPaths, matches, ownerOf, deltaPaths, taskAuthority, gitChangedPaths, evidenceRoot, localEvidencePath, runCLI } from '../../scripts/check-task-scope.mjs';
 import { taskRoleBlocks } from './markdown-fixture.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -280,6 +280,10 @@ function withGitRepo(fn, newline = '\n') {
     return fn({ root, git, put, task });
   } finally {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep) && root.includes('recut-scope-test-'), 'Only remove the exact isolated fixture directory');
+    const evidence = evidenceRoot(root);
+    assert.ok(evidence.startsWith(resolve(tmpdir(), 'recut-evidence') + sep));
+    assert.equal(existsSync(resolve(root, '.recut-data')), false, 'Governance must never recreate banned storage');
+    if (existsSync(evidence)) rmSync(evidence, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -317,11 +321,11 @@ for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     assert.match(checkPaths(parsed, ['contracts/openapi/public.json'], rules)[0].reason, /requires CONTRACT/);
   });
   test(`${style}: original scope evidence detects dirty re-edits, authority drift and missing/DRAFT approval`, () => withGitRepo(({ root, put, task }) => {
-    const baseline = '.recut-data/governance/TEST-FE/newline-baseline.json';
+    const baseline = 'scope/TEST-FE/newline-baseline.json';
     const args = ['--task', 'TEST-FE', '--baseline', baseline];
     put('server/protected.ts', 'original dirty content');
     assert.equal(runCLI(['--task', 'TEST-FE', '--snapshot', baseline], root), 0);
-    const original = readFileSync(resolve(root, baseline), 'utf8');
+    const original = readFileSync(localEvidencePath(root, baseline), 'utf8');
     assert.equal(runCLI(args, root), 0);
     put('server/protected.ts', 'unauthorized re-edit');
     assert.equal(runCLI(args, root), 1);
@@ -332,7 +336,7 @@ for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     assert.throws(() => runCLI(args, root), /DRAFT/);
     unlinkSync(resolve(root, 'tasks/TEST-FE.md'));
     assert.throws(() => runCLI(args, root), /Task file missing/);
-    assert.equal(readFileSync(resolve(root, baseline), 'utf8'), original);
+    assert.equal(readFileSync(localEvidencePath(root, baseline), 'utf8'), original);
   }, newline));
 }
 
@@ -342,7 +346,7 @@ function withTrackedCache(fn) {
     put('tasks/TEST-INTEGRATION.md', taskText(cacheTask()));
     git('add', cachePath, 'tasks/TEST-INTEGRATION.md');
     git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Tracked compiler cache fixture');
-    const baseline = '.recut-data/governance/TEST-INTEGRATION/baseline.json';
+    const baseline = 'scope/TEST-INTEGRATION/baseline.json';
     runCLI(['--task', 'TEST-INTEGRATION', '--snapshot', baseline], root);
     return fn({ root, git, put, baseline });
   });
@@ -397,7 +401,7 @@ test('actual Git enumeration includes staged rename endpoints, deletions and unt
 
 test('CLI baseline detects protected re-edits in a dirty repo and refuses overwritten evidence', () => withGitRepo(({ root, put }) => {
   put('server/protected.ts', 'pre-existing dirty change');
-  const evidence = '.recut-data/governance/TEST-FE/baseline.json';
+  const evidence = 'scope/TEST-FE/baseline.json';
   assert.equal(runCLI(['--task', 'TEST-FE', '--snapshot', evidence], root), 0);
   assert.throws(() => runCLI(['--task', 'TEST-FE', '--snapshot', evidence], root), /refusing to overwrite/);
   assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', evidence], root), 0);
@@ -419,7 +423,7 @@ test('CLI rejects missing/draft tasks, templates, unsafe IDs, conflicting flags 
 }));
 
 test('CLI baseline refuses changed authority or HEAD instead of hiding expansion', () => withGitRepo(({ root, git, put, task }) => {
-  const args = ['--task', 'TEST-FE', '--baseline', '.recut-data/governance/TEST-FE/baseline.json'];
+  const args = ['--task', 'TEST-FE', '--baseline', 'scope/TEST-FE/baseline.json'];
   runCLI(['--task', 'TEST-FE', '--snapshot', args[3]], root);
   put('tasks/TEST-FE.md', taskText({ ...task, allowed_paths: [...task.allowed_paths, 'server/**'] }));
   assert.throws(() => runCLI(args, root), /authority\/ownership changed/);
@@ -440,15 +444,15 @@ test('CLI missing-spec message directs explicit-prompt derivation and accepts th
 }));
 
 test('CLI admits recorded support after baseline without hiding initial file deltas', () => withGitRepo(({ root, put, task }) => {
-  const baseline = '.recut-data/governance/TEST-FE/support-baseline.json';
+  const baseline = 'scope/TEST-FE/support-baseline.json';
   runCLI(['--task', 'TEST-FE', '--snapshot', baseline], root);
-  const initial = readFileSync(resolve(root, baseline), 'utf8');
+  const initial = readFileSync(localEvidencePath(root, baseline), 'utf8');
   put('.gitignore', '.recut-data/\n*.tsbuildinfo\n');
   assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 1);
   put('tasks/TEST-FE.md', taskText({ ...task, supporting_changes: [support('.gitignore')] }));
   assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 0);
   assert.equal(runCLI(['--task', 'TEST-FE', '--base', 'HEAD'], root), 0);
-  assert.equal(readFileSync(resolve(root, baseline), 'utf8'), initial);
+  assert.equal(readFileSync(localEvidencePath(root, baseline), 'utf8'), initial);
   put('server/protected.ts', 'real cross-owner defect must not be hidden');
   assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', baseline], root), 1);
 }));
@@ -467,12 +471,32 @@ test('summary prose/status cannot change authority, but metadata scope/ownership
   assert.notEqual(taskAuthority({ ...summarized, required_reading: ['AGENTS.md'] }), taskAuthority(foundation));
 });
 
-test('snapshots reject legacy execution-report paths, while old baselines remain read-only compatible', () => withGitRepo(({ root, put }) => {
-  assert.throws(() => runCLI(['--task', 'TEST-FE', '--snapshot', '.agent-runs/TEST-FE/new.json'], root), /legacy baselines are read-only/);
-  const canonical = '.recut-data/governance/TEST-FE/baseline.json';
-  runCLI(['--task', 'TEST-FE', '--snapshot', canonical], root);
-  put('.agent-runs/TEST-FE/old.json', readFileSync(resolve(root, canonical), 'utf8'));
-  // Ignore only the historical fixture; no snapshot creation is authorized there.
-  put('.git/info/exclude', '.agent-runs/\n');
-  assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', '.agent-runs/TEST-FE/old.json'], root), 0);
+test('snapshot and baseline storage rejects banned, legacy, absolute, traversal and non-JSON names without creation', () => withGitRepo(({ root }) => {
+  for (const value of ['.recut-data/governance/TEST-FE/new.json', '.agent-runs/TEST-FE/old.json',
+    'scope/.RECUT-DATA/new.json', '../outside.json', '/tmp/outside.json', 'C:/outside.json', 'scope/not-json.txt']) {
+    for (const flag of ['--snapshot', '--baseline']) assert.throws(() => runCLI(['--task', 'TEST-FE', flag, value], root));
+  }
+  assert.equal(existsSync(resolve(root, '.recut-data')), false);
+}));
+
+test('fresh clone storage is external and reproducible with portable logical names and unchanged raw bindings', () => withGitRepo(({ root }) => {
+  const name = 'scope/TEST-FE/baseline.json';
+  const target = localEvidencePath(root, name);
+  assert.ok(!target.startsWith(root + sep));
+  assert.equal(target, localEvidencePath(root, name));
+  assert.equal(runCLI(['--task', 'TEST-FE', '--snapshot', name], root), 0);
+  const raw = readFileSync(target, 'utf8');
+  assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', name], root), 0);
+  assert.equal(readFileSync(target, 'utf8'), raw);
+  assert.equal(existsSync(resolve(root, '.recut-data')), false);
+}));
+
+test('external storage refuses junction/symlink escapes and non-regular baseline artifacts', () => withGitRepo(({ root }) => {
+  const base = evidenceRoot(root);
+  mkdirSync(base, { recursive: true });
+  symlinkSync(root, resolve(base, 'escape'), 'junction');
+  assert.throws(() => localEvidencePath(root, 'escape/new.json'), /link\/junction/);
+  unlinkSync(resolve(base, 'escape'));
+  mkdirSync(resolve(base, 'directory.json'));
+  assert.throws(() => localEvidencePath(root, 'directory.json'), /regular artifact/);
 }));

@@ -32,7 +32,7 @@ function fixture(fn) {
   };
   try {
     git(root, 'init', '--quiet');
-    put('.gitignore', '.recut-data/\n.agent-runs/\n');
+    put('.gitignore', '.scratch/\n.agent-runs/\n');
     for (const path of markdownInventory(repo)) {
       put(path, read(path));
       for (const link of operationalText(read(path)).matchAll(/\]\(([^)]+)\)/g)) {
@@ -294,7 +294,7 @@ test('hidden tracked and nonignored pending Markdown cannot bypass the target ar
 test('ignored scratch is excluded while indexed deletions and new permanent files are honest', () => fixture(({ root, put }) => {
   const beforeCount = markdownInventory(root).length;
   put('.agent-runs/old/broken.md', '[old](missing.md)');
-  put('.recut-data/scratch.md', '[old](missing.md)');
+  put('.scratch/scratch.md', '[old](missing.md)');
   assert.deepEqual(checkDocumentation(root).failures, []);
   unlinkSync(resolve(root, 'public/SOURCES.md'));
   assert.ok(checkDocumentation(root).failures.includes('Missing authoritative Markdown: public/SOURCES.md'));

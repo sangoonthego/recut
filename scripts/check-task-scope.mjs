@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
-import { dirname, resolve, relative, sep } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
 
@@ -193,14 +194,33 @@ export function taskAuthority(task) {
   return digest(JSON.stringify(Object.fromEntries(Object.entries(authority).sort(([a], [b]) => a.localeCompare(b)))));
 }
 
-function localEvidencePath(root, value, snapshot = false) {
+// Logical names are portable; only disposable execution evidence lives in OS temp.
+// The common Git directory groups existing worktrees without duplicating source trees.
+export function evidenceRoot(root) {
+  // Git expands Windows short-path aliases consistently for CLI and imported callers.
+  const common = realpathSync(git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir').trim());
+  const temp = realpathSync(tmpdir());
+  const destination = resolve(temp, 'recut-evidence', digest(common).slice(0, 24));
+  requireCondition(!destination.startsWith(realpathSync(root) + sep)
+    && !destination.startsWith(common + sep), 'Evidence must remain outside repository/Git storage');
+  return destination;
+}
+
+export function localEvidencePath(root, value) {
   validPath(value);
-  const canonical = value.startsWith('.recut-data/governance/');
-  // Legacy evidence is readable during migration, never a destination for new snapshots.
-  const legacyRead = !snapshot && value.startsWith('.agent-runs/');
-  requireCondition((canonical || legacyRead) && value.endsWith('.json'), 'Baseline/snapshot must be a local .recut-data/governance/...json artifact (legacy baselines are read-only)');
-  const path = resolve(root, value);
-  requireCondition(path.startsWith(root + sep), 'Evidence path escapes repository');
+  requireCondition(!value.split('/').some(part => ['.recut-data', '.agent-runs'].includes(part.toLowerCase()))
+    && value.endsWith('.json'), 'Use an external OS-temp logical JSON artifact; banned/legacy repository storage is not supported');
+  const base = evidenceRoot(root);
+  const path = resolve(base, value);
+  requireCondition(path.startsWith(base + sep), 'Evidence path escapes temporary storage');
+  // Refuse junction/symlink aliases as well as traversal, even for read-only baselines.
+  for (let cursor = path; cursor !== dirname(cursor); cursor = dirname(cursor)) {
+    if (existsSync(cursor)) {
+      const info = lstatSync(cursor);
+      requireCondition(!info.isSymbolicLink(), 'Evidence path contains a link/junction');
+      requireCondition(cursor === path ? info.isFile() : info.isDirectory(), 'Evidence path is not a regular artifact/directory');
+    }
+  }
   return path;
 }
 
@@ -228,12 +248,12 @@ export function runCLI(args, cwd = process.cwd()) {
   if (options['--validate']) { console.log(`Task metadata PASS: ${task.task_id}`); return 0; }
   const head = git(root, 'rev-parse', 'HEAD').trim();
   if (options['--snapshot']) {
-    const path = localEvidencePath(root, options['--snapshot'], true);
+    const path = localEvidencePath(root, options['--snapshot']);
     requireCondition(!existsSync(path), 'Snapshot already exists; refusing to overwrite audit evidence');
     mkdirSync(dirname(path), { recursive: true });
     const snapshot = { version: 1, head, task_id: task.task_id, authority: taskAuthority(task), ownership: digest(ownershipText), files: inventory(root) };
     writeFileSync(path, JSON.stringify(snapshot, null, 2) + '\n', { flag: 'wx' });
-    console.log(`Snapshot captured (not scope approval): ${relative(root, path)}\nInitial dirty paths:\n${gitChangedPaths(root).join('\n') || '(none)'}`);
+    console.log(`Snapshot captured (not scope approval): ${options['--snapshot']} in OS temporary storage\nInitial dirty paths:\n${gitChangedPaths(root).join('\n') || '(none)'}`);
     return 0;
   }
   let paths;
