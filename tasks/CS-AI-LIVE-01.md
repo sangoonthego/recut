@@ -32,18 +32,13 @@ required_reading:
   - AGENTS.md
   - CLAUDE.md
   - tasks/README.md
-  - docs/architecture/agent-execution-policy.md
   - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
   - docs/product/control-script-contract.md
   - docs/engineering/tech-stack.md
   - docs/report/current-state.md
-  - ai/AGENTS.md
+  - .agents/skills/ai-pipeline/SKILL.md
   - ai/README.md
-  - tasks/CS-AI-01.md
 referenced_contracts:
   - contracts/openapi/internal-ai.json
   - contracts/schemas/foundation.json
@@ -149,8 +144,8 @@ BE/DB/public/frozen contract/security changes. Do not weaken validation to claim
 - npm.cmd run lint
 - npm.cmd run docs:check
 - node scripts/check-task-scope.mjs --task CS-AI-LIVE-01 --validate
-- node scripts/check-task-scope.mjs --task CS-AI-LIVE-01 --snapshot .agent-runs/CS-AI-LIVE-01/scope-baseline.json
-- node scripts/check-task-scope.mjs --task CS-AI-LIVE-01 --baseline .agent-runs/CS-AI-LIVE-01/scope-baseline.json
+- node scripts/check-task-scope.mjs --task CS-AI-LIVE-01 --snapshot .recut-data/governance/CS-AI-LIVE-01/scope-baseline.json
+- node scripts/check-task-scope.mjs --task CS-AI-LIVE-01 --baseline .recut-data/governance/CS-AI-LIVE-01/scope-baseline.json
 - git diff --check
 
 Explicit live CLI documented after implementation. Maximum three calls in this turn;
@@ -170,84 +165,13 @@ Use all standard fields from tasks/README.md. current-state is deliberately NOT 
 under direct user instruction; include proposed factual update in the task-local report.
 Task scope is local content/path evidence, not semantic/ignored/external or merge attestation.
 
-## Run Evidence
 
-AUTO_RESOLVE: task section titles aligned with the scope checker before baseline capture.
-Offline runner mocks initially omitted the Responses object discriminator required for SDK
-output_text assembly; corrected the mock envelope, not production parsing. The meaningful
-canonical/semantic assertions remain intact (25/25 targeted tests then passed).
-The AI boundary guard rejects node:fs even in evaluation code. Removed filesystem imports;
-runner now emits sanitized JSON to stdout, accepts a prior successful smoke report on stdin
-for optional continuation, and emits safe attempt counts to stderr before dispatch. Explicit
-developer shell redirection owns task-local artifact saving. No guard was changed/weakened,
-no new provider or business persistence and no cross-layer supporting file required.
+## Reading map
 
-Live run: exactly one POST Responses attempt with the configured snapshot and serum fixture;
-HTTP 429 after 8290ms, no recognized retained vendor error code, output/usage unavailable.
-Immediately stopped; sunscreen/moisturizer and any retry were NOT RUN. Input Ajv PASS;
-no live output means output validation/content review/READY FOR BE INTEGRATION not established.
-Sanitized original capture plus hash/review saved in the task-local JSON/Markdown report.
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CS-AI-LIVE-01.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
 
-Small reporting repairs only: transport rejection now records output validation NOT_RUN;
-unrecognized 429 remains rate-limit-or-quota unresolved. Official documented credit/spend/
-usage/slow-down codes are allowlisted/classified for future reports. They were not retained
-by the first run's older allowlist; raw errors were intentionally not saved, so exact cause
-cannot be recovered without a future separately authorized call. No provider/core/contract
-changes and no further live request after these offline improvements.
+## Active teamwork summary
 
-## Final Report
+Owner: original task owner; orchestrator alone updates this section. Status: PARTIAL: offline runner checks pass; one live OpenAI HTTP 429, no output/retry. Exact quota/rate cause and cost unknown; no LIVE VERIFIED or BE E2E claim.
 
-TASK: CS-AI-LIVE-01
-
-TYPE: AI
-
-STATUS: PARTIAL
-
-SUMMARY: Explicit isolated live runner, mock regressions and sanitized handoff report
-implemented. Real serum/Texture Demo/15s request was rejected with HTTP 429; run stopped
-after one attempt with no retry/fallback. LIVE VERIFIED + READY FOR BE INTEGRATION not achieved.
-
-FILES CHANGED (task-local):
-
-- ai/evaluation/control-script-live.ts
-- ai/evaluation/control-script-live.test.ts
-- ai/evaluation/control-script-live-report.json
-- ai/evaluation/control-script-live-report.md
-- ai/README.md
-- tasks/CS-AI-LIVE-01.md
-
-Initial checkout clean; baseline contained only the new authorized spec. Existing provider,
-factory, prompt, capability, fixtures and every protected source remain unchanged. Ignored
-baseline/original sanitized capture under .agent-runs/CS-AI-LIVE-01 are local evidence,
-not tracked product/contract artifacts. No credentials, headers or raw SDK error saved.
-
-ALLOWED PATH VIOLATIONS: NONE
-
-PROTECTED PATH MODIFICATIONS: NONE
-
-CONTRACT MODIFICATIONS: NONE
-
-OUT-OF-SCOPE CHANGES: NONE
-
-VALIDATION: Existing Script 17/17 + runner 8/8 + Angle AI 20/20 (45/45) PASS; frozen
-Script regressions 13/13 and existing Node regressions 38/38 PASS. Contracts validate/check,
-canonical input, typecheck, AI smoke, boundaries, docs, lint and whitespace PASS. Lint has
-10 existing Fast Refresh warnings. Metadata/scope PASS with immutable before-source-edit
-content baseline and approved origin/develop Git-base mode, six task-local paths. Both
-comparisons include non-ignored untracked files; neither proves semantic correctness,
-ignored/external writes, production execution or BE E2E. HEAD is six merge commits behind
-develop with identical initial file trees; no merge/push. No contract regeneration or DB/
-Testcontainers/UI/media/full BE E2E gate was run. Actual live smoke FAIL/exit 1: one HTTP 429
-attempt, no output or token/cost data; no additional paid call. Final runner regressions,
-typecheck, lint and guards rerun after reporting repairs.
-
-BLOCKERS: External HTTP 429, quota/rate/limit cause unresolved from captured allowlisted
-metadata. This AI task cannot change account billing/limits or infer successful schema,
-model access/content validation. BE job work remains separately LAUNCHED, not assumed DONE.
-
-FOLLOW-UP TASKS: Account owner identifies/resolves 429, then explicitly authorizes a fresh
-CS-AI live verification turn, starting with serum and retaining max three requests/no retries.
-Do not resume the failed report. BE integration/E2E stays separate after successful live evidence.
-
-CURRENT-STATE UPDATED: NO — explicit user protection during concurrent BE work. Proposed
-factual update is in ai/evaluation/control-script-live-report.md for later owner reconciliation.
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CS-AI-LIVE-01.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.

@@ -1,18 +1,112 @@
-import { readdir, readFile, access } from 'node:fs/promises';
-import { resolve, dirname } from 'node:path';
-async function walk(dir) {
-  const entries = await readdir(dir, { withFileTypes: true });
-  return (await Promise.all(entries.filter(e => !['node_modules', '.git', 'dist', '.recut-data'].includes(e.name)).map(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : `${dir}/${e.name}`))).flat();
+import { execFileSync } from 'node:child_process';
+import { readFileSync, lstatSync, existsSync } from 'node:fs';
+import { resolve, dirname, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseTask } from './check-task-scope.mjs';
+
+// Count hidden first-party Markdown too. The budget cannot invalidate approved active work.
+export const permanentMarkdown = [
+  'AGENTS.md', 'CLAUDE.md', 'README.md',
+  ...['ai-pipeline', 'api-contract', 'backend', 'frontend', 'recut-domain', 'testing']
+    .map(name => `.agents/skills/${name}/SKILL.md`),
+  'docs/architecture/app-architecture.md', 'docs/product/pipeline-contract.md',
+  'docs/product/control-script-contract.md', 'docs/engineering/tech-stack.md',
+  'docs/engineering/design-system.md', 'docs/quality/qa-strategy.md', 'docs/report/current-state.md',
+  'contracts/README.md', 'database/README.md', 'ai/README.md', 'server/README.md', 'public/SOURCES.md',
+  'tasks/README.md', 'tasks/_templates/TASK.md',
+];
+export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01',
+  'JOB-REGRESSION-BE-01', 'JOB-REGRESSION-PLAN-02', 'TASK-ARCH01', 'CS-CONTRACT-01', 'DOC-REDESIGN-IMPL-01',
+  'BE-DEVELOPER-GUIDE-01']; // Exact human-approved guide/task retention; no general DONE exemption.
+export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed guide task evidence.
+const generatedRoots = /^(?:node_modules|dist|dist-ssr|test-results|playwright-report)\//;
+
+export function markdownInventory(root) {
+  const paths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).split('\0').filter(Boolean);
+  return [...new Set(paths)].filter(path => /\.(?:md|markdown|mdx)$/i.test(path) && !generatedRoots.test(path)
+    && existsSync(resolve(root, path))).sort();
 }
-const failures = [];
-for (const file of (await walk('.')).filter(f => f.endsWith('.md'))) {
-  const text = await readFile(file, 'utf8');
-  for (const match of text.matchAll(/\]\(([^)]+)\)/g)) {
-    const link = match[1].split('#')[0];
-    if (!link || /^https?:|^mailto:/.test(link)) continue;
-    try { await access(resolve(dirname(file), decodeURI(link))); }
-    catch { failures.push(`${file}: ${link}`); }
+
+// Historical quoted records/code examples are not operational Markdown links.
+export function operationalText(text) {
+  let fence;
+  return text.split(/\r?\n/).map(line => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/);
+    if (marker && (!fence || marker[1][0] === fence[0] && marker[1].length >= fence.length)) {
+      fence = fence ? undefined : marker[1]; return '';
+    }
+    return fence ? '' : line;
+  }).join('\n');
+}
+
+export function checkDocumentation(root) {
+  const files = markdownInventory(root);
+  const failures = [];
+  for (const path of permanentMarkdown) if (!files.includes(path)) failures.push(`Missing authoritative Markdown: ${path}`);
+  // Detect deleted open authority from HEAD even after an index deletion. DONE retirement
+  // still needs human/source preservation review; this check never fabricates completion.
+  let previous = [];
+  try { previous = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'tasks/'], { cwd: root, encoding: 'utf8' }).split('\n'); }
+  catch (error) { if (error.status !== 128) throw error; }
+  for (const path of previous.filter(path => /^tasks\/[A-Z0-9]+(?:-[A-Z0-9]+)+\.md$/.test(path) && !files.includes(path))) {
+    try {
+      const before = parseTask(execFileSync('git', ['show', `HEAD:${path}`], { cwd: root, encoding: 'utf8' }));
+      if (['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(before.status)) failures.push(`Deleted open/frozen task authority: ${path}`);
+    } catch (error) { failures.push(`Cannot verify retired task authority: ${path}: ${error.message}`); }
   }
+  const freezePath = resolve(root, 'contracts/frozen/control-script-v1.json');
+  if (existsSync(freezePath)) {
+    const frozen = JSON.parse(readFileSync(freezePath, 'utf8'));
+    if (!existsSync(resolve(root, `tasks/${frozen.taskId}.md`))) failures.push('Missing frozen Control Script task authority');
+  }
+  for (const file of files) {
+    if (!lstatSync(resolve(root, file)).isFile()) { failures.push(`Markdown must be a regular file: ${file}`); continue; }
+    const text = readFileSync(resolve(root, file), 'utf8');
+    if (!permanentMarkdown.includes(file)) {
+      if (!/^tasks\/[A-Z0-9]+(?:-[A-Z0-9]+)+\.md$/.test(file)) failures.push(`Markdown outside approved architecture: ${file}`);
+      else {
+        try {
+          const task = parseTask(text);
+          if (file !== `tasks/${task.task_id}.md`) failures.push(`Task filename/ID mismatch: ${file}`);
+          if (!baselineTasks.includes(task.task_id) && !['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(task.status)) {
+            failures.push(`Additional task requires lifecycle review: ${file}`);
+          }
+          for (const target of [...task.required_reading, ...task.referenced_contracts]) {
+            if (!existsSync(resolve(root, target))) failures.push(`Missing task authority dependency: ${file}: ${target}`);
+          }
+          if ((text.match(/^## Active teamwork summary\s*$/gmi) ?? []).length !== 1) failures.push(`Task needs exactly one teamwork summary: ${file}`);
+        } catch (error) { failures.push(`Invalid task: ${file}: ${error.message}`); }
+      }
+    }
+    for (const match of operationalText(text).matchAll(/\]\((<[^>]+>|[^)]+)\)/g)) {
+      const url = match[1].replace(/^<|>$/g, '');
+      if (!url || /^(?:https?:|mailto:)/.test(url)) continue;
+      const [raw, anchor] = url.split('#');
+      let target;
+      try { target = raw ? resolve(dirname(resolve(root, file)), decodeURI(raw)) : resolve(root, file); }
+      catch { failures.push(`Malformed link: ${file}: ${url}`); continue; }
+      const local = relative(root, target);
+      if (local === '..' || local.startsWith('..' + sep) || !existsSync(target)) {
+        failures.push(`Broken local link: ${file}: ${url}`); continue;
+      }
+      if (anchor && target.endsWith('.md')) {
+        const targetText = operationalText(readFileSync(target, 'utf8'));
+        const anchors = new Set([...targetText.matchAll(/^#{1,6}\s+(.+)$/gm)].map(m =>
+          m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')));
+        for (const id of targetText.matchAll(/<a\s+id=["']([^"']+)["']/g)) anchors.add(id[1]);
+        if (!anchors.has(decodeURI(anchor))) failures.push(`Broken Markdown anchor: ${file}: ${url}`);
+      }
+    }
+  }
+  return { files, failures, count: files.length, budget: markdownBudget, temporaryExcess: Math.max(0, files.length - markdownBudget) };
 }
-if (failures.length) throw new Error(`Broken local documentation links:\n${failures.join('\n')}`);
-console.log('Local Markdown file links passed');
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const result = checkDocumentation(process.cwd());
+    if (result.failures.length) throw new Error(result.failures.join('\n'));
+    console.log(`Documentation PASS: ${result.count} effective first-party Markdown; steady-state budget ${result.budget}`);
+    if (result.temporaryExcess) console.warn(`Temporary authorized task excess: ${result.temporaryExcess}; preserve open authority, review DONE retirement.`);
+  } catch (error) { console.error(`Documentation FAIL: ${error.message}`); process.exitCode = 1; }
+}

@@ -16,7 +16,7 @@ export const demoExperimentConfig: ExperimentConfig = {
 };
 
 /**
- * Canonical experiment results per docs/demo/canonical-demo.md
+ * Canonical experiment results per docs/product/pipeline-contract.md#canonical-demo
  *
  * Winner is derived: variant-B beats Control on CTR, does not worsen CPA,
  * confidence ≥ 90%. The isWinner flag is kept for derivation convenience

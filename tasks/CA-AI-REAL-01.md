@@ -31,6 +31,7 @@ protected_paths:
   - package-lock.json
   - .github/**
   - .env*
+  - ai/README.md
 contract_mutation: false
 cross_layer_mutation: false
 generated_paths: []
@@ -38,20 +39,15 @@ supporting_changes: []
 required_reading:
   - AGENTS.md
   - CLAUDE.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - contracts/AGENTS.md
-  - docs/implementation/slices/README.md
-  - docs/implementation/implementation-roadmap.md
+  - .agents/skills/api-contract/SKILL.md
+  - docs/product/pipeline-contract.md
   - docs/report/current-state.md
-  - ai/AGENTS.md
+  - .agents/skills/ai-pipeline/SKILL.md
   - ai/README.md
-  - server/AGENTS.md
-  - server/src/AGENTS.md
-  - server/src/workflows/creative-angle/README.md
+  - .agents/skills/backend/SKILL.md
 referenced_contracts:
   - contracts/openapi/internal-ai.json
   - contracts/openapi/public.json
@@ -152,8 +148,8 @@ Routine tool/test/metadata failures are AUTO_RESOLVE within the three-cycle poli
 - node --import tsx --test ai/evaluation/creative-angle-real.test.ts
 - node --import tsx --test ai/evaluation/control-script.test.ts
 - node scripts/check-task-scope.mjs --task CA-AI-REAL-01 --validate
-- node scripts/check-task-scope.mjs --task CA-AI-REAL-01 --snapshot .agent-runs/CA-AI-REAL-01/scope-baseline.json
-- node scripts/check-task-scope.mjs --task CA-AI-REAL-01 --baseline .agent-runs/CA-AI-REAL-01/scope-baseline.json
+- node scripts/check-task-scope.mjs --task CA-AI-REAL-01 --snapshot .recut-data/governance/CA-AI-REAL-01/scope-baseline.json
+- node scripts/check-task-scope.mjs --task CA-AI-REAL-01 --baseline .recut-data/governance/CA-AI-REAL-01/scope-baseline.json
 - git status --short; git diff --stat; git diff --name-only; git diff --check
 
 Baseline comparison separates task-local content changes from the preserved dirty
@@ -176,121 +172,15 @@ quality dimensions, AC-01–24, exact delta, real-vs-mock coverage and minimal a
 follow-up. Report BE template/error/composition blocker explicitly; do not label this
 AI-only task READY FOR PRODUCTION ACTIVATION while that blocker persists.
 
-## Completion report
 
-TASK: CA-AI-REAL-01. TYPE: AI. STATUS: PARTIAL.
-SUMMARY: Real adapter, explicit factory, versioned prompt/context, provenance and
-candidate-quality guards implemented and validated offline. Production activation
-target is not achieved because existing BE acceptance/composition/error handling is
-outside AI scope. REAL PROVIDER: IMPLEMENTED + TODO VERIFY LIVE.
-DETERMINISTIC PROVIDER: PASS, original capability and tests unchanged.
+## Reading map
 
-AUDIT VERIFIED: canonical generated IO, reusable installed SDK, exact BE descriptor/
-generate port, authoritative persistence and deterministic acceptance. CONFLICT:
-AI-valid free-form content is rejected by current BE exact-template policy. Confirmed
-by a read-only Node/tsx probe using injected fetch and existing executeValidatedCreativeAngles;
-fake still passes. No network/DB call or BE code mutation.
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CA-AI-REAL-01.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
 
-IMPLEMENTATION: OpenAI Responses strict canonical-derived candidate projection;
-30-second default timeout, zero SDK retries/store:false; no Markdown parsing/fallback;
-trusted identity/provenance before returning canonical Result. Exact-input context,
-model-chosen distinct strategies, grounded whyFits and lexical/diversity guards;
-private schema/quality/configuration/timeout/transport/provenance errors.
-Factory default fake; explicit openai configuration available at AI boundary.
-No environment variable invention or application activation.
+## Active teamwork summary
 
-ARCHITECTURE: Profile + Setup → current input → structurally compatible provider
-(existing deterministic capability OR isolated real LLM) → schema/provenance/AI quality
-checks → current result → existing BE boundary (real output currently rejected).
+Owner: original task owner; orchestrator alone updates this section. Status: PARTIAL: adapter/offline 20-case evaluation implemented. BE deterministic equality rejects free-form output; fake-only composition/error mapping remain outside AI scope. No live activation/quality established.
 
-FILES CHANGED (ten task-local paths):
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CA-AI-REAL-01.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.
 
-- ai/capabilities/creative-angle-real.ts
-- ai/providers/creative-angle.ts
-- ai/providers/creative-angle-openai.ts
-- ai/prompts/creative-angle.ts
-- ai/evaluation/creative-angle-real-fixtures.ts
-- ai/evaluation/creative-angle-real.test.ts
-- ai/evaluation/smoke.ts
-- ai/README.md
-- docs/report/current-state.md
-- tasks/CA-AI-REAL-01.md
-
-The three shared dirty AI/docs files receive only the current task's changes; all
-CS-AI-01 sources/fixtures/specification are preserved. Initial baseline contained the
-ten prior task paths and this new authorized task specification. Scope comparison
-uses original content hashes/HEAD/authority, not whole-tree HEAD approval.
-
-CONTRACT MODIFICATIONS: NONE. BE WORKFLOW CHANGES: NONE. FE CHANGES: NONE.
-ALLOWED PATH VIOLATIONS: NONE. PROTECTED PATH MODIFICATIONS: NONE.
-OUT-OF-SCOPE CHANGES: NONE. CURRENT-STATE UPDATED: YES, empirical AI facts and blocker;
-no permanent DONE or production-ready activation claim for this task.
-
-VALIDATION:
-
-- Targeted real Angle AI suite: 20/20 PASS via node --import tsx --test
-  ai/evaluation/creative-angle-real.test.ts.
-- Existing Node suite: 38/38 PASS via npm.cmd run test; includes six Angle regressions.
-- Unchanged Script AI suite: 17/17 PASS via node --import tsx --test
-  ai/evaluation/control-script.test.ts.
-- contracts:check, boundaries:check, docs:check, typecheck, ai:check, lint: PASS.
-- Task metadata validation and reviewed original baseline delta: PASS, ten exact paths.
-- git status/stat/name-only/diff check reviewed. CRLF conversion notices only;
-  lint zero errors, ten pre-existing Fast Refresh warnings.
-- One AUTO_RESOLVE repair: voice regex initially misclassified the word "narrative"
-  as spoken narration. Narrowed to actual narration/action forms, retained negative
-  silent-direction tests, reran 20/20 PASS. No assertion removed.
-- No codegen, new dependency, migrations/DB, frontend/E2E/build, live API or deployment.
-
-QUALITY CHECK (mock/guard behavior only): exactly three PASS; strategic diversity
-PASS; exact product grounding PASS; representative Setup adherence PASS; product/setup
-whyFits anchors PASS; representative claim-safety guards PASS; provenance PASS.
-These are not observed LLM-quality scores or proof of general semantic safety.
-
-| Acceptance | Result/evidence |
-|---|---|
-| AC-01 | PASS: current machine/generated sources unchanged, drift check |
-| AC-02 | PASS: original generator/tests unchanged, regression/factory smoke |
-| AC-03 | PASS: real adapter implemented |
-| AC-04 | PASS: existing installed OpenAI SDK and Responses pattern |
-| AC-05 | PASS: canonical structured Result validated before return |
-| AC-06 | PASS (mock/schema): exactly three; rejects two/four |
-| AC-07 | PASS (guards/mock): distinct types/hooks and near-duplicate rejection; live TODO VERIFY |
-| AC-08 | PASS (guards/mock): exact source values and compatible evidence; semantic/live TODO VERIFY |
-| AC-09 | PASS (prompt/guards/mock): vi/en, Setup anchors, silent/no-text constraints; general/live TODO VERIFY |
-| AC-10 | PASS (guards/mock): invented ingredient/SPF/numeric/clinical/offer/performance cases rejected; general/live TODO VERIFY |
-| AC-11 | PASS (guards/mock): product/platform/duration/whyFits rationale; actual creative quality TODO VERIFY |
-| AC-12 | PASS (AI handoff): complete current candidates, concrete downstream directions; BE acceptance remains blocked |
-| AC-13 | PASS: no silent fallback |
-| AC-14 | PASS (AI): private classified errors/transience; BE mapping separately required |
-| AC-15 | PASS: exact descriptor/input digest/clock provenance |
-| AC-16 | PASS: no business DB/job ownership |
-| AC-17 | PASS: offline mock SDK transport only |
-| AC-18 | PASS: representative hand-authored mock evaluation 20/20 |
-| AC-19 | PASS: existing six Angle regressions in 38/38 suite |
-| AC-20 | PASS: contracts/boundaries/types/AI gates |
-| AC-21 | PASS: no BE persistence/workflow or FE changes |
-| AC-22 | PASS: exact task delta, no unrelated refactor |
-| AC-23 | PARTIAL: explicit AI factory selection exists; current BE config/composition cannot activate real output |
-| AC-24 | PASS: IMPLEMENTED + TODO VERIFY LIVE, no false production quality claim |
-
-KNOWN LIMITATIONS: hand-authored mock samples, no live model output; lexical claim/
-language and overlap checks may reject safe paraphrases or miss new semantic issues.
-Model version records the configured identifier; use a pinned model when reproducibility
-is required. Current server still runs fake, enforces exact deterministic templates and
-does not map private error classifications. No production/E2E activation or live-quality proof.
-
-BLOCKER TYPE: HARD_STOP for production activation / BE-owned acceptance-policy work.
-WHY: ownership SOT requires separately scoped multi-owner authority for AI + BE adapter
-changes; human prompt forbids BE workflows and lifecycle work. The existing guard must
-not be weakened incidentally to accept a real model.
-EXACT DECISION REQUIRED: approve a separate BE/INTEGRATION task for reviewed free-form
-claim-safety acceptance, provider configuration/composition and private error mapping,
-with negative-output/persistence/recovery validation before activation.
-OPTION A: leave server on verified fake until that task is authorized (current result).
-OPTION B: authorize the narrow activation task; preserve contract/DB/FE and deterministic tests.
-IMPACT: A keeps runtime behavior; B permits real output only after reviewed validation.
-SAFE WORK COMPLETED: all authorized AI adapter/factory/prompt/evaluation/docs work.
-FILES UNCHANGED DUE TO BLOCKER: server/src/integrations/ai/creative-angle.ts,
-server/src/main.ts, server/src/workflows/creative-angle/service.ts.
-FOLLOW-UP: minimal BE/INTEGRATION activation task above. No Script/video/FE cleanup.
+Documentation migration protection transfer: retired exact protected paths remain historical guards and their consolidated destinations are additionally HARD_PROTECTED (whole-file, conservatively). No allowed product path was widened; a shared destination conflict requires separately reviewed scope, not a bypass. Original authority hashes are retained and direct old-baseline comparison must reject these explicit reading/protection revisions.

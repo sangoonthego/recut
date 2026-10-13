@@ -43,6 +43,8 @@ scripts/      Contract, boundary, docs and explicit media tooling
 
 ## Setup and run
 
+Safety: existing .env may target Neon shared-dev. Preserve it; do not copy the example over it, migrate blindly, run workers or mutation-capable E2E against shared data. The steps below target an explicitly verified local Compose database. Use the database guide for shared-dev/restore safety.
+
 Node 24 LTS is the selected next-phase baseline. The current foundation has also been
 verified on Node 22.14.0; exact JavaScript packages come from `package-lock.json`.
 
@@ -100,7 +102,7 @@ proxy forwards requests to the backend on port `3001`.
 
 The legacy UI remains a deterministic local demo. Integrated Product Information →
 Product Profile → Creative Setup → Creative Angle requires PostgreSQL and the backend.
-See [server setup](server/README.md) for runtime details.
+See [server setup](docs/engineering/tech-stack.md#backend-run) for runtime details.
 
 ### 5. Check AI capabilities
 
@@ -166,11 +168,11 @@ generated result. `npm run media:download` is only for an intentional asset refr
 
 ## Canonical documentation
 
-Start at the [documentation registry](docs/index.md), then read the
+Start at the [documentation registry](AGENTS.md#context-routes), then read the
 [architecture](docs/architecture/app-architecture.md),
 [technology stack](docs/engineering/tech-stack.md),
 [pipeline contract](docs/product/pipeline-contract.md) and
-[development conventions](docs/engineering/development-conventions.md).
+[development conventions](docs/engineering/tech-stack.md#development).
 
 The Product Profile vertical slice is production-shaped but local-development scoped. Production
 identity, a durable external dispatcher, object storage, deployed real-provider validation, and

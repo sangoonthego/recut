@@ -45,8 +45,8 @@ Drizzle's migration ledger lives in its own `drizzle` schema and is not a busine
 
 ## Neon shared development database
 
-[NEON-DEV-01](../tasks/NEON-DEV-01.md) established the private local connection;
-[NEON-DB-01](../tasks/NEON-DB-01.md) initialized project `tiny-pond-22967474`, branch `shared-dev`
+[NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;
+[NEON-DB-01](README.md#neon-shared-development-database) initialized project `tiny-pond-22967474`, branch `shared-dev`
 (`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
 verified. All six accepted migrations and their exact ledger hashes/order match the repository.
 Independent read-only verification matches 23 business tables, 275 columns, 23 primary keys,
@@ -135,7 +135,7 @@ constraints, and indexes.
 
 ## Repository and async boundaries
 
-`server/src/modules/foundation/repository.ts` and `server/src/modules/product-profile/repository.ts`
+`server/src/modules/foundation/application/ports/repository.ts` and `server/src/modules/product-profile/repository.ts`
 are persistence contracts. Their PostgreSQL adapters back the Fastify Product Profile runtime; the
 older file repository is retained only for legacy foundation regression tests. Frontend and AI
 capability code never import Drizzle or `pg` directly.
@@ -151,4 +151,56 @@ Direct SQL bypasses these application invariants and is not an approved business
 
 See [pipeline semantics](../docs/product/pipeline-contract.md),
 [architecture](../docs/architecture/app-architecture.md), and
-[API conventions](../docs/engineering/api-contract.md).
+[API conventions](../contracts/README.md#api-conventions).
+
+<a id="db-safety"></a>
+
+## DB safety
+
+Inherit [root rules](../AGENTS.md). Read [Database V1](README.md), the
+[technology stack](../docs/engineering/tech-stack.md), and the
+[pipeline contract](../docs/product/pipeline-contract.md) before schema work.
+
+Use [execution policy](../tasks/README.md#execution) for directly related isolated
+fixtures/test-tool repairs. Destructive data operations, rewriting accepted migrations or new DB
+semantics require exact authorization; supporting changes cannot bypass those HARD_STOP boundaries.
+
+Read [code organization](../docs/architecture/app-architecture.md#placement-and-imports). DB schema is not public API;
+Drizzle rows are not domain models. Map row/domain/public DTO/AI representations explicitly.
+Accepted historical migrations are immutable; approved schema changes require forward migrations
+and real DB tests. No destructive migration without explicit authorization. Architecture governance
+does not authorize changing business table definitions or Database V1 semantics.
+
+- `schema/recut-db-v1.dbml` and `.sql` document the approved logical model; the Drizzle
+  schema is the desired physical model and immutable SQL migrations are deployment history.
+- Never rewrite a migration that may have been applied. Generate a forward migration, then
+  manually review PostgreSQL constraints, indexes, extension SQL, and delete behavior.
+- Keep all business foreign keys `ON DELETE RESTRICT` unless retention requirements explicitly
+  authorize a different policy. Approved/versioned lineage is never silently cascaded away.
+- Application code creates UUIDv4 identifiers. Store time as `timestamptz` and use UTC semantics.
+- Keep flexible snapshots/provenance in JSONB; relational invariants and query keys stay typed.
+- Do not add a pgvector ANN index or lock `vector(D)` until an embedding model, dimension,
+  corpus size, and retrieval benchmark are approved.
+- Local reset tooling must verify localhost, a `_dev`/`_test` database name, and an exact
+  confirmation variable. Never run destructive reset commands against shared/production data.
+- Database integration tests use the pinned PostgreSQL+pgvector image and must cover migrations,
+  foreign keys, uniqueness, idempotency, version history, transactions, and restart durability.
+
+<a id="historical-schema-evidence"></a>
+
+## Historical schema evidence
+
+Audit date: 2026-09-28. Scope: the six PostgreSQL tables used by the Product Profile vertical slice.
+
+Method: compared `server/src/shared/database/schema.ts` with immutable migrations `0000_001_foundation.sql` and `0001_002_product.sql`, then ran `db:migrate`, `db:inspect`, and the PostgreSQL Testcontainers suite against PostgreSQL 18 + pgvector.
+
+| Table | Drizzle ↔ migration | Runtime | Impact/action |
+|---|---|---|---|
+| `products` | MATCH: UUID PK, unique/restrict `project_id`, nullable identity columns, UTC timestamps | VERIFIED | No migration |
+| `product_sources` | MATCH: typed source metadata, JSONB raw payload, restrict ownership/product FKs, index | VERIFIED | Stores versioned Product input snapshots; no migration |
+| `product_media` | MATCH: Product/Asset restrict FKs, role/sort checks, unique pair | VERIFIED | Not used for uploads in this slice |
+| `product_profile_versions` | MATCH: immutable `(product_id, version_no)`, JSONB facts, AI run/confirmation lineage | VERIFIED | No migration |
+| `jobs` | MATCH: lifecycle/stage checks, scoped idempotency, attempts, JSONB payload/result, timestamps | VERIFIED | Durable business job; in-process dispatcher remains a limitation |
+| `ai_runs` | MATCH: provider/model/prompt snapshots, JSONB IO/config, status/latency/error, Job/Project lineage | VERIFIED | No migration |
+
+Observed runtime: PostgreSQL 18.6, pgvector 0.8.6, exactly 23 public business tables, six applied Drizzle migrations. No unexplained drift or destructive repair was found.

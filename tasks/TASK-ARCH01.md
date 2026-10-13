@@ -64,13 +64,11 @@ compiler_cache_untrack_paths:
 required_reading:
   - AGENTS.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
   - tasks/README.md
-  - src/AGENTS.md
-  - server/AGENTS.md
-  - database/AGENTS.md
+  - .agents/skills/frontend/SKILL.md
+  - .agents/skills/backend/SKILL.md
+  - database/README.md
   - docs/engineering/tech-stack.md
   - docs/quality/qa-strategy.md
   - docs/report/current-state.md
@@ -129,7 +127,7 @@ Protected contract baseline is that commit, not a new freeze approval.
 
 Read the canonical reading order and scoped rules; inspect real directories, imports, README
 files, aliases, configs, contracts, DB and test tooling. Record VERIFIED/TARGET/LEGACY_PLACEMENT/
-TODO MIGRATE honestly in ignored `.agent-runs/architecture/01-audit.md` and `02-plan.md`.
+TODO MIGRATE honestly in the single Active teamwork summary, not separate audit/plan files.
 
 ## Scope
 
@@ -173,7 +171,7 @@ public APIs; Query owns server state and Zustand remains local/demo.
 
 ## Allowed Paths
 
-Exactly the narrow frontmatter list. Ignored `.agent-runs/architecture/` holds the six requested
+Exactly the narrow frontmatter list. The single task summary replaces the historical six requested
 reports, baseline evidence and test-only runtime configuration; it is not product source.
 
 ## Conditionally Allowed Paths
@@ -210,8 +208,8 @@ No blanket legacy allowlist, automatic barrels or folder migration in this task.
 
 ## Required Governance Files
 
-Code-organization SOT; root AGENTS/CLAUDE links; FE/BE/contracts/database scoped instructions;
-module README template and only the significant existing module READMEs named above.
+Architecture/placement SOT; root AGENTS/CLAUDE routing; applicable role skills and DB safety;
+module catalog template and the significant module entries now consolidated into the architecture SOT.
 
 ## Boundary Enforcement Requirements
 
@@ -223,8 +221,7 @@ Negative tests include domain/Fastify, application/Drizzle, FE/server and bypass
 ## Implementation Requirements
 
 Audit → plan → governance → boundary enforcement → validate → review → report. Reuse existing
-Node/TypeScript tooling without dependencies or business refactors. Produce requested six
-ignored architecture reports. Do not implement adjacent phases.
+Node/TypeScript tooling without dependencies or business refactors. Preserve the originally requested nineteen report fields in the single Active teamwork summary; no ignored report family. Do not implement adjacent phases.
 
 ## Validation Commands
 
@@ -252,10 +249,26 @@ rebaseline away concurrent changes. Report owner and smallest follow-up.
 
 ## Final Report Format
 
-Use the standard task report fields and `.agent-runs/architecture/06-final-report.md` with
+Use the standard task report fields in the single Active teamwork summary with
 the master prompt's 19 sections. State current-state update explicitly. Final verdict:
 `ARCHITECTURE_GOVERNANCE_STATUS = DONE|NOT_DONE`.
 Record follow-up root causes, changes, fresh validation, business behavior and verdict in
-`.agent-runs/architecture/07-unblock-report.md`. Preserve the original baseline; use the
+the same Active teamwork summary. Preserve the original baseline; use the
 before-follow-up content manifest bound to this human-approved scope revision, plus a full
 comparison to the original reviewed Git base, without hiding any pre-existing changes.
+
+## Reading map
+
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/TASK-ARCH01.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
+
+## Active teamwork summary
+
+Owner: original task owner; orchestrator alone updates this section. Status: BLOCKED: historical acceptance 3 passed/1 failed with 375px overflow/demo Script transition and no routed POST Angle confirmation. No business/UI fixes authorized by documentation migration. Preserve original cache/unblock authority and E2E obligations.
+
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/TASK-ARCH01.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.
+
+### Preserved unblock evidence
+
+Source: original .agent-runs/architecture/07-unblock-report.md, SHA-256 d8124b7d543de9d863bc8c6d801bb0cde0061b38c24dba30a31453e5974208f3. Historical follow-up adapted tests to approved five-step UX and safely untracked compiler caches. Original baseline/scope failed on cache; approved follow-up scope passed (27 reviewed-base paths, 11 closure deltas) with no business changes. Final browser result was 3 passed/1 failed, both-theme inner width 395 > 365 and real Script route showing demo; extracted confirm count 0. DB 16/16 and static/unit/frontend gates passed historically, not in this migration. User services/credentials remained untouched; isolated Testcontainers stopped. Original 17 dirty paths/baselines and original HEAD authority were not rewritten. FE follow-up must reconcile approved four-card presentation with frozen three backend candidates, reconnect current project confirmation and unavailable-stage boundary, then fix mobile overflow and rerun E2E. This summary preserves the blocker; no new FE authority or task DONE claim.
+
+Documentation migration protection transfer: retired exact protected paths remain historical guards and their consolidated destinations are additionally HARD_PROTECTED (whole-file, conservatively). No allowed product path was widened; a shared destination conflict requires separately reviewed scope, not a bypass. Original authority hashes are retained and direct old-baseline comparison must reject these explicit reading/protection revisions.

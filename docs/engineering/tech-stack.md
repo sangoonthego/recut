@@ -4,7 +4,7 @@
 > **Does not own:** Product semantics, API payloads, logical database design or deployment topology details.
 > **Depends on:** [application architecture](../architecture/app-architecture.md),
 > [pipeline contract](../product/pipeline-contract.md),
-> [API contract workflow](api-contract.md) and
+> [API contract workflow](../../contracts/README.md#api-conventions) and
 > [Database V1 notes](../../database/README.md).
 
 ## 1. Scope
@@ -138,8 +138,7 @@ not prose, remain authoritative for exact package resolution.
 - Use relational columns/constraints for invariants and query keys. Use JSONB for immutable
   snapshots, provider/config payloads and provenance that is genuinely shape-flexible.
 - Store timestamps as `timestamptz` in UTC and render user-local time only at the edge.
-- Use PostgreSQL UUID defaults for new server-owned identities while permitting explicit,
-  validated identifiers for deterministic imports/lineage.
+- Application code creates UUIDv4 identifiers under approved Database V1; explicit validated identities preserve deterministic lineage. Do not infer new database-default authority.
 - Transactions cover aggregate writes, idempotency and job enqueue. Pool size, statement
   timeout and transaction timeout become explicit environment configuration.
 - PostgreSQL stores object metadata, keys, checksums and lineage — never video binaries.
@@ -166,7 +165,7 @@ remains the requirements reference and is not executed blindly.
 The physical-foundation phase resolved the initial logical blockers through reviewed schema and
 migration work. Runtime inspection verifies 23 tables, pgvector, relational constraints and six
 migration ledger entries. Product/Profile-specific Drizzle ↔ migration ↔ runtime comparison is
-recorded in [`../report/product-profile-schema-audit.md`](../report/product-profile-schema-audit.md).
+recorded in [`../report/product-profile-schema-audit.md`](../../database/README.md#historical-schema-evidence).
 
 ## 7. Contracts and validation
 
@@ -328,11 +327,7 @@ service-per-domain microservices and a dedicated vector cluster are outside the 
 
 | What | Why unresolved | Evidence needed | Resolve by |
 |---|---|---|---|
-| Correct Product/Project FK direction | Reference SQL appears reversed; changing it alters the protected logical design | Approved cardinality and corrected logical artifact | Before migration `002 product` |
 | Embedding model and `vector(D)` | No model/evaluation corpus is selected | Model/license, immutable revision, dimension, retrieval-quality benchmark | Before migration `004 pattern_reasoning` |
-| Idempotency-key uniqueness scope | Current API composes scoped keys while SQL declares global uniqueness | Real command namespaces and collision/replay tests | Before migration `001 foundation` |
-| Fastify ↔ JSON Schema 2020-12 validator wiring | Fastify's default schema path must not fork the canonical contracts | Spike using shared Ajv 2020 compiler or existing pre-validation; error-shape contract test | Before Fastify route migration |
-| Exact Vitest/Vite versions | Current Vite 5 and newest Vitest lines may have different peer/runtime floors | Official compatibility plus a passing locked install/build | Before component-test foundation |
 | Supabase user provisioning/deletion policy | Provider is selected but lifecycle behavior is not implemented | Auth flow threat model, JWT claims, account deletion/retention requirement | Before auth migration/public FE integration |
 | Python service execution protocol for multi-minute video jobs | Private HTTP is selected, but cancellation/result transfer needs workload data | Prototype duration, payload size, retry/cancellation and GPU utilization measurements | Before Step 6 remote worker implementation |
 | Hosted error/metrics backend | Deployment platform and operational budget are not selected | Hosting decision and demo/production SLOs | Before first external deployment |
@@ -369,3 +364,188 @@ service-per-domain microservices and a dedicated vector cluster are outside the 
 - [uv project/version management](https://docs.astral.sh/uv/concepts/projects/)
 - [Hugging Face Diffusers](https://huggingface.co/docs/diffusers/installation)
 - [Supabase Auth](https://supabase.com/docs/guides/auth)
+
+<a id="development"></a>
+
+## Development
+
+> SOT: development workflow, environment and operational limits.
+> See [architecture](../architecture/app-architecture.md), [technology stack](tech-stack.md)
+> and [API contract](../../contracts/README.md#api-conventions).
+
+### Local work
+
+Node 24 LTS is the selected production-direction baseline; the current Product/Profile slice is
+verified on Node 22.14.0. Use the root npm lockfile. `npm install`, then `npm run dev` for the
+frontend. API-backed Product/Profile work also requires initialized PostgreSQL (local Compose or
+verified Neon shared-dev), migrations,
+and the separate Fastify process described in [server setup](tech-stack.md#backend-run). The existing
+broader demo still runs without Docker, a database, or an AI account.
+
+Keep FE local state (dialogs, filters, selection) in existing React/Zustand ownership.
+The existing demo deliberately still owns simulated business state. Product/Profile API routes use
+TanStack Query and server snapshots as authoritative state; do not mirror them into a competing
+Zustand state machine.
+Persist job IDs for refresh recovery, not imaginary progress or success.
+
+### Change workflow
+
+1. Resolve an approved [active task](../../tasks/README.md); follow AGENTS reading order,
+   ownership, expected/protected paths and audit actual callers/state/fixtures. Derive a missing
+   task from sufficient explicit human intent under the [execution policy](../../tasks/README.md#execution).
+2. Identify the topic SOT and mark current vs proposed behavior; review the dirty baseline.
+3. Shared API/AI contract changes start as CONTRACT tasks: review, validate/generate, freeze.
+   Then separate BE/FE/AI tasks implement within their paths; an explicit INTEGRATION task wires
+   layers and runs E2E. The sequence does not authorize one ordinary task to change every layer.
+4. Before behavioral BE code, complete the [Test Contract](../quality/qa-strategy.md#backend-testcase-workflow),
+   author/reuse Case-ID automated tests and run the pre-change baseline. Implement against those
+   approved expectations; source changes, not implementation convenience, justify oracle updates.
+   Map materially different representations explicitly. Avoid passthrough ceremony.
+5. Run relevant checks plus task scope validation; classify failures before blocking. Repair
+   routine issues and record necessary supporting paths without approval pauses, never invent
+   another feature/contract/security decision. After PASS update verified affected current-state.
+
+Use semantic design tokens, generated transport types and structured errors.
+Do not hand-edit generated contracts or make a contract looser merely to pass a build.
+
+### Validation
+
+```text
+npm run contracts:validate
+npm run contracts:check
+npm run boundaries:check
+npm run docs:check
+npm run test:governance
+npm run task:check -- --task TASK-ID
+npm run lint
+npm run typecheck
+npm run test
+npm run test:frontend
+npm run db:check
+npm run db:migrate
+npm run db:inspect
+npm run db:test
+npm run ai:check
+npm run build
+npm run test:e2e
+git diff --check
+```
+
+`npm run contracts:generate` refreshes generated output after an intentional source change.
+`npm run media:download` is an explicit asset maintenance action, not part of validation.
+
+### Environment and storage
+
+Only backend/dev-proxy code reads `RECUT_DEV_TOKEN`, `DATABASE_URL`, `RECUT_AI_PROVIDER`,
+`OPENAI_API_KEY`, `RECUT_OPENAI_MODEL` and `PORT`.
+Never put secrets in `VITE_*`, source, fixtures, screenshots or generated contracts.
+Local token authentication is a development stand-in, not production identity.
+The server binds loopback and refuses `NODE_ENV=production`.
+
+#### Neon shared development connection
+
+[NEON-DEV-01](../../database/README.md#neon-shared-development-database) connected this working directory's ignored `.env` to
+project `tiny-pond-22967474`, branch `shared-dev` (`br-sweet-boat-b3p9u3p9`). `.neon` holds ignored
+local branch context. Only `DATABASE_URL` changed; `POSTGRES_*` still configures local Compose.
+The backend also reads `DATABASE_POOL_MAX`, `DATABASE_IDLE_TIMEOUT_MS` and
+`DATABASE_STATEMENT_TIMEOUT_MS`; their existing values are preserved. Drizzle CLI reads
+`process.env.DATABASE_URL`, so explicitly load the intended environment before any connection check.
+
+The pooled Neon URL uses `sslmode=verify-full`. The unchanged backend pool and Drizzle passed
+read-only queries with certificate-verified TLS 1.3. [NEON-DB-01](../../database/README.md#neon-shared-development-database) then applied
+the six unchanged accepted migrations to the verified empty branch: PostgreSQL 18.6, installed
+pgvector 0.8.6, exact six-row ledger and 23-table physical schema verified. Bootstrap used a direct
+URL only in process memory; ordinary pooled .env stayed byte-identical. No business data was seeded.
+Schema-backed Drizzle/repository reads and Fastify GET injection passed in read-only transactions;
+full startup/workflow E2E was not run. Schema readiness does **not** establish production readiness.
+Backend main provisions a user and starts recovery/workers, so it is not a read-only validation tool.
+Future shared migrations, startup/business writes or data-mutating checks require task authority;
+never reset or push schema on shared-dev. Production remains untouched. See
+[database operating limits](../../database/README.md#neon-shared-development-database).
+
+The original local `.env` is in the ignored, owner-restricted
+`.env.local-postgres.neon-dev-01.backup`; the temporary credential pull was removed after verification.
+Restore only `DATABASE_URL` from that backup with a local editor if other settings have since changed.
+Restoring the entire backup is safe only when no later unrelated configuration edits would be lost.
+The connection task verified byte-exact reconstruction in memory, without switching the active target
+back or printing credentials. Keep the backup private; never commit it or paste its contents into logs.
+
+The Product/Profile runtime persists ownership, idempotency commands, jobs, AI runs and versioned
+profiles in PostgreSQL transactions. The polling executor currently runs inside the Fastify process;
+business Job rows survive restart, and interrupted RUNNING jobs recover as FAILED_RETRYABLE or
+FAILED_FINAL according to the attempt budget. This is not a distributed execution lease or pg-boss
+worker. The legacy JSON repository remains regression coverage only and is not the integrated path.
+
+Production requires real identity/tenant checks, transactional storage, worker leases,
+rate limits, safe ingestion/upload policy, retention, observability and deployment design.
+These are not silently implemented by this foundation.
+
+<a id="backend-run"></a>
+
+## Backend run
+
+The backend is authoritative for ownership, Product input, Product Profile versions, Creative Setup and Angle confirmation,
+jobs, AI-run provenance, and workflow state. Fastify handlers validate transport and delegate to
+application workflows; PostgreSQL repositories own atomic persistence.
+
+### Workflows & Runtime
+
+```text
+Fastify → ProductProfileApplicationService → repository contracts → PostgreSQL
+                                      ↘ ProductIntelligenceProvider → fake/OpenAI adapter
+Fastify → CreativeSetupApplicationService → CreativeSetupRepository → PostgreSQL
+Fastify → CreativeAngleApplicationService → CreativeAngleRepository → PostgreSQL jobs/angles/ai_runs
+                                      ↘ CreativeAngleProvider → deterministic offline capability
+```
+
+The fake provider is deterministic and default. `ai_runs`, Profile version, Job success, and Project
+stage are committed atomically after schema/evidence validation. A polling dispatcher runs in the
+web process; durable execution leasing/pg-boss is not implemented, although Job records survive
+restart and interrupted `RUNNING` work becomes retryable/final according to its attempt budget.
+Creative Angle inherits approved Profile/Setup context, persists exactly three candidates, and
+confirms ONE active candidate under a project lock. New generations preserve confirmed history;
+stale contexts cannot be confirmed. Its provider is simulated rules-based reasoning only, with
+validated controlled templates, not a live OpenAI adapter. Completion stops at Script readiness.
+
+### Local run
+
+Start PostgreSQL and apply migrations, then provide a local-only bearer token:
+
+```powershell
+npm run db:up
+npm run db:migrate
+$env:RECUT_DEV_TOKEN = '<local-only-random-token-at-least-24-characters>'
+npm run dev:server
+```
+
+The API binds `127.0.0.1:3001`. Vite injects the same token server-side into local `/api` proxy
+requests; it is never included in the browser bundle.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection | required |
+| `RECUT_DEV_TOKEN` | local bearer token, minimum 24 chars | required |
+| `PORT` | Fastify port | `3001` |
+| `RECUT_AI_PROVIDER` | `fake` or `openai` | `fake` |
+| `OPENAI_API_KEY` | server-only real-provider credential | required only for `openai` |
+| `RECUT_OPENAI_MODEL` | explicit real-provider model | required only for `openai` |
+
+### Boundaries and checks
+
+HTTP → workflow → module/repository contracts. Provider adapters and persistence do not depend on
+each other; AI never writes business tables. Generated DTOs are mapped explicitly and database rows
+never leave the backend.
+
+Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
+boundaries, and docs checks from the repository root. See [backend rules](../../.agents/skills/backend/SKILL.md#rules) and the
+[Product Profile workflow](../architecture/app-architecture.md#server-src-workflows-generate-product-profile), [Creative Setup workflow](../architecture/app-architecture.md#server-src-workflows-creative-setup), and [Creative Angle workflow](../architecture/app-architecture.md#server-src-workflows-creative-angle).
+
+### Error and logging contract
+
+Fastify is the public error boundary. Every error response uses the generated OpenAPI `Error` schema with a stable code, neutral message, retryability flag and request ID. Contract diagnostics, persistence messages, provider payloads and stacks are retained only in structured server logs. Frontend localization must key off the code; backend messages are not user-facing copy.
+
+Important 4xx outcomes are warnings, unexpected 5xx outcomes are errors, and routine 404s are not promoted to error logs. The Product Profile worker and PostgreSQL pool report structured operational failures without logging credentials or product payloads.
+
+## Reconciled foundation decisions
+
+Database guide records resolved products.project_id cardinality and scoped idempotency keys; canonical Ajv wiring and locked Vite/Vitest installation already exist. These are not pending pre-installation gates. Exact versions remain package-lock authority; auth lifecycle, vector model/dimension, Python execution and hosted metrics are still deferred.

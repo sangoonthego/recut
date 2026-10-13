@@ -34,23 +34,16 @@ supporting_changes: []
 required_reading:
   - AGENTS.md
   - CLAUDE.md
-  - docs/architecture/agent-execution-policy.md
-  - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
-  - contracts/README.md
-  - contracts/AGENTS.md
-  - docs/implementation/slices/README.md
-  - docs/product/control-script-contract.md
-  - docs/engineering/api-contract.md
-  - docs/engineering/tech-stack.md
-  - docs/engineering/development-conventions.md
-  - docs/quality/qa-strategy.md
   - tasks/README.md
-  - tasks/CS-AI-01.md
+  - docs/architecture/app-architecture.md
+  - contracts/README.md
+  - .agents/skills/api-contract/SKILL.md
+  - docs/product/control-script-contract.md
+  - docs/engineering/tech-stack.md
+  - docs/quality/qa-strategy.md
   - tasks/CS-AI-LIVE-01.md
   - docs/report/current-state.md
-  - ai/AGENTS.md
+  - .agents/skills/ai-pipeline/SKILL.md
   - ai/README.md
 referenced_contracts:
   - contracts/schemas/foundation.json
@@ -179,8 +172,8 @@ new `ai/evaluation/control-script-gemini.test.ts` once implemented. Contract reg
 `tests/governance/control-script-contract.test.mjs`.
 
 Task metadata/scope: `node scripts/check-task-scope.mjs --task CS-AI-GEMINI-01 --validate`,
-original immutable `.agent-runs/CS-AI-GEMINI-01/scope-baseline.json` retained; approval permits
-an amended `--snapshot .agent-runs/CS-AI-GEMINI-01/scope-approved-baseline.json`, then `--baseline`
+original immutable `.recut-data/governance/CS-AI-GEMINI-01/scope-baseline.json` retained; approval permits
+an amended `--snapshot .recut-data/governance/CS-AI-GEMINI-01/scope-approved-baseline.json`, then `--baseline`
 that new file. Record old/new authority and review the original deltas; never erase prior evidence.
 Review Git status, diff/stat/name-only and whitespace. Compare task-local delta against the initial
 dirty baseline; develop comparison includes earlier task edits and must be reported separately.
@@ -204,37 +197,13 @@ BLOCKERS, FOLLOW-UP TASKS and CURRENT-STATE UPDATED. Include VERIFIED/MISSING/CO
 implementation/provider statuses and actual live evidence. For the dependency gate include the
 execution-policy actionable blocked decision and link the task-local audit/proposal report.
 
-## Run Evidence
 
-Preflight and the narrow dependency proposal are recorded in
-[task-local report](../ai/evaluation/control-script-gemini-report.md).
-No Gemini adapter/factory/runner mutation or Gemini API request was made before the dependency
-scope decision. Original local baseline is retained; current-state was not updated.
+## Reading map
 
-Existing baseline validation PASS: AI 45/45, frozen Script contract 13/13, Node tests 38/38,
-contracts:check, boundaries:check, typecheck, ai:check, docs:check and reviewed-baseline task scope.
-Lint exit 0 has 10 pre-existing Fast Refresh warnings. Gemini tests/live remain NOT RUN.
-Exact task-local changes are this specification and the audit/proposal report; no protected,
-contract, BE/FE/DB or unrelated modifications during preflight. That historical BLOCKED state
-was resolved by explicit scope approval; final evidence below will record actual execution.
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CS-AI-GEMINI-01.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
 
-### Final execution evidence (2026-10-09)
+## Active teamwork summary
 
-Pinned SDK installed; Gemini adapter/factory/schema projection, prompt composition, canonical
-validation/provenance, safe errors, offline tests and existing runner extension implemented.
-MOCK VERIFIED: 58/58 AI tests (Gemini 13, old Script 17, runner 8, Angle 20), frozen contract
-13/13, Node 38/38. contracts:check, typecheck, boundaries:check, ai:check and lint PASS;
-lint has 10 existing warnings. Final docs/scope/diff evidence is in the task-local report.
+Owner: original task owner; orchestrator alone updates this section. Status: PARTIAL: official SDK adapter and 13 offline Gemini cases implemented; one live HTTP 503/UNAVAILABLE, no output or retry. Cost/usage/access unknown; fresh authorized live smoke and BE integration remain separate.
 
-One real request, gemini-3.8-flash / serum / Texture Demo / 15s / vi, HTTP 503 UNAVAILABLE,
-2680ms; canonical output and content review NOT_RUN, no usage/cost. SDK attempts=1; zero
-retries/fallback/optional cases. Stop rule enforced. LIVE API NOT VERIFIED; CONTENT QUALITY
-NOT REVIEWED; BE E2E NOT VERIFIED. Status PARTIAL is solely the unverified successful live outcome.
-
-No BE/FE/DB/contracts/current-state changes. Original OpenAI adapter/capture/reports and old
-tests remain intact. Exact task-local files, dependency diff proof, scope limits and smallest
-external follow-up are recorded in the report. No merge/PR activation is authorized/performed.
-
-Final docs:check, metadata, approved-baseline scope and diff/whitespace review PASS; exactly
-10 task-local paths. Preservation fingerprints confirm old OpenAI/capability/prompt/tests/
-reports/current-state bytes unchanged. Protected/contract/out-of-scope changes NONE.
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/CS-AI-GEMINI-01.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.

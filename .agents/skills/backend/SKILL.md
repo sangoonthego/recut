@@ -5,47 +5,20 @@ description: Implement ReCut backend modules, jobs, ownership checks or persiste
 
 # backend
 
-## Purpose and use
+<a id="rules"></a>
 
-Implement ReCut backend modules, jobs, ownership checks or persistence using canonical contracts.
+## Required context and rules
 
-## Required context
+Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
 
-Read [root AGENTS](../../../AGENTS.md), [engineering/api-contract.md](../../../docs/engineering/api-contract.md) and
-[architecture](../../../docs/architecture/app-architecture.md). For runtime and persistence
-choices, read [technology stack](../../../docs/engineering/tech-stack.md). Consult the
-[registry](../../../docs/index.md) for additional topic-specific sources.
-For behavioral changes, read [backend Test Contract](../../../docs/quality/backend-test-contract.md).
+Explicitly load architecture module boundaries, placement-and-imports, path-ownership and affected module catalog; contracts lifecycle/API conventions and complete affected frozen IO; QA backend-testcase-workflow/cases; database guide for persistence. Stack/development only for runtime choices.
 
-## Audit and implementation workflow
+HTTP owns transport/auth/validation; application orchestrates; domain enforces invariants. Target Modular Monolith + Clean/Hexagonal: pure domain; application/use-cases and local ports; inbound HTTP maps DTOs; outbound persistence/AI/external implements ports; infrastructure provides neutral clients; app composes. Core imports no framework/SQL/provider/generated transport types; no concrete adapters in application, raw rows as DTOs, deep cross-module imports/cycles or export-all barrels. Existing generated-type repository seams are LEGACY_PLACEMENT, not new-code permission.
 
-Read server/AGENTS.md. Trace handler→workflow→domain→repository and current lock/transaction semantics.
-Before behavioral code, prepare the active task's source-grounded Test Contract, author/reuse Case-ID
-tests and record the pre-change baseline. Implement against those assertions; do not rewrite the
-oracle to fit incorrect code. Apply ownership and business validation before persistence. Cover
-retry replay, interruption and invalid outputs; retain local-only limitations unless migration is authorized.
+Before behavioral code, pin source-grounded Test Contract, author/reuse Case-ID tests, record pre-change baseline; setup failure is not meaningful RED. Enforce ownership, current approved versions, ONE intervention/change, locks and lineage server-side. Validate AI schema then business meaning before transactional persistence. Job acceptance/idempotency is atomic; retry reuses ID; artifact versions append. Local file storage is regression/single-process only, not production DB.
 
-## Protected areas
+Audit handler→workflow→domain→repository, locks/concurrency/recovery. No schema/migration/provider/framework changes without exact authority. Cover cross-owner access, duplicate commands, interrupted jobs and invalid AI output. Run applicable contract/lint/type/test/ai:check/boundaries and isolated DB gates. Report Test Contract revision, baseline and required-case coverage; unavailable is not PASS.
 
-Keep unrelated changes, approved artifacts and demo facts intact. Contracts/architecture
-changes require task scope; generated code is regenerated only. Never edit secrets,
-production configuration or migrations merely to pass a test. This skill does not authorize
-external mutations or expand the user's request.
+## Safety and completion
 
-## Validation
-
-From repository root, use relevant actual commands:
-
-```text
-npm run contracts:check
-npm run lint
-npm run typecheck
-npm run test
-npm run boundaries:check
-```
-
-## Acceptance and report
-
-No duplicate command artifacts, cross-owner leaks or bypassed controlled-change rules; startup/recovery checked.
-Report audited paths, implemented behavior, actual validation results and remaining limits.
-Report Test Contract revision, baseline and required-case coverage; unavailable execution is not PASS.
+This skill cannot expand task permission. Preserve unrelated edits, approved artifacts/demo facts, secrets, immutable migrations and frozen contracts; generated code only through approved regeneration. Follow [task execution](../../../tasks/README.md#execution) for recorded support, three-cycle repair and HARD_STOP. After applicable PASS, re-read/update current-state for material verified changes and report every standard field.

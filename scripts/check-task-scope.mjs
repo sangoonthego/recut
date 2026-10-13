@@ -128,7 +128,10 @@ export function checkPaths(task, paths, rules, { untrackedCompilerCaches = [] } 
     if (task.protected_paths.some(p => matches(path, p))) reason = 'Protected path (protection overrides allow)';
     else if (!task.allowed_paths.some(p => matches(path, p)) && !supporting) reason = 'Outside expected paths; record necessary neutral support or diagnose new intent';
     else if (owner === 'UNMAPPED') reason = 'Ownership is not registered';
-    else if (/^contracts\/(?:openapi|schemas)\//.test(path) || path.startsWith('database/schema/')) {
+    // These two legacy README paths are governance documentation, not machine sources.
+    // Expected/protected paths, SHARED ownership and cross-layer guards still apply.
+    else if ((/^contracts\/(?:openapi|schemas)\//.test(path)
+      && !['contracts/openapi/README.md', 'contracts/schemas/README.md'].includes(path)) || path.startsWith('database/schema/')) {
       if (task.task_type !== 'CONTRACT' || !task.contract_mutation) reason = 'Shared source mutation requires CONTRACT + contract_mutation';
     }
     const cacheUntrack = compilerCachePermission(task, path) && untrackedCompilerCaches.includes(path);
@@ -190,9 +193,12 @@ export function taskAuthority(task) {
   return digest(JSON.stringify(Object.fromEntries(Object.entries(authority).sort(([a], [b]) => a.localeCompare(b)))));
 }
 
-function localEvidencePath(root, value) {
+function localEvidencePath(root, value, snapshot = false) {
   validPath(value);
-  requireCondition(value.startsWith('.agent-runs/') && value.endsWith('.json'), 'Baseline/snapshot must be a local .agent-runs/...json artifact');
+  const canonical = value.startsWith('.recut-data/governance/');
+  // Legacy evidence is readable during migration, never a destination for new snapshots.
+  const legacyRead = !snapshot && value.startsWith('.agent-runs/');
+  requireCondition((canonical || legacyRead) && value.endsWith('.json'), 'Baseline/snapshot must be a local .recut-data/governance/...json artifact (legacy baselines are read-only)');
   const path = resolve(root, value);
   requireCondition(path.startsWith(root + sep), 'Evidence path escapes repository');
   return path;
@@ -217,12 +223,12 @@ export function runCLI(args, cwd = process.cwd()) {
   requireCondition(task.task_id === taskPath.slice(6, -3), 'Task filename must match task_id');
   requireCondition(task.status !== 'DRAFT', 'DRAFT task grants no implementation authority');
   for (const path of [...task.required_reading, ...task.referenced_contracts]) requireCondition(existsSync(resolve(root, path)), `Missing task reference: ${path}`);
-  const ownershipText = readFileSync(resolve(root, 'docs/implementation/ownership.md'), 'utf8');
+  const ownershipText = readFileSync(resolve(root, 'docs/architecture/app-architecture.md'), 'utf8');
   const rules = parseOwnership(ownershipText);
   if (options['--validate']) { console.log(`Task metadata PASS: ${task.task_id}`); return 0; }
   const head = git(root, 'rev-parse', 'HEAD').trim();
   if (options['--snapshot']) {
-    const path = localEvidencePath(root, options['--snapshot']);
+    const path = localEvidencePath(root, options['--snapshot'], true);
     requireCondition(!existsSync(path), 'Snapshot already exists; refusing to overwrite audit evidence');
     mkdirSync(dirname(path), { recursive: true });
     const snapshot = { version: 1, head, task_id: task.task_id, authority: taskAuthority(task), ownership: digest(ownershipText), files: inventory(root) };

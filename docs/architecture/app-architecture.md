@@ -1,171 +1,254 @@
 # Application architecture
 
-> SOT: runtime ownership, boundaries and Generation sequences.
-> Depends on [pipeline semantics](../product/pipeline-contract.md).
-> Physical layout/vocabulary: [project structure](../engineering/project-structure.md).
-> Wire shapes: [contracts](../engineering/api-contract.md).
-
-Target file placement/dependency policy: [code organization](code-organization.md).
-The current paths below are retained LEGACY_PLACEMENT, not a completed migration to that target.
+**SOT:** Runtime boundaries, FE/BE/AI ownership and placement, module catalog, controlled Generation sequences and the first-match path ownership registry. **Not SOT:** product semantics ([pipeline](../product/pipeline-contract.md)), HTTP/AI wire shapes ([contracts](../../contracts/README.md)), DB schema ([database](../../database/README.md)), current validation status ([current-state](../report/current-state.md)).
 
 ## Current vs target
 
-VERIFIED baseline: React 18 / TypeScript / Vite / React Router, Tailwind/shadcn/Radix,
-Recharts and local media. Zustand remains for local/demo state; TanStack Query owns the
-integrated Product/Profile, Creative Setup, Creative Angle and job snapshots.
+**Existing:** React 18/Vite/TypeScript/Tailwind/shadcn/Radix; local Zustand/deterministic demo; TanStack Query + generated API on integrated Product/Profile, Setup and backend-capable Angle. Backend Fastify 5 + Drizzle/PostgreSQL 18, persistent jobs, in-process dispatcher and provider adapters. App lifecycle/composition/HTTP configuration, infrastructure and Foundation now use the target structure; other business workflows retain explicit legacy exceptions below.
 
-VERIFIED Product Profile runtime: a Fastify 5 TypeScript modular monolith backed by PostgreSQL 18,
-Drizzle and a bounded `node-postgres` pool. One in-process polling dispatcher invokes stateless fake
-or optional OpenAI Product Intelligence adapters. The existing broader demo remains frontend-local.
+**Boundary:** `FE → generated public API → Fastify HTTP → application workflow → module ports → PostgreSQL adapters`; application → BE-owned AI adapter → stateless `ai/` capability/provider → validated IO → BE-owned transaction. No FE secrets/DB/provider SDK, AI business DB writes or direct DB-row-to-public DTO mapping. Backend owns business state, FE navigation/local drafts, AI proposals only.
 
-```text
-Existing demo UI → Zustand + deterministic fixtures (unchanged)
-Product/Profile UI → TanStack Query/generated API → Fastify workflow → PostgreSQL
-                                                     ↓
-                                        internal contract → AI provider
-```
-
-Backend owns authoritative state for the integrated Product/Profile workflow. Frontend owns
-presentation, navigation and local interaction state; AI proposes structured outputs only.
-Creative Setup and Creative Angle project routes are also backend-authoritative. Control Script
-and later Generation stages plus the Optimizer demo remain frontend-local; the whole app is not
-server-backed.
+**Runtime limitations from supplied source:** Profile and Setup are integrated; backend Angle commands/persistence exist but primary routed Angle page still uses demo candidates in the cited baseline. Script and rendered variants are not demonstrated server-backed; demo keeps Zustand fixtures. Auth is dev-token/demo, not real accounts. These are source-era statements; verify against current code and [current-state](../report/current-state.md) before claims of readiness. Do not interpret URL visits as completion.
 
 ## Module boundaries
 
-This existing architecture SOT also owns the module-boundary rules; no parallel
-`03-system-design/module-boundaries.md` is needed. Task mutation rights are defined by
-[AGENTS](../../AGENTS.md), [ownership](../implementation/ownership.md) and the active task,
-not by the ability to import another layer.
-
-```text
-src/ UI → src/api/ generated public DTO client → server/src/fastify-app.ts
-→ server/src/workflows/ application service → modules/ domain/repository interface
-→ shared/persistence/ implementation → shared/database/ → PostgreSQL
-
-application workflow → integrations/ai/ provider interface + adapter
-→ ai/capabilities/ or provider SDK → validated internal IO → backend domain/persistence
-```
-
-| Forbidden dependency / shortcut | Required boundary |
-|---|---|
-| Frontend → PostgreSQL/business DB or provider SDK/secrets | Public API through src/api only |
-| Frontend → server internals/internal AI contracts | Generated public DTOs and explicit view mapping |
-| AI provider → React/UI or business DB writes/jobs | Stateless input/output; backend owns lifecycle/persistence |
-| Backend route → arbitrary frontend/Zustand state | Application service and authoritative owned records |
-| Persistence row → public response without intended mapping | Separate DB, domain, public DTO and AI representations |
-| Domain → vendor SDK-specific types | Provider interface and isolated integration adapter |
-
-Existing provider interfaces/adapters reside in `server/src/integrations/ai/` (BE-owned,
-AI review); stateless capabilities reside in `ai/` (AI-owned). Changing both requires an
-explicit multi-owner task. Future Python/data/model paths are not installed capabilities.
-Static `boundaries:check` catches obvious imports/fetch/secret misuse, not every dynamic
-dependency or semantic violation; task scope checking and review are complementary gates.
-
-### Module responsibilities
-
-- App/layout/pages: routing, shell and composed workflows; no domain rules in visual components.
-- FE store/data/types: existing simulated progression and fixtures; no duplicate global store.
-- FE API: public generated DTOs and view mapping; never server internals/providers.
-- Backend HTTP: authentication, body limits, schema validation and standard errors.
-- Backend workflow: ownership, idempotency, lifecycle, AI call and artifact commit.
-- Backend modules: private persistence records, mappers and controlled-change rules.
-- AI: deterministic product intelligence, Creative Angle reasoning and variant planning; no business DB access.
-- Contracts: one schema/spec source; generated types are derived.
-- Add provider/render/storage adapters only when there is a real implementation.
+- **FE:** React pages, UI and queries consume public DTOs only. TanStack Query owns server state; Zustand only local/demo. No server/internal-AI imports.
+- **BE HTTP:** validate auth, request, response and safe errors; delegate to use cases.
+- **Application:** ownership, idempotency, versioning, lifecycle, trusted output validation, job/AI orchestration; ports decouple technology.
+- **Domain:** pure own invariants, errors and value objects; not Fastify/Drizzle/generated DTOs/provider SDK.
+- **Adapters:** map transport/persistence/AI data. Provider output is untrusted until backend validates and commits it.
+- **AI:** stateless product/angle/script/variant capability; no direct business DB or workflow transition.
+- **Generated/contracts:** machine schemas are source of wire truth; generated TS is derived, never hand-edited.
 
 ## SEQ-GEN-01 — Product input → profile
 
-The integrated Product stage reuses UploadPage for input and AnalyzePage for inline Profile
-review under `/app/projects/:projectId/product`. Input persistence establishes a real project
-UUID without adding a second visible step. Old upload/analyze links redirect safely; the
-compatibility demo review remains separate. Confirmation advances directly to Creative Setup.
-
-```text
-Product input → PostgreSQL Product/source snapshot
-→ persist QUEUED Job → 202 + Job ID
-→ worker: RUNNING/ANALYZING → AI Run + structured provider output
-→ JSON Schema + identity + evidence validation
-→ atomically complete AI Run + append Profile version + succeed Job
-→ query recovery snapshot → confirm Profile → refresh same PostgreSQL state
-```
-
-Source URLs are metadata, never fetched. No scraper or trained product model is implemented.
-OpenAI execution is optional and implemented but not runtime-verified without local credentials.
+Source/brief → persisted Product + `QUEUED` Job → dispatcher → AI Run and structured output → schema/identity/evidence validation → atomic Profile version + successful Job → user confirms → persisted refresh recovery. Product URLs are metadata, not fetched; no scraper or trained product model implied. Fake provider is offline; optional Product OpenAI adapter is not automatically live-verified.
 
 ## SEQ-GEN-02 — Creative angle → script
 
-Integrated Creative Angle: latest approved Profile + latest approved Setup → immutable accepted
-job context → PLANNING → stateless deterministic three-candidate capability → Ajv + controlled
-grounding policy → atomic AI-run/candidate/Job commit → explicit ONE confirmation. Project locks
-serialize generations and confirmation; stale batch/context is rejected. Existing batch/rank and
-AI snapshots preserve identity, explained content and historical selected batches without schema
-change. TanStack Query restores the same candidates and confirmation after refresh. No Script
-request is made; readiness is derived from current context and confirmed active batch. The shared
-five-step shell displays backend-confirmed completion. Angle confirmation advances to an explicit
-unavailable Script/Storyboard view, not the local demo ScriptPage.
-
-Separate demo: selected angles live in Zustand; ScriptPage remains frontend-local.
-PROPOSED next phase: verify setup/angle ownership/version → async script capability →
-immutable ScriptVersion → approval command. Script endpoints are not implemented.
+Approved Profile+Setup → context-pinned planning Job → three grounded candidates + AI provenance → transactional persistence → exactly ONE explicit selection; stale context/batch rejected. Primary routed FE may still show demo candidates (TODO VERIFY). Script generation and approval are a **subsequent** runtime boundary under frozen semantics; do not claim a Script exists because Angle was confirmed.
 
 ## SEQ-GEN-03 — Controlled variant generation
 
-VERIFIED demo: VariantsPage uses GenerationVariant fixtures, not rendered output.
-Implemented domain seam: approved control + one selected intervention + changed variable +
-complete locks → structured parameter plan → backend rejects lock/region/lineage violations.
-
-Target, NOT implemented: context/features → reference retrieval → planning → controlled
-video generator → perceptual/structural validation → composition/render/package.
-Pretrained video + LoRA/adapter fine-tuning is Step 6 research only. Parameter validation
-does not prove preservation in rendered video.
+Existing demo `VariantsPage` displays fixtures; pure backend parameter/lock checks do **not** validate real rendered media. Target: approved Control + evidence-backed one intervention → one-variable A/B/C plan → replaceable video model → structural/perceptual/media checks → deterministic render/export. Later capabilities require approved contracts and distinct provenance.
 
 ## SEQ-GEN-04 — Async lifecycle
 
-QUEUED → RUNNING → SUCCEEDED / FAILED_RETRYABLE / FAILED_FINAL.
-Retry requeues the same ID. Queued/retryable jobs can be cancelled; running cancellation
-is rejected. On startup, interrupted RUNNING jobs become FAILED_RETRYABLE when attempts
-remain, otherwise FAILED_FINAL. PostgreSQL row locks prevent two in-process claimers from
-claiming the same job. Transient provider failures stop after three attempts.
-No invalid output is persisted as an artifact. Stage is separate from cosmetic progress.
-See [job contract](../engineering/api-contract.md#10-async-job-contract).
+Job business lifecycle: `QUEUED → RUNNING → SUCCEEDED | FAILED_RETRYABLE | FAILED_FINAL`; cancel eligible queued/retryable, reject RUNNING cancellation in this historical API. Retry uses same Job ID/input, max three attempts for transient providers; interrupted RUNNING jobs recover to retryable/final. Row locks prevent duplicate claims. No invalid output persists; UI stage is not business state.
 
 ## SEQ-GEN-05 — Regeneration
 
-Same intervention/control/specification → new source job → append VariantVersion with
-parent ID, same Experiment. Replay same job → same accepted version.
-Different intervention/control/approved script → conflict requiring a new Experiment.
-These are tested pure backend rules, not durable public variant-generation endpoints.
-Approved/generated artifacts must not be overwritten in later persistence integration.
+Same approved Control + intervention + experiment → append new VariantVersion with parent provenance; replay same job → same accepted result. New intervention/approved Script/control → new experiment. Pure rules exist; durable public generation and render are separate TODO VERIFY stages.
 
 ## Route, persistence and authorization audit
 
-URL is navigation, not business progression. Optimizer derives getHighestUnlockedStep.
-The frontend-local Generation demo bypasses RouteGuard; its prerequisites are not enforced.
-Integrated Creative Setup/Angle commands enforce approved prerequisites and ownership in the backend.
-Arrays contain
-dna, strategy, content and test-gen names that are not registered routes. Variants Continue
-uses the shared test route. These pre-existing gaps are preserved, not concealed.
-
-Store partialization omits productProfile, approvedScriptId/version and selectedTestVariantIds.
-Script bodies are page-local; refresh does not restore the full Generation chain.
-AuthPage is demo UI. API local token/owner checks are not shared production identity.
-
-API adoption must handle missing prerequisites, empty state, refresh recovery, stale approved
-versions, retry and cancellation. Never infer completion from navigation or an animation.
+Direct routes, stepper and buttons must respect server prerequisites. Product approval is server state; Optimizer demo has different guards; legacy Script bodies/local state do not guarantee refresh recovery. Real auth/dual-owner sessions, FE Angle route integration and Script/Variant E2E remain independent validations. Preserve relevant API error/empty/retry/stale recovery states. Historical route gaps are not authorization to bypass backend checks.
 
 ## Decisions and trade-offs
 
-| Decision | Status | Reason | Trade-off |
-|---|---|---|---|
-| Keep demo/source layout | VERIFIED, retained | Working shell; no migration prerequisite | Demo remains local state |
-| OpenAPI 3.1 JSON/shared schema | VERIFIED | Public and internal types regenerate with drift checks | Contract changes require coordinated regeneration |
-| Fastify modular monolith | VERIFIED | Product/Profile routes delegate to application workflows | Later feature routes remain unimplemented |
-| PostgreSQL repositories | VERIFIED for Product/Profile, Setup and Angle | Transactional version/generation/job/AI-run persistence and refresh recovery | Requires PostgreSQL; legacy file adapter is regression-only |
-| In-process job dispatcher | VERIFIED, development-scoped | Persistent business jobs with a small local executor | No distributed lease/pg-boss worker yet |
-| Replaceable AI providers | Fake VERIFIED; OpenAI adapter IMPLEMENTED/TODO VERIFY | Deterministic E2E is offline; provider boundary stays vendor-neutral | Real runtime needs credentials/model configuration |
-| Production identity/deployment | TODO VERIFY | Local bearer identity and loopback runtime only | No production-readiness claim |
+| Decision | Current evidence/limit |
+|---|---|
+| Fastify modular monolith + PostgreSQL/Drizzle | Working Product/Profile/Setup/Angle business modules; not whole Generation E2E |
+| Contract-first OpenAPI + internal AI schemas | Generate/drift-check; explicit mapping between DB/domain/API/AI |
+| In-process job dispatcher | Development-scoped, not distributed leasing/pg-boss |
+| Provider boundary | Fake baseline; real provider implementation/live validation must be distinguished |
+| FE state | Server snapshots via Query, demo/local via Zustand |
+| Production/auth | Dev-token only in audited baseline, production capability TODO VERIFY |
 
-No monorepo/microservices or source-only feature moves. Extract modules when active work
-benefits. Components use PascalCase, hooks use useCamelCase, docs use kebab-case;
-business transitions name completed actions.
+<a id="placement-and-imports"></a>
+<a id="frontend-architecture"></a>
+<a id="backend-architecture"></a>
+<a id="file-placement-matrix"></a>
+<a id="import-rules"></a>
+<a id="dependency-direction"></a>
+<a id="migration-adoption-strategy"></a>
+## Placement and imports
+
+**Policy:** Feature-first / Feature-Sliced-lite FE; Modular Monolith + Clean/Hexagonal BE. New code adopts target incrementally; avoid cosmetic mass moves or empty future modules. Import direction is inward; tooling review remains necessary beyond static boundary checks.
+
+**FE target:** `src/app/{router,providers,layouts,bootstrap}`; `src/features/<f>/{model,api,queries,ui,pages,index.ts}`; `src/shared/{ui,lib,config}`; `src/infrastructure/{http,auth,env,telemetry}`. Feature model is pure, `api` maps public DTO, `queries` handles TanStack Query, `ui/pages` presentation. Add optional domain/application only for genuinely complex features.
+
+**BE target:** `server/src/app/{bootstrap,composition,server}`; `modules/<m>/domain`, `application/{use-cases,ports}`, `adapters/inbound/http`, `adapters/outbound/{persistence,ai,external}`, `index.ts`; generic `infrastructure/{database,openai,queue,config,logging,observability}` and neutral `shared/kernel`. Core imports neither framework, generated DTO nor concrete technology. HTTP/adapters map explicitly. No deep/cyclic cross-module imports; intentional public `index.ts` only.
+
+| Responsibility | FE target | BE target |
+|---|---|---|
+| Pages/components | feature `pages/ui` | HTTP inbound adapter |
+| Pure rules | feature `model/domain` | module `domain` |
+| Use cases and ports | optional feature application | module `application` |
+| API/DTO mapping | feature `api` | inbound HTTP adapters |
+| Database/provider implementation | never in FE | outbound persistence/AI adapters |
+| Technical clients | infrastructure/http/env | infrastructure/database/openai/config |
+| Reused neutral code | shared/ui/lib | shared/kernel |
+
+**Forbidden:** Business rules in controllers; frontend DB/provider calls; Zustand as authoritative cache; raw DB rows as API DTOs; provider types in domain; adapter imports in application; generic shared business rules; deep/cyclic imports; output generated files edited manually; unapproved code moves. Static/dynamic/type imports all obey dependency constraints. `boundaries:check` is static evidence only, not a semantic/security proof.
+
+**Tests:** Existing Node root `tests/*.test.ts`, FE `tests/frontend/`, DB `tests/database/`, Playwright `tests/e2e/`, governance `tests/governance/`. Do not invent colocated discovery without changing runner. Tests prove behavior, not folder aesthetics.
+
+**Legacy adoption:** Flat FE pages/hooks/store/api and BE workflows/modules/shared persistence/integrations remain LEGACY_PLACEMENT. Split into pure domain/application/ports/adapters only when touched in approved feature tasks; preserve generated mapping/version/recovery semantics. Reused neutral shared requires multiple consumers, no feature business rules.
+
+<a id="path-ownership"></a>
+## Path ownership
+
+Developer 1 = BE; Developer 2 = FE; Developer 3 = AI/Data. SHARED requires affected owners' review. GOV governs policy/tools; DOCS preserves documents, not a new product developer. TOOLING requires explicit task scope. **First matching path row wins**, exact patterns and `*`/`**` wildcards; uncovered paths fail closed. This table is machine-read by `scripts/check-task-scope.mjs`: do not reorder, remove, abbreviate or alter its headers/rules without GOVERNANCE authorization.
+
+### Ownership matrix
+
+| Path | Primary Owner | Secondary Reviewer | Mutation Rule |
+|---|---|---|---|
+| `contracts/README.md` | GOV | BE + FE + AI | Contract governance only; no field authority |
+| `contracts/AGENTS.md` | GOV | BE + FE + AI | Scoped guidance, not wire semantics |
+| `contracts/openapi/**` | SHARED | Public: BE + FE; internal: BE + AI | CONTRACT task only |
+| `contracts/schemas/**` | SHARED | Affected BE + FE + AI | CONTRACT task only |
+| `contracts/generated/**` | GENERATED | Affected consumers | Authorized CONTRACT generation only; never hand-edit |
+| `contracts/runtime.ts` | SHARED | BE + AI | Explicit CONTRACT or INTEGRATION validator/tooling work |
+| `contracts/**` | SHARED | Affected consumers | Shared review and explicit task |
+| `database/schema/**` | SHARED | BE + affected AI/FE | Approved persistence design; CONTRACT task only |
+| `database/AGENTS.md` | GOV | BE + affected owners | Scoped governance, not DB design |
+| `database/migrations/**` | BE | BE/domain + affected owners | Explicit forward migration; applied history immutable |
+| `database/**` | BE | AI for vector/model implications | Approved DB design; no schema invention |
+| `server/src/integrations/ai/**` | BE | AI | Application-side provider interface/adapter; no DB writes in providers |
+| `server/src/shared/database/**` | BE | BE/domain | Physical mappings/config; approved logical design |
+| `server/src/shared/persistence/**` | BE | BE/domain | Transactional repository implementations |
+| `server/src/modules/**` | BE | Affected FE/AI boundary consumers | Domain, repository interfaces and explicit mapping |
+| `server/src/workflows/**` | BE | AI/FE when affected | Application orchestration/jobs/lifecycle |
+| `server/README.md` | DOCS | BE + GOV | Backend quick guide only; no runtime or task authority |
+| `server/AGENTS.md` | GOV | BE | Scoped governance, not backend behavior |
+| `server/src/AGENTS.md` | GOV | BE | Scoped source guidance, not backend behavior |
+| `server/**` | BE | Affected boundary consumers | Backend/runtime only |
+| `src/AGENTS.md` | GOV | FE | Scoped guidance, not UI behavior |
+| `src/**` | FE | BE for public integration | UI, client/query/view state; no DB/provider access |
+| `public/**` | FE | AI for actual generated-media provenance | Licensed demo/frontend assets only |
+| `ai/**` | AI | BE for capability IO | Stateless capability/provider/data/model work; no app persistence |
+| `tests/governance/**` | GOV | BE + FE + AI | Scope enforcement tests, not business fixtures |
+| `tests/frontend/**` | FE | BE for transport semantics | Frontend tests |
+| `tests/e2e/**` | FE | BE + AI for runtime integration | Browser tests; cross-layer fixes need INTEGRATION |
+| `tests/database/**` | BE | BE/domain | Isolated persistence tests |
+| `tests/fixtures/**` | SHARED | Affected test consumers | Explicit CONTRACT or INTEGRATION shared fixture change |
+| `tests/*.test.ts` | BE | AI for capability policy tests | Existing backend/domain/contract regression tests |
+| `tests/README.md` | DOCS | BE + FE + AI | Test documentation |
+| `scripts/check-task-scope.mjs` | GOV | BE + FE + AI | Governance enforcement |
+| `scripts/check-boundaries.mjs` | GOV | BE + FE + AI | Architecture guard; never weaken to pass product work |
+| `scripts/check-docs.mjs` | GOV | Documentation maintainers | Documentation guard |
+| `scripts/contracts.mjs` | SHARED | BE + FE + AI | Contract validation/generation; explicit task |
+| `scripts/db/**` | BE | BE/domain | Explicit local/test database operations |
+| `scripts/capture*.py` | FE | UX | Visual QA tooling |
+| `scripts/download*` | FE | Licensing/provenance reviewer | Explicit asset maintenance |
+| `scripts/**` | TOOLING | Affected developers | Explicit shared tooling scope; no incidental upgrades |
+| `tasks/**` | GOV | Task owner + affected reviewers | Derive explicit approved intent; record necessary support, no new objective |
+| `AGENTS.md` | GOV | BE + FE + AI | Canonical global governance |
+| `CLAUDE.md` | GOV | BE + FE + AI | Thin tool adapter only |
+| `.agents/**` | GOV | BE + FE + AI | Skills cannot expand task permission |
+| `.bolt/**` | GOV | FE + governance | Legacy tool guidance, subordinate to AGENTS |
+| `.github/**` | GOV | Affected developers | Explicit CI/governance configuration |
+| `docs/**` | DOCS | Relevant SOT owner | Exact topic docs only; governance/architecture approval still required |
+| `README.md` | DOCS | BE + FE + AI | Shared entrypoint; preserve unrelated edits |
+| `package.json` | TOOLING | Affected developers | Shared scripts/dependencies; explicit authority |
+| `package-lock.json` | TOOLING | Affected developers | Explicit dependency change only |
+| `compose.yaml` | TOOLING | BE + DevOps | Explicit runtime/infrastructure task |
+| `.env.example` | TOOLING | BE + security | Safe example only, never secrets |
+| `.gitignore` | TOOLING | Affected developers | Shared tracked/ignored policy |
+| `*.tsbuildinfo` | GENERATED | Build maintainers | Compiler output; never hand-edit |
+| `dist/**` | GENERATED | Build maintainers | Build output; never hand-edit |
+| `*.config.*` | TOOLING | Affected developers | Explicit shared build/test/tool config |
+| `tsconfig*.json` | TOOLING | Affected developers | Explicit shared typecheck/build config |
+| `index.html` | FE | BE for browser-safe runtime config | Frontend entrypoint |
+| `components.json` | FE | UX | Existing UI tooling configuration |
+
+### Mutation permission
+
+Ownership alone does not authorize edits. Approved task scope (`allowed_paths`, supporting paths and protected paths) is mandatory; HARD_PROTECTED overrides all. Normal BE/FE/AI cannot change another owner's product implementation. GOVERNANCE_POLICY owns governance/docs/tooling only. CONTRACT controls approved shared wire/schema changes; generated outputs require declared paths + authorized generation + drift checks. INTEGRATION permits declared cross-layer implementation only with `cross_layer_mutation: true`; it does not unlock frozen changes. AI capability work under `ai/` cannot also mutate the BE-owned adapter without an explicitly cross-owner scope. Task checker is detective, not a security sandbox or approval substitute. CODEOWNERS and branch protections remain TODO CONFIGURE without actual teams.
+
+<a id="vocabulary"></a>
+## Vocabulary
+
+**Representation boundaries:** DB row ≠ domain entity ≠ public DTO ≠ internal AI schema. Project/Product/Profile/Setup/Angle/Script/Scene/Control/Variant/Job each retain distinct identity/version semantics. Important mismatches:
+
+| Concept | Current vs target distinction |
+|---|---|
+| Product/Profile | Product brief ≠ immutable, approved ProductProfileVersion; FE demo type ≠ public DTO |
+| Setup/Angle | Approved version/context and ONE batch selection ≠ local form/demo candidate |
+| Script/Scene | Page-local demo bodies ≠ approved Control Script persistence |
+| Experiment/VariantVersion | Pure planning checks ≠ persisted experiment/rendered video |
+| Job | Private record lifecycle ≠ public snapshot/UI progress |
+| Asset/Export | Local mock URLs ≠ durable upload/export service |
+
+<a id="server-src-integrations-ai"></a>
+## server/src/integrations/ai
+
+BE-owned provider seam: Product Intelligence fake/optional OpenAI; Angle fake deterministic and its real-provider activation **TODO VERIFY** against current repo. Adapters return untrusted structured results, no DB writes; provenance/context/claim safety verified by workflow. Preserve server-only secrets and no invisible real→fake fallback.
+
+<a id="server-src-modules"></a>
+## server/src/modules
+
+Foundation has pure domain records/errors, an application repository port and PostgreSQL outbound adapter behind an intentional core-only index. Other modules retain legacy repository interfaces and DTO snapshot mappings, not pure target domain. Inbound HTTP invokes workflows; persistence implements ports. No framework/provider types in canonical domain. Tests: ownership, idempotency, legal transitions, versions and error mapping.
+
+<a id="server-src-modules-creative-angle"></a>
+## server/src/modules/creative-angle
+
+`CreativeAngleRepository` and job/state errors own context-pinned generations, immutable three-candidate batches, rank as display order, exactly ONE active confirmation, retained historical selections and atomic version/job lineage. Generated DTO snapshot coupling is LEGACY_PLACEMENT; do not move to pure domain without explicit mapping. Provider calls/UI/Script/outcomes are outside this module; tests include stale context, concurrency, cross-owner and recovery.
+
+<a id="server-src-modules-creative-setup"></a>
+## server/src/modules/creative-setup
+
+`CreativeSetupRepository` owns approved-Profile prerequisite, versioned `creative_setup_versions`, immutable approval and new drafts on edits; confirmation unlocks Angle readiness. No LLM or Script responsibility. Current generated/public typing is legacy; migrate when materially touched and tested.
+
+<a id="server-src-modules-product-profile"></a>
+## server/src/modules/product-profile
+
+`ProductProfileRepository` owns source/brief persistence, durable Profile jobs, AI-run provenance and atomic immutable version + Job completion. Not provider inference/HTTP/AI business DB writes; tests cover owner, failure/retry, validation and persisted refresh.
+
+<a id="server-src-workflows"></a>
+## server/src/workflows
+
+Use cases orchestrate `HTTP → workflow → module ports → persistence/provider adapters`, not SQL/SDK/UI. They validate prerequisites/ownership, context, lifecycle, safe errors and atomic commits.
+
+<a id="server-src-workflows-creative-angle"></a>
+## server/src/workflows/creative-angle
+
+Service `getState/generate/confirm/getJob/retryJob/cancelJob/processNext/recoverInterruptedJobs`. Accepted Job/input exists before `202`; context checked again before commit/confirmation, max 3 attempts, malformed/ungrounded output final, no candidates; one explicit selection. BE owns worker/DB, never local Zustand.
+
+<a id="server-src-workflows-creative-setup"></a>
+## server/src/workflows/creative-setup
+
+Verify approved Profile → save/edit Setup drafts → confirm immutable version and `SETUP_READY`; expose persisted recovery snapshot and Angle readiness.
+
+<a id="server-src-workflows-generate-product-profile"></a>
+## server/src/workflows/generate-product-profile
+
+Product identity + evidence/schema/provider validation outside commit → atomically persist AI Run, Profile version, Job result and project progression. Explicit retryable/final failures never produce approved Profile. Core service/mapper remains legacy placement.
+
+<a id="src"></a>
+## src
+
+FE uses generated public API; TanStack Query holds server state, React local form drafts, Zustand intentionally separate demo. No backend/internal-AI imports or secrets. Legacy flat pages/components are migrated only in approved active slices.
+
+<a id="module-catalog-template"></a>
+## Module catalog template
+
+Module catalog entries specify purpose, responsibilities/non-responsibilities, current vs target layout, public surface, dependencies, SOT, invariants, tests and forbidden shortcuts. Template is not an implementation permission; add an entry for significant modules only, not every folder.
+
+## Job transaction boundary
+
+Cancel/retry serializes on the type-qualified Job row lock against claim and competing transitions. Cancel atomically clears stage/error; replay leaves input/attempt/timestamp/history unchanged. Mapper exposes result only for SUCCEEDED and error only for FAILED_RETRYABLE/FAILED_FINAL; stale legacy errors omitted without hidden DB repair. Corrupt failure missing error code must fail output validation, not fabricate it. JR/JRR QA scenarios own observable acceptance.
+
+<a id="module-catalog"></a>
+## Backend foundation and module catalog
+
+BE-ARCH-SCAFFOLD-01 implements `main.ts → app/bootstrap/start-backend.ts`; composition is explicit in `app/composition/backend.ts`, HTTP/auth/error configuration in `app/server/http.ts`. Importing factories does not connect, seed, recover, dispatch or listen. Explicit bootstrap retains one pool, dev-owner provisioning, sequential Profile/Angle recovery, parallel guarded 250ms dispatch and loopback binding. Close cancels scheduling, closes HTTP, drains actors and closes the pool; startup failure also releases owned resources. No distributed queue/provider activation or Script runtime.
+
+| Capability / responsibility | Current placement and disposition | Evidence / retained limit |
+|---|---|---|
+| Foundation | `modules/foundation/{domain,application/ports,adapters/outbound/persistence,index.ts}` — MIGRATED_AND_VALIDATED | Original class/SQL body preserved; core index excludes concrete adapter; existing port's unknown row typing remains, not invented domain entities |
+| Product | Existing HTTP/Product Profile use cases and `modules/product/mappers.ts` — LEGACY_RETAINED_WITH_EVIDENCE | Product CRUD/ownership tests; separating generated DTOs requires material feature work, not empty folders |
+| Product Profile | `workflows/generate-product-profile`, existing repository port and shared persistence — LEGACY_RETAINED_WITH_EVIDENCE | Atomic version/AI Run/Job completion, recovery and rejection tests; generated IO/evidence validation stays authoritative |
+| Creative Setup | Existing workflow/port/shared persistence — LEGACY_RETAINED_WITH_EVIDENCE | Approved immutability/prerequisite/version/recovery DB tests; no new DTO/domain semantics |
+| Creative Angle | Existing workflow/port/shared persistence and BE AI integration — LEGACY_RETAINED_WITH_EVIDENCE | Exactly three/ONE confirm, stale/concurrency/history tests; fake-only activation unchanged; shared Profile/Setup mapping deliberately retained |
+| Job | Durable Profile/Angle adapters; existing file-backed `modules/job/repository.ts` for legacy tests — LEGACY_RETAINED_WITH_EVIDENCE | JR/JRR row-lock, replay and recovery tests; dispatcher only schedules actors, never decides business transitions |
+| Experiment | Existing `modules/experiment/controlled-variant.ts` — LEGACY_RETAINED_WITH_EVIDENCE | Pure controlled planning regression only, not durable/rendered media or new endpoints |
+| Technical clients/config | `infrastructure/database/{client,config}.ts`, `infrastructure/config/runtime.ts`, `infrastructure/queue/dispatcher.ts` | Physical schema/migrator stay in legacy authoritative paths consumed by protected Drizzle config; no duplicate pools |
+| Shared kernel | `shared/kernel/canonical-json.ts` | Exact previous canonical serialization shared by Foundation/Profile adapters; no business/framework/generated dependencies |
+| HTTP registration | `fastify-app.ts` — LEGACY_RETAINED_WITH_EVIDENCE | All 21 route bodies remain for protected governance source inventory; server factory delegates common HTTP setup; five Script operations remain contract-only |
+
+Four compatibility surfaces are re-exports only: `modules/foundation/repository.ts`, `shared/persistence/postgresFoundationRepository.ts`, `shared/database/{client,config}.ts`. Existing workflows/tests and DB scripts consume them; remove each only when those actual consumers migrate under approved work. `shared/errors.ts` remains a legacy HTTP/generated-DTO boundary, not kernel. Legacy Node HTTP/file Generation harness remains test-only and is not composed by main. Conditional external/OpenAI/observability module folders are NOT_REQUIRED unless they gain real separately authorized responsibilities; future Script/video/variant modules are not scaffolded.
+
+Verification: architecture tests exercise configuration/import purity/composition/dispatcher/startup cleanup and constructor identity. Owned PostgreSQL bootstrap smoke uses an ephemeral loopback port, fake provider and owned Testcontainers URI, then drains/closes runtime; it never loads shared Neon configuration. Current-state owns actual gate results and the separate GOV closure limitation.

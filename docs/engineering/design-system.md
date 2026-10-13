@@ -318,3 +318,7 @@ Charts prioritize luminance grayscale contrast over rainbow colors:
 // ❌ WRONG: Using Pink for destructive action
 <Button className="bg-primary hover:bg-primary-hover">Xóa dự án</Button>
 ```
+
+## Reference provenance
+
+The eight Magnific reference-audit documents are historical design research, not current ReCut policy. Recover each exact source at Git 017379772df4e9d6fe5af45580d88681b8ebc9c5 under docs/reference-audit/ using git show <revision>:<path>. Current implemented tokens are src/index.css, src/lib/theme.ts and tailwind.config.js; approved UI preservation above controls integration. External reference geometry is not authority to copy branding or reset current themes. Historical page/asset/motion/fidelity details remain traceable in Git; source media credits are maintained in public/SOURCES.md.

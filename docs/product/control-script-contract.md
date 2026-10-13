@@ -4,7 +4,7 @@
 > Wire authority: [shared schemas](../../contracts/schemas/foundation.json),
 > [public API](../../contracts/openapi/public.json), [internal AI](../../contracts/openapi/internal-ai.json).
 > Freeze: [semantic revision manifest](../../contracts/frozen/control-script-v1.json), CS-CONTRACT-01.
-> Depends on: [pipeline](pipeline-contract.md), [API conventions](../engineering/api-contract.md),
+> Depends on: [pipeline](pipeline-contract.md), [API conventions](../../contracts/README.md#api-conventions),
 > [contract lifecycle](../../contracts/README.md) and approved Database V1.
 > Contract only: no Control Script API, worker, provider or frontend integration is implemented.
 
