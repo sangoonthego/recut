@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { canonicalJson as canonical } from '../kernel/canonical-json';
 import { and, desc, eq, max, sql } from 'drizzle-orm';
 import type { components as PublicComponents } from '../../../../contracts/generated/public';
 import type { components as AiComponents } from '../../../../contracts/generated/internal-ai';
-import { PersistenceConflictError } from '../../modules/foundation/repository';
+import { PersistenceConflictError } from '../../modules/foundation';
 import type {
   CompleteProductProfileInput,
   ProductInformationRecord,
@@ -22,13 +23,6 @@ type Executor = RecutDatabase | Transaction;
 
 const now = () => new Date();
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value && typeof value === 'object') return `{${Object.entries(value as Record<string, unknown>)
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`).join(',')}}`;
-  return JSON.stringify(value);
-}
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
