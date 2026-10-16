@@ -14,6 +14,7 @@ import type {
   ReplayResult,
 } from '../../modules/foundation/repository';
 import { PersistenceConflictError } from '../../modules/foundation/repository';
+import { AppError } from '../errors';
 import type { RecutDatabase } from '../database/client';
 import { aiRuns, jobs, productProfileVersions, products, projects, users } from '../database/schema';
 
@@ -65,6 +66,58 @@ export class PostgresFoundationRepository implements FoundationRepository {
   async findUser(userId: string) {
     const [row] = await this.database.select().from(users).where(eq(users.id, userId)).limit(1);
     return row;
+  }
+
+  async findOrProvisionUser(principal: { subject: string; issuerEmail?: string }): Promise<typeof users.$inferSelect> {
+    const [existing] = await this.database.select().from(users).where(eq(users.id, principal.subject)).limit(1);
+    if (existing) {
+      if (existing.status === 'disabled') {
+        throw new AppError(401, 'UNAUTHORIZED', 'Account is disabled.');
+      }
+      return existing;
+    }
+
+    const email = principal.issuerEmail ?? `${principal.subject}@placeholder.recut.invalid`;
+    const createdAt = now();
+
+    try {
+      await this.database.insert(users).values({
+        id: principal.subject,
+        email,
+        role: 'marketer',
+        status: 'active',
+        createdAt,
+        updatedAt: createdAt,
+      }).onConflictDoNothing({ target: users.id });
+    } catch (error: unknown) {
+      const err = error as Record<string, unknown> | null;
+      const cause = (err?.cause && typeof err.cause === 'object') ? (err.cause as Record<string, unknown>) : undefined;
+      const pgCode = (typeof cause?.code === 'string' ? cause.code : undefined) ?? (typeof err?.code === 'string' ? err.code : undefined);
+      const pgConstraint = (typeof cause?.constraint === 'string' ? cause.constraint : undefined) ?? (typeof err?.constraint === 'string' ? err.constraint : undefined);
+      const pgDetail = typeof cause?.detail === 'string' ? cause.detail : '';
+      const errMsg = typeof err?.message === 'string' ? err.message : '';
+      const causeMsg = typeof cause?.message === 'string' ? cause.message : '';
+
+      if (
+        pgCode === '23505' &&
+        (pgConstraint === 'users_email_unique' ||
+         pgDetail.includes('email') ||
+         errMsg.includes('users_email_unique') ||
+         causeMsg.includes('users_email_unique'))
+      ) {
+        throw new AppError(409, 'IDENTITY_COLLISION', 'The email associated with this identity is already registered to a different account.');
+      }
+      throw error;
+    }
+
+    const [user] = await this.database.select().from(users).where(eq(users.id, principal.subject)).limit(1);
+    if (!user) {
+      throw new AppError(500, 'INTERNAL_ERROR', 'Failed to retrieve provisioned user.');
+    }
+    if (user.status === 'disabled') {
+      throw new AppError(401, 'UNAUTHORIZED', 'Account is disabled.');
+    }
+    return user;
   }
 
   async createProject(input: CreateProjectInput): Promise<ReplayResult<typeof projects.$inferSelect>> {

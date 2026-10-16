@@ -1,10 +1,12 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
-import Fastify, { type FastifyReply } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import Fastify, { type FastifyReply, type FastifyServerOptions } from 'fastify';
 import { ContractViolation, validateContract } from '../../contracts/runtime';
 import type { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
 import type { CreativeSetupApplicationService } from './workflows/creative-setup/service';
 import type { CreativeAngleApplicationService } from './workflows/creative-angle/service';
 import { AppError, errorDto } from './shared/errors';
+import type { IdentityVerifier, VerifiedPrincipal } from './modules/auth/domain/identityVerifier';
+import { DevIdentityVerifier } from './modules/auth/infrastructure/adapters/devIdentityVerifier';
 
 type SchemaName = Parameters<typeof validateContract>[0];
 
@@ -14,11 +16,20 @@ export interface FastifyAppServices {
   creativeAngle?: CreativeAngleApplicationService;
 }
 
-function tokenOwner(authorization: string | undefined, identities: ReadonlyMap<string, string>) {
-  const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
-  const supplied = Buffer.from(token);
-  return [...identities].find(([candidate]) => Buffer.byteLength(candidate) === supplied.length
-    && timingSafeEqual(Buffer.from(candidate), supplied))?.[1];
+export interface UserProvisioner {
+  findOrProvisionUser(principal: VerifiedPrincipal): Promise<{ id: string; status?: string | null }>;
+}
+
+export interface AuthOptions {
+  verifier?: IdentityVerifier;
+  mode?: 'dev' | 'supabase';
+  userRepository?: UserProvisioner;
+}
+
+export type AuthConfig = ReadonlyMap<string, string> | AuthOptions;
+
+function isIdentityMap(config: AuthConfig): config is ReadonlyMap<string, string> {
+  return config instanceof Map || ('get' in config && typeof config.get === 'function');
 }
 
 function send(reply: FastifyReply, status: number, schema: SchemaName, value: unknown) {
@@ -44,8 +55,8 @@ function fastifyCode(error: unknown, code: string) {
 
 export function buildFastifyApp(
   serviceOrServices: ProductProfileApplicationService | FastifyAppServices,
-  identities: ReadonlyMap<string, string>,
-  logger = true,
+  authConfig: AuthConfig,
+  logger: FastifyServerOptions['logger'] = true,
   creativeSetupParam?: CreativeSetupApplicationService,
 ) {
   const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
@@ -53,6 +64,11 @@ export function buildFastifyApp(
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
     creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
+
+  const verifier: IdentityVerifier | undefined = isIdentityMap(authConfig)
+    ? new DevIdentityVerifier(authConfig)
+    : authConfig.verifier;
+  const userRepository = isIdentityMap(authConfig) ? undefined : authConfig.userRepository;
 
   const app = Fastify({
     logger,
@@ -68,9 +84,39 @@ export function buildFastifyApp(
     reply.header('Cache-Control', 'no-store');
     reply.header('X-Request-Id', request.id);
     if (request.url === '/api/v1/health') return;
-    const ownerUserId = tokenOwner(request.headers.authorization, identities);
-    if (!ownerUserId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
-    request.ownerUserId = ownerUserId;
+
+    const authHeader = request.headers.authorization;
+    const token = /^Bearer\s+(\S+)$/i.exec(authHeader ?? '')?.[1];
+
+    if (!token) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+    }
+
+    if (!verifier) {
+      throw new AppError(500, 'INTERNAL_ERROR', 'Authentication verifier not configured.');
+    }
+
+    const result = await verifier.verify(token);
+
+    if (result.kind === 'invalid') {
+      throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+    }
+
+    if (result.kind === 'unavailable') {
+      throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Authentication service unavailable.', {}, true);
+    }
+
+    const principal = result.principal;
+
+    if (userRepository) {
+      const user = await userRepository.findOrProvisionUser(principal);
+      if (user.status === 'disabled') {
+        throw new AppError(401, 'UNAUTHORIZED', 'Account is disabled.');
+      }
+      request.ownerUserId = user.id;
+    } else {
+      request.ownerUserId = principal.subject;
+    }
   });
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
