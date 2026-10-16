@@ -34,6 +34,12 @@ Read in this order (read the applicable scoped AGENTS before auditing its source
 8. [Current state](docs/report/current-state.md): implementation reality, not permission.
 9. Relevant source/callers/tests audit → plan → expected paths plus documented necessary support.
 
+Use [task-based reading routes](docs/index.md#task-based-reading-routes) to locate the relevant
+topic and sections without scanning the entire documentation tree. Follow the order above and
+the active task's required reading; routes do not waive either. Start with section headings,
+then read the complete applicable rules/contract semantics. Expand to other sources when a
+dependency, caller or conflict requires it. Do not substitute a summary for a required SOT.
+
 ## Authority and task types
 
 Governance/approved architecture → frozen machine-readable contracts and approved DB design

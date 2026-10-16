@@ -19,8 +19,9 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
-| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
-| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
+| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest (predecessor to auth-contract-v1.json; delivery is contract-only) |
+| `frozen/auth-contract-v1.json` | BE + FE | Historical Auth V1 freeze manifest (successor to control-script-v1.json, predecessor to auth-contract-v2.json) |
+| `frozen/auth-contract-v2.json` | BE + FE | Active Auth V2 freeze manifest (successor to auth-contract-v1.json; approved C2 security oracle, 900s JWT lifetime, 5s clock tolerance, HTTPS same-origin JWKS 30s cooldown, 401/404/409/503 error codes) |
 
 No historical multi-party freeze approval record is present. Do not invent one. Existing canonical
 sources remain read-only for ordinary implementation tasks. FOUNDATION-02 verified the existing
@@ -36,13 +37,18 @@ the existing 21 operations/three capabilities remain implemented baselines. No S
 The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
 Closed/exhaustive consumers must update before this new Job result kind is activated.
 
-CS-CONTRACT-01 establishes the new Control Script V1 contract under explicit human freeze authority,
-with local review/validation, not fabricated independent BE/FE/AI signatures. See
-[feature semantics/handoffs](../docs/product/control-script-contract.md) and the manifest's status
-and exact semantic digests. Five public operations and one stateless capability are contract-only;
-the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
-The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
-Closed/exhaustive consumers must update before this new Job result kind is activated.
+### Contract lineage and freeze chain
+
+The ReCut contract freeze chain enforces immutable successor lineage:
+1. `contracts/frozen/control-script-v1.json` (`CS-CONTRACT-01`, `control-script-v1`): Initial frozen manifest with baseline definitions, operations, components, and ArtifactRef invariants.
+2. `contracts/frozen/auth-contract-v1.json` (`AUTH-CONTRACT-01`, `auth-contract-v1`): Historical frozen manifest declaring `control-script-v1.json` as predecessor (`sha256: 44c39500de49fac7944f7888c1fe7c3595c726d0afe7d40e6e36dd3e52e347b5`, `baselineSecurity: 0c43ad3178618491880b7c6e85c1c2fef567dc7656bca88b9e79556e6c8ac6c5`).
+3. `contracts/frozen/auth-contract-v2.json` (`AUTH-CONTRACT-REPAIR-04`, `auth-contract-v2`): Active successor manifest declaring `auth-contract-v1.json` as predecessor (`sha256: e63d3f3709e6fa5d4336173228f3bde83ce0ed24e0a5b88da56aad6007987899`, `baselineSecurity: 81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca`). Encodes approved C2 security oracle:
+   - `maxTokenAge`: 900 seconds (`exp - iat <= 900`, `exp > iat`, `iat` required)
+   - `clockToleranceSeconds`: maximum 5 seconds (default 5, minimum 0)
+   - `jwks`: HTTPS required, same origin required, 30s cooldown, 5s timeout
+   - HTTP errors: 401 UNAUTHORIZED, 404 NOT_FOUND, 409 IDENTITY_COLLISION, 503 SERVICE_UNAVAILABLE
+   - Environment variables: `AUTH_MODE`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `AUTH_CLOCK_TOLERANCE_SECONDS`
+   - Active validator strictly rejects security downgrade to baseline or predecessor.
 
 ## Lifecycle and mutation policy
 

@@ -20,7 +20,7 @@ Baseline được xác nhận bằng tài liệu và truy vết source; các PAS
 | Phần | Hiện trạng | Hệ quả cho kế hoạch |
 |---|---|---|
 | Product/Profile, Setup, Angle | Có backend và PostgreSQL repositories; 21 public operation được đăng ký | Tái sử dụng các module và contract hiện hành |
-| Đăng ký / đăng nhập | `/auth` chỉ là UI mô phỏng; backend ánh xạ một dev token tới một user cố định, chưa có session thật | Lập track Supabase Auth/JWT trước tích hợp công khai nhiều người dùng |
+| Đăng ký / đăng nhập | BE JWT/JWKS và owned PostgreSQL đã kiểm chứng; browser/session Google là handoff riêng | Tái sử dụng Auth v2 / AUTH-BE-02; không triển khai lại BE đã PASS |
 | Control Script | Năm public operation đã FROZEN; chưa có BE runtime/persistence/worker | Chặng BE chính tiếp theo là CS-BE-01 |
 | Script AI | Capability/provider và evaluation offline đã có trong CS-AI-01 | BE gọi handoff đã có và tự validate đầu ra; live quality chưa được chứng minh |
 | Real Angle AI | Adapter có, mock-validated; BE còn yêu cầu deterministic template và chưa compose real provider | Activation là task BE/INTEGRATION riêng, không cản Script với provider offline |
@@ -54,7 +54,7 @@ Schema-valid chưa đủ: BE còn kiểm tra ownership, nguồn facts, timing, l
 | Chặng | Task dự kiến | Phụ thuộc | Đầu ra BE / gate chuyển chặng |
 |---|---|---|---|
 | P0 — Job regression | JOB-REGRESSION-BE-02 DONE; BE-01 PARTIAL là báo cáo lịch sử | Error/Job contract hiện tại | Cancel/retry, HTTP và isolated PostgreSQL concurrency/history PASS |
-| A0 — Auth người dùng thật | AUTH-CONTRACT-01 → AUTH-BE-01 + AUTH-FE-01 → AUTH-INTEGRATION-01 | Supabase Auth/JWT/JWKS đã ACCEPTED trong tech-stack; còn thiếu lựa chọn sign-in/session cụ thể | Đăng ký, đăng nhập, session và phân quyền hai user thật PASS trước public FE/BE integration |
+| A0 — Auth người dùng thật | AUTH-BE-02 DONE (BE scope) | Auth v2 FROZEN: 900s TTL, exact 5s expiry, HTTPS same-origin JWKS cooldown 30s | BE HTTP/DB/docs PASS; real Google/browser acceptance là handoff riêng |
 | P1 — Control Script | CS-BE-01 | CS-CONTRACT-01 FROZEN, CS-AI-01 handoff | Năm route, jobs, draft/revision/version/confirm, stale guards hoạt động và DB tests PASS |
 | Luồng độc lập — real Angle | CA-BE-REAL-01 hoặc task INTEGRATION hẹp | Reviewed grounding/claim-safety acceptance, adapter AI đã có | Real provider có thể compose rõ ràng, private errors được map; không thay thế output lỗi bằng fake |
 | P2 — Context, References, Intervention | CONTEXT-INTERVENTION-CONTRACT-01 → REASONING-BE-01 | Approved Control Script | Evidence có nguồn; một intervention gắn đúng hypothesis/target/allowed change |
@@ -68,31 +68,17 @@ P5 là Phase 8–9; P6 là Phase 10. P0 là hồi quy nền tảng, A0 là gate 
 mở tích hợp FE/BE cho người dùng thật; cả hai không tạo thêm product phase.
 CONTRACT và INTEGRATION là công việc có chủ sở hữu riêng, không phải quyền sửa schema/FE/AI của task BE.
 
-### A0 — Đăng ký, đăng nhập và phiên người dùng thật
+### A0 — Backend Auth đã kiểm chứng
 
-Hiện chưa thể xem `/auth` là đăng nhập: form email, Google/Apple/SSO và sign-up đều gọi
-`handleAuthSuccess`, hiện toast rồi chuyển trang mà không có tài khoản hay session. `server/src/main.ts`
-đăng ký đúng một `RECUT_DEV_TOKEN` với một local owner; Vite proxy tự gắn token dev nếu request chưa có
-Authorization. BE kiểm tra owner của Project/Job đúng cho identity dev đó, nhưng chưa xác minh JWT,
-chưa hỗ trợ hai người dùng thật đăng ký/đăng nhập. Public contract cũng chưa có operation auth.
+BE đã xác minh JWT/JWKS, strict config, atomic provisioning, status/ownership và negative paths theo
+[Auth v2](../../contracts/frozen/auth-contract-v2.json) và [AUTH-BE-02](../../tasks/AUTH-BE-02.md).
+Thông số đã chốt: required exp/iat, lifetime tối đa 900s, từ chối tại exp + 5s, HTTPS cùng origin issuer,
+JWKS cooldown 30s. [Hướng dẫn BE và mapping kiểm thử](auth-be-plan.md) là điểm đọc chính.
 
-[Tech-stack](../engineering/tech-stack.md) đã chấp nhận Supabase Auth, xác minh JWT/JWKS ở backend
-và `users.id = sub`, với owner checks trên BE và chưa có team tenancy. Với hướng này, đăng ký/đăng nhập
-do Supabase Auth + FE thực hiện; không tự sáng tạo `/register` và `/login` trong Fastify. Public bearer
-scheme, user onboarding và session semantics cần một task CONTRACT riêng trước khi BE/FE thay đổi bảo mật.
-
-| Task dự kiến / owner | Phạm vi cần chốt hoặc thực hiện | Gate nghiệm thu |
-|---|---|---|
-| AUTH-CONTRACT-01 / shared CONTRACT | Chốt phương thức đăng ký/đăng nhập v1, xác thực email/khôi phục, claims `iss`/`aud`/`sub`, hết hạn/refresh/logout, JWKS/key rotation, lỗi public, tạo bản ghi user và dev-mode compatibility | Contract/security review rồi freeze; không giả định các nút Google/Apple/SSO đã khả dụng |
-| AUTH-BE-01 / BE | Xác minh access JWT bằng nguồn khóa đáng tin; dùng `sub` đã xác thực làm owner ID; tạo/đồng bộ `users` theo policy đã chốt; giữ 401/404 và owner checks trên mọi route | Testcase-first cho token hợp lệ/giả mạo/hết hạn/sai issuer/audience, hai user, cross-owner, rotation và lỗi an toàn; không lưu password trong DB ReCut |
-| AUTH-FE-01 / FE | Nối `/auth` với Supabase Auth, session/refresh/logout, gắn access token vào public client, bảo vệ route thực; chỉ hiển thị provider thật đã cấu hình | Đăng ký/đăng nhập và refresh hoạt động qua UI; không còn toast thành công giả; không đưa secret server vào bundle |
-| AUTH-INTEGRATION-01 / INTEGRATION | Nối FE–BE theo contract đã chốt; tắt tự gắn dev token ở Vite proxy trong real-auth mode; chứng minh hai owner độc lập | Browser + HTTP/DB: user A không đọc/sửa tài nguyên B; session hết hạn/đăng xuất có hành vi đúng contract; không dev-token fallback ở chế độ người dùng thật |
-
-Chính sách phương thức sign-in đầu tiên, xác thực email, recovery và hiệu lực của JWT đã cấp sau
-logout cần được review ở AUTH-CONTRACT-01; không suy ra những quy tắc đó từ UI hiện tại.
-AUTH-CONTRACT/BE/FE/INTEGRATION là các task khác chủ sở hữu, không phải quyền full-stack của kế hoạch BE.
-CS-BE-01 vẫn có thể triển khai và kiểm thử với dev identity hiện hành; auth thật là gate trước khi
-công bố luồng FE/BE cho nhiều tài khoản hoặc gọi MVP có đăng ký/đăng nhập hoạt động.
+Focused Auth/config 16/16, Node 74/74, Auth DB 5/5 và full DB 38/38 đã PASS trong lần retest 2026-10-16.
+Báo cáo task giữ lịch sử dependency docs GOV và closure BE DONE sau khi gate tài liệu nhánh feature PASS. Google/browser integration, session/refresh revocation,
+proxy isolation và hai user thật là handoff cho owner tương ứng; không phải việc sửa FE trong task BE.
+CS-BE-01 vẫn là chặng BE riêng, cần task/test contract trước triển khai. Không chạy lại prompt Auth cũ.
 
 ## 4. P0 — Làm ổn định đường Job được dùng lại
 
@@ -260,13 +246,15 @@ Mỗi task có output, failure/recovery evidence, exact changed paths và follow
 
 ## 10. Hành động tiếp theo và phần sau MVP
 
-Job P0 đã DONE qua BE-02; task BE tiếp theo là CS-BE-01. Task Script phải pin freeze manifest và
-storage mapping hiện có; không tạo lại API Setup/Angle hoặc đổi năm endpoint Control Script. FE chuẩn bị
-consumer/editor theo cùng contract; AI đã có handoff offline. CA-BE-REAL-01 là luồng độc lập với reviewed
-safety policy, không cần live provider để nghiệm thu CS backend bằng executor offline.
+Job P0 đã DONE qua BE-02. Ưu tiên chuẩn bị hiện tại theo yêu cầu người dùng là A0:
+AUTH-CONTRACT-01 chốt các decision còn mở rồi AUTH-BE-01 thực hiện B0–B6 theo BE plan.
+Logout direction đã chọn được ghi trong tech-stack; chưa có auth runtime hoặc auth freeze mới.
+Gate auth thật phải PASS trước khi công bố tích hợp nhiều user; dev token chỉ phục vụ local/demo/test.
 
-Song song, chuẩn bị AUTH-CONTRACT-01 rồi phân việc AUTH-BE/FE/INTEGRATION theo mục A0. Gate auth
-thật phải PASS trước khi công bố tích hợp nhiều người dùng; dev token chỉ phục vụ local/demo/test.
+CS-BE-01 vẫn là slice tiếp theo của Generation và có thể làm độc lập trong dev/test. Task Script
+phải pin freeze manifest/storage mapping, giữ năm endpoint đã chốt; FE/AI bàn giao theo owner riêng.
+CA-BE-REAL-01 là luồng độc lập với reviewed safety policy; live provider không là điều kiện nghiệm thu
+CS backend bằng executor offline.
 
 Sau mỗi contract gate mới được freeze, giao implementation task BE tương ứng, rồi phối hợp FE/AI qua
 integration gate. Danh sách task trong tài liệu này chưa cấp quyền triển khai mọi chặng.

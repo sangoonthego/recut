@@ -2,9 +2,15 @@
 
 ## 1. Current Phase
 
-**Generation Phase 3 — Control Script scope/test preparation next; Job P0 VERIFIED**
+**Generation Phase 3 — Auth C2 Contract Successor FROZEN; Backend Auth DONE with verified runtime/PostgreSQL and documentation gates; Control Script runtime pending; Job P0 VERIFIED**
 
-- **Status:** Job P0 is verified and closed; Control Script has frozen contracts/AI handoff but BE/FE runtime is pending. Real Creative Angle adapter remains mock-validated; production activation requires separate BE acceptance/error/composition work and live model quality verification.
+- **Status:** AUTH-CONTRACT-REPAIR-04 is FROZEN (Auth v1 byte-exact at SHA `e63d3f37...`, Auth v2 successor and active downgrade guard verified). AUTH-BE-02 has focused Auth/config 16/16, full Node 74/74, owned PostgreSQL Auth 5/5 and full DB 38/38 PASS on 2026-10-16. The implicit `NODE_ENV=test` HTTP bypass is removed; Auth DB setup errors now fail instead of being skipped. Backend Auth acceptance is DONE; the packaged feature branch passes docs:check, with local agent copies preserved separately in stash. Job P0 remains verified; Control Script runtime is pending.
+- **AUTH_V2_CONTRACT_STATUS = FROZEN** (AUTH-CONTRACT-REPAIR-04; byte-exact v1 restored, successor v2 created with explicit lineage, active downgrade rejected, all 13 independent negative CLI probes PASS)
+- **AUTH_CONTRACT_01_STATUS = FROZEN** (historical task report; predecessor manifest preserved byte-for-byte at raw SHA `e63d3f3709e6fa5d4336173228f3bde83ce0ed24e0a5b88da56aad6007987899`)
+- **AUTH_CONTRACT_GUARD_02_STATUS = DONE** (historical guard repair; predecessor path and CRLF/LF SHA verification preserved)
+- **AUTH_BE_01_STATUS = DONE** (historical task report; predecessor implementation baseline)
+- **AUTH_BE_02_STATUS = DONE** (900s JWT lifetime, exact 5s expiry boundary, HTTPS same-origin JWKS and 30s cooldown verified; Supabase mode requires HTTPS even with `NODE_ENV=test` unless an explicit test-only override is injected. Focused Auth/config 16/16, Node 74/74, owned PostgreSQL Auth 5/5 and full DB 38/38 PASS; the feature-branch docs gate now passes after local-only copied artifacts are kept in a separate stash.)
+- **AUTH_A0_INDEPENDENT_ACCEPTANCE = PARTIAL** (C2 contract frozen and BE HTTP/PostgreSQL verified; Google sign-in/browser integration remains separate; the BE documentation gate passes)
 - **CA_AI_REAL_01_STATUS = PARTIAL** (AI implementation complete; production activation target not achieved)
 - **JOB_REGRESSION_BE_02_STATUS = DONE** (cancel/retry eligibility, mapper and all 25 JR/JRR cases verified; isolated PostgreSQL races/history PASS; docs dependency repaired by GOV-LINK-REPAIR-01)
 - **CS_AI_01_STATUS = DONE** (AI capability/evaluation only; no Script E2E completion)
@@ -24,8 +30,8 @@
 - **NEON_SHARED_DEV_CONNECTION = READY**
 - **NEON_SHARED_DEV_SCHEMA = READY**
 - **NEON_SHARED_DEV_DB_READY = YES** (not staging/production or full workflow E2E)
-- **Last updated:** 2026-10-09
-- **Next concrete step:** Prepare the scoped CS-BE-01 specification and testcase agreement for five frozen Control Script routes plus reused Job dispatch/persistence. Real Creative Angle activation remains separate BE/INTEGRATION work with reviewed safety acceptance.
+- **Last updated:** 2026-10-16
+- **Next concrete step:** Backend Auth is closed; prepare CS-BE-01 and its testcase agreement as the next BE slice. Google/browser A0 integration remains owner-separated.
 
 Product/UI readiness flags above remain historical upstream acceptance evidence, not newly reapproved
 runtime behavior by CS-CONTRACT-01. CONTROL_SCRIPT_READY means prerequisite readiness, not an implemented
@@ -34,6 +40,12 @@ Control Script feature.
 ---
 
 ## 2. What Is Working Now
+
+- **Backend Authentication & Identity V1 = runtime/DB/documentation DONE (AUTH-BE-02):**
+  - Active [Auth v2](../../contracts/frozen/auth-contract-v2.json) và các predecessor giữ nguyên. [BE handoff](../implementation/auth-be-plan.md) gộp quyết định, config và mapping 14 Case IDs; task report gốc giữ RED/GREEN và scope evidence.
+  - Required exp/iat, lifetime <=900s, exact exp + 5s rejection; HTTPS issuer-origin JWKS, 30s cooldown. Explicit AUTH_MODE, không có NODE_ENV=test bypass ngầm, không Supabase-mode dev seed/fallback.
+  - Focused Auth/config 16/16, Node 74/74, owned Auth PostgreSQL 5/5 và full DB 38/38 PASS, 0 skipped trong lần retest 2026-10-16. Lock contention, collision/disabled-user, production composition và rejected-request zero writes được kiểm chứng.
+  - Tài liệu BE hoàn thành được rút gọn; copied BE-run paperwork được dọn trong BE-DOCS-CLEANUP-01. Các báo cáo/test oracles gốc vẫn nguyên. Trên nhánh feature, docs:check PASS; local agent copies/skill installs được giữ trong stash riêng, không thuộc commit chức năng. Google/browser integration vẫn là handoff riêng.
 
 - **Product Profile Job Cancellation / Atomic Retry = VERIFIED (JOB-REGRESSION-BE-02):**
   - [Repository](../../server/src/shared/persistence/postgresProductProfileRepository.ts) locks the owned, type-qualified Job before classifying retry/cancel state. Observed real PostgreSQL lock barriers verify both retry/cancel and claim/cancel orders. A stale retry cannot revive CANCELLED; worker-first cancellation returns 409 JOB_NOT_CANCELLABLE. Cancel clears current stage/errors atomically; rejected commands and replay retain input, attempts, timestamps and non-empty AI history.
@@ -178,13 +190,15 @@ Control Script feature.
 - **API Legacy Follow-ups:** Job cancel/retry and PostgreSQL verification are complete in BE-02. Legacy compatibility-wrapper validation/atomicity, ASCII Id vs UUID storage, Profile current-input retry, Setup duration/tone/voiceConfig round-trip and existing-Profile regeneration polling limits remain separate findings; BE-02 did not repair them.
 - **Real Provider Runtime Verification:** Product Intelligence, Control Script and Creative Angle OpenAI adapters are implemented. Script/Angle SDK request/output/error behavior is mock-validated only; live execution and creative/language/claim-safety quality remain TODO VERIFY. Creative Angle application still selects deterministic reasoning and its BE policy rejects free-form output; real activation and authoritative free-form safety acceptance are not implemented. No paid call was run.
 - **Distributed Job Execution:** The polling dispatcher runs inside the Fastify web process. PostgreSQL stores business Job state, but pg-boss leasing and a separate worker process remain future work.
-- **Production Identity / Deployment:** Local bearer identity and loopback server are development-only. Supabase/JWKS identity, rate limiting, production secrets, deployment and observability are not implemented.
+- **Production Identity / Deployment:** Backend Auth is DONE; real-browser/production integration acceptance remains PARTIAL as above. Frontend Auth, real Supabase browser sessions, rate limiting, production secrets, deployment and observability remain future work.
 - **Later Generation Stages:** Control Script/Storyboard V1 contract is FROZEN and AI capability is implemented/offline validated; its routes, persistence/worker and frontend integration are not implemented. Pattern Retrieval, Intervention Selection, Controlled Variant Generation and Video Render/Export remain outside this slice. The wider demo remains frontend-local.
 - **Production Media Ingestion:** Product URLs are stored as metadata only; there is no scraper, upload, SSRF-sensitive ingestion or production object storage flow.
 
 ---
 
 ## 4. Current Blockers
+
+AUTH-BE-02 negative paths pass focused Auth/config 16/16 and owned PostgreSQL 5/5, with full Node 74/74 and DB 38/38 PASS on 2026-10-16. Auth v2 is FROZEN under AUTH-CONTRACT-REPAIR-04 with a 900s maximum token lifetime, required `iat`, exact 5s expiry tolerance, HTTPS same-origin JWKS and 30s cooldown. The packaged feature branch passes docs:check; untracked local agent copies are recoverable in a separate stash. BE Auth has no remaining gate blocker; live Google OAuth integration is separate from BE acceptance. A0 independent acceptance remains PARTIAL, not DONE.
 
 No Neon connection/schema bootstrap blocker remains. NEON-DB-01 independently verified the accepted
 physical schema and read-only backend integration. The merged checkout also passes isolated
@@ -277,6 +291,12 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 
 | Command | Status | Notes |
 |---|---|---|
+| `node --import tsx --test tests/auth.test.ts tests/auth-config.test.ts` | PASS | AUTH-BE-02: 16/16 focused unit/HTTP/config tests; includes a RED→GREEN regression showing `NODE_ENV=test` alone cannot bypass HTTPS in Supabase mode. This test count is not the number of Case IDs. |
+| `node --import tsx --test --test-concurrency=1 tests/database/auth.test.ts` | PASS | AUTH-BE-02: 5/5 on owned PostgreSQL Testcontainers, 0 skipped on 2026-10-16; observed Fastify lock contention, production `composeApp` dev-seed isolation and rejected-request 0-write assertions. Migration/setup failures are no longer classified as unavailable runtime. |
+| AUTH-CONTRACT-REPAIR-04 / AUTH-BE-02 scope | PASS (local comparison) | AUTH-CONTRACT-REPAIR-04 has its own pre-repair baseline; the BE continuation's reviewed `review-fix-20261016-baseline.json` sees only three BE-owned path deltas. The local path checker does not attest semantic correctness or historical chronology. |
+| Independent Auth negative probes / hardening | PARTIAL A0 acceptance | Active Auth v2 downgrade guard and BE negative paths verified; BE documentation passes on the feature branch; real Google/browser acceptance remains outside this BE task. |
+| `npm run docs:check` (packaged A0 feature branch) | PASS | Local agent artifacts/skill installs are preserved separately in stash; the historical audit reference now points to durable task evidence. No validator or CONTRACT/GOV copy was modified. |
+| A0 plan / documentation routing | PASS (docs only) | AUTH-DOCS-01: docs links, task metadata, reviewed baseline scope and diff checks; no auth runtime tests or new runtime acceptance claim |
 | `node --import tsx --test tests/job-regression.test.ts` | PASS | BE-02: 13/13, independently rerun 2026-10-09; positive cancel and negative validator guard separated |
 | `node --import tsx --test --test-concurrency=1 tests/database/job-regression.test.ts` | PASS | BE-02: 17/17, independently rerun 2026-10-09; owned Testcontainers, observed race orderings, history and full retry replay |
 | Server non-regression suites | PASS | JOB-REGRESSION-BE-01: `tests/product-profile.test.ts` 4/4 PASS, `tests/error-handling.test.ts` 12/12 PASS |
@@ -285,11 +305,10 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 | Neon env/backup/secret checks | PASS | NEON-DB-01: .env/backup unchanged, original local restoration byte-exact in memory, secrets ignored/untracked/unstaged and private ACLs; direct credentials memory-only, no temporary credential file |
 | NEON-DB-01 task scope | PASS | Immutable reviewed content baseline preserves five initial NEON-DEV-01 dirty paths; exact task-local doc/spec deltas, including overlays on two prior docs. Ignored tools and external DB writes separately reviewed, not attested by path checker |
 | NEON-DEV-01 task scope | PASS | Clean checkout before deriving task; immutable baseline includes only the authorized spec. HEAD/authority-bound content comparison; ignored credentials/local tools and external actions separately reviewed, not attested by path checker |
-| `npm run contracts:validate` | PASS | CS-CONTRACT-01: public/internal structure/ref/eager schemas plus frozen/baseline definition/operation/component/auth digests |
+| `npm run contracts:validate` | PASS | Rerun 2026-10-16: public/internal schemas and the active Auth v2 successor lineage validate; prior Control Script freeze evidence remains. |
 | `npm run contracts:generate` | PASS | Public/internal DTOs regenerated from canonical sources only |
-| `npm run contracts:check` | PASS | Generated public/internal types synchronized; NEON-DB-01 changed no contract sources |
-| `npm run boundaries:check` | PASS | FE/BE/AI static import boundaries; NEON-DB-01 changed no runtime source |
-| `npm run docs:check` | PASS | GOV-LINK-REPAIR-01 fixed eleven historical local links; BE-02 closure and NEON-DB-01 each recorded a PASS |
+| `npm run contracts:check` | PASS | Rerun 2026-10-16: generated public/internal types synchronized with Auth v2 active security. |
+| `npm run boundaries:check` | PASS | Rerun 2026-10-16: FE/BE/AI static import boundaries passed. |
 | Job P0 task scopes | PASS | GOV original content baseline: 3 paths; BE-02 closure baseline: task/current-state only. Original BE manifest retained, with separately authorized GOV changes attributed by owner; excludes ignored/external writes |
 | Real Angle AI evaluation | PASS | CA-AI-REAL-01: `node --import tsx --test ai/evaluation/creative-angle-real.test.ts`, 20/20 offline SDK + hand-authored mock quality fixtures |
 | Real Angle activation probe | BLOCKED (verified) | AI-valid free-form mock output fails existing BE exact-template policy; fake still passes, no network/DB |
@@ -298,40 +317,43 @@ real-Angle/Script AI evaluation. DB/full E2E and live model quality were not rer
 | Script AI evaluation | PASS | CA-AI-REAL-01 reran unchanged suite: `node --import tsx --test ai/evaluation/control-script.test.ts`, 17/17 offline + mock SDK |
 | Script contract/reference tests | PASS | CS-AI-01: `node --test tests/governance/control-script-contract.test.mjs`, 13/13 |
 | CS-AI-01 task scope | PASS | Clean checkout before deriving task; immutable baseline contains only the new authorized spec. HEAD/authority-bound content comparison; exact paths only, not semantic/ignored/external attestation |
-| `npm run test:governance` | PASS | 104/104, rerun after merge with task-local TEMP/TMP and isolated Git fixtures; prior BE-TEST-FIRST-01 and NEON-DB-01 evidence retained |
+| `npm.cmd run test:governance -- --test-concurrency=1` | PASS | Rerun 2026-10-16 with TEMP/TMP inside workspace: 115/115, 0 skipped; the default sandbox Temp path first caused ten fixture Git permission failures unrelated to contract behavior. |
+| AUTH-CONTRACT-GUARD-02 task scope | PASS | Reviewed local before-edit content baseline: validator, governance test, task spec and recorded documentation support only; initial mixed dirty work preserved. Scope checker does not attest semantics or ignored files |
 | Backend/testing skill validation | PASS | BE-TEST-FIRST-01: skill-creator quick_validate.py accepts both existing skills after workflow alignment |
 | CS-CONTRACT-01 task scope | PASS | Original before-edit hashes/HEAD/authority/ownership; initial 52 dirty entries preserved; 23 task-local non-ignored paths, local path-only evidence, not whole-tree/ignored-file attestation |
 | FOUNDATION-02 task scope | PASS | Reviewed immutable original before-edit manifest; HEAD/task/ownership binding, initial 42 dirty paths preserved; path-only local evidence, not CI/whole-tree cleanliness |
 | TASK-GOV01 task scope | PASS | Reviewed original before-edit manifest, bound to explicitly authorized governance metadata/ownership; unrelated initial dirty work excluded, not discarded |
 | FOUNDATION-01 task scope | PASS | Reviewed reconciled local manifest: final 20 paths = 19 original-owned deltas + separately attributed follow-up spec status; 72 foreign historical deltas preserved, original authority unchanged, no expansion/bypass; not a CI/full-tree attestation |
 | FOUNDATION-01.1 task scope | PASS | Machine ID FOUNDATION-01-1; immutable mini-task before-edit manifest detects exactly task spec, original task closure and current-state; protected UI re-edit negative probe also passes |
-| `npm run lint` | PASS | BE-02 and NEON-DB-01: 0 errors; 10 existing Fast Refresh warnings |
-| `npm run typecheck` | PASS | BE-02 and NEON-DB-01: application and foundation TypeScript configs |
-| `npm run test` | PASS | 58/58 rerun after merge with local temp and loopback access; earlier NEON-DB-01 ran 38/38 before P0 test additions |
+| `npm run lint` | PASS | Rerun 2026-10-16: 0 errors, 10 existing FE Fast Refresh warnings. |
+| `npm run typecheck` | PASS | Rerun 2026-10-16: application and foundation TypeScript configs. |
+| `npm run test` | PASS | 74/74 rerun on 2026-10-16 with loopback access; the earlier 58/58 merge and 38/38 NEON-DB-01 results remain historical. |
 | `npm run test:frontend` | PASS | FE-INSIGHT-REMOVE-01: 37/37 transport, mapper, Product/Profile, Setup, Angle and workflow tests; includes concurrent-edit navigation protection |
 | `npm run ai:check` | PASS | CA-AI-REAL-01: four deterministic capabilities plus explicit Angle factory's fake mode; no live provider claim |
-| `npm run db:check` | PASS | DB-MIGRATION-META-01 restored journal/latest snapshot with no SQL diff; NEON-DB-01 rechecked offline ledger |
+| `npm run db:check` | PASS | Rerun 2026-10-16: migration metadata check; no schema or migration edits in AUTH-BE-02. |
 | Local migration setup / inspect / repeat | PASS | DB-MIGRATION-META-01: PostgreSQL 18.6, pgvector 0.8.6, 23 tables and six unique applied migrations in recut_dev |
 | Local migration compatibility checks | PASS | DB-MIGRATION-META-01: four focused PostgreSQL scenarios in isolated task-created databases: fresh/repeat, complete legacy history, partial legacy history plus pending SQL, unknown-history rejection; temporary databases removed |
-| `npm run db:test` | PASS (merged checkout); NOT RUN (NEON-DB-01) | Owned Testcontainers 33/33 rerun on 2026-10-09; BE-02 focused 17/17 previously; Docker was unavailable during earlier Neon bootstrap; no shared Neon mutation |
-| `npm run build` | PASS | FE-INSIGHT-REMOVE-01 and NEON-DB-01: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings |
+| `npm run db:test` | PASS | Owned Testcontainers 38/38, 0 skipped on 2026-10-16, including Auth 5/5 and Job regression 17/17; the earlier 33/33 result belongs to the 2026-10-09 checkout. No shared Neon mutation. |
+| `npm run build` | PASS | Rerun 2026-10-16: 2643 modules; existing >500 kB chunk and stale caniuse-lite warnings. |
 | `npm run test:e2e` | PASS (historical); NOT RUN (NEON-DB-01) | Prior isolated 3/3 on backend 3002/frontend 5174; shared-dev E2E not run because ordinary E2E starts mutation-capable workers |
 | Workflow visual QA | PASS | FE-INSIGHT-REMOVE-01: 16 demo Setup/Angle route/theme/viewport combinations and 32 captures at 375×812, 768×1024, 1440×900, 1920×1080. Both cards absent, main content fills released width, no horizontal overflow/sidebar overlap, remaining actions and selection work in both themes, zero page errors. Prior Product/contrast evidence retained; no new server/DB integration claim |
 | Manual offline proxy/error-state QA | PASS | 1440×900 card shows Vietnamese recovery copy, retry and support ID; no raw transport/parser message |
-| `git diff --check` | PASS | NEON-DB-01: no whitespace errors; Git newline-conversion warnings only |
+| `git diff --check` | PASS | Rerun 2026-10-16: no whitespace errors; Git newline-conversion warnings only. |
 
 ---
 
 ## 9. Next Concrete Step
 
-**Prepare the scoped Control Script BE task and testcase agreement**
+**Complete independent A0 acceptance after verified BE handoff**
 
-Job P0 is verified and BE-02 closed. The next primary BE slice is CS-BE-01 under the frozen Script
-contract: exact path scope, testcase-first acceptance and five routes plus reused Job orchestration.
-This snapshot does not activate or implement that task. Shared-dev connection and Database V1
-bootstrap are verified for read-only use; feature/runtime work needs its own task and must not infer
-shared-data writes, startup, paid providers or production deployment from READY flags. Use an owned
-isolated database for mutation tests. Real Angle activation remains independent:
+Auth v2 is frozen by AUTH-CONTRACT-REPAIR-04 and AUTH-BE-02 is DONE: fresh Node 74/74, owned PostgreSQL 38/38, governance 115/115 and feature-branch documentation gates pass. Separate Google/browser sign-in integration acceptance is still required before calling all A0 complete. Backend closure grants no authority to change another owner's implementation.
+
+In parallel, CS-BE-01 remains the next Generation slice under the frozen Control Script contract:
+five routes plus reused Job orchestration, transactional scene versioning, and testcase-first acceptance.
+Shared-dev connection and Database V1 bootstrap remain verified for read-only use. Real Angle activation
+remains separate BE/INTEGRATION work requiring reviewed free-form grounding/claim-safety acceptance.
+Shared-data writes, startup, paid providers or production deployment are not inferred from READY
+flags. Use an owned isolated database for mutation tests.
 
 Real Angle adapter/factory and mock evaluation are available. A separate BE/INTEGRATION task must
 review free-form grounding/claim-safety acceptance alongside the retained deterministic policy,

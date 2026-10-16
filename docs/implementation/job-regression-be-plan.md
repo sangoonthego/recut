@@ -1,111 +1,66 @@
-# Kế hoạch giao agent — sửa lỗi Job trước Control Script
+# Job retry/cancel — Backend đã nghiệm thu
 
-Task [JOB-REGRESSION-BE-01](../../tasks/JOB-REGRESSION-BE-01.md) hiện **PARTIAL**: có runtime sửa
-cancel/mapper và unit tests; PostgreSQL proof còn thiếu. Phần kế hoạch ban đầu bên dưới được giữ
-để tham chiếu phạm vi, không phải chỉ thị activate lại một DRAFT hoặc viết lại source đã sửa.
+> [JOB-REGRESSION-BE-02](../../tasks/JOB-REGRESSION-BE-02.md#closure-report--2026-10-09) đã DONE.
+> Tài liệu này gộp kế hoạch BE ban đầu và handoff remediation thành hướng dẫn bảo trì ngắn.
+> [BE-01 PARTIAL lịch sử](../../tasks/JOB-REGRESSION-BE-01.md) được giữ nguyên, không viết lại baseline cũ.
 
-**Handoff thực hiện tiếp:** [kế hoạch remediation](job-regression-remediation-plan.md),
-[JOB-REGRESSION-BE-02 — DRAFT](../../tasks/JOB-REGRESSION-BE-02.md) và
-[testcase bổ sung](../quality/job-regression-remediation-test-contract.md).
-Giữ [original 15-case oracle](../quality/job-regression-test-contract.md); không coi legacy unit
-PASS là PostgreSQL acceptance. Prompt giao thực hiện hiện tại nằm trong kế hoạch remediation.
+## 1. Kết quả đã kiểm chứng
 
-## 1. Kết quả cần đạt
+Cancel qua real service/mapper trả 200 CANCELLED; transaction xóa current stage/error fields,
+giữ input, attempt, AI history và lineage. Mapper chỉ phát result khi SUCCEEDED, error khi
+FAILED_RETRYABLE/FAILED_FINAL. Legacy CANCELLED GET bỏ stale error trong DTO, không tự ghi DB.
 
-Người dùng hủy Job Profile đang FAILED_RETRYABLE phải nhận 200 CANCELLED. DB xóa current error fields
-cùng lúc đổi state; đọc lại Job/project không trả 500. Mapper chỉ phát error ở failure states,
-giữ result ở SUCCEEDED. Hủy không được vượt điều kiện nếu worker đã chuyển Job sang RUNNING.
+Retry khóa owned/type-qualified row bằng FOR UPDATE, đọc lại state authoritative trong transaction.
+Stale retry không phục hồi CANCELLED thành QUEUED; claim/cancel ordering giữ đúng eligibility.
 
-Chỉ sửa repository Profile và Job mapper hiện tại, thêm tests riêng. Giữ API/schema, retry budget,
-ownership, historical AI runs và quy tắc không cancel RUNNING. P0 hoàn thành trước khi giao CS-BE-01
-theo [kế hoạch BE tổng quát](backend-plan.md).
+## 2. Invariants và nguồn testcase
 
-## 2. Trình tự agent thực hiện
+| State / tình huống | Kết quả giữ nguyên |
+|---|---|
+| Retry FAILED_RETRYABLE | 200 QUEUED, cùng ID/input; clear current stage/errors, không tăng attempt |
+| Retry QUEUED/RUNNING/SUCCEEDED | Replay cùng Job, không ghi lại timestamp/input/attempt/artifact |
+| Retry CANCELLED/FAILED_FINAL | 409 JOB_NOT_RETRYABLE, không ghi |
+| Cancel RUNNING | 409 JOB_NOT_CANCELLABLE, giữ state/history |
+| Foreign owner/missing/wrong Job type | 404 NOT_FOUND, không lộ/ghi dữ liệu |
+| Retry/cancel hoặc claim/cancel đồng thời | Ordering được quan sát bằng PostgreSQL locks; không dùng sleep để suy ra bằng chứng |
 
-### Bước 0 — Activate, audit và ghi baseline
+Oracle chuẩn: [JR-TC-001..015](../quality/job-regression-test-contract.md) và
+[JRR-TC-001..010](../quality/job-regression-remediation-test-contract.md). Không đổi expected behavior
+để khớp implementation, không bỏ assertions negative validator hoặc tự thêm cancel RUNNING.
 
-Khi nhận chỉ thị triển khai rõ ràng, ghi authorization trong Context của task, chuyển ACTIVE.
-Đọc required_reading, scoped AGENTS/README và contracts. Audit lại source, git commit, dirty worktree;
-không ghi đè các thay đổi migration/test-policy có sẵn. Ghi hash matrix để oracle có thể đối chiếu.
+## 3. Bằng chứng và kiểm tra khi bảo trì
 
-Trong workspace này Git cần process-local trust cho scope checker; không sửa global config:
+BE-02 đã tái hiện PostgreSQL RED cho stale retry resurrection và duplicate timestamp writes trước fix.
+Closure 2026-10-09: unit/HTTP 13/13, PostgreSQL 17/17, toàn bộ 25 JR/JRR acceptance IDs PASS.
+Full DB retest 2026-10-16 là 38/38 gồm Job regression; đó không phải baseline lịch sử của BE-01.
+Các command, scope baselines và cảnh báo đầy đủ nằm trong task report gốc, không được gán lại cho lần dọn docs.
 
-```powershell
-$env:GIT_CONFIG_COUNT='1'
-$env:GIT_CONFIG_KEY_0='safe.directory'
-$env:GIT_CONFIG_VALUE_0='D:/Hoclaptrinh/PBL6/recut'
-npm.cmd run task:check -- --task JOB-REGRESSION-BE-01 --validate
-npm.cmd run task:check -- --task JOB-REGRESSION-BE-01 --snapshot .agent-runs/job-regression-be-01/scope-baseline.json
-Get-FileHash docs/quality/job-regression-test-contract.md -Algorithm SHA256
-```
+Chỉ khi có thay đổi BE behavior mới, chuẩn bị Test Contract/baseline và chạy focused suites rồi affected gates:
 
-Capture trước test/runtime edits; status activation là administrative bước chuẩn bị. Scope baseline
-chỉ so content delta của task, không xác nhận code có đúng hoặc testcase có chạy trước implementation.
+~~~text
+node --import tsx --test tests/job-regression.test.ts
+node --import tsx --test --test-concurrency=1 tests/database/job-regression.test.ts
+~~~
 
-### Bước 1 — Viết tests trước runtime code
-
-Tạo tests/job-regression.test.ts cho mapper/schema và real HTTP injection. Tạo
-tests/database/job-regression.test.ts cho persistence/lifecycle/concurrency thật.
-Mỗi title có JR-TC-ID; fixtures valid và expected values độc lập implementation.
-
-Chạy hai focused commands trong task spec, lưu baseline theo từng case. Case lỗi hiện tại phải fail
-vì assertion hành vi; cases đúng sẵn ghi GREEN. Không bắt buộc mọi case RED.
-Docker/import/setup lỗi ghi UNAVAILABLE rồi sửa harness trong scope; không gọi đó là bằng chứng bug.
-
-DB dùng Testcontainers riêng, fake AI, không dùng .env/Neon chung. Không chạy npm run dev:server
-hay db:migrate trên URL shared để tạo fixture. Suite tự teardown container/pool.
-
-### Bước 2 — Sửa persistence tối thiểu
-
-Trong cancelProductProfileJob, ghi CANCELLED + stage NULL + error fields NULL + timestamps atomically.
-Bảo vệ eligibility/owner tại mutation bằng conditional update hoặc transaction lock.
-Nếu trạng thái thay đổi giữa read và write, reread và classify để trả đúng replay/conflict/404.
-Không đổi eligible states, attempt/input/history, không thêm migration hoặc worker system.
-
-### Bước 3 — Sửa mapper theo state
-
-jobDto phát error khi status là FAILED_RETRYABLE/FAILED_FINAL và có errorCode; bỏ property error
-ở các state khác. Giữ failure retryable và success result. Không fabricate field thiếu trong
-corrupted failure, không tắt outbound validation. GET legacy rows không tự ghi DB.
-
-Chạy focused tests sau mỗi thay đổi cần thiết; meaningful RED là lý do tiếp tục sửa trong scope.
-
-### Bước 4 — Verification và review
-
-Chạy final regression/gates của task sau focused PASS. Kiểm tra cả hai GET recovery paths,
-retry → success, owner/auth/reject/replay và real PostgreSQL competing claim/cancel.
-Review diff: hai runtime files chỉ delta cần thiết, test assertions giữ oracle, contracts/migrations
-và unrelated dirty files không đổi. Ghi actual counts/warnings, phân biệt unrun với PASS.
-
-Docker unavailable vẫn có thể hoàn thành unit phần độc lập; PostgreSQL/race proof thiếu thì task PARTIAL.
-Routine failure chẩn đoán theo execution budget, không tự triển khai adjacent features để làm xanh.
-
-### Bước 5 — Đóng task
-
-Sau applicable gates PASS, reread current-state để giữ concurrent updates; thay finding Job đã stale
-bằng kết quả verified và next step CS-BE-01 nếu phù hợp. Report đủ standard fields, Test Contract hash,
-case mapping, baseline/final evidence và scope comparison limits; status DONE chỉ khi đủ acceptance.
-
-## 3. Prompt ban đầu — đã được thay bằng handoff BE-02
-
-Prompt dưới đây là tham chiếu lịch sử của lần giao BE-01; dùng prompt trong
-[remediation plan](job-regression-remediation-plan.md) cho lần thực hiện tiếp theo.
-
-```text
-Thực hiện JOB-REGRESSION-BE-01 theo tasks/JOB-REGRESSION-BE-01.md.
-Tôi cho phép activate task DRAFT này và triển khai đúng scope của nó.
-Đọc AGENTS và required_reading; bảo toàn dirty worktree và capture content baseline.
-Pin Test Contract docs/quality/job-regression-test-contract.md bằng hash.
-Viết và chạy testcase JR-TC-001..015 trước khi sửa runtime, lưu behavioral RED/GREEN thật.
-Sau đó sửa persistence/mapper tối thiểu; giữ frozen API/schema và các state/retry semantics.
-Dùng Testcontainers DB riêng và fake AI; không dùng .env/shared Neon cho mutation tests.
-Không nới oracle, sửa contract/migration, làm Control Script hoặc adjacent refactor.
-Hoàn thành focused + regression/gates, review diff/scope, cập nhật current-state khi verified PASS,
-và report standard fields với baseline/final case coverage. Thiếu DB/race proof thì PARTIAL.
-```
+Dùng owned Testcontainers, fake AI, fixtures hợp lệ và AI history không rỗng. Quan sát pg_blocking_pids /
+pg_locks để chứng minh request bị chặn đúng row; kiểm tra mọi Promise outcome và actor cleanup.
+Không dùng shared Neon cho mutation tests; missing DB runtime là UNAVAILABLE, không phải behavioral RED/PASS.
 
 ## 4. Bàn giao sau P0
 
-Đầu ra là bug fix + tests/evidence, không phải chỉ checklist PASS. Sau P0, chuẩn bị scope/task
-CS-BE-01 và testcase riêng cho 5 Control Script endpoints + 3 Job endpoints dùng lại. Không kích hoạt
-Control Script trong task này hoặc suy ra rằng toàn bộ backend đã hoàn thành.
+Không activate lại các prompt BE-01/BE-02 cũ: P0 đã nghiệm thu. Giữ unique role reports/architect guidelines
+và task metadata tại đường dẫn hiện có; chỉ các bản sao briefing/progress/dispatch/task/skill BE được dọn.
+CS-BE-01 cần task và testcase riêng theo [backend plan](backend-plan.md); việc dọn này không sửa source,
+schema, retry budget, API, FE hay AI. Các finding legacy khác được giữ là follow-up riêng.
+
+<!-- Compatibility anchors for existing BE references. -->
+<a id="kế-hoạch-giao-agent--sửa-lỗi-job-trước-control-script"></a>
+<a id="1-kết-quả-cần-đạt"></a>
+<a id="2-trình-tự-agent-thực-hiện"></a>
+<a id="bước-0--activate-audit-và-ghi-baseline"></a>
+<a id="bước-1--viết-tests-trước-runtime-code"></a>
+<a id="bước-2--sửa-persistence-tối-thiểu"></a>
+<a id="bước-3--sửa-mapper-theo-state"></a>
+<a id="bước-4--verification-và-review"></a>
+<a id="bước-5--đóng-task"></a>
+<a id="3-prompt-ban-đầu--đã-được-thay-bằng-handoff-be-02"></a>
