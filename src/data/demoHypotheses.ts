@@ -1,7 +1,7 @@
 import type { Hypothesis, Intervention, LockedVariable } from '@/types/hypothesis';
 
 /**
- * Canonical hypotheses per docs/demo/canonical-demo.md
+ * Canonical hypotheses per docs/product/pipeline-contract.md#canonical-demo
  * The primary hypothesis is hyp-demo-proof-delay (rank 1).
  * Additional hypotheses exist as alternatives that the user does NOT select.
  */
@@ -72,7 +72,7 @@ export const demoInterventions: Intervention[] = [
 ];
 
 /**
- * Canonical locked variables per docs/demo/canonical-demo.md
+ * Canonical locked variables per docs/product/pipeline-contract.md#canonical-demo
  */
 export const demoLockedVariables: LockedVariable[] = [
   { label: 'Móc câu', value: '"Da sáng khỏe sau 7 ngày" — giữ nguyên' },

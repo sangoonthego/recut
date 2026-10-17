@@ -1,7 +1,7 @@
 import type { Variant, RemakeSettings } from '@/types/remake';
 
 /**
- * Canonical remake settings per docs/demo/canonical-demo.md
+ * Canonical remake settings per docs/product/pipeline-contract.md#canonical-demo
  */
 export const demoRemakeSettings: RemakeSettings = {
   hypothesisId: 'hyp-demo-proof-delay',
@@ -14,7 +14,7 @@ export const demoRemakeSettings: RemakeSettings = {
 };
 
 /**
- * Canonical controlled variants per docs/demo/canonical-demo.md
+ * Canonical controlled variants per docs/product/pipeline-contract.md#canonical-demo
  *
  * All variants share the same hypothesis, intervention, target region, and locked
  * variables. Only `proofPreviewStartTime` differs.

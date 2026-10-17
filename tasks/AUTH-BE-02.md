@@ -33,15 +33,12 @@ supporting_changes:
     validation: Rerun affected test suites and task scope check before updating current-state.
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/auth-be-plan.md
-  - docs/quality/auth-remediation-test-contract.md
+  - server/README.md
+  - docs/quality/qa-strategy.md
   - docs/report/current-state.md
-  - server/AGENTS.md
-  - server/src/AGENTS.md
 referenced_contracts:
   - contracts/frozen/auth-contract-v1.json
   - contracts/frozen/control-script-v1.json
@@ -279,3 +276,7 @@ TASK, TYPE, STATUS, SUMMARY, FILES CHANGED, ALLOWED PATH VIOLATIONS, PROTECTED P
 - ALLOWED PATH VIOLATIONS: NONE for closure documentation. PROTECTED PATH MODIFICATIONS: NONE beyond committing already approved source/contract content. CONTRACT MODIFICATIONS: NONE new. OUT-OF-SCOPE CHANGES: NONE; unrelated local work remains recoverable.
 - BLOCKERS: NONE for BE Auth. FOLLOW-UP: Google-only provider enablement, browser/session/logout proof and two real users remain FE/INTEGRATION acceptance; A0 overall remains PARTIAL.
 - CURRENT-STATE UPDATED: YES, BE closure and actual branch documentation gate only.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

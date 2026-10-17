@@ -111,15 +111,12 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
-  - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
-  - contracts/README.md
   - tasks/README.md
-  - docs/implementation/auth-be-plan.md
-  - docs/implementation/job-regression-be-plan.md
-  - docs/implementation/job-regression-remediation-plan.md
-  - docs/implementation/backend-plan.md
+  - docs/architecture/app-architecture.md
+  - contracts/README.md
+  - server/README.md
+  - docs/quality/qa-strategy.md
+  - docs/product/pipeline-contract.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/frozen/auth-contract-v2.json
@@ -202,3 +199,7 @@ TASK, TYPE, STATUS, SUMMARY, FILES CHANGED, ALLOWED PATH VIOLATIONS, PROTECTED P
 ## Recovery evidence
 
 Exact deletion list, BE task provenance, original dirty baseline and SHA values are in ignored .agent-runs/BE-DOCS-CLEANUP-01/plan.json. Every affected original is retained under original/ with the .md.snapshot suffix. verification.json records preservation and link checks; scope-baseline.json remains immutable. Original bytes can be recovered without touching unrelated work. These local backups are run evidence, not a new canonical source for a fresh clone.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

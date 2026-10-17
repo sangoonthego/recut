@@ -33,11 +33,9 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
-  - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
-  - contracts/README.md
   - tasks/README.md
+  - docs/architecture/app-architecture.md
+  - contracts/README.md
   - tasks/AUTH-BE-02.md
   - tasks/AUTH-CONTRACT-REPAIR-04.md
   - tasks/BE-DOCS-CLEANUP-01.md
@@ -113,3 +111,7 @@ TASK, TYPE, STATUS, SUMMARY, FILES CHANGED, ALLOWED PATH VIOLATIONS, PROTECTED P
 - BLOCKERS: NONE for branch packaging or BE Auth. A0 Google/browser integration remains PARTIAL under its separate owners; original historical reports remain labeled as snapshots.
 - FOLLOW-UP TASKS: No automatic push/merge. The maintainer can publish/review this branch separately; preserve residual stash when returning to unrelated local tooling/notes.
 - CURRENT-STATE UPDATED: YES, BE Auth DONE and actual feature-branch documentation gate PASS; no FE/AI completion claim.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

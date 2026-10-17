@@ -17,6 +17,11 @@ import { PostgresCreativeAngleRepository } from '../../server/src/shared/persist
 import { CreativeAngleApplicationService } from '../../server/src/workflows/creative-angle/service';
 import { FakeCreativeAngleProvider, executeValidatedCreativeAngles } from '../../server/src/integrations/ai/creative-angle';
 import { buildFastifyApp } from '../../server/src/fastify-app';
+import { startBackend, type BootstrapDependencies } from '../../server/src/app/bootstrap/start-backend';
+import { composeBackend, createFoundationRepository } from '../../server/src/app/composition/backend';
+import { databaseConfig } from '../../server/src/infrastructure/database/config';
+import { intervalScheduler } from '../../server/src/infrastructure/queue/dispatcher';
+import { setTimeout as pollDelay } from 'node:timers/promises';
 
 // The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -597,5 +602,70 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal((await f.angles.cancelJob(f.userId, cancelled.jobId)).state, 'CANCELLED');
     assert.equal((await f.angles.cancelJob(f.userId, cancelled.jobId)).state, 'CANCELLED');
     assert.equal(await f.angles.processNext(), false);
+  });
+
+  it('BA-TC-003/006/009: concrete composition bootstraps owned PostgreSQL, serves HTTP, dispatches and closes', async () => {
+    // Only the container-owned URI; no process.env/.env database or paid provider.
+    const token = 'owned-bootstrap-test-token-24-chars';
+    let runtimeDatabase: DatabaseContext | undefined;
+    let http: ReturnType<typeof buildFastifyApp> | undefined;
+    const beforeSignals = [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')];
+    const dependencies: BootstrapDependencies = {
+      createDatabase: (env, onError) => { runtimeDatabase = createDatabaseContext(databaseConfig(env), onError); return runtimeDatabase; },
+      createFoundation: createFoundationRepository,
+      compose: composeBackend,
+      createServer: (services, identities) => {
+        http = buildFastifyApp(services, identities, false);
+        const app = http;
+        return { log: app.log, close: () => app.close(),
+          listen: options => app.listen({ ...options, port: 0 }) }; // OS-owned loopback port for isolation.
+      },
+      schedule: intervalScheduler,
+      signals: process,
+    };
+    const runtime = await startBackend({ dependencies, env: {
+      AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token, DATABASE_URL: container.getConnectionUri(),
+      RECUT_AI_PROVIDER: 'fake', DATABASE_POOL_MAX: '2',
+    } });
+    try {
+      assert.ok(http!.server.listening);
+      const headers = { authorization: `Bearer ${token}`, 'idempotency-key': 'architecture-bootstrap' };
+      const created = await http!.inject({ method: 'POST', url: '/api/v1/projects', headers,
+        payload: { name: 'Architecture Serum' } });
+      assert.equal(created.statusCode, 201, created.body);
+      const replay = await http!.inject({ method: 'POST', url: '/api/v1/projects', headers,
+        payload: { name: 'Architecture Serum' } });
+      assert.deepEqual(replay.json(), created.json());
+      const projectId = created.json().id;
+      const product = await http!.inject({ method: 'PUT', url: `/api/v1/projects/${projectId}/product`, headers,
+        payload: { name: 'Lumina Serum', brand: 'Lumina', category: 'Skincare', description: 'Owner-supplied serum brief',
+          benefits: ['Hydration'], ingredients: [], claims: [] } });
+      assert.equal(product.statusCode, 200, product.body);
+      const accepted = await http!.inject({ method: 'POST', url: `/api/v1/products/${product.json().id}/product-profile-jobs`,
+        headers, payload: {} });
+      assert.equal(accepted.statusCode, 202, accepted.body);
+      assert.equal(accepted.json().simulated, true);
+      let job;
+      const deadline = Date.now() + 10_000;
+      do {
+        const response = await http!.inject({ method: 'GET', url: accepted.json().statusUrl, headers });
+        assert.equal(response.statusCode, 200, response.body);
+        job = response.json();
+        if (job.state === 'SUCCEEDED') break;
+        assert.ok(['QUEUED', 'RUNNING'].includes(job.state), 'Unexpected worker terminal state');
+        await pollDelay(25);
+      } while (Date.now() < deadline);
+      assert.equal(job.state, 'SUCCEEDED');
+      assert.equal(job.attempt, 1);
+      assert.equal(job.result.kind, 'PRODUCT_PROFILE');
+      const profile = await http!.inject({ method: 'GET', url: `/api/v1/product-profiles/${job.result.id}`, headers });
+      assert.equal(profile.statusCode, 200);
+      assert.equal(profile.json().projectId, projectId);
+      assert.equal(profile.json().version, 1);
+      assert.equal(profile.json().provenance.simulated, true);
+    } finally { await Promise.all([runtime.close(), runtime.close()]); }
+    assert.equal(http!.server.listening, false);
+    assert.equal(runtimeDatabase!.pool.totalCount, 0);
+    assert.deepEqual([process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')], beforeSignals);
   });
 });

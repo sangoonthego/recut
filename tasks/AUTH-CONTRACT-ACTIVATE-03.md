@@ -30,13 +30,10 @@ supporting_changes:
     validation: contracts:validate and test:governance PASS.
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
   - docs/quality/qa-strategy.md
-  - docs/quality/auth-remediation-test-contract.md
-  - tasks/README.md
 referenced_contracts:
   - contracts/frozen/control-script-v1.json
   - contracts/frozen/auth-contract-v1.json
@@ -210,3 +207,7 @@ npm.cmd run typecheck
 - **BLOCKERS**: None.
 - **FOLLOW-UP TASKS**: AUTH-BE-02 backend runtime implementation under Phase C.
 - **CURRENT-STATE UPDATED**: NO (as instructed, avoiding clobbering other phase owners; will be updated at final integration).
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

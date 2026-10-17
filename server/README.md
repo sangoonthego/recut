@@ -1,63 +1,89 @@
-# ReCut backend
+# Backend guide
 
-The backend is authoritative for ownership, Product input, Product Profile versions, Creative Setup and Angle confirmation,
-jobs, AI-run provenance, and workflow state. Fastify handlers validate transport and delegate to
-application workflows; PostgreSQL repositories own atomic persistence.
+## Architecture Overview
 
-## Workflows & Runtime
+Modular Monolith + Clean Architecture + Hexagonal/Ports & Adapters. IMPLEMENTED: app/infrastructure/Foundation; others LEGACY_RETAINED.
+
+## Where New Code Goes
+
+TARGET: only real capability layers:
 
 ```text
-Fastify → ProductProfileApplicationService → repository contracts → PostgreSQL
-                                      ↘ ProductIntelligenceProvider → fake/OpenAI adapter
-Fastify → CreativeSetupApplicationService → CreativeSetupRepository → PostgreSQL
-Fastify → CreativeAngleApplicationService → CreativeAngleRepository → PostgreSQL jobs/angles/ai_runs
-                                      ↘ CreativeAngleProvider → deterministic offline capability
+server/src/
+|-- main.ts
+|-- app/
+|   |-- bootstrap/
+|   |-- composition/
+|   `-- server/
+|-- modules/
+|   `-- <feature>/
+|       |-- domain/
+|       |-- application/
+|       |   |-- use-cases/
+|       |   `-- ports/
+|       |-- adapters/
+|       |   |-- inbound/http/
+|       |   `-- outbound/
+|       |       |-- persistence/
+|       |       |-- ai/
+|       |       `-- external/
+|       `-- index.ts
+|-- infrastructure/
+|   |-- database/
+|   |-- config/
+|   `-- queue/
+`-- shared/kernel/
 ```
 
-The fake provider is deterministic and default. `ai_runs`, Profile version, Job success, and Project
-stage are committed atomically after schema/evidence validation. A polling dispatcher runs in the
-web process; durable execution leasing/pg-boss is not implemented, although Job records survive
-restart and interrupted `RUNNING` work becomes retryable/final according to its attempt budget.
-Creative Angle inherits approved Profile/Setup context, persists exactly three candidates, and
-confirms ONE active candidate under a project lock. New generations preserve confirmed history;
-stale contexts cannot be confirmed. Its provider is simulated rules-based reasoning only, with
-validated controlled templates, not a live OpenAI adapter. Completion stops at Script readiness.
+| Layer | Responsibility |
+|---|---|
+| Domain | Pure entities/rules/invariants |
+| Application/use-cases | Business orchestration |
+| Application/ports | Repository/provider interfaces |
+| Inbound HTTP | Fastify validation/DTO mapping |
+| Outbound persistence | Drizzle/PostgreSQL repositories |
+| Outbound AI | Adapters implementing provider ports |
+| Infrastructure | Technical clients/config/scheduler |
+| App/composition | Dependency injection/module assembly |
+| Shared/kernel | Neutral reused primitives |
 
-## Local run
+## How to Implement a New Feature
 
-Start PostgreSQL and apply migrations, then provide a local-only bearer token:
+FUTURE Control Script: BE NOT YET IMPLEMENTED; five contract-only operations. Approved task example under `modules/control-script/`: `domain` invariants; `application/use-cases` operations; `application/ports` repository/AI ports; `adapters/outbound/{persistence,ai}` implementations; `adapters/inbound/http` routes. Wire `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Test Contract/baseline first; frozen contracts, no invented endpoints.
 
-```powershell
-npm run db:up
-npm run db:migrate
-$env:RECUT_DEV_TOKEN = '<local-only-random-token-at-least-24-characters>'
-npm run dev:server
+## Dependency Rules
+
+```text
+HTTP Adapter -> Application -> Domain
+Outbound Adapter -> Application Ports
+Composition -> Concrete Implementations
 ```
 
-The API binds `127.0.0.1:3001`. Vite injects the same token server-side into local `/api` proxy
-requests; it is never included in the browser bundle.
+Domain: No Fastify/Drizzle/provider SDK/generated DTOs. Application: no concrete infrastructure. Routes: no SQL/business rules. No raw DB rows as DTOs, AI business-DB writes, deep cross-module/cyclic imports or export-all barrels. Factories: no startup side effects.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL connection | required |
-| `RECUT_DEV_TOKEN` | local bearer token, minimum 24 chars | required |
-| `PORT` | Fastify port | `3001` |
-| `RECUT_AI_PROVIDER` | `fake` or `openai` | `fake` |
-| `OPENAI_API_KEY` | server-only real-provider credential | required only for `openai` |
-| `RECUT_OPENAI_MODEL` | explicit real-provider model | required only for `openai` |
+## Legacy Migration Policy
 
-## Boundaries and checks
+Legacy under `server/src/`: `workflows/`, `shared/persistence/`, `integrations/ai/`, `fastify-app.ts`. Profile/Setup/Angle/Job remain legacy. New code follows TARGET. Move only with approval/behavior tests; retain aliases until consumers migrate.
 
-HTTP → workflow → module/repository contracts. Provider adapters and persistence do not depend on
-each other; AI never writes business tables. Generated DTOs are mapped explicitly and database rows
-never leave the backend.
+## Validation Checklist
 
-Run contracts, lint, typecheck, tests, `db:test`, `test:frontend`, `test:e2e`, `ai:check`, build,
-boundaries, and docs checks from the repository root. See [backend rules](AGENTS.md) and the
-[Product Profile workflow](src/workflows/generate-product-profile/README.md), [Creative Setup workflow](src/workflows/creative-setup/README.md), and [Creative Angle workflow](src/workflows/creative-angle/README.md).
+Repo root:
 
-## Error and logging contract
+```text
+npm run typecheck
+npm run boundaries:check
+npm run contracts:validate
+npm run contracts:check
+node --import tsx --test tests/backend-architecture.test.ts
+npm run db:test
+npm run test:governance
+npm run docs:check
+npm run task:check -- --task TASK-ID --validate
+git diff --check
+```
 
-Fastify is the public error boundary. Every error response uses the generated OpenAPI `Error` schema with a stable code, neutral message, retryability flag and request ID. Contract diagnostics, persistence messages, provider payloads and stacks are retained only in structured server logs. Frontend localization must key off the code; backend messages are not user-facing copy.
+DB: owned Testcontainers when applicable; no shared Neon/reset/destructive operations. Scope: original baseline (`--validate` is metadata-only). PowerShell: `npm.cmd`.
 
-Important 4xx outcomes are warnings, unexpected 5xx outcomes are errors, and routine 404s are not promoted to error logs. The Product Profile worker and PostgreSQL pool report structured operational failures without logging credentials or product payloads.
+## Authoritative References
+
+[AGENTS](../AGENTS.md), [backend skill](../.agents/skills/backend/SKILL.md), [placement](../docs/architecture/app-architecture.md#placement-and-imports), [ownership](../docs/architecture/app-architecture.md#path-ownership).

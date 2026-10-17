@@ -28,14 +28,10 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - docs/index.md
-  - docs/implementation/auth-be-plan.md
-  - docs/implementation/auth-plan.md
+  - server/README.md
   - docs/engineering/tech-stack.md
   - docs/report/current-state.md
 referenced_contracts:
@@ -141,3 +137,7 @@ Standard task fields, reviewed evidence, exact files changed, validation limits 
 - BLOCKERS: NONE for this review. FOLLOW-UP TASKS: AUTH-CONTRACT-01 decides error mapping,
   identity/provisioning freshness, config values and successor compatibility before AUTH-BE-01.
 - CURRENT-STATE UPDATED: NO; no runtime implementation or completion status changed. No commit/push.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

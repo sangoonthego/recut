@@ -3,7 +3,7 @@
 ## Registry and governance
 
 This is the existing contract registry/lifecycle SOT, not permission to design endpoints.
-See [AGENTS](../AGENTS.md), [ownership](../docs/implementation/ownership.md) and
+See [AGENTS](../AGENTS.md), [ownership](../docs/architecture/app-architecture.md#path-ownership) and
 [task scope](../tasks/README.md). Shared public semantics belong to affected BE/FE reviewers;
 internal capability IO belongs primarily to BE/AI. Backend owns persistence implementation,
 not unilateral API meaning.
@@ -19,14 +19,24 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
-| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest (predecessor to auth-contract-v1.json; delivery is contract-only) |
-| `frozen/auth-contract-v1.json` | BE + FE | Historical Auth V1 freeze manifest (successor to control-script-v1.json, predecessor to auth-contract-v2.json) |
-| `frozen/auth-contract-v2.json` | BE + FE | Active Auth V2 freeze manifest (successor to auth-contract-v1.json; approved C2 security oracle, 900s JWT lifetime, 5s clock tolerance, HTTPS same-origin JWKS 30s cooldown, 401/404/409/503 error codes) |
+| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
+| `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
+| `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
+
+Auth v2 was approved in [AUTH-CONTRACT-REPAIR-04](../tasks/AUTH-CONTRACT-REPAIR-04.md)
+after [AUTH-CONTRACT-01](../tasks/AUTH-CONTRACT-01.md) and
+[AUTH-CONTRACT-ACTIVATE-03](../tasks/AUTH-CONTRACT-ACTIVATE-03.md). Its `predecessor.sha256`
+pins the exact historical v1 source. The active policy requires `exp` and `iat`, a maximum
+900-second lifetime, rejection at `exp + tolerance` (default/max 5 seconds), trusted HTTPS
+same-issuer-origin JWKS with 30-second cooldown/5-second timeout, and explicit dev/Supabase
+mode separation. The manifest's historical `runtimeImplemented` field is a freeze-time record;
+current backend implementation and remaining browser/live-user gates are tracked in
+[current-state](../docs/report/current-state.md). No frozen JSON is rewritten for this merge.
 
 No historical multi-party freeze approval record is present. Do not invent one. Existing canonical
 sources remain read-only for ordinary implementation tasks. FOUNDATION-02 verified the existing
 inventory and boundaries; its description/tooling alignment introduces no fields, endpoints or
-endpoint semantic changes. See the [API/data foundation](../docs/architecture/api-contract-foundation.md)
+endpoint semantic changes. See the [API/data foundation](README.md#audited-baseline)
 for the source-backed inventory, representation mapping, compatibility and explicit legacy limits.
 
 CS-CONTRACT-01 establishes the new Control Script V1 contract under explicit human freeze authority,
@@ -36,19 +46,6 @@ and exact semantic digests. Five public operations and one stateless capability 
 the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
 The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
 Closed/exhaustive consumers must update before this new Job result kind is activated.
-
-### Contract lineage and freeze chain
-
-The ReCut contract freeze chain enforces immutable successor lineage:
-1. `contracts/frozen/control-script-v1.json` (`CS-CONTRACT-01`, `control-script-v1`): Initial frozen manifest with baseline definitions, operations, components, and ArtifactRef invariants.
-2. `contracts/frozen/auth-contract-v1.json` (`AUTH-CONTRACT-01`, `auth-contract-v1`): Historical frozen manifest declaring `control-script-v1.json` as predecessor (`sha256: 44c39500de49fac7944f7888c1fe7c3595c726d0afe7d40e6e36dd3e52e347b5`, `baselineSecurity: 0c43ad3178618491880b7c6e85c1c2fef567dc7656bca88b9e79556e6c8ac6c5`).
-3. `contracts/frozen/auth-contract-v2.json` (`AUTH-CONTRACT-REPAIR-04`, `auth-contract-v2`): Active successor manifest declaring `auth-contract-v1.json` as predecessor (`sha256: e63d3f3709e6fa5d4336173228f3bde83ce0ed24e0a5b88da56aad6007987899`, `baselineSecurity: 81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca`). Encodes approved C2 security oracle:
-   - `maxTokenAge`: 900 seconds (`exp - iat <= 900`, `exp > iat`, `iat` required)
-   - `clockToleranceSeconds`: maximum 5 seconds (default 5, minimum 0)
-   - `jwks`: HTTPS required, same origin required, 30s cooldown, 5s timeout
-   - HTTP errors: 401 UNAUTHORIZED, 404 NOT_FOUND, 409 IDENTITY_COLLISION, 503 SERVICE_UNAVAILABLE
-   - Environment variables: `AUTH_MODE`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `AUTH_CLOCK_TOLERANCE_SECONDS`
-   - Active validator strictly rejects security downgrade to baseline or predecessor.
 
 ## Lifecycle and mutation policy
 
@@ -96,9 +93,6 @@ same-name FE DTO duplication and inward domain imports; they do not prove full s
 Control Script freeze validation also checks immutable/baseline definition and operation digests,
 with positive/negative fixtures and explicit delivery inventory. Route coverage never permits an old
 operation to become a contract-only exception. Semantic/application invariants still need BE tests.
-Control Script freeze validation also checks immutable/baseline definition and operation digests,
-with positive/negative fixtures and explicit delivery inventory. Route coverage never permits an old
-operation to become a contract-only exception. Semantic/application invariants still need BE tests.
 
 The Product/Profile surface owns Product create/read/update, durable Profile generation,
 project-scoped recovery state, immutable Profile reads, confirmation, and Job observation/retry.
@@ -111,6 +105,736 @@ closed output requires exactly three explained candidates, grounding and simulat
 The angle-set artifact reference uses the first persisted candidate identity plus batch version;
 positions do not represent quality ranks.
 
-See [API conventions](../docs/engineering/api-contract.md) for endpoints, async jobs,
+See [API conventions](README.md#api-conventions) for endpoints, async jobs,
 errors, DTO mapping, security and limits. Generated types are compile-time support,
 not a replacement for server-side validation.
+
+<a id="sources"></a>
+
+## Sources
+
+Purpose: own the public FE↔BE API and internal BE↔AI capability descriptions.
+
+- `public.json` is the source for browser-visible resources; it must not expose database rows, provider payloads, prompts, or secrets.
+- `internal-ai.json` describes structured capability IO and is not a deployed public route.
+- Both depend on `../schemas/foundation.json`; generated TypeScript lives in `../generated/` and must never be hand-edited.
+- Allowed direction: requirements/domain semantics → OpenAPI/JSON Schema → generated types → BE/AI/FE.
+- Validate, generate, and drift-check with `npm run contracts:validate`, `npm run contracts:generate`, and `npm run contracts:check`.
+
+Forbidden: code-first shadow DTOs, persistence fields in public responses, or relaxing schemas to hide invalid implementation output.
+
+The [API/data foundation](README.md#audited-baseline) records the actual
+21 public operations, three internal capabilities, consumer tracing and compatibility/legacy limits.
+It is boundary guidance, not a second executable schema or historical freeze approval.
+
+CS-CONTRACT-01 adds five Control Script public operations and one internal capability, marked
+`x-recut-delivery.status=contract-only`: these are frozen contract surfaces, not deployed endpoints.
+The [manifest](frozen/control-script-v1.json) pins semantic revisions; the
+[feature SOT](../docs/product/control-script-contract.md) defines edits/versioning/stale context.
+Generated types do not activate routes/providers. Preserve all 21 implemented route/auth checks;
+only the five digest-bound new operations may be absent during independent implementation.
+
+<a id="runtime-validation"></a>
+
+## Runtime validation
+
+Purpose: own JSON Schema definitions shared by public transport and internal AI boundaries.
+
+- Ajv validation in `../runtime.ts` is authoritative at runtime; generated TypeScript is compile-time support only.
+- Product Intelligence output is untrusted until it passes schema validation and backend evidence/business checks.
+- This folder does not own persistence, job transitions, provider execution, or UI view models.
+- Keep schemas provider-neutral and reject unknown properties at controlled boundaries.
+- Tests must cover valid fixtures and malformed/unsupported output.
+
+Forbidden: provider SDK objects, API keys, raw prompts, or database-specific columns in public definitions.
+
+`contracts:validate` eagerly compiles all shared definitions and OpenAPI schema roots; runtime
+validation still checks payloads at the existing boundaries. See the
+[API/data foundation](README.md#audited-baseline) for representation mapping,
+optional/null rules and the limits of mechanical validation.
+
+Control Script V1 definitions share this existing foundation (no new runtime loader). Closed script,
+scene, command and approved snapshot shapes are distinct from application invariants: ordering,
+millisecond precision, full duration, evidence, safety, context and optimistic revision checks belong
+to future BE/AI implementations. Decimal seconds deliberately avoid floating-point `multipleOf`.
+See [semantics](../docs/product/control-script-contract.md),
+[fixtures](fixtures/control-script-v1.json) and [freeze manifest](frozen/control-script-v1.json).
+
+<a id="api-conventions"></a>
+
+## API conventions
+
+### 1. Purpose
+
+Keep FE, BE and AI compatible without merging transport, domain, persistence and UI.
+This contract includes the production-shaped Product Information to Product Profile vertical slice;
+Creative Setup is integrated and Creative Angle backend operations exist; the currently routed Angle UI is demo-local. Five Control Script operations exist in the frozen public specification but remain contract-only/unimplemented; later runtime stages are pending.
+
+### 2. Source of Truth
+
+[Public OpenAPI](openapi/public.json) and
+[internal capability OpenAPI](openapi/internal-ai.json) reference
+[shared JSON Schema](schemas/foundation.json). OpenAPI 3.1 JSON is
+used instead of YAML to share tooling without a second authoring format.
+Generated TypeScript and examples are derived, never authoritative.
+
+The [API/data foundation](README.md#audited-baseline) owns the audited complete
+inventory, representation boundaries and detailed compatibility guidance. This guide owns the
+engineering workflow, not a second schema. See its explicit legacy limits before inferring runtime guarantees.
+
+### 3. FE ↔ BE Contract
+
+FE uses only the public API through `src/api/client.ts`. API-backed Product/Profile routes use
+TanStack Query; the legacy demo remains separate. Supported operations include:
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/v1/health | Both Auth modes, no authentication |
+| POST | /api/v1/projects | 201 Project; idempotent command |
+| GET | /api/v1/projects/{projectId} | Owned Project |
+| PUT/GET | /api/v1/projects/{projectId}/product | Create/replace or read owned Product input |
+| PATCH | /api/v1/products/{productId} | Update Product input |
+| POST | /api/v1/products/{productId}/product-profile-jobs | 202 durable job reference |
+| GET | /api/v1/projects/{projectId}/product-profile | Product/Profile/latest Job recovery snapshot |
+| POST | /api/v1/projects/{projectId}/product-profile-jobs | Legacy compatibility wrapper; 202 job reference, not an atomic Product+Job replay |
+| GET | /api/v1/product-profiles/{profileId} | Immutable profile version |
+| POST | /api/v1/product-profiles/{profileId}/confirm | Confirm owned profile version |
+| GET | /api/v1/jobs/{jobId} | Owned job snapshot |
+| GET/PUT | /api/v1/projects/{projectId}/creative-setup | Setup recovery state / save draft |
+| GET/POST | /api/v1/creative-setups/{setupId} (POST /confirm) | Owned version / confirm |
+| GET | /api/v1/projects/{projectId}/creative-angles | Confirmed context, active set, historical selections, latest Job, readiness |
+| POST | /api/v1/projects/{projectId}/creative-angles/generate | 202 durable CREATIVE_ANGLE job; Idempotency-Key required |
+| POST | /api/v1/creative-angles/{angleId}/confirm | Explicit ONE active-context angle; replay-safe |
+| POST | /api/v1/jobs/{jobId}/retry | Same job ID, current state |
+| POST | /api/v1/jobs/{jobId}/cancel | Cancelled snapshot or conflict |
+
+Bearer identity verification protects all except health. Explicit development mode uses a local
+token; Supabase mode verifies a trusted JWT/JWKS without accepting that token. Cross-owner lookup
+returns 404. Google sign-in, browser sessions and live issuer behavior are separate integration gates.
+
+### 4. BE ↔ AI Contract
+
+The internal specification describes `product-intelligence` and `variant-planning`
+capabilities. `x-transport: in-process` means these are callable modules, not deployed
+HTTP endpoints. Backend validates structured output before business checks/persistence.
+AI never imports business repositories, receives credentials from FE or chooses job state.
+
+The `creative-angle-generation` capability receives confirmed Profile facts and Setup snapshot;
+closed structured output requires exactly three candidates with distinct types, explanations,
+grounding and provenance. Current provider is controlled deterministic/offline reasoning, not a
+real LLM. No predicted CTR/ROAS or proof invention. A real angle adapter requires an evaluated
+safety policy; no live angle provider is claimed.
+
+### 5. Resource Naming
+
+Plural business resources, explicit commands, stable IDs and `/api/v1`.
+No database-table endpoints. Do not add speculative script, export or experiment routes.
+
+### 6. Request / Response Rules
+
+JSON only for body-bearing operations; maximum 64 KiB. Controlled schemas reject unknown properties;
+the legacy compatibility wrapper has incomplete validation, recorded in the foundation. IDs are
+bounded ASCII strings (not UUID-format schemas); timestamps are UTC ISO date-time strings.
+AI input uses seconds explicitly. Output is validated too. 202 means accepted, not complete.
+Request IDs accompany responses; private provider errors are not returned.
+
+### 7. DTO Rules
+
+Import public/internal generated types at the correct boundary. Private records retain
+owner IDs and storage layout. Domain objects enforce meaning, not just schema shape.
+Existing FE fixture types are not API DTOs; do not replace them by similar names.
+
+### 8. Mapper Rules
+
+`server/src/modules/product/mappers.ts` and repository adapters translate DB names/version snapshots
+to explicit public fields, dates to ISO strings and remove ownership internals.
+`src/api/product-profile.ts` derives view labels; placeholder price/reviews and local preview are
+presentation defaults, not observed Product facts. See the foundation mapping table and lossy Setup view limits.
+Internal AI results are validated then mapped to records by the workflow.
+Do not introduce a mapper for unchanged passthrough fields.
+
+### 9. Error Contract
+
+HTTP application errors require `{ code, message, details, requestId }`, with optional `retryable`
+and a non-2xx transport status (no body status field). Safe HTTP details are `{}`.
+400 invalid JSON/key, 401 authentication, 404 unknown/unowned resource, 409 state or
+idempotency conflict, 413 size, 415 media type, 422 input/domain validation, 500 internal.
+Job failures use this same shape inside a snapshot that can arrive through HTTP 200. Never use
+HTTP 200 success:false for transport failure. See the foundation for actual code/owner/retryability mapping.
+
+### 10. Async Job Contract
+
+```text
+QUEUED → RUNNING → SUCCEEDED
+                → FAILED_RETRYABLE → QUEUED (explicit retry, same ID)
+                → FAILED_FINAL
+QUEUED / FAILED_RETRYABLE → CANCELLED
+```
+
+RUNNING has a processing stage (Profile ANALYZING, Angle PLANNING); stage is not a percentage.
+Success references an artifact ID/version; failed states carry an error.
+Create persists job and idempotency record before returning 202 + Location.
+The in-process dispatcher guards each service's claim loop; profile insertion and success are one transaction.
+Transient failure is retryable up to three attempts; malformed AI/business output is final.
+Process restart converts interrupted RUNNING work to FAILED_RETRYABLE or FAILED_FINAL according to remaining budget.
+Cancellation while RUNNING is rejected: cooperative provider cancellation is not implemented.
+Clients recover active/completed Product Profile state by project identity. Actual polling differs
+by feature and existing artifacts; see the foundation, including the failed-Profile cancel legacy gap.
+
+Creative Angle reuses these Job routes/lifecycle with PLANNING and CREATIVE_ANGLE_SET result.
+Project locks serialize accepted batch allocation; same-key requests return the existing job,
+while a different key during active work returns 409 ANGLE_GENERATION_ACTIVE. Confirm requires latest approved context and newest successful job, selects one and
+rejects siblings atomically. A different confirmed choice needs a new generation; historical
+selected content/identity remains unchanged. Startup also closes interrupted angle AI runs.
+
+### 11. Idempotency
+
+Creation requires Idempotency-Key (1–128 ASCII letters, digits, underscores or hyphens). Scope is owner + command + project
+where relevant for commands that declare the header. Canonical JSON payload digest detects changed input under the same key
+(409); identical input returns the original ID after restart. Idempotency records persist in
+PostgreSQL and currently have no automated retention cleanup. Retry/cancel address the existing job directly.
+A new intentional profile version needs a new key. Job retry retains identity; the Profile worker
+loads current Product input, not an immutable acceptance snapshot. Not every PUT/POST or frontend
+multi-request submission is atomically idempotent; use the operation-specific foundation inventory.
+Pure variant acceptance deduplicates by source job; durable variant storage is not yet wired.
+
+### 12. Asset / Upload Contract
+
+No upload, URL scraper, signed URL or storage provider is exposed. Optional HTTPS sourceUrl
+is metadata only and is never fetched. Local mock assets remain under public/.
+A future ingestion contract needs size/MIME limits, ownership, SSRF protections, licensing,
+malware policy, storage retention and async media processing before implementation.
+
+### 13. Versioning
+
+API v1/spec 0.1.0 is a foundation contract. Each completed profile gets a new ID/version;
+old versions remain addressable. Provenance records simulation, provider, model/prompt/
+configuration versions, input digest and timestamp.
+Same intervention/control → new VariantVersion in the same Experiment.
+Different intervention/control → new Experiment. Approved script references are immutable.
+Backend parameter rules are tested; rendered-video preservation is not proven by them.
+
+### 14. Type / Client Generation
+
+`npm run contracts:generate` emits public/internal types with openapi-typescript.
+`contracts:check` regenerates in memory and compares checked-in output.
+The small FE fetch client derives path, body and result types from generated public paths.
+It is not a second schema system; runtime validation remains on the backend.
+
+### 15. Breaking Change Policy
+
+Requirement/architecture → schema/spec → validate → generate → BE → AI → FE → tests → docs.
+Explicitly review removed/renamed fields, required inputs, enum/lifecycle changes and
+semantic changes. Keep an adapter or plan coordinated version migration. Never weaken a
+contract just to compile existing code. Review approved artifacts/data migration separately.
+
+### 16. Validation
+
+`npm run contracts:validate`, `npm run contracts:check`, `npm run typecheck`,
+`npm run test`, `npm run ai:check`, `npm run boundaries:check`.
+Tests cover actual HTTP, structured failure, authorization, durable replay/recovery,
+profile versioning and controlled-plan locking/lineage. Static boundary checks assist
+review; they do not prove the absence of arbitrary dynamically constructed dependencies.
+
+### 17. Control Script V1 contract-only extension
+
+[Control Script semantics](../docs/product/control-script-contract.md) and its
+[freeze manifest](frozen/control-script-v1.json) define five additive public operations
+and one in-process capability. Existing operations and Profile/Setup/Angle fields retain their meaning.
+Generate/save require Idempotency-Key; confirmation uses expectedRevision; draft edits and approved
+copy-on-write are explicit. Reuse Job read/retry/cancel, Error/Provenance and authoritative upstream
+snapshots. ArtifactRef.kind gains CONTROL_SCRIPT only for future Script jobs; clients with closed/
+exhaustive discriminators must update before runtime activation. No Script runtime/provider/DB change.
+Schema validation does not establish timing/evidence/ownership/stale-context application correctness.
+
+<a id="audited-baseline"></a>
+
+## Audited baseline
+
+> **SOT:** Audited API inventory, representation boundaries and contract compatibility guidance.
+> **Does not own:** Executable wire shapes, contract lifecycle, DB design or feature semantics.
+> **Depends on:** [agent contract](../AGENTS.md), [application architecture](../docs/architecture/app-architecture.md),
+> [contract registry](README.md) and [API workflow conventions](README.md#api-conventions).
+> **Evidence:** FOUNDATION-02, 2026-10-03; initial HEAD `5c314e297b30f2fef2756e8d60e1d411617bb205`,
+> with the reviewed initial dirty manifest. VERIFIED below means source/schema/test evidence, not
+> a newly exercised production deployment or live provider. LEGACY and TODO VERIFY are explicit limits.
+
+### Principles
+
+CS-CONTRACT-01 extends the protected baseline with a
+[Control Script V1 contract](../docs/product/control-script-contract.md), not runtime implementation:
+26 public operations = 21 implemented + five digest-bound contract-only; four internal capabilities =
+three established + one contract-only; 49 shared definitions = 36 baseline + 13 new. The original
+inventory/traces below remain implementation evidence. The
+[freeze manifest](frozen/control-script-v1.json) pins old/new semantic digests.
+ArtifactRef gains CONTROL_SCRIPT without changing old payloads; closed clients require a coordinated
+consumer update before NEW Script jobs activate. No existing Profile/Angle Job semantics are revised.
+
+- Beauty/Skincare short-form Generation is the supported business scope; the Optimizer/demo stays separate.
+- Public HTTP, application commands, domain entities, persistence rows, internal AI IO and UI views
+  are different representations, even where fields currently coincide.
+- Machine sources define wire shape; feature semantics define meaning. Generated types, examples,
+  database columns and current-state cannot reverse that authority.
+- Validate untrusted inputs and outputs, map private fields explicitly, preserve artifact identity,
+  lineage and honest simulation provenance. No performance prediction or causal truth is invented.
+- Contract evolution is an approved CONTRACT task, not a compile-fix shortcut. Do not invent future endpoints.
+
+### Authority Model
+
+The repository-wide precedence is defined only in [AGENTS](../AGENTS.md). The
+[registry](README.md) owns DRAFT → REVIEW → FROZEN → SUPERSEDED and affected-owner
+review. Existing sources are **established protected baselines**; no historical multi-party freeze
+record was found, so this audit does not fabricate one. FOUNDATION-02 changes description/tooling,
+not contract meaning or historical approval.
+
+| Kind | Authority / path | Ownership | Consumers / classification |
+|---|---|---|---|
+| Public transport | [public.json](openapi/public.json) | Shared BE/FE contract reviewers | SOURCE; HTTP method/path/body/status/security |
+| Internal capability IO | [internal-ai.json](openapi/internal-ai.json) | Shared BE/AI contract reviewers | SOURCE; in-process structured capabilities |
+| Shared shapes | [foundation.json](schemas/foundation.json) | Affected public/internal reviewers | SOURCE; 36 JSON Schema definitions |
+| Runtime schema gate | [runtime.ts](runtime.ts) | Shared boundary tooling | RUNTIME_VALIDATION; Ajv2020 + formats |
+| Public types | [public.ts](generated/public.ts) | Derived by generator | GENERATED; not an executable client or another SOT |
+| Internal types | [internal-ai.ts](generated/internal-ai.ts) | Derived by generator | GENERATED |
+| Lifecycle / conventions | Registry and engineering API guide | Governance / shared engineering | DOCUMENTATION; links to machine sources |
+| DB persistence | [database guide](../database/README.md) and Drizzle/migrations | BE / approved DB design | Separate storage authority, not public DTOs |
+| Research / dataset IO | No dataset contract established by this task | Separate approved research scope | Not inferred from public or AI DTOs |
+
+### Public API Inventory
+
+VERIFIED: **21 operations** in [fastify-app.ts](../server/src/fastify-app.ts), matching public
+OpenAPI; [main.ts](../server/src/main.ts) supplies Profile, Setup and Angle services. Setup/Angle
+registration is conditional in the app builder, but enabled by the normal composition.
+Framework-generated HEAD behavior is not a separate contracted business operation.
+
+Common facts for every row:
+
+- Explicit dev-token or Supabase JWT authentication and owned-resource lookup, except
+  unauthenticated health. Cross-owner access is 404. Browser login/session management is not a
+  backend endpoint or verified live integration.
+- Path placeholders use the shared `Id` shape. No query parameter, collection pagination or sort
+  contract exists. Arbitrary query parameters are not a substitute for a declared API.
+- Body-bearing operations declare JSON; successful bodies are JSON. No 204/empty-body operation exists.
+- Every operation declares a default `Error` response (Angle uses a named response referencing the
+  same shape). Numeric error statuses are not exhaustively enumerated in the spec.
+- `createProject`, `generateProductProfile`, `analyzeProductCompatibility` and
+  `generateCreativeAngles` require `Idempotency-Key`. Async operations are precisely the three
+  profile/angle generation commands returning 202 `JobAccepted` + `Location`.
+- There is no public Control Script, Storyboard, Variant, upload, scraper, project-list or login endpoint.
+
+| HTTP/path | operationId | Owner | Request schema | Success |
+|---|---|---|---|---|
+| GET `/api/v1/health` | `health` | Transport/composition | — | 200 Health |
+| POST `/api/v1/projects` | `createProject` | Product/Profile | CreateProjectRequest | 201 Project |
+| GET `/api/v1/projects/{projectId}` | `getProject` | Product/Profile | — | 200 Project |
+| PUT `/api/v1/projects/{projectId}/product` | `putProduct` | Product Information | ProductInput | 200 Product |
+| GET `/api/v1/projects/{projectId}/product` | `getProduct` | Product Information | — | 200 Product |
+| PATCH `/api/v1/products/{productId}` | `updateProduct` | Product Information | UpdateProductRequest | 200 Product |
+| POST `/api/v1/products/{productId}/product-profile-jobs` | `generateProductProfile` | Product/Profile jobs | GenerateProductProfileRequest | 202 JobAccepted |
+| GET `/api/v1/projects/{projectId}/product-profile` | `getProductProfileState` | Product/Profile | — | 200 ProductProfileState |
+| POST `/api/v1/projects/{projectId}/product-profile-jobs` | `analyzeProductCompatibility` | Product/Profile LEGACY_CONTRACT | ProductProfileRequest | 202 JobAccepted |
+| GET `/api/v1/product-profiles/{profileId}` | `getProductProfile` | Product/Profile | — | 200 ProductProfile |
+| POST `/api/v1/product-profiles/{profileId}/confirm` | `confirmProductProfile` | Product/Profile | — | 200 ProductProfile |
+| GET `/api/v1/projects/{projectId}/creative-setup` | `getCreativeSetupState` | Creative Setup | — | 200 CreativeSetupState |
+| PUT `/api/v1/projects/{projectId}/creative-setup` | `saveCreativeSetup` | Creative Setup | CreativeSetupInput | 200 CreativeSetup |
+| GET `/api/v1/creative-setups/{setupId}` | `getCreativeSetup` | Creative Setup | — | 200 CreativeSetup |
+| POST `/api/v1/creative-setups/{setupId}/confirm` | `confirmCreativeSetup` | Creative Setup | — | 200 CreativeSetup |
+| GET `/api/v1/jobs/{jobId}` | `getJob` | Shared Job observation | — | 200 Job |
+| POST `/api/v1/jobs/{jobId}/retry` | `retryJob` | Shared Job command | — | 200 Job |
+| GET `/api/v1/projects/{projectId}/creative-angles` | `getCreativeAngleState` | Creative Angle | — | 200 CreativeAngleState |
+| POST `/api/v1/projects/{projectId}/creative-angles/generate` | `generateCreativeAngles` | Creative Angle | GenerateCreativeAnglesRequest | 202 JobAccepted |
+| POST `/api/v1/creative-angles/{angleId}/confirm` | `confirmCreativeAngle` | Creative Angle | — | 200 CreativeAngle |
+| POST `/api/v1/jobs/{jobId}/cancel` | `cancelJob` | Shared Job command | — | 200 Job |
+
+#### Operation tracing
+
+All rows use `src/api/client.ts` generated public paths if consumed by FE. “Generic client” means
+the operation is representable by that client, **not** that the primary UI invokes it. AnalyzePage
+and older regression consumers are not proof of primary workflow reachability. Test paths below
+are relevant coverage, not a claim that every endpoint/edge case has live PostgreSQL coverage.
+The new governance registration test exercises all 21 routes and authentication without DB access.
+
+| operationId | Application call | FE consumer | Persistence boundary | Retry / idempotency | Relevant tests |
+|---|---|---|---|---|---|
+| `health` | health (no service) | No page; health probes | None | SAFE_RETRY | tests/error-handling.test.ts |
+| `createProject` | productProfile.createProject | useCreateProductProfile / UploadPage | projects; users ownership | SAFE_RETRY with same owner/key/payload | tests/foundation.test.ts; tests/database/foundation.test.ts |
+| `getProject` | productProfile.getProject | Generic client; regression consumers | projects | SAFE_RETRY | tests/foundation.test.ts |
+| `putProduct` | productProfile.putProduct | useCreateProductProfile / UploadPage | products, product_sources, projects | Stable product ID; NOT_IDEMPOTENT timestamps/stage effects | tests/database/foundation.test.ts |
+| `getProduct` | productProfile.getProduct | Generic client; no dedicated page call | products, product_sources, projects | SAFE_RETRY | tests/database/foundation.test.ts |
+| `updateProduct` | productProfile.updateProduct | useUpdateProduct / AnalyzePage | products, product_sources, projects | Replacement patch, no replay key; same identity, mutable effects | tests/frontend/product-profile-hooks.test.tsx |
+| `generateProductProfile` | productProfile.startGeneration | useCreateProductProfile/useRegenerateProductProfile | jobs; worker: ai_runs, product_profile_versions, projects | SAFE_RETRY same project/type/key/payload; JOB_ID_REUSED | tests/product-profile.test.ts; tests/database/foundation.test.ts |
+| `getProductProfileState` | productProfile.getState | useProductProfileState / AnalyzePage | products, product_sources, product_profile_versions, jobs, projects | SAFE_RETRY | tests/frontend/product-profile-hooks.test.tsx |
+| `analyzeProductCompatibility` | putProduct then startGeneration | Generic client; legacy foundation tests, not current create hook | products, product_sources, projects, jobs | NOT atomically idempotent: product mutation precedes keyed job acceptance | tests/foundation.test.ts (legacy server); full Fastify wrapper TODO VERIFY |
+| `getProductProfile` | productProfile.getProfile | Generic client; state query is primary UI path | product_profile_versions, products, projects | SAFE_RETRY | tests/foundation.test.ts; tests/database/foundation.test.ts |
+| `confirmProductProfile` | productProfile.confirmProfile | useConfirmProductProfile / AnalyzePage | product_profile_versions, products, projects | IDEMPOTENT_BY_ID for already approved; no newest-version guard claim | tests/database/foundation.test.ts; tests/frontend/product-profile-hooks.test.tsx |
+| `getCreativeSetupState` | creativeSetup.getState | useCreativeSetupState / CreativeSettingsPage | projects, products, product_profile_versions, creative_setup_versions | SAFE_RETRY | tests/creative-setup.test.ts |
+| `saveCreativeSetup` | creativeSetup.saveSetup | useSaveCreativeSetup / CreativeSettingsPage | projects, products, product_profile_versions, creative_setup_versions | SERIALIZED_BY_PROJECT; mutable draft; new draft after approval | tests/creative-setup.test.ts; tests/database/foundation.test.ts |
+| `getCreativeSetup` | creativeSetup.getSetup | Generic client; no separate page request | creative_setup_versions, projects | SAFE_RETRY | tests/creative-setup.test.ts |
+| `confirmCreativeSetup` | creativeSetup.confirmSetup | useConfirmCreativeSetup / CreativeSettingsPage | creative_setup_versions, projects; profile prerequisite reads | IDEMPOTENT_BY_ID approved replay; SERIALIZED_BY_PROJECT | tests/creative-setup.test.ts |
+| `getJob` | jobService → Angle if owned angle job, otherwise Profile getJob | Generic client; UI primarily polls project state | jobs, projects | SAFE_RETRY | tests/foundation.test.ts; tests/creative-angle.test.ts |
+| `retryJob` | jobService.retryJob | useRetryProductProfile/useCreativeAngleJobAction | jobs, projects; Angle context reads | JOB_ID_REUSED; queued/running/succeeded return current; retryable requeues | tests/database/foundation.test.ts |
+| `getCreativeAngleState` | creativeAngle.getState | useCreativeAngleState / ContentAnglesPage | projects, products, product_profile_versions, creative_setup_versions, jobs, ai_runs, creative_angles | SAFE_RETRY; read is project-locked | tests/creative-angle.test.ts; tests/frontend/creative-angle.test.tsx |
+| `generateCreativeAngles` | creativeAngle.generate | useGenerateCreativeAngles / ContentAnglesPage | jobs, projects; context reads; worker ai_runs + creative_angles | SERIALIZED_BY_PROJECT; SAFE_RETRY same key/context; JOB_ID_REUSED | tests/creative-angle.test.ts; tests/database/foundation.test.ts |
+| `confirmCreativeAngle` | creativeAngle.confirm | useConfirmCreativeAngle / ContentAnglesPage | creative_angles, projects; context/latest job/run reads | IDEMPOTENT_BY_ID same active selected candidate; SERIALIZED_BY_PROJECT | tests/creative-angle.test.ts; tests/database/foundation.test.ts |
+| `cancelJob` | jobService.cancelJob | useCreativeAngleJobAction; no Profile cancel hook | jobs, projects | IDEMPOTENT_BY_ID cancelled replay; only queued/retryable; Profile failed-cancel gap | tests/foundation.test.ts (legacy); tests/database/foundation.test.ts (Angle) |
+
+HTTP → workflow application service → repository port → PostgreSQL / validated internal AI →
+explicit DTO → response schema validation → browser client → query state → UI view.
+Shared Job dispatch selects the owned Angle job first, otherwise the Product/Profile service.
+
+### Contract Layers
+
+| Representation | Responsibility | Allowed direction |
+|---|---|---|
+| Public request / response DTO | Stable browser wire boundary; generated from public schemas | HTTP adapter ↔ application mapping |
+| Application command / result | Use-case inputs, orchestration, ownership and transitions | Application → domain / repository port |
+| Domain entity / value object | Invariants, identity, lifecycle and business meaning | Inward; no generated transport or infrastructure dependency |
+| DB row / JSONB snapshot | Storage layout, transactions, constraints and private records | Repository adapter → port/domain mapping |
+| Internal AI input / output | Stateless capability snapshots and untrusted structured result | BE adapter ↔ AI capability; no application DB writes |
+| FE form / workspace view | Editable input, labels, local media and display defaults | Generated DTO → explicit UI view; not a public schema source |
+
+Target placement follows [code organization](../docs/architecture/app-architecture.md#placement-and-imports) and scoped READMEs.
+Existing generated DTO imports in application/repository-port snapshots are **LEGACY_PLACEMENT**,
+not permission to build a new transport-dependent domain. Migrate only in approved material work;
+do not mass-move stable modules to make this audit look pure.
+
+### Mapping Rules
+
+1. HTTP adapters parse headers/parameters, validate requests and map use-case failures to safe
+   public errors. Generated typing alone is not input validation.
+2. Application services own prerequisites, evidence, idempotency, job state and persistence decisions;
+   AI never decides business lifecycle.
+3. Repository adapters select fields instead of returning raw rows. Private owner IDs, keys,
+   retry budgets, provider metadata and raw run/source snapshots are not public payloads.
+4. Response mapping is schema-validated before send. Preserve absent optional fields rather than
+   inventing nulls, ranking/performance or observations. UI defaults must remain presentation-only.
+
+VERIFIED current mappings:
+
+| Boundary | Source → exposed representation | Limit / provenance |
+|---|---|---|
+| Project | DB `title` / Date → public `name` / UTC ISO `createdAt` | Owner omitted |
+| Product | Product row + source raw payload → explicit Product record/DTO | Metadata source URL is not fetched |
+| Profile | `versionNo`, sourceTrace, description → `version`, facts/provenance, summary | Explicit profile fields; confirmedAt only when present |
+| Job | DB status / dates → `state` / ISO timestamps | Product IDs, maxAttempts and private execution state omitted |
+| Setup | `durationSec`, brandConstraints, extraConstraints → durationSeconds, CTA/arrays/notes | Explicit voiceConfig, confirmation and dates |
+| Angle | `batchNo` / `rankNo` / validated run snapshots → batch / position / candidate / provenance | Position is display order, not quality rank |
+| FE Profile | DTO → ProductProfileWorkspaceView | Placeholder price/reviews and local preview are not observed facts |
+| FE Setup | DTO → CreativeSetupWorkspaceModel | Duration presets/tone fallback are lossy; voiceConfig is not retained; not an arbitrary DTO round-trip |
+
+See [product mappers](../server/src/modules/product/mappers.ts),
+[Profile repository](../server/src/shared/persistence/postgresProductProfileRepository.ts),
+[Setup repository](../server/src/shared/persistence/postgresCreativeSetupRepository.ts),
+[Angle repository](../server/src/shared/persistence/postgresCreativeAngleRepository.ts) and
+[FE profile adapter](../src/api/product-profile.ts). Types with similar names are not proof of
+identical semantics; the frontend-local `Project` is a demo/view model, not public `Project`.
+
+### API Conventions
+
+Existing conventions remain in the [engineering guide](README.md#api-conventions).
+
+- `/api/v1`, plural resources and explicit command suffixes; camelCase JSON, fixed operationIds.
+  DB snake_case never becomes an accidental browser contract.
+- IDs: shared schema is 1–100 ASCII letters/digits/underscore/hyphen, **not** UUID format.
+  DB-backed IDs are currently UUIDv4. Malformed DB identities require verification; do not silently tighten the spec.
+- Timestamps: JSON Schema date-time; current mappers use Date.toISOString(), UTC. Times in creative
+  capability inputs use seconds explicitly; an application version is not a timestamp.
+- Missing, null, empty and default differ. Required lists are authoritative; optional absence does
+  not imply nullable. Controlled objects reject additional properties; `Error.details`,
+  `voiceConfig` and selected attributes deliberately allow open objects.
+- JSON body limit 64 KiB; malformed JSON 400, wrong media type 415, oversize 413,
+  valid JSON failing schema/domain checks 422. No multipart/upload contract.
+- Safe `X-Request-Id` is echoed (or generated), `Cache-Control: no-store`; async `Location`
+  points to the returned statusUrl. Idempotency keys are 1–128 ASCII letters/digits/_/-.
+- Services validate request shapes and send validates response schemas; Fastify does not attach
+  OpenAPI schemas as route validators. Legacy wrapper/path-validation limits below remain explicit.
+
+### Error Contract
+
+Shared `Error` requires `code`, `message`, `details`, `requestId`; optional `retryable`.
+HTTP status is **not** an Error body field. `code` is a nonempty string, not a frozen enum.
+[AppError](../server/src/shared/errors.ts), Fastify error mapping and response validation are
+the implementation boundaries; safe HTTP details are `{}`, while internal details may be logged.
+
+| Actual HTTP status | Current code(s) | Owner / meaning |
+|---|---|---|
+| 400 | INVALID_JSON, IDEMPOTENCY_KEY_REQUIRED | Transport parser / required key |
+| 401 | UNAUTHORIZED | Invalid/expired Bearer token or disabled account |
+| 404 | NOT_FOUND | Owned-resource absence (also cross-owner) |
+| 409 | IDENTITY_COLLISION | Verified new subject conflicts with another user's email |
+| 503 | SERVICE_UNAVAILABLE | Trusted JWKS/provider temporarily unavailable |
+| 409 | IDEMPOTENCY_CONFLICT | Command replay payload conflict |
+| 409 | PROFILE_NOT_CONFIRMED, SETUP_NOT_CONFIRMABLE, CREATIVE_SETUP_NOT_CONFIRMED | Setup / Angle prerequisite or version state |
+| 409 | ANGLE_GENERATION_ACTIVE, ANGLE_CONTEXT_STALE, ANGLE_NOT_CONFIRMABLE | Angle concurrency/context/selection |
+| 409 | JOB_NOT_RETRYABLE, JOB_NOT_CANCELLABLE | Existing Job command conflict |
+| 413 / 415 / 422 | BODY_TOO_LARGE / JSON_REQUIRED / VALIDATION_ERROR | Transport size/type or request/business validation |
+| 500 | INTERNAL_ERROR | Safe unexpected failure or invalid outbound DTO; no SQL/provider stack |
+
+`AppError` defaults retryable for 408/429/5xx; these defaults are not evidence of new public
+408/429 endpoints. Invalid outbound-schema INTERNAL_ERROR explicitly sets false; unexpected
+internal failure sets true. Clients must consider retryability **and** command replay safety.
+
+Job-only failures include PRODUCT_NOT_FOUND, WORKER_INTERRUPTED, AI_SCHEMA_INVALID,
+AI_OUTPUT_MALFORMED, AI_PROVIDER_CONFIGURATION, AI_PROVIDER_ERROR, AI_IDENTITY_MISMATCH,
+AI_UNSUPPORTED_FACT, AI_PROVENANCE_MISMATCH and AI_ANGLE_GROUNDING_INVALID.
+They are embedded in a Job/error snapshot, which can arrive via a successful HTTP 200 query.
+Legacy regression-only AI_RESULT_REJECTED/AI_TEMPORARY_FAILURE are not the active provider policy.
+
+Frontend [client](../src/api/client.ts) reads text once, then parses JSON defensively; empty,
+truncated/non-JSON and network/timeout/abort failures become normalized transport errors.
+[localized mapper](../src/api/errors.ts) uses stable codes/context and a safe fallback, not raw
+technical messages. PublicApiError carries transport status outside the public Error DTO.
+No valid response is manufactured from malformed JSON.
+
+Fastify logs warn for 401/409/413/415/422 and error for 5xx; 400/404 have no explicit error-level
+entry in that handler. Job support IDs can be `job_<id>`, not necessarily the originating HTTP
+request ID. No universal log correlation across HTTP retries/provider runs is claimed.
+
+### Async Job Contract
+
+```text
+QUEUED → RUNNING → SUCCEEDED
+                → FAILED_RETRYABLE → QUEUED (explicit retry; same Job ID)
+                → FAILED_FINAL
+QUEUED / FAILED_RETRYABLE → CANCELLED
+```
+
+Canonical states are these six only. Stages ANALYZING, PLANNING, GENERATING, VALIDATING and
+RENDERING are distinct processing-stage values; active Profile/Angle workers use the first two.
+No percent-complete guarantee. RUNNING requires a stage and attempt ≥1; SUCCEEDED requires a
+result artifact reference; failed states require Error. CANCELLED forbids result/error under the
+current schema. Future enum entries do not establish a public implementation.
+
+202 JobAccepted contains jobId/statusUrl/simulated, not completed content. DB claim uses row locks
+and skip-locked semantics; claim increments attempt, private maxAttempts is three. Completion
+commits run/artifacts/Job together; recovery of interrupted work is retryable only within budget.
+Retry retains Job identity, not a new artifact-generation command. Queued/running/succeeded
+retry calls return current state; failed-final/cancelled cannot be requeued by this command.
+Cancellation is supported for queued/retryable jobs only; RUNNING/cooperative provider cancellation
+and distributed leases are not implemented. Already-cancelled commands replay the existing snapshot.
+
+Profile acceptance keys project/type/payload and commits before 202; its worker loads **current**
+Product input on claim/retry, not an immutable acceptance-time input snapshot. A new key creates
+an intentional new Profile version. Same-key replay does not make a whole FE multi-request create
+sequence or compatibility wrapper atomic.
+
+Angle acceptance locks the project, snapshots approved Profile/Setup, verifies same-key replay
+context and rejects a different active key. Completion rechecks current context/latest Job and
+execution identity before atomic three-candidate commit. Confirmation selects ONE active candidate;
+replaying the same active selection is safe, selecting a sibling requires new generation.
+
+Actual FE polling: Profile at 400 ms only when no profile exists and latest Job is queued/running/
+succeeded; an existing Profile suppresses that hook's regeneration polling. Angle at 500 ms only
+queued/running. These are current client behaviors, not universal server polling guarantees.
+Legacy failed-Profile cancellation incompatibility is documented below; not repaired by relaxing Job.
+
+### Versioning Policy
+
+- Current URL major is v1; OpenAPI is 3.1.0 and spec info.version is 0.1.0.
+  These are not profile/setup versions, angle batch numbers or provenance model/prompt versions.
+- Record an approved source revision, affected consumers and compatibility evidence in CONTRACT tasks.
+  Do not claim semantic-version automation or an existing deprecation service.
+- Each immutable approved artifact keeps identity/version/context/provenance. Public representation
+  evolution does not rewrite accepted DB history or approved artifact references.
+- Breaking evolution needs affected-owner review, coordinated migration/adapter or a new major
+  boundary as approved. No v2 route or new lifecycle is authorized here.
+
+### Compatibility Policy
+
+Compatibility requires both wire shape and meaning. Treat removed/renamed fields/operations,
+new required input, tighter validation, type/nullability changes, altered auth/ownership/status/
+error semantics and lifecycle/idempotency changes as breaking unless reviewed migration proves otherwise.
+Enum additions can break exhaustive consumers; optional response additions can break old closed-schema
+validators (`additionalProperties: false`). “Additive” is not automatic approval.
+
+Description/example-only edits may be non-breaking when executable shapes and generated outputs
+remain unchanged. A real defect is fixed against the correct SOT with affected regressions, never
+by broadening the contract to accept invalid implementation output. No contract semantic change
+is made in FOUNDATION-02.
+
+### Generated Types
+
+- Edit approved machine sources, then `contracts:validate`, `contracts:generate`, `contracts:check`.
+  Never edit generated files manually or build shadow request/response interfaces.
+- Public `paths` supplies method/body/success typing to the handwritten thin fetch client;
+  public `components` supplies resource types. Internal components supply provider IO.
+- Generation is openapi-typescript, not a generated executable SDK. Compile-time typing is not
+  server/AI runtime validation or proof that optional path parameters were runtime checked.
+- Existing tooling now eagerly compiles all 36 shared definitions plus OpenAPI component/inline
+  schema roots with Ajv2020, alongside SwaggerParser structure/ref validation.
+- Drift compares generated output after newline normalization. Governance tests reject invalid unused
+  schemas, unresolved refs and stale public/internal output, match actual Fastify registrations,
+  and guard same-name handwritten DTOs inside FE API adapters.
+- Route tests use actual registration/auth with injected services, not successful business/DB flows.
+  DTO guard detects same-name interfaces/object aliases only; differently named structural clones
+  still require review. Existing domain-import tests enforce inward dependencies. These checks are
+  complementary, not a full semantic compatibility diff or whole-program proof.
+
+### Internal AI Contracts
+
+Internal spec has `x-transport: in-process`: these paths are descriptions of callable capabilities,
+not deployed HTTP routes. No browser token/provider SDK crosses the public boundary.
+
+| Capability | Input / output definitions | Current implementation / limits |
+|---|---|---|
+| product-intelligence / extractProductFacts | ProductIntelligenceInput → ProductIntelligenceResult | task identity, input facts/evidence and provenance; fake + optional OpenAI adapter |
+| creative-angle-generation / generateCreativeAngleCandidates | CreativeAngleGenerationInput → CreativeAngleGenerationResult | confirmed Profile/Setup → exactly three grounded distinct candidates; deterministic only |
+| variant-planning / planControlledVariant | VariantPlanInput → VariantPlanResult; VariantValidation | Pure controlled plan/validation; not a public endpoint or durable/rendered variant flow |
+
+Structured output is untrusted until schema, identity, provenance, evidence/grounding and business
+invariants pass. Provenance carries provider/modelVersion/promptVersion/configurationVersion/
+inputDigest/simulated/createdAt; private provider descriptors have additional internals, not public
+Provenance fields. Backend owns orchestration/lifecycle/persistence; AI is stateless and never writes
+business DB state. Credentials stay server-side. No live provider evaluation is claimed here.
+
+### Database Boundary
+
+Database V1 storage authority is separate from public transport. Current Drizzle has 23 tables and
+six accepted migrations; schema/journal consistency is checked without changing either. This audit
+does not rerun PostgreSQL/Testcontainers or attest live DB contents.
+
+UUID storage, snake_case columns, nullable timestamps and JSONB snapshots map explicitly to public
+bounded IDs, camelCase, optional dates and validated DTOs. Selected repository enum casts/JSONB
+reads still depend on boundary checks; do not claim all persisted rows are automatically validated.
+Ownership, transactions, uniqueness and job freshness stay BE responsibilities. API/source changes
+never implicitly authorize migration regeneration, destructive reset or historical rewrite.
+
+### Frontend Consumption Rules
+
+Use public generated DTOs via the existing fetch client and feature API adapters/query hooks.
+TanStack Query owns authoritative server data; Zustand local/demo state is separate. Forms may have
+UI fields/defaults, but map deliberately to public requests. No AI provider imports/secrets or raw
+database structures. Keep runtime errors localized and safely actionable; never display raw JSON
+parser/SQL/SDK failures. Keep server-owned prerequisites/confirmation authoritative.
+
+Current Profile create is a sequence of createProject → putProduct → startGeneration, using fresh
+keys for a new mutation call. Angle preserves a key for ambiguous retry; tentative choice stays local
+until explicit confirm. Neither query retry nor a fresh submission is proof of durable command replay.
+Lossy view mappings and demo placeholders above must not become fabricated observations.
+
+### Backend Implementation Rules
+
+Use inbound HTTP adapters for transport and generated DTOs, application workflows for orchestration,
+domain for invariants and repository adapters for storage. Validate input, enforce ownership and
+prerequisites, persist durable acceptance before 202, validate provider/output DTOs, atomically commit
+artifact/Job state. No raw DB/provider objects in responses or uncontrolled error messages.
+
+Existing repository/application DTO coupling remains documented legacy. Do not refactor stable paths,
+add providers, relax schemas or implement neighboring features merely to satisfy this foundation.
+Follow the active task's type/ownership/protections and relevant module README.
+
+### Future Module Contract Checklist
+
+Before a future module implementation:
+
+1. Resolve approved feature semantics, active task/owners, dependencies and hard protections.
+2. Audit current public/internal shapes and callers; decide whether a separate CONTRACT revision is needed.
+3. Specify only approved operations: ownership/auth, IDs, request/response required/nullability,
+   actual statuses/errors, payload limits, replay and version behavior.
+4. Define application/domain/DB/AI/UI representations and explicit necessary mappings.
+5. Review compatibility against generated consumers, closed validators, old data/artifact lineage
+   and internal provider safety. Never infer a DB design or public route from an enum.
+6. Validate/generate/drift-check sources, then implement authorized layers with affected regressions,
+   runtime DB/E2E checks where behavior changed and accurate current-state/report evidence.
+7. Do not start Control Script, retrieval, intervention, variants/video or deployment under FOUNDATION-02.
+
+### Known Legacy Contracts
+
+- Node HTTP createApp / GenerationService / file repository are regression-only, not the main
+  Fastify/PostgreSQL server. Their errors/transport coverage do not prove every current route.
+- Project-scoped analyzeProductCompatibility first mutates Product then accepts the keyed Job;
+  it does not validate the entire ProductProfileRequest wrapper. Unknown wrapper fields may be
+  ignored and a missing input can become 500. It is not the current FE create path.
+- Profile cancellation after FAILED_RETRYABLE retains DB errorCode/errorMessage. The DTO mapper
+  emits Error on CANCELLED, forbidden by Job schema. Static repository trace + in-memory mapper
+  reproduction confirm the mismatch; a real PostgreSQL HTTP regression/fix remains a BE follow-up.
+- Shared Id accepts non-UUID strings while PostgreSQL queries use UUID columns; input/path adapter
+  behavior must be tested rather than silently declaring a new 422/404 or tightening Id.
+- The health auth exception compares the exact request URL: `/api/v1/health?probe=1` does not
+  receive the same unauthenticated exception. No health query parameter is contracted.
+- Legacy ports/application snapshots import generated DTOs; Setup UI uses lossy presets and drops voiceConfig; Profile
+  worker uses current Product input on retry. No mass migration/snapshot semantic fix performed.
+- Public OpenAPI uses default errors, sparse descriptions and no exhaustive code enum/status matrix.
+  Public components do **not** expose VariantPlan; shared definitions/internal types do not imply public routes.
+- Stale public info description and nonexistent tech-stack source filename are corrected as prose only.
+
+### TODO VERIFY
+
+- **BE, smallest follow-up:** PostgreSQL/HTTP failed-Profile cancellation regression; clear failure
+  fields consistently when cancelling, preserving the existing Job contract. Not implemented here.
+- **BE:** verify invalid/non-UUID path behavior and legacy wrapper validation/atomicity; choose any
+  semantic change through affected-owner CONTRACT review, not assumptions.
+- **BE/CONTRACT:** document/decide Profile accepted-input snapshot vs current-input retry if future
+  behavior requires immutability. Current behavior is recorded, not silently redesigned.
+- **FE:** arbitrary Setup duration/tone/voiceConfig round-trip and regeneration polling with an existing Profile,
+  only under a separately approved UX/integration task.
+- Live Google/browser auth integration, live OpenAI runtime, real Angle provider, distributed leases, media ingestion,
+  retention/pagination/version migration remain unimplemented or unverified. No new authority is granted.
+
+<a id="feature-index"></a>
+
+## Feature index
+
+> SOT: what a slice specifies, not an individual agent's mutation authority.
+> See [AGENTS](../AGENTS.md), [tasks](../tasks/README.md),
+> [pipeline semantics](../docs/product/pipeline-contract.md) and [contracts](README.md).
+
+A feature slice describes objective, inputs, outputs, domain semantics, invariants, non-goals,
+relevant approved contracts/revisions, affected ownership, acceptance criteria and integration
+expectations. It links to canonical rules rather than copying them. Slice semantics constrain
+implementations, but a slice MUST NOT grant allowed_paths or authorize an agent run; that belongs
+only to the approved `tasks/<task-id>.md` specification.
+
+Use existing canonical feature documents where sufficient; do not duplicate current verified
+slices into a new documentation tree:
+
+| Feature | Existing semantic / implementation references |
+|---|---|
+| Product/Profile | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-generate-product-profile), [module](../docs/architecture/app-architecture.md#server-src-modules-product-profile) |
+| Creative Setup | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-creative-setup), [module](../docs/architecture/app-architecture.md#server-src-modules-creative-setup) |
+| Creative Angle | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-creative-angle), [module](../docs/architecture/app-architecture.md#server-src-modules-creative-angle) |
+| Control Script / Storyboard V1 (contract-only) | [Semantic SOT / handoffs](../docs/product/control-script-contract.md), [frozen revision](frozen/control-script-v1.json) |
+| All Generation/Optimizer semantics | [Pipeline contract](../docs/product/pipeline-contract.md) |
+
+Future slice checklist: Objective → Inputs/Outputs → Semantics/Invariants → Non-goals → Contract
+references → Ownership → Acceptance → Integration expectations. A missing contract/freeze is a
+dependency to resolve before independent implementation, not a license to design another layer.
+Control Script V1 has a contract-only CS-CONTRACT-01 freeze; runtime and later stages are not
+implemented by this registry or FOUNDATION-01.
+
+<a id="errors"></a>
+
+## Errors
+
+`errors.ts` owns the public application error envelope. `AppError.message` must be neutral and safe to cross HTTP; `AppError.details` is internal-only diagnostic context and is logged, never serialized. `errorDto` emits stable `code`, `retryable`, `requestId`, a neutral `message`, and an empty public `details` object.
+
+Contract/Ajv issues, schema names, SQL errors, provider payloads, stack traces, credentials and worker internals must not cross the public API boundary. Unknown exceptions become `INTERNAL_ERROR`. Fastify owns request correlation and severity-aware request logging; PostgreSQL pool errors and worker-loop failures use structured operational logs.
+
+Human-readable error text must never be used for backend control flow. Repository/domain transitions use typed errors with stable codes.
+
+<a id="frontend-adapter"></a>
+
+## Frontend adapter
+
+Purpose: provide the thin generated-type fetch client, server-state query keys/hooks, and explicit DTO→view mapping.
+
+Source of truth is `contracts/openapi/public.json`; `contracts/generated/public.ts` is generated and never hand-edited. TanStack Query owns Product/Profile/job snapshots and refresh recovery. This folder may depend on generated public DTOs, browser fetch, and view models; it must not depend on Drizzle, backend modules, internal AI contracts, or provider SDKs.
+
+Tests cover request paths, pending/success/error states, cache invalidation, and recovery by project identity.
+
+`creative-angle-hooks.ts` owns integrated angle snapshots, queued/running polling,
+generation/confirmation and existing job retry/cancel commands. Tentative selection stays
+page-local; confirmed selection/history are backend snapshots. Generate keys survive ambiguous
+retries in memory. Refresh never generates automatically. The explicit demo route stays separate.
+
+### Error ownership
+
+- `client.ts` reads status, content type and body text before parsing. Empty, non-JSON, malformed, aborted, timed-out and network responses become `PublicApiError`; native browser parser errors never leave this boundary.
+- `errors.ts` owns stable transport codes and Vietnamese user-facing localization. Backend `message` values are neutral diagnostics, not the frontend localization source of truth.
+- Pages choose inline/toast/retry presentation through `toUserFacingError(error, context)`. Raw `Error.message` must never be rendered as end-user copy.
+- `retryable` controls automatic query retry and recovery actions. Mutations are not retried automatically because they may have persisted partial state.
+- Server `requestId` values may be shown only as secondary support information. Causes and response bodies remain diagnostic-only.
+- Sonner is the active application notification mechanism. Legacy Radix toast primitives may remain for compatibility but must not own new application notifications.
+
+## Frozen review provenance resolution
+
+The unchanged control-script-v1 manifest retains historical review.record `.agent-runs/cs-contract-01/05-final-review.md`. This is not a runtime lookup: validators consume the frozen semantic digests, not that file. The approved documentation migration preserves original review/validation content and SHA-256 in [CS-CONTRACT-01 evidence](../tasks/CS-CONTRACT-01.md#preserved-frozen-review-evidence); extracting the marked blocks and normalizing CRLF to LF reproduces the original artifact bytes/hashes, as verified by docs-layout regression. This is a non-semantic evidence mapping, never a replacement freeze or changed contract-test expectation. Original scope baselines remain immutable local hash records under .recut-data/governance, outside context/report families; relocation cannot revalidate an old ownership hash.

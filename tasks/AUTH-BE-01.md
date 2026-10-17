@@ -30,16 +30,13 @@ generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - docs/quality/backend-test-contract.md
-  - docs/implementation/auth-be-plan.md
+  - docs/quality/qa-strategy.md
+  - server/README.md
   - tasks/AUTH-REVIEW-01.md
   - tasks/AUTH-CONTRACT-01.md
-  - .agents/teamwork/architect_auth_1/architect_guidelines.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -235,3 +232,7 @@ Include Test Contract path, baseline record, case coverage table, and execution 
   - `AUTH-FE-01`: Frontend authentication UI integration, TanStack Query auth hooks, login/signup forms, session handling.
   - `CS-BE-01`: Control Script & Storyboard backend runtime implementation under frozen `CS-CONTRACT-01`.
 - **CURRENT-STATE UPDATED**: YES (in `docs/report/current-state.md`).
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

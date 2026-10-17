@@ -28,14 +28,11 @@ generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - docs/engineering/api-contract.md
   - docs/engineering/tech-stack.md
-  - docs/implementation/auth-be-plan.md
+  - server/README.md
   - tasks/AUTH-REVIEW-01.md
   - docs/report/current-state.md
 referenced_contracts:
@@ -173,3 +170,7 @@ FOLLOW-UP TASKS and CURRENT-STATE UPDATED.
 - **VALIDATION**: `contracts:validate` PASS, `contracts:check` PASS, `test:governance` (105 tests) PASS, `docs:check` PASS.
 - **BLOCKERS**: NONE.
 - **FOLLOW-UP TASKS**: `AUTH-BE-01` (Backend runtime implementation & Fastify integration).
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

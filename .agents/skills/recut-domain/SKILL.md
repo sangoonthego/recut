@@ -5,38 +5,18 @@ description: Audit or change ReCut Generation domain semantics, experiment invar
 
 # recut-domain
 
-## Purpose and use
+## Required context and rules
 
-Audit or change ReCut Generation domain semantics, experiment invariants or canonical vocabulary.
+Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
 
-## Required context
+Explicitly load relevant pipeline scope/invariants, canonical-demo and affected feature semantics; architecture representation/ownership and vocabulary sections when needed. Stack only for implications.
 
-Read [root AGENTS](../../../AGENTS.md), [product/pipeline-contract.md](../../../docs/product/pipeline-contract.md) and
-[architecture](../../../docs/architecture/app-architecture.md). For stack implications, read
-[technology stack](../../../docs/engineering/tech-stack.md). Consult the
-[registry](../../../docs/index.md) for additional topic-specific sources.
+Trace Generation vs Optimizer routes, selected hypothesis/intervention, locks and approved artifact/version references. Preserve Beauty/Skincare domain and canonical numbers, no early winner or causal/uplift claim from correlation. Same control/intervention creates a version in the same experiment; different intervention requires a new experiment.
 
-## Audit and implementation workflow
+Audit real reachability/prerequisites/persistence and distinguish simulation from server state. Vocabulary does not authorize cosmetic source renames or schema changes. Implement only approved domain intent, retaining lineage and immutable approvals.
 
-Trace Generation vs Optimizer routes, selected hypothesis/intervention, locks and artifact versions. Compare terminology against engineering/project-structure.md before renaming. Implement the smallest authorized domain change; keep canonical demo numbers unchanged.
+Run applicable tests/typecheck/boundaries and affected invariant cases. Report source-grounded semantics, actual evidence, explicit simulation and remaining limits.
 
-## Protected areas
+## Safety and completion
 
-Keep unrelated changes, approved artifacts and demo facts intact. Contracts/architecture
-changes require task scope; generated code is regenerated only. Never edit secrets,
-production configuration or migrations merely to pass a test. This skill does not authorize
-external mutations or expand the user's request.
-
-## Validation
-
-From repository root, use relevant actual commands:
-
-```text
-npm run test
-npm run typecheck
-```
-
-## Acceptance and report
-
-One changed variable, no early winner, preserved lineage and explicit simulated evidence.
-Report audited paths, implemented behavior, actual validation results and remaining limits.
+This skill cannot expand task permission. Preserve unrelated edits, approved artifacts/demo facts, secrets, immutable migrations and frozen contracts; generated code only through approved regeneration. Follow [task execution](../../../tasks/README.md#execution) for recorded support, three-cycle repair and HARD_STOP. After applicable PASS, re-read/update current-state for material verified changes and report every standard field.

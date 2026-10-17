@@ -32,13 +32,10 @@ supporting_changes:
     validation: Re-read the living snapshot after gates and report only observed results.
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
   - docs/quality/qa-strategy.md
-  - docs/quality/auth-remediation-test-contract.md
-  - tasks/README.md
 referenced_contracts:
   - contracts/frozen/control-script-v1.json
   - contracts/frozen/auth-contract-v1.json
@@ -225,3 +222,7 @@ Follow the standard AGENTS.md completion format:
 - **BLOCKERS**: None for C1. The copied-skill links block the broader documentation gate, not this guard repair.
 - **FOLLOW-UP TASKS**: `AUTH-CONTRACT-ACTIVATE-03` for active public Auth contract decisions; `AUTH-BE-02` for runtime negative paths after C2; GOV link repair for the 30 copied-skill links.
 - **CURRENT-STATE UPDATED**: YES, with C1 evidence and the remaining A0/GOV limits.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

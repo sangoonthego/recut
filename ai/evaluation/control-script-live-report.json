@@ -1,0 +1,160 @@
+{
+  "capture": {
+    "taskId": "CS-AI-LIVE-01",
+    "mode": "LIVE",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "startedAt": "2026-10-08T16:01:20.416Z",
+    "requestLimit": 3,
+    "requestCount": 1,
+    "timeoutMs": 30000,
+    "sdkRetries": 0,
+    "status": "FAIL",
+    "contentQualityReview": "PENDING HUMAN REVIEW",
+    "beE2e": "NOT VERIFIED",
+    "cases": [
+      {
+        "name": "serum",
+        "input": {
+          "schemaVersion": "control-script-v1",
+          "taskId": "script_serum",
+          "projectId": "project",
+          "profile": {
+            "id": "profile",
+            "projectId": "project",
+            "productId": "product",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "provenance": {
+              "provider": "deterministic-local",
+              "modelVersion": "1",
+              "promptVersion": "fixture",
+              "configurationVersion": "fixture",
+              "inputDigest": "fixture",
+              "simulated": true,
+              "createdAt": "2026-10-04T00:00:00.000Z"
+            },
+            "facts": {
+              "name": "Serum Mộc",
+              "brand": "Mộc",
+              "category": "Skincare",
+              "summary": "Thông tin do người dùng cung cấp.",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "useCases": [],
+              "evidence": [],
+              "missingFields": [
+                "ingredients",
+                "claims"
+              ]
+            }
+          },
+          "setup": {
+            "id": "setup",
+            "projectId": "project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "createdAt": "2026-10-04T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "vi",
+            "tone": "Tự nhiên",
+            "cta": "Tìm hiểu sản phẩm",
+            "creativeConstraints": [
+              "Chỉ quay sản phẩm"
+            ],
+            "claimSafetyConstraints": [
+              "Không dựng kết quả sử dụng"
+            ]
+          },
+          "angle": {
+            "id": "angle",
+            "projectId": "project",
+            "profileId": "profile",
+            "setupId": "setup",
+            "generationId": "generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "provenance": {
+              "provider": "deterministic-local",
+              "modelVersion": "1",
+              "promptVersion": "fixture",
+              "configurationVersion": "fixture",
+              "inputDigest": "fixture",
+              "simulated": true,
+              "createdAt": "2026-10-04T00:00:00.000Z"
+            },
+            "candidate": {
+              "angleType": "demo",
+              "title": "Texture Demo",
+              "targetProblem": "Muốn hình dung kết cấu sản phẩm.",
+              "corePromise": "Tìm hiểu thông tin sản phẩm và quan sát kết cấu.",
+              "productRole": "Serum được giới thiệu qua bao bì và kết cấu.",
+              "hookDirection": "Mở bằng cận cảnh sản phẩm; quan sát kết cấu nếu có mẫu.",
+              "proofDirection": "Quay bao bì và mẫu sản phẩm; không suy diễn hiệu quả trên da.",
+              "reasonToBelieve": "Thông tin do người dùng cung cấp.",
+              "emotionalDriver": "Chủ động tìm hiểu",
+              "whyFits": "Phù hợp brief ngắn.",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Serum Mộc"
+                }
+              ]
+            }
+          }
+        },
+        "status": "FAIL",
+        "latencyMs": 8290,
+        "observation": {
+          "httpStatus": 429,
+          "failure": "provider"
+        },
+        "validation": "FAIL",
+        "failure": "provider",
+        "providerErrorKind": "provider-error"
+      }
+    ],
+    "pricing": {
+      "inputPerMillion": 0.4,
+      "cachedInputPerMillion": 0.1,
+      "outputPerMillion": 1.6,
+      "checkedOn": "2026-10-08",
+      "source": "https://developers.openai.com/api/docs/models/gpt-4.1-mini"
+    }
+  },
+  "review": {
+    "taskStatus": "PARTIAL",
+    "captureSha256": "e2ea0c499f8916e314d7ad8239115014e1b3960bf519698e6362372a795c360f",
+    "reviewedOn": "2026-10-08",
+    "originalCapturePreserved": true,
+    "canonicalInputValidation": "PASS",
+    "canonicalResultValidation": "NOT_RUN",
+    "failureClassification": "HTTP_429_RATE_LIMIT_OR_QUOTA_UNRESOLVED",
+    "recognizedVendorErrorCode": null,
+    "modelConfigured": "gpt-4.1-mini-2025-04-14",
+    "actualResponseModel": null,
+    "successfulRequests": 0,
+    "requestAttempts": 1,
+    "additionalCases": "NOT_RUN_FIRST_SMOKE_FAILED",
+    "retries": 0,
+    "tokenUsage": null,
+    "estimatedCostUsd": null,
+    "verification": {
+      "mockVerified": "PASS",
+      "liveApiVerified": "NOT_ACHIEVED_HTTP_429",
+      "contentQualityReviewed": "NOT_RUN",
+      "beE2e": "NOT_VERIFIED",
+      "readyForBeIntegration": "NOT_ESTABLISHED"
+    },
+    "note": "Original capture validation=FAIL describes the failed pipeline attempt; no model content was returned and canonical output validation was not executed. The runner now records NOT_RUN for transport rejection and preserves uncertainty for unrecognized HTTP 429 metadata."
+  }
+}

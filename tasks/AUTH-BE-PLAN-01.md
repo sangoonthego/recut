@@ -31,16 +31,12 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - tasks/AUTH-PLAN-01.md
-  - tasks/AUTH-PLAN-02.md
-  - docs/implementation/auth-plan.md
-  - docs/implementation/backend-plan.md
   - docs/engineering/tech-stack.md
+  - tasks/AUTH-PLAN-02.md
+  - docs/product/pipeline-contract.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -136,3 +132,7 @@ current-state update status.
   signup/session/provisioning/error policy, then AUTH-BE-01 maps Case IDs to automated tests and
   runs pre-code baseline. A0 FE/integration remains separate owner work.
 - CURRENT-STATE UPDATED: NO; auth implementation reality is unchanged. Commit/push not performed.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

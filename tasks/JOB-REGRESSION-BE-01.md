@@ -33,32 +33,21 @@ protected_paths:
   - package.json
   - package-lock.json
   - compose.yaml
+  - docs/quality/qa-strategy.md
+  - docs/architecture/app-architecture.md
 contract_mutation: false
 cross_layer_mutation: false
 generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
-  - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - tasks/README.md
+  - docs/architecture/app-architecture.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - docs/engineering/api-contract.md
   - docs/quality/qa-strategy.md
-  - docs/quality/backend-test-contract.md
-  - docs/quality/job-regression-test-contract.md
-  - docs/implementation/job-regression-be-plan.md
-  - docs/engineering/development-conventions.md
+  - docs/engineering/tech-stack.md
   - docs/report/current-state.md
-  - server/AGENTS.md
-  - server/src/AGENTS.md
-  - server/src/shared/README.md
-  - server/src/modules/product-profile/README.md
-  - server/src/workflows/generate-product-profile/README.md
-  - tests/README.md
+  - .agents/skills/backend/SKILL.md
 referenced_contracts:
   - contracts/openapi/public.json
   - contracts/schemas/foundation.json
@@ -113,7 +102,7 @@ không mở rộng bảo vệ hoặc đổi product intent để hoàn thành te
 
 Các đường dẫn frontmatter là HARD_PROTECTED. Test Contract là oracle từ nguồn đã chốt, không được
 nới assertions để hợp thức hóa code. Contract/schema, migration, secrets, routing/auth và adjacent
-features giữ nguyên. Evidence dùng .agent-runs/job-regression-be-01 theo convention của repository.
+features giữ nguyên. Evidence nằm trong Active teamwork summary; không tạo report family. Original baseline thiếu: không giả lập hoặc ghi đè bằng chứng.
 
 ## Implementation Requirements
 
@@ -131,7 +120,7 @@ features giữ nguyên. Evidence dùng .agent-runs/job-regression-be-01 theo con
 
 ## Test Contract
 
-Matrix: [job-regression-test-contract.md](../docs/quality/job-regression-test-contract.md), revision v1.
+Matrix: [job-regression-test-contract.md](../docs/quality/qa-strategy.md#job-cases), revision v1.
 Scenario definition: READY theo frozen sources; automation: NOT_WRITTEN; baseline/final: NOT_RUN.
 Pin SHA-256 của matrix và Git commit contract lúc activate, lưu trong run evidence. Không ghi RED hồi tố.
 JR-TC-001 đến JR-TC-015 là required; mapping và Given/When/Then nằm trong matrix.
@@ -168,7 +157,7 @@ npm.cmd run boundaries:check
 npm.cmd run docs:check
 npm.cmd run db:check
 npm.cmd run build
-npm.cmd run task:check -- --task JOB-REGRESSION-BE-01 --baseline .agent-runs/job-regression-be-01/scope-baseline.json
+npm.cmd run task:check -- --task JOB-REGRESSION-BE-01 --baseline .recut-data/governance/job-regression-be-01/scope-baseline.json
 git -c safe.directory=D:/Hoclaptrinh/PBL6/recut diff --check
 ```
 
@@ -194,50 +183,15 @@ Thêm TEST CONTRACT/hash, BASELINE, CASE COVERAGE cho mọi ID và các NOT_RUN/
 Tách task-local delta khỏi pre-existing dirty work; scope checker kiểm tra paths, không chứng minh semantics
 hay thứ tự tests-before-code.
 
-## Final Report
 
-TASK: JOB-REGRESSION-BE-01
-TYPE: BE
-STATUS: PARTIAL
-SUMMARY: Product Profile Job cancellation and state-field regression implemented and verified across unit/Fastify layers. postgresProductProfileRepository.ts updated with transactional row-level lock (FOR UPDATE OF j) serializing cancel against worker claim, resetting status to CANCELLED and atomically clearing stage, errorCode, and errorMessage with timestamps. mappers.ts updated with strict error isolation gating error to FAILED_RETRYABLE and FAILED_FINAL states only and gating result to SUCCEEDED state, strictly satisfying foundation.json Job schema invariant "not": {"required": ["error"]} and eliminating Fastify HTTP 500 errors. 12/12 unit/HTTP injection tests in tests/job-regression.test.ts PASS (all 5 baseline failures resolved). PostgreSQL Testcontainers suite tests/database/job-regression.test.ts authored for 12 database scenarios; runtime container execution is UNAVAILABLE due to inactive host Docker daemon. Per tasks/JOB-REGRESSION-BE-01.md (lines 146, 187) and AGENTS.md, status is PARTIAL pending host Docker daemon availability for Testcontainers integration execution.
-FILES CHANGED:
-  - tasks/JOB-REGRESSION-BE-01.md
-  - server/src/shared/persistence/postgresProductProfileRepository.ts
-  - server/src/workflows/generate-product-profile/mappers.ts
-  - tests/job-regression.test.ts
-  - tests/database/job-regression.test.ts
-  - docs/report/current-state.md
-ALLOWED PATH VIOLATIONS: NONE
-PROTECTED PATH MODIFICATIONS: NONE
-CONTRACT MODIFICATIONS: NONE
-OUT-OF-SCOPE CHANGES: NONE
-VALIDATION:
-  - `node --import tsx --test tests/job-regression.test.ts`: PASS (12/12 tests across 7 suites)
-  - `node --import tsx --test tests/product-profile.test.ts`: PASS (4/4 tests)
-  - `node --import tsx --test tests/error-handling.test.ts`: PASS (12/12 tests)
-  - `npm.cmd run typecheck`: PASS (0 compiler diagnostics)
-  - `npm.cmd run lint`: PASS (0 errors, 10 pre-existing UI warnings)
-  - `docker info`: Host Docker engine offline; `tests/database/job-regression.test.ts` container execution marked UNAVAILABLE per AGENTS.md
-BLOCKERS: Host Docker daemon offline (`//./pipe/dockerDesktopLinuxEngine` not accessible); PostgreSQL Testcontainers runtime execution remains UNAVAILABLE per lines 146 & 187 of this specification and AGENTS.md.
-FOLLOW-UP TASKS: Start host Docker daemon and execute `node --import tsx --test --test-concurrency=1 tests/database/job-regression.test.ts` to promote task status from PARTIAL to DONE.
-CURRENT-STATE UPDATED: YES
+## Reading map
 
-TEST CONTRACT: docs/quality/job-regression-test-contract.md (v1, SHA-256: 344603A2F12D8BF8C2CB7C58AC7AD5AC78021B41633A647942C6BE4F1A797D52)
-BASELINE: Recorded in Phase 2 baseline report (`tests/job-regression.test.ts`: 7 PASS, 5 FAIL across JR-TC-010 and JR-TC-009)
-CASE COVERAGE:
-  - JR-TC-001: PASS (HTTP unit reproduction in `tests/job-regression.test.ts`; authored in `tests/database/job-regression.test.ts`)
-  - JR-TC-002: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-003: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-004: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-005: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-006: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-007: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-008: PASS (in `tests/job-regression.test.ts`)
-  - JR-TC-009: PASS (in `tests/job-regression.test.ts`; authored in `tests/database/job-regression.test.ts`)
-  - JR-TC-010: PASS (in `tests/job-regression.test.ts`)
-  - JR-TC-011: PASS (in `tests/job-regression.test.ts`; authored in `tests/database/job-regression.test.ts`)
-  - JR-TC-012: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-013: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-  - JR-TC-014: PASS (in `tests/job-regression.test.ts`)
-  - JR-TC-015: Authored in `tests/database/job-regression.test.ts` (UNAVAILABLE at runtime due to host Docker inactivity)
-UNAVAILABLE RUNTIME CASES: Database integration execution in `tests/database/job-regression.test.ts` classified as UNAVAILABLE due to host Docker daemon inactive (`//./pipe/dockerDesktopLinuxEngine` not accessible).
+Documentation-only routing revision authorized by DOC-REDESIGN-IMPL-01. Required-reading file destinations migrated; original allowed/protected path lists and product scope retain historical authority, not permission to recreate retired docs or widen business work. Original specification/report is recoverable at 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/JOB-REGRESSION-BE-01.md. Explicitly load applicable skill and relevant SOT sections; full frozen semantics before implementation.
+
+## Active teamwork summary
+
+Owner: original task owner; orchestrator alone updates this section. Status: PARTIAL original report retained historically. Later BE-02 verified Job P0: Node 13/13, focused PostgreSQL 17/17 and all 15 JR + 10 JRR IDs. Do not fabricate the original pre-code behavioral RED; original run directory was missing before migration.
+
+Historical source: 017379772df4e9d6fe5af45580d88681b8ebc9c5:tasks/JOB-REGRESSION-BE-01.md. No acceptance result was rerun/promoted by documentation migration. Immutable scope baselines are preserved separately; relocated evidence is not new authority and old ownership/reading hashes must not be rewritten.
+
+Documentation migration protection transfer: retired exact protected paths remain historical guards and their consolidated destinations are additionally HARD_PROTECTED (whole-file, conservatively). No allowed product path was widened; a shared destination conflict requires separately reviewed scope, not a bypass. Original authority hashes are retained and direct old-baseline comparison must reject these explicit reading/protection revisions.

@@ -31,16 +31,12 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
   - docs/engineering/tech-stack.md
-  - docs/index.md
-  - docs/implementation/auth-be-plan.md
-  - docs/implementation/auth-plan.md
-  - docs/implementation/backend-plan.md
+  - server/README.md
+  - docs/product/pipeline-contract.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -148,3 +144,7 @@ current-state update status. No full runtime suite is needed for documentation-o
   authorized AUTH-BE-01 prepares its own Test Contract and baseline. No runtime task activated.
 - CURRENT-STATE UPDATED: YES, planning focus and selected-policy pointers only; auth runtime
   remains unimplemented. No commit or push performed.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

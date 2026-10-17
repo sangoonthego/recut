@@ -1,0 +1,147 @@
+{
+  "capture": {
+    "taskId": "CS-AI-GEMINI-01",
+    "provider": "gemini",
+    "mode": "LIVE",
+    "model": "gemini-3.8-flash",
+    "startedAt": "2026-10-08T17:16:23.545Z",
+    "requestLimit": 3,
+    "requestCount": 1,
+    "timeoutMs": 60000,
+    "sdkRetries": 0,
+    "status": "FAIL",
+    "contentQualityReview": "PENDING HUMAN REVIEW",
+    "beE2e": "NOT VERIFIED",
+    "cases": [
+      {
+        "name": "serum",
+        "input": {
+          "schemaVersion": "control-script-v1",
+          "taskId": "script_serum",
+          "projectId": "project",
+          "profile": {
+            "id": "profile",
+            "projectId": "project",
+            "productId": "product",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "provenance": {
+              "provider": "deterministic-local",
+              "modelVersion": "1",
+              "promptVersion": "fixture",
+              "configurationVersion": "fixture",
+              "inputDigest": "fixture",
+              "simulated": true,
+              "createdAt": "2026-10-04T00:00:00.000Z"
+            },
+            "facts": {
+              "name": "Serum Mộc",
+              "brand": "Mộc",
+              "category": "Skincare",
+              "summary": "Thông tin do người dùng cung cấp.",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "useCases": [],
+              "evidence": [],
+              "missingFields": [
+                "ingredients",
+                "claims"
+              ]
+            }
+          },
+          "setup": {
+            "id": "setup",
+            "projectId": "project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "createdAt": "2026-10-04T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "vi",
+            "tone": "Tự nhiên",
+            "cta": "Tìm hiểu sản phẩm",
+            "creativeConstraints": [
+              "Chỉ quay sản phẩm"
+            ],
+            "claimSafetyConstraints": [
+              "Không dựng kết quả sử dụng"
+            ]
+          },
+          "angle": {
+            "id": "angle",
+            "projectId": "project",
+            "profileId": "profile",
+            "setupId": "setup",
+            "generationId": "generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-10-04T00:00:00.000Z",
+            "provenance": {
+              "provider": "deterministic-local",
+              "modelVersion": "1",
+              "promptVersion": "fixture",
+              "configurationVersion": "fixture",
+              "inputDigest": "fixture",
+              "simulated": true,
+              "createdAt": "2026-10-04T00:00:00.000Z"
+            },
+            "candidate": {
+              "angleType": "demo",
+              "title": "Texture Demo",
+              "targetProblem": "Muốn hình dung kết cấu sản phẩm.",
+              "corePromise": "Tìm hiểu thông tin sản phẩm và quan sát kết cấu.",
+              "productRole": "Serum được giới thiệu qua bao bì và kết cấu.",
+              "hookDirection": "Mở bằng cận cảnh sản phẩm; quan sát kết cấu nếu có mẫu.",
+              "proofDirection": "Quay bao bì và mẫu sản phẩm; không suy diễn hiệu quả trên da.",
+              "reasonToBelieve": "Thông tin do người dùng cung cấp.",
+              "emotionalDriver": "Chủ động tìm hiểu",
+              "whyFits": "Phù hợp brief ngắn.",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Serum Mộc"
+                }
+              ]
+            }
+          }
+        },
+        "status": "FAIL",
+        "latencyMs": 2680,
+        "observation": {
+          "httpStatus": 503,
+          "failure": "provider",
+          "retryable": true,
+          "errorCode": "UNAVAILABLE"
+        },
+        "validation": "NOT_RUN",
+        "failure": "provider",
+        "providerErrorKind": "provider-error"
+      }
+    ]
+  },
+  "review": {
+    "taskStatus": "PARTIAL",
+    "mockVerified": true,
+    "liveApiVerified": false,
+    "contentQualityReviewed": false,
+    "beE2eVerified": false,
+    "canonicalResultValidation": "NOT_RUN",
+    "liveError": "HTTP 503 UNAVAILABLE",
+    "requestsMade": 1,
+    "noRetries": true,
+    "optionalCases": "NOT_RUN",
+    "tokenUsage": null,
+    "estimatedCostUsd": null,
+    "billingTier": "UNKNOWN",
+    "quotaAndModelAccess": "TODO_VERIFY",
+    "currentStateUpdated": false
+  }
+}

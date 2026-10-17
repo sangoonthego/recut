@@ -29,13 +29,11 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - docs/quality/backend-test-contract.md
-  - docs/implementation/auth-be-plan.md
+  - docs/quality/qa-strategy.md
+  - server/README.md
   - tasks/AUTH-CONTRACT-01.md
   - tasks/AUTH-BE-01.md
   - docs/report/current-state.md
@@ -198,3 +196,7 @@ Verdict: IMPLEMENTED / INDEPENDENT ACCEPTANCE PARTIAL. Passing suites do not cov
 above negative paths. Recommend scoped CONTRACT and BE remediation with pre-change tests,
 then revalidate all required gates and repair GOV-owned copied documentation links.
 ```
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.

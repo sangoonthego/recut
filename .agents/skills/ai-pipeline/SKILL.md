@@ -5,41 +5,22 @@ description: Implement or evaluate ReCut structured AI capabilities and controll
 
 # ai-pipeline
 
-## Purpose and use
+<a id="rules"></a>
 
-Implement or evaluate ReCut structured AI capabilities and controlled-variant planning boundaries.
+## Required context and rules
 
-## Required context
+Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
 
-Read [root AGENTS](../../../AGENTS.md),
-[architecture](../../../docs/architecture/app-architecture.md) and
-[technology stack](../../../docs/engineering/tech-stack.md). Consult the
-[registry](../../../docs/index.md) for additional topic-specific sources.
+Explicitly load AI guide relevant capability/provider handoff, architecture boundaries and complete internal-ai/foundation schemas. For research/runtime choices load relevant stack/ML sections, not every historical report.
 
-## Audit and implementation workflow
+Organize real capabilities, not empty model folders. Receive/return validated structured IO. AI has no business DB writes or lifecycle authority; it never owns business state, experiment identity or Job transitions. Provider SDK/types remain behind adapters and outside domain/public DTOs. Audit factory, port, adapter, caller, prompt/context and grounding/claim safety.
 
-Read ai/AGENTS.md and internal contracts. Audit capability callers and provenance. Keep provider adapters stateless, validate structured IO, then let BE enforce business rules. Distinguish planner/validator from future trained video generator; no training or paid calls without authority.
+Capture trusted provider/model/prompt/config versions, exact input digest, execution timestamp and simulation status. Canonical validation follows vendor projection; valid schema is not semantic/clinical safety. No fake fallback silently replacing a real failure. Distinguish MOCK VERIFIED, LIVE API VERIFIED, CONTENT QUALITY REVIEWED and BE E2E; HTTP rejection proves no entitlement/schema/cost success.
 
-## Protected areas
+External cost/retry limits are task-authorized; explicit live opt-in, timeout and bounded attempts. No training, weights/downloads or paid providers absent authority. Step 6 uses pretrained video + LoRA/adapter research; planners/retrieval/validators need not be trained models. Parameter locks do not prove perceptual output preservation. No provider has lifecycle/persistence authority; BE-side adapters remain BE-owned.
 
-Keep unrelated changes, approved artifacts and demo facts intact. Contracts/architecture
-changes require task scope; generated code is regenerated only. Never edit secrets,
-production configuration or migrations merely to pass a test. This skill does not authorize
-external mutations or expand the user's request.
+Run applicable ai:check, contract/type/tests/boundaries; evaluate structured validity, lineage and changed/locked attributes. Report mock/live coverage and limitations honestly.
 
-## Validation
+## Safety and completion
 
-From repository root, use relevant actual commands:
-
-```text
-npm run ai:check
-npm run contracts:check
-npm run typecheck
-npm run test
-npm run boundaries:check
-```
-
-## Acceptance and report
-
-Structured outputs and provenance verified; no business DB ownership; mock vs real model coverage explicit.
-Report audited paths, implemented behavior, actual validation results and remaining limits.
+This skill cannot expand task permission. Preserve unrelated edits, approved artifacts/demo facts, secrets, immutable migrations and frozen contracts; generated code only through approved regeneration. Follow [task execution](../../../tasks/README.md#execution) for recorded support, three-cycle repair and HARD_STOP. After applicable PASS, re-read/update current-state for material verified changes and report every standard field.

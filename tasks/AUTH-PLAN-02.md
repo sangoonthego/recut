@@ -30,15 +30,11 @@ contract_mutation: false
 cross_layer_mutation: false
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
+  - tasks/README.md
   - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
-  - tasks/AUTH-PLAN-01.md
   - docs/engineering/tech-stack.md
-  - docs/implementation/backend-plan.md
+  - docs/product/pipeline-contract.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -132,3 +128,7 @@ Standard task fields, exact changed paths, validation, remaining decisions and c
 - BLOCKERS: NONE for the plan. FOLLOW-UP TASKS: review D1–D10 through AUTH-CONTRACT-01, then scope
   AUTH-GUARD-01, AUTH-BE-01, AUTH-FE-01 and AUTH-INTEGRATION-01. No implementation task activated.
 - CURRENT-STATE UPDATED: NO; auth implementation reality is unchanged. Commit/push not performed.
+
+## Active teamwork summary
+
+AUTH-MERGE-01 mechanically remapped `required_reading` to existing canonical sources. Original scope, status, frozen decisions and historical report text remain intact; retired paths and their exact content remain available in the pre-merge Git parent.
