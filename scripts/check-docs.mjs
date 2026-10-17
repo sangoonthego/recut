@@ -17,7 +17,11 @@ export const permanentMarkdown = [
 ];
 export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01',
   'JOB-REGRESSION-BE-01', 'JOB-REGRESSION-PLAN-02', 'TASK-ARCH01', 'CS-CONTRACT-01', 'DOC-REDESIGN-IMPL-01',
-  'BE-DEVELOPER-GUIDE-01']; // Exact human-approved guide/task retention; no general DONE exemption.
+  'BE-DEVELOPER-GUIDE-01',
+  // Exact pre-merge Auth/BE document task history retained after route review in AUTH-MERGE-01.
+  'AUTH-BE-01', 'AUTH-BE-02', 'AUTH-BE-PLAN-01', 'AUTH-CONTRACT-GUARD-02',
+  'AUTH-DOCS-01', 'AUTH-GIT-SPLIT-01', 'AUTH-PLAN-02', 'AUTH-REVIEW-01',
+  'BE-DOCS-CLEANUP-01', 'AUTH-MERGE-01']; // No general DONE exemption.
 export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed guide task evidence.
 const generatedRoots = /^(?:node_modules|dist|dist-ssr|test-results|playwright-report)\//;
 

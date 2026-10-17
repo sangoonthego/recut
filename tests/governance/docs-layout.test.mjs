@@ -13,7 +13,7 @@ const repo = fileURLToPath(new URL('../../', import.meta.url));
 const read = path => readFileSync(resolve(repo, path), 'utf8');
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 function taskExample(id, status = 'ACTIVE') {
-  const template = read('tasks/_templates/TASK.md');
+  const template = read('tasks/_templates/TASK.md').replaceAll('\r\n', '\n');
   const metadata = template.match(/^### GOVERNANCE_POLICY\n\n~~~yaml\n([\s\S]*?)\n~~~/m)[1]
     .replace('TEMPLATE-GOVERNANCE-POLICY', id).replace('status: DRAFT', `status: ${status}`);
   const body = template.slice(template.indexOf('## Objective'), template.indexOf('## Role examples'))

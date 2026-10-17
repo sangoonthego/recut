@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { buildFastifyApp, type FastifyAppServices } from '../server/src/fastify-app';
+import { buildFastifyApp, type FastifyAppServices, type UserProvisioner } from '../server/src/fastify-app';
 import { createDatabaseContext, type RecutDatabase } from '../server/src/shared/database/client';
 import type { FoundationRepository } from '../server/src/modules/foundation/repository';
 import type { BootstrapDependencies } from '../server/src/app/bootstrap/start-backend';
@@ -98,12 +98,15 @@ test('BA-TC-003: compatibility paths preserve constructor/error/pool identity wi
 
 test('BA-TC-004: runtime config preserves token/port validation and loopback defaults', async () => {
   const { runtimeConfig } = await scaffold<typeof import('../server/src/infrastructure/config/runtime')>('infrastructure/config/runtime');
-  assert.throws(() => runtimeConfig({}), /RECUT_DEV_TOKEN/);
+  assert.throws(() => runtimeConfig({}), /AUTH_MODE/);
+  assert.throws(() => runtimeConfig({ AUTH_MODE: 'dev' }), /RECUT_DEV_TOKEN/);
   const token = 'architecture-test-token-24-chars';
-  for (const port of ['0', '65536', '1.5', 'invalid']) assert.throws(() => runtimeConfig({ RECUT_DEV_TOKEN: token, PORT: port }), /Invalid PORT/);
-  assert.equal(runtimeConfig({ RECUT_DEV_TOKEN: token }).port, 3001);
-  assert.equal(runtimeConfig({ RECUT_DEV_TOKEN: token, PORT: '4100' }).port, 4100);
-  assert.equal(runtimeConfig({ RECUT_DEV_TOKEN: token }).ownerId, '00000000-0000-4000-8000-000000000001');
+  for (const port of ['0', '65536', '1.5', 'invalid']) assert.throws(() => runtimeConfig({ AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token, PORT: port }), /Invalid PORT/);
+  assert.equal(runtimeConfig({ AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token }).port, 3001);
+  assert.equal(runtimeConfig({ AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token, PORT: '4100' }).port, 4100);
+  const devConfig = runtimeConfig({ AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token });
+  assert.equal(devConfig.mode, 'dev');
+  if (devConfig.mode === 'dev') assert.equal(devConfig.ownerId, '00000000-0000-4000-8000-000000000001');
 });
 
 function manualScheduler() {
@@ -148,7 +151,7 @@ function bootstrapFixture(failure?: 'check' | 'recovery' | 'listen', ownerExists
   const database = { db: {} as RecutDatabase, check: async () => { calls.push('check'); if (failure === 'check') throw new Error('startup-check'); },
     close: async () => { calls.push('pool-close'); } };
   const foundation = { findUser: async () => { calls.push('find-owner'); return ownerExists ? {} : undefined; },
-    createUser: async (input: { id?: string; email: string }) => { calls.push('seed'); assert.equal(input.id, '00000000-0000-4000-8000-000000000001'); return {}; } } as unknown as FoundationRepository;
+    createUser: async (input: { id?: string; email: string }) => { calls.push('seed'); assert.equal(input.id, '00000000-0000-4000-8000-000000000001'); return {}; } } as unknown as FoundationRepository & UserProvisioner;
   const dependencies: BootstrapDependencies = {
     createDatabase: () => { calls.push('pool'); return database; },
     createFoundation: db => { assert.equal(db, database.db); calls.push('foundation'); return foundation; },
@@ -160,6 +163,7 @@ function bootstrapFixture(failure?: 'check' | 'recovery' | 'listen', ownerExists
       })) };
     },
     createServer: (_services, identities) => {
+      assert.ok('get' in identities && typeof identities.get === 'function', 'Injected dev bootstrap must retain the token-map compatibility seam');
       assert.equal(identities.get('architecture-test-token-24-chars'), '00000000-0000-4000-8000-000000000001');
       calls.push('server');
       return { log: { error: () => undefined },
@@ -176,7 +180,7 @@ function bootstrapFixture(failure?: 'check' | 'recovery' | 'listen', ownerExists
 test('BA-TC-006: explicit bootstrap retains startup order, worker registration and idempotent close', async () => {
   const { startBackend } = await scaffold<typeof import('../server/src/app/bootstrap/start-backend')>('app/bootstrap/start-backend');
   const fixture = bootstrapFixture();
-  const runtime = await startBackend({ env: { RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies });
+  const runtime = await startBackend({ env: { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies });
   assert.deepEqual(fixture.calls, ['pool', 'check', 'foundation', 'find-owner', 'seed', 'compose', 'server',
     'recover-PRODUCT_PROFILE', 'recover-CREATIVE_ANGLE', 'schedule', 'listen', 'on-SIGINT', 'on-SIGTERM']);
   fixture.scheduler.tick();
@@ -186,7 +190,7 @@ test('BA-TC-006: explicit bootstrap retains startup order, worker registration a
   assert.equal(fixture.calls.filter(call => call === 'server-close').length, 1);
   assert.equal(fixture.signals.size, 0);
   const existing = bootstrapFixture(undefined, true);
-  const existingRuntime = await startBackend({ env: { RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: existing.dependencies });
+  const existingRuntime = await startBackend({ env: { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: existing.dependencies });
   assert.equal(existing.calls.includes('seed'), false);
   await existingRuntime.close();
 });
@@ -194,10 +198,12 @@ test('BA-TC-006: explicit bootstrap retains startup order, worker registration a
 test('BA-TC-004/006: invalid startup acquires nothing; SIGTERM uses the same draining close', async () => {
   const { startBackend } = await scaffold<typeof import('../server/src/app/bootstrap/start-backend')>('app/bootstrap/start-backend');
   const invalid = bootstrapFixture();
-  await assert.rejects(startBackend({ env: {}, dependencies: invalid.dependencies }), /RECUT_DEV_TOKEN/);
+  await assert.rejects(startBackend({ env: {}, dependencies: invalid.dependencies }), /AUTH_MODE/);
+  assert.deepEqual(invalid.calls, []);
+  await assert.rejects(startBackend({ env: { AUTH_MODE: 'dev' }, dependencies: invalid.dependencies }), /RECUT_DEV_TOKEN/);
   assert.deepEqual(invalid.calls, []);
   const fixture = bootstrapFixture();
-  const runtime = await startBackend({ env: { RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies });
+  const runtime = await startBackend({ env: { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies });
   fixture.signals.get('SIGTERM')!();
   await runtime.close();
   assert.equal(fixture.signals.size, 0);
@@ -209,7 +215,7 @@ for (const failure of ['check', 'recovery', 'listen'] as const) {
   test('BA-TC-007: startup ' + failure + ' failure releases resources without replacing original error', async () => {
     const { startBackend } = await scaffold<typeof import('../server/src/app/bootstrap/start-backend')>('app/bootstrap/start-backend');
     const fixture = bootstrapFixture(failure);
-    await assert.rejects(startBackend({ env: { RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies }), new RegExp('startup-' + failure));
+    await assert.rejects(startBackend({ env: { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'architecture-test-token-24-chars' }, dependencies: fixture.dependencies }), new RegExp('startup-' + failure));
     assert.equal(fixture.calls.filter(call => call === 'pool-close').length, 1);
     assert.equal(fixture.calls.filter(call => call === 'server-close').length, failure === 'check' ? 0 : 1);
     assert.equal(fixture.scheduler.stops(), failure === 'listen' ? 1 : 0);

@@ -1,0 +1,107 @@
+{
+  "taskId": "AUTH-CONTRACT-REPAIR-04",
+  "schemaVersion": "auth-contract-v2",
+  "status": "FROZEN",
+  "authority": "Explicit human request / master prompt AUTH-CONTRACT-REPAIR-04.",
+  "predecessor": {
+    "manifestPath": "contracts/frozen/auth-contract-v1.json",
+    "taskId": "AUTH-CONTRACT-01",
+    "schemaVersion": "auth-contract-v1",
+    "sha256": "e63d3f3709e6fa5d4336173228f3bde83ce0ed24e0a5b88da56aad6007987899",
+    "baselineSecurity": "81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca"
+  },
+  "compatibility": "Successor contract defining Supabase Auth / development dual-mode Bearer authentication with approved C2 security oracle (900s JWT lifetime, 5s clock tolerance, HTTPS same-origin JWKS with 30s cooldown and 5s timeout), HTTP errors (401, 404, 409, 503), and environment variables. Preserves all Control Script V1 definitions, components, operations, and ArtifactRef invariants.",
+  "runtimeImplemented": false,
+  "databaseSchemaChanged": false,
+  "digestAlgorithm": "SHA-256 of UTF-8 JSON with recursively sorted object keys; array order preserved.",
+  "securitySpecification": {
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Bearer access token (Supabase Auth JWT in Supabase mode or local dev token in development mode)."
+      }
+    },
+    "constraints": {
+      "maxTokenAge": 900,
+      "requiredClaims": [
+        "exp",
+        "iat"
+      ],
+      "clockToleranceSeconds": {
+        "default": 5,
+        "minimum": 0,
+        "maximum": 5
+      },
+      "jwks": {
+        "timeoutDurationMs": 5000,
+        "cooldownDurationMs": 30000,
+        "requireHttps": true,
+        "sameOriginRequired": true
+      }
+    }
+  },
+  "httpErrors": {
+    "401": {
+      "code": "UNAUTHORIZED",
+      "description": "Missing, expired, forged, or unverified Bearer access token."
+    },
+    "404": {
+      "code": "NOT_FOUND",
+      "description": "Target resource does not exist or belongs to another ownerUserId (tenant isolation)."
+    },
+    "409": {
+      "code": "IDENTITY_COLLISION",
+      "description": "Newly verified subject presents an email already associated with a different subject in ReCut DB."
+    },
+    "503": {
+      "code": "SERVICE_UNAVAILABLE",
+      "description": "Remote authentication provider or key endpoint unavailable (transient retryable error)."
+    }
+  },
+  "environmentVariables": {
+    "AUTH_MODE": {
+      "type": "string",
+      "enum": [
+        "dev",
+        "supabase"
+      ],
+      "required": true,
+      "description": "Explicit authentication mode; no silent dev fallback in supabase mode."
+    },
+    "SUPABASE_JWKS_URL": {
+      "type": "string",
+      "format": "uri",
+      "required": false,
+      "description": "JWKS URI for Supabase JWT verification; can be derived from SUPABASE_JWT_ISSUER or explicitly supplied."
+    },
+    "SUPABASE_JWT_ISSUER": {
+      "type": "string",
+      "format": "uri",
+      "required": true,
+      "description": "Expected issuer claim (iss) for Supabase JWT verification."
+    },
+    "SUPABASE_JWT_AUDIENCE": {
+      "type": "string",
+      "required": true,
+      "description": "Expected audience claim (aud) for Supabase JWT verification (e.g. 'authenticated')."
+    },
+    "AUTH_CLOCK_TOLERANCE_SECONDS": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 5,
+      "description": "Clock skew tolerance in seconds for JWT verification (finite integer >= 0, maximum 5)."
+    }
+  },
+  "review": {
+    "verdict": "APPROVED",
+    "date": "2026-10-16",
+    "record": "tasks/AUTH-CONTRACT-REPAIR-04.md",
+    "scope": "Milestone AUTH-CONTRACT-REPAIR-04 successor freeze manifest."
+  }
+}

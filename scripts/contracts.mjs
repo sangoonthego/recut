@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -14,6 +15,11 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
 export const contractDigest = value => createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+const predecessorManifestPath = 'contracts/frozen/control-script-v1.json';
+// AUTH-CONTRACT-01 reviewed manifest, pinned outside the manifest itself. Status may be REVIEW or FROZEN.
+const reviewedAuthContractV1Digest = '81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca';
+// AUTH-CONTRACT-REPAIR-04 reviewed manifest, pinned outside the manifest itself. Status may be REVIEW or FROZEN.
+const reviewedAuthContractV2Digest = '6c9a68fb286eecf802d23b0e99876e8bc6ce20e962c77731a44c31a1a86768b4';
 const methods = ['get', 'post', 'put', 'patch', 'delete'];
 const requireContract = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -51,7 +57,7 @@ export function assertRouteCoverage(routes, document, manifest) {
   for (const key of registered) requireContract(all.has(key), 'Uncontracted route: ' + key);
 }
 
-export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest) {
+export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest) {
   const checkDefinitions = definitions => {
     for (const [name, hash] of Object.entries(definitions)) {
       requireContract(foundation.$defs[name] && contractDigest(foundation.$defs[name]) === hash,
@@ -67,9 +73,40 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
       document.components.schemas[name] && contractDigest(document.components.schemas[name]) === hash,
       'Frozen component mapping drift: ' + name);
   }
-  requireContract(contractDigest({ security: publicDocument.security,
-    securitySchemes: publicDocument.components.securitySchemes }) === manifest.baseline.security,
-  'Existing auth contract drift');
+  let successor = successorManifest;
+  if (successor === undefined) {
+    try {
+      const v2Path = resolve(fileURLToPath(new URL('../contracts/frozen/auth-contract-v2.json', import.meta.url)));
+      successor = JSON.parse(readFileSync(v2Path, 'utf8'));
+    } catch {
+      try {
+        const v1Path = resolve(fileURLToPath(new URL('../contracts/frozen/auth-contract-v1.json', import.meta.url)));
+        successor = JSON.parse(readFileSync(v1Path, 'utf8'));
+      } catch {
+        successor = null;
+      }
+    }
+  }
+  const publicSecurity = {
+    security: publicDocument.security,
+    securitySchemes: publicDocument.components.securitySchemes,
+  };
+  const publicSecDigest = contractDigest(publicSecurity);
+
+  if (successor && ['REVIEW', 'FROZEN'].includes(successor.status)) {
+    const successorSecWire = successor.securitySpecification ? {
+      security: successor.securitySpecification.security,
+      securitySchemes: successor.securitySpecification.securitySchemes,
+    } : null;
+    const expectedSecDigest = successorSecWire ? contractDigest(successorSecWire) : null;
+    if (publicSecDigest === manifest.baseline.security && expectedSecDigest !== manifest.baseline.security) {
+      requireContract(false, 'Existing auth contract drift: Active security downgrade rejected');
+    }
+    requireContract(expectedSecDigest && publicSecDigest === expectedSecDigest, 'Existing auth contract drift');
+  } else {
+    requireContract(publicSecDigest === manifest.baseline.security, 'Existing auth contract drift');
+  }
+
   for (const [document, operations] of [
     [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations]],
     [internalDocument, [...manifest.baseline.internalOperations, ...manifest.internalOperations]],
@@ -87,6 +124,114 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   oldRef.properties.kind.enum = manifest.baseline.artifactRefKinds;
   requireContract(contractDigest(oldRef) === manifest.baseline.artifactRefDigest, 'Existing ArtifactRef shape drift');
   publicOperationInventory(publicDocument, manifest);
+}
+
+export function verifyPredecessorSha(rawContent, expectedSha) {
+  const lf = String(rawContent).replace(/\r\n/g, '\n');
+  const crlf = lf.replace(/\n/g, '\r\n');
+  const shaLF = createHash('sha256').update(lf).digest('hex');
+  const shaCRLF = createHash('sha256').update(crlf).digest('hex');
+  requireContract(
+    expectedSha === shaLF || expectedSha === shaCRLF,
+    `Predecessor sha256 mismatch: expected ${expectedSha}, got LF:${shaLF} or CRLF:${shaCRLF}`
+  );
+}
+
+export function validateSuccessorFreeze(predecessorManifest, successorManifest, predecessorRawContent) {
+  const isV1 = successorManifest.taskId === 'AUTH-CONTRACT-01';
+  const isV2 = ['AUTH-CONTRACT-REPAIR-04', 'AUTH-CONTRACT-02'].includes(successorManifest.taskId);
+
+  requireContract(
+    (isV1 || isV2) && ['REVIEW', 'FROZEN'].includes(successorManifest.status),
+    'Invalid successor freeze manifest'
+  );
+  requireContract(successorManifest.predecessor, 'Successor freeze must declare predecessor');
+  requireContract(predecessorManifest.status === 'FROZEN', 'Predecessor manifest must be FROZEN');
+  requireContract(
+    successorManifest.predecessor.taskId === predecessorManifest.taskId,
+    'Predecessor taskId mismatch: expected ' + predecessorManifest.taskId + ', got ' + successorManifest.predecessor.taskId
+  );
+  requireContract(
+    successorManifest.predecessor.schemaVersion === predecessorManifest.schemaVersion,
+    'Predecessor schemaVersion mismatch: expected ' + predecessorManifest.schemaVersion + ', got ' + successorManifest.predecessor.schemaVersion
+  );
+
+  if (isV1) {
+    requireContract(
+      successorManifest.predecessor.baselineSecurity === predecessorManifest.baseline?.security,
+      'Predecessor baselineSecurity mismatch'
+    );
+    requireContract(
+      successorManifest.predecessor.manifestPath === predecessorManifestPath,
+      'Predecessor manifestPath mismatch: expected ' + predecessorManifestPath
+    );
+  } else {
+    requireContract(
+      successorManifest.predecessor.baselineSecurity === reviewedAuthContractV1Digest,
+      'Predecessor baselineSecurity mismatch'
+    );
+    requireContract(
+      successorManifest.predecessor.manifestPath === 'contracts/frozen/auth-contract-v1.json',
+      'Predecessor manifestPath mismatch: expected contracts/frozen/auth-contract-v1.json'
+    );
+  }
+
+  requireContract(
+    successorManifest.securitySpecification?.securitySchemes?.bearerAuth?.scheme === 'bearer',
+    'Invalid successor security specification: bearerAuth required'
+  );
+
+  if (isV1) {
+    requireContract(
+      successorManifest.httpErrors?.['401']?.code === 'UNAUTHORIZED' &&
+      successorManifest.httpErrors?.['404']?.code === 'NOT_FOUND' &&
+      successorManifest.httpErrors?.['409']?.code === 'IDENTITY_COLLISION',
+      'Invalid successor httpErrors specification'
+    );
+  } else {
+    requireContract(
+      successorManifest.httpErrors?.['401']?.code === 'UNAUTHORIZED' &&
+      successorManifest.httpErrors?.['404']?.code === 'NOT_FOUND' &&
+      successorManifest.httpErrors?.['409']?.code === 'IDENTITY_COLLISION' &&
+      successorManifest.httpErrors?.['503']?.code === 'SERVICE_UNAVAILABLE',
+      'Invalid successor httpErrors specification'
+    );
+    const constraints = successorManifest.securitySpecification?.constraints;
+    requireContract(
+      constraints &&
+      constraints.maxTokenAge === 900 &&
+      Array.isArray(constraints.requiredClaims) &&
+      constraints.requiredClaims.includes('exp') &&
+      constraints.requiredClaims.includes('iat') &&
+      constraints.clockToleranceSeconds?.default === 5 &&
+      constraints.clockToleranceSeconds?.minimum === 0 &&
+      constraints.clockToleranceSeconds?.maximum === 5 &&
+      constraints.jwks?.timeoutDurationMs === 5000 &&
+      constraints.jwks?.cooldownDurationMs === 30000 &&
+      constraints.jwks?.requireHttps === true &&
+      constraints.jwks?.sameOriginRequired === true,
+      'Invalid successor securitySpecification constraints'
+    );
+  }
+
+  let raw = predecessorRawContent;
+  if (raw === undefined) {
+    const targetPath = resolve(fileURLToPath(new URL('../', import.meta.url)), successorManifest.predecessor.manifestPath);
+    raw = readFileSync(targetPath, 'utf8');
+  }
+  verifyPredecessorSha(raw, successorManifest.predecessor.sha256);
+
+  if (isV1) {
+    requireContract(
+      contractDigest({ ...successorManifest, status: 'FROZEN' }) === reviewedAuthContractV1Digest,
+      'Unreviewed successor freeze manifest drift'
+    );
+  } else {
+    requireContract(
+      contractDigest({ ...successorManifest, status: 'FROZEN' }) === reviewedAuthContractV2Digest,
+      'Unreviewed successor freeze manifest drift'
+    );
+  }
 }
 
 /** Structural OpenAPI validation alone does not validate every unused 3.1 Schema Object. */
@@ -130,8 +275,23 @@ export async function runContracts(mode = 'check') {
   }
   const foundation = JSON.parse(await readFile(new URL('../contracts/schemas/foundation.json', import.meta.url), 'utf8'));
   validateJsonSchemas(foundation, documents);
-  const manifest = JSON.parse(await readFile(new URL('../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8'));
-  validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, manifest);
+
+  const csUrl = new URL('../contracts/frozen/control-script-v1.json', import.meta.url);
+  const csRaw = await readFile(csUrl, 'utf8');
+  const csManifest = JSON.parse(csRaw);
+
+  const authV1Url = new URL('../contracts/frozen/auth-contract-v1.json', import.meta.url);
+  const authV1Raw = await readFile(authV1Url, 'utf8');
+  const authV1Manifest = JSON.parse(authV1Raw);
+
+  const authV2Url = new URL('../contracts/frozen/auth-contract-v2.json', import.meta.url);
+  const authV2Raw = await readFile(authV2Url, 'utf8');
+  const authV2Manifest = JSON.parse(authV2Raw);
+
+  validateSuccessorFreeze(csManifest, authV1Manifest, csRaw);
+  validateSuccessorFreeze(authV1Manifest, authV2Manifest, authV1Raw);
+  validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest);
+
   for (const { name, url } of documents) {
     if (mode !== 'validate') {
       const generated = '// Generated by npm run contracts:generate. Do not edit.\n' + astToString(await openapiTS(new URL(url)));
@@ -147,5 +307,10 @@ export async function runContracts(mode = 'check') {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await runContracts(process.argv[2] ?? 'check');
+  try {
+    await runContracts(process.argv[2] ?? 'check');
+  } catch (err) {
+    console.error('Contract verification failed:', err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
 }

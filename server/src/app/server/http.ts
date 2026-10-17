@@ -1,15 +1,26 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
-import Fastify, { type FastifyReply } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import Fastify, { type FastifyReply, type FastifyServerOptions } from 'fastify';
 import { ContractViolation, validateContract } from '../../../../contracts/runtime';
 import { AppError, errorDto } from '../../shared/errors';
+import type { IdentityVerifier, VerifiedPrincipal } from '../../modules/auth/domain/identityVerifier';
+import { DevIdentityVerifier } from '../../modules/auth/infrastructure/adapters/devIdentityVerifier';
 
 type SchemaName = Parameters<typeof validateContract>[0];
 
-function tokenOwner(authorization: string | undefined, identities: ReadonlyMap<string, string>) {
-  const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
-  const supplied = Buffer.from(token);
-  return [...identities].find(([candidate]) => Buffer.byteLength(candidate) === supplied.length
-    && timingSafeEqual(Buffer.from(candidate), supplied))?.[1];
+export interface UserProvisioner {
+  findOrProvisionUser(principal: VerifiedPrincipal): Promise<{ id: string; status?: string | null }>;
+}
+
+export interface AuthOptions {
+  verifier?: IdentityVerifier;
+  mode?: 'dev' | 'supabase';
+  userRepository?: UserProvisioner;
+}
+
+export type AuthConfig = ReadonlyMap<string, string> | AuthOptions;
+
+function isIdentityMap(config: AuthConfig): config is ReadonlyMap<string, string> {
+  return config instanceof Map || ('get' in config && typeof config.get === 'function');
 }
 
 export function send(reply: FastifyReply, status: number, schema: SchemaName, value: unknown) {
@@ -33,7 +44,11 @@ function fastifyCode(error: unknown, code: string) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 }
 
-export function createHttpServer(identities: ReadonlyMap<string, string>, logger = true) {
+export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOptions['logger'] = true) {
+  const verifier: IdentityVerifier | undefined = isIdentityMap(authConfig)
+    ? new DevIdentityVerifier(authConfig)
+    : authConfig.verifier;
+  const userRepository = isIdentityMap(authConfig) ? undefined : authConfig.userRepository;
   const app = Fastify({
     logger,
     bodyLimit: 64 * 1024,
@@ -48,9 +63,23 @@ export function createHttpServer(identities: ReadonlyMap<string, string>, logger
     reply.header('Cache-Control', 'no-store');
     reply.header('X-Request-Id', request.id);
     if (request.url === '/api/v1/health') return;
-    const ownerUserId = tokenOwner(request.headers.authorization, identities);
-    if (!ownerUserId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
-    request.ownerUserId = ownerUserId;
+    const token = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
+    if (!token) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+    if (!verifier) throw new AppError(500, 'INTERNAL_ERROR', 'Authentication verifier not configured.');
+
+    const result = await verifier.verify(token);
+    if (result.kind === 'invalid') throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+    if (result.kind === 'unavailable') {
+      throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Authentication service unavailable.', {}, true);
+    }
+
+    if (userRepository) {
+      const user = await userRepository.findOrProvisionUser(result.principal);
+      if (user.status === 'disabled') throw new AppError(401, 'UNAUTHORIZED', 'Account is disabled.');
+      request.ownerUserId = user.id;
+    } else {
+      request.ownerUserId = result.principal.subject;
+    }
   });
 
   app.setNotFoundHandler(() => { throw new AppError(404, 'NOT_FOUND', 'Endpoint not found.'); });

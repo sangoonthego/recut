@@ -1161,7 +1161,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Local RECut development token in this implementation; not production identity."
+        "description": "Bearer access token (Supabase Auth JWT in Supabase mode or local dev token in development mode)."
       }
     },
     "schemas": {
