@@ -3,7 +3,7 @@ task_id: BE-ARCH-SCAFFOLD-01
 task_type: BE
 owner: BE
 feature: backend-architecture-foundation
-status: PARTIAL
+status: DONE
 allowed_paths:
   - server/src/main.ts
   - server/src/fastify-app.ts
@@ -144,7 +144,7 @@ Human A–H architecture audit/compliance/tree/exact changes/preservation/valida
 
 ## Active teamwork summary
 
-Owner BE orchestrator; implementation and runtime verification complete, administrative closure PARTIAL. Independent read-only source review PASS; no runtime defect found. Protected docs checker recognizes this legitimate new task while ACTIVE/PARTIAL, but rejects DONE because the ID is not in its hardcoded baselineTasks. No checker, governance tests, historical task authority or task evidence were altered to bypass this. Smallest follow-up: separately authorized GOV lifecycle recognition for newly derived completed tasks.
+Owner BE orchestrator; implementation and runtime verification complete. At implementation handoff, administrative closure was PARTIAL because the protected docs checker accepted ACTIVE/PARTIAL but rejected this newly completed ID. Independent read-only source review PASS; no runtime defect found. GOV-LIFECYCLE-REVIEW-01 now provides separately authorized exact DONE recognition after reviewing the retained evidence and preserving this task's original scope. The original BE task did not modify its protected checker or weaken tests. Overall migration beyond Foundation retains the six explicitly accepted legacy exceptions below.
 
 Test Contract revision 1 was READY before source changes (original matrix SHA-256 47a64320d31e96f98f7e5d32ff58ea9c76e1f60ca0dbc9d403b57b2961253775). Baseline: unit 58/58, governance 118/118, typecheck/boundaries/contracts validate/check exit 0. Initial Docker engine unavailable, so pre-change PostgreSQL baseline NOT_RUN. Tests were authored before source; first architecture run was 1 PASS / 9 FAIL from absent scaffold targets, not a behavioral RED. BA-TC-001 through BA-TC-009 now have executable coverage; focused architecture 12/12 and full unit 70/70, no skips. After the user started Docker Desktop, isolated PostgreSQL tests passed 34/34, including actual composition/bootstrap/listen/background completion/drain with a fake provider and owned container only.
 
@@ -153,3 +153,7 @@ Final typecheck, contracts validate/check, boundaries, governance 118/118, lint 
 Foundation alone is MIGRATED_AND_VALIDATED; Product/Profile/Setup/Angle/Job/Experiment remain six evidence-backed legacy capabilities. Four old paths are identity-preserving re-exports with actual consumers/removal conditions; no duplicate implementation or source deletion. Initial broad patch was rejected after partial additions/extraction; inspection established what applied, then safe non-deleting compatibility surfaces completed the approved structure. Public routes, business transitions, provider choices, SQL class body and canonical representation are preserved; startup failure cleanup and idempotent resource shutdown are explicitly verified lifecycle hardening.
 
 Scope uses the original immutable .recut-data/governance/BE-ARCH-SCAFFOLD-01/scope-baseline.json, never a replacement. The CLI passed the 22 source/test deltas before the authorized architecture prose edit. Final CLI baseline mode rejects the changed whole architecture-file hash even though all 57 ownership rules are identical. Final original-inventory delta is reviewed through the existing exported scope functions against unchanged task authority/ownership rows, with the explicit catalog authorization; this is a separately disclosed review, not a CLI baseline PASS. Preserve all 175 pre-existing dirty paths, five snapshots, HEAD and index. No contract/protected/out-of-scope mutations, paid calls, shared Neon mutations or Git writes. Current-state records verified runtime facts without promoting Script or production readiness.
+
+## Governance closure — 2026-10-18
+
+GOV-LIFECYCLE-REVIEW-01 closes only the former administrative blocker. The preceding implementation evidence remains historical and unchanged. Its committed task record is recoverable at HEAD 0ef298210eb3e51f11f6aa058716ac60d98d746c (task blob 37bc0f81b2ad6af79fe91819012223245a1178c6); the ignored original BE inventory is absent on this checkout and was not recreated or claimed as freshly reviewed. Closure relies on the versioned implementation report and merged acceptance record, with fresh GOV regression/preservation checks. No PostgreSQL rerun or broader capability migration is claimed by this closure. Original task authority metadata is unchanged apart from status; future feature and legacy migration work need their own tasks.

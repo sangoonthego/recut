@@ -242,14 +242,40 @@ test('exact guide documentation ownership preserves backend source ownership', (
     'server/src/modules/foundation/domain/records.ts']) assert.equal(ownerOf(path, rules), 'BE');
 });
 
-test('reviewed guide task may complete; unrelated DONE tasks still require lifecycle review', () => fixture(({ root, put }) => {
+test('GOV-LC-002: reviewed guide task may complete; unrelated and lookalike DONE tasks still require lifecycle review', () => fixture(({ root, put }) => {
   put('tasks/BE-DEVELOPER-GUIDE-01.md', taskExample('BE-DEVELOPER-GUIDE-01', 'DONE'));
   assert.deepEqual(checkDocumentation(root).failures, []);
   put('tasks/UNREVIEWED-DOCS-01.md', taskExample('UNREVIEWED-DOCS-01', 'DONE'));
   assert.ok(checkDocumentation(root).failures.some(x => x.includes('Additional task requires lifecycle review: tasks/UNREVIEWED-DOCS-01.md')));
-  // This guide approval must not grant closure authority to the previous backend task.
-  put('tasks/BE-ARCH-SCAFFOLD-01.md', taskExample('BE-ARCH-SCAFFOLD-01', 'DONE'));
-  assert.ok(checkDocumentation(root).failures.some(x => x.includes('Additional task requires lifecycle review: tasks/BE-ARCH-SCAFFOLD-01.md')));
+  // Exact GOV-LIFECYCLE-REVIEW-01 approval does not approve a similar future task.
+  for (const id of ['BE-ARCH-SCAFFOLD-02', 'DB-SNAPSHOT-REPAIR-02', 'GOV-LIFECYCLE-REVIEW-02']) {
+    put(`tasks/${id}.md`, taskExample(id, 'DONE'));
+    assert.ok(checkDocumentation(root).failures.includes(`Additional task requires lifecycle review: tasks/${id}.md`));
+  }
+}));
+
+test('GOV-LC-001: the exact reviewed architecture, snapshot and GOV tasks may complete', () => fixture(({ root, put }) => {
+  for (const id of ['BE-ARCH-SCAFFOLD-01', 'DB-SNAPSHOT-REPAIR-01', 'GOV-LIFECYCLE-REVIEW-01']) {
+    const path = `tasks/${id}.md`;
+    put(path, read(path).replace(/^status: \w+/m, 'status: DONE'));
+    assert.deepEqual(checkDocumentation(root).failures, [], id);
+  }
+}));
+
+test('GOV-LC-003: reviewed completion does not bypass draft, metadata, dependency, summary or link guards', () => fixture(({ root, put }) => {
+  const path = 'tasks/BE-ARCH-SCAFFOLD-01.md';
+  const completed = read(path).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE');
+  const cases = [
+    [completed.replace('status: DONE', 'status: DRAFT'), 'Additional task requires lifecycle review'],
+    [completed.replace('task_type: BE', 'task_type: UNKNOWN'), 'Invalid task_type'],
+    [completed.replace('required_reading:\n', 'required_reading:\n  - docs/missing-completion-proof.md\n'), 'Missing task authority dependency'],
+    [completed + '\n## Active teamwork summary\n\nDuplicate.\n', 'exactly one teamwork summary'],
+    [completed + '\n[invalid evidence](../docs/missing-completion-proof.md)\n', 'Broken local link'],
+  ];
+  for (const [text, expected] of cases) {
+    put(path, text);
+    assert.ok(checkDocumentation(root).failures.some(message => message.includes(expected)), expected);
+  }
 }));
 
 function routedSection(path, title) {
