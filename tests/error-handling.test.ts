@@ -137,8 +137,11 @@ test('Product Profile repository state failures use stable typed codes', () => {
 });
 
 test('Upload and Analyze pages route application failures through the shared UI mapper', async () => {
-  for (const path of ['src/pages/UploadPage.tsx', 'src/pages/AnalyzePage.tsx']) {
-    const source = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  for (const paths of [
+    ['src/features/product/pages/UploadPage.tsx', 'src/features/product/queries/use-product-submission.ts'],
+    ['src/features/product/pages/AnalyzePage.tsx', 'src/features/product/queries/use-product-review.ts'],
+  ]) {
+    const source = (await Promise.all(paths.map(path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')))).join('\n');
     assert.match(source, /toUserFacingError/);
     assert.doesNotMatch(source, /error instanceof Error \? error\.message|profileState\.error\.message|job\?\.error\?\.message/);
   }

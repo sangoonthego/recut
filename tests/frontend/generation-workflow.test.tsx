@@ -4,14 +4,16 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GenerationStepper } from '@/components/projects/GenerationStepper';
-import { GenerationWorkflowShell } from '@/layout/GenerationWorkflowShell';
-import { CreativeSettingsPage } from '@/pages/CreativeSettingsPage';
-import { AnalyzePage } from '@/pages/AnalyzePage';
-import { ProductStageRedirect } from '@/pages/ProductStagePage';
+import { GenerationWorkflowShell } from '@/app/layouts/GenerationWorkflowShell';
+import { CreativeSettingsPage } from '@/features/creative-setup';
+import { AnalyzePage } from '@/features/product';
+import { ProductStageRedirect } from '@/features/product';
 import { facts, setup } from '../fixtures/creative-angle';
+import { productState } from './baseline-fixtures';
 
 const provenance = { provider: 'deterministic-local', modelVersion: '1', promptVersion: 'none', configurationVersion: '1', inputDigest: 'fixture', simulated: true, createdAt: setup.createdAt };
 const profile = { id: 'profile-1', projectId: 'project-1', productId: 'product-1', version: 1, status: 'approved', facts, provenance };
+const product = { ...productState().product, id: 'product-1', name: facts.name, brand: facts.brand, category: facts.category };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
 function wrapper(path = '/app/projects/project-1/creative-settings') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -32,7 +34,7 @@ it('has exactly five visible stages and does not infer completion from the curre
 
 it('shell readiness comes from confirmed backend artifacts, not the Angle URL', async () => {
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(json(url.endsWith('/product-profile')
-    ? { projectId: 'project-1', profile } : { projectId: 'project-1', setup: { ...setup, status: 'draft' }, versions: [], creativeAngleReady: false }))));
+    ? { product, profile } : { projectId: 'project-1', setup: { ...setup, status: 'draft' }, versions: [], creativeAngleReady: false }))));
   render(<GenerationWorkflowShell projectId="project-1" slug="angles"><p>Workspace</p></GenerationWorkflowShell>, { wrapper: wrapper() });
   await waitFor(() => expect(screen.getByRole('button', { name: /Sản phẩm — đã xác nhận/ })).toBeEnabled());
   expect(screen.getByRole('button', { name: /Thiết lập creative/ })).toBeEnabled();
@@ -40,11 +42,20 @@ it('shell readiness comes from confirmed backend artifacts, not the Angle URL', 
   expect(screen.getByRole('button', { name: /Creative Angle/ })).toBeDisabled();
 });
 
+it('shell rejects an approved Setup from another project despite a true readiness flag', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(json(url.endsWith('/product-profile')
+    ? { product, profile } : { projectId: 'project-1', setup: { ...setup, projectId: 'project-2', status: 'approved' }, versions: [], creativeAngleReady: true }))));
+  render(<GenerationWorkflowShell projectId="project-1" slug="angles"><p>Workspace</p></GenerationWorkflowShell>, { wrapper: wrapper() });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Sản phẩm — đã xác nhận/ })).toBeEnabled());
+  expect(screen.getByRole('button', { name: /Creative Angle/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Thiết lập creative/ })).not.toHaveAccessibleName(/đã xác nhận/);
+});
+
 it('DIRECT_COMPONENT synthetic Analyze→review wiring confirms once; not actual App router proof', async () => {
   let status = 'draft';
   const fetchMock = vi.fn().mockImplementation((url: string) => {
     if (url.endsWith('/confirm')) { status = 'approved'; return Promise.resolve(json({ ...profile, status })); }
-    return Promise.resolve(json({ projectId: 'project-1', product: { id: 'product-1', projectId: 'project-1', name: facts.name, brand: facts.brand, category: facts.category }, profile: { ...profile, status } }));
+    return Promise.resolve(json({ product, profile: { ...profile, status } }));
   });
   vi.stubGlobal('fetch', fetchMock);
   render(<Routes>
@@ -69,7 +80,7 @@ it('Setup keeps edits made during save/confirm and does not navigate with the ol
   let finishSave: ((response: Response) => void) | undefined;
   const submitted: string[] = [];
   const fetchMock = vi.fn().mockImplementation((url: string, options: RequestInit) => {
-    if (url.endsWith('/product-profile')) return Promise.resolve(json({ projectId: 'project-1', profile }));
+    if (url.endsWith('/product-profile')) return Promise.resolve(json({ product, profile }));
     if (options.method === 'PUT') {
       const input = JSON.parse(options.body as string);
       submitted.push(input.cta);

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useReCutStore } from '@/store/useReCutStore';
 import { demoContentAngles, demoGenerationVariants } from '@/data/demoGeneration';
 import { demoHypotheses } from '@/data/demoHypotheses';
-import { angleState, jobState, jsonResponse, productState, setupState } from './baseline-fixtures';
+import { angleState, angleBatchState, jobState, jsonResponse, productState, setupState } from './baseline-fixtures';
 import { mockPublicTransport, mountApp, resetBaseline, visit } from './baseline-harness';
 
 afterEach(resetBaseline);
@@ -14,11 +14,10 @@ describe('Actual App router (never a replacement route table)', () => {
     expect(window.location.pathname).toBe('/app/projects/demo/product');
     expect(requests).toEqual([]);
   });
-  it('R02 KNOWN_DEFECT FE-DEFECT-004 real existing Product defaults to new-input screen although shell restores profile', async () => {
+  it('R02 ACCEPTANCE FE-DEFECT-004 real existing Product restores persisted review', async () => {
     const { requests } = mockPublicTransport(); mountApp('/app/projects/project-1/product');
-    await screen.findByTestId('product-manual-mode');
-    await screen.findByText('Product project-1');
-    expect(screen.queryByTestId('product-profile-heading')).not.toBeInTheDocument();
+    await screen.findByTestId('product-profile-heading');
+    expect(screen.queryByTestId('product-manual-mode')).not.toBeInTheDocument();
     expect(requests.some(r => r.path.endsWith('/product-profile'))).toBe(true);
     expect(requests.every(r => r.method === 'GET')).toBe(true);
   });
@@ -37,11 +36,10 @@ describe('Actual App router (never a replacement route table)', () => {
     expect(window.location.pathname).toBe('/app/projects/project-1/creative-settings');
     expect(requests.filter(r => r.path.endsWith('/confirm'))).toHaveLength(1);
   });
-  it('R03 KNOWN_DEFECT FE-DEFECT-004 Analyze redirect drops legacy review and lands in input, unlike direct component test', async () => {
+  it('R03 ACCEPTANCE FE-DEFECT-004 Analyze redirect preserves legacy review', async () => {
     mockPublicTransport(); mountApp('/app/projects/project-1/analyze?review=legacy');
-    await screen.findByTestId('product-manual-mode');
-    expect(window.location.pathname + window.location.search).toBe('/app/projects/project-1/product');
-    expect(screen.queryByTestId('product-profile-heading')).not.toBeInTheDocument();
+    await screen.findByTestId('product-profile-heading');
+    expect(window.location.pathname + window.location.search).toBe('/app/projects/project-1/product?review=legacy');
   });
   it('R04/S01/CS07 VERIFIED_PASS real project switching uses separate Query keys and resets dirty Setup', async () => {
     mockPublicTransport(); const { client } = mountApp('/app/projects/project-1/creative-settings');
@@ -65,7 +63,7 @@ describe('Actual App router (never a replacement route table)', () => {
     await act(async () => { await client.invalidateQueries({ queryKey: ['creative-setup-state', 'project-1'] }); });
     expect(screen.getByTestId('setup-cta-input')).toHaveValue('Dirty draft');
   });
-  it('S06 KNOWN_DEFECT FE-DEFECT-018 Profile background refetch overwrites open Product draft', async () => {
+  it('S06 ACCEPTANCE FE-DEFECT-018 Profile background refetch preserves open dirty draft', async () => {
     let name = 'Original name';
     mockPublicTransport(r => {
       if (!r.path.endsWith('/product-profile')) return;
@@ -80,7 +78,7 @@ describe('Actual App router (never a replacement route table)', () => {
     fireEvent.change(input, { target: { value: 'Unsaved user edit' } });
     name = 'Refetched name';
     await act(async () => { await client.invalidateQueries({ queryKey: ['product-profile-state', 'project-1'] }); });
-    expect(input).toHaveValue('Refetched name');
+    expect(input).toHaveValue('Unsaved user edit');
   });
   it('R04/S02 VERIFIED_PASS demo Setup does not fetch or inherit real approval', async () => {
     const { requests } = mockPublicTransport(); mountApp('/app/projects/demo/creative-settings');
@@ -90,24 +88,36 @@ describe('Actual App router (never a replacement route table)', () => {
     await waitFor(() => expect(screen.getByTestId('setup-cta-input')).toHaveValue('CTA project-1'));
     expect(requests.some(r => r.path.includes('/project-1/'))).toBe(true);
   });
-  it('R05/S08 KNOWN_DEFECT FE-DEFECT-005 actual real Angle renders fixture candidates and continues without confirmation', async () => {
-    const { requests } = mockPublicTransport(); mountApp('/app/projects/project-1/angles');
-    await screen.findByRole('heading', { name: 'Chọn góc nội dung' });
-    for (const angle of demoContentAngles) expect(screen.getByText(angle.title)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
+  it('R05/S08 ACCEPTANCE FE-DEFECT-005 actual real Angle uses three API candidates and ONE explicit confirmation', async () => {
+    let value = angleBatchState();
+    const { requests } = mockPublicTransport(r => {
+      if (r.path.endsWith('/creative-angles')) return jsonResponse(value);
+      if (r.path.endsWith('/confirm')) { value = angleBatchState('project-1', true); return jsonResponse(value.candidates[1]); }
+    });
+    mountApp('/app/projects/project-1/angles');
+    await screen.findByTestId('angle-heading');
+    expect(screen.getAllByTestId('angle-card')).toHaveLength(3);
+    for (const angle of demoContentAngles) expect(screen.queryByText(angle.title)).not.toBeInTheDocument();
+    expect(screen.getByTestId('angle-confirm')).toBeDisabled();
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    expect(requests.filter(r => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('angle-confirm'));
+    fireEvent.click(screen.getByTestId('angle-confirm'));
     await waitFor(() => expect(window.location.pathname).toBe('/app/projects/project-1/script'));
-    expect(requests.every(r => r.method === 'GET')).toBe(true);
-    expect(useReCutStore.getState().selectedContentAngle).toBe('angle-1');
+    expect(requests.filter(r => r.method === 'POST')).toHaveLength(1);
+    expect(requests.find(r => r.method === 'POST')?.path).toBe('/api/v1/creative-angles/angle-job-project-1-angle-2/confirm');
+    expect(await screen.findByTestId('generation-unavailable')).toBeInTheDocument();
   });
-  it.each(['script', 'variants'])('R06/R07 KNOWN_DEFECT FE-DEFECT-006 direct real %s renders fixtures without prerequisites', async slug => {
+  it.each(['script', 'variants'])('R06/R07 ACCEPTANCE FE-DEFECT-006 direct real %s discloses unavailable implementation without fixtures', async slug => {
     mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse(productState('project-1', false)) : undefined);
     mountApp(`/app/projects/project-1/${slug}`);
     await screen.findByTestId('generation-workflow');
     await waitFor(() => expect(screen.getByRole('button', { name: /Thiết lập creative/ })).toBeDisabled());
     expect(window.location.pathname).toBe(`/app/projects/project-1/${slug}`);
     expect(screen.getByRole('button', { name: slug === 'script' ? /Script & Storyboard/ : /Biến thể/ })).toHaveAttribute('aria-current', 'step');
-    if (slug === 'script') expect(screen.getAllByText(/Nuvia/).length).toBeGreaterThan(0);
-    else for (const variant of demoGenerationVariants) expect(screen.getAllByText(variant.title).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('generation-unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem storyboard chi tiết' })).not.toBeInTheDocument();
+    for (const variant of demoGenerationVariants) expect(screen.queryByText(variant.title)).not.toBeInTheDocument();
   });
   it('R07 VERIFIED_PASS local progress cannot unlock real stepper when server artifacts are missing', async () => {
     useReCutStore.setState({ currentStep: 7, approvedScriptId: 'script-local', selectedContentAngle: 'angle-3' });
@@ -134,7 +144,7 @@ describe('Actual App router (never a replacement route table)', () => {
     mountApp('/app/projects/project-1/script');
     await waitFor(() => expect(screen.getByRole('button', { name: /Creative Angle — đã xác nhận/ })).toBeInTheDocument());
   });
-  it('CS04 KNOWN_DEFECT FE-DEFECT-001/002/003 actual Setup CTA-only PUT loses duration/voice/tone', async () => {
+  it('CS04 ACCEPTANCE FE-DEFECT-001/002/003 actual CTA-only PUT preserves duration/voice/tone', async () => {
     let state = setupState(); state.setup = { ...state.setup!, durationSeconds: 60, tone: 'Tự nhiên', voiceConfig: { voice: 'female-vi' } };
     const { requests } = mockPublicTransport(r => {
       if (!r.path.endsWith('/creative-setup')) return;
@@ -147,7 +157,7 @@ describe('Actual App router (never a replacement route table)', () => {
     fireEvent.click(screen.getByTestId('setup-save-draft'));
     await waitFor(() => expect(requests.some(r => r.method === 'PUT')).toBe(true));
     expect(requests.find(r => r.method === 'PUT')?.body).toEqual({ platform: 'TikTok', objective: 'Chuyển đổi',
-      durationSeconds: 45, aspectRatio: '9:16', language: 'vi', tone: 'Chuyên nghiệp', cta: 'Only CTA edited',
+      durationSeconds: 60, aspectRatio: '9:16', language: 'vi', tone: 'Tự nhiên', voiceConfig: { voice: 'female-vi' }, cta: 'Only CTA edited',
       claimSafetyConstraints: ['Chỉ dùng thông tin đã cung cấp'] });
   });
   it('R07 VERIFIED_PASS Setup missing Profile prerequisite offers localized recovery, not raw message', async () => {
@@ -158,15 +168,15 @@ describe('Actual App router (never a replacement route table)', () => {
     expect(screen.getByRole('heading', { name: 'Chưa xác nhận Hồ sơ sản phẩm' })).toBeInTheDocument();
     expect(screen.queryByText('Internal technical profile detail')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại Sản phẩm' }));
-    await screen.findByTestId('product-manual-mode');
+    await screen.findByTestId('product-profile-heading');
     expect(window.location.pathname).toBe('/app/projects/project-1/product');
   });
-  it('R07 CURRENT_BEHAVIOR missing project identity gets safe review error; default Product still accepts new-input mode', async () => {
+  it('R07 ACCEPTANCE missing project identity is never treated as new Product intent', async () => {
     mockPublicTransport(() => jsonResponse({ code: 'NOT_FOUND', message: 'Internal project id', details: {}, requestId: 'baseline-request', retryable: false }, 404));
     mountApp('/app/projects/missing-id/product?review=legacy');
     await screen.findByRole('alert'); expect(screen.queryByText('Internal project id')).not.toBeInTheDocument();
-    await visit('/app/projects/missing-id/product'); await screen.findByTestId('product-manual-mode');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await visit('/app/projects/missing-id/product'); await screen.findByRole('alert');
+    expect(screen.queryByTestId('product-manual-mode')).not.toBeInTheDocument();
   });
   it('S01/P10 VERIFIED_PASS Query read is aborted on rapid real→demo switch and never contaminates demo', async () => {
     const { requests } = mockPublicTransport(r => new Promise<Response>((_resolve, reject) => {
@@ -203,19 +213,65 @@ describe('Actual App router (never a replacement route table)', () => {
     const link = document.querySelector('a[href="/app/creative-library"]'); expect(link).not.toBeNull();
     fireEvent.click(link!); await waitFor(() => expect(window.location.pathname).toBe('/'));
   });
-  it('P05 KNOWN_DEFECT FE-DEFECT-016 cancelled Profile review renders creating-spinner with no recovery', async () => {
+  it('P05 ACCEPTANCE FE-DEFECT-016 cancelled Profile review is terminal with explicit recovery', async () => {
     mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({ product: productState().product, job: jobState('CANCELLED') }) : undefined);
     mountApp('/app/projects/project-1/product?review=legacy');
     await waitFor(() => expect(screen.getByTestId('profile-job-state')).toHaveTextContent('CANCELLED'));
-    expect(screen.getByRole('heading', { name: 'Đang tạo Hồ sơ sản phẩm' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Đã hủy tạo Hồ sơ sản phẩm' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Thử lại cùng công việc/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId('profile-recovery-state').querySelector('.animate-spin')).not.toBeNull();
+    expect(screen.getByTestId('profile-recovery-state').querySelector('.animate-spin')).toBeNull();
   });
-  it.todo('DESIRED_ACCEPTANCE FE-DEFECT-004 / FE-PRODUCT-RECOVERY: actual Product/Analyze restore existing review');
-  it.todo('DESIRED_ACCEPTANCE FE-DEFECT-005 / FE-ANGLE-INTEGRATION: actual real route renders API workspace and explicit confirm');
-  it.todo('DESIRED_ACCEPTANCE FE-DEFECT-006 / FE-GENERATION-GUARDS: deny direct Script/Variants without confirmed artifacts');
-  it.todo('DESIRED_ACCEPTANCE FE-DEFECT-018 / FE-PRODUCT-DRAFT: background refetch preserves dirty Product draft');
-  it.todo('DESIRED_ACCEPTANCE FE-DEFECT-016 / FE-PRODUCT-LIFECYCLE: cancelled Profile has a terminal recovery UX');
+  it('DESIRED_ACCEPTANCE FE-DEFECT-016 cancelled Profile never offers confirmation or same-job retry', async () => {
+    mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({ product: productState().product, job: jobState('CANCELLED') }) : undefined);
+    mountApp('/app/projects/project-1/product?review=legacy');
+    await screen.findByRole('heading', { name: 'Đã hủy tạo Hồ sơ sản phẩm' });
+    expect(screen.queryByTestId('profile-confirm')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thử lại cùng công việc/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Về Dự án' })).toBeInTheDocument();
+  });
+  it.each(['RUNNING', 'CANCELLED', 'FAILED_FINAL', 'FAILED_RETRYABLE'] as const)('PL-REVIEW old Profile with latest %s Job is not confirmation evidence', async state => {
+    const { requests } = mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({
+      ...productState('project-1', false), job: jobState(state),
+    }) : undefined);
+    mountApp('/app/projects/project-1/product?review=legacy');
+    await screen.findByTestId('profile-recovery-state');
+    expect(screen.queryByTestId('profile-confirm')).not.toBeInTheDocument();
+    expect(requests.filter(r => r.path.endsWith('/confirm'))).toHaveLength(0);
+  });
+  it('PL-STEPPER old approved Profile with a newer running Job cannot unlock Setup through navigation', async () => {
+    mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({
+      ...productState(), job: jobState('RUNNING'),
+    }) : undefined);
+    mountApp('/app/projects/project-1/product?review=legacy');
+    await screen.findByTestId('profile-recovery-state');
+    expect(screen.getByRole('button', { name: /Thiết lập creative/ })).toBeDisabled();
+  });
+  it.each(['project', 'result'] as const)('PL-REVIEW latest succeeded Job with wrong %s cannot approve displayed Profile', async kind => {
+    const job = jobState('SUCCEEDED');
+    if (kind === 'project') job.projectId = 'other-project';
+    else job.result = { kind: 'PRODUCT_PROFILE', id: 'other-profile', version: 2 };
+    const { requests } = mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({
+      ...productState('project-1', false), job,
+    }) : undefined);
+    mountApp('/app/projects/project-1/product?review=legacy');
+    await screen.findByTestId('profile-recovery-state');
+    expect(screen.queryByTestId('profile-confirm')).not.toBeInTheDocument();
+    expect(requests.filter(r => r.path.endsWith('/confirm'))).toHaveLength(0);
+  });
+  it('PL-REVIEW newer pending Job during confirmation cannot unlock Creative Setup', async () => {
+    let confirmed = false;
+    const { requests } = mockPublicTransport(r => {
+      if (r.path.endsWith('/product-profile')) return jsonResponse({ ...productState('project-1', confirmed),
+        job: confirmed ? { ...jobState('RUNNING'), id: 'newer-job' } : jobState('SUCCEEDED') });
+      if (r.path.endsWith('/confirm')) { confirmed = true; return jsonResponse(productState().profile); }
+    });
+    mountApp('/app/projects/project-1/product?review=legacy');
+    await screen.findByTestId('profile-confirm');
+    fireEvent.click(screen.getByTestId('profile-confirm'));
+    await screen.findByTestId('profile-recovery-state');
+    expect(window.location.pathname).toBe('/app/projects/project-1/product');
+    expect(requests.filter(r => r.path.endsWith('/confirm'))).toHaveLength(1);
+  });
   it.todo('DESIRED_ACCEPTANCE FE-DEFECT-019 / FE-MOBILE-CTA: Script approval CTA fits 375px workspace (V01 browser evidence)');
   it.todo('DESIRED_ACCEPTANCE FE-DEFECT-020 / FE-MOBILE-CTA: Variants continue CTA fits 375px workspace (V01 browser evidence)');
 });

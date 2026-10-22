@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useProductProfileState } from '@/api/product-profile-hooks';
+import { useProductProfileState } from '@/features/product';
 import { jobState, jsonResponse, productState } from './baseline-fixtures';
 import { mockPublicTransport, resetBaseline } from './baseline-harness';
 

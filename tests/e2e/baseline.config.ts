@@ -1,10 +1,16 @@
 import { defineConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+
+// Disposable UI artifacts are external to every checkout, never authoritative task metadata.
+const checkoutKey = createHash('sha256').update(fileURLToPath(new URL('../..', import.meta.url))).digest('hex').slice(0, 24);
 
 export default defineConfig({
-  testDir: '.', testMatch: 'frontend-baseline.spec.ts', workers: 1,
+  testDir: '.', testMatch: ['frontend-baseline.spec.ts', 'remediation.spec.ts'], workers: 1,
   timeout: 120_000, expect: { timeout: 10_000 },
-  outputDir: '../../test-results/fe-baseline-01',
+  outputDir: join(tmpdir(), 'recut-ui-evidence', checkoutKey),
   globalTeardown: './baseline-teardown.ts',
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:4175', channel: 'chrome', headless: true,

@@ -87,13 +87,17 @@ test('V01 CURRENT_BEHAVIOR five-stage workflow, shell and rendered visual captur
   await page.goto('/app/projects/project-1/creative-settings');
   await expect(page.getByTestId('setup-cta-input')).toHaveValue('CTA project-1'); await capture(page, info, '07-setup');
   await page.goto('/app/projects/project-1/angles');
-  await expect(page.getByRole('heading', { name: 'Chọn góc nội dung' })).toBeVisible(); await capture(page, info, '08-angle-fixtures');
+  await expect(page.getByTestId('angle-heading')).toBeVisible(); await capture(page, info, '08-angle-api');
   await page.goto('/app/projects/project-1/script');
+  await expect(page.getByTestId('generation-unavailable')).toBeVisible(); await capture(page, info, '09-real-script-unavailable');
+  await page.goto('/app/projects/demo/script');
   await expect(page.getByRole('button', { name: 'Xem storyboard chi tiết' })).toBeVisible(); await capture(page, info, '09-script');
   await page.getByRole('button', { name: 'Xem storyboard chi tiết' }).click();
   await expect(page.getByRole('dialog')).toBeVisible(); await capture(page, info, '10-storyboard');
   await page.keyboard.press('Escape');
   await page.goto('/app/projects/project-1/variants');
+  await expect(page.getByTestId('generation-unavailable')).toBeVisible(); await capture(page, info, '11-real-variants-unavailable');
+  await page.goto('/app/projects/demo/variants');
   await expect(page.getByRole('heading', { name: 'So sánh biến thể' })).toBeVisible(); await capture(page, info, '11-variants');
   await page.getByTitle('Xem video preview').first().click();
   await expect(page.getByRole('dialog')).toBeVisible(); await capture(page, info, '12-variant-preview');

@@ -7,7 +7,7 @@ import {
   useCreativeSetupState,
   useSaveCreativeSetup,
   useConfirmCreativeSetup,
-} from '@/api/creative-setup-hooks';
+} from '@/features/creative-setup';
 
 const json = (value: unknown, status = 200) =>
   Promise.resolve(
