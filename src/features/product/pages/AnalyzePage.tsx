@@ -1,5 +1,3 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Edit2,
@@ -22,7 +20,6 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -34,199 +31,12 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { demoNuviaProductAnalysis, type ExtractedProductInfo } from '@/data/demoGeneration';
-import { useReCutStore } from '@/store/useReCutStore';
-import {
-  useConfirmProductProfile,
-  useProductProfileState,
-  useRegenerateProductProfile,
-  useRetryProductProfile,
-  useUpdateProduct,
-} from '@/api/product-profile-hooks';
-import { productProfileWorkspaceView } from '@/api/product-profile';
 import { supportReference, toUserFacingError } from '@/api/errors';
+import { profileStateIsCurrent, profilePredatesProduct } from '../api/profile-readiness';
+import { useProductReview } from '../queries/use-product-review';
 
 export function AnalyzePage() {
-  const navigate = useNavigate();
-  const { projectId = 'demo' } = useParams();
-  const isServerProfile = projectId !== 'demo';
-  const profileState = useProductProfileState(isServerProfile ? projectId : undefined);
-  const confirmProfile = useConfirmProductProfile(projectId);
-  const retryProfile = useRetryProductProfile(projectId);
-  const updateProduct = useUpdateProduct(projectId);
-  const regenerateProfile = useRegenerateProductProfile(projectId);
-  const setProjectMode = useReCutStore((state) => state.setProjectMode);
-  const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
-  const productProfile = useReCutStore((state) => state.productProfile);
-  const setProductProfile = useReCutStore((state) => state.setProductProfile);
-
-  // Set mode to generation & step 2
-  useEffect(() => {
-    if (isServerProfile) return;
-    setProjectMode('Generation');
-    setCurrentStep(2);
-  }, [isServerProfile, setProjectMode, setCurrentStep]);
-
-  // Main state holding extracted product analysis data
-  const [data, setData] = useState<ExtractedProductInfo>(productProfile || demoNuviaProductAnalysis);
-  const [activeHeroAssetId, setActiveHeroAssetId] = useState<string>(data.assets[0].id);
-
-  // Edit Modals
-  const [isEditInfoOpen, setIsEditInfoOpen] = useState(false);
-  const [addChipType, setAddChipType] = useState<'benefit' | 'claim' | 'ingredient' | null>(null);
-  const [newChipValue, setNewChipValue] = useState('');
-
-  // Form states for modals
-  const [editForm, setEditForm] = useState({
-    name: data.name,
-    brand: data.brand,
-    category: data.category,
-    price: data.price,
-    description: data.description,
-  });
-
-  useEffect(() => {
-    if (!isServerProfile || !profileState.data) return;
-    const restored = productProfileWorkspaceView(profileState.data);
-    if (!restored) return;
-    setData(restored);
-    setActiveHeroAssetId(restored.assets[0].id);
-    setEditForm({ name: restored.name, brand: restored.brand, category: restored.category,
-      price: restored.price, description: restored.description });
-  }, [isServerProfile, profileState.data]);
-
-  // Currently active hero asset
-  const activeHeroAsset = data.assets.find((a) => a.id === activeHeroAssetId) || data.assets[0];
-
-  // Handlers for chip removal
-  const handleRemoveBenefit = (index: number) => {
-    if (isServerProfile) return toast.info('Hãy cập nhật thông tin sản phẩm để tạo một phiên bản hồ sơ mới.');
-    setData((prev) => ({
-      ...prev,
-      benefits: prev.benefits.filter((_, i) => i !== index),
-      signals: { ...prev.signals, benefits: Math.max(0, prev.benefits.length - 1) },
-    }));
-    toast.success('Đã xóa lợi ích');
-  };
-
-  const handleRemoveClaim = (index: number) => {
-    if (isServerProfile) return toast.info('Hãy cập nhật thông tin sản phẩm để tạo một phiên bản hồ sơ mới.');
-    setData((prev) => ({
-      ...prev,
-      claims: prev.claims.filter((_, i) => i !== index),
-      signals: { ...prev.signals, claims: Math.max(0, prev.claims.length - 1) },
-    }));
-    toast.success('Đã xóa claim');
-  };
-
-  const handleRemoveIngredient = (index: number) => {
-    if (isServerProfile) return toast.info('Hãy cập nhật thông tin sản phẩm để tạo một phiên bản hồ sơ mới.');
-    setData((prev) => ({
-      ...prev,
-      ingredients: prev.ingredients.filter((_, i) => i !== index),
-      signals: { ...prev.signals, ingredients: Math.max(0, prev.ingredients.length - 1) },
-    }));
-    toast.success('Đã xóa thành phần');
-  };
-
-  // Handler for adding new chip
-  const handleAddChip = () => {
-    if (isServerProfile) return toast.info('Hãy cập nhật thông tin sản phẩm để tạo một phiên bản hồ sơ mới.');
-    if (!newChipValue.trim() || !addChipType) return;
-    const val = newChipValue.trim();
-
-    if (addChipType === 'benefit') {
-      setData((prev) => ({
-        ...prev,
-        benefits: [...prev.benefits, val],
-        signals: { ...prev.signals, benefits: prev.benefits.length + 1 },
-      }));
-    } else if (addChipType === 'claim') {
-      setData((prev) => ({
-        ...prev,
-        claims: [...prev.claims, val],
-        signals: { ...prev.signals, claims: prev.claims.length + 1 },
-      }));
-    } else if (addChipType === 'ingredient') {
-      setData((prev) => ({
-        ...prev,
-        ingredients: [...prev.ingredients, val],
-        signals: { ...prev.signals, ingredients: prev.ingredients.length + 1 },
-      }));
-    }
-
-    toast.success('Đã thêm mục mới');
-    setNewChipValue('');
-    setAddChipType(null);
-  };
-
-  // Save Info Modal
-  const handleSaveInfo = async () => {
-    const updated = {
-      ...data,
-      name: editForm.name,
-      brand: editForm.brand,
-      category: editForm.category,
-      price: editForm.price,
-      description: editForm.description,
-    };
-    if (isServerProfile && profileState.data) {
-      let productSaved = false;
-      try {
-        const product = await updateProduct.mutateAsync({ productId: profileState.data.product.id, input: {
-          name: editForm.name,
-          brand: editForm.brand,
-          productType: editForm.category,
-          description: editForm.description,
-        } });
-        productSaved = true;
-        await regenerateProfile.mutateAsync(product.id);
-        setIsEditInfoOpen(false);
-        toast.success('Đã cập nhật sản phẩm và tạo phiên bản hồ sơ mới.');
-      } catch (error) {
-        const userError = toUserFacingError(error,
-          productSaved ? 'regenerate-product-profile-after-save' : 'update-product');
-        if (productSaved) setIsEditInfoOpen(false);
-        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-      }
-      return;
-    }
-    setData(updated);
-    setProductProfile(updated);
-    setIsEditInfoOpen(false);
-    toast.success('Đã cập nhật thông tin sản phẩm');
-  };
-
-  // Navigate to Step 3: Creative Settings
-  const handleContinue = async () => {
-    if (isServerProfile && profileState.data?.profile) {
-      try {
-        if (profileState.data.profile.status !== 'approved') {
-          await confirmProfile.mutateAsync(profileState.data.profile.id);
-          toast.success('Đã xác nhận sản phẩm.');
-        }
-        navigate(`/app/projects/${projectId}/creative-settings`);
-      } catch (error) {
-        const userError = toUserFacingError(error, 'confirm-product-profile');
-        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-      }
-      return;
-    }
-    setProductProfile(data);
-    toast.success('Chuyển sang thiết lập creative');
-    navigate('/app/projects/demo/creative-settings');
-  };
-
-  const handleRetryProfile = async (jobId: string) => {
-    try {
-      await retryProfile.mutateAsync(jobId);
-      toast.success('Đã khởi động lại quá trình phân tích.');
-    } catch (error) {
-      const userError = toUserFacingError(error, 'retry-product-profile');
-      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-    }
-  };
-
+  const { navigate, projectId, isServerProfile, search, acceptedJob, referenceMismatch, profileState, confirmProfile, retryProfile, updateProduct, regenerateProfile, data, activeHeroAssetId, setActiveHeroAssetId, activeHeroAsset, isEditInfoOpen, setIsEditInfoOpen, addChipType, setAddChipType, newChipValue, setNewChipValue, editForm, changeEditForm, reloadDraft, closeEdit, conflict, saveError, dirty, handleRemoveBenefit, handleRemoveClaim, handleRemoveIngredient, handleAddChip, handleSaveInfo, handleContinue, handleRetryProfile, startSavedProduct } = useProductReview();
   if (isServerProfile && profileState.isError) {
     const userError = toUserFacingError(profileState.error, 'load-product-profile');
     return (
@@ -250,28 +60,40 @@ export function AnalyzePage() {
     );
   }
 
-  if (isServerProfile && (profileState.isPending || !profileState.data?.profile)) {
-    const job = profileState.data?.job;
-    const failed = job?.state === 'FAILED_FINAL' || job?.state === 'FAILED_RETRYABLE';
+  const regenerationRequired = search.get('productChanged') === profileState.data?.product.id;
+  const awaitingAccepted = acceptedJob && (profileState.data?.job?.id !== acceptedJob || !profileStateIsCurrent(profileState.data, projectId));
+  if (isServerProfile && (profileState.isPending || !profileStateIsCurrent(profileState.data, projectId) || awaitingAccepted || regenerationRequired)) {
+    const job = referenceMismatch ? undefined : profileState.data?.job;
+    const unscheduled = !referenceMismatch && !profileState.isPending && profileState.data?.product.projectId === projectId
+      && (regenerationRequired || !job || job.state === 'SUCCEEDED' && profilePredatesProduct(profileState.data));
+    const cancelled = job?.state === 'CANCELLED';
+    const failed = cancelled || job?.state === 'FAILED_FINAL' || job?.state === 'FAILED_RETRYABLE';
     const jobError = failed && job?.error ? toUserFacingError(job.error, 'regenerate-product-profile') : undefined;
     return (
       <div className="mx-auto flex min-h-[65vh] max-w-3xl items-center px-4 py-12" data-testid="profile-recovery-state">
         <div role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            {failed ? <RefreshCw className="h-6 w-6" /> : <Loader2 className="h-6 w-6 animate-spin" />}
+            {failed || unscheduled ? <RefreshCw className="h-6 w-6" /> : <Loader2 className="h-6 w-6 animate-spin" />}
           </div>
           <h1 className="mt-5 text-2xl font-bold text-foreground">
-            {failed ? 'Chưa thể tạo Hồ sơ sản phẩm' : 'Đang tạo Hồ sơ sản phẩm'}
+            {unscheduled ? 'Sản phẩm đã lưu, chưa có Hồ sơ hiện tại' : cancelled ? 'Đã hủy tạo Hồ sơ sản phẩm' : failed ? 'Chưa thể tạo Hồ sơ sản phẩm' : 'Đang tạo Hồ sơ sản phẩm'}
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
-            {failed ? jobError?.message : 'Thông tin sản phẩm đã được lưu. Bạn có thể tải lại trang; tiến trình phân tích sẽ được khôi phục.'}
+            {cancelled ? 'Công việc đã được hủy, chưa có Hồ sơ hoàn tất. Bạn có thể quay lại Dự án để xem hoặc cập nhật sản phẩm.'
+              : failed ? jobError?.message : 'Thông tin sản phẩm đã được lưu. Bạn có thể tải lại trang; tiến trình phân tích sẽ được khôi phục.'}
           </p>
           {jobError && supportReference(jobError) ? <p className="mt-3 text-xs text-text-secondary">{supportReference(jobError)}</p> : null}
+          {unscheduled ? <Button className="mt-5" onClick={() => { void startSavedProduct(); }} disabled={regenerateProfile.isPending}>Phân tích sản phẩm đã lưu</Button> : null}
+          {saveError ? <p role="alert" className="mt-4 text-sm text-destructive">{saveError}</p> : null}
+          {awaitingAccepted ? <Button variant="outline" className="mt-5" disabled={profileState.isFetching} onClick={() => { void profileState.refetch(); }}>Kiểm tra phiên bản mới</Button> : null}
           {job ? <p className="mt-4 text-xs font-semibold text-text-secondary" data-testid="profile-job-state">{job.state}</p> : null}
           {job?.state === 'FAILED_RETRYABLE' ? (
             <Button className="mt-5" onClick={() => { void handleRetryProfile(job.id); }} disabled={retryProfile.isPending}>
               {retryProfile.isPending ? 'Đang thử lại…' : 'Thử lại cùng công việc'}
             </Button>
+          ) : null}
+          {failed && job?.state !== 'FAILED_RETRYABLE' ? (
+            <Button variant="outline" className="mt-5" onClick={() => navigate('/app/projects')}>Về Dự án</Button>
           ) : null}
         </div>
       </div>
@@ -334,13 +156,7 @@ export function AnalyzePage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setEditForm({
-                      name: data.name,
-                      brand: data.brand,
-                      category: data.category,
-                      price: data.price,
-                      description: data.description,
-                    });
+                    reloadDraft();
                     setIsEditInfoOpen(true);
                   }}
                   className="h-8 gap-1.5 rounded-lg border-border text-xs font-medium text-ink hover:bg-surface-alt"
@@ -354,7 +170,7 @@ export function AnalyzePage() {
               <div className="divide-y divide-border rounded-xl border border-border/80 bg-surface text-sm">
 
                 {/* Row 1: Tên sản phẩm & Thương hiệu */}
-                <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x lg:divide-y lg:divide-x-0 2xl:divide-y-0 2xl:divide-x divide-border">
                   <div className="flex items-center justify-between p-3.5">
                     <span className="w-28 shrink-0 text-xs font-medium text-text-secondary">Tên sản phẩm</span>
                     <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden pl-2">
@@ -384,7 +200,7 @@ export function AnalyzePage() {
                 </div>
 
                 {/* Row 2: Danh mục & Giá */}
-                <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x lg:divide-y lg:divide-x-0 2xl:divide-y-0 2xl:divide-x divide-border">
                   <div className="flex items-center justify-between p-3.5">
                     <span className="w-28 shrink-0 text-xs font-medium text-text-secondary">Danh mục</span>
                     <div className="flex flex-1 items-center justify-between gap-2 pl-2">
@@ -638,7 +454,7 @@ export function AnalyzePage() {
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <h2 className="text-base font-bold text-ink mb-4">Tín hiệu đã trích xuất</h2>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
                 {/* 1. Ảnh */}
                 <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
@@ -732,7 +548,7 @@ export function AnalyzePage() {
           {/* Primary CTA */}
           <Button
             data-testid="profile-confirm"
-            disabled={confirmProfile.isPending || updateProduct.isPending || regenerateProfile.isPending}
+            disabled={confirmProfile.isPending || updateProduct.isPending || regenerateProfile.isPending || isEditInfoOpen || dirty.current}
             onClick={handleContinue}
             className="h-auto min-h-11 gap-2 whitespace-normal rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
           >
@@ -745,7 +561,7 @@ export function AnalyzePage() {
       {/* ======================================================== */}
       {/* MODAL 1: CHỈNH SỬA THÔNG TIN SẢN PHẨM                   */}
       {/* ======================================================== */}
-      <Dialog open={isEditInfoOpen} onOpenChange={setIsEditInfoOpen}>
+      <Dialog open={isEditInfoOpen} onOpenChange={closeEdit}>
         <DialogContent className="sm:max-w-lg bg-card rounded-2xl p-6">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-ink">Chỉnh sửa thông tin sản phẩm</DialogTitle>
@@ -755,7 +571,7 @@ export function AnalyzePage() {
               <label className="text-xs font-semibold text-text-secondary">Tên sản phẩm</label>
               <Input
                 value={editForm.name}
-                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                onChange={(e) => changeEditForm({ ...editForm, name: e.target.value })}
                 className="mt-1 rounded-xl"
               />
             </div>
@@ -764,7 +580,7 @@ export function AnalyzePage() {
                 <label className="text-xs font-semibold text-text-secondary">Thương hiệu</label>
                 <Input
                   value={editForm.brand}
-                  onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+                  onChange={(e) => changeEditForm({ ...editForm, brand: e.target.value })}
                   className="mt-1 rounded-xl"
                 />
               </div>
@@ -772,7 +588,7 @@ export function AnalyzePage() {
                 <label className="text-xs font-semibold text-text-secondary">Danh mục</label>
                 <Input
                   value={editForm.category}
-                  onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                  onChange={(e) => changeEditForm({ ...editForm, category: e.target.value })}
                   className="mt-1 rounded-xl"
                 />
               </div>
@@ -781,7 +597,8 @@ export function AnalyzePage() {
               <label className="text-xs font-semibold text-text-secondary">Giá bán</label>
               <Input
                 value={editForm.price}
-                onChange={(e) => setEditForm({ ...editForm, price: e.target.value })}
+                disabled={isServerProfile}
+                onChange={(e) => changeEditForm({ ...editForm, price: e.target.value })}
                 className="mt-1 rounded-xl"
               />
             </div>
@@ -790,16 +607,19 @@ export function AnalyzePage() {
               <Textarea
                 rows={3}
                 value={editForm.description}
-                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                onChange={(e) => changeEditForm({ ...editForm, description: e.target.value })}
                 className="mt-1 rounded-xl text-xs"
               />
             </div>
           </div>
+          {conflict ? <div role="alert" className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm">Hồ sơ nguồn đã thay đổi; nháp được giữ. <Button variant="outline" onClick={reloadDraft}>Tải bản mới (bỏ nháp)</Button></div> : null}
+          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          {isServerProfile ? <p className="text-xs text-text-secondary">Giá và hình ảnh chưa được API hỗ trợ. Lưu sẽ tạo yêu cầu phân tích mới, chưa phải xác nhận Hồ sơ.</p> : null}
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setIsEditInfoOpen(false)} className="rounded-xl">
+            <Button variant="outline" onClick={() => closeEdit(false)} className="rounded-xl">
               Hủy
             </Button>
-            <Button onClick={handleSaveInfo} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl">
+            <Button onClick={handleSaveInfo} disabled={conflict || updateProduct.isPending || regenerateProfile.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl">
               Lưu thay đổi
             </Button>
           </DialogFooter>
