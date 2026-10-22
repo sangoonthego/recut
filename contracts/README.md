@@ -20,6 +20,18 @@ is registered separately in [database/README.md](../database/README.md).
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
+| `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
+| `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
+
+Auth v2 was approved in [AUTH-CONTRACT-REPAIR-04](../tasks/AUTH-CONTRACT-REPAIR-04.md)
+after [AUTH-CONTRACT-01](../tasks/AUTH-CONTRACT-01.md) and
+[AUTH-CONTRACT-ACTIVATE-03](../tasks/AUTH-CONTRACT-ACTIVATE-03.md). Its `predecessor.sha256`
+pins the exact historical v1 source. The active policy requires `exp` and `iat`, a maximum
+900-second lifetime, rejection at `exp + tolerance` (default/max 5 seconds), trusted HTTPS
+same-issuer-origin JWKS with 30-second cooldown/5-second timeout, and explicit dev/Supabase
+mode separation. The manifest's historical `runtimeImplemented` field is a freeze-time record;
+current backend implementation and remaining browser/live-user gates are tracked in
+[current-state](../docs/report/current-state.md). No frozen JSON is rewritten for this merge.
 
 No historical multi-party freeze approval record is present. Do not invent one. Existing canonical
 sources remain read-only for ordinary implementation tasks. FOUNDATION-02 verified the existing
@@ -177,7 +189,7 @@ TanStack Query; the legacy demo remains separate. Supported operations include:
 
 | Method | Path | Result |
 |---|---|---|
-| GET | /api/v1/health | Local mode, no authentication |
+| GET | /api/v1/health | Both Auth modes, no authentication |
 | POST | /api/v1/projects | 201 Project; idempotent command |
 | GET | /api/v1/projects/{projectId} | Owned Project |
 | PUT/GET | /api/v1/projects/{projectId}/product | Create/replace or read owned Product input |
@@ -196,8 +208,9 @@ TanStack Query; the legacy demo remains separate. Supported operations include:
 | POST | /api/v1/jobs/{jobId}/retry | Same job ID, current state |
 | POST | /api/v1/jobs/{jobId}/cancel | Cancelled snapshot or conflict |
 
-The local Bearer identity adapter protects all except health. Cross-owner lookup
-returns 404. This is not production login/session management.
+Bearer identity verification protects all except health. Explicit development mode uses a local
+token; Supabase mode verifies a trusted JWT/JWKS without accepting that token. Cross-owner lookup
+returns 404. Google sign-in, browser sessions and live issuer behavior are separate integration gates.
 
 ### 4. BE ↔ AI Contract
 
@@ -395,8 +408,9 @@ Framework-generated HEAD behavior is not a separate contracted business operatio
 
 Common facts for every row:
 
-- Local Bearer authentication and owned-resource lookup, except unauthenticated health. Cross-owner
-  access is 404. This is development identity, not production login/JWKS/session management.
+- Explicit dev-token or Supabase JWT authentication and owned-resource lookup, except
+  unauthenticated health. Cross-owner access is 404. Browser login/session management is not a
+  backend endpoint or verified live integration.
 - Path placeholders use the shared `Id` shape. No query parameter, collection pagination or sort
   contract exists. Arbitrary query parameters are not a substitute for a declared API.
 - Body-bearing operations declare JSON; successful bodies are JSON. No 204/empty-body operation exists.
@@ -544,8 +558,10 @@ the implementation boundaries; safe HTTP details are `{}`, while internal detail
 | Actual HTTP status | Current code(s) | Owner / meaning |
 |---|---|---|
 | 400 | INVALID_JSON, IDEMPOTENCY_KEY_REQUIRED | Transport parser / required key |
-| 401 | UNAUTHORIZED | Local identity adapter |
+| 401 | UNAUTHORIZED | Invalid/expired Bearer token or disabled account |
 | 404 | NOT_FOUND | Owned-resource absence (also cross-owner) |
+| 409 | IDENTITY_COLLISION | Verified new subject conflicts with another user's email |
+| 503 | SERVICE_UNAVAILABLE | Trusted JWKS/provider temporarily unavailable |
 | 409 | IDEMPOTENCY_CONFLICT | Command replay payload conflict |
 | 409 | PROFILE_NOT_CONFIRMED, SETUP_NOT_CONFIRMABLE, CREATIVE_SETUP_NOT_CONFIRMED | Setup / Angle prerequisite or version state |
 | 409 | ANGLE_GENERATION_ACTIVE, ANGLE_CONTEXT_STALE, ANGLE_NOT_CONFIRMABLE | Angle concurrency/context/selection |
@@ -751,7 +767,7 @@ Before a future module implementation:
   behavior requires immutability. Current behavior is recorded, not silently redesigned.
 - **FE:** arbitrary Setup duration/tone/voiceConfig round-trip and regeneration polling with an existing Profile,
   only under a separately approved UX/integration task.
-- Production auth/JWKS, live OpenAI runtime, real Angle provider, distributed leases, media ingestion,
+- Live Google/browser auth integration, live OpenAI runtime, real Angle provider, distributed leases, media ingestion,
   retention/pagination/version migration remain unimplemented or unverified. No new authority is granted.
 
 <a id="feature-index"></a>

@@ -1,10 +1,104 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { readFileSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { contractDigest, validateControlScriptFreeze, publicOperationInventory, assertRouteCoverage } from '../../scripts/contracts.mjs';
+import { contractDigest, validateControlScriptFreeze, validateSuccessorFreeze, publicOperationInventory, assertRouteCoverage } from '../../scripts/contracts.mjs';
+
+function runIsolatedCli(options = {}) {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const cacheRoot = resolve(root, 'node_modules/.cache');
+  const tempDir = resolve(cacheRoot, `contracts-guard-${randomUUID()}`);
+  try {
+    mkdirSync(join(tempDir, 'scripts'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/openapi'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/schemas'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/frozen'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/generated'), { recursive: true });
+
+    copyFileSync(join(root, 'scripts/contracts.mjs'), join(tempDir, 'scripts/contracts.mjs'));
+    copyFileSync(join(root, 'contracts/openapi/public.json'), join(tempDir, 'contracts/openapi/public.json'));
+    copyFileSync(join(root, 'contracts/openapi/internal-ai.json'), join(tempDir, 'contracts/openapi/internal-ai.json'));
+    copyFileSync(join(root, 'contracts/schemas/foundation.json'), join(tempDir, 'contracts/schemas/foundation.json'));
+    copyFileSync(join(root, 'contracts/frozen/control-script-v1.json'), join(tempDir, 'contracts/frozen/control-script-v1.json'));
+    copyFileSync(join(root, 'contracts/frozen/auth-contract-v1.json'), join(tempDir, 'contracts/frozen/auth-contract-v1.json'));
+    copyFileSync(join(root, 'contracts/frozen/auth-contract-v2.json'), join(tempDir, 'contracts/frozen/auth-contract-v2.json'));
+    copyFileSync(join(root, 'contracts/generated/public.ts'), join(tempDir, 'contracts/generated/public.ts'));
+    copyFileSync(join(root, 'contracts/generated/internal-ai.ts'), join(tempDir, 'contracts/generated/internal-ai.ts'));
+
+    if (options.predecessorContent !== undefined) {
+      const content = typeof options.predecessorContent === 'string'
+        ? options.predecessorContent
+        : JSON.stringify(options.predecessorContent, null, 2);
+      writeFileSync(join(tempDir, 'contracts/frozen/control-script-v1.json'), content, 'utf8');
+    }
+
+    if (options.successorManifest !== undefined) {
+      if (options.successorManifest === null) {
+        rmSync(join(tempDir, 'contracts/frozen/auth-contract-v1.json'), { force: true });
+      } else {
+        const content = typeof options.successorManifest === 'string'
+          ? options.successorManifest
+          : JSON.stringify(options.successorManifest, null, 2);
+        writeFileSync(join(tempDir, 'contracts/frozen/auth-contract-v1.json'), content, 'utf8');
+      }
+    }
+
+    if (options.successorV2Manifest !== undefined) {
+      if (options.successorV2Manifest === null) {
+        rmSync(join(tempDir, 'contracts/frozen/auth-contract-v2.json'), { force: true });
+      } else {
+        const content = typeof options.successorV2Manifest === 'string'
+          ? options.successorV2Manifest
+          : JSON.stringify(options.successorV2Manifest, null, 2);
+        writeFileSync(join(tempDir, 'contracts/frozen/auth-contract-v2.json'), content, 'utf8');
+      }
+    }
+
+    if (options.foundation !== undefined) {
+      const content = typeof options.foundation === 'string'
+        ? options.foundation
+        : JSON.stringify(options.foundation, null, 2);
+      writeFileSync(join(tempDir, 'contracts/schemas/foundation.json'), content, 'utf8');
+    }
+
+    if (options.publicOpenapi !== undefined) {
+      const content = typeof options.publicOpenapi === 'string'
+        ? options.publicOpenapi
+        : JSON.stringify(options.publicOpenapi, null, 2);
+      writeFileSync(join(tempDir, 'contracts/openapi/public.json'), content, 'utf8');
+    }
+
+    const scriptPath = join(tempDir, 'scripts/contracts.mjs');
+    const mode = options.mode || 'check';
+    const result = spawnSync(process.execPath, [scriptPath, mode], {
+      cwd: tempDir,
+      encoding: 'utf8'
+    });
+
+    return {
+      status: result.status,
+      stdout: result.stdout || '',
+      stderr: result.stderr || ''
+    };
+  } finally {
+    assert.equal(resolve(tempDir, '..'), cacheRoot, 'Temporary CLI fixture must stay inside its cache root');
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+function assertCliRejected(options, diagnostic) {
+  for (const mode of ['check', 'validate']) {
+    const result = runIsolatedCli({ ...options, mode });
+    assert.equal(result.status, 1, `CLI ${mode} must exit 1, got ${result.status}. Stderr: ${result.stderr}`);
+    assert.match(result.stderr, diagnostic);
+    assert.doesNotMatch(result.stdout, new RegExp(`(?:public|internal-ai): ${mode} passed`));
+  }
+}
 
 const read = path => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
 const foundation = read('contracts/schemas/foundation.json');
@@ -218,4 +312,256 @@ test('context tuple and original AI input digest are exact; edits retain generat
   assert.equal(fixture.editFork.userEdited, true);
   assert.equal(fixture.staleState.controlledVariantsReady, false);
   assert.equal(contractDigest({ b: 1, a: 2 }), contractDigest({ a: 2, b: 1 }));
+});
+
+test('AUTH-CG-001: Real unchanged predecessor & active successor -> helper & CLI PASS (exit 0)', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const successorV2Manifest = read('contracts/frozen/auth-contract-v2.json');
+  const predecessorRaw = readFileSync(new URL('../../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8');
+  const v1Raw = readFileSync(new URL('../../contracts/frozen/auth-contract-v1.json', import.meta.url), 'utf8');
+
+  assert.doesNotThrow(() => validateSuccessorFreeze(manifest, successorManifest, predecessorRaw));
+  assert.doesNotThrow(() => validateSuccessorFreeze(successorManifest, successorV2Manifest, v1Raw));
+
+  const reviewSuccessor = clone(successorManifest);
+  reviewSuccessor.status = 'REVIEW';
+  assert.doesNotThrow(() => validateSuccessorFreeze(manifest, reviewSuccessor, predecessorRaw));
+
+  const reviewV2 = clone(successorV2Manifest);
+  reviewV2.status = 'REVIEW';
+  assert.doesNotThrow(() => validateSuccessorFreeze(successorManifest, reviewV2, v1Raw));
+
+  const checkRes = runIsolatedCli({ mode: 'check' });
+  assert.equal(checkRes.status, 0, `CLI check must exit 0, got ${checkRes.status}. Stderr: ${checkRes.stderr}`);
+  assert.match(checkRes.stdout, /public: check passed/);
+
+  const validateRes = runIsolatedCli({ mode: 'validate' });
+  assert.equal(validateRes.status, 0, `CLI validate must exit 0, got ${validateRes.status}. Stderr: ${validateRes.stderr}`);
+  assert.match(validateRes.stdout, /public: validate passed/);
+});
+
+test('AUTH-CG-002: Predecessor differs only in CRLF/LF line endings -> PASS (exit 0)', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const predecessorRaw = readFileSync(new URL('../../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8');
+  const lfContent = predecessorRaw.replace(/\r\n/g, '\n');
+  const crlfContent = lfContent.replace(/\n/g, '\r\n');
+
+  assert.doesNotThrow(() => validateSuccessorFreeze(manifest, successorManifest, lfContent));
+  assert.doesNotThrow(() => validateSuccessorFreeze(manifest, successorManifest, crlfContent));
+
+  const lfRes = runIsolatedCli({ predecessorContent: lfContent, mode: 'check' });
+  assert.equal(lfRes.status, 0, `LF predecessor must exit 0, got ${lfRes.status}. Stderr: ${lfRes.stderr}`);
+
+  const crlfRes = runIsolatedCli({ predecessorContent: crlfContent, mode: 'check' });
+  assert.equal(crlfRes.status, 0, `CRLF predecessor must exit 0, got ${crlfRes.status}. Stderr: ${crlfRes.stderr}`);
+  for (const content of [lfContent, crlfContent]) {
+    const result = runIsolatedCli({ predecessorContent: content, mode: 'validate' });
+    assert.equal(result.status, 0, `CLI validate must accept equivalent EOL, got ${result.status}. Stderr: ${result.stderr}`);
+  }
+});
+
+test('AUTH-CG-003: Successor copy with wrong predecessor taskId -> throws error & CLI exits 1', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const badSuccessorTask = clone(successorManifest);
+  badSuccessorTask.predecessor.taskId = 'WRONG-TASK';
+
+  assert.throws(() => validateSuccessorFreeze(manifest, badSuccessorTask), /taskId mismatch/i);
+
+  assertCliRejected({ successorManifest: badSuccessorTask }, /Predecessor taskId mismatch/i);
+});
+
+test('AUTH-CG-004: Successor copy with wrong schemaVersion, baselineSecurity, manifestPath, or status -> throws & CLI exits 1', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const predecessorRaw = readFileSync(new URL('../../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8');
+
+  // Subcase A: Wrong predecessor schemaVersion
+  const badSchema = clone(successorManifest);
+  badSchema.predecessor.schemaVersion = 'wrong-schema-v2';
+  assert.throws(() => validateSuccessorFreeze(manifest, badSchema), /schemaVersion mismatch/i);
+  assertCliRejected({ successorManifest: badSchema }, /schemaVersion mismatch/i);
+
+  // Subcase B: Wrong predecessor baselineSecurity
+  const badSec = clone(successorManifest);
+  badSec.predecessor.baselineSecurity = '0000000000000000000000000000000000000000000000000000000000000000';
+  assert.throws(() => validateSuccessorFreeze(manifest, badSec), /baselineSecurity mismatch/i);
+  assertCliRejected({ successorManifest: badSec }, /baselineSecurity mismatch/i);
+
+  // Subcase C: Wrong or missing predecessor manifestPath
+  const badPath = clone(successorManifest);
+  badPath.predecessor.manifestPath = '';
+  assert.throws(() => validateSuccessorFreeze(manifest, badPath), /manifestPath/i);
+  assertCliRejected({ successorManifest: badPath }, /manifestPath mismatch/i);
+
+  // A nonempty path to a different file must not be accepted as predecessor provenance.
+  const wrongPath = clone(successorManifest);
+  wrongPath.predecessor.manifestPath = 'contracts/frozen/wrong.json';
+  assert.throws(() => validateSuccessorFreeze(manifest, wrongPath, predecessorRaw), /manifestPath/i);
+  assertCliRejected({ successorManifest: wrongPath }, /manifestPath mismatch/i);
+
+  // Subcase D: Invalid successor status (e.g. DRAFT instead of REVIEW or FROZEN)
+  const badStatus = clone(successorManifest);
+  badStatus.status = 'DRAFT';
+  assert.throws(() => validateSuccessorFreeze(manifest, badStatus), /Invalid successor freeze manifest/i);
+  assertCliRejected({ successorManifest: badStatus }, /Invalid successor freeze manifest/i);
+
+  // Subcase E: Predecessor status not FROZEN
+  const badPredStatus = clone(manifest);
+  badPredStatus.status = 'REVIEW';
+  assert.throws(() => validateSuccessorFreeze(badPredStatus, successorManifest), /Predecessor manifest must be FROZEN/i);
+  assertCliRejected({ predecessorContent: badPredStatus }, /Predecessor manifest must be FROZEN/i);
+});
+
+test('AUTH-CG-005: Successor copy with forged 64-hex predecessor.sha256 -> throws & CLI exits 1', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const predecessorRaw = readFileSync(new URL('../../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8');
+
+  const badSha = clone(successorManifest);
+  badSha.predecessor.sha256 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+  assert.throws(() => validateSuccessorFreeze(manifest, badSha, predecessorRaw), /sha256 mismatch/i);
+
+  assertCliRejected({ successorManifest: badSha }, /Predecessor sha256 mismatch/i);
+});
+
+test('AUTH-CG-006: Predecessor content changed, successor sha256 unchanged -> throws & CLI exits 1', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const predecessorRaw = readFileSync(new URL('../../contracts/frozen/control-script-v1.json', import.meta.url), 'utf8');
+
+  const tamperedPredecessor = JSON.parse(predecessorRaw);
+  tamperedPredecessor.authority += ' tampered';
+  const tamperedPredecessorRaw = JSON.stringify(tamperedPredecessor, null, 2);
+
+  assert.throws(() => validateSuccessorFreeze(manifest, successorManifest, tamperedPredecessorRaw), /sha256 mismatch/i);
+
+  assertCliRejected({ predecessorContent: tamperedPredecessorRaw }, /Predecessor sha256 mismatch/i);
+});
+
+test('AUTH-CG-007: Active FROZEN successor absent or malformed JSON -> CLI exits 1', () => {
+  // Subcase A: Active successor file missing (ENOENT)
+  const missingRes = runIsolatedCli({ successorManifest: null, mode: 'check' });
+  assert.equal(missingRes.status, 1, `CLI must exit 1 when active successor file is missing, got ${missingRes.status}`);
+  assert.match(missingRes.stderr, /ENOENT/);
+  assert.doesNotMatch(missingRes.stdout, /public: check passed/);
+
+  const missingValRes = runIsolatedCli({ successorManifest: null, mode: 'validate' });
+  assert.equal(missingValRes.status, 1, `CLI validate must exit 1 when active successor file is missing, got ${missingValRes.status}`);
+  assert.match(missingValRes.stderr, /ENOENT/);
+
+  // Subcase B: Active successor file has malformed JSON (SyntaxError)
+  const malformedRes = runIsolatedCli({ successorManifest: '{ malformed json: true', mode: 'check' });
+  assert.equal(malformedRes.status, 1, `CLI must exit 1 when active successor has malformed JSON, got ${malformedRes.status}`);
+  assert.match(malformedRes.stderr, /Contract verification failed:/);
+  assert.doesNotMatch(malformedRes.stdout, /public: check passed/);
+  const malformedValRes = runIsolatedCli({ successorManifest: '{ malformed json: true', mode: 'validate' });
+  assert.equal(malformedValRes.status, 1, `CLI validate must exit 1 when active successor has malformed JSON, got ${malformedValRes.status}`);
+  assert.match(malformedValRes.stderr, /Contract verification failed:/);
+});
+
+test('AUTH-CG-008: Validator throws generic Error from successor validation -> CLI exits 1 (not swallowed)', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+
+  const brokenSuccessor = clone(successorManifest);
+  brokenSuccessor.taskId = 'GENERIC-ERROR-TASK-ID';
+  assert.throws(() => validateSuccessorFreeze(manifest, brokenSuccessor), /Invalid successor freeze manifest/i);
+
+  const checkRes = runIsolatedCli({ successorManifest: brokenSuccessor, mode: 'check' });
+  assert.equal(checkRes.status, 1, `CLI must exit 1 when successor validation throws generic Error, got ${checkRes.status}`);
+  assert.match(checkRes.stderr, /Invalid successor freeze manifest/i);
+  assert.doesNotMatch(checkRes.stdout, /public: check passed/);
+
+  const validateRes = runIsolatedCli({ successorManifest: brokenSuccessor, mode: 'validate' });
+  assert.equal(validateRes.status, 1, `CLI validate must exit 1 when generic Error thrown, got ${validateRes.status}`);
+  assert.match(validateRes.stderr, /Invalid successor freeze manifest/i);
+  assert.doesNotMatch(validateRes.stdout, /public: validate passed/);
+});
+
+test('AUTH-CG-009: Unauthorized alteration to historical Control Script operation/component -> CLI exits 1', () => {
+  const badFoundation = clone(foundation);
+  badFoundation.$defs.CreativeAngleState.properties.controlScriptReady.type = 'string';
+  assert.throws(
+    () => validateControlScriptFreeze(badFoundation, publicDocument, internalDocument, manifest),
+    /Frozen\/baseline definition drift/i
+  );
+  assertCliRejected({ foundation: badFoundation }, /Frozen\/baseline definition drift/i);
+
+  const badPublic = clone(publicDocument);
+  badPublic.paths['/api/v1/projects'].post.operationId = 'renamed-operation';
+  assert.throws(
+    () => validateControlScriptFreeze(foundation, badPublic, internalDocument, manifest),
+    /Frozen\/baseline operation drift/i
+  );
+  assertCliRejected({ publicOpenapi: badPublic }, /Frozen\/baseline operation drift/i);
+
+  const badArtifactRef = clone(foundation);
+  badArtifactRef.$defs.ArtifactRef.properties.version.minimum = 2;
+  assert.throws(
+    () => validateControlScriptFreeze(badArtifactRef, publicDocument, internalDocument, manifest),
+    /Frozen\/baseline definition drift: ArtifactRef/i
+  );
+  assertCliRejected({ foundation: badArtifactRef }, /Frozen\/baseline definition drift: ArtifactRef/i);
+
+  const badPublicSecurity = clone(publicDocument);
+  badPublicSecurity.components.securitySchemes.bearerAuth.description = 'Unreviewed security baseline';
+  assert.throws(
+    () => validateControlScriptFreeze(foundation, badPublicSecurity, internalDocument, manifest),
+    /Existing auth contract drift/i
+  );
+  assertCliRejected({ publicOpenapi: badPublicSecurity }, /Existing auth contract drift/i);
+});
+
+test('AUTH-CG-010: Successor security specification or error enum modified without valid revision -> throws & CLI exits 1', () => {
+  const successorManifest = read('contracts/frozen/auth-contract-v1.json');
+  const successorV2Manifest = read('contracts/frozen/auth-contract-v2.json');
+
+  const badSec = clone(successorManifest);
+  badSec.securitySpecification.securitySchemes.bearerAuth.scheme = 'basic';
+  assert.throws(() => validateSuccessorFreeze(manifest, badSec), /Invalid successor security specification/i);
+  assertCliRejected({ successorManifest: badSec }, /Invalid successor security specification/i);
+
+  const badErr = clone(successorManifest);
+  badErr.httpErrors['401'].code = 'FORBIDDEN';
+  assert.throws(() => validateSuccessorFreeze(manifest, badErr), /Invalid successor httpErrors specification/i);
+  assertCliRejected({ successorManifest: badErr }, /Invalid successor httpErrors specification/i);
+
+  const badErr503 = clone(successorV2Manifest);
+  badErr503.httpErrors['503'].code = 'INTERNAL_ERROR';
+  assert.throws(() => validateSuccessorFreeze(successorManifest, badErr503), /Invalid successor httpErrors specification/i);
+  assertCliRejected({ successorV2Manifest: badErr503 }, /Invalid successor httpErrors specification/i);
+
+  const badConstraint = clone(successorV2Manifest);
+  badConstraint.securitySpecification.constraints.maxTokenAge = 7200;
+  assert.throws(() => validateSuccessorFreeze(successorManifest, badConstraint), /Invalid successor securitySpecification constraints/i);
+  assertCliRejected({ successorV2Manifest: badConstraint }, /Invalid successor securitySpecification constraints/i);
+
+  const badEnvironment = clone(successorManifest);
+  badEnvironment.environmentVariables.AUTH_MODE.enum = ['dev'];
+  const badBearerType = clone(successorManifest);
+  badBearerType.securitySpecification.securitySchemes.bearerAuth.type = 'apiKey';
+  const badErrorDescription = clone(successorManifest);
+  badErrorDescription.httpErrors['401'].description = 'Unreviewed error meaning';
+  const extraEnvironment = clone(successorManifest);
+  extraEnvironment.environmentVariables.NEW_UNREVIEWED = { type: 'string' };
+  for (const changed of [badEnvironment, badBearerType, badErrorDescription, extraEnvironment]) {
+    assert.throws(() => validateSuccessorFreeze(manifest, changed), /Unreviewed successor freeze manifest drift/i);
+    assertCliRejected({ successorManifest: changed }, /Unreviewed successor freeze manifest drift/i);
+  }
+});
+
+test('AUTH-CG-011: Reverting publicDocument security to baseline fails when v2 is active (downgrade probe) -> throws & CLI exits 1', () => {
+  const baselinePublic = clone(publicDocument);
+  baselinePublic.components.securitySchemes.bearerAuth.description =
+    'Local RECut development token in this implementation; not production identity.';
+  assert.throws(
+    () => validateControlScriptFreeze(foundation, baselinePublic, internalDocument, manifest),
+    /Existing auth contract drift: Active security downgrade rejected/i
+  );
+  assertCliRejected({ publicOpenapi: baselinePublic }, /Active security downgrade rejected/i);
+
+  const emptySecPublic = clone(publicDocument);
+  emptySecPublic.security = [];
+  assert.throws(
+    () => validateControlScriptFreeze(foundation, emptySecPublic, internalDocument, manifest),
+    /Existing auth contract drift/i
+  );
+  assertCliRejected({ publicOpenapi: emptySecPublic }, /Existing auth contract drift/i);
 });

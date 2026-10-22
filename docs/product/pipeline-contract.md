@@ -266,7 +266,7 @@ Product Profile is the **completed baseline** (deterministic provider, persisted
 | P4 Media execution | P3; private BE–AI IO CONTRACT | Media availability/expiry, jobs/retry/cancellation, dedup/fencing, bounded compute |
 | P5 Validation/render | P4; media validator contract | Record output evidence; FAIL/WARNING policy; reproducible render |
 | P6 Compare/export | P5; export contract | Pinned versioned package and external-test readiness E2E |
-| Auth (separate) | Security CONTRACT before real multiuser activation | Identity/JWT ownership and FE session tests; dev token ≠ production auth |
+| Auth (separate) | Auth v2 frozen; BE Auth verified; live multiuser gate open | FE Google session, issuer and two-user integration proof; dev token ≠ production auth |
 
 ### CS-BE-01 handoff requirements
 
@@ -283,5 +283,9 @@ Implement only the five frozen routes (`GET /projects/{projectId}/control-script
 - BE/AI may run as separate private services only after transport/authentication/timeout/attempt contracts; business state stays in Node. Use streamed/scoped media references, not browser blob URLs or base64 in business snapshots.
 - Browser close → best-effort cancellation of session-bound active render **plus lease/expiry fallback**, not unconditional cancel on tab switch; RUNNING Job cancellation requires a separately approved compatible lifecycle policy. Late results after cancel/retry require fencing/conditional commit and recoverability after BE/AI restart.
 - Files may expire after execution; persist durable metadata, not guarantee old binary downloads. No cleanup while in use; retries for missing media must fail explicitly/request fresh input. Bound RAM, storage, concurrency and retries.
-- Supabase Auth/JWT/JWKS appears in the historical BE plan, **not implemented authentication**; sign-in/session/issuer/audience/key rotation/2-user isolation require CONTRACT+BE+FE+INTEGRATION review before multiuser release. Do not make real auth a prerequisite for offline Script backend implementation.
+- Supabase JWT/JWKS verification, bounded lifetime, provisioning and ownership are implemented in
+  Backend Auth under [frozen Auth v2](../../contracts/frozen/auth-contract-v2.json). Google
+  sign-in, browser session/refresh/logout behavior, a live issuer and two real-user isolation
+  still require FE/INTEGRATION evidence before multiuser release. Do not make that gate a
+  prerequisite for offline Script backend implementation.
 - Validation must independently prove intervention and locks on raw **and rendered** media; pin export versions/manifest/checksums, reject outcome leakage. Do not invent uplift, winner or retention values. Execute safe tests; never mutate shared-dev merely to validate documentation.

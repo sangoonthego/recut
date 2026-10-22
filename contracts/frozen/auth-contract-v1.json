@@ -1,0 +1,82 @@
+{
+  "taskId": "AUTH-CONTRACT-01",
+  "schemaVersion": "auth-contract-v1",
+  "status": "FROZEN",
+  "authority": "Explicit human request 2026-10-09T17:05:18Z; Milestone AUTH-CONTRACT-01.",
+  "predecessor": {
+    "manifestPath": "contracts/frozen/control-script-v1.json",
+    "taskId": "CS-CONTRACT-01",
+    "schemaVersion": "control-script-v1",
+    "sha256": "44c39500de49fac7944f7888c1fe7c3595c726d0afe7d40e6e36dd3e52e347b5",
+    "baselineSecurity": "0c43ad3178618491880b7c6e85c1c2fef567dc7656bca88b9e79556e6c8ac6c5"
+  },
+  "compatibility": "Successor contract defining Supabase Auth / development dual-mode Bearer authentication, HTTP errors (401 UNAUTHORIZED, 404 NOT_FOUND, 409 IDENTITY_COLLISION), and backend environment variables. Preserves all Control Script V1 definitions, components, operations, and ArtifactRef invariants.",
+  "runtimeImplemented": false,
+  "databaseSchemaChanged": false,
+  "digestAlgorithm": "SHA-256 of UTF-8 JSON with recursively sorted object keys; array order preserved.",
+  "securitySpecification": {
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Bearer access token (Supabase Auth JWT in Supabase mode or local dev token in development mode)."
+      }
+    }
+  },
+  "httpErrors": {
+    "401": {
+      "code": "UNAUTHORIZED",
+      "description": "Missing, expired, forged, or unverified Bearer access token."
+    },
+    "404": {
+      "code": "NOT_FOUND",
+      "description": "Target resource does not exist or belongs to another ownerUserId (tenant isolation)."
+    },
+    "409": {
+      "code": "IDENTITY_COLLISION",
+      "description": "Newly verified subject presents an email already associated with a different subject in ReCut DB."
+    }
+  },
+  "environmentVariables": {
+    "AUTH_MODE": {
+      "type": "string",
+      "enum": ["dev", "supabase"],
+      "required": true,
+      "description": "Explicit authentication mode; no silent dev fallback in supabase mode."
+    },
+    "SUPABASE_JWKS_URL": {
+      "type": "string",
+      "format": "uri",
+      "required": false,
+      "description": "JWKS URI for Supabase JWT verification; can be derived from SUPABASE_JWT_ISSUER or explicitly supplied."
+    },
+    "SUPABASE_JWT_ISSUER": {
+      "type": "string",
+      "format": "uri",
+      "required": true,
+      "description": "Expected issuer claim (iss) for Supabase JWT verification."
+    },
+    "SUPABASE_JWT_AUDIENCE": {
+      "type": "string",
+      "required": true,
+      "description": "Expected audience claim (aud) for Supabase JWT verification (e.g. 'authenticated')."
+    },
+    "AUTH_CLOCK_TOLERANCE_SECONDS": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 5,
+      "description": "Clock skew tolerance in seconds for JWT verification (finite integer >= 0)."
+    }
+  },
+  "review": {
+    "verdict": "APPROVED",
+    "date": "2026-10-09",
+    "record": "tasks/AUTH-CONTRACT-01.md",
+    "scope": "Milestone AUTH-CONTRACT-01 architectural specification and successor freeze manifest."
+  }
+}

@@ -1,7 +1,10 @@
 import type { ProductProfileApplicationService } from './workflows/generate-product-profile/service';
 import type { CreativeSetupApplicationService } from './workflows/creative-setup/service';
 import type { CreativeAngleApplicationService } from './workflows/creative-angle/service';
-import { createHttpServer, send } from './app/server/http';
+import type { FastifyServerOptions } from 'fastify';
+import { createHttpServer, send, type AuthConfig } from './app/server/http';
+
+export type { AuthConfig, AuthOptions, UserProvisioner } from './app/server/http';
 
 export interface FastifyAppServices {
   productProfile: ProductProfileApplicationService;
@@ -11,8 +14,8 @@ export interface FastifyAppServices {
 
 export function buildFastifyApp(
   serviceOrServices: ProductProfileApplicationService | FastifyAppServices,
-  identities: ReadonlyMap<string, string>,
-  logger = true,
+  authConfig: AuthConfig,
+  logger: FastifyServerOptions['logger'] = true,
   creativeSetupParam?: CreativeSetupApplicationService,
 ) {
   const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
@@ -21,7 +24,7 @@ export function buildFastifyApp(
   const jobService = async (ownerId: string, jobId: string) =>
     creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
 
-  const app = createHttpServer(identities, logger);
+  const app = createHttpServer(authConfig, logger);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

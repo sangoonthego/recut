@@ -22,7 +22,7 @@ export interface BackendComposition {
   workers: readonly BackgroundWorker[];
 }
 
-export function createFoundationRepository(database: RecutDatabase): FoundationRepository {
+export function createFoundationRepository(database: RecutDatabase): PostgresFoundationRepository {
   return new PostgresFoundationRepository(database);
 }
 

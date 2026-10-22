@@ -12,7 +12,7 @@ import { taskRoleBlocks } from './markdown-fixture.mjs';
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const ownership = readFileSync(resolve(repo, 'docs/architecture/app-architecture.md'), 'utf8');
 const rules = parseOwnership(ownership);
-const templateText = readFileSync(resolve(repo, 'tasks/_templates/TASK.md'), 'utf8');
+const templateText = readFileSync(resolve(repo, 'tasks/_templates/TASK.md'), 'utf8').replaceAll('\r\n', '\n');
 const body = templateText.slice(templateText.indexOf('## Objective'), templateText.indexOf('## Role examples'));
 const foundation = { ...parseTask(templateText), task_id: 'TEST-FOUNDATION', status: 'ACTIVE' };
 const foundationText = `---\n${stringify(foundation)}---\n\n${body}`;

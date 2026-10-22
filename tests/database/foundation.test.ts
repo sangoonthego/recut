@@ -624,7 +624,7 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       signals: process,
     };
     const runtime = await startBackend({ dependencies, env: {
-      RECUT_DEV_TOKEN: token, DATABASE_URL: container.getConnectionUri(),
+      AUTH_MODE: 'dev', RECUT_DEV_TOKEN: token, DATABASE_URL: container.getConnectionUri(),
       RECUT_AI_PROVIDER: 'fake', DATABASE_POOL_MAX: '2',
     } });
     try {

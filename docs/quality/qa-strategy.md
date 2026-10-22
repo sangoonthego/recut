@@ -594,6 +594,47 @@ default remains 5173, API remains 3001. Tests never reuse a user's server implic
 
 ## Historical evidence
 
+<a id="auth-cases"></a>
+
+## Backend Auth v2 cases
+
+The source-grounded AUTH-BE-02 Test Contract was accepted under
+[AUTH-BE-02](../../tasks/AUTH-BE-02.md), after C1 guard and C2 contract activation.
+The exact policy is the immutable [Auth v2 manifest](../../contracts/frozen/auth-contract-v2.json).
+Use local asymmetric JWT/JWKS fixtures, controlled time and owned PostgreSQL Testcontainers.
+An HTTP claim must exercise the actual Fastify hook; a database claim must inspect owned rows.
+For first-request races, observe the actual application request blocked by PostgreSQL
+(`pg_blocking_pids`), rather than infer ordering from `Promise.all` or sleeps. No shared Neon
+mutation or live provider call is part of this suite. Earlier candidate wording and RED evidence
+remain recoverable from the parent Git history; the following mapping is the active oracle.
+
+| Case ID | Required observation | Test surface |
+|---|---|---|
+| AUTH-BE-02-TC-001 | Missing `exp` on an otherwise trusted JWT gives 401 and no work | Verifier + HTTP |
+| AUTH-BE-02-TC-002 | Expiry boundary rejects at exactly `exp + tolerance`; rejected calls do not write | Verifier + HTTP + DB |
+| AUTH-BE-02-TC-003 | Missing/invalid `iat`, invalid timestamps and lifetime over 900 seconds give 401 | Verifier + HTTP |
+| AUTH-BE-02-TC-004 | Missing/invalid `AUTH_MODE` fails before DB connection/listen; dev and Supabase do not fall back | Config + startup |
+| AUTH-BE-02-TC-005 | Invalid issuer/audience/JWKS URL or tolerance fails before DB/listen | Config + startup |
+| AUTH-BE-02-TC-006 | Token `jku`/`x5u` and wrong issuer cannot redirect trusted JWKS requests | Verifier + HTTP + DB |
+| AUTH-BE-02-TC-007 | Warm-cache unknown keys return 401 with bounded JWKS fetches within 30 seconds | Local JWKS counter + HTTP |
+| AUTH-BE-02-TC-008 | Rotation succeeds after cooldown; unknown key is 401, provider outage 503, no fail-open/write | Local JWKS + HTTP + DB |
+| AUTH-BE-02-TC-009 | Same-email/different-sub collision is safe 409; original owner unchanged, no partial rows | Fastify + owned DB |
+| AUTH-BE-02-TC-010 | A committed disabled user gets 401 on the next request without a new business write | Fastify + owned DB |
+| AUTH-BE-02-TC-011 | Two first requests for one sub yield one user, correct owner and no false collision | Fastify + PostgreSQL barrier |
+| AUTH-BE-02-TC-012 | 401/409/503/500 use safe Error envelope/request ID, with no token/email/SQL/stack leakage | HTTP + captured logs |
+| AUTH-BE-02-TC-013 | Production `composeApp` in Supabase mode rejects dev token and never seeds dev user | Shared composition + owned DB |
+| AUTH-BE-02-TC-014 | Cross-owner project/Job access stays 404 and does not leak tenant data | HTTP + existing regressions |
+
+AUTH-CG-001..010 guard immutable predecessor/successor identity, digest and CLI failure behavior;
+AUTH-CA-001..004 record the approved public security/error transition. Their frozen approvals
+are [AUTH-CONTRACT-GUARD-02](../../tasks/AUTH-CONTRACT-GUARD-02.md),
+[AUTH-CONTRACT-ACTIVATE-03](../../tasks/AUTH-CONTRACT-ACTIVATE-03.md) and
+[AUTH-CONTRACT-REPAIR-04](../../tasks/AUTH-CONTRACT-REPAIR-04.md); run
+`contracts:validate`, `contracts:check` and the governance negative fixtures for contract changes.
+Historical Auth run counts in the task reports are not fresh merged-branch results.
+
+## Historical evidence
+
 Pinned Git 017379772df4e9d6fe5af45580d88681b8ebc9c5 retains original 55 teamwork documents, both Job remediation plans and the original DONE task reports. JR/JRR and Script case matrices above retain all Case IDs and expected API/domain/DB effects. Historical architect→tester baseline→coder→tester feedback→architect acceptance authorization was for Job BE-01, not every future task or permission to rerun obsolete code. BE-01 did not supply the originally required empirical SQL RED; later BE-02 evidence closed Job P0 without inventing it. Verified 2026-10-09 independent focused reruns: Node 13/13, PostgreSQL 17/17; source-bound full Node 58/58, PostgreSQL 33/33 and retry lifecycle 1/1. These are historical, not fresh results of this migration.
 
 OpenAI/Gemini live captures are already preserved in tracked ai/evaluation/control-script-live-report.json and control-script-gemini-report.json; compare original capture/hash, never overwrite failed evidence or invent usage/fees. Historical UI visual assertions are recoverable from current-state at the pinned Git revision; obsolete local screenshot/helper files are not current acceptance gates.

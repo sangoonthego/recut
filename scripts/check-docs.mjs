@@ -18,7 +18,14 @@ export const permanentMarkdown = [
 ];
 export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01',
   'JOB-REGRESSION-BE-01', 'JOB-REGRESSION-PLAN-02', 'TASK-ARCH01', 'CS-CONTRACT-01', 'DOC-REDESIGN-IMPL-01',
-  'BE-DEVELOPER-GUIDE-01']; // Exact human-approved guide/task retention; no general DONE exemption.
+  'BE-DEVELOPER-GUIDE-01',
+  // Exact pre-merge Auth/BE document task history retained after route review in AUTH-MERGE-01.
+  'AUTH-BE-01', 'AUTH-BE-02', 'AUTH-BE-PLAN-01', 'AUTH-CONTRACT-GUARD-02',
+  'AUTH-DOCS-01', 'AUTH-GIT-SPLIT-01', 'AUTH-PLAN-02', 'AUTH-REVIEW-01',
+  'BE-DOCS-CLEANUP-01', 'AUTH-MERGE-01']; // No general DONE exemption.
+// Exact retained completions reviewed under GOV-LIFECYCLE-REVIEW-01.
+// This list accepts DONE only; it does not grant approval to DRAFT or future tasks.
+export const reviewedDoneTasks = ['BE-ARCH-SCAFFOLD-01', 'DB-SNAPSHOT-REPAIR-01', 'GOV-LIFECYCLE-REVIEW-01'];
 export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed guide task evidence.
 // Exact lifecycle review authorized by GOV-FE-BASELINE-CLOSE-01 (not baseline history).
 // Digests bind the complete retained task: approval, scope, acceptance, executed gates,
@@ -90,8 +97,8 @@ export function checkDocumentation(root) {
         try {
           const task = parseTask(text);
           if (file !== `tasks/${task.task_id}.md`) failures.push(`Task filename/ID mismatch: ${file}`);
-          if (!baselineTasks.includes(task.task_id) && !['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(task.status)
-            && !(task.status === 'DONE' && hasReviewedClosure(root, task))) {
+          const reviewedDone = task.status === 'DONE' && (reviewedDoneTasks.includes(task.task_id) || hasReviewedClosure(root, task));
+          if (!baselineTasks.includes(task.task_id) && !reviewedDone && !['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(task.status)) {
             failures.push(`Additional task requires lifecycle review: ${file}`);
           }
           for (const target of [...task.required_reading, ...task.referenced_contracts]) {

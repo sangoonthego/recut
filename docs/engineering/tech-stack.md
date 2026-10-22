@@ -254,17 +254,32 @@ prompt/config version and evaluation dataset version. Never depend on a floating
 
 ## 13. Authentication and authorization
 
-- Current local bearer-token identities remain development-only.
-- Target Supabase Auth for email/social identity. The frontend uses the publishable client;
-  the backend validates issuer, audience, expiry and signature against JWKS. No service-role
-  credential may enter browser code.
+- Local bearer-token identities remain development-only. The implemented backend Supabase mode
+  validates issuer, audience, expiry and signature against trusted JWKS. Google is the selected
+  sign-in method; browser integration and live issuer proof remain separate FE/INTEGRATION work.
+  No service-role credential may enter browser code.
 - The current boundary checker blocks every Supabase frontend import. The authorized auth
   implementation must narrow that rule to the Auth adapter only; it must continue to reject
   browser access to Supabase database/storage and privileged credentials.
-- Map the verified JWT `sub` UUID to `users.id`; backend provisioning and lifecycle behavior
-  must be specified before migration. Projects remain owned by `owner_user_id`.
+- Map the verified JWT `sub` UUID to `users.id`; first-request backend provisioning and
+  disabled-user checks are implemented. External account deletion/retention remains undecided.
+  Projects remain owned by `owner_user_id`.
 - Authorization is backend-owned at workflows/repositories. Do not add workspace/team tenancy
   without a product requirement.
+- **A0 logout direction — USER_SELECTED, 2026-10-09:** logout revokes refresh capability; an
+  already issued access JWT may remain accepted until a short expiry. This trades immediate
+  revocation for offline signature/claims verification without a per-request revocation lookup.
+  Copied-token access during the remaining lifetime is an explicitly accepted limit. Opaque
+  server sessions and JWT denylist/session introspection were considered and are not selected
+  for A0. A replacement invalid JWT does not revoke a previously issued valid token.
+- **Active Auth v2 — FROZEN:** [AUTH-CONTRACT-REPAIR-04](../../tasks/AUTH-CONTRACT-REPAIR-04.md)
+  and [auth-contract-v2.json](../../contracts/frozen/auth-contract-v2.json) fix required exp/iat,
+  maximum exp - iat of 900s, exp > iat, tolerance 0–5s (default 5) with rejection at the exact
+  expiry-plus-tolerance boundary, HTTPS issuer-origin JWKS and a 30s cooldown/5s timeout.
+  Atomic first-request provisioning, disabled-user rejection and error behavior have backend
+  HTTP/PostgreSQL evidence in [AUTH-BE-02](../../tasks/AUTH-BE-02.md). Google is the selected
+  sign-in method; provider/browser/session/logout-scope verification remains FE/INTEGRATION work.
+  This records the approved successor; it does not alter historical frozen revisions.
 
 ## 14. Testing stack
 
@@ -328,7 +343,11 @@ service-per-domain microservices and a dedicated vector cluster are outside the 
 | What | Why unresolved | Evidence needed | Resolve by |
 |---|---|---|---|
 | Embedding model and `vector(D)` | No model/evaluation corpus is selected | Model/license, immutable revision, dimension, retrieval-quality benchmark | Before migration `004 pattern_reasoning` |
-| Supabase user provisioning/deletion policy | Provider is selected but lifecycle behavior is not implemented | Auth flow threat model, JWT claims, account deletion/retention requirement | Before auth migration/public FE integration |
+| Idempotency-key uniqueness scope | Current API composes scoped keys while SQL declares global uniqueness | Real command namespaces and collision/replay tests | Before migration `001 foundation` |
+| Fastify ↔ JSON Schema 2020-12 validator wiring | Fastify's default schema path must not fork the canonical contracts | Spike using shared Ajv 2020 compiler or existing pre-validation; error-shape contract test | Before Fastify route migration |
+| Exact Vitest/Vite versions | Current Vite 5 and newest Vitest lines may have different peer/runtime floors | Official compatibility plus a passing locked install/build | Before component-test foundation |
+| Supabase account deletion/retention policy | First-request BE provisioning is implemented; external account lifecycle/retention remains separate | Approved account deletion/retention and provider lifecycle requirements | Before public account-lifecycle activation |
+| A0 live issuer/session and logout scope | Auth v2 already fixes 900s maximum lifetime, exact expiry tolerance and JWKS policy; real Google/browser behavior is not proved by backend fixtures | Live issuer/session, refresh-revocation and selected logout-scope evidence under FE/INTEGRATION authority | Before real-auth public integration acceptance |
 | Python service execution protocol for multi-minute video jobs | Private HTTP is selected, but cancellation/result transfer needs workload data | Prototype duration, payload size, retry/cancellation and GPU utilization measurements | Before Step 6 remote worker implementation |
 | Hosted error/metrics backend | Deployment platform and operational budget are not selected | Hosting decision and demo/production SLOs | Before first external deployment |
 
