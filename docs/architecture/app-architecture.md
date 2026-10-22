@@ -232,6 +232,22 @@ Module catalog entries specify purpose, responsibilities/non-responsibilities, c
 Cancel/retry serializes on the type-qualified Job row lock against claim and competing transitions. Cancel atomically clears stage/error; replay leaves input/attempt/timestamp/history unchanged. Mapper exposes result only for SUCCEEDED and error only for FAILED_RETRYABLE/FAILED_FINAL; stale legacy errors omitted without hidden DB repair. Corrupt failure missing error code must fail output validation, not fabricate it. JR/JRR QA scenarios own observable acceptance.
 
 <a id="module-catalog"></a>
+## Frontend Generation core catalog
+
+FE-REMEDIATION-ARCH-01 migrates the actual routed Product/Setup/Angle responsibilities, not a parallel source tree. `main.tsx → app/bootstrap/start-frontend.tsx` mounts once through Query/theme/error providers; `App.tsx → app/router/AppRouter.tsx` composes actual real/demo routes and `app/layouts` composes the existing sidebar/workflow UI. Generic components, theme, canonical demo/store and unrelated Optimizer pages stay in their existing locations.
+
+| Capability | Current placement / public surface | Responsibility and retained limit |
+|---|---|---|
+| Product | `features/product/{model,api,queries,pages,index.ts}` | Pure input/review UI models; public DTO mapping/readiness; Query snapshot/submission/review/recovery controllers; input/review presentation. Real facts never fall back to demo; URL input is metadata, not scraping. |
+| Creative Setup | `features/creative-setup/{model,api,queries,pages,index.ts}` | Pure editable UI shape; lossless public mapping and identity guards; draft/revision/save/confirm controller; existing controls. No invented public Profile-lineage field. |
+| Creative Angle | `features/creative-angle/{model,api,queries,pages,index.ts}` | Pure JSON comparison; owned batch/readiness; Query generation/selection/ONE-confirm/Job controller; actual three-card presentation. URL Job IDs deny stale snapshots, never authorize artifacts. |
+| Generation workflow | `features/generation-workflow/{pages,index.ts}`, `app/layouts/GenerationWorkflowShell.tsx` | Honest real Script/Variants unavailability and public feature readiness composition. Five visible stages/seven internal stages and explicit local demo retained; no Script runtime/rendering implementation. |
+| HTTP | `infrastructure/http/{transport,errors}.ts`; typed `api/client.ts`, localized `api/errors.ts` facades | One fetch/timeout/cancellation/parser and error-class owner. Generated public contracts remain authoritative; neutral infrastructure does not import feature/demo/UI business code. |
+
+State ownership: TanStack Query owns persisted Product/Profile/Setup/Angle/Jobs under unchanged project-scoped keys. React controllers own local drafts/revisions, transient selection and command lifetime. Zustand remains the explicit demo/local store; real readiness never derives from it. Pure models import neither React, Query, generated DTOs nor demo fixtures. Feature callers use intentional public indices; no feature cycles or empty future modules.
+
+Two named mapper compatibility facades (`api/product-profile.ts`, `api/creative-setup.ts`) remain because existing root Node contract tests consume them without browser aliases. They re-export the actual feature adapters, not duplicate implementations. Remove only when those real callers migrate under approved scope. Legacy generic UI/components, demo ContentAngles/Script/Variants, Optimizer, auth and store remain intentionally outside this migration. Behavioral actual-App, lifecycle/identity, public mapper and HTTP regressions are required alongside static architecture tests; folder/string checks alone do not prove behavior. Current-state owns actual validation and remaining defects.
+
 ## Backend foundation and module catalog
 
 BE-ARCH-SCAFFOLD-01 implements `main.ts → app/bootstrap/start-backend.ts`; composition is explicit in `app/composition/backend.ts`, HTTP/auth/error configuration in `app/server/http.ts`. Importing factories does not connect, seed, recover, dispatch or listen. Explicit bootstrap retains one pool, dev-owner provisioning, sequential Profile/Angle recovery, parallel guarded 250ms dispatch and loopback binding. Close cancels scheduling, closes HTTP, drains actors and closes the pool; startup failure also releases owned resources. No distributed queue/provider activation or Script runtime.
