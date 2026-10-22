@@ -1,15 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { publicClient } from './client';
+import { publicClient } from '@/api/client';
+import { useRef } from 'react';
+import { angleBatchCurrent } from '../api/angle-readiness';
 
 export const creativeAngleKeys = {
   state: (projectId: string) => ['creative-angle-state', projectId] as const,
 };
-export function useCreativeAngleState(projectId: string) {
+export function useCreativeAngleState(projectId: string, expectedJob?: string | null) {
+  const recovery = useRef({ key: '', started: Date.now() });
+  const key = `${projectId}/${expectedJob}`;
+  if (recovery.current.key !== key) recovery.current = { key, started: Date.now() };
   return useQuery({
     queryKey: creativeAngleKeys.state(projectId),
     queryFn: ({ signal }) => publicClient('get', '/api/v1/projects/{projectId}/creative-angles', { params: { projectId }, signal }),
     enabled: Boolean(projectId && projectId !== 'demo'),
-    refetchInterval: query => ['QUEUED', 'RUNNING'].includes(query.state.data?.job?.state ?? '') ? 500 : false,
+    refetchInterval: query => {
+      const data = query.state.data;
+      if (['QUEUED', 'RUNNING'].includes(data?.job?.state ?? '')) return 500;
+      return Date.now() - recovery.current.started < 15_000 && data
+        && (expectedJob && data.job?.id !== expectedJob
+          || data.job?.state === 'SUCCEEDED' && data.contextCurrent && !angleBatchCurrent(data, projectId)) ? 500 : false;
+    },
   });
 }
 export function useGenerateCreativeAngles(projectId: string) {

@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Sliders,
   Info,
@@ -18,24 +17,15 @@ import {
   Save,
   Tag,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { type CreativeSettings } from '@/data/demoGeneration';
-import { useReCutStore } from '@/store/useReCutStore';
-import {
-  useCreativeSetupState,
-  useSaveCreativeSetup,
-  useConfirmCreativeSetup,
-} from '@/api/creative-setup-hooks';
-import {
-  creativeSetupWorkspaceView,
-  creativeSetupInputFromView,
-  type CreativeSetupWorkspaceModel,
-} from '@/api/creative-setup';
+import type { CreativeSetupWorkspaceModel } from '../model/setup-draft';
 import { supportReference, toUserFacingError } from '@/api/errors';
+import { PublicApiError } from '@/api/client';
+import { setupStateMatchesProject } from '../api/setup-readiness';
+import { useSetupEditor } from '../queries/use-setup-editor';
 
 // Platform icons
 function TikTokIcon({ className }: { className?: string }) {
@@ -64,7 +54,7 @@ function YouTubeIcon({ className }: { className?: string }) {
   );
 }
 
-const TONE_OPTIONS: Array<CreativeSettings['tone']> = [
+const TONE_OPTIONS: Array<CreativeSetupWorkspaceModel['tone']> = [
   'Chuyên nghiệp',
   'Luxury',
   'Thân thiện',
@@ -73,21 +63,9 @@ const TONE_OPTIONS: Array<CreativeSettings['tone']> = [
   'Tối giản',
 ];
 
-const DURATION_OPTIONS: Array<CreativeSettings['duration']> = ['15s', '30s', '45s'];
-const FORMAT_OPTIONS: Array<CreativeSettings['format']> = ['9:16', '1:1', '16:9'];
-const OBJECTIVE_OPTIONS: Array<CreativeSettings['objective']> = ['Chuyển đổi', 'Nhận biết', 'Click'];
-
-const DEFAULT_CREATIVE_CONSTRAINTS = [
-  'Xuất hiện sản phẩm trong 3s đầu',
-  'Phụ đề chữ lớn, độ tương phản cao',
-  'Không giật gân, phản cảm',
-];
-
-const DEFAULT_CLAIM_CONSTRAINTS = [
-  'Không cam kết khỏi mụn 100%',
-  'Tuân thủ quy định quảng cáo mỹ phẩm',
-  'Minh bạch nguồn gốc thành phần',
-];
+const DURATION_OPTIONS: Array<CreativeSetupWorkspaceModel['duration']> = ['15s', '30s', '45s'];
+const FORMAT_OPTIONS: Array<CreativeSetupWorkspaceModel['format']> = ['9:16', '1:1', '16:9'];
+const OBJECTIVE_OPTIONS: Array<CreativeSetupWorkspaceModel['objective']> = ['Chuyển đổi', 'Nhận biết', 'Click'];
 
 export function CreativeSettingsPage() {
   const { projectId = 'demo' } = useParams();
@@ -95,179 +73,11 @@ export function CreativeSettingsPage() {
 }
 
 function CreativeSettingsWorkspace() {
-  const navigate = useNavigate();
-  const { projectId = 'demo' } = useParams();
-  const isServerSetup = projectId !== 'demo';
-
-  const setProjectMode = useReCutStore((state) => state.setProjectMode);
-  const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
-  const localCreativeSettings = useReCutStore((state) => state.creativeSettings);
-  const setLocalCreativeSettings = useReCutStore((state) => state.setCreativeSettings);
-
-  // Server state hooks
-  const setupState = useCreativeSetupState(isServerSetup ? projectId : undefined);
-  const saveSetup = useSaveCreativeSetup(projectId);
-  const confirmSetup = useConfirmCreativeSetup(projectId);
-
-  // Form model
-  const [model, setModel] = useState<CreativeSetupWorkspaceModel>(() => ({
-    ...localCreativeSettings,
-    cta: 'Mua ngay nhận ưu đãi 30%',
-    creativeConstraints: [...DEFAULT_CREATIVE_CONSTRAINTS],
-    claimSafetyConstraints: [...DEFAULT_CLAIM_CONSTRAINTS],
-    notes: '',
-  }));
-  const [isDirty, setIsDirty] = useState(false);
-  const isDirtyRef = useRef(false);
-  const editRevisionRef = useRef(0);
-  const advancingRef = useRef(false);
-
-  // Extra constraints inputs
-  const [newCreativeConstraint, setNewCreativeConstraint] = useState('');
-  const [newClaimConstraint, setNewClaimConstraint] = useState('');
-
-  // Mode & step sync
-  useEffect(() => {
-    if (isServerSetup) return;
-    setProjectMode('Generation');
-    setCurrentStep(3);
-  }, [isServerSetup, setProjectMode, setCurrentStep]);
-
-  // Server state hydration & refresh recovery
-  useEffect(() => {
-    if (!isServerSetup || !setupState.data?.setup || isDirtyRef.current) return;
-    const restored = creativeSetupWorkspaceView(setupState.data);
-    if (restored) {
-      setModel(restored);
-      isDirtyRef.current = false;
-      setIsDirty(false);
-    }
-  }, [isServerSetup, setupState.data]);
-
-  const handleUpdateSetting = <K extends keyof CreativeSetupWorkspaceModel>(key: K, val: CreativeSetupWorkspaceModel[K]) => {
-    const updated = { ...model, [key]: val };
-    setModel(updated);
-    if (isServerSetup) {
-      editRevisionRef.current += 1;
-      isDirtyRef.current = true;
-      setIsDirty(true);
-    } else {
-      setLocalCreativeSettings({ [key]: val as never });
-    }
-  };
-
-  const handleAddCreativeConstraint = () => {
-    if (!newCreativeConstraint.trim()) return;
-    const updated = [...(model.creativeConstraints ?? []), newCreativeConstraint.trim()];
-    handleUpdateSetting('creativeConstraints', updated);
-    setNewCreativeConstraint('');
-  };
-
-  const handleRemoveCreativeConstraint = (index: number) => {
-    const updated = (model.creativeConstraints ?? []).filter((_, i) => i !== index);
-    handleUpdateSetting('creativeConstraints', updated);
-  };
-
-  const handleAddClaimConstraint = () => {
-    if (!newClaimConstraint.trim()) return;
-    const updated = [...(model.claimSafetyConstraints ?? []), newClaimConstraint.trim()];
-    handleUpdateSetting('claimSafetyConstraints', updated);
-    setNewClaimConstraint('');
-  };
-
-  const handleRemoveClaimConstraint = (index: number) => {
-    const updated = (model.claimSafetyConstraints ?? []).filter((_, i) => i !== index);
-    handleUpdateSetting('claimSafetyConstraints', updated);
-  };
-
-  // Save Draft Handler
-  const handleSaveDraft = async () => {
-    if (isServerSetup) {
-      try {
-        const submittedRevision = editRevisionRef.current;
-        const input = creativeSetupInputFromView(model);
-        const saved = await saveSetup.mutateAsync(input);
-        setModel((prev) => ({
-          ...prev,
-          id: saved.id,
-          version: saved.version,
-          status: saved.status,
-          confirmedAt: saved.confirmedAt,
-        }));
-        if (editRevisionRef.current === submittedRevision) {
-          isDirtyRef.current = false;
-          setIsDirty(false);
-        }
-        toast.success(`Đã lưu thiết lập creative (Phiên bản ${saved.version} - Bản nháp).`);
-      } catch (error) {
-        const userError = toUserFacingError(error, 'save-creative-setup');
-        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-      }
-      return;
-    }
-    setLocalCreativeSettings(model);
-    toast.success('Đã lưu thiết lập creative.');
-  };
-
-  // Confirm Setup Handler
-  const handleConfirm = async (): Promise<boolean> => {
-    if (isServerSetup) {
-      try {
-        const submittedRevision = editRevisionRef.current;
-        const input = creativeSetupInputFromView(model);
-        const saved = await saveSetup.mutateAsync(input);
-        const confirmed = await confirmSetup.mutateAsync(saved.id);
-        setModel((prev) => ({
-          ...prev,
-          id: confirmed.id,
-          version: confirmed.version,
-          status: confirmed.status,
-          confirmedAt: confirmed.confirmedAt,
-        }));
-        if (editRevisionRef.current === submittedRevision) {
-          isDirtyRef.current = false;
-          setIsDirty(false);
-        }
-        if (editRevisionRef.current !== submittedRevision) {
-          toast.info('Bạn đã có thay đổi mới. Hãy xác nhận lại trước khi tiếp tục.');
-          return false;
-        }
-        toast.success('Đã xác nhận thiết lập creative.');
-        return true;
-      } catch (error) {
-        const userError = toUserFacingError(error, 'confirm-creative-setup');
-        toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-        return false;
-      }
-    }
-    setLocalCreativeSettings(model);
-    toast.success('Thiết lập creative đã được xác nhận.');
-    return true;
-  };
-
-  // Continue to Next Step (Creative Angle)
-  const handleContinue = async () => {
-    if (advancingRef.current || saveSetup.isPending || confirmSetup.isPending) return;
-    advancingRef.current = true;
-    try {
-      if (isServerSetup) {
-        if (model.status !== 'approved' || isDirtyRef.current) {
-          const confirmed = await handleConfirm();
-          if (!confirmed) return;
-        }
-        navigate(`/app/projects/${projectId}/angles`);
-      } else {
-        setLocalCreativeSettings(model);
-        navigate('/app/projects/demo/angles');
-      }
-    } finally {
-      advancingRef.current = false;
-    }
-  };
+  const { navigate, projectId, isServerSetup, setupState, saveSetup, confirmSetup, model, isDirty, newCreativeConstraint, setNewCreativeConstraint, newClaimConstraint, setNewClaimConstraint, handleUpdateSetting, handleAddCreativeConstraint, handleRemoveCreativeConstraint, handleAddClaimConstraint, handleRemoveClaimConstraint, handleSaveDraft, handleContinue } = useSetupEditor();
 
   // Prerequisite check error state
-  if (isServerSetup && setupState.isError) {
-    const userError = toUserFacingError(setupState.error, 'load-creative-setup');
+  if (isServerSetup && (setupState.isError || setupState.data && !setupStateMatchesProject(setupState.data, projectId))) {
+    const userError = toUserFacingError(setupState.error ?? new PublicApiError({ code: 'BAD_RESPONSE' }), 'load-creative-setup');
     const isPrerequisiteError = (setupState.error as { code?: string })?.code === 'PROFILE_NOT_CONFIRMED';
     return (
       <div className="mx-auto flex min-h-[65vh] max-w-3xl items-center px-4 py-12">
@@ -406,15 +216,17 @@ function CreativeSettingsWorkspace() {
                       <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
-                      {TONE_OPTIONS.map((tone) => {
+                      {[...TONE_OPTIONS, ...(TONE_OPTIONS.includes(model.tone as CreativeSetupWorkspaceModel['tone']) ? [] : [model.tone])].map((tone) => {
                         const isSelected = model.tone === tone;
                         return (
                           <button
                             key={tone}
                             type="button"
+                            aria-pressed={isSelected}
+                            data-testid={isSelected ? 'setup-tone-current' : undefined}
                             onClick={() => handleUpdateSetting('tone', tone)}
                             className={cn(
-                              'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
+                              'relative flex min-h-11 min-w-0 break-all whitespace-normal p-2 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                               isSelected
                                 ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
                                 : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
@@ -458,12 +270,14 @@ function CreativeSettingsWorkspace() {
                         <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                       </div>
                       <div className="grid grid-cols-3 gap-2">
-                        {DURATION_OPTIONS.map((dur) => {
+                        {[...DURATION_OPTIONS, ...(DURATION_OPTIONS.includes(model.duration as CreativeSetupWorkspaceModel['duration']) ? [] : [model.duration])].map((dur) => {
                           const isSelected = model.duration === dur;
                           return (
                             <button
                               key={dur}
                               type="button"
+                              aria-pressed={isSelected}
+                              data-testid={isSelected ? 'setup-duration-current' : undefined}
                               onClick={() => handleUpdateSetting('duration', dur)}
                               className={cn(
                                 'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',

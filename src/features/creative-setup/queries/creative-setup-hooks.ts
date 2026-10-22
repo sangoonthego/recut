@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { components } from '../../contracts/generated/public';
-import { publicClient } from './client';
+import type { components } from '../../../../contracts/generated/public';
+import { publicClient } from '@/api/client';
 
 type Dto = components['schemas'];
 
