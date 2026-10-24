@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync, mkdirSync, copyFileSync, writeFileSync, rmSync, mkdtempSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,16 +12,22 @@ import { contractDigest, validateControlScriptFreeze, validateSuccessorFreeze, p
 
 function runIsolatedCli(options = {}) {
   const root = fileURLToPath(new URL('../../', import.meta.url));
-  const cacheRoot = resolve(root, 'node_modules/.cache');
-  const tempDir = resolve(cacheRoot, `contracts-guard-${randomUUID()}`);
+  const cacheRoot = realpathSync(tmpdir());
+  const tempDir = mkdtempSync(join(cacheRoot, 'recut-contract-guard-'));
   try {
     mkdirSync(join(tempDir, 'scripts'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/openapi'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/schemas'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/frozen'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/generated'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/fixtures'), { recursive: true });
+    copyFileSync(join(root, 'contracts/fixtures/control-script-v1.json'), join(tempDir, 'contracts/fixtures/control-script-v1.json'));
+    copyFileSync(join(root, 'contracts/frozen/control-script-cancellation-v1.1.json'), join(tempDir, 'contracts/frozen/control-script-cancellation-v1.1.json'));
 
-    copyFileSync(join(root, 'scripts/contracts.mjs'), join(tempDir, 'scripts/contracts.mjs'));
+    // The isolated verifier copy changes only dependency locations; its guard/generator stays exact.
+    const verifier = readFileSync(join(root, 'scripts/contracts.mjs'), 'utf8')
+      .replace(/from '([^'.][^']*)'/g, (_, specifier) => "from '" + import.meta.resolve(specifier) + "'");
+    writeFileSync(join(tempDir, 'scripts/contracts.mjs'), verifier);
     copyFileSync(join(root, 'contracts/openapi/public.json'), join(tempDir, 'contracts/openapi/public.json'));
     copyFileSync(join(root, 'contracts/openapi/internal-ai.json'), join(tempDir, 'contracts/openapi/internal-ai.json'));
     copyFileSync(join(root, 'contracts/schemas/foundation.json'), join(tempDir, 'contracts/schemas/foundation.json'));
@@ -73,6 +80,20 @@ function runIsolatedCli(options = {}) {
       writeFileSync(join(tempDir, 'contracts/openapi/public.json'), content, 'utf8');
     }
 
+    for (const [option, relative] of [
+      ['cancellationManifest', 'contracts/frozen/control-script-cancellation-v1.1.json'],
+      ['fixtureContent', 'contracts/fixtures/control-script-v1.json'],
+      ['publicGeneratedContent', 'contracts/generated/public.ts'],
+      ['internalGeneratedContent', 'contracts/generated/internal-ai.ts'],
+    ]) {
+      if (options[option] === undefined) continue;
+      if (options[option] === null) rmSync(join(tempDir, relative));
+      else writeFileSync(join(tempDir, relative), typeof options[option] === 'string'
+        ? options[option] : JSON.stringify(options[option], null, 2));
+    }
+    const beforeGenerated = Object.fromEntries(['public', 'internal-ai'].map(name => [
+      name, readFileSync(join(tempDir, 'contracts/generated/' + name + '.ts'), 'utf8'),
+    ]));
     const scriptPath = join(tempDir, 'scripts/contracts.mjs');
     const mode = options.mode || 'check';
     const result = spawnSync(process.execPath, [scriptPath, mode], {
@@ -83,10 +104,14 @@ function runIsolatedCli(options = {}) {
     return {
       status: result.status,
       stdout: result.stdout || '',
-      stderr: result.stderr || ''
+      stderr: result.stderr || '',
+      beforeGenerated,
+      afterGenerated: options.captureGenerated ? Object.fromEntries(['public', 'internal-ai'].map(name => [
+        name, readFileSync(join(tempDir, 'contracts/generated/' + name + '.ts'), 'utf8'),
+      ])) : undefined
     };
   } finally {
-    assert.equal(resolve(tempDir, '..'), cacheRoot, 'Temporary CLI fixture must stay inside its cache root');
+    assert.equal(resolve(realpathSync(tempDir), '..'), cacheRoot, 'Temporary CLI fixture must stay inside its OS temporary root');
     rmSync(tempDir, { recursive: true, force: true });
   }
 }
@@ -564,4 +589,244 @@ test('AUTH-CG-011: Reverting publicDocument security to baseline fails when v2 i
     /Existing auth contract drift/i
   );
   assertCliRejected({ publicOpenapi: emptySecPublic }, /Existing auth contract drift/i);
+});
+
+const reviewedConfirmEntries = [
+  {
+    "method": "POST",
+    "path": "/api/v1/product-profiles/{profileId}/confirm",
+    "operationId": "confirmProductProfile",
+    "predecessorDigest": "4d3897cf87a1e009d17a00bb74b183ce57ec287cb0b661c88218cabb724eabb7",
+    "candidateDigest": "392d7c162545a209012251a7eecb1cfaf1695fa3f9ae44e69ab014dbd22bb23d"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/creative-setups/{setupId}/confirm",
+    "operationId": "confirmCreativeSetup",
+    "predecessorDigest": "29559b4d9aadc6e18189ca6387dfccd12b803602a3131ef09b57e10723833cc3",
+    "candidateDigest": "b2d3a7c974deefbbad1ac15b580323899b5016b6b596912d56a6473b8cb11597"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/creative-angles/{angleId}/confirm",
+    "operationId": "confirmCreativeAngle",
+    "predecessorDigest": "2afb5c129b4c2a54b0e4d4f684e10b62133dfd074cfdfbc550446f82aaaa99eb",
+    "candidateDigest": "cbf66c0cac9685115cef6a14c5096778056c6a516611aa0cabb3af6318d921f9"
+  }
+];
+const reviewedConsentSchemas = {
+  "ControlScriptCancellationConsent": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "jobId": {
+        "$ref": "../schemas/foundation.json#/$defs/Id"
+      },
+      "expectedAttempt": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "expectedContextDigest": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "SHA-256 of the exact context identity tuple defined in control-script-contract.md."
+      }
+    },
+    "required": [
+      "jobId",
+      "expectedAttempt",
+      "expectedContextDigest"
+    ]
+  },
+  "ConfirmWithControlScriptCancellationRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "controlScriptCancellationConsent": {
+        "$ref": "#/components/schemas/ControlScriptCancellationConsent"
+      }
+    }
+  }
+};
+const reviewedConsentHeader = {
+  "name": "Idempotency-Key",
+  "in": "header",
+  "required": false,
+  "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
+  "schema": {
+    "type": "string"
+  },
+  "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
+  "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
+};
+const reviewedConsentBody = {
+  "required": false,
+  "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+      }
+    }
+  }
+};
+const reviewedConsentErrors = {
+  "400": {
+    "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "../schemas/foundation.json#/$defs/Error"
+        }
+      }
+    },
+    "x-recut-additional-error-codes": [
+      "IDEMPOTENCY_KEY_REQUIRED"
+    ]
+  },
+  "409": {
+    "description": "Existing operation conflicts plus consent and command-replay conflicts",
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "../schemas/foundation.json#/$defs/Error"
+        }
+      }
+    },
+    "x-recut-additional-error-codes": [
+      "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
+      "SCRIPT_CANCELLATION_CONSENT_STALE",
+      "IDEMPOTENCY_CONFLICT",
+      "IDEMPOTENCY_KEY_EXPIRED"
+    ]
+  },
+  "422": {
+    "description": "Invalid closed consent body or field value",
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "../schemas/foundation.json#/$defs/Error"
+        }
+      }
+    },
+    "x-recut-additional-error-codes": [
+      "VALIDATION_ERROR"
+    ]
+  }
+};
+
+// Reviewed wire oracle uses fixed digests; no ignored evidence or business implementation dependency.
+function reviewedConsentWire(source = publicDocument) {
+  const document = clone(source);
+  Object.assign(document.components.schemas, clone(reviewedConsentSchemas));
+  for (const entry of reviewedConfirmEntries) {
+    const operation = document.paths[entry.path].post;
+    operation.parameters = [...operation.parameters.filter(p => p.name !== 'Idempotency-Key'), clone(reviewedConsentHeader)];
+    operation.requestBody = clone(reviewedConsentBody);
+    Object.assign(operation.responses, clone(reviewedConsentErrors));
+    assert.equal(contractDigest(operation), entry.candidateDigest, entry.path + ' reviewed oracle');
+  }
+  return document;
+}
+
+test('CS-CG-001: only the exact reviewed three-confirmation wire can activate', () => {
+  const document = reviewedConsentWire();
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, document, internalDocument, manifest));
+  for (const entry of reviewedConfirmEntries) {
+    const bad = clone(document);
+    bad.paths[entry.path].post.requestBody.required = true;
+    assert.throws(() => validateControlScriptFreeze(foundation, bad, internalDocument, manifest), /operation drift/);
+  }
+});
+
+test('CS-CG-002: missing, malformed, REVIEW, unknown or forged cancellation registration fails closed', () => {
+  const active = read('contracts/frozen/control-script-cancellation-v1.1.json');
+  for (const value of [null, '{broken', {...active, status:'REVIEW'}, {...active, taskId:'UNREGISTERED'},
+    {...active, authority:'forged approval'}]) {
+    assertCliRejected({cancellationManifest:value}, /cancellation|ENOENT|JSON/i);
+  }
+  assert.throws(() => validateControlScriptFreeze(foundation, reviewedConsentWire(), internalDocument, manifest,
+    read('contracts/frozen/auth-contract-v2.json'), null), /cancellation/i);
+});
+
+test('CS-CG-003: cancellation grants no extra component, definition, operation or internal-IO allowance', () => {
+  const document = reviewedConsentWire();
+  for (const change of [
+    d => {d.components.schemas.ControlScriptCancellationConsent.additionalProperties=true;},
+    d => {d.components.schemas.Unreviewed={type:'string'};},
+    d => {d.paths['/api/v1/unreviewed']={get:{operationId:'unreviewed',responses:{}}};},
+    d => {d.paths['/api/v1/jobs/{jobId}/cancel'].post.operationId='cancelRunning';},
+  ]) {
+    const bad=clone(document);change(bad);
+    assert.throws(() => validateControlScriptFreeze(foundation,bad,internalDocument,manifest), /drift|inventory/);
+  }
+  for (const name of ['Id','Job','Error','ArtifactRef','ControlScriptGenerationInput']) {
+    const bad=clone(foundation);bad.$defs[name].description='unreviewed';
+    assert.throws(() => validateControlScriptFreeze(bad,document,internalDocument,manifest), /definition drift/);
+  }
+  const badAi=clone(internalDocument);badAi.components.schemas.Unreviewed={type:'string'};
+  assert.throws(() => validateControlScriptFreeze(foundation,document,badAi,manifest), /inventory/);
+});
+
+test('CS-CG-004: activated confirmation cannot silently revert to predecessor wire', () => {
+  const document=reviewedConsentWire();
+  for(const entry of reviewedConfirmEntries){
+    const bad=clone(document),operation=bad.paths[entry.path].post;
+    delete operation.requestBody;
+    operation.parameters=operation.parameters.filter(p=>p.name!=='Idempotency-Key');
+    for(const code of ['400','409','422'])delete operation.responses[code];
+    assert.equal(contractDigest(operation),entry.predecessorDigest);
+    assert.throws(()=>validateControlScriptFreeze(foundation,bad,internalDocument,manifest),/operation drift/);
+  }
+});
+
+test('CS-CG-005: closed optional consent validates identity, attempt and digest; header condition is explicit', () => {
+  const document=reviewedConsentWire(),validator=new Ajv2020({allErrors:true,strict:false});addFormats(validator);
+  validator.addSchema(foundation,'https://recut.test/contracts/schemas/foundation.json');
+  validator.addSchema(document,'https://recut.test/contracts/openapi/public.json');
+  const valid=validator.getSchema('https://recut.test/contracts/openapi/public.json#/components/schemas/ConfirmWithControlScriptCancellationRequest');
+  const consent={jobId:'00000000-0000-4000-8000-000000000001',expectedAttempt:0,expectedContextDigest:'a'.repeat(64)};
+  assert.equal(valid({}),true);
+  assert.equal(valid({controlScriptCancellationConsent:consent}),true);
+  const invalid=[null,[],{unknown:true},{controlScriptCancellationConsent:null},
+    {controlScriptCancellationConsent:{...consent,jobId:''}},
+    {controlScriptCancellationConsent:{...consent,expectedAttempt:-1}},
+    {controlScriptCancellationConsent:{...consent,expectedAttempt:0.5}},
+    {controlScriptCancellationConsent:{...consent,expectedContextDigest:'bad'}},
+    {controlScriptCancellationConsent:{...consent,extra:true}},
+    ...Object.keys(consent).map(k=>({controlScriptCancellationConsent:Object.fromEntries(Object.entries(consent).filter(([p])=>p!==k))}))];
+  for(const body of invalid)assert.equal(valid(body),false,JSON.stringify(body));
+  for(const entry of reviewedConfirmEntries){
+    const op=document.paths[entry.path].post,h=op.parameters.find(p=>p.name==='Idempotency-Key');
+    assert.equal(op.requestBody.required,false);assert.equal(h.required,false);
+    assert.equal(h['x-recut-conditional-pattern'],'^[a-zA-Z0-9_-]{1,128}$');
+    assert.match(h['x-recut-required-when'],/controlScriptCancellationConsent/);
+    assert.deepEqual(op.responses['200'],publicDocument.paths[entry.path].post.responses['200']);
+    assert.deepEqual(op.responses.default,publicDocument.paths[entry.path].post.responses.default);
+  }
+});
+
+test('CS-CG-006: generate preserves normalized-equal internal output bytes including CRLF', () => {
+  const crlf=readFileSync(new URL('../../contracts/generated/internal-ai.ts',import.meta.url),'utf8')
+    .replaceAll('\r\n','\n').replaceAll('\n','\r\n');
+  const result=runIsolatedCli({mode:'generate',internalGeneratedContent:crlf,captureGenerated:true});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(createHash('sha256').update(result.afterGenerated['internal-ai']).digest('hex'),
+    createHash('sha256').update(crlf).digest('hex'), 'Unchanged generated bytes must be preserved');
+});
+
+test('CS-CG-007: generate repairs changed public output and includes activated consent types', () => {
+  const result=runIsolatedCli({mode:'generate',publicGeneratedContent:'// substantively stale',captureGenerated:true});
+  assert.equal(result.status,0,result.stderr);
+  assert.notEqual(result.afterGenerated.public,result.beforeGenerated.public);
+  assert.match(result.afterGenerated.public,/ConfirmWithControlScriptCancellationRequest/);
+});
+
+test('CS-CG-008: check continues rejecting substantive generated type drift', () => {
+  const result=runIsolatedCli({publicGeneratedContent:'// substantively stale'});
+  assert.equal(result.status,1);assert.match(result.stderr,/public types are stale/);
+});
+
+test('CS-CG-009: unchanged fixture bytes are part of activation provenance', () => {
+  assertCliRejected({fixtureContent:{...fixture,unreviewed:true}},/cancellation.*source|source.*drift/i);
 });

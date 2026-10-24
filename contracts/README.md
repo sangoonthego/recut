@@ -20,6 +20,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
+| frozen/control-script-cancellation-v1.1.json | BE + FE; AI-run observability affected | FROZEN public-confirmation wire only, activated2026-10-24: three consent-capable confirmation schemas and two components; verifier/type generation validated. Private physical mapping, feature G1/G2 and BE runtime remain pending. |
 | `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
 | `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
 
@@ -46,6 +47,119 @@ and exact semantic digests. Five public operations and one stateless capability 
 the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
 The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
 Closed/exhaustive consumers must update before this new Job result kind is activated.
+
+CS-CONTRACT-CANCEL-02 records the later human-approved
+[consented cancellation decision and FE handoff](../docs/product/control-script-contract.md#consented-cancellation-amendment).
+The immutable Control Script V1 manifest remains the wire predecessor. The following design chronology
+predates the wire-only activation recorded below: approval with consent may logically cancel the affected unfinished CONTROL_SCRIPT Job,
+and option B observes the original request within its unchanged deadline. Confirmed lost observation
+is closed failed without reviving the Job or resubmitting/querying the provider; late evidence keeps
+that terminal run failed. Only sanitized private metadata may be retained as that late evidence,
+with seven days from BE receipt/recording for naturally observable metadata in this course project.
+The2026-10-20 human revision selects direct await and exact lifecycle guards, without a tombstone,
+durable result digest/redelivery ingress, callback queue or provider polling. Existing retained
+receipt expiry is not extended by repeated internal handling; permanent post-cleanup fingerprint
+recognition is not required. Command idempotency/replay remains separate and preserved.
+On2026-10-22 the human selected existing JSONB storage for command replay to keep the DB structure
+fixed. No new replay table/column/index/migration is authorized or required as the current plan.
+Exact private carrier, scoped lookup/locking, saved snapshots, approved no-op/no-Script consent,
+restart/concurrency proof remain pending. A subsequent human choice selects seven days separately
+for business-command replay. The human then selected option A: remove expired request/result
+snapshots but retain minimal scoped API-command identity with the project lifetime; an expired
+key is rejected without re-execution. A new key is a new command subject to existing guards,
+even for similar content. The logical start is now approved as the first successful command/result
+commit, with a fixed seven-day deadline that replay does not extend. The later reviewed DB-recording
+time refinement and startup/hourly cleanup are now approved design.409 IDEMPOTENCY_KEY_EXPIRED/retryable=false
+is now human-approved policy, still not active wire or runtime. The prior response proposal is
+historical; the existing-code alternative was not selected for expiry.
+These are REVIEW-only policy choices, not a change to frozen V1 or permission to delete data.
+The AI late-metadata anchor is not inherited. See the [JSONB storage decision](../docs/product/control-script-contract.md#command-replay-storage--existing-jsonb-approved-2026-10-22)
+and [replay retention decision](../docs/product/control-script-contract.md#seven-day-command-replay-retention--duration-approved-expiry-contract-pending)
+with its later [option A decision](../docs/product/control-script-contract.md#expired-command-replay--option-a-approved-exact-mapping-pending),
+[fixed deadline](../docs/product/control-script-contract.md#fixed-command-replay-deadline--approved-logical-anchor)
+and [approved response](../docs/product/control-script-contract.md#expired-command-response--approved-policy-activation-pending).
+The [combined storage/clock/cleanup packet](../tasks/CS-BE-01.md#replay-storage-cleanup-packet-v1)
+was human-approved2026-10-23: existing Job sidecar, replayable/expired shape, private DB timestamps
+and startup/hourly atomic BE maintenance. Physical deletion can lag while offline/failing/backlogged
+and recording time can precede actual commit; both tradeoffs are explicitly accepted. This is
+[approved design](../docs/product/control-script-contract.md#replay-storage-and-cleanup--approved-design-not-implemented),
+not runtime/DB proof, wire activation or G1/G2. The human subsequently selected
+[extending existing confirmation APIs](../docs/product/control-script-contract.md#consent-transport--extend-existing-confirmation-apis-direction-approved),
+not a dedicated new endpoint. Exact consent body/header/binding, queued-to-running policy,
+historical replay and error/ack mappings remain proposed. The human approved the
+[initial same-Job/context start policy](../docs/product/control-script-contract.md#initial-consented-job-start--approved-policy):
+queued may progress to the first running execution without another warning; different Job/context
+or distinct retry needs refreshed consent. The earlier field/race draft is historical where it
+leaves that business choice open. The
+[consolidated wire packet](../docs/product/control-script-contract.md#consent-wire-packet-v1)
+was subsequently human-approved2026-10-23: optional body/key, consent409/key errors, existing200
+DTOs and per-operation post-effect-context replay eligibility. Its earlier PROPOSED label is
+historical. See [approval and remaining gates](../docs/product/control-script-contract.md#consolidated-consent-wire-packet--approved-design-activation-pending).
+The human selected [D6 option1](../docs/product/control-script-contract.md#d6-option-one-approved):
+valid original-input R1 may succeed, stale business Job is FAILED_FINAL/SCRIPT_CONTEXT_STALE/
+retryable=false, with no new Script/scenes/version. Consent-CANCELLED, prior publication success
+and stable failed-run history remain. Physical AI identity/liveness/IO/time/metadata mapping is
+still open; the old D6 proposal is historical for this selected business branch.
+V1/machine/generated/runtime remain unchanged; full activation/G1/G2 is not implied.
+The current [protocol proposal](../tasks/CS-BE-01.md#jsonb-replay-protocol-v1) uses one private Job
+payload sidecar, preserving accepted input and public Job history. Script.jobId identifies save's
+original generation carrier; consent already targets a Job before any Script exists. Whole-payload
+comparison in the generic Foundation helper is not a safe Script replay seam after metadata grows;
+do not change that helper or legacy capabilities under this design-only task. Storage and consent
+wire/replay design are selected; real persistence proof and remaining AI mappings are not. No freeze follows.
+The written v1 proposal now covers the receipt envelope, structural request comparison, original
+generation/consent carriers, lock/transaction order, immutable domain result snapshots and failure
+windows. Source/fixture facts establish feasibility to review; they do not prove PostgreSQL replay
+behavior. The human has now approved that command-replay/consent design slice; full successor
+activation and remaining AI-run mappings stay separate.
+The later [AI-run interview selections](../docs/product/control-script-contract.md#ai-run-interview-approved)
+record pre-call run identity, metadata-only valid unpublished output, configurable120s future default,
+stale-first joint AI errors, proven-unsent/proven-lost-observer closure and separate startup/hourly
+late-failed metadata cleanup. Time recording stays; usage/token/cost/quota features are deferred.
+Exact private carrier/allowlist, positive-loss proof, clock/NULL/error mapping and successful-
+unpublished metadata lifetime remain open. Earlier unresolved policy labels are historical where
+these choices supersede them; consent wire and D6/joint precedence are design-selected. No raw late
+IO, indefinite late-metadata exception, actual data deletion, wire freeze or runtime delivery follows.
+Ordinary cancelJob RUNNING rejection, Profile/Angle behavior, public/internal schemas and generated
+types are unchanged. Existing contracts CLI guards V1/wire integrity; it does not validate or activate
+this new review-only policy manifest. Its scope/lineage/preservation evidence belongs to the new task.
+
+The subsequent [physical AI-run packet](../tasks/CS-BE-01.md#ai-run-physical-packet-v1) is
+PROPOSED: exact config/Job-head mapping, source-bound claim/digest/lock/CAS/clock/cleanup choices
+and16 planned proof cases. It is not selected codec or runtime. The human subsequently approved
+PB-01 durable admission as the cancellation/deadline boundary, including post-admission original
+call despite later cancellation and pre-call time within120s; physical clock mapping stays proposed. PB-02 explicitly lacks current positive cross-restart observer-
+loss proof. Full recovery readiness, source activation and G1/G2 are not inferred from the packet.
+
+The later [observed DB-failure policy](../docs/product/control-script-contract.md#ai-db-failure-abandonment-approved)
+allows the exact original execution to abandon publication on its own required persistence fault,
+without proving worker death. After reconnect preserve any already committed success; only an
+eligible still-running exact run becomes failed. No blanket pool/restart closure, parent CANCELLED
+mutation or automatic AI resend. Noncancelled Job retry/error mapping and unobserved restart
+recovery remain pending. Historical packet review does not approve this new delta; no activation.
+
+Human subsequently chose [manual retry after DB failure](../docs/product/control-script-contract.md#db-failure-manual-retry-approved):
+eligible current noncancelled Job FAILED_RETRYABLE within its existing budget, explicit user retry
+keeps Job/input, creates another run on next claim and never promotes failed R1. Exhausted budget
+is final; terminal/CANCELLED/stale rules remain. Exact error mapping and unobserved restart policy
+are not selected. The next intentional-abandonment proposal requires exclusive worker authority
+and old-writer fencing; no automatic restart/pool-error closure or source activation is implied.
+
+The human then approved [intentional restart abandonment](../docs/product/control-script-contract.md#restart-abandonment-approved),
+including loss of uncommitted old results after exclusive recovery authority transfers. Committed
+success/terminal/newer-run/CANCELLED guards remain, noncancelled Job uses explicit manual retry,
+no automatic provider request. Physical observer-death proof is superseded for this scoped path;
+exclusive decision authority and stale-writer fencing still need implementation/proof. The new
+[transactional revocation v2 proposal](../tasks/CS-BE-01.md#restart-ownership-packet-v2) uses finite
+boot inventory and short exact execution transactions, no global session lease or schema change.
+It remains a proposal pending independent review/approval/activation; no G1/G2 is inferred.
+
+The [final acceptance packet](../tasks/CS-BE-01.md#g1-acceptance-packet-20261024) remains a physical/test
+candidate with122 source groups and four proposed feature-test files. The2026-10-24 human selection
+activates its exact three-operation/two-component wire delta only. contracts CLI now requires the
+externally pinned FROZEN cancellation registration, preserves Auth/V1 and all other pins, and refuses
+REVIEW/unknown manifests. Wire activation and generated types are delivered; private mappings and
+feature G1 remain unapproved. Historical in-memory witnesses are not the active source oracle.
 
 ## Lifecycle and mutation policy
 
@@ -838,3 +952,16 @@ retries in memory. Refresh never generates automatically. The explicit demo rout
 ## Frozen review provenance resolution
 
 The unchanged control-script-v1 manifest retains historical review.record `.agent-runs/cs-contract-01/05-final-review.md`. This is not a runtime lookup: validators consume the frozen semantic digests, not that file. The approved documentation migration preserves original review/validation content and SHA-256 in [CS-CONTRACT-01 evidence](../tasks/CS-CONTRACT-01.md#preserved-frozen-review-evidence); extracting the marked blocks and normalizing CRLF to LF reproduces the original artifact bytes/hashes, as verified by docs-layout regression. This is a non-semantic evidence mapping, never a replacement freeze or changed contract-test expectation. Original scope baselines remain immutable local hash records under .recut-data/governance, outside context/report families; relocation cannot revalidate an old ownership hash.
+
+## Public confirmation wire activated — 2026-10-24
+
+Explicit human authority activates only the reviewed three confirmation operations and two public schemas.
+The frozen successor is pinned outside itself by scripts/contracts.mjs; missing/REVIEW/forged registration,
+unauthorized operations/components/security and original-source drift fail closed. Auth_v2 and V1 remain
+immutable. Public types are generated; normalized-equal internal output is not rewritten. Foundation,
+internal AI and DB schemas do not change. Old no-body/{} clients keep their request shape and200/default
+responses. Conditional header/body validation and atomic cancellation/replay require future BE implementation;
+OpenAPI alone cannot enforce the conditional key. FE must wait for BE acceptance before enabling consent.
+The FROZEN manifest records wire-only approval, with privatePhysicalMappingApproved/g1Approved/g2Approved
+and runtimeImplemented false. Historical REVIEW/proposal passages above retain their original scope;
+this activation supersedes only their wire-pending status, not private mapping or feature proof.

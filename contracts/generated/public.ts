@@ -703,6 +703,15 @@ export interface components {
         ConfirmControlScriptRequest: {
             expectedRevision: number;
         };
+        ControlScriptCancellationConsent: {
+            jobId: components["schemas"]["Id"];
+            expectedAttempt: number;
+            /** @description SHA-256 of the exact context identity tuple defined in control-script-contract.md. */
+            expectedContextDigest: string;
+        };
+        ConfirmWithControlScriptCancellationRequest: {
+            controlScriptCancellationConsent?: components["schemas"]["ControlScriptCancellationConsent"];
+        };
         Id: string;
         ProductEvidence: {
             field: string;
@@ -1101,13 +1110,21 @@ export interface operations {
     confirmProductProfile: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 profileId: components["schemas"]["Id"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWithControlScriptCancellationRequest"];
+            };
+        };
         responses: {
             /** @description Confirmed immutable Profile version */
             200: {
@@ -1116,6 +1133,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductProfile"];
+                };
+            };
+            /** @description Existing parser errors or missing/invalid conditional Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Existing operation conflicts plus consent and command-replay conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid closed consent body or field value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Standard error */
@@ -1229,13 +1273,21 @@ export interface operations {
     confirmCreativeSetup: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 setupId: components["schemas"]["Id"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWithControlScriptCancellationRequest"];
+            };
+        };
         responses: {
             /** @description Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY */
             200: {
@@ -1244,6 +1296,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreativeSetup"];
+                };
+            };
+            /** @description Existing parser errors or missing/invalid conditional Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Existing operation conflicts plus consent and command-replay conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid closed consent body or field value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Standard error */
@@ -1374,13 +1453,21 @@ export interface operations {
     confirmCreativeAngle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 angleId: components["schemas"]["Id"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWithControlScriptCancellationRequest"];
+            };
+        };
         responses: {
             /** @description Confirmed angle; Script readiness only */
             200: {
@@ -1389,6 +1476,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreativeAngle"];
+                };
+            };
+            /** @description Existing parser errors or missing/invalid conditional Idempotency-Key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Existing operation conflicts plus consent and command-replay conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid closed consent body or field value */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["AngleError"];

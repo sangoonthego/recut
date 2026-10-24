@@ -182,11 +182,36 @@
       "get": {
         "operationId": "getProduct",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Success", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Product" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Product"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -194,12 +219,46 @@
       "patch": {
         "operationId": "updateProduct",
         "parameters": [
-          { "name": "productId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/UpdateProductRequest" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/UpdateProductRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Updated Product", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Product" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Updated Product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Product"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -207,13 +266,57 @@
       "post": {
         "operationId": "generateProductProfile",
         "parameters": [
-          { "name": "productId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
-          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" } }
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/GenerateProductProfileRequest" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/GenerateProductProfileRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "202": { "description": "Durable job accepted", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "202": {
+            "description": "Durable job accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -222,11 +325,36 @@
         "operationId": "getProductProfileState",
         "description": "Refresh-recovery snapshot containing the Product and the latest Profile/Job when present.",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Authoritative Product Profile state", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfileState" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Authoritative Product Profile state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ProductProfileState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -236,13 +364,57 @@
         "deprecated": true,
         "description": "Compatibility command. Persists Product input, then starts the same Product Profile workflow.",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
-          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/ProductProfileRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "202": { "description": "Durable job accepted", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "202": {
+            "description": "Durable job accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -287,11 +459,100 @@
       "post": {
         "operationId": "confirmProductProfile",
         "parameters": [
-          { "name": "profileId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
+            "schema": {
+              "type": "string"
+            },
+            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
+            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
+          }
         ],
         "responses": {
-          "200": { "description": "Confirmed immutable Profile version", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/ProductProfile" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Confirmed immutable Profile version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/ProductProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "IDEMPOTENCY_KEY_REQUIRED"
+            ]
+          },
+          "409": {
+            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
+              "SCRIPT_CANCELLATION_CONSENT_STALE",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED"
+            ]
+          },
+          "422": {
+            "description": "Invalid closed consent body or field value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -300,18 +561,50 @@
         "operationId": "getCreativeSetupState",
         "description": "Refresh-recovery snapshot containing the latest and confirmed Creative Setup and angle readiness.",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Authoritative Creative Setup state", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetupState" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Authoritative Creative Setup state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeSetupState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       },
       "put": {
         "operationId": "saveCreativeSetup",
         "description": "Save or update Creative Setup draft. If latest version is approved, creates a new draft version.",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
@@ -324,8 +617,26 @@
           }
         },
         "responses": {
-          "200": { "description": "Saved Creative Setup version", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Saved Creative Setup version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -333,11 +644,36 @@
       "get": {
         "operationId": "getCreativeSetup",
         "parameters": [
-          { "name": "setupId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "setupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Success", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
-          "default": { "description": "Standard error; never HTTP 200 for failure", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard error; never HTTP 200 for failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -345,11 +681,100 @@
       "post": {
         "operationId": "confirmCreativeSetup",
         "parameters": [
-          { "name": "setupId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }
+          {
+            "name": "setupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
+            "schema": {
+              "type": "string"
+            },
+            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
+            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
+          }
         ],
         "responses": {
-          "200": { "description": "Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeSetup" } } } },
-          "default": { "description": "Standard error", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } } }
+          "200": {
+            "description": "Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "IDEMPOTENCY_KEY_REQUIRED"
+            ]
+          },
+          "409": {
+            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
+              "SCRIPT_CANCELLATION_CONSENT_STALE",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED"
+            ]
+          },
+          "422": {
+            "description": "Invalid closed consent body or field value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -431,10 +856,30 @@
     "/api/v1/projects/{projectId}/creative-angles": {
       "get": {
         "operationId": "getCreativeAngleState",
-        "parameters": [{ "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
         "responses": {
-          "200": { "description": "Owned context, active candidates, historical confirmations and durable job", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState" } } } },
-          "default": { "$ref": "#/components/responses/AngleError" }
+          "200": {
+            "description": "Owned context, active candidates, historical confirmations and durable job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/AngleError"
+          }
         }
       }
     },
@@ -443,13 +888,48 @@
         "operationId": "generateCreativeAngles",
         "description": "Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key.",
         "parameters": [
-          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } },
-          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$" } }
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "202": { "description": "Durable generation accepted; no automatic confirmation", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/JobAccepted" } } } },
-          "default": { "$ref": "#/components/responses/AngleError" }
+          "202": {
+            "description": "Durable generation accepted; no automatic confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/JobAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/AngleError"
+          }
         }
       }
     },
@@ -457,10 +937,94 @@
       "post": {
         "operationId": "confirmCreativeAngle",
         "description": "Select exactly one active-context candidate atomically. Same confirmation is replay-safe. A different choice requires a new generation.",
-        "parameters": [{ "name": "angleId", "in": "path", "required": true, "schema": { "$ref": "../schemas/foundation.json#/$defs/Id" } }],
+        "parameters": [
+          {
+            "name": "angleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
+            "schema": {
+              "type": "string"
+            },
+            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
+            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
+          }
+        ],
         "responses": {
-          "200": { "description": "Confirmed angle; Script readiness only", "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngle" } } } },
-          "default": { "$ref": "#/components/responses/AngleError" }
+          "200": {
+            "description": "Confirmed angle; Script readiness only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/CreativeAngle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "IDEMPOTENCY_KEY_REQUIRED"
+            ]
+          },
+          "409": {
+            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
+              "SCRIPT_CANCELLATION_CONSENT_STALE",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED"
+            ]
+          },
+          "422": {
+            "description": "Invalid closed consent body or field value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "default": {
+            "$ref": "#/components/responses/AngleError"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+              }
+            }
+          }
         }
       }
     },
@@ -1154,7 +1718,13 @@
     "responses": {
       "AngleError": {
         "description": "Standard safe error envelope",
-        "content": { "application/json": { "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" } } }
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Error"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1195,10 +1765,18 @@
       "ProductProfileState": {
         "$ref": "../schemas/foundation.json#/$defs/ProductProfileState"
       },
-      "CreativeAngleCandidate": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleCandidate" },
-      "CreativeAngle": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngle" },
-      "CreativeAngleState": { "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState" },
-      "GenerateCreativeAnglesRequest": { "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest" },
+      "CreativeAngleCandidate": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeAngleCandidate"
+      },
+      "CreativeAngle": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeAngle"
+      },
+      "CreativeAngleState": {
+        "$ref": "../schemas/foundation.json#/$defs/CreativeAngleState"
+      },
+      "GenerateCreativeAnglesRequest": {
+        "$ref": "../schemas/foundation.json#/$defs/GenerateCreativeAnglesRequest"
+      },
       "CreativeSetupInput": {
         "$ref": "../schemas/foundation.json#/$defs/CreativeSetupInput"
       },
@@ -1249,6 +1827,38 @@
       },
       "ConfirmControlScriptRequest": {
         "$ref": "../schemas/foundation.json#/$defs/ConfirmControlScriptRequest"
+      },
+      "ControlScriptCancellationConsent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "expectedAttempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedContextDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the exact context identity tuple defined in control-script-contract.md."
+          }
+        },
+        "required": [
+          "jobId",
+          "expectedAttempt",
+          "expectedContextDigest"
+        ]
+      },
+      "ConfirmWithControlScriptCancellationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "controlScriptCancellationConsent": {
+            "$ref": "#/components/schemas/ControlScriptCancellationConsent"
+          }
+        }
       }
     }
   }
