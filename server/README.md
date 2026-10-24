@@ -4,6 +4,8 @@
 
 Modular Monolith + Clean Architecture + Hexagonal/Ports & Adapters. IMPLEMENTED: app/infrastructure/Foundation; others LEGACY_RETAINED.
 
+Local run: [PowerShell setup, auth and troubleshooting](../README.md#setup-and-run).
+
 ## Where New Code Goes
 
 TARGET: only real capability layers:
