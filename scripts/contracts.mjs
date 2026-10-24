@@ -28,6 +28,13 @@ const cancellationSourcePaths = [
   'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json',
   'contracts/fixtures/control-script-v1.json',
 ];
+// CS-MVP-M1 (CS-CONTRACT-CANCEL-02): human-approved forward MVP wire successor of cancellation-v1.1.
+const mvpManifestPath = 'contracts/frozen/control-script-mvp-v1.2.json';
+const reviewedMvpDigest = 'e18a453f4a37af7596fd81a63b9971d0e003b7a98783be79a1cd2d123e3da63b';
+const mvpSourcePaths = [
+  predecessorManifestPath, cancellationManifestPath, 'contracts/frozen/auth-contract-v2.json',
+  'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json', 'contracts/fixtures/control-script-v1.json',
+];
 const methods = ['get', 'post', 'put', 'patch', 'delete'];
 const requireContract = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -59,6 +66,49 @@ export function validateCancellationSuccessor(predecessor, successor, sources) {
   return successor.activation;
 }
 
+export function validateMvpSuccessor(predecessor, cancellation, successor, sources) {
+  requireContract(successor?.taskId === 'CS-CONTRACT-CANCEL-02' && successor.status === 'FROZEN'
+    && successor.revision === 'control-script-mvp-v1.2' && successor.activation?.scope === 'PUBLIC_MVP_WIRE_ALIGNMENT',
+  'Invalid MVP wire successor registration');
+  requireContract(contractDigest(successor) === reviewedMvpDigest, 'Unreviewed MVP wire successor drift');
+  requireContract(successor.predecessor?.manifestPath === cancellationManifestPath
+    && successor.predecessor.digest === contractDigest(cancellation), 'MVP successor predecessor drift');
+  const rawSources = sources ?? Object.fromEntries(mvpSourcePaths.map(p => [p, readCanonicalSource(p)]));
+  for (const path of mvpSourcePaths) {
+    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
+    catch (error) { throw new Error('MVP successor source drift: ' + path, { cause: error }); }
+  }
+  requireContract(Object.keys(successor.activation.addedPublicComponents).length === 0
+    && JSON.stringify(successor.activation.deferredPublicComponents)
+      === JSON.stringify(Object.keys(cancellation.activation.addedPublicComponents)),
+  'MVP successor component allowance drift');
+  const v1 = [...predecessor.baseline.publicOperations, ...predecessor.publicOperations];
+  for (const entry of successor.activation.changedPublicOperations) {
+    const prior = cancellation.activation.changedPublicOperations
+      .find(old => old.method === entry.method && old.path === entry.path);
+    const original = v1.find(old => old.method === entry.method && old.path === entry.path);
+    requireContract(original?.operationId === entry.operationId
+      && entry.predecessorDigest === (prior ? prior.candidateDigest : original.digest),
+    'MVP predecessor operation drift: ' + entry.path);
+  }
+  return successor.activation;
+}
+
+// Effective digest of each changed public operation: the latest frozen successor wins.
+function effectiveOperationDigests(...activations) {
+  const digests = new Map();
+  for (const activation of activations) {
+    for (const entry of activation.changedPublicOperations) digests.set(entry.method + ' ' + entry.path, entry.candidateDigest);
+  }
+  return digests;
+}
+
+function canonicalOperationDigests(manifest) {
+  const cancellation = JSON.parse(readCanonicalSource(cancellationManifestPath));
+  const mvp = validateMvpSuccessor(manifest, cancellation, JSON.parse(readCanonicalSource(mvpManifestPath)));
+  return effectiveOperationDigests(cancellation.activation, mvp);
+}
+
 function assertInventory(actual, expected, name) {
   requireContract(JSON.stringify([...actual].sort()) === JSON.stringify([...expected].sort()),
     'Frozen inventory drift: ' + name);
@@ -66,9 +116,10 @@ function assertInventory(actual, expected, name) {
 
 // Freeze-time delivery metadata is not runtime implementation evidence. Only these reviewed
 // operations may be absent; old routes can never acquire an exemption through a new annotation.
-export function publicOperationInventory(document, manifest) {
+export function publicOperationInventory(document, manifest, operationDigests) {
   requireContract(manifest.taskId === 'CS-CONTRACT-01' && ['REVIEW', 'FROZEN'].includes(manifest.status),
     'Invalid Control Script freeze manifest');
+  const effective = operationDigests ?? canonicalOperationDigests(manifest);
   const implemented = [], contractOnly = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
   for (const [path, item] of Object.entries(document.paths)) {
@@ -80,7 +131,8 @@ export function publicOperationInventory(document, manifest) {
       if (delivery || expected) {
         requireContract(expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
-          && delivery?.status === 'contract-only' && expected.digest === contractDigest(operation),
+          && delivery?.status === 'contract-only'
+          && (effective.get(key) ?? expected.digest) === contractDigest(operation),
         'Unreviewed contract-only operation: ' + key);
         contractOnly.push(key);
       } else implemented.push(key);
@@ -90,8 +142,8 @@ export function publicOperationInventory(document, manifest) {
   return { implemented: implemented.sort(), contractOnly: contractOnly.sort() };
 }
 
-export function assertRouteCoverage(routes, document, manifest) {
-  const inventory = publicOperationInventory(document, manifest);
+export function assertRouteCoverage(routes, document, manifest, operationDigests) {
+  const inventory = publicOperationInventory(document, manifest, operationDigests);
   const registered = new Set(routes);
   for (const key of inventory.implemented) requireContract(registered.has(key), 'Missing implemented route: ' + key);
   const all = new Set([...inventory.implemented, ...inventory.contractOnly]);
@@ -99,7 +151,7 @@ export function assertRouteCoverage(routes, document, manifest) {
 }
 
 export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest,
-  cancellationManifest, cancellationSources) {
+  cancellationManifest, cancellationSources, mvpManifest, mvpSources) {
   const checkDefinitions = definitions => {
     for (const [name, hash] of Object.entries(definitions)) {
       requireContract(foundation.$defs[name] && contractDigest(foundation.$defs[name]) === hash,
@@ -149,9 +201,12 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
     requireContract(publicSecDigest === manifest.baseline.security, 'Existing auth contract drift');
   }
 
-  const cancellation = validateCancellationSuccessor(manifest,
-    cancellationManifest === undefined ? JSON.parse(readCanonicalSource(cancellationManifestPath)) : cancellationManifest,
-    cancellationSources);
+  const cancellationObject = cancellationManifest === undefined
+    ? JSON.parse(readCanonicalSource(cancellationManifestPath)) : cancellationManifest;
+  const cancellation = validateCancellationSuccessor(manifest, cancellationObject, cancellationSources);
+  const mvp = validateMvpSuccessor(manifest, cancellationObject,
+    mvpManifest === undefined ? JSON.parse(readCanonicalSource(mvpManifestPath)) : mvpManifest, mvpSources);
+  const operationDigests = effectiveOperationDigests(cancellation, mvp);
   for (const [name, digest] of Object.entries(cancellation.addedPublicComponents)) requireContract(
     publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === digest,
     'Frozen cancellation component drift: ' + name);
@@ -166,10 +221,9 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   ]) {
     for (const entry of operations) {
       const operation = document.paths[entry.path]?.[entry.method.toLowerCase()];
-      const override = document === publicDocument && cancellation.changedPublicOperations
-        .find(changed => changed.method === entry.method && changed.path === entry.path);
+      const override = document === publicDocument && operationDigests.get(entry.method + ' ' + entry.path);
       requireContract(operation?.operationId === entry.operationId
-        && contractDigest(operation) === (override ? override.candidateDigest : entry.digest),
+        && contractDigest(operation) === (override || entry.digest),
         'Frozen/baseline operation drift: ' + entry.method + ' ' + entry.path);
     }
     const keys = Object.entries(document.paths).flatMap(([path, item]) =>
@@ -183,7 +237,7 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   const oldRef = structuredClone(foundation.$defs.ArtifactRef);
   oldRef.properties.kind.enum = manifest.baseline.artifactRefKinds;
   requireContract(contractDigest(oldRef) === manifest.baseline.artifactRefDigest, 'Existing ArtifactRef shape drift');
-  publicOperationInventory(publicDocument, manifest);
+  publicOperationInventory(publicDocument, manifest, operationDigests);
 }
 
 export function verifyPredecessorSha(rawContent, expectedSha) {
@@ -353,8 +407,11 @@ export async function runContracts(mode = 'check') {
   const cancellationManifest = JSON.parse(await readFile(new URL('../' + cancellationManifestPath, import.meta.url), 'utf8'));
   const cancellationSources = Object.fromEntries(await Promise.all(cancellationSourcePaths.map(async path =>
     [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
+  const mvpManifest = JSON.parse(await readFile(new URL('../' + mvpManifestPath, import.meta.url), 'utf8'));
+  const mvpSources = Object.fromEntries(await Promise.all(mvpSourcePaths.map(async path =>
+    [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
   validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest,
-    cancellationManifest, cancellationSources);
+    cancellationManifest, cancellationSources, mvpManifest, mvpSources);
 
   for (const { name, url } of documents) {
     if (mode !== 'validate') {

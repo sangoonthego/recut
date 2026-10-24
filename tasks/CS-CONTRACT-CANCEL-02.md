@@ -7,6 +7,7 @@ status: PARTIAL
 allowed_paths:
   - tasks/CS-CONTRACT-CANCEL-02.md
   - contracts/frozen/control-script-cancellation-v1.1.json
+  - contracts/frozen/control-script-mvp-v1.2.json
   - docs/product/control-script-contract.md
   - contracts/README.md
   - docs/report/current-state.md
@@ -1075,3 +1076,18 @@ The user explicitly selects: “Kích hoạt hợp đồng: bổ sung phần xá
   "currentStateUpdated": true
 }
 ~~~
+
+<a id="mvp-v12-approval-20261025"></a>
+## CS-MVP-M1 forward wire successor v1.2 — approved 2026-10-25
+
+**Human instruction (verbatim):** "Commit G1 trước, rồi duyệt gói CS-MVP-M1, dừng sau M0, dùng v1.2."
+
+Approves, as milestone M0 of the CS-MVP-M1 package recorded in tasks/CS-BE-01.md, a FROZEN forward
+successor contracts/frozen/control-script-mvp-v1.2.json with exactly five public operation deltas:
+the three upstream confirmations (closed optional {} body; consent envelope unsupported → 422;
+409 SCRIPT_GENERATION_ACTIVE while Script work is active), generateCreativeAngles (409
+SCRIPT_GENERATION_ACTIVE for a new generation while Script work is active) and saveControlScript
+(Idempotency-Key no longer required; no saved-command replay promise). Same routes, operationIds and
+success DTOs; 26 operations, 49 foundation definitions, Auth, internal AI IO and the deferred consent
+components are retained. V1, Auth and cancellation-v1.1 bytes are immutable; the guard pins the v1.2
+digest and the effective v1.1→v1.2 operation chain. Public types are regenerated; internal unchanged.

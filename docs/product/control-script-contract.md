@@ -276,6 +276,34 @@ by generation of TypeScript. Separate approved owner tasks are still required; t
 
 <a id="consented-cancellation-amendment"></a>
 
+<a id="mvp-wire-v12"></a>
+
+## MVP wire revision v1.2 — FROZEN 2026-10-25; runtime pending
+
+Human approval of the CS-MVP-M1 package (tasks/CS-BE-01.md#cs-mvp-m1-approval-20261025) freezes
+`contracts/frozen/control-script-mvp-v1.2.json`, the forward successor of cancellation-v1.1.
+It is the current public wire; the consent and replay sections below are history/deferred backlog
+wherever they conflict with it. V1, Auth and cancellation-v1.1 bytes are unchanged.
+
+| Operation | MVP rule |
+|---|---|
+| Three upstream confirmations | Body optional; only `{}` is valid. Any member, including the deferred `controlScriptCancellationConsent`, is `422 VALIDATION_ERROR` and never cancels anything. A changed approval while a CONTROL_SCRIPT Job of the project is QUEUED/RUNNING is `409 SCRIPT_GENERATION_ACTIVE` with no effects; an unchanged confirmation replay stays `200`. No Idempotency-Key. |
+| generateCreativeAngles | Idempotency-Key and `202` unchanged. A new generation while Script work is active is `409 SCRIPT_GENERATION_ACTIVE`; a same-key replay of an existing generation stays valid. |
+| saveControlScript | `expectedRevision`/title/scenes and `200` unchanged; no Idempotency-Key and no saved-command replay. Stale revision is `409 SCRIPT_REVISION_CONFLICT`, a repeated fork may be `409 SCRIPT_NOT_EDITABLE`; GET state/version recovers after a lost response. An unchanged eligible save is a no-op. |
+
+The gate runs inside the same project-locked transaction as the upstream mutation; an HTTP precheck
+is not sufficient. Result publication still rereads context and execution guards. Script generation
+keeps its required Idempotency-Key and returns the original Job for the same current context.
+
+Kept in the MVP: fake-provider generation with atomic Script/scenes/run/Job publication, read/edit/
+fork/confirm, ownership and safe errors, approved-context snapshots, revision conflicts, simple
+project locking, a finite configurable 120 s attempt timeout, max 3 attempts and explicit retry,
+single-instance restart closure of interrupted work. Deferred: RUNNING-Job consent cancellation,
+seven-day command replay/expiry/cleanup, late-result metadata, cross-instance takeover/fencing,
+commit-ack-loss reconciliation and token/cost/quota. Supported operating model: one backend worker
+process per database. The two consent components stay in the document as unreferenced deferred
+definitions. Runtime, FE and schema are unchanged by this freeze.
+
 ## Consented cancellation amendment — public wire FROZEN; runtime pending
 
 Authority: explicit human policy approval and update request on2026-10-19, recorded in

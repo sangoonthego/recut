@@ -23,6 +23,7 @@ function runIsolatedCli(options = {}) {
     mkdirSync(join(tempDir, 'contracts/fixtures'), { recursive: true });
     copyFileSync(join(root, 'contracts/fixtures/control-script-v1.json'), join(tempDir, 'contracts/fixtures/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-cancellation-v1.1.json'), join(tempDir, 'contracts/frozen/control-script-cancellation-v1.1.json'));
+    copyFileSync(join(root, 'contracts/frozen/control-script-mvp-v1.2.json'), join(tempDir, 'contracts/frozen/control-script-mvp-v1.2.json'));
 
     // The isolated verifier copy changes only dependency locations; its guard/generator stays exact.
     const verifier = readFileSync(join(root, 'scripts/contracts.mjs'), 'utf8')
@@ -82,6 +83,7 @@ function runIsolatedCli(options = {}) {
 
     for (const [option, relative] of [
       ['cancellationManifest', 'contracts/frozen/control-script-cancellation-v1.1.json'],
+      ['mvpManifest', 'contracts/frozen/control-script-mvp-v1.2.json'],
       ['fixtureContent', 'contracts/fixtures/control-script-v1.json'],
       ['publicGeneratedContent', 'contracts/generated/public.ts'],
       ['internalGeneratedContent', 'contracts/generated/internal-ai.ts'],
@@ -729,9 +731,10 @@ function reviewedConsentWire(source = publicDocument) {
   return document;
 }
 
-test('CS-CG-001: only the exact reviewed three-confirmation wire can activate', () => {
+test('CS-CG-001: the exact reviewed v1.1 confirmation wire is the v1.2 predecessor, no longer the current head', () => {
   const document = reviewedConsentWire();
-  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, document, internalDocument, manifest));
+  assert.throws(() => validateControlScriptFreeze(foundation, document, internalDocument, manifest), /operation drift/);
+  for (const entry of reviewedConfirmEntries) assert.equal(mvpEntry('POST', entry.path).predecessorDigest, entry.candidateDigest);
   for (const entry of reviewedConfirmEntries) {
     const bad = clone(document);
     bad.paths[entry.path].post.requestBody.required = true;
@@ -750,7 +753,8 @@ test('CS-CG-002: missing, malformed, REVIEW, unknown or forged cancellation regi
 });
 
 test('CS-CG-003: cancellation grants no extra component, definition, operation or internal-IO allowance', () => {
-  const document = reviewedConsentWire();
+  const document = clone(publicDocument);
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, document, internalDocument, manifest));
   for (const change of [
     d => {d.components.schemas.ControlScriptCancellationConsent.additionalProperties=true;},
     d => {d.components.schemas.Unreviewed={type:'string'};},
@@ -829,4 +833,96 @@ test('CS-CG-008: check continues rejecting substantive generated type drift', ()
 
 test('CS-CG-009: unchanged fixture bytes are part of activation provenance', () => {
   assertCliRejected({fixtureContent:{...fixture,unreviewed:true}},/cancellation.*source|source.*drift/i);
+});
+
+// CS-MVP-M1 forward successor v1.2 (CS-CONTRACT-CANCEL-02, approved 2026-10-25).
+const mvpManifest = read('contracts/frozen/control-script-mvp-v1.2.json');
+const cancellationManifest = read('contracts/frozen/control-script-cancellation-v1.1.json');
+function mvpEntry(method, path) {
+  return mvpManifest.activation.changedPublicOperations.find(entry => entry.method === method && entry.path === path);
+}
+const mvpOperation = (document, entry) => document.paths[entry.path][entry.method.toLowerCase()];
+const confirmPaths = ['/api/v1/product-profiles/{profileId}/confirm', '/api/v1/creative-setups/{setupId}/confirm',
+  '/api/v1/creative-angles/{angleId}/confirm'];
+
+test('CS-MVP-CG-001: canonical wire is exactly the five-operation v1.2 head with an unbroken predecessor chain', () => {
+  assert.equal(mvpManifest.status, 'FROZEN');
+  assert.equal(mvpManifest.predecessor.digest, contractDigest(cancellationManifest));
+  assert.deepEqual(mvpManifest.activation.changedPublicOperations.map(e => e.operationId).sort(),
+    ['confirmCreativeAngle', 'confirmCreativeSetup', 'confirmProductProfile', 'generateCreativeAngles', 'saveControlScript']);
+  assert.deepEqual(mvpManifest.activation.addedPublicComponents, {});
+  const prior = [...manifest.baseline.publicOperations, ...manifest.publicOperations];
+  for (const entry of mvpManifest.activation.changedPublicOperations) {
+    const v11 = cancellationManifest.activation.changedPublicOperations.find(e => e.path === entry.path && e.method === entry.method);
+    const v1 = prior.find(e => e.path === entry.path && e.method === entry.method);
+    assert.equal(entry.predecessorDigest, v11 ? v11.candidateDigest : v1.digest, entry.path);
+    assert.equal(contractDigest(mvpOperation(publicDocument, entry)), entry.candidateDigest, entry.path);
+  }
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest));
+  assert.equal(runIsolatedCli().status, 0);
+});
+
+test('CS-MVP-CG-002: no changed operation may drift or revert to its v1.1/V1 predecessor', () => {
+  for (const entry of mvpManifest.activation.changedPublicOperations) {
+    const bad = clone(publicDocument);
+    mvpOperation(bad, entry).description = 'unreviewed';
+    assert.throws(() => validateControlScriptFreeze(foundation, bad, internalDocument, manifest), /drift/);
+  }
+  assert.throws(() => validateControlScriptFreeze(foundation, reviewedConsentWire(), internalDocument, manifest), /operation drift/);
+});
+
+test('CS-MVP-CG-003: missing, malformed, REVIEW, forged or drifted v1.2 registration fails closed', () => {
+  for (const value of [null, '{broken', {...mvpManifest, status: 'REVIEW'}, {...mvpManifest, taskId: 'UNREGISTERED'},
+    {...mvpManifest, authority: 'forged approval'}]) {
+    assertCliRejected({mvpManifest: value}, /mvp|ENOENT|JSON/i);
+  }
+  assert.throws(() => validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest,
+    read('contracts/frozen/auth-contract-v2.json'), undefined, undefined, null), /mvp/i);
+});
+
+test('CS-MVP-CG-004: v1.2 sources are byte-bound, including v1.1 and the fixture', () => {
+  assertCliRejected({cancellationManifest: {...cancellationManifest, authority: 'edited'}}, /cancellation|mvp/i);
+  assertCliRejected({fixtureContent: {...fixture, unreviewedMvp: true}}, /source.*drift|drift.*source/i);
+});
+
+test('CS-MVP-CG-005: confirmations accept only an empty body and no consent; consent components are deferred', () => {
+  const validator = new Ajv2020({allErrors: true, strict: false}); addFormats(validator);
+  const consent = {jobId: '00000000-0000-4000-8000-000000000001', expectedAttempt: 0, expectedContextDigest: 'a'.repeat(64)};
+  for (const path of confirmPaths) {
+    const op = publicDocument.paths[path].post;
+    assert.equal(op.requestBody.required, false);
+    assert.equal(op.parameters.some(p => p.name === 'Idempotency-Key'), false);
+    assert.deepEqual(op.responses['409']['x-recut-additional-error-codes'], ['SCRIPT_GENERATION_ACTIVE']);
+    assert.deepEqual(op.responses['422']['x-recut-additional-error-codes'], ['VALIDATION_ERROR']);
+    const valid = validator.compile(op.requestBody.content['application/json'].schema);
+    assert.equal(valid({}), true);
+    for (const body of [{controlScriptCancellationConsent: consent}, {unknown: true}, [], null]) assert.equal(valid(body), false);
+  }
+  const referenced = JSON.stringify(publicDocument.paths);
+  for (const name of mvpManifest.activation.deferredPublicComponents) {
+    assert.ok(publicDocument.components.schemas[name], name + ' retained');
+    assert.equal(referenced.includes('#/components/schemas/' + name), false, name + ' unreferenced');
+  }
+});
+
+test('CS-MVP-CG-006: save drops Idempotency-Key/replay only; generation keeps its key and adds the Script gate', () => {
+  const save = publicDocument.paths['/api/v1/control-scripts/{scriptId}'].put;
+  assert.equal(save.parameters.some(p => p.name === 'Idempotency-Key'), false);
+  assert.equal(save.responses['409']['x-recut-error-codes'].includes('IDEMPOTENCY_CONFLICT'), false);
+  for (const code of ['SCRIPT_REVISION_CONFLICT', 'SCRIPT_NOT_EDITABLE', 'SCRIPT_GENERATION_ACTIVE'])
+    assert.ok(save.responses['409']['x-recut-error-codes'].includes(code), code);
+  assert.deepEqual(save['x-recut-delivery'], {taskId: 'CS-CONTRACT-01', schemaVersion: 'control-script-v1', status: 'contract-only'});
+  const scriptGenerate = Object.values(publicDocument.paths).flatMap(item => Object.values(item))
+    .find(op => op.operationId === 'generateControlScript');
+  assert.equal(scriptGenerate.parameters.find(p => p.name === 'Idempotency-Key').required, true);
+  const angle = publicDocument.paths['/api/v1/projects/{projectId}/creative-angles/generate'].post;
+  assert.equal(angle.parameters.find(p => p.name === 'Idempotency-Key').required, true);
+  assert.deepEqual(angle.responses['409']['x-recut-additional-error-codes'], ['SCRIPT_GENERATION_ACTIVE']);
+});
+
+test('CS-MVP-CG-007: contract-only inventory honors only the pinned v1.2 save digest', () => {
+  assert.ok(publicOperationInventory(publicDocument, manifest).contractOnly.includes('PUT /api/v1/control-scripts/{scriptId}'));
+  const bad = clone(publicDocument);
+  bad.paths['/api/v1/control-scripts/{scriptId}'].put.summary = 'unreviewed';
+  assert.throws(() => publicOperationInventory(bad, manifest), /Unreviewed contract-only/);
 });

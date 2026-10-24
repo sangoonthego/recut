@@ -466,17 +466,6 @@
             "schema": {
               "$ref": "../schemas/foundation.json#/$defs/Id"
             }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
-            "schema": {
-              "type": "string"
-            },
-            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
-            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
           }
         ],
         "responses": {
@@ -490,21 +479,8 @@
               }
             }
           },
-          "400": {
-            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../schemas/foundation.json#/$defs/Error"
-                }
-              }
-            },
-            "x-recut-additional-error-codes": [
-              "IDEMPOTENCY_KEY_REQUIRED"
-            ]
-          },
           "409": {
-            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "description": "Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200.",
             "content": {
               "application/json": {
                 "schema": {
@@ -513,14 +489,11 @@
               }
             },
             "x-recut-additional-error-codes": [
-              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
-              "SCRIPT_CANCELLATION_CONSENT_STALE",
-              "IDEMPOTENCY_CONFLICT",
-              "IDEMPOTENCY_KEY_EXPIRED"
+              "SCRIPT_GENERATION_ACTIVE"
             ]
           },
           "422": {
-            "description": "Invalid closed consent body or field value",
+            "description": "Non-empty confirmation body; consent envelopes are unsupported in the MVP revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -545,11 +518,13 @@
         },
         "requestBody": {
           "required": false,
-          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "description": "Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work.",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
               }
             }
           }
@@ -688,17 +663,6 @@
             "schema": {
               "$ref": "../schemas/foundation.json#/$defs/Id"
             }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
-            "schema": {
-              "type": "string"
-            },
-            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
-            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
           }
         ],
         "responses": {
@@ -712,21 +676,8 @@
               }
             }
           },
-          "400": {
-            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../schemas/foundation.json#/$defs/Error"
-                }
-              }
-            },
-            "x-recut-additional-error-codes": [
-              "IDEMPOTENCY_KEY_REQUIRED"
-            ]
-          },
           "409": {
-            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "description": "Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200.",
             "content": {
               "application/json": {
                 "schema": {
@@ -735,14 +686,11 @@
               }
             },
             "x-recut-additional-error-codes": [
-              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
-              "SCRIPT_CANCELLATION_CONSENT_STALE",
-              "IDEMPOTENCY_CONFLICT",
-              "IDEMPOTENCY_KEY_EXPIRED"
+              "SCRIPT_GENERATION_ACTIVE"
             ]
           },
           "422": {
-            "description": "Invalid closed consent body or field value",
+            "description": "Non-empty confirmation body; consent envelopes are unsupported in the MVP revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -767,11 +715,13 @@
         },
         "requestBody": {
           "required": false,
-          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "description": "Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work.",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
               }
             }
           }
@@ -886,7 +836,7 @@
     "/api/v1/projects/{projectId}/creative-angles/generate": {
       "post": {
         "operationId": "generateCreativeAngles",
-        "description": "Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key.",
+        "description": "Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key. MVP revision (control-script-mvp-v1.2): while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING, a new generation returns 409 SCRIPT_GENERATION_ACTIVE without effects; a same-key replay of an existing generation stays valid.",
         "parameters": [
           {
             "name": "projectId",
@@ -927,6 +877,19 @@
               }
             }
           },
+          "409": {
+            "description": "Existing Angle generation conflicts, plus a new generation while Control Script work is active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "SCRIPT_GENERATION_ACTIVE"
+            ]
+          },
           "default": {
             "$ref": "#/components/responses/AngleError"
           }
@@ -945,17 +908,6 @@
             "schema": {
               "$ref": "../schemas/foundation.json#/$defs/Id"
             }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Required and validated against the existing 1-128 ASCII key convention only when controlScriptCancellationConsent is present. Header alone is not consent; legacy no-consent handling does not gain a new key requirement.",
-            "schema": {
-              "type": "string"
-            },
-            "x-recut-required-when": "requestBody.controlScriptCancellationConsent is present",
-            "x-recut-conditional-pattern": "^[a-zA-Z0-9_-]{1,128}$"
           }
         ],
         "responses": {
@@ -969,21 +921,8 @@
               }
             }
           },
-          "400": {
-            "description": "Existing parser errors or missing/invalid conditional Idempotency-Key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../schemas/foundation.json#/$defs/Error"
-                }
-              }
-            },
-            "x-recut-additional-error-codes": [
-              "IDEMPOTENCY_KEY_REQUIRED"
-            ]
-          },
           "409": {
-            "description": "Existing operation conflicts plus consent and command-replay conflicts",
+            "description": "Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200.",
             "content": {
               "application/json": {
                 "schema": {
@@ -992,14 +931,11 @@
               }
             },
             "x-recut-additional-error-codes": [
-              "SCRIPT_CANCELLATION_CONSENT_REQUIRED",
-              "SCRIPT_CANCELLATION_CONSENT_STALE",
-              "IDEMPOTENCY_CONFLICT",
-              "IDEMPOTENCY_KEY_EXPIRED"
+              "SCRIPT_GENERATION_ACTIVE"
             ]
           },
           "422": {
-            "description": "Invalid closed consent body or field value",
+            "description": "Non-empty confirmation body; consent envelopes are unsupported in the MVP revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -1017,11 +953,13 @@
         },
         "requestBody": {
           "required": false,
-          "description": "Optional closed consent envelope; absent body or {} preserves the existing no-consent path. All nested consent fields are mandatory when that object is present.",
+          "description": "Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work.",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmWithControlScriptCancellationRequest"
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
               }
             }
           }
@@ -1393,7 +1331,7 @@
       "put": {
         "operationId": "saveControlScript",
         "summary": "Save draft or fork an approved baseline, preserving original content",
-        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.",
+        "description": "Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation. MVP revision (control-script-mvp-v1.2): no Idempotency-Key and no saved-command replay; after a lost response recover the actual state with GET state/version. An unchanged eligible save is a no-op.",
         "tags": [
           "Control Script"
         ],
@@ -1409,15 +1347,6 @@
             "required": true,
             "schema": {
               "$ref": "../schemas/foundation.json#/$defs/Id"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
             }
           }
         ],
@@ -1443,7 +1372,7 @@
             }
           },
           "400": {
-            "description": "Malformed JSON or invalid/missing idempotency key",
+            "description": "Malformed JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1497,8 +1426,7 @@
               "SCRIPT_CONTEXT_STALE",
               "SCRIPT_GENERATION_ACTIVE",
               "SCRIPT_NOT_EDITABLE",
-              "SCRIPT_REVISION_CONFLICT",
-              "IDEMPOTENCY_CONFLICT"
+              "SCRIPT_REVISION_CONFLICT"
             ]
           },
           "413": {

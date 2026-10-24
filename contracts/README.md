@@ -21,6 +21,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
 | frozen/control-script-cancellation-v1.1.json | BE + FE; AI-run observability affected | FROZEN public-confirmation wire only, activated2026-10-24: three consent-capable confirmation schemas and two components; verifier/type generation validated. Private physical mapping, feature G1/G2 and BE runtime remain pending. |
+| frozen/control-script-mvp-v1.2.json | BE + FE | FROZEN2026-10-25 forward MVP wire successor of v1.1 (CS-MVP-M1): five operation deltas — empty-body confirmations with 409 SCRIPT_GENERATION_ACTIVE and 422 for consent, Angle-generation Script gate, save without Idempotency-Key/replay. Current public head; runtime pending. See [MVP wire v1.2](../docs/product/control-script-contract.md#mvp-wire-v12). |
 | `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
 | `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
 
