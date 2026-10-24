@@ -67,6 +67,8 @@ Legacy under `server/src/`: `workflows/`, `shared/persistence/`, `integrations/a
 
 ## Validation Checklist
 
+Swagger: [usage](../tasks/BE-SWAGGER-UI-01.md#usage).
+
 Repo root:
 
 ```text

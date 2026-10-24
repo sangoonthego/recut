@@ -4,6 +4,7 @@ import { ContractViolation, validateContract } from '../../../../contracts/runti
 import { AppError, errorDto } from '../../shared/errors';
 import type { IdentityVerifier, VerifiedPrincipal } from '../../modules/auth/domain/identityVerifier';
 import { DevIdentityVerifier } from '../../modules/auth/infrastructure/adapters/devIdentityVerifier';
+import { registerApiDocumentation } from './swagger';
 
 type SchemaName = Parameters<typeof validateContract>[0];
 
@@ -18,6 +19,11 @@ export interface AuthOptions {
 }
 
 export type AuthConfig = ReadonlyMap<string, string> | AuthOptions;
+
+export interface HttpServerOptions {
+  documentation?: boolean;
+  nodeEnv?: string;
+}
 
 function isIdentityMap(config: AuthConfig): config is ReadonlyMap<string, string> {
   return config instanceof Map || ('get' in config && typeof config.get === 'function');
@@ -44,7 +50,9 @@ function fastifyCode(error: unknown, code: string) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 }
 
-export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOptions['logger'] = true) {
+export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOptions['logger'] = true, options: HttpServerOptions = {}) {
+  const documentation = options.documentation === true && options.nodeEnv !== 'production'
+    && (isIdentityMap(authConfig) || authConfig.mode === 'dev');
   const verifier: IdentityVerifier | undefined = isIdentityMap(authConfig)
     ? new DevIdentityVerifier(authConfig)
     : authConfig.verifier;
@@ -63,6 +71,7 @@ export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOp
     reply.header('Cache-Control', 'no-store');
     reply.header('X-Request-Id', request.id);
     if (request.url === '/api/v1/health') return;
+    if (documentation && ['GET', 'HEAD'].includes(request.method) && request.routeOptions.config.recutPublicDocs === true) return;
     const token = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
     if (!token) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
     if (!verifier) throw new AppError(500, 'INTERNAL_ERROR', 'Authentication verifier not configured.');
@@ -110,9 +119,13 @@ export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOp
     return send(reply, appError.status, 'Error', errorDto(appError, request.id));
   });
 
+  if (documentation) app.register(registerApiDocumentation);
   return app;
 }
 declare module 'fastify' {
+  interface FastifyContextConfig {
+    recutPublicDocs?: boolean;
+  }
   interface FastifyRequest {
     ownerUserId: string;
   }

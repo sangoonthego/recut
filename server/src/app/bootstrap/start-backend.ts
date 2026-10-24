@@ -63,7 +63,8 @@ export async function composeApp(options: ComposeAppOptions = {}) {
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
     app = buildFastifyApp(composition.services,
-      { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true);
+      { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
+      { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
     return {
       app, authConfig, database, foundation, verifier, composition,
       service: composition.services.productProfile,
