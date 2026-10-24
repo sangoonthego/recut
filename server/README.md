@@ -49,7 +49,7 @@ server/src/
 
 ## How to Implement a New Feature
 
-FUTURE Control Script: BE NOT YET IMPLEMENTED; five contract-only operations. Approved task example under `modules/control-script/`: `domain` invariants; `application/use-cases` operations; `application/ports` repository/AI ports; `adapters/outbound/{persistence,ai}` implementations; `adapters/inbound/http` routes. Wire `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Test Contract/baseline first; frozen contracts, no invented endpoints.
+FUTURE Control Script: BE NOT YET IMPLEMENTED; five contract-only operations. After task approval, `modules/control-script/` holds `domain`, `application/{use-cases,ports}` and HTTP/persistence/AI adapters. Wire `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Test Contract/baseline first; frozen contracts, no invented endpoints.
 
 ## Dependency Rules
 
@@ -63,9 +63,11 @@ Domain: No Fastify/Drizzle/provider SDK/generated DTOs. Application: no concrete
 
 ## Legacy Migration Policy
 
-Legacy under `server/src/`: `workflows/`, `shared/persistence/`, `integrations/ai/`, `fastify-app.ts`. Profile/Setup/Angle/Job remain legacy. New code follows TARGET. Move only with approval/behavior tests; retain aliases until consumers migrate.
+Legacy under `server/src/`: `workflows/`, `shared/persistence/`, `integrations/ai/`, `fastify-app.ts`. Move only with approval/behavior tests; retain aliases until consumers migrate.
 
 ## Validation Checklist
+
+Swagger: [usage](../tasks/BE-SWAGGER-UI-01.md#usage).
 
 Repo root:
 
