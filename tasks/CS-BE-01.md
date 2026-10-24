@@ -63,7 +63,7 @@ supporting_changes:
 
 # Control Script Backend Implementation Plan
 
-> **Current proposal:** [CS-MVP-M1 end-to-end plan](#cs-mvp-plan-20261024) supersedes the per-eight-file G2a roadmap and advanced-first acceptance. User accepted the simpler MVP direction; only planning is revised here. Frozen/runtime/test authority and implementation remain unchanged until one complete package approval.
+> **Current authority:** [CS-MVP-M1 package approval, 2026-10-25](#cs-mvp-m1-approval-20261025) approves the [CS-MVP-M1 plan](#cs-mvp-plan-20261024) with one checkpoint after M0. M0 (contract v1.2 + MVP test rebase + baseline) is authorized now; M1..M4 source scope opens only after the human M0 review.
 
 > **Historical G1 execution:** [Human-approved G1](#human-authorized-g1-execution--2026-10-24) and [G1 results](#g1-execution-checkpoint--2026-10-24). Earlier PREPARE/REVIEW/G1-closed passages are historical. Four tests are written and source-bound baseline is recorded; server/** remains HARD_PROTECTED until separate G2 approval.
 
@@ -3844,3 +3844,101 @@ resolve it or claim a failing governance gate passed.
 - **BLOCKERS:** Existing cancellation-v1.1/V1 promises require a forward successor before changed consent/save behavior; immutable predecessors stay unchanged. The one complete package approval must explicitly cover both owner milestones and source/test rebase. Known governance lifecycle failures remain separate from MVP functional delivery.
 - **FOLLOW-UP TASKS:** Review the complete CS-MVP-M1 package once, then execute M0..M4 autonomously within declared module/integration/owner scope; ask only for a true new scope/policy/destructive/security/paid/deployment decision. No separate eight-file gate or renewed human hash review.
 - **CURRENT-STATE UPDATED:** YES; accepted MVP direction, historical G1 status, pending contract alignment/test rebase and next-work package replaced in place. No implementation promotion.
+
+<a id="cs-mvp-m1-approval-20261025"></a>
+## CS-MVP-M1 package approval — 2026-10-25
+
+**Human instruction (verbatim):** "Commit G1 trước, rồi duyệt gói CS-MVP-M1, dừng sau M0, dùng v1.2."
+
+- **G1 preserved in Git, not an evidence JSON.** G1 tests/task/current-state are committed on
+  feat/control-script-be (6b9a9eb, after cbbe668 wire v1.1 and e7ed561 docs), base origin/develop 0c714d9.
+  The proposed tasks/evidence/CS-BE-01-g1-baseline.json archive is therefore unnecessary and not created;
+  `git show 6b9a9eb:<path>` recovers every G1 byte. Historical 232-variant 7/64/161 receipts stay unchanged.
+- **Package approved:** CS-MVP-M1 sections 1–8 (MVP scope, v1.2 wire alignment, snapshot factory,
+  execution/persistence rules, test rebase, Test Contract v2 CS-MVP-001..018, owner envelopes, M0..M4).
+- **Checkpoint:** stop after M0 for human review of contract v1.2 and the rebased pre-code baseline.
+  M1..M4 BE source permission (server/src/modules/control-script/** plus the 15 listed integration paths)
+  is recorded as approved but is applied to this frontmatter only after that review; server/** stays
+  HARD_PROTECTED during M0.
+- **Contract choice:** forward successor contracts/frozen/control-script-mvp-v1.2.json under
+  CS-CONTRACT-CANCEL-02; cancellation-v1.1 bytes stay immutable.
+- **M0 BE scope:** the four existing Script test files, this task and current-state only.
+- No push, FE, schema/migration, provider activation, shared Neon or dependency change.
+
+<a id="cs-mvp-m0-report-20261025"></a>
+## CS-MVP-M1 M0 — contract v1.2, Test Contract v2 and pre-code baseline — 2026-10-25
+
+**Status:** M0 complete; **stopped for the approved human checkpoint**. No server/ai/FE/schema source changed.
+
+### Commits on feat/control-script-be (base origin/develop 0c714d9)
+
+- e7ed561 docs (local-run guide), cbbe668 contract v1.1 wire, 6b9a9eb G1 tests/plan — G1 preserved in Git.
+- e32d8c7 contract v1.2 (CS-CONTRACT-CANCEL-02 scope): five operation deltas, guard, regenerated public types.
+- M0 test rebase commit (this record): four suites rebased to Test Contract v2.
+
+### Test Contract v2 binding — seams the M1..M4 implementation must provide
+
+Tests reach runtime only through these seams; a missing seam is UNAVAILABLE, never behavioral RED.
+
+| Seam | Contract |
+|---|---|
+| server/src/modules/control-script/index.ts | `toMilliseconds`, `validateScriptContent(content, setup, sources)`, `scriptContextDigest(projectId, context)` (frozen tuple; ignores a supplied contextDigest), `createScriptSnapshot(raw)` → deep-frozen `{ snapshot, inputDigest }` with `inputDigest = SHA-256(JSON.stringify(snapshot))`, UTF-16 key order, arrays/values/absence preserved, non-JSON/cyclic data rejected; `createScriptResultBoundary().parseResult(raw, { snapshot, descriptor })` → detached result or an error with `code` in AI_SCHEMA_INVALID > AI_IDENTITY_MISMATCH > AI_PROVENANCE_MISMATCH > AI_SCRIPT_OUTPUT_INVALID (64 KiB editable projection). |
+| composeApp options | optional `controlScript: { provider?: ControlScriptProvider; timeoutMs?: number }`; fake (DeterministicControlScriptProvider) is the default. |
+| composition.workers | existing BackgroundWorker list gains `{ jobType: 'CONTROL_SCRIPT', processNext, recoverInterruptedJobs }`. |
+| Physical mapping (existing tables, no schema change) | jobs.job_type CONTROL_SCRIPT; jobs.payload.input = accepted snapshot with taskId = Job id; jobs.result {kind,id,version}; jobs.error_code; one ai_runs row per attempt (status, error_code, input_snapshot = snapshot, observed latency_ms); scripts.status draft/confirmed/superseded; interrupted work → WORKER_INTERRUPTED; attempt timeout → FAILED_RETRYABLE AI_PROVIDER_ERROR. |
+
+### File mapping and dispositions
+
+| File | Groups | Disposition from G1 |
+|---|---|---|
+| tests/control-script-domain.test.ts | CS-MVP-017 content corpus, CS-MVP-016 context digest | Content/timing/evidence/claim cases kept (+2 pointer variants). Raw `600e…` digest and prepare/digest split retired (compatibility evidence only). |
+| tests/control-script-application.test.ts | CS-MVP-016 factory, CS-MVP-005 boundary, CS-MVP-017 projection | Mock-port service tests retired; that behavior is proven against real HTTP/PostgreSQL instead. Boundary expectation is the bundle + descriptor. Added precedence, detached-copy, JSON-text and exact 65536/65537 cases. |
+| tests/control-script.test.ts | CS-MVP-001..004, 006..013, 017, 018 | Journeys use real generate → worker → confirm instead of SQL-seeded private rows. Save key/replay cases replaced by MVP no-key/no-replay cases; consent cases replaced by 422/no-cancel and the upstream gate. |
+| tests/database/control-script.test.ts | CS-MVP-003..005, 011..016, 018 | Consent, receipts/expiry/compaction, boot inventory/takeover/fencing, commit-ack-loss and late-metadata cases deferred (backlog, Git 6b9a9eb). Kept/added: atomic publication, no provider await in a transaction, failure classes, retry budget, timeout/late/stale attempt, claim/cancel race, lock-serialized gate, SQL fault rollback, concurrent saves/generations, single-instance restart. |
+
+### Rulings recorded during M0
+
+- Ledger/evidence live in OS temp, not inside the repository (CLAUDE.md ban); cost if wrong: none.
+- G1 preserved by commit 6b9a9eb instead of a tasks/evidence JSON archive; cost: one JSON file if later required.
+- CS-CG-001 now expects the v1.1 wire to be rejected as current head (v1.2 supersedes it; v1.1 digests stay asserted as the predecessor chain); CS-CG-003 runs on the canonical head.
+- Confirmation body is an inline closed `{}` schema; save drops the Idempotency-Key parameter entirely.
+- One seam (module index) for pure functions; composition reuses the existing worker list rather than a new `composition.controlScript` object; recovery keeps the existing `recoverInterruptedJobs` startup order.
+- Unclassified (non-ControlScriptError) provider exceptions are not pinned by a test; only transient ControlScriptError and invalid output are. Cost if wrong: one later case.
+
+### Pre-code baseline (source-stable, before any runtime edit)
+
+Commands: `node --import tsx --test --test-reporter=tap --test-concurrency=1` on the domain+application
+files, the API+DB files, then the DB file again after strengthening the lock-gate cases. TAP output and the
+classifier live in OS temp (scratchpad m0/), outside the repository.
+
+| Suite | Variants | GREEN | BEHAVIORAL_RED | UNAVAILABLE_RUNTIME_SEAM | UNAVAILABLE_SETUP |
+|---|---|---|---|---|---|
+| domain + application | 86 | 0 | 0 | 86 | 0 |
+| API (production composeApp, owned PostgreSQL) | 68 | 1 (CONTROL) | 67 | 0 | 0 |
+| DB (owned PostgreSQL, injected provider) | 24 | 2 (CONTROL) | 2 | 20 | 0 |
+| **Total** | **178** | **3** | **69** | **106** | **0** |
+
+- API RED: authenticated, owned, prerequisite-valid requests reach a missing Script route (404 instead of the
+  frozen 200/202/409) and the Swagger label case still shows NOT IMPLEMENTED. No consent body is rejected yet.
+- DB RED: Profile and Setup approvals return 200 although a QUEUED Script Job was committed under the project
+  lock they waited on — the gate is absent. An earlier weaker lock-wait variant passed pre-code (Profile
+  confirmation already blocks on its projects UPDATE), so it was replaced by this stronger oracle; the plan's
+  "Profile lacks the project lock" claim is only true for the authoritative reread, not for the final write.
+- UNAVAILABLE: the module index, composeApp `controlScript` option and CONTROL_SCRIPT worker do not exist.
+- No skip/todo/cancel. Existing Node regressions (tests/*.test.ts without Script suites) 91/91 PASS; governance
+  165/167 with the two known protected docs-layout LF/CRLF lifecycle failures (identical on origin/develop);
+  contracts validate/check, typecheck, focused lint, boundaries, docs and task:check scope PASS.
+
+Baseline-bound test SHA-256: control-script.test.ts 2fbb7a89…3c26, control-script-domain.test.ts
+7d69f5e8…e4d7, control-script-application.test.ts f28fc88e…73f6, database/control-script.test.ts 64f78723…3f0b.
+The API suite was rerun (1/67, unchanged) after its save helper was switched from fixture scenes to each
+script's own scenes, so every edit case changes only the stated field.
+
+**Review:** self-review only (this session spawns no subagents unless asked). An independent review of the
+M0 contract/test diff is recommended before M1; it is not claimed here.
+
+### Checkpoint
+
+M0 stops here as approved. Next, after human review: apply the recorded M1..M4 BE source permission to this
+frontmatter and implement M1 (domain/factory/boundary) → M2 (repository/service/worker) → M3 (routes,
+upstream gates, composition, Swagger) → M4 (full verification, review, current-state).
