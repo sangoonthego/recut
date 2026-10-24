@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { components } from '../../contracts/generated/public';
-import { CreativeAngleWorkspace } from '@/pages/CreativeAnglePage';
-import { useCreativeAngleState, useGenerateCreativeAngles, useConfirmCreativeAngle } from '@/api/creative-angle-hooks';
+import { CreativeAngleWorkspace } from '@/features/creative-angle';
+import { useCreativeAngleState, useGenerateCreativeAngles, useConfirmCreativeAngle } from '@/features/creative-angle';
 import { toUserFacingError, PublicApiError } from '@/api/errors';
 import { facts, setup } from '../fixtures/creative-angle';
 
@@ -60,11 +60,13 @@ it('renders exactly three candidates, no default selection, only one tentative c
   fireEvent.click(screen.getByTestId('angle-confirm'));
   await screen.findByTestId('control-script-ready');
   expect(fetchMock.mock.calls.some(([url]) => url === '/api/v1/creative-angles/angle-1/confirm')).toBe(true);
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/confirm'))).toHaveLength(1);
   view.unmount();
   render(<CreativeAngleWorkspace projectId="project-1" />, { wrapper: wrapper() });
   await screen.findByTestId('control-script-ready');
   expect(screen.getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByTestId('angle-confirm')).toBeEnabled();
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/confirm'))).toHaveLength(1);
 });
 
 it('generation hook preserves caller idempotency key, invalidates state and polls queued work', async () => {
@@ -91,7 +93,7 @@ it('secondary regeneration clears tentative selection and renders the new backen
   let current = snapshot;
   vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
     if (url.endsWith('/generate')) {
-      current = { ...snapshot, job: { ...snapshot.job!, id: 'job-2' }, candidates: snapshot.candidates.map(a => ({ ...a, id: `${a.id}-new`, generationId: 'job-2', batch: 2 })) };
+      current = { ...snapshot, job: { ...snapshot.job!, id: 'job-2', result: { kind: 'CREATIVE_ANGLE_SET', id: 'angle-0-new', version: 2 } }, candidates: snapshot.candidates.map(a => ({ ...a, id: `${a.id}-new`, generationId: 'job-2', batch: 2 })) };
       return json({ jobId: 'job-2', statusUrl: '/api/v1/jobs/job-2', simulated: true }, 202);
     }
     return json(current);

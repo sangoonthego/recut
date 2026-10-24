@@ -3,7 +3,8 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useConfirmProductProfile, useCreateProductProfile, useProductProfileState } from '@/api/product-profile-hooks';
+import { useConfirmProductProfile, useCreateProductProfile, useProductProfileState } from '@/features/product';
+import { jobState, productState } from './baseline-fixtures';
 
 const json = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), {
   status, headers: { 'Content-Type': 'application/json' },
@@ -17,6 +18,27 @@ function wrapper() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Product Profile query integration', () => {
+  it('accepted Job reference revalidates an initially old completed snapshot until the new Job is visible', async () => {
+    let reads = 0;
+    vi.stubGlobal('fetch', vi.fn(() => json({ ...productState(), job: { ...jobState('SUCCEEDED'),
+      id: ++reads === 1 ? 'old-job' : 'new-job' } })));
+    const { result, unmount } = renderHook(() => useProductProfileState('project-1', 'new-job'), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data?.job?.id).toBe('new-job'), { timeout: 3000 });
+    expect(reads).toBe(2); unmount();
+  });
+  it('polls SUCCEEDED until current Profile matches latest result, even when an old Profile already exists', async () => {
+    let version = 0;
+    vi.stubGlobal('fetch', vi.fn(() => {
+      const state = productState('project-1', false);
+      state.profile = { ...state.profile!, version: ++version };
+      state.job = { ...jobState('SUCCEEDED'), result: { kind: 'PRODUCT_PROFILE', id: state.profile.id, version: 2 } };
+      return json(state);
+    }));
+    const { result, unmount } = renderHook(() => useProductProfileState('project-1'), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data?.profile?.version).toBe(2), { timeout: 3000 });
+    expect(version).toBe(2);
+    unmount();
+  });
   it('submits Product input through generated paths and exposes pending then success', async () => {
     let release!: (value: Response) => void;
     const first = new Promise<Response>((resolve) => { release = resolve; });

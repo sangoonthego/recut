@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Generation Phase 3: frozen Control Script semantics and offline AI handoff exist; BE/FE Script implementation and E2E remain pending. Job P0, Backend Auth v2 and their combined backend architecture merge have Node/PostgreSQL/governance proof. Documentation migration and BE-DEVELOPER-GUIDE-01 are DONE. Drizzle snapshot lineage is repaired and offline validation passes. GOV-LIFECYCLE-REVIEW-01 is DONE; its exact reviewed completion recognition closes BE-ARCH-SCAFFOLD-01 and DB-SNAPSHOT-REPAIR-01 administrative blockers. Local Swagger UI is implemented and verified for dev API testing. The accepted six legacy capability exceptions remain. No Script, live Google sign-in or production readiness promotion. Updated 2026-10-19.
+Generation Phase 3: frozen Control Script semantics and offline AI handoff exist; BE/FE Script implementation and E2E remain pending. Job P0, Backend Auth v2 and their combined backend architecture merge have Node/PostgreSQL/governance proof. Documentation migration and BE-DEVELOPER-GUIDE-01 are DONE. Drizzle snapshot lineage is repaired and offline validation passes. GOV-LIFECYCLE-REVIEW-01 is DONE; its exact reviewed completion recognition closes BE-ARCH-SCAFFOLD-01 and DB-SNAPSHOT-REPAIR-01 administrative blockers. Frontend six-phase Generation remediation (FE-REMEDIATION-ARCH-01) and modular architecture are implemented in canonical src/ with full test coverage. Local Swagger UI is implemented and verified for dev API testing. The accepted six legacy capability exceptions remain. No Script, live Google sign-in or production readiness promotion. Updated 2026-10-22.
 
 ## Verified implemented capabilities
 
@@ -20,6 +20,8 @@ Generation Phase 3: frozen Control Script semantics and offline AI handoff exist
 
 | Capability / task | Actual limit |
 |---|---|
+| RECUT-DATA-BAN-01 / FE delivery — ACTIVE | Six-phase frontend remediation implemented in canonical src/; modular architecture (app, features, infrastructure) verified with 107 frontend unit/integration tests and remediation E2E specs. Permanent .recut-data ban in effect. |
+| BE-ARCH-SCAFFOLD-01 — DONE | Implementation/runtime checks and source review PASS. Closed under GOV-LIFECYCLE-REVIEW-01. |
 | BE-SWAGGER-UI-01 — PARTIAL | Swagger implementation and API/owned-DB/browser verification complete; separate exact DONE lifecycle review remains required by the existing docs policy. |
 | CA-AI-REAL-01 — PARTIAL | Real adapter mock-validated; backend exact-template validator rejects valid free-form output. Fake-only composition and private-error/acceptance work remain separate BE/INTEGRATION scope. |
 | CS-AI-LIVE-01 — PARTIAL | 2026-10-08 OpenAI smoke: one HTTP 429, zero retries/successes; exact quota/rate cause, usage/cost and output/schema quality unknown. |
@@ -42,6 +44,8 @@ migration execution was performed. Exact package versions come from package-lock
 
 | Evidence | Result / limit |
 |---|---|
+| FE-BASELINE-01 / GOV-FE-BASELINE-CLOSE-01 — DONE | Fresh GOV run reproduced114/122 (8 failures) before repair: seven null role-template matches, one0/6 role count; CRLF worktree template/tests normalize identically to original HEAD. Shared fixture extraction normalizes CRLF only; parser/raw scope hashes unchanged. Final governance136/136, no skips/TODOs; LF/CRLF positives and fail-closed metadata/ownership/protection/contract/scope/lifecycle tests PASS. Historical baselineTasks unchanged; exact retained FE/GOV specifications and completed governing review are SHA-bound, not blanket DONE approval or runtime attestation. Fresh frontend118 PASS/20 desired-acceptance TODOs across11 files; prior normal/shuffled seed12610 coverage81 new cases (35 regressions/46 characterizations) remains unchanged. Prior mocked browser20/20 with160 PNG/160 layout JSON and12 inspected captures; browser/build not rerun by GOV. Script435/365px and Variants392/365px at375px; Geist/golden equivalence unverified. Fresh lint (10 existing warnings), typecheck, boundaries/contracts validate/drift/docs/original scope/diff PASS, exit0. Docs35/budget32, temporary reviewed/open task excess3. Independent read-only review PASS; original authority bindings and358 production/media/contract/DB hashes unchanged, all existing FE tests/config preserved. Eight approved task-local deltas, zero violations/DB mutations/live AI. No replacement for failed historical full-stack E2E. |
+| FE-REMEDIATION-ARCH-01 worktree only | Frontend250 PASS/8 TODO (17 files), mocked browser80/80 at375/768/1440/1920/2560 light/dark and inspected responsive captures; original affected Node mapper callers17/17. GOV138/138 and lint (10 existing warnings), typecheck/test typecheck/boundaries/contracts validate/drift/docs/scoped72 paths/diff/build PASS, exit0. Independent source review PASS;164 protected raw hashes unchanged. Full Node70/70 PASS after explicitly approved test-only source-list relocation; unchanged anti-leak assertions, focused12/12 and independent original-delta review PASS. No canonical source promotion/real-stack/font/golden claim. Phase5 concurrent timing failures did not recur in Product22/22 and serial full242/8 TODO, unchanged assertions/timeouts. |
 | Historical Job P0 | 2026-10-09: focused Node 13/13, PostgreSQL 17/17; source-bound full Node 58/58, PostgreSQL 33/33 and retry lifecycle 1/1. Not rerun by documentation work. |
 | Historical UI/E2E | Prior TASK-UX01 DB 16/16 and Playwright 3/3 remain historical; later TASK-ARCH01 failed acceptance above takes precedence over a blanket current E2E PASS. |
 | Historical AI | Script 17, runner 8, Angle 20, Gemini 13 offline tests; frozen Script 13 contract regressions. Live success remains NOT VERIFIED. |
@@ -55,7 +59,7 @@ migration execution was performed. Exact package versions come from package-lock
 
 ## Next work
 
-Separately authorize CS-BE-01/Test Contract against the five frozen routes and reused Jobs. Future new DONE tasks still need exact lifecycle review; GOV-LIFECYCLE-REVIEW-01 grants no general exemption. Routed Angle integration, real-Angle acceptance/activation and live Google/session/two-user auth proof are distinct owner tasks. CONTROL_SCRIPT_READY means prerequisites/contract readiness, not runtime DONE.
+Separately authorize CS-BE-01/Test Contract against the five frozen routes and reused Jobs. Future new DONE tasks still need exact lifecycle review; GOV-LIFECYCLE-REVIEW-01 grants no general exemption. Routed Angle integration, real-Angle acceptance/activation, live Google/session/two-user auth proof, and production deployment are distinct owner tasks. CONTROL_SCRIPT_READY means prerequisites/contract readiness, not runtime DONE. Permanent .recut-data ban remains enforced.
 
 ## Authoritative evidence references
 

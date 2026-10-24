@@ -88,6 +88,8 @@ Other cache/build hygiene is policy-authorized but not inferred by this checker;
 npm run task:check -- --task TASK-ID --validate
 npm run task:check -- --task TASK-ID
 npm run task:check -- --task TASK-ID --base <reviewed-commit-or-ref>
+npm run task:check -- --task TASK-ID --snapshot scope/TASK-ID/baseline.json
+npm run task:check -- --task TASK-ID --baseline scope/TASK-ID/baseline.json
 npm run test:governance
 ```
 
@@ -101,13 +103,28 @@ paths. `--base` compares the reviewed base directly to the current working tree 
 uncommitted changes, including non-ignored untracked files); CI needs an actual configured review
 base. Deletions and both rename endpoints are checked with Git rename detection disabled.
 
-For a dirty shared checkout, review/document existing changes BEFORE implementation, then capture
-an immutable local manifest:
+For a dirty shared checkout, review/document existing changes BEFORE implementation and preserve
+an immutable manifest. Explicit human policy on 2026-10-13 permanently bans `.recut-data/`, including
+new snapshot creation. Future evidence must use OS-managed temporary locations outside the repository
+or explicitly approved tracked evidence; no nested repositories/worktrees/source copies in ReCut.
+Snapshot/baseline arguments are portable logical JSON names, resolved under OS temporary storage
+`recut-evidence/<Git-common-directory-key>/`. No committed machine-specific absolute path or
+historical local artifact is required for normal governance/fresh clones. The key only locates
+ephemeral evidence on this machine; approved task metadata, ownership and review decisions remain
+version-controlled authority. Both banned and legacy repository storage, traversal, absolute paths,
+links/junctions and non-regular artifacts are rejected. Do not run historical creation commands,
+bypass validation or replace existing baseline hashes. Metadata-only `--validate` does not prove
+change scope. See [migration/preservation ledger](evidence/RECUT-DATA-BAN-01.json) and
+[RECUT-DATA-BAN-01](RECUT-DATA-BAN-01.md).
 
-```text
-npm run task:check -- --task TASK-ID --snapshot .recut-data/governance/TASK-ID/scope-baseline.json
-npm run task:check -- --task TASK-ID --baseline .recut-data/governance/TASK-ID/scope-baseline.json
-```
+Capture a new task baseline before implementation, not after changes to hide them. OS-temp evidence
+is disposable execution proof, not trusted CI authorization; retain required run artifacts until
+acceptance. Historical migrated manifests preserve original bytes/HEAD/authority/ownership, not
+rebased approvals. Unique historical approval/reconciliation records and artifact hashes are retained
+in the tracked ledger; past manifests cannot approve current changes or survive an altered HEAD by
+themselves. A fresh clone uses its actual reviewed Git base or captures its own pre-change baseline;
+it never needs another developer's absolute path/archive. Lost required local evidence must be
+reported, never reconstructed as a purported original. Do not purge active evidence automatically.
 
 Snapshots refuse overwrite, capture tracked/non-ignored untracked content hashes (including link
 targets/modes), bind HEAD and task mutation authority, and report initial dirty paths. Baseline
@@ -145,8 +162,19 @@ scope checking tooling and governance tests without prior authorized governance 
 
 Thirty-two is the steady-state permanent Markdown budget approved by BE-DEVELOPER-GUIDE-01 for the Backend guide and its reviewed task evidence, not a cap on valid new work. NEW → ACTIVE/PARTIAL/BLOCKED → IMPLEMENT+VALIDATE → DONE → PRESERVE APPROVED DECISIONS/EVIDENCE → RETIRE HISTORICAL TASK → FREE SLOT. READY/ACTIVE/PARTIAL/BLOCKED and FROZEN authority is protected; never mark DONE or delete open tasks to fit a count. Completed canonical tasks can retire only after unique rules enter SOT, source approval/evidence has a verified recoverable immutable Git object or durable record, active authoritative dependencies and tooling references are resolved, and links pass. FROZEN contract tasks remain while frozen sources rely on them. IDs stay stable; historical Git preserves retired IDs. Future authorized active tasks may temporarily exceed thirty-two; review retirement after completion. The docs checker retains the exact reviewed guide task and historical baseline. GOV-LIFECYCLE-REVIEW-01 separately approves retained DONE recognition for BE-ARCH-SCAFFOLD-01, DB-SNAPSHOT-REPAIR-01 and itself, after evidence review and applicable verification. These exact IDs enter reviewedDoneTasks, which accepts DONE only and does not approve DRAFT or future/lookalike tasks. All metadata/dependency/summary/link and authority-preservation guards still apply. Checker recognition records review; it does not execute tests or prove completion from report text. Other new DONE tasks still require separate lifecycle review; no budget increase, automatic completion or retirement permission is granted.
 
-## Final report
+### Reviewed closure evidence
 
+GOV-FE-BASELINE-CLOSE-01 explicitly reviews retention of only FE-BASELINE-01 and its own
+governance closure. The docs checker binds each complete retained DONE specification (authority,
+acceptance, executed validation, limitations and independent review) to a reviewed SHA-256,
+normalizing CRLF only. FE closure also requires the matching completed governance review.
+Missing, edited or unrelated records fail closed. These are exact reviewed records, not additions
+to historical baselineTasks, a generic DONE exemption or automatic authority from summary prose.
+Hashes are review evidence, not proof that commands ran; independent review remains necessary.
+Any new ID or substantive record edit requires explicit lifecycle review. Budget remains32;
+retirement/preservation requirements and BE-ARCH-SCAFFOLD-01 PARTIAL are unchanged.
+
+## Final report
 
 Every task reports these fields, even when blocked:
 
@@ -309,7 +337,7 @@ reviewable provenance, not a blanket generated-path exemption.
 After applicable task validation PASS and verified final state, re-read and update
 [current-state](../docs/report/current-state.md) in place. Update only affected facts, blockers and
 validation; never a changelog, architecture replacement or claim that unrelated product gates passed.
-Do not mark incomplete/unverified work DONE. Use one orchestrator-owned task summary; no multi-file diagnostic Markdown family or replacement report tree. Immutable hash baselines may use ignored .recut-data/governance/<TASK-ID>/ JSON records only; they are checker evidence, not documentation or secret dumps.
+Do not mark incomplete/unverified work DONE. Use one orchestrator-owned task summary; no multi-file diagnostic Markdown family or replacement report tree. Immutable hash evidence uses external OS-managed temporary storage or approved tracked records, never `.recut-data/`. Preserve original bytes/bindings and required evidence; historical mentions never permit recreating the directory.
 Routine failures fixed during the run do not cause premature BLOCKED status. If final verification
 remains unavailable, report it honestly and leave DONE claims unchanged.
 

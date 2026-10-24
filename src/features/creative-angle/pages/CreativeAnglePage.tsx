@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useRef } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, Eye, FlaskConical, Info, Lightbulb, Loader2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useCreativeAngleState, useGenerateCreativeAngles, useConfirmCreativeAngle, useCreativeAngleJobAction } from '@/api/creative-angle-hooks';
+import { useAngleWorkspace } from '../queries/use-angle-workspace';
 import { supportReference, toUserFacingError, type UserErrorContext } from '@/api/errors';
 
 function AngleError({ error, context }: { error: unknown; context: UserErrorContext }) {
@@ -20,46 +20,13 @@ export function CreativeAnglePage() {
 }
 
 export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
-  const navigate = useNavigate();
-  const state = useCreativeAngleState(projectId);
-  const generate = useGenerateCreativeAngles(projectId);
-  const confirm = useConfirmCreativeAngle(projectId);
-  const jobAction = useCreativeAngleJobAction(projectId);
-  const [selection, setSelection] = useState<{ id: string; generationId: string }>();
-  const generationKey = useRef<string>();
-  const advancing = useRef(false);
+  const { state, data, loadError, confirm, jobAction, setSelection, pending, confirmed, selectedId,
+    canConfirm, canContinue, selectionLocked, referenceMismatch, mutationError, mutationContext, runGeneration, advance, runJobAction } = useAngleWorkspace(projectId);
   const radios = useRef<Array<HTMLButtonElement | null>>([]);
-  const data = state.data;
-  const pending = Boolean(generate.isPending || ['QUEUED', 'RUNNING'].includes(data?.job?.state ?? ''));
-  const confirmed = data?.candidates.find(c => c.status === 'selected');
-  const selectedId = confirmed?.id ?? (selection?.generationId === data?.job?.id ? selection?.id : undefined);
-  const canConfirm = Boolean(!pending && !confirm.isPending && !jobAction.isPending && !confirmed && data?.contextCurrent
-    && data.job?.state === 'SUCCEEDED' && data.candidates.some(c => c.id === selectedId && c.status === 'candidate'));
-  const canContinue = Boolean(confirmed && data?.contextCurrent && data.controlScriptReady && !pending && !confirm.isPending && !jobAction.isPending);
-  const selectionLocked = Boolean(confirmed || pending || confirm.isPending || jobAction.isPending || !data?.contextCurrent);
-  const mutationError = generate.error ?? confirm.error ?? jobAction.error;
-  const mutationContext: UserErrorContext = confirm.error ? 'confirm-creative-angle' : 'generate-creative-angles';
-  const runGeneration = () => {
-    generationKey.current ??= crypto.randomUUID();
-    confirm.reset();
-    jobAction.reset();
-    generate.mutate(generationKey.current, { onSuccess: () => { generationKey.current = undefined; setSelection(undefined); } });
-  };
-  const advance = async () => {
-    if (advancing.current || (!canConfirm && !canContinue)) return;
-    advancing.current = true;
-    try {
-      if (!canContinue && selectedId) await confirm.mutateAsync(selectedId);
-      // The confirm hook awaits authoritative query invalidation before navigation.
-      navigate(`/app/projects/${projectId}/script`);
-    } catch {
-      // Mutation error is rendered below with the shared safe mapper/support ID.
-    } finally { advancing.current = false; }
-  };
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 pb-12 text-foreground sm:px-6 lg:px-10">
     {state.isPending && <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Đang tải dữ liệu đã lưu…</p>}
-    {state.isError && <><AngleError error={state.error} context="load-creative-angles" /><Button variant="outline" onClick={() => void state.refetch()}>Tải lại dữ liệu</Button>
+    {loadError && <><AngleError error={loadError} context="load-creative-angles" /><Button variant="outline" onClick={() => void state.refetch()}>Tải lại dữ liệu</Button>
       <div className="flex flex-wrap gap-4 text-sm underline"><Link to={`/app/projects/${projectId}/product`}>Sản phẩm</Link><Link to={`/app/projects/${projectId}/creative-settings`}>Thiết lập creative</Link></div></>}
     {data && <>
       <section data-testid="angle-context" aria-label="Bối cảnh creative đã xác nhận" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -105,9 +72,12 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
       </header>
 
       {mutationError && <AngleError error={mutationError} context={mutationContext} />}
-      {data.job?.error && <AngleError error={data.job.error} context="generate-creative-angles" />}
-      {data.job?.state === 'FAILED_RETRYABLE' && <Button disabled={jobAction.isPending} onClick={() => jobAction.mutate({ jobId: data.job!.id, action: 'retry' })}>Thử lại cùng công việc</Button>}
-      {['QUEUED', 'FAILED_RETRYABLE'].includes(data.job?.state ?? '') && <Button variant="outline" disabled={jobAction.isPending} onClick={() => jobAction.mutate({ jobId: data.job!.id, action: 'cancel' })}>Hủy công việc</Button>}
+      {!referenceMismatch && data.job?.error && <AngleError error={data.job.error} context="generate-creative-angles" />}
+      {!referenceMismatch && data.job && <p role="status" data-testid="angle-job-state" className="text-sm text-text-secondary">{data.job.state === 'CANCELLED' ? 'Công việc đã được hủy; chưa có bộ đề xuất hoàn tất.' : data.job.state === 'FAILED_FINAL' ? 'Công việc chưa thể hoàn tất; bạn có thể tạo một bộ mới.' : data.job.state === 'FAILED_RETRYABLE' ? 'Có thể thử lại cùng công việc.' : data.job.state === 'QUEUED' ? 'Đang chờ xử lý.' : data.job.state === 'RUNNING' ? 'Đang tạo bộ đề xuất.' : 'Đã hoàn tất tạo bộ đề xuất.'}<span className="sr-only"> {data.job.state}</span></p>}
+      {!referenceMismatch && data.job?.state === 'FAILED_RETRYABLE' && <Button disabled={jobAction.isPending} onClick={() => void runJobAction('retry')}>Thử lại cùng công việc</Button>}
+      {!referenceMismatch && ['QUEUED', 'FAILED_RETRYABLE'].includes(data.job?.state ?? '') && <Button variant="outline" disabled={jobAction.isPending} onClick={() => void runJobAction('cancel')}>Hủy công việc</Button>}
+      {referenceMismatch && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Đang đối chiếu công việc đã lưu. Không dùng bộ đề xuất cũ để xác nhận.</p>}
+      {(referenceMismatch || data.job?.state === 'SUCCEEDED' && selectionLocked && !confirmed) && <Button variant="outline" onClick={() => void state.refetch()} disabled={state.isFetching}>Kiểm tra bộ đề xuất mới</Button>}
       {data.candidates.length > 0 && !data.contextCurrent && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Bối cảnh đã thay đổi. Bộ đề xuất cũ chỉ để tham khảo; hãy tạo bộ mới trước khi xác nhận.</p>}
       {!data.candidates.length && <div role="status" className="rounded-2xl border border-dashed border-border-strong bg-card px-6 py-10 text-center">
         <Sparkles aria-hidden="true" className="mx-auto h-6 w-6 text-text-secondary" />
@@ -121,12 +91,12 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
           const selected = selectedId === angle.id;
           const Icon = c.angleType === 'demo' ? Eye : c.angleType === 'ingredient' ? FlaskConical : Target;
           const choose = () => { if (!selectionLocked) setSelection({ id: angle.id, generationId: angle.generationId }); };
-          return <article key={angle.id} data-testid="angle-card" data-angle-id={angle.id}
+          return <article key={`${angle.id}/${index}`} data-testid="angle-card" data-angle-id={angle.id}
             onClick={event => { if (!(event.target as HTMLElement).closest('details')) choose(); }}
             className={cn('relative flex min-w-0 flex-col rounded-2xl border p-5 transition-colors sm:p-6',
               selected ? 'border-border-selected bg-surface-selected ring-1 ring-border-selected shadow-sm' : 'border-border bg-card')}>
             <button type="button" ref={el => { radios.current[index] = el; }} role="radio" aria-checked={selected}
-              aria-labelledby={`angle-title-${angle.id}`} aria-describedby={`angle-promise-${angle.id}`}
+              aria-labelledby={`angle-title-${angle.id}-${index}`} aria-describedby={`angle-promise-${angle.id}-${index}`}
               disabled={selectionLocked} tabIndex={selected || (!selectedId && index === 0) ? 0 : -1}
               onClick={event => { event.stopPropagation(); choose(); }}
               onKeyDown={event => {
@@ -144,8 +114,8 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
               <span aria-hidden="true" className={cn('flex h-6 w-6 items-center justify-center rounded-full border', selected ? 'border-foreground bg-foreground text-card' : 'border-border-strong bg-card')}>{selected && <Check className="h-3.5 w-3.5" />}</span>
             </div>
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-interactive text-foreground"><Icon aria-hidden="true" className="h-6 w-6" /></div>
-            <h3 id={`angle-title-${angle.id}`} className="text-xl font-semibold leading-snug break-words sm:text-2xl">{c.title}</h3>
-            <p id={`angle-promise-${angle.id}`} className="mt-3 text-sm leading-relaxed break-words text-text-secondary">{c.corePromise}</p>
+            <h3 id={`angle-title-${angle.id}-${index}`} className="text-xl font-semibold leading-snug break-words sm:text-2xl">{c.title}</h3>
+            <p id={`angle-promise-${angle.id}-${index}`} className="mt-3 text-sm leading-relaxed break-words text-text-secondary">{c.corePromise}</p>
             <dl className="mt-6 flex-1 space-y-5 text-sm leading-relaxed">
               {[[Target, 'Vấn đề / nhu cầu', c.targetProblem], [Eye, 'Vai trò sản phẩm', c.productRole], [Lightbulb, 'Điểm nhấn', c.hookDirection]].map(([FieldIcon, label, value], i) => {
                 const Symbol = FieldIcon as typeof Target;
@@ -175,8 +145,8 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
       </div>
       <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
         <p role="status">{pending ? 'Đang xử lý và lưu các hướng. Bạn có thể tải lại trang để khôi phục tiến trình.' : confirmed ? 'Hướng đã xác nhận được lưu theo phiên bản; chưa tạo kịch bản.' : 'Chọn thẻ chỉ là xem xét. Quyết định được lưu khi bạn xác nhận.'}</p>
-        {data.controlScriptReady && <p data-testid="control-script-ready" className="font-medium text-foreground">Hướng sáng tạo đã xác nhận · Sẵn sàng cho bước tiếp theo</p>}
-        <p>Đề xuất mô phỏng xác định, không phải kết quả chiến dịch thực tế.</p>
+        {confirmed && <p data-testid="control-script-ready" className="font-medium text-foreground">Hướng sáng tạo đã xác nhận · Sẵn sàng cho bước tiếp theo</p>}
+        <p>{data.candidates.length > 0 && data.candidates.every(a => a.provenance.simulated) ? 'Đề xuất mô phỏng xác định, không phải kết quả chiến dịch thực tế.' : 'Đề xuất hỗ trợ sáng tạo, không phải kết quả chiến dịch hay cam kết hiệu suất.'}</p>
       </div>
       {data.history.length > 0 && <details className="rounded-2xl border border-border bg-card p-5 text-sm">
         <summary className="cursor-pointer font-medium">Lịch sử hướng đã xác nhận ({data.history.length})</summary>

@@ -1,23 +1,33 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, LogOut } from 'lucide-react';
 import { GenerationStepper } from '@/components/projects/GenerationStepper';
 import { generationStages } from '@/lib/generation-workflow';
-import { useProductProfileState } from '@/api/product-profile-hooks';
-import { useCreativeSetupState } from '@/api/creative-setup-hooks';
-import { useCreativeAngleState } from '@/api/creative-angle-hooks';
+import { useProductProfileState } from '@/features/product';
+import { useCreativeSetupState } from '@/features/creative-setup';
+import { useCreativeAngleState } from '@/features/creative-angle';
 import { useReCutStore } from '@/store/useReCutStore';
+import { profileStateIsCurrent } from '@/features/product';
+import { setupStateMatchesProject } from '@/features/creative-setup';
+import { confirmedAngle } from '@/features/creative-angle';
 
 export function GenerationWorkflowShell({ projectId, slug, children }: { projectId: string; slug: string; children: ReactNode }) {
   const demo = projectId === 'demo';
-  const profile = useProductProfileState(demo ? undefined : projectId);
-  const profileReady = profile.data?.profile?.status === 'approved';
+  const [search] = useSearchParams();
+  const profile = useProductProfileState(demo ? undefined : projectId, search.get('profileJob'));
+  const profileReady = profileStateIsCurrent(profile.data, projectId) && profile.data?.profile?.status === 'approved'
+    && search.get('productChanged') !== profile.data.product.id
+    && (!search.has('profileJob') || search.get('profileJob') === profile.data.job?.id);
   const setup = useCreativeSetupState(!demo && profileReady ? projectId : undefined);
-  const setupReady = profileReady && setup.data?.creativeAngleReady === true;
-  const angles = useCreativeAngleState(!demo && setupReady ? projectId : '');
+  const setupReady = profileReady && setupStateMatchesProject(setup.data, projectId)
+    && setup.data?.setup?.status === 'approved' && setup.data.creativeAngleReady === true;
+  const angles = useCreativeAngleState(!demo && setupReady ? projectId : '', search.get('angleJob'));
   const demoProfile = useReCutStore(s => s.productProfile);
   const demoStep = useReCutStore(s => s.currentStep);
-  const angleReady = setupReady && angles.data?.contextCurrent === true && angles.data.controlScriptReady === true;
+  const angleReady = setupReady && Boolean(confirmedAngle(angles.data, projectId))
+    && angles.data?.profile.id === profile.data?.profile?.id && angles.data?.profile.version === profile.data?.profile?.version
+    && angles.data?.setup.id === setup.data?.setup?.id && angles.data?.setup.version === setup.data?.setup?.version
+    && (!search.has('angleJob') || search.get('angleJob') === angles.data?.job?.id);
   const current = generationStages.findIndex(stage => stage.slug === slug) + 1 || 1;
   // Local demo readiness remains separate from persisted server approval.
   const completed = demo ? [demoProfile ? 1 : 0, demoStep > 3 ? 2 : 0, demoStep > 4 ? 3 : 0, demoStep > 5 ? 4 : 0].filter(Boolean)

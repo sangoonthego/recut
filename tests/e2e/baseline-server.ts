@@ -1,0 +1,34 @@
+import path from 'node:path';
+import react from '@vitejs/plugin-react';
+import { createServer } from 'vite';
+
+// Opt-in frontend-only harness. Never load the runtime Vite config/.env or its BE proxy.
+const server = await createServer({
+  configFile: false, envFile: false, plugins: [react(), {
+    name: 'baseline-closed-transport',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url === '/__baseline/identity') {
+          response.setHeader('Content-Type', 'application/json');
+          response.end(JSON.stringify({ purpose: 'FE-BASELINE-01', pid: process.pid }));
+          return;
+        }
+        if (!request.url?.startsWith('/api/')) return next();
+        response.statusCode = 503;
+        response.setHeader('Content-Type', 'application/json');
+        response.end(JSON.stringify({ code: 'BASELINE_UNMOCKED_REQUEST', message: 'Test transport not installed',
+          details: {}, requestId: 'baseline-request', retryable: false }));
+      });
+    },
+  }],
+  resolve: { alias: { '@': path.resolve('src') } },
+  server: { host: '127.0.0.1', port: 4175, strictPort: true },
+});
+await server.listen();
+console.log('Isolated frontend baseline server: http://127.0.0.1:4175 (no backend/proxy/env files)');
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
+  if (server.httpServer && 'closeAllConnections' in server.httpServer) server.httpServer.closeAllConnections();
+  void server.close().then(() => process.exit(0));
+  // Isolated Windows harness must not leave a watcher/keepalive hanging during runner teardown.
+  setTimeout(() => process.exit(0), 2000).unref();
+});

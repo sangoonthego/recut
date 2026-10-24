@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Loader2,
   CheckCircle2,
@@ -24,8 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useReCutStore } from '@/store/useReCutStore';
-import { demoCreativeMetadata } from '@/data/demoProject';
-import { demoNuviaProductAnalysis, type ExtractedProductInfo } from '@/data/demoGeneration';
+import { demoNuviaProductAnalysis } from '@/data/demoGeneration';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,9 +39,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { useCreateProductProfile } from '@/api/product-profile-hooks';
-import { supportReference, toUserFacingError } from '@/api/errors';
-import { publicClient } from '@/api/client';
+import { useProductSubmission } from '../queries/use-product-submission';
+import { secureSourceUrl, validateProductDraft } from '../model/product-draft';
+import { productInputFromDraft } from '../api/product-input';
 
 const pipelineSteps = [
   { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
@@ -96,8 +95,9 @@ const claimSuggestions = [
 
 export function UploadPage() {
   const navigate = useNavigate();
-  const createProductProfile = useCreateProductProfile();
-  const store = useReCutStore();
+  const { projectId = 'demo' } = useParams();
+  const demo = projectId === 'demo';
+  const [, setSearch] = useSearchParams();
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
 
@@ -117,13 +117,14 @@ export function UploadPage() {
     name: '',
     brand: '',
     category: '',
+    family: 'Skincare' as 'Skincare' | 'Cosmetics',
     price: '',
     targetAudience: '',
     description: '',
     benefits: [] as string[],
     ingredients: [] as string[],
     claims: [] as string[],
-    selectedImage: '/mock-media/generation/nuvia-cream.jpg',
+    selectedImage: demo ? '/mock-media/generation/nuvia-cream.jpg' : '',
     customImageUrl: '',
   });
 
@@ -139,6 +140,11 @@ export function UploadPage() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const submission = useProductSubmission(projectId, (id) => {
+    setAnalysisComplete(true);
+    toast.success('Hồ sơ sản phẩm đã được xác nhận. Chuyển sang Thiết lập creative.');
+    navigate(`/app/projects/${id}/creative-settings`);
+  }, (id) => { if (projectId === 'new') setSearch({ pending: id }, { replace: true }); });
 
   const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -165,9 +171,10 @@ export function UploadPage() {
 
   // Set mode to generation & step 1
   useEffect(() => {
+    if (projectId !== 'demo') return;
     setProjectMode('Generation');
     setCurrentStep(1);
-  }, [setProjectMode, setCurrentStep]);
+  }, [projectId, setProjectMode, setCurrentStep]);
 
   // Handle URL import trigger
   const handleStartLinkAnalysis = (product = selectedDemo) => {
@@ -180,13 +187,13 @@ export function UploadPage() {
       return;
     }
 
-    if (!trimmedUrl.startsWith('http://') && !trimmedUrl.startsWith('https://')) {
+    if (!secureSourceUrl(trimmedUrl)) {
       setUrlError('Liên kết sản phẩm không hợp lệ. Vui lòng nhập link bắt đầu bằng https://');
       return;
     }
 
-    setSelectedDemo(product);
-    setIsModalOpen(true);
+    if (demo) { setSelectedDemo(product); setIsModalOpen(true); }
+    else { setUrl(trimmedUrl); setInputMode('manual'); }
   };
 
   // 1-Click Demo Product Analysis
@@ -197,94 +204,12 @@ export function UploadPage() {
     setIsModalOpen(true);
   };
 
-  // Complete Link Analysis and converge into canonical product state
+  // One lifecycle controller for both public submission entry points.
   const handleAnalysisComplete = async () => {
     setIsModalOpen(false);
-    try {
-      const result = await createProductProfile.mutateAsync({ input: {
-        name: selectedDemo.name,
-        brand: selectedDemo.brand,
-        category: 'Skincare',
-        productType: selectedDemo.type,
-        description: demoNuviaProductAnalysis.description,
-        sourceUrl: url || `https://example.com/products/${selectedDemo.id}`,
-        benefits: demoNuviaProductAnalysis.benefits,
-        ingredients: demoNuviaProductAnalysis.ingredients,
-        claims: demoNuviaProductAnalysis.claims,
-        targetAudience: demoNuviaProductAnalysis.targetAudience,
-      } });
-
-      // Automatically confirm profile in background so Creative Setup prerequisite is immediately unlocked
-      try {
-        let attempts = 0;
-        let confirmed = false;
-        while (attempts < 12 && !confirmed) {
-          attempts++;
-          await new Promise((r) => setTimeout(r, 200));
-          const state = await publicClient('get', '/api/v1/projects/{projectId}/product-profile', {
-            params: { projectId: result.project.id },
-          });
-          if (state.profile?.id) {
-            await publicClient('post', '/api/v1/product-profiles/{profileId}/confirm', {
-              params: { profileId: state.profile.id },
-            });
-            confirmed = true;
-          }
-        }
-      } catch (err) {
-        console.warn('Auto-confirm profile error:', err);
-      }
-
-      setAnalysisComplete(true);
-      toast.success('Sản phẩm đã được lưu. Chuyển sang Thiết lập creative.');
-      navigate(`/app/projects/${result.project.id}/creative-settings`);
-      return;
-    } catch (error) {
-      const userError = toUserFacingError(error, 'create-product-profile');
-      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-    }
-    if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
-
-    setAnalysisComplete(true);
-
-    // Identify platform
-    let platform: 'tiktok_shop' | 'shopee' | 'amazon' | 'product_page' = 'product_page';
-    if (url.includes('tiktok')) platform = 'tiktok_shop';
-    else if (url.includes('shopee')) platform = 'shopee';
-    else if (url.includes('amazon')) platform = 'amazon';
-
-    const canonicalProfile: ExtractedProductInfo = {
-      ...demoNuviaProductAnalysis,
-      name: selectedDemo.name,
-      brand: selectedDemo.brand,
-      category: `Skincare / ${selectedDemo.type}`,
-      price: selectedDemo.price,
-      sourceType: 'url',
-      sourcePlatform: platform,
-      sourceUrl: url || `https://example.com/products/${selectedDemo.id}`,
-      assets: [
-        { id: `asset-${selectedDemo.id}-1`, title: `${selectedDemo.name} Hero`, src: selectedDemo.image, selected: true, isHero: true },
-        ...demoNuviaProductAnalysis.assets.slice(1),
-      ],
-    };
-
-    store.setProject({
-      id: `proj-${selectedDemo.id}`,
-      name: selectedDemo.name,
-      brand: selectedDemo.brand,
-      market: 'Việt Nam',
-      category: `Skincare · ${selectedDemo.type}`,
-      status: 'Đang phân tích',
-      createdAt: new Date().toISOString().split('T')[0],
-    });
-    store.setCreativeMetadata(demoCreativeMetadata);
-    store.setProductProfile(canonicalProfile);
-
-    store.startAnalysis();
-    store.completeAnalysis();
-
-    toast.success('Đã lấy thông tin sản phẩm từ liên kết. Chuyển sang Thiết lập creative.');
-    navigate('/app/projects/demo/creative-settings');
+    if (!demo) return;
+    useReCutStore.getState().setProductProfile(demoNuviaProductAnalysis);
+    navigate('/app/projects/demo/product?review=legacy');
   };
 
   // Mode B: Tag Helpers
@@ -344,13 +269,14 @@ export function UploadPage() {
       name: 'Nuvia Ceramide Barrier Cream',
       brand: 'Nuvia',
       category: 'Kem dưỡng',
+      family: 'Skincare',
       price: '349.000đ',
       targetAudience: 'Nữ 22-35 tuổi, da nhạy cảm hoặc đang phục hồi',
       description: 'Kem dưỡng phục hồi hàng rào da với Ceramide, Panthenol và Squalane giúp cấp ẩm sâu, làm dịu da tức thì và giảm khô rát sau liệu trình điều trị.',
       benefits: ['Phục hồi hàng rào da', 'Cấp ẩm sâu', 'Làm dịu da tức thì'],
       ingredients: ['Ceramide NP', 'Panthenol (B5)', 'Squalane thực vật', 'Niacinamide'],
       claims: ['Phục hồi hàng rào da sau 7 ngày', 'Không hương liệu nhân tạo', 'Đã kiểm nghiệm da liễu'],
-      selectedImage: '/mock-media/generation/nuvia-cream.jpg',
+      selectedImage: demo ? '/mock-media/generation/nuvia-cream.jpg' : '',
       customImageUrl: '',
     });
     setValidationErrors({});
@@ -363,13 +289,14 @@ export function UploadPage() {
       name: '',
       brand: '',
       category: '',
+      family: 'Skincare',
       price: '',
       targetAudience: '',
       description: '',
       benefits: [],
       ingredients: [],
       claims: [],
-      selectedImage: '/mock-media/generation/nuvia-cream.jpg',
+      selectedImage: demo ? '/mock-media/generation/nuvia-cream.jpg' : '',
       customImageUrl: '',
     });
     setValidationErrors({});
@@ -380,22 +307,8 @@ export function UploadPage() {
   const handleManualSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    const errors: Record<string, string> = {};
-
-    if (!manualForm.name.trim()) {
-      errors.name = 'Vui lòng nhập tên sản phẩm.';
-    }
-    if (!manualForm.description.trim()) {
-      errors.description = 'Vui lòng nhập mô tả ngắn về sản phẩm.';
-    }
-    if (manualForm.benefits.length === 0) {
-      errors.benefits = 'Vui lòng thêm ít nhất một lợi ích chính.';
-    }
-
-    const activeImage = manualForm.customImageUrl.trim() || manualForm.selectedImage;
-    if (!activeImage) {
-      errors.image = 'Vui lòng chọn hoặc nhập ít nhất một hình ảnh sản phẩm.';
-    }
+    if (demo) { await handleAnalysisComplete(); return; }
+    const errors = validateProductDraft(manualForm, url.trim() || undefined);
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
@@ -403,129 +316,27 @@ export function UploadPage() {
       return;
     }
 
-    try {
-      const result = await createProductProfile.mutateAsync({ input: {
-        name: manualForm.name.trim(),
-        brand: manualForm.brand.trim() || 'Thương hiệu',
-        category: 'Skincare',
-        productType: manualForm.category.trim() || 'Skincare',
-        description: manualForm.description.trim(),
-        benefits: manualForm.benefits,
-        ingredients: manualForm.ingredients,
-        claims: manualForm.claims,
-        ...(manualForm.targetAudience.trim() ? { targetAudience: manualForm.targetAudience.trim() } : {}),
-      } });
-      // Automatically confirm profile in background so Creative Setup prerequisite is immediately unlocked
-      try {
-        let attempts = 0;
-        let confirmed = false;
-        while (attempts < 12 && !confirmed) {
-          attempts++;
-          await new Promise((r) => setTimeout(r, 200));
-          const state = await publicClient('get', '/api/v1/projects/{projectId}/product-profile', {
-            params: { projectId: result.project.id },
-          });
-          if (state.profile?.id) {
-            await publicClient('post', '/api/v1/product-profiles/{profileId}/confirm', {
-              params: { profileId: state.profile.id },
-            });
-            confirmed = true;
-          }
-        }
-      } catch (err) {
-        console.warn('Auto-confirm profile error:', err);
-      }
-
-      toast.success('Thông tin sản phẩm đã được lưu. Chuyển sang Thiết lập creative.');
-      navigate(`/app/projects/${result.project.id}/creative-settings`);
-      return;
-    } catch (error) {
-      const userError = toUserFacingError(error, 'create-product-profile');
-      toast.error(userError.title, { description: [userError.message, supportReference(userError)].filter(Boolean).join(' ') });
-    }
-    if (!import.meta.env.VITE_RECUT_ENABLE_LEGACY_PROFILE_FALLBACK) return;
-
-    // Build canonical ExtractedProductInfo
-    const canonicalProfile: ExtractedProductInfo = {
-      name: manualForm.name.trim(),
-      brand: manualForm.brand.trim() || 'Thương hiệu',
-      category: manualForm.category.trim() || 'Skincare',
-      price: manualForm.price.trim() || '349.000đ',
-      description: manualForm.description.trim(),
-      benefits: manualForm.benefits,
-      claims: manualForm.claims.length > 0 ? manualForm.claims : ['Hiệu quả rõ rệt sau 7-14 ngày', 'Lành tính cho da'],
-      ingredients: manualForm.ingredients.length > 0 ? manualForm.ingredients : ['Chiết xuất thiên nhiên', 'Dưỡng chất phục hồi'],
-      targetAudience: manualForm.targetAudience.trim() || 'Khách hàng quan tâm chăm sóc da chuyên sâu',
-      reviews: {
-        total: 86,
-        positivePercent: 97,
-        quotes: [
-          'Sản phẩm dùng rất êm, da ẩm mượt và không bị bết dính.',
-          'Sau 1 tuần da khỏe hơn thấy rõ, giảm hẳn tình trạng ửng đỏ.',
-        ],
-      },
-      aiTags: [
-        { id: '1', label: manualForm.category || 'Skincare', icon: 'cream' },
-        { id: '2', label: 'Cấp ẩm', icon: 'hydrating' },
-        { id: '3', label: 'Phục hồi', icon: 'barrier' },
-        { id: '4', label: 'Lành tính', icon: 'sensitive' },
-      ],
-      assets: [
-        {
-          id: 'manual-hero-asset',
-          title: `${manualForm.name} Hero`,
-          src: activeImage,
-          selected: true,
-          isHero: true,
-        },
-        {
-          id: 'manual-gallery-1',
-          title: 'Chi tiết chất kem & kết cấu',
-          src: '/mock-media/generation/nuvia-cream.jpg',
-          selected: true,
-          isHero: false,
-        },
-      ],
-      signals: {
-        images: 2,
-        benefits: manualForm.benefits.length,
-        claims: manualForm.claims.length > 0 ? manualForm.claims.length : 2,
-        reviews: 86,
-        ingredients: manualForm.ingredients.length > 0 ? manualForm.ingredients.length : 2,
-        variants: 3,
-      },
-      preDnaSettings: {
-        market: 'Việt Nam',
-        language: 'Tiếng Việt',
-        objective: 'Chuyển đổi',
-        format: '9:16',
-        duration: '30s',
-      },
-      sourceType: 'manual',
-      sourcePlatform: 'manual',
-    };
-
-    store.setProject({
-      id: `proj-manual-${Date.now()}`,
-      name: manualForm.name.trim(),
-      brand: manualForm.brand.trim() || 'Thương hiệu',
-      market: 'Việt Nam',
-      category: manualForm.category.trim() || 'Skincare',
-      status: 'Đang phân tích',
-      createdAt: new Date().toISOString().split('T')[0],
-    });
-    store.setCreativeMetadata(demoCreativeMetadata);
-    store.setProductProfile(canonicalProfile);
-
-    store.startAnalysis();
-    store.completeAnalysis();
-
-    toast.success('Đã lưu thông tin sản phẩm. Chuyển sang Thiết lập creative.');
-    navigate('/app/projects/demo/creative-settings');
+    await submission.submit(productInputFromDraft(manualForm, url.trim() || undefined));
   };
 
   return (
-    <div className="relative w-full bg-transparent min-h-full pb-16 overflow-hidden">
+    <div className="relative min-w-0 w-full bg-transparent min-h-full pb-16 overflow-hidden">
+      {submission.status !== 'idle' && submission.status !== 'succeeded' ? (
+        <div data-testid="product-submission-status" role="status" aria-live="polite"
+          className="mx-auto mt-6 max-w-3xl rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm text-foreground">{submission.message}</p>
+          {!submission.isPending && !['failed', 'cancelled'].includes(submission.status) ? (
+            <Button variant="outline" className="mt-3" onClick={() => { void submission.resume(); }}>
+              {submission.status === 'waiting' ? 'Kiểm tra tiến trình' : 'Thử lại cùng công việc'}
+            </Button>
+          ) : null}
+          {submission.projectId && !submission.isPending ? (
+            <Button variant="ghost" className="mt-3" onClick={() => navigate(`/app/projects/${submission.projectId}/product?review=legacy`)}>
+              Xem Hồ sơ sản phẩm
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* Decorative Brand Typography matching Image 3 */}
       <div className="pointer-events-none absolute top-4 right-6 lg:right-10 select-none hidden sm:block text-right">
         <div className="text-[9px] font-bold tracking-[0.3em] text-muted-foreground/75 uppercase leading-relaxed font-mono">
@@ -567,6 +378,8 @@ export function UploadPage() {
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
               Hãy chọn cách bạn muốn bắt đầu. Cả hai cách đều dẫn đến cùng một <strong>Hồ sơ sản phẩm</strong> chuẩn xác.
             </p>
+            {demo ? <Link data-testid="product-real-mode" to="/app/projects/new/product" className="mt-3 inline-block text-sm font-semibold text-primary underline">Dùng sản phẩm của bạn — tạo dự án thực</Link>
+              : <p className="mt-3 text-xs text-muted-foreground">Liên kết chỉ là nguồn tham chiếu; chưa có thu thập trang, ảnh hay review. Facts và claims do bạn cung cấp, chưa được xác minh.</p>}
           </div>
 
           {/* Dual First-Class Input Mode Selector Cards */}
@@ -613,7 +426,7 @@ export function UploadPage() {
                 )}
               </div>
               <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Dán liên kết TikTok Shop, Shopee hoặc trang sản phẩm để ReCut tự điền thông tin và hình ảnh.
+                {demo ? 'Trải nghiệm mô phỏng với sản phẩm mẫu.' : 'Lưu liên kết HTTPS làm nguồn tham chiếu, sau đó bổ sung thông tin sản phẩm.'}
               </p>
             </button>
 
@@ -722,13 +535,13 @@ export function UploadPage() {
 
                 {/* Validation Error Message with Recovery Actions */}
                 {urlError && (
-                  <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 rounded-xl bg-red-50 p-3 border border-red-200 text-xs text-red-700">
+                  <div role="alert" className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 rounded-xl bg-red-50 p-3 border border-red-200 text-xs text-red-700">
                     <div className="flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
                       <span>{urlError}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
+                      {demo && <button
                         type="button"
                         onClick={() => {
                           setUrl('https://nuvia.com/products/ceramide-cream');
@@ -737,8 +550,8 @@ export function UploadPage() {
                         className="font-bold underline hover:text-red-800 cursor-pointer"
                       >
                         Dùng link mẫu
-                      </button>
-                      <span>·</span>
+                      </button>}
+                      {demo && <span>·</span>}
                       <button
                         type="button"
                         onClick={() => setInputMode('manual')}
@@ -794,7 +607,7 @@ export function UploadPage() {
               </div>
 
               {/* 5-Step Intelligence Pipeline Indicator */}
-              <div className="w-full mt-8">
+              {demo && <div className="w-full mt-8">
                 <h3 className="text-base font-bold text-ink mb-4">Từ liên kết đến Product Profile</h3>
                 <div className="flex flex-col md:flex-row items-stretch rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
                   {pipelineSteps.map((step, i) => {
@@ -837,10 +650,10 @@ export function UploadPage() {
                     );
                   })}
                 </div>
-              </div>
+              </div>}
 
               {/* 1-Click Demo Products Section */}
-              <div className="w-full mt-8">
+              {demo && <div className="w-full mt-8">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h3 className="text-base font-bold text-ink">Thử nhanh với sản phẩm mẫu</h3>
@@ -888,7 +701,7 @@ export function UploadPage() {
                     );
                   })}
                 </div>
-              </div>
+              </div>}
             </div>
           )}
 
@@ -898,6 +711,10 @@ export function UploadPage() {
           {inputMode === 'manual' && (
             <div className="w-full animate-in fade-in-50 duration-200">
               <form onSubmit={handleManualSubmit} className="space-y-6">
+                {!demo && <div role="status" className="rounded-2xl border border-border bg-card p-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {url ? `Source URL: ${url}` : 'Nhập facts của sản phẩm. Lợi ích, thành phần và claims có thể để trống.'}
+                  {Object.entries(validationErrors).map(([field, message]) => <p role="alert" key={field}>{message}</p>)}
+                </div>}
 
                 {/* Form Top Banner */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-2xl bg-card border border-border shadow-xs">
@@ -911,7 +728,7 @@ export function UploadPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button
+                    {demo && <Button
                       type="button"
                       data-testid="product-prefill"
                       size="sm"
@@ -919,7 +736,7 @@ export function UploadPage() {
                       className="h-8 text-xs font-bold bg-primary hover:bg-primary-hover active:bg-primary-active text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
                     >
                       Điền mẫu Nuvia
-                    </Button>
+                    </Button>}
                     <Button
                       type="button"
                       variant="ghost"
@@ -942,6 +759,7 @@ export function UploadPage() {
                         Tên sản phẩm <span className="text-primary">*</span>
                       </label>
                       <Input
+                        data-testid="product-name"
                         type="text"
                         value={manualForm.name}
                         onChange={(e) => {
@@ -969,9 +787,10 @@ export function UploadPage() {
 
                     <div>
                       <label className="block text-xs font-bold text-ink mb-1.5">
-                        Thương hiệu
+                        Thương hiệu {!demo && <span className="text-primary">*</span>}
                       </label>
                       <Input
+                        data-testid="product-brand"
                         type="text"
                         value={manualForm.brand}
                         onChange={(e) => setManualForm((prev) => ({ ...prev, brand: e.target.value }))}
@@ -987,6 +806,9 @@ export function UploadPage() {
                       <label className="block text-xs font-bold text-ink mb-1.5">
                         Danh mục sản phẩm
                       </label>
+                      {!demo && <select aria-label="Nhóm sản phẩm" value={manualForm.family} onChange={e => setManualForm(prev => ({ ...prev, family: e.target.value as 'Skincare' | 'Cosmetics' }))} className="mb-2 w-full rounded-xl border border-border bg-card p-2 text-sm">
+                        <option value="Skincare">Skincare</option><option value="Cosmetics">Cosmetics</option>
+                      </select>}
                       <Input
                         type="text"
                         value={manualForm.category}
@@ -1042,6 +864,7 @@ export function UploadPage() {
                       Mô tả ngắn sản phẩm <span className="text-primary">*</span>
                     </label>
                     <Textarea
+                      data-testid="product-description"
                       rows={3}
                       value={manualForm.description}
                       onChange={(e) => {
@@ -1070,7 +893,7 @@ export function UploadPage() {
                   {/* Row 5: Lợi ích chính (Chips tag input) */}
                   <div>
                     <label className="block text-xs font-bold text-ink mb-1.5">
-                      Lợi ích chính <span className="text-primary">*</span>
+                      Lợi ích chính {demo && <span className="text-primary">*</span>}
                     </label>
                     <div className="flex items-center gap-2 mb-2">
                       <Input
@@ -1084,7 +907,7 @@ export function UploadPage() {
                           }
                         }}
                         placeholder="Cấp ẩm sâu, Phục hồi da..."
-                        className="h-9 text-xs sm:text-sm rounded-xl flex-1"
+                        className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
                       />
                       <Button
                         type="button"
@@ -1143,14 +966,14 @@ export function UploadPage() {
                   {/* Row 6: Hình ảnh sản phẩm (Product Images) */}
                   <div>
                     <label className="block text-xs font-bold text-foreground mb-1.5">
-                      Hình ảnh sản phẩm <span className="text-primary">*</span>
+                      Hình ảnh sản phẩm {demo && <span className="text-primary">*</span>}
                     </label>
                     <p className="text-xs text-muted-foreground mb-3">
-                      Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.
+                      {demo ? 'Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.' : 'Chỉ xem trước trên thiết bị này; ảnh và giá chưa được lưu trong API hiện tại.'}
                     </p>
 
                     {/* Preset Images Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+                    {demo && <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
                       {demoProducts.map((p) => {
                         const isChosen = manualForm.selectedImage === p.image && !manualForm.customImageUrl;
                         return (
@@ -1177,7 +1000,7 @@ export function UploadPage() {
                           </button>
                         );
                       })}
-                    </div>
+                    </div>}
 
                     {/* Hidden file input */}
                     <input
@@ -1200,20 +1023,20 @@ export function UploadPage() {
                         Tải ảnh từ máy tính
                       </Button>
 
-                      <div className="relative flex-1 flex items-center gap-2">
+                      <div className="relative min-w-0 flex-1 flex items-center gap-2">
                         <Input
                           type="url"
                           value={manualForm.customImageUrl}
                           onChange={(e) => setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }))}
                           placeholder="Hoặc dán URL hình ảnh online (https://...)"
-                          className="h-9 text-xs sm:text-sm rounded-xl flex-1"
+                          className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
                         />
                         {manualForm.customImageUrl && (
                           <div className="relative h-9 w-9 rounded-xl border overflow-hidden shrink-0 group">
                             <img src={manualForm.customImageUrl} alt="Preview" className="h-full w-full object-cover" />
                             <button
                               type="button"
-                              onClick={() => setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demoProducts[1].image }))}
+                              onClick={() => setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demo ? demoProducts[1].image : '' }))}
                               className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                               title="Xóa ảnh tùy chỉnh"
                             >
@@ -1265,7 +1088,7 @@ export function UploadPage() {
                               }
                             }}
                             placeholder="Nhập thành phần và nhấn Enter (Ceramide, Panthenol...)"
-                            className="h-9 text-xs sm:text-sm rounded-xl flex-1"
+                            className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
                           />
                           <Button
                             type="button"
@@ -1325,7 +1148,7 @@ export function UploadPage() {
                               }
                             }}
                             placeholder="Nhập claim (Phục hồi hàng rào da sau 7 ngày...)"
-                            className="h-9 text-xs sm:text-sm rounded-xl flex-1"
+                            className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
                           />
                           <Button
                             type="button"
@@ -1372,28 +1195,28 @@ export function UploadPage() {
                 </div>
 
                 {/* Primary Form Submission Actions */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border">
+                <div className="flex flex-col lg:flex-row lg:flex-wrap items-center justify-between gap-4 pt-4 border-t border-border">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     <span>Dữ liệu sẽ được lưu và chuyển ngay sang bước Thiết lập creative</span>
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="flex min-w-0 flex-col items-center gap-3 w-full sm:w-auto sm:flex-row">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => setInputMode('link')}
-                      className="flex-1 sm:flex-none h-11 rounded-xl text-xs font-semibold text-ink"
+                      className="w-full sm:w-auto sm:flex-none h-11 rounded-xl text-xs font-semibold text-ink"
                     >
                       Dùng liên kết thay thế
                     </Button>
                     <Button
                       type="submit"
                       data-testid="product-submit"
-                      disabled={createProductProfile.isPending}
-                      className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/25 cursor-pointer"
+                      disabled={submission.isPending}
+                      className="w-full sm:w-auto sm:flex-none min-w-0 min-h-11 h-auto whitespace-normal py-3 px-4 sm:px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/25 cursor-pointer"
                     >
-                      {createProductProfile.isPending ? (
+                      {submission.isPending ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                           <span>Đang lưu thông tin…</span>
@@ -1443,7 +1266,7 @@ export function UploadPage() {
               <div>
                 <p className="font-semibold text-ink">Thu thập thông tin cốt lõi</p>
                 <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                  Trích xuất từ trang liên kết hoặc lấy trực tiếp từ form nhập thủ công của bạn.
+                  {demo ? 'Mô phỏng với dữ liệu mẫu đã chuẩn bị.' : 'Lưu liên kết làm nguồn tham chiếu và lấy facts trực tiếp từ form bạn nhập; chưa có thu thập trang.'}
                 </p>
               </div>
             </div>
@@ -1454,7 +1277,7 @@ export function UploadPage() {
               <div>
                 <p className="font-semibold text-foreground">Xác thực tại Hồ sơ sản phẩm</p>
                 <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                  Cho phép bạn kiểm tra, bổ sung thành phần, claims và chọn tài sản hình ảnh ưu tiên.
+                  {demo ? 'Cho phép bạn kiểm tra dữ liệu và tài sản hình ảnh mẫu.' : 'Kiểm tra và bổ sung facts; claims do bạn cung cấp chưa được xác minh. Ảnh và giá chỉ xem trước, chưa được lưu qua API.'}
                 </p>
               </div>
             </div>
