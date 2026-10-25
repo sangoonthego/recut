@@ -14,3 +14,20 @@ export class ScriptBoundaryError extends Error {
     this.name = 'ScriptBoundaryError';
   }
 }
+
+export class ScriptLifecycleError extends Error {
+  constructor(readonly code: 'NOT_FOUND' | 'IDEMPOTENCY_CONFLICT' | 'PROFILE_NOT_CONFIRMED'
+    | 'CREATIVE_SETUP_NOT_CONFIRMED' | 'CREATIVE_ANGLE_NOT_CONFIRMED' | 'SCRIPT_GENERATION_ACTIVE'
+    | 'SCRIPT_CONTEXT_STALE' | 'SCRIPT_NOT_EDITABLE' | 'SCRIPT_NOT_CONFIRMABLE'
+    | 'SCRIPT_REVISION_CONFLICT' | 'JOB_NOT_RETRYABLE' | 'JOB_NOT_CANCELLABLE') {
+    super('Control Script state does not allow this operation.');
+    this.name = 'ScriptLifecycleError';
+  }
+}
+
+export class ScriptIdempotencyKeyError extends Error {
+  constructor() {
+    super('Supply a valid Idempotency-Key.');
+    this.name = 'ScriptIdempotencyKeyError';
+  }
+}

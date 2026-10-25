@@ -9,3 +9,8 @@ export { wrapControlScriptProvider, createFakeScriptProvider } from './adapters/
 export { ScriptProviderFailure } from './application/ports/provider';
 export type { ScriptProvider, ScriptProviderDescriptor } from './application/ports/provider';
 export type { ScriptResultBoundary } from './application/ports/result-boundary';
+export { ScriptLifecycleError } from './domain/errors';
+export type { ControlScriptRepository, ScriptJob, ScriptClaim } from './application/ports/repository';
+export { ControlScriptService } from './application/use-cases/control-script-service';
+export { PostgresControlScriptRepository } from './adapters/outbound/persistence/postgres-repository';
+export { registerControlScriptRoutes, controlScriptJobService } from './adapters/inbound/http/routes';

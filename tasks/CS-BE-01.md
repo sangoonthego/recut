@@ -11,13 +11,22 @@ allowed_paths:
   - tests/control-script-application.test.ts
   - tests/database/control-script.test.ts
   - server/src/modules/control-script/**
+  - server/src/app/composition/backend.ts
+  - server/src/app/bootstrap/start-backend.ts
+  - server/src/fastify-app.ts
+  - server/src/shared/persistence/postgresCreativeAngleRepository.ts
+  - tests/backend-architecture.test.ts
 protected_paths:
   - src/**
   - public/**
   - tests/frontend/**
   - tests/e2e/**
-  - server/src/app/**
-  - server/src/shared/**
+  - server/src/app/server/**
+  - server/src/shared/database/**
+  - server/src/shared/errors.ts
+  - server/src/shared/kernel/**
+  - server/src/shared/persistence/postgresProductProfileRepository.ts
+  - server/src/shared/persistence/postgresCreativeSetupRepository.ts
   - server/src/infrastructure/**
   - server/src/integrations/**
   - server/src/workflows/**
@@ -28,7 +37,6 @@ protected_paths:
   - server/src/modules/creative-angle/**
   - server/src/modules/job/**
   - server/src/modules/experiment/**
-  - server/src/fastify-app.ts
   - server/src/app.ts
   - server/src/main.ts
   - server/README.md
@@ -4620,3 +4628,330 @@ boundaries, contracts check, task:check scope (--base 8fc7ef3) PASS.
 null-prototype objects are copied with Object.prototype. Neither occurs in JSON-derived input.
 
 **Next:** M2 (Tasks 4–5) needs its own prompt and the 15 integration paths opened in the frontmatter.
+
+
+## CS-MVP-M1 M2 execution — 2026-10-25
+
+### Explicit human authorization
+
+"Tôi đã xem review M1 (0ecd946, 7897181) và duyệt. Cho phép thực hiện M2 = Task 4–5 của kế hoạch CS-MVP-M1 M1–M4: phần nhận yêu cầu tạo Script, đọc state/version/Job, nối composition, worker, phân loại lỗi, timeout, retry/cancel và khôi phục sau restart. Không làm Task 6 (save/fork/confirm), Task 7 (cổng chặn upstream, body confirm, Swagger) và M4."
+
+Original HEAD: 006d0d1; branch feat/control-script-be; initial working tree clean.
+Original task SHA-256: bcd640b7090f03fb9d0f2c0bfac58db0ee0bf9b472932b7b418978e8ad02aec6.
+Scope: M2 Task 4–5 only, within the exact paths and per-file restrictions in the human instruction.
+M1 is reviewed and must be reused. No save/fork/confirm routes or placeholders, upstream gates,
+confirmation-body policy or Swagger changes. No dependency installation, shared Neon, AI/contract/
+schema/fixture edits, worktree, .recut-data, branch creation, push or merge. Current-state is deferred
+to M4. All mutation-capable tests must own their Testcontainers database.
+Frontmatter expanded only as explicitly requested in Step 0.2; implementation remains gated by
+Step 0.4: exactly 179 tests / 90 pass before runtime edits.
+
+### Task 0.4 baseline result and STOP
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: BLOCKED at M2 Task 0.4. M1 remains reviewed/approved; M2 Task 4–5 not started.
+SUMMARY: Verified canonical branch feat/control-script-be at HEAD 006d0d1 with an initially clean
+working tree, loaded only the requested active plan/review sections and mandatory safety context,
+recorded exact human M2 authorization and updated frontmatter as requested. Metadata PASS.
+The mandatory pre-code baseline does not meet 179 tests / 90 pass because API/DB Testcontainers
+setup is unavailable in the sandbox. Honor the explicit baseline STOP before runtime/test edits.
+FILES CHANGED: tasks/CS-BE-01.md only (Step 0.2 frontmatter + this appended M2 execution record).
+PRE-EXISTING DIRTY PATHS: NONE. Reviewed M1/reviewer commits are unchanged.
+ALLOWED PATH VIOLATIONS: NONE.
+PROTECTED PATH MODIFICATIONS: NONE; frontmatter protection revision is explicitly authorized.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+
+VALIDATION:
+
+| Command | Exit | Actual result |
+|---|---|---|
+| git status --short; git branch --show-current; git rev-parse --short HEAD | 0 | Initial tree clean, feat/control-script-be, 006d0d1 |
+| npm.cmd run task:check -- --task CS-BE-01 --validate | 0 | Task metadata PASS: CS-BE-01 after Step 0.2 |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 179 tests, 87 pass, 0 test fail, 92 cancelled, 0 skipped, 0 todo, 2 setup-hook failures; duration 15367.5311 ms |
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine |
+| npm.cmd run docs:check | 0 | PASS; existing temporary documentation excess remains authorized |
+| npm.cmd run task:check -- --task CS-BE-01 --base 006d0d1 | 0 | PASS, task record is the only changed path; path scope only |
+| git diff --check | 0 | PASS |
+
+Baseline used an explicitly writable OS temp directory for TEMP/TMP, as permitted:
+C:\Users\ACER\AppData\Local\Temp\recut-cs-m2-baseline-aed1254ddf0040eeb8a9f68b22ecf169.
+Full baseline TAP retained at that directory's baseline.tap. Both suite failures report
+UNAVAILABLE_SETUP: owned HTTP/PostgreSQL harness. These are not behavioral RED results.
+No Neon/shared DATABASE_URL, .env inspection/edit, migration/reset or live AI call was used.
+
+CASE COVERAGE: 179 total / 87 GREEN / 0 test FAIL / 92 setup-cancelled. The expected 90 GREEN
+cannot be claimed: the three owned PostgreSQL/upstream CONTROL tests did not execute successfully.
+There are no executed failing test-case names to map to the Task 5.4 allowed-failure list; the
+API/DB setup failures prevent those cases running. No Task 4/5 acceptance or runtime-seam outcome
+is inferred from cancellation. Four Review Focus tests have NOT been added before the baseline gate.
+
+NOT_RUN: Step 0.5 git commit, Task 4 implementation/tests, Task 5 Review Focus tests/implementation,
+worker-list audit/change, final Node/DB regressions, typecheck/lint/boundaries/contracts/API-governance
+checks. No commit/staging was attempted after the baseline STOP; no push or merge.
+BLOCKERS: The agent sandbox cannot open the Docker Desktop Linux engine named pipe. As a result,
+the baseline gate cannot be established in this execution environment. No product decision is needed.
+FOLLOW-UP: Restore Docker access for this environment, or have the reviewer run the exact Step 0.4
+command outside the sandbox and supply the 179/90 result with exit 1 and no setup failures; bind that
+evidence to HEAD 006d0d1 before resuming Step 0.5 and Task 4–5. M3 = Task 6–7 remains out of scope.
+CURRENT-STATE UPDATED: NO (explicitly deferred to M4; current snapshot was read, not rewritten).
+
+Ruling: Stop at the explicit Step 0.4 baseline mismatch rather than implement against setup-cancelled
+cases — the human STOP says any count other than 179/90 must stop; the later environmental guidance
+does not explicitly waive this pre-code gate — cost if wrong: M2 waits for external/working baseline
+proof rather than advancing unverified database behavior.
+Ruling: Set TEMP/TMP only for the baseline process to an explicitly writable OS temp directory —
+the human permits this mitigation for temp EPERM — cost if wrong: default-sandbox-temp behavior is
+not verified; the chosen evidence directory is recorded for reproducibility.
+
+### M2 resumed execution — 2026-10-25
+
+Human authorization above is reaffirmed by the current Task 4–5 instruction. Baseline HEAD remains
+006d0d14a3c472faa0769edc1ef601493e203e15 on feat/control-script-be. The only pre-existing dirty path
+was this task, SHA-256 AD8870A8B63A3210A27CB602E4019AE815803C15820342427AD1F0FCBB351B8F;
+its complete content is preserved. Frontmatter already matches Step 0.2; metadata validation exits 0
+with `Task metadata PASS: CS-BE-01`.
+
+Step 0.4 rerun with officially elevated Docker access: 179 tests / 90 pass / 89 fail / 0 cancelled /
+0 skipped, exit 1, 49147.6938 ms. The baseline gate is satisfied; the preceding sandbox-only STOP
+is historical evidence. No runtime source/test edits preceded this run. Full TAP and original task:
+`C:\Users\ACER\AppData\Local\Temp\recut-cs-m2-20261025-980b2c23`.
+
+Ruling: Use official tool permission escalation for the owned-container baseline — the human
+authorizes these tests and Docker access is verified outside the sandbox — cost if wrong:
+the sandbox-only environment is not verified; no shared database or existing container is used.
+Ruling: Use the real OS temp directory for elevated test processes — sandbox TEMP is virtualized
+and its path was not found by the elevated process, so the first launch did not run Node — cost
+if wrong: evidence is split between OS and sandbox temp; original bytes are retained in both.
+
+Task 0.5: `git add -- tasks/CS-BE-01.md` exited 128: `fatal: Unable to create
+'D:/Hoclaptrinh/PBL6/recut/.git/index.lock': Permission denied`. Commit was not reached. Per the
+human environment instruction, do not remove locks or escalate Git; retain uncommitted changes
+through Task 5 for reviewer commits. No index, branch, push or merge mutation succeeded.
+
+Task 4 checkpoint: focused API 22 tests / 19 pass / 3 fail, exit 1; failures are current/stale/
+historical reads (needs Task 6 confirm), same key after completion and same key after upstream
+context change (both call the not-yet-implemented worker). BA 12/12 exit 0; boundaries exit 0 after
+the authorized inbound error-mapping fallback; API-contract governance 11/11 exit 0 on its separate
+rerun. The first governance invocation accidentally overlapped BA; it is not the isolated evidence.
+Task 4 commit deferred under the same Git blocker. Task 5 RED: DB 27 tests / 2 pass / 25 fail;
+the three new DB Review Focus tests fail because processNext is not implemented. New empty-text
+API case separately 1 test / 0 pass / 1 fail. Both exit 1, no setup cancellations.
+
+Ruling: Move AppError translation to inbound routes and the generic-Job inbound facade — boundaries
+rejects shared/errors from application, and the human explicitly permits this fallback — cost if
+wrong: application callers observe pure module errors and HTTP callers require the facade.
+Ruling: BA-TC-006's two-worker array is an injected fixture, not an assertion on composeBackend's
+production worker list — grep and source inspection show BA-TC-003 is the only production-list
+assertion — cost if wrong: another production-list expectation could be missed; BA remains unedited
+apart from the authorized BA-TC-003 line and its 12 tests pass.
+Ruling: Project-first claim discovery precedes a Job FOR UPDATE SKIP LOCKED inside the same
+transaction — locking the Job first would invert the required write lock order — cost if wrong:
+a concurrent cancellation can make a tick return false while other projects still have queued work;
+the next dispatcher tick polls again in the approved single-worker operating model.
+
+### M2 final report — 2026-10-25 — STOP for oracle review
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: PARTIAL — M1 remains reviewed. M2 code is implemented but does NOT meet acceptance;
+the explicit oracle STOP was reached. It is not truthful to report M1–M2 complete.
+Task 6–8 / M3–M4 are NOT_STARTED.
+
+SUMMARY: Added three Script HTTP routes (generate/state/version), approved-context acceptance,
+immutable canonical input/digest storage, DTO reads, composition and generic Job routing. Added
+project-first claim/publication/failure/recovery, per-service overlap protection, finite timeout,
+attempt/run guards, safe errors, retry/cancel and pure lifecycle decisions. Reused M1 unchanged
+except the explicitly requested errors extension and public exports. Added exactly the four
+Task 5 Review Focus tests; no existing Script assertion was changed. All three new DB Review
+Focus cases pass. Save/confirm routes and placeholders, upstream gates and Swagger changes
+were not added. The full Script run exposes a reproducible existing-test isolation conflict and
+one additional unresolved concurrency-observer failure outside the permitted failure list.
+No further runtime repair was attempted after confirming the oracle STOP.
+
+FILES CHANGED (15, exact repository-relative paths):
+- server/src/app/bootstrap/start-backend.ts
+- server/src/app/composition/backend.ts
+- server/src/fastify-app.ts
+- server/src/modules/control-script/adapters/inbound/http/routes.ts (new)
+- server/src/modules/control-script/adapters/outbound/persistence/postgres-repository.ts (new)
+- server/src/modules/control-script/application/ports/repository.ts (new)
+- server/src/modules/control-script/application/use-cases/control-script-service.ts (new)
+- server/src/modules/control-script/domain/errors.ts
+- server/src/modules/control-script/domain/lifecycle.ts (new)
+- server/src/modules/control-script/index.ts
+- server/src/shared/persistence/postgresCreativeAngleRepository.ts (export keyword only)
+- tasks/CS-BE-01.md (pre-existing authorized frontmatter/M2 record preserved; resumed report appended)
+- tests/backend-architecture.test.ts (BA-TC-003 expected array only)
+- tests/control-script.test.ts (one new test, 6 additions / 0 deletions)
+- tests/database/control-script.test.ts (three new tests, 25 additions / 0 deletions)
+
+PRE-EXISTING DIRTY PATHS: tasks/CS-BE-01.md only, initial SHA-256 and preserved original recorded
+above. All other 14 changed paths are task-local. No unrelated work was reverted.
+ALLOWED PATH VIOLATIONS: NONE; task scope reports exactly these 15 paths.
+PROTECTED PATH MODIFICATIONS: NONE after the explicitly authorized frontmatter protection revision.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+TEST CONTRACT: M0 Test Contract v2 / four existing Script suites, reviewer fixture commits c466304
+and 006d0d1, accepted M1 domain/application code, plus exactly four verbatim Task 5 Review Focus cases.
+BASELINE: HEAD 006d0d1, 179 total / 90 pass / 89 fail, exit 1, zero cancelled/skipped.
+
+VALIDATION (full TAP is retained under the OS evidence directory below):
+
+| Command / evidence | Exit | Actual result |
+|---|---|---|
+| git branch --show-current; git rev-parse HEAD; git status --short | 0 | feat/control-script-be; 006d0d14a3c472faa0769edc1ef601493e203e15; initial dirty task only |
+| npm.cmd run task:check -- --task CS-BE-01 --validate | 0 | Task metadata PASS: CS-BE-01 |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts (baseline) | 1 | 179 total / 90 pass / 89 fail / 0 cancelled / 0 skipped; baseline.tap |
+| git add -- tasks/CS-BE-01.md | 128 | Unable to create D:/Hoclaptrinh/PBL6/recut/.git/index.lock: Permission denied |
+| Step 0.5 / Task 4 / Task 5 commits | NOT_RUN | No commit created; staging failed. No Git escalation, lock deletion, push, merge or branch change |
+| node --import tsx --test --test-name-pattern "CS-MVP-00[236]\|CONTROL" tests/control-script.test.ts (Task 4) | 1 | 22 / 19 pass / 3 fail; task4.tap; worker/confirm dependencies recorded above |
+| node --import tsx --test tests/backend-architecture.test.ts | 0 | 12/12 PASS |
+| node scripts/check-boundaries.mjs (first Task 4 invocation) | 1 | Rejected application import of shared/errors; authorized inbound fallback applied, subsequent checks PASS |
+| node --import tsx --test tests/database/control-script.test.ts (Task 5 RED) | 1 | 27 / 2 pass / 25 fail; task5-red-db.tap; three new DB tests fail before worker code |
+| node --import tsx --test --test-name-pattern "empty scene text stays empty strings" tests/control-script.test.ts (RED) | 1 | 1 / 0 pass / 1 fail; task5-red-api.tap |
+| node --import tsx --test tests/database/control-script.test.ts (Task 5) | 1 | 27 / 21 pass / 6 fail; task5-db-1.tap; zero cancelled |
+| node --import tsx --test tests/control-script.test.ts (Task 5) | 1 | 69 / 22 pass / 47 fail; task5-api-1.tap; zero cancelled |
+| node --import tsx --test --test-name-pattern "without writes: (generate\|version)" tests/control-script.test.ts | 1 | 2 / 1 pass / 1 fail; version fails at generated draft is published; oracle-api-pair.tap |
+| node --import tsx --test --test-name-pattern "without writes: version" tests/control-script.test.ts | 0 | 1/1 PASS without a source/assertion change; oracle-api-single.tap |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts (final) | 1 | 183 / 130 pass / 53 fail / 0 cancelled / 0 skipped; 76430.1136 ms; final-script.tap |
+| node --import tsx --test <12 root tests/*.test.ts files excluding control-script*> | 0 | 91/91 PASS, 0 skipped; 58227.0303 ms; regression-node.tap |
+| npm.cmd run db:test | 1 | 67 total / 61 pass / 6 fail, all 6 from control-script; every other DB case 40/40 PASS; 68504.8605 ms; regression-db.tap |
+| npm.cmd run typecheck | 0 | PASS |
+| ./node_modules/.bin/eslint.cmd <all 15 changed paths from git diff + untracked> | 0 | 0 errors, 1 warning: task Markdown ignored because no matching ESLint configuration |
+| node scripts/check-boundaries.mjs (final code) | 0 | PASS; static boundaries only, runtime indirection still needs review |
+| node scripts/contracts.mjs check | 0 | public and internal-ai checks PASS |
+| npm.cmd run docs:check | 0 | 57 effective Markdown, budget 32, authorized temporary excess 25 |
+| node --test tests/governance/api-contracts.test.mjs (final, isolated) | 0 | 11/11 PASS, 0 skipped; 10123.828 ms; final-api-contracts.tap |
+| npm.cmd run task:check -- --task CS-BE-01 --base 006d0d1 | 0 | 15 exact changed paths PASS; path scope only |
+| git diff --check | 0 | PASS; existing LF-to-CRLF working-copy notices for errors.ts, index.ts, task and two Script suites |
+
+Command expansion for the Node regression used rg --files tests -g '*.test.ts', retained only
+direct children tests/*.test.ts, removed control-script*, and passed the 12 resulting paths as
+separate PowerShell arguments to node --import tsx --test. No dependency installation occurred.
+The first elevated baseline launch could not find the sandbox-virtual TEMP path and did NOT run
+Node; the OS-temp rerun above is the actual baseline. Docker access used official tool escalation;
+all mutation-capable database suites created/stopped their own PostgreSQL containers. No .env
+load/edit, Neon/shared-dev/Compose database mutation, real AI call, schema or migration edit occurred.
+The first Task 4 governance run overlapped BA accidentally; only the separate rerun and final
+isolated run establish the requested isolated governance evidence.
+
+CASE COVERAGE:
+- Existing M1 domain/application: 87/87 PASS.
+- Script API: 69 total / 22 pass / 47 fail.
+- Script DB: 27 total / 21 pass / 6 fail.
+- Combined: 183 / 130 pass / 53 fail; 0 cancelled / skipped / todo.
+- Of 53 failing names, 42 match the human Task 5.4 permitted-failure list and 11 do not.
+  Matching a permitted name is scope classification only: some fail early because of the
+  isolation conflict, so this is not proof that their only missing behavior is Task 6–7.
+- Three new DB Review Focus cases are GREEN (overlap / failed regeneration visibility / older
+  retry stale). The new empty-text save case remains RED and is permitted until Task 6.
+- Every failing name and its whitelist disposition is listed in the table below.
+
+BLOCKERS:
+1. VERIFIED oracle isolation conflict. tests/control-script.test.ts shares one suite database/app,
+   has no beforeEach cleanup/drain, and generated() at lines 117–121 processes only one global Job.
+   The owned positive "generate" case at lines 213–241 leaves a second QUEUED Script Job. In the
+   next "version" case, claim() correctly selects that older project's Job by createdAt/id before
+   the new version fixture's Job. Thus version alone passes 1/1, but generate then version gives
+   1 pass / 1 fail at "generated draft is published". Both exact, unchanged-test commands above
+   reproduced this. Altering worker scheduling or draining arbitrary Jobs to fit the test would
+   contradict the approved oldest-QUEUED/one-claim semantics. Human STOP: "Một test có sẵn có vẻ
+   sai, hoặc chỉ pass được nếu sửa assertion." No oracle/fixture change was made.
+2. UNRESOLVED outside-whitelist DB case: [CS-MVP-014] concurrent generations with different keys
+   allocate exactly one Job fails inside observedProjectLock() at the assertion "Every contender
+   must block on the project lock before release", before checking the admission outcome.
+   That helper counts direct pg_blocking_pids(holder) waiters only. A queued-lock graph is a
+   hypothesis for reviewer investigation, not verified here; no claim that the test or runtime
+   admission behavior is correct is made. The same observer assertion also occurs in the
+   permitted generation/changed-Setup concurrency case. No repair was attempted after blocker 1.
+3. Git staging is unavailable in the sandbox (.git/index.lock Permission denied). HEAD is still
+   006d0d1; all 15 paths remain uncommitted. Reviewer must inspect and commit after the oracle
+   decision and a clean scoped rerun. The three requested commit subjects remain NOT_CREATED.
+
+FOLLOW-UP: Reviewer resolves API suite isolation without weakening assertions and audits the
+concurrent project-lock observer; authorize exact test/helper edits separately. Then rerun M2
+acceptance on this preserved diff and address any genuine in-scope failures before accepting M2.
+After accepted M2, M3 = Task 6–7; do not advance now. Task 8 / M4 remains deferred.
+CURRENT-STATE UPDATED: NO (explicit human instruction: leave it for M4).
+
+Ruling: Stop runtime changes once the unchanged-test isolation conflict is reproduced — the
+human explicitly requires STOP for an apparently incorrect existing test — cost if wrong:
+M2 remains unaccepted pending reviewer verification rather than forcing test-specific scheduling.
+Ruling: Keep changes uncommitted after the first index-lock denial — the human delegates commits
+to the reviewer in this environment — cost if wrong: the reviewer must reconstruct the three
+planned commit boundaries from the task checkpoints; no history/index workaround was attempted.
+Ruling: Continue only independent validation and this required report after the oracle STOP —
+this preserves concrete review evidence without changing behavior or the oracle — cost if wrong:
+the full failing suites are rerun, but no acceptance claim or additional feature scope follows.
+
+Earlier resumed-execution Rulings remain part of this report: official Docker escalation, real
+OS temp after virtualization, inbound AppError mapping, BA fixture interpretation, and
+project-before-Job claim ordering. Their reasons and costs are recorded immediately above.
+
+Evidence directory: C:\Users\ACER\AppData\Local\Temp\recut-cs-m2-20261025-980b2c23.
+Original sandbox task copy/diff:
+C:\Users\ACER\AppData\Local\Packages\sandbox.{99684a1a-de5a-4aec-af9e-3f098bc56ab4}\AC\Temp\recut-cs-m2-980b2c231196412bb6cf071e7a941d09.
+No .recut-data directory, worktree or duplicated repository source tree was created.
+
+#### Final failing cases — exact TAP names
+
+API = tests/control-script.test.ts; DB = tests/database/control-script.test.ts.
+PERMITTED cites the exact family/name condition in human Task 5.4. STOP means outside that list.
+
+| Suite | Exact failing case name | Task 5.4 disposition |
+|---|---|---|
+| API | [CS-MVP-006] current, stale and historical reads are read-only and leak no private data | PERMITTED: API 006 named historical-read case |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: version | STOP: outside permitted list |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: save | PERMITTED: API 001 save/confirm only |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: confirm | PERMITTED: API 001 save/confirm only |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: jobRead | STOP: outside permitted list |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: jobRetry | STOP: outside permitted list |
+| API | [CS-MVP-001] owned positive control, then 401/404 without writes: jobCancel | STOP: outside permitted list |
+| API | [CS-MVP-003] same key after completion returns the original Job without another provider call | STOP: outside permitted list |
+| API | [CS-MVP-003] the same key after an upstream context change is 409 IDEMPOTENCY_CONFLICT | STOP: outside permitted list |
+| API | [CS-MVP-004] empty scene text stays empty strings | PERMITTED: new API empty-text save case |
+| API | [CS-MVP-004] fake execution publishes one draft, scenes, run and Job result with original provenance | STOP: outside permitted list |
+| API | [CS-MVP-007] changed draft save increments revision only and replaces the exact scenes; no key needed | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] stale revision and a lost-response duplicate are 409 SCRIPT_REVISION_CONFLICT without writes | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] an ignored legacy Idempotency-Key header confers no replay | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] domain-invalid edited content is 422 with no partial write | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: language | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: durationSeconds | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: cta | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: context | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: provenance | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: status | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: version | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-007] closed save rejects server-owned override: ownerId | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-008] unchanged eligible save is a no-op preserving every public field and row | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-008] unchanged save of the current approval is a no-op, not a fork | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-009] a changed approval forks once; the approval stays immutable and current | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-010] confirm makes exactly one current baseline; replay is unchanged; mismatches fail | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-010] confirming a fork supersedes the prior approval; superseded history cannot change | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-010] stale context blocks confirmation before revision checks | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-011] retry of queued or succeeded Script work is an unchanged replay | STOP: outside permitted list |
+| API | [CS-MVP-012] queued Script work cancels once, replays CANCELLED and is never claimed | STOP: outside permitted list |
+| API | [CS-MVP-013] changed Profile/Setup/Angle approval and new Angle generation are blocked while Script work is active | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: profile {"unknown":true} | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: profile {"controlScriptCancellationConsent":null | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: profile {"controlScriptCancellationConsent":{"jo | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: setup {"unknown":true} | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: setup {"controlScriptCancellationConsent":null | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: setup {"controlScriptCancellationConsent":{"jo | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: angle {"unknown":true} | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: angle {"controlScriptCancellationConsent":null | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-013] confirmation body other than {} is 422 and never cancels: angle {"controlScriptCancellationConsent":{"jo | PERMITTED: API 013 named upstream/body case |
+| API | [CS-MVP-017] UTF-8 incoming save body boundary: 65536 bytes | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-017] UTF-8 incoming save body boundary: 65537 bytes | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-017] transport failure has the safe envelope: INVALID_JSON | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-017] transport failure has the safe envelope: JSON_REQUIRED | PERMITTED: all API cases of this Case-ID |
+| API | [CS-MVP-018] production composition uses the deterministic fake provider by default | STOP: outside permitted list |
+| API | [CS-MVP-018] Swagger documents registered Script routes without a NOT IMPLEMENTED label | PERMITTED: API 018 Swagger only |
+| DB | [CS-MVP-013] generation and a changed Setup approval serialize on the project lock | PERMITTED: DB 013 named upstream/serialization case |
+| DB | [CS-MVP-013] profile approval rereads Script activity after acquiring the project lock | PERMITTED: DB 013 named upstream/serialization case |
+| DB | [CS-MVP-013] setup approval rereads Script activity after acquiring the project lock | PERMITTED: DB 013 named upstream/serialization case |
+| DB | [CS-MVP-014] a confirmation fault preserves the old approval and the new draft exactly | PERMITTED: DB 014 named confirm/save case |
+| DB | [CS-MVP-014] concurrent saves with the same revision have one winner and one revision conflict | PERMITTED: DB 014 named confirm/save case |
+| DB | [CS-MVP-014] concurrent generations with different keys allocate exactly one Job | STOP: outside permitted list |

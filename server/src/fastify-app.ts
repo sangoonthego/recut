@@ -3,6 +3,7 @@ import type { CreativeSetupApplicationService } from './workflows/creative-setup
 import type { CreativeAngleApplicationService } from './workflows/creative-angle/service';
 import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
+import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 
 export type { AuthConfig, AuthOptions, UserProvisioner } from './app/server/http';
 
@@ -10,6 +11,7 @@ export interface FastifyAppServices {
   productProfile: ProductProfileApplicationService;
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
+  controlScript?: ControlScriptService;
 }
 
 export function buildFastifyApp(
@@ -22,10 +24,13 @@ export function buildFastifyApp(
   const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
   const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
+  const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
-    creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
+    controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
+      : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
 
   const app = createHttpServer(authConfig, logger, httpOptions);
+  if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

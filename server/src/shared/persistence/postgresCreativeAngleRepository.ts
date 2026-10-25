@@ -53,7 +53,7 @@ async function latestJob(tx: Tx, projectId: string) {
 const matches = (input: AngleInput, ctx: Awaited<ReturnType<typeof context>>) =>
   input.profile.id === ctx.profile.id && input.setup.id === ctx.setup.id;
 
-async function mapAngles(tx: Tx, projectId: string) {
+export async function mapAngles(tx: Tx, projectId: string) {
   const rows = await tx.select({ angle: creativeAngles, run: aiRuns }).from(creativeAngles)
     .innerJoin(aiRuns, eq(aiRuns.id, creativeAngles.aiRunId))
     .where(eq(creativeAngles.projectId, projectId)).orderBy(desc(creativeAngles.batchNo), asc(creativeAngles.rankNo));

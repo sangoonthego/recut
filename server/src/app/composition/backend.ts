@@ -10,6 +10,9 @@ import { CreativeAngleApplicationService } from '../../workflows/creative-angle/
 import { productIntelligenceProvider } from '../../integrations/ai/provider-factory';
 import { FakeCreativeAngleProvider } from '../../integrations/ai/creative-angle';
 import type { FastifyAppServices } from '../../fastify-app';
+import type { ControlScriptProvider } from '../../../../ai/capabilities/control-script-generation';
+import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
+  createFakeScriptProvider, wrapControlScriptProvider } from '../../modules/control-script';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -31,17 +34,23 @@ export function composeBackend(
   database: RecutDatabase,
   foundation: FoundationRepository,
   env: NodeJS.ProcessEnv = process.env,
+  options: { controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number } } = {},
 ): BackendComposition {
   const productProfile = new ProductProfileApplicationService(foundation,
     new PostgresProductProfileRepository(database), productIntelligenceProvider(env));
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database));
   // Preserve the current Angle fake-only activation boundary.
   const creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database), new FakeCreativeAngleProvider());
+  const scriptProvider = options.controlScript?.provider
+    ? wrapControlScriptProvider(options.controlScript.provider) : createFakeScriptProvider();
+  const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
+    scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
   return {
-    services: { productProfile, creativeSetup, creativeAngle },
+    services: { productProfile, creativeSetup, creativeAngle, controlScript },
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },
+      { jobType: 'CONTROL_SCRIPT', recoverInterruptedJobs: () => controlScript.recoverInterruptedJobs(), processNext: () => controlScript.processNext() },
     ],
   };
 }
