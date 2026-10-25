@@ -23,6 +23,7 @@ allowed_paths:
   - server/src/modules/creative-setup/repository.ts
   - server/src/modules/creative-angle/repository.ts
   - server/src/workflows/generate-product-profile/service.ts
+  - server/README.md
 protected_paths:
   - src/**
   - public/**
@@ -50,7 +51,6 @@ protected_paths:
   - server/src/modules/experiment/**
   - server/src/app.ts
   - server/src/main.ts
-  - server/README.md
   - ai/**
   - contracts/**
   - database/**
@@ -5273,3 +5273,645 @@ of the Script module; Swagger labels only unregistered contract-only operations.
 retry and claim tick) stand.
 
 **Next:** M4 = Task 8 — final verification record, server/README.md placement update, current-state.
+
+## CS-MVP-M1 M4 execution — 2026-10-25
+
+### Explicit human authorization
+
+"Tôi đã xem review M3 (828c34a, 521d320) và duyệt. Cho phép thực hiện M4 = Task 8 của kế hoạch CS-MVP-M1 M1–M4: chạy kiểm chứng toàn bộ, cập nhật server/README.md và docs/report/current-state.md, viết báo cáo cuối của CS-BE-01 và chuẩn bị gói review toàn nhánh. Không sửa code runtime, test, contract hay schema."
+
+Baseline HEAD: 521d32004be788d821762f8f32073e2862f6978b; branch feat/control-script-be;
+branch base origin/develop 0c714d9; initially clean worktree.
+M4 edits are restricted to server/README.md (exactly two lines), affected in-place facts in
+docs/report/current-state.md, and this task's authorized README metadata/M4 report.
+No runtime/test/contract/schema edit, branch creation, push, merge, PR, subagent or author review
+of the whole branch. CS-BE-01 and CS-CONTRACT-CANCEL-02 remain PARTIAL.
+MVP delivered; DONE cần review lifecycle GOV riêng.
+
+Evidence is kept in C:\Users\ACER\AppData\Local\Temp\recut-cs-m4-20261025-521d320.
+Reviewer-host M3 results (185/185 Script, 91/91 Node, 68/68 DB) are source-bound to
+the M3 review at cs-mvp-m3-review-20261025. Fresh M4 checks will be labeled separately;
+sandbox-blocked checks will not be represented as PASS.
+
+### Whole-branch review package — prepared, not reviewed by the author
+
+Scope for the independent reviewer: origin/develop 0c714d9 through committed HEAD 521d320,
+plus this M4 documentation-only working diff. The human decides whether to open a PR into develop.
+No subagent/author whole-branch review, push, merge or PR was performed. This package does not
+turn milestone-specific M1–M3 reviews into independent whole-branch approval.
+
+#### Commit attribution
+
+- Agent implementation checkpoints: 0ecd946 (M1), 1b93581 (M2), 828c34a (M3), preserved for review.
+  Original sandbox limits and subsequent host acceptance remain in the milestone records.
+  These labels describe implementation provenance, not Git author identity.
+- Reviewer fixture/oracle corrections: c466304 (projection fixture), 006d0d1 (JSONB digest),
+  bcaa58f (API isolation/draining, lock observer, Review Focus delivery and late-rejection guard),
+  90165ee (serialize when Setup confirmation wins). No runtime workaround was used for these.
+- Reviewer safety fix: 7897181 (unverified Profile claims cannot license unsafe assertions),
+  including the sixth Review Focus case. M3 acceptance record: 521d320.
+- Approved CONTRACT work under CS-CONTRACT-CANCEL-02: cbbe668 (historical cancellation-v1.1),
+  e32d8c7 (current frozen MVP wire v1.2/generated/public guard alignment), not BE-owned changes.
+- Earlier branch documents/test authority: e7ed561 (local-run documentation), 6b9a9eb (G1),
+  85eaaa7 (M0 Test Contract v2/baseline), 8fc7ef3 (M1–M4 plan).
+- M4 expected commit: docs(control-script): record MVP delivery, guide and current-state (M4).
+  Actual staging/commit result is recorded below. A post-M4 snapshot cannot be fabricated when
+  staging is denied; the reviewer reruns these commands after committing the preserved diff.
+
+#### git log --oneline 0c714d9..HEAD
+
+Committed snapshot at 521d320; M4 stays separate until committed.
+
+~~~text
+521d320 docs(control-script): record the M3 review and host verification
+828c34a feat(control-script): save, fork and confirm Scripts; gate upstream changes (M3)
+90165ee test(control-script): fix the serialize oracle when the Setup confirmation wins
+bcaa58f test(control-script): add M2 Review Focus cases and fix suite isolation
+1b93581 feat(control-script): accept generation, serve state and run Script jobs (M2)
+006d0d1 test(control-script): hash the stored snapshot in factory key order
+7897181 fix(control-script): never license unsafe phrases through declared claims
+0ecd946 feat(control-script): add M1 pure core — validation, snapshot and result boundary
+c466304 test(control-script): keep the projection-size fixture schema-valid
+8fc7ef3 docs(control-script): add M1-M4 implementation plan for a coding agent
+85eaaa7 test(control-script): rebase acceptance to MVP Test Contract v2 (M0)
+e32d8c7 feat(contracts): freeze Control Script MVP wire successor v1.2
+6b9a9eb test(control-script): add G1 test-first suites and pre-code baseline record
+cbbe668 feat(contracts): freeze wire-only Control Script cancellation successor v1.1
+e7ed561 docs: add local backend startup and troubleshooting guide
+~~~
+#### git diff --stat 0c714d9..HEAD
+
+Literal committed snapshot at 521d320, excluding uncommitted M4 documentation.
+
+~~~text
+ README.md                                          |   59 +
+ contracts/README.md                                |  128 +
+ .../frozen/control-script-cancellation-v1.1.json   | 1077 ++++
+ contracts/frozen/control-script-mvp-v1.2.json      |   91 +
+ contracts/generated/public.ts                      |  103 +-
+ contracts/openapi/public.json                      |  668 ++-
+ docs/product/control-script-contract.md            |  813 +++
+ docs/report/current-state.md                       |   16 +-
+ scripts/contracts.mjs                              |  144 +-
+ server/README.md                                   |    2 +
+ server/src/app/bootstrap/start-backend.ts          |    4 +-
+ server/src/app/composition/backend.ts              |   17 +-
+ server/src/app/server/swagger.ts                   |    7 +-
+ server/src/fastify-app.ts                          |   34 +-
+ .../control-script/adapters/inbound/http/routes.ts |   60 +
+ .../adapters/outbound/ai/provider.ts               |   36 +
+ .../adapters/outbound/ai/result-boundary.ts        |   38 +
+ .../outbound/persistence/postgres-repository.ts    |  433 ++
+ .../control-script/application/input-snapshot.ts   |   61 +
+ .../control-script/application/ports/provider.ts   |   22 +
+ .../control-script/application/ports/repository.ts |   29 +
+ .../application/ports/result-boundary.ts           |    9 +
+ .../use-cases/control-script-service.ts            |   85 +
+ .../control-script/domain/content-validation.ts    |   92 +
+ server/src/modules/control-script/domain/errors.ts |   33 +
+ .../src/modules/control-script/domain/lifecycle.ts |   60 +
+ server/src/modules/control-script/domain/model.ts  |  118 +
+ server/src/modules/control-script/index.ts         |   16 +
+ server/src/modules/creative-angle/repository.ts    |    2 +-
+ server/src/modules/creative-setup/repository.ts    |    2 +-
+ server/src/modules/product-profile/repository.ts   |    7 +
+ .../persistence/postgresCreativeAngleRepository.ts |   11 +-
+ .../persistence/postgresCreativeSetupRepository.ts |    5 +-
+ .../postgresProductProfileRepository.ts            |    9 +-
+ .../workflows/generate-product-profile/service.ts  |   14 +-
+ tasks/BE-DEVELOPER-GUIDE-01.md                     |   27 +
+ tasks/CS-BE-01.md                                  | 5275 ++++++++++++++++++++
+ tasks/CS-CONTRACT-CANCEL-02.md                     | 1093 ++++
+ tests/backend-architecture.test.ts                 |    2 +-
+ tests/control-script-application.test.ts           |  203 +
+ tests/control-script-domain.test.ts                |  169 +
+ tests/control-script.test.ts                       |  623 +++
+ tests/database/control-script.test.ts              |  567 +++
+ tests/governance/control-script-contract.test.mjs  |  377 +-
+ 44 files changed, 12521 insertions(+), 120 deletions(-)
+~~~
+#### Runtime paths, grouped without source changes in M4
+
+| Group | Git status from 0c714d9 | Exact path |
+|---|---|---|
+| Composition/bootstrap/HTTP/Swagger | M | server/src/app/bootstrap/start-backend.ts |
+| Composition/bootstrap/HTTP/Swagger | M | server/src/app/composition/backend.ts |
+| Composition/bootstrap/HTTP/Swagger | M | server/src/app/server/swagger.ts |
+| Composition/bootstrap/HTTP/Swagger | M | server/src/fastify-app.ts |
+| Control Script module | A | server/src/modules/control-script/adapters/inbound/http/routes.ts |
+| Control Script module | A | server/src/modules/control-script/adapters/outbound/ai/provider.ts |
+| Control Script module | A | server/src/modules/control-script/adapters/outbound/ai/result-boundary.ts |
+| Control Script module | A | server/src/modules/control-script/adapters/outbound/persistence/postgres-repository.ts |
+| Control Script module | A | server/src/modules/control-script/application/input-snapshot.ts |
+| Control Script module | A | server/src/modules/control-script/application/ports/provider.ts |
+| Control Script module | A | server/src/modules/control-script/application/ports/repository.ts |
+| Control Script module | A | server/src/modules/control-script/application/ports/result-boundary.ts |
+| Control Script module | A | server/src/modules/control-script/application/use-cases/control-script-service.ts |
+| Control Script module | A | server/src/modules/control-script/domain/content-validation.ts |
+| Control Script module | A | server/src/modules/control-script/domain/errors.ts |
+| Control Script module | A | server/src/modules/control-script/domain/lifecycle.ts |
+| Control Script module | A | server/src/modules/control-script/domain/model.ts |
+| Control Script module | A | server/src/modules/control-script/index.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/modules/creative-angle/repository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/modules/creative-setup/repository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/modules/product-profile/repository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/shared/persistence/postgresCreativeAngleRepository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/shared/persistence/postgresCreativeSetupRepository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/shared/persistence/postgresProductProfileRepository.ts |
+| Upstream ports/persistence/Profile error mapping | M | server/src/workflows/generate-product-profile/service.ts |
+#### Complete branch file inventory
+
+This includes separately authorized CONTRACT work and earlier documentation, not only BE runtime.
+M4 adds no runtime/test/contract/schema delta relative to 521d320.
+
+| Status | Exact path |
+|---|---|
+| M | README.md |
+| M | contracts/README.md |
+| A | contracts/frozen/control-script-cancellation-v1.1.json |
+| A | contracts/frozen/control-script-mvp-v1.2.json |
+| M | contracts/generated/public.ts |
+| M | contracts/openapi/public.json |
+| M | docs/product/control-script-contract.md |
+| M | docs/report/current-state.md |
+| M | scripts/contracts.mjs |
+| M | server/README.md |
+| M | server/src/app/bootstrap/start-backend.ts |
+| M | server/src/app/composition/backend.ts |
+| M | server/src/app/server/swagger.ts |
+| M | server/src/fastify-app.ts |
+| A | server/src/modules/control-script/adapters/inbound/http/routes.ts |
+| A | server/src/modules/control-script/adapters/outbound/ai/provider.ts |
+| A | server/src/modules/control-script/adapters/outbound/ai/result-boundary.ts |
+| A | server/src/modules/control-script/adapters/outbound/persistence/postgres-repository.ts |
+| A | server/src/modules/control-script/application/input-snapshot.ts |
+| A | server/src/modules/control-script/application/ports/provider.ts |
+| A | server/src/modules/control-script/application/ports/repository.ts |
+| A | server/src/modules/control-script/application/ports/result-boundary.ts |
+| A | server/src/modules/control-script/application/use-cases/control-script-service.ts |
+| A | server/src/modules/control-script/domain/content-validation.ts |
+| A | server/src/modules/control-script/domain/errors.ts |
+| A | server/src/modules/control-script/domain/lifecycle.ts |
+| A | server/src/modules/control-script/domain/model.ts |
+| A | server/src/modules/control-script/index.ts |
+| M | server/src/modules/creative-angle/repository.ts |
+| M | server/src/modules/creative-setup/repository.ts |
+| M | server/src/modules/product-profile/repository.ts |
+| M | server/src/shared/persistence/postgresCreativeAngleRepository.ts |
+| M | server/src/shared/persistence/postgresCreativeSetupRepository.ts |
+| M | server/src/shared/persistence/postgresProductProfileRepository.ts |
+| M | server/src/workflows/generate-product-profile/service.ts |
+| M | tasks/BE-DEVELOPER-GUIDE-01.md |
+| A | tasks/CS-BE-01.md |
+| A | tasks/CS-CONTRACT-CANCEL-02.md |
+| M | tests/backend-architecture.test.ts |
+| A | tests/control-script-application.test.ts |
+| A | tests/control-script-domain.test.ts |
+| A | tests/control-script.test.ts |
+| A | tests/database/control-script.test.ts |
+| M | tests/governance/control-script-contract.test.mjs |
+#### Review Focus ownership and final coverage
+
+The plan contributes five Review Focus cases; the accepted M1 safety fix adds the sixth.
+The reviewer retained one already-GREEN regression guard. These explain 178+6+1=185.
+
+| Focus / guard | Owning file and test |
+|---|---|
+| Decimal timing round-trip | tests/control-script.test.ts — [CS-MVP-007] decimal scene boundaries round-trip exactly through storage |
+| Overlapping ticks | tests/database/control-script.test.ts — [CS-MVP-012] overlapping worker ticks claim once |
+| Empty scene text | tests/control-script.test.ts — [CS-MVP-004] empty scene text stays empty strings |
+| Prior publication after failed regeneration | tests/database/control-script.test.ts — [CS-MVP-006] a failed regeneration keeps the published script visible |
+| Retry of superseded failed Job | tests/database/control-script.test.ts — [CS-MVP-011] retry of a superseded failed job is SCRIPT_CONTEXT_STALE |
+| Additional M1 safety focus | tests/control-script-domain.test.ts — [CS-MVP-017] an unverified Profile claim does not license the same unsafe assertion |
+| Regression guard, GREEN before change | tests/database/control-script.test.ts — [CS-MVP-005] a provider failure after the attempt timeout is contained |
+
+Reviewer-host M3: all 185 PASS, zero fail/cancel/skip. Fresh M4 sandbox results appear separately.
+
+#### Deferred minors — reviewer text copied verbatim
+
+M1
+~~~text
+**Minor (deferred):** non-enumerable own data properties become enumerable in the snapshot copy;
+null-prototype objects are copied with Object.prototype. Neither occurs in JSON-derived input.
+~~~
+
+M2
+~~~text
+**Minor (deferred):** `changeJob('retry')` on a corrupt payload rewrites any status, including SUCCEEDED,
+to FAILED_FINAL; only reachable through manual DB corruption. A claim tick can return false when its
+candidate was locked/cancelled between discovery and lock while other Jobs are queued (agent ruling).
+~~~
+
+M3
+~~~text
+**Minor (deferred):** none new. Earlier deferred minors (M1 snapshot enumerability, M2 corrupt-payload
+retry and claim tick) stand.
+~~~
+
+#### Original agent Rulings M1–M3 — verbatim archive, not new authority
+
+All 31 Rulings are extracted only from each execution section, ending before its review.
+Historical dispositions remain in those reviews; an old M2 escalation ruling does not override
+the current prohibition on sandbox workarounds. M4 Rulings are in the final report below.
+
+M1
+~~~text
+Ruling: Apply the current instruction's narrower M1 paths and Task 0–3 boundary — explicit human
+milestone authority supersedes the broader implementation plan — using the broader scope would
+modify protected paths and implement unauthorized milestones.
+~~~
+
+M1
+~~~text
+Ruling: Use the canonical repository and OS temporary evidence — explicit repository/worktree ban
+and milestone scope override skill workspace defaults — an extra tree would violate the contract.
+~~~
+
+M1
+~~~text
+Ruling: Stop before the Task 0 commit and all runtime code after the baseline mismatch — the
+human instruction makes the exact 178/3 checkpoint mandatory — proceeding would lose the approved
+pre-code baseline and treat infrastructure failure as implementation evidence.
+~~~
+
+M1
+~~~text
+Ruling: Accept the human-pasted exact-command 178/3 run as pre-code baseline evidence — the human
+ran the prescribed command in the canonical path and all three setup controls passed; local HEAD
+and four immutable test hashes still match — if run against different unreported source, baseline
+attribution could be wrong; final SQL verification must remain explicitly attributed.
+~~~
+
+M1
+~~~text
+Ruling: Stop implementation on the verified projection-oracle conflict — the human explicitly
+requires STOP if an M0 test appears wrong, and frozen schema validation has priority — continuing
+would require an unauthorized test edit or incorrectly accepting schema-invalid output.
+~~~
+
+M1
+~~~text
+Ruling: Prepare the smallest fixture correction only in memory, retaining exact size assertions
+and all source bytes — make the new decision concrete and reviewable without editing protected
+tests — if this correction is semantically insufficient, later boundary checks must still expose it.
+~~~
+
+M1
+~~~text
+Ruling: tiếp tục sau khi reviewer sửa fixture ở c466304 — fixture 65536/65537 trước đó vi phạm cameraDirection minLength 1 — cái giá nếu sai: không có
+~~~
+
+M1
+~~~text
+Ruling: The existing test loaders require all module exports before any case executes, so the
+intermediate Task 1/2 suites remain UNAVAILABLE until later M1 exports exist — preserve the oracle
+and avoid placeholder exports; verify the complete suites once Task 3 exists — cost if wrong:
+intermediate case-level feedback is delayed until the complete real entry is present.
+~~~
+
+M1
+~~~text
+Ruling: Complete reversible module source and runnable checks while Git commits are blocked —
+the user explicitly authorized finishing M1, and source paths remain writable — cost if wrong:
+review/integration must reconstruct the intended per-task commits from uncommitted work.
+~~~
+
+M1
+~~~text
+Ruling: Use a fresh directory under the explicitly writable Windows OS temp root for regression
+TEMP/TMP — default sandbox temp atomic rename failed with EPERM; no test/source policy change —
+cost if wrong: default-temp behavior is not proved; both initial failure and final 91/91 are retained.
+~~~
+
+M1
+~~~text
+Ruling: Stop acceptance on the raw fake-provider rejection, retaining its required error mapping —
+original input fails in AI before BE validation and AI/fixture edits remain prohibited — cost if
+wrong: M1 approval waits for reviewer/AI-owner resolution rather than hiding the incompatibility.
+Review: self-review only; no independent source review or commit success is claimed. Source imports,
+actual exports, stage-scoped errors and JSON data-descriptor handling were inspected against the
+approved plan. The external reviewer remains responsible for the requested final review.
+~~~
+
+M2
+~~~text
+Ruling: Stop at the explicit Step 0.4 baseline mismatch rather than implement against setup-cancelled
+cases — the human STOP says any count other than 179/90 must stop; the later environmental guidance
+does not explicitly waive this pre-code gate — cost if wrong: M2 waits for external/working baseline
+proof rather than advancing unverified database behavior.
+~~~
+
+M2
+~~~text
+Ruling: Set TEMP/TMP only for the baseline process to an explicitly writable OS temp directory —
+the human permits this mitigation for temp EPERM — cost if wrong: default-sandbox-temp behavior is
+not verified; the chosen evidence directory is recorded for reproducibility.
+~~~
+
+M2
+~~~text
+Ruling: Use official tool permission escalation for the owned-container baseline — the human
+authorizes these tests and Docker access is verified outside the sandbox — cost if wrong:
+the sandbox-only environment is not verified; no shared database or existing container is used.
+~~~
+
+M2
+~~~text
+Ruling: Use the real OS temp directory for elevated test processes — sandbox TEMP is virtualized
+and its path was not found by the elevated process, so the first launch did not run Node — cost
+if wrong: evidence is split between OS and sandbox temp; original bytes are retained in both.
+~~~
+
+M2
+~~~text
+Ruling: Move AppError translation to inbound routes and the generic-Job inbound facade — boundaries
+rejects shared/errors from application, and the human explicitly permits this fallback — cost if
+wrong: application callers observe pure module errors and HTTP callers require the facade.
+~~~
+
+M2
+~~~text
+Ruling: BA-TC-006's two-worker array is an injected fixture, not an assertion on composeBackend's
+production worker list — grep and source inspection show BA-TC-003 is the only production-list
+assertion — cost if wrong: another production-list expectation could be missed; BA remains unedited
+apart from the authorized BA-TC-003 line and its 12 tests pass.
+~~~
+
+M2
+~~~text
+Ruling: Project-first claim discovery precedes a Job FOR UPDATE SKIP LOCKED inside the same
+transaction — locking the Job first would invert the required write lock order — cost if wrong:
+a concurrent cancellation can make a tick return false while other projects still have queued work;
+the next dispatcher tick polls again in the approved single-worker operating model.
+~~~
+
+M2
+~~~text
+Ruling: Stop runtime changes once the unchanged-test isolation conflict is reproduced — the
+human explicitly requires STOP for an apparently incorrect existing test — cost if wrong:
+M2 remains unaccepted pending reviewer verification rather than forcing test-specific scheduling.
+~~~
+
+M2
+~~~text
+Ruling: Keep changes uncommitted after the first index-lock denial — the human delegates commits
+to the reviewer in this environment — cost if wrong: the reviewer must reconstruct the three
+planned commit boundaries from the task checkpoints; no history/index workaround was attempted.
+~~~
+
+M2
+~~~text
+Ruling: Continue only independent validation and this required report after the oracle STOP —
+this preserves concrete review evidence without changing behavior or the oracle — cost if wrong:
+the full failing suites are rerun, but no acceptance claim or additional feature scope follows.
+~~~
+
+M3
+~~~text
+Ruling: Continue M3 implementation with owned PostgreSQL behavior NOT_RUN — the human expressly
+allows this on sandbox Docker denial — cost if wrong: reviewer must run all DB gates before
+accepting M3; static/HTTP-only proof cannot establish transaction or locking behavior.
+~~~
+
+M3
+~~~text
+Ruling: Narrow protected directory globs while retaining exact allowed paths — the human opens
+only named upstream repository/service files, and every other current workflow file stays
+protected — cost if wrong: metadata is only a path gate; semantic scope still requires exact diff
+inspection, and no other root file is authorized.
+~~~
+
+M3
+~~~text
+Ruling: Rebuild validation sources from the generating ai_runs.input_snapshot — JSONB key order
+differs from accepted canonical serialization — cost if wrong: evidence-value checks could reject
+valid edits or lose provenance consistency; no Job payload/current upstream object substitutes it.
+~~~
+
+M3
+~~~text
+Ruling: Add a JSON media check only to the two new Script mutation routes — unchanged CS-MVP-017
+expects text/plain to return 415; a real HTTP-only probe reproduced 422 before the fix and asserts
+415 JSON_REQUIRED afterwards (exit 1 to exit 0) — cost if wrong: non-JSON bodies receive 415 before
+schema validation; http.ts and the M2 generate route remain untouched.
+~~~
+
+M3
+~~~text
+Ruling: Accept zero-key objects with Object.prototype or null prototype in upstream confirmation
+body checks, counting all own keys with Reflect.ownKeys — both represent an empty JSON object and
+non-JSON prototypes/arrays are rejected — cost if wrong: a non-HTTP null-prototype caller can pass
+the empty-body check; HTTP still supplies parsed JSON.
+~~~
+
+M3
+~~~text
+Ruling: Query Angle Script activity before existing context resolution, bypassing only same-key
+start or an already-selected confirmation — the current human instruction explicitly pins this
+precedence over the older plan ordering — cost if wrong: active-work conflicts take precedence
+over legacy prerequisite errors on changed operations.
+~~~
+
+M3
+~~~text
+Ruling: Keep M2 worker/generate/retry/cancel bodies unchanged and add separate save/confirm helpers —
+M3 explicitly forbids altering M2 behavior — cost if wrong: scene mapping has local duplication,
+which is preferable to an unauthorized M2 refactor in this milestone.
+~~~
+
+M3
+~~~text
+Ruling: Use an explicit stable OS temp path instead of the disappearing per-invocation sandbox
+TEMP namespace — a later invocation could not find the earlier path — cost if wrong: the initial
+baseline full TAP is unavailable, so its actual tool-output statistics are retained in this task;
+all later TAPs are in the stable path.
+~~~
+
+M3
+~~~text
+Ruling: Keep all three commits deferred after the first index-lock denial — the human explicitly
+delegates commits to the reviewer in this environment — cost if wrong: reviewer must split the
+preserved diff into the planned commit boundaries; no Git workaround is attempted.
+~~~
+
+M3
+~~~text
+Ruling: Report Auth/legacy-listener regressions as actual FAIL and leave their code unchanged —
+those paths are outside M3 and loopback EACCES is independently reproduced — cost if wrong:
+reviewer still must establish that these are environment-only failures before accepting M3.
+~~~
+
+
+
+### Final CS-BE-01 delivery report — M4, 2026-10-25
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: PARTIAL — CS-MVP-M1 MVP delivered and verified on the reviewer host;
+DONE requires separate GOV lifecycle review. MVP delivered; DONE cần review lifecycle GOV riêng.
+
+SUMMARY: M0 Test Contract v2 and the frozen forward wire successor are preserved; accepted M1–M3
+deliver the fake-provider Control Script backend across five APIs, persistence/lifecycle, worker,
+Job retry/cancel, restart recovery, upstream gates and truthful Swagger labels. M4 changes only
+two backend-guide lines, affected current-state facts and this task's README permission/report.
+The guide is 3199 normalized UTF-8 bytes, ceil(bytes/4)=800, with all mandatory headings/phrases.
+Historical current-state gate rows, M0 baseline and the CS-CONTRACT-CANCEL-02 PARTIAL row are
+preserved. The independent whole-branch review package is prepared above; no author/subagent
+whole-branch review was substituted. No PR, push, merge or branch change.
+
+FILES CHANGED:
+- Whole committed branch 0c714d9..521d320: 44 exact paths listed in the package above, including
+  25 runtime paths grouped as 14 Control Script module / 7 upstream / 4 composition-bootstrap-HTTP.
+- Agent implementation checkpoints: 0ecd946, 1b93581, 828c34a. Reviewer fixture/oracle corrections:
+  c466304, 006d0d1, bcaa58f, 90165ee; reviewer safety fix 7897181 and acceptance record 521d320.
+  Separate CONTRACT/documentation checkpoints are identified in the attribution ledger above.
+- Exact M4 task-local paths: server/README.md (2 added lines / 2 removed lines only),
+  docs/report/current-state.md (affected in-place facts and one validation row), tasks/CS-BE-01.md
+  (only the authorized README frontmatter delta and appended M4 execution/report/package).
+- Initial dirty paths: NONE. No new repository file or runtime/test/contract/schema delta in M4.
+
+ALLOWED PATH VIOLATIONS: NONE for this M4 three-file diff.
+PROTECTED PATH MODIFICATIONS: NONE after the explicitly authorized server/README.md protection change.
+CONTRACT MODIFICATIONS: CS-BE-01 and M4 NONE. The branch contains separately authorized
+CS-CONTRACT-CANCEL-02 wire work: current frozen v1.2 at e32d8c7 and historical v1.1 at cbbe668.
+Existing frozen contract-only metadata is intentionally unchanged by BE; its update is a later
+CONTRACT task, along with the Public Endpoints prose in docs/product/control-script-contract.md.
+OUT-OF-SCOPE CHANGES: NONE by M4; the full branch inventory transparently includes prior
+CONTRACT/governance/local-run documentation under their separate authority.
+
+TEST CONTRACT: v2, CS-MVP-001..018, four Script suites, reviewed oracle corrections listed above.
+BASELINE: M0 178 = 3 GREEN / 69 behavioral RED / 106 unavailable runtime seams / 0 unavailable setup;
+zero skipped/todo/cancelled. M0 evidence is preserved, not replaced by fresh sandbox setup failures.
+CASE COVERAGE: reviewer-host final 185/185 Script with zero fail/cancel/skip, including six Review
+Focus cases and one already-GREEN late-provider-rejection guard (178+6+1=185). Their exact names,
+owning files and provenance are mapped above. Reviewer-host regression Node 91/91 and db:test 68/68.
+Fresh M4 evidence below does not relabel a blocked/cancelled test as a behavioral PASS.
+
+VALIDATION — fresh M4, with raw process exits and environment classification:
+
+| Command | Exit | Actual M4 result |
+|---|---|---|
+| npm.cmd run task:check -- --task CS-BE-01 --validate (Step 0) | 0 | Task metadata PASS after opening only server/README.md |
+| node --test tests/governance/docs-layout.test.mjs | 1 | 25 total / 23 pass / 2 fail / 0 skip/cancel; only the known LF/CRLF reviewed FE/GOV closure cases; 108777.315 ms; docs-layout.tap |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 185 total / 87 pass / 0 executed-case fail / 98 cancelled / 0 skipped; 37045.2319 ms. API/DB NOT_RUN — sandbox Docker denial; script.tap |
+| npm.cmd test | 1 | 248 total / 166 pass / 12 fail / 70 cancelled / 0 skipped. API NOT_RUN (Docker); 11 Auth unavailable/503 and 1 legacy-listener fetch failure affected by sandbox loopback; npm-test.tap |
+| npm.cmd run db:test | 1 | 68 total / 0 pass / 1 setup failure / 62 cancelled / 5 environment skips. All DB behavioral coverage NOT_RUN — sandbox Docker; db-test.tap |
+| npm.cmd run typecheck | 0 | PASS |
+| npm.cmd run lint | 0 | 0 errors, 20 existing react-refresh warnings, including the pre-existing ignored review-candidate copy |
+| node scripts/check-boundaries.mjs | 0 | PASS |
+| node scripts/contracts.mjs validate | 0 | public and internal-ai PASS; no generation/mutation |
+| node scripts/contracts.mjs check | 0 | public and internal-ai PASS |
+| node --test tests/governance/api-contracts.test.mjs (isolated) | 0 | 11/11 PASS, 0 skip/cancel; 6932.7632 ms; api-contracts.tap |
+| npm.cmd run test:governance | 1 | 167 total / 164 pass / 3 fail / 0 skip/cancel; two known docs-layout failures plus one junction-creation EPERM/NOT_RUN; 207878.648 ms; governance.tap |
+| npm.cmd run docs:check | 0 | 57 effective Markdown, steady budget32, authorized temporary excess25; no DONE promotion |
+| npm.cmd run task:check -- --task CS-BE-01 --validate (Step 3) | 0 | PASS |
+| npm.cmd run task:check -- --task CS-BE-01 --base 521d320 | 0 | Exactly three M4 paths PASS, current-state recognized as documented supporting change; path scope only |
+| npm.cmd run task:check -- --task CS-CONTRACT-CANCEL-02 --validate | 0 | PASS; PARTIAL retained |
+| git diff --check | 0 | PASS; existing LF-to-CRLF notice for task file only |
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine; docker-access.log |
+| Independent owned loopback HTTP probe | 1 | fetch failed, cause EACCES; loopback.log |
+| node --test --test-name-pattern "external storage refuses junction/symlink escapes and non-regular baseline artifacts" tests/governance/task-scope.test.mjs (assigned TEMP mitigation) | 1 | 1 total / 0 pass / 1 infrastructure failure. Git cannot write the assigned-temp fixture .git/config; fails before junction assertion. NOT_RUN; symlink-assigned-temp.tap |
+| Scope/history preservation audit | 0 | Exactly three paths; README changed lines5/54 only, 3199 bytes/800 tokens; every pre-existing validation row retained byte-for-byte after LF normalization; contract PARTIAL row and owner/evidence tail unchanged |
+| M4 commit | See Step 6 record below | Only server/README.md, docs/report/current-state.md and tasks/CS-BE-01.md are eligible for staging |
+
+The two known governance failures are:
+- LF: only exact reviewed FE/GOV DONE records retain closure
+- CRLF: only exact reviewed FE/GOV DONE records retain closure
+
+The additional fresh governance case is:
+- external storage refuses junction/symlink escapes and non-regular baseline artifacts
+  Stable OS TEMP allows its Git fixture, but junction creation throws EPERM. Assigned sandbox TEMP
+  was tried as permitted; Git fixture initialization instead reports .git/config Permission denied.
+  Neither run executes the intended guard assertion. It is NOT_RUN, not a new product/checker defect
+  or a third pre-existing accepted failure. No symlink workaround, elevation or test modification.
+
+No fresh M4 runtime PASS is claimed for Docker/loopback-blocked portions. The accepted 185/185,
+91/91 and 68/68 figures are explicitly reviewer-host M3 evidence at unchanged runtime HEAD 521d320.
+No mutation-capable test targeted shared Neon/Compose, no live AI/provider call, dependency install,
+migration, schema change, .env edit, .recut-data creation or in-repo duplicate source/worktree occurred.
+
+BLOCKERS: No unresolved blocker to the accepted MVP. Two pre-existing governance lifecycle
+failures require separate GOV scope. Fresh M4 reruns additionally have sandbox Docker/loopback and
+junction/Git-fixture permission limits; those gates remain NOT_RUN locally, with actual failures
+retained above rather than hidden. Independent whole-branch review and administrative DONE review
+are still pending, not represented as completed.
+
+FOLLOW-UP TASKS:
+1. Independent whole-branch review and PR into develop only when the human decides.
+2. Separate CONTRACT task for five historical contract-only metadata tags and Public Endpoints prose.
+3. FE Script integration and cross-layer/E2E validation.
+4. Separate GOV lifecycle DONE review, retaining CS-BE-01 / CS-CONTRACT-CANCEL-02 as PARTIAL.
+5. Deferred consent cancellation, seven-day replay/expiry/cleanup and multi-instance takeover;
+   distinct Angle/Auth/deployment tasks and the permanent .recut-data ban remain unchanged.
+
+CURRENT-STATE UPDATED: YES — affected facts replaced in place, one MVP bullet and one validation
+row added, historical evidence/M0/contract status preserved. Reviewer evidence and M4 results are
+separately labeled. No unverified live AI, FE/E2E, distributed-worker or production claim was added.
+
+Ruling: Use source-bound reviewer-host M3 results for delivered MVP facts and separate every fresh
+M4 sandbox result — the human approved that review and the runtime is unchanged at 521d320 —
+cost if wrong: this M4 sandbox cannot independently reproduce the full runtime acceptance.
+Ruling: Keep exactly the two supplied README replacements without shortening — the normalized
+guide is 3199 bytes / 800 estimated tokens and its routed test passes — cost if wrong: only one
+byte of heuristic headroom remains, so a later edit must recheck the guide budget.
+Ruling: Replace the affected opening/negative Script clauses and existing Swagger/V1/guide facts
+as well as the named runtime-pending sentence — leaving them would contradict accepted M3 —
+cost if wrong: wording changes cover these directly affected clauses; historical rows remain intact.
+Ruling: Treat only the exact two known LF/CRLF closure failures as the human's permitted baseline —
+both are explicitly named by this task and the M0/M3 evidence — cost if wrong: no blanket exemption
+exists for another non-environment failure; status remains PARTIAL and no checker is weakened.
+Ruling: Mark the additional junction test NOT_RUN after data-backed permission diagnosis and one
+assigned-TEMP retry — EPERM in stable TEMP and fixture Git-config denial in assigned TEMP are
+sandbox failures, not assertion mismatches — cost if wrong: reviewer must rerun this case normally;
+fresh local governance is 164/167, not the host's 165/167.
+Ruling: Bind the review package to the actual committed HEAD and separate the M4 working diff —
+a task cannot invent its own future commit hash, and the human explicitly permits commit handoff
+on index.lock denial — cost if wrong: reviewer refreshes log/stat after committing M4.
+Ruling: Prepare evidence and scope/history checks without an author/subagent whole-branch review —
+the human reserves that decision for the reviewer — cost if wrong: independent branch approval
+remains outstanding; milestone reviews are not silently promoted to whole-branch approval.
+
+All 31 historical agent Rulings M1–M3 and all three reviewer Minor paragraphs are copied verbatim
+in the package above; the seven current M4 Rulings complete the M1–M4 decision record.
+
+#### Fresh M4 failing Node case names
+
+The 70 npm-test Script cancellations and 98 four-suite API/DB cancellations are NOT_RUN,
+not executed failing Script cases. The 12 actual npm-test Node failures are:
+- AUTH-BE-TC-001: Valid JWT yields verified sub as request.ownerUserId with 200/201 response
+- AUTH-BE-TC-002: Invalid, forged, expired, malformed tokens are rejected with 401 UNAUTHORIZED
+- AUTH-BE-02-TC-003: Token missing iat, with future iat, exceeding maxTokenAge TTL (900s), or non-finite exp/iat is rejected with 401
+- AUTH-BE-02-TC-014: Cross-owner access returns 404 NOT_FOUND, never 403, with zero tenant leakage
+- AUTH-BE-TC-006: JWT user_metadata claims are strictly ignored; ownerUserId derived only from sub
+- AUTH-BE-02-TC-008: Healthy JWKS with unknown kid returns 401, cold JWKS outage returns 503, and key rotation via HTTP injection returns 201
+- AUTH-BE-TC-009: Policy A allows token until exp, and rejects with 401 past exp + clockTolerance
+- AUTH-BE-TC-011: Sending an invalid replacement token does not taint or invalidate a valid token
+- AUTH-BE-02-TC-012: Error responses contain standard envelope with details: {}, requestId matches X-Request-Id, and secrets/SQL/stack are never logged or leaked across 401, 409, 503, and 500
+- AUTH-BE-02-TC-001: Trusted-key JWT without exp claim is rejected with 401 UNAUTHORIZED and details: {}
+- AUTH-BE-02-TC-007: Warm cache bounds remote JWKS fetches during cooldown for multiple unknown-kid tokens
+- HTTP startup, generated client, errors, authorization and async response contract
+
+The db:test setup failure is:
+- SWG-006: canonical composition gates local documentation and documentation reads leave owned PostgreSQL unchanged — NOT_RUN, owned Docker container setup denied.
+
+The remaining DB descendants are 62 cancelled cases and 5 existing environment skips.
+No test/checker was edited or skipped by the M4 agent to change these results.
+
+### Step 6 — actual commit result and final handoff binding
+
+Final docs/check metadata/scope (base 521d320), CS-CONTRACT-CANCEL-02 metadata and diff checks
+all exit 0 after the complete package/report was written. Staging the exact three permitted files:
+
+git add -- server/README.md docs/report/current-state.md tasks/CS-BE-01.md
+
+exits 128: fatal: Unable to create 'D:/Hoclaptrinh/PBL6/recut/.git/index.lock': Permission denied.
+The requested commit command was NOT_RUN because staging failed. No lock was deleted, no
+permission escalation attempted and no index/history workaround used. All three files remain
+uncommitted for the reviewer.
+
+Actual final HEAD remains 521d32004be788d821762f8f32073e2862f6978b on feat/control-script-be.
+Thus the literal git log/stat above is still the exact committed snapshot after the attempt;
+no M4 commit hash exists to add. Reviewer should commit only these three files with subject
+"docs(control-script): record MVP delivery, guide and current-state (M4)" and refresh the log/stat
+for the independent whole-branch review. No push, merge, PR or branch creation occurred.
+CS-BE-01 / CS-CONTRACT-CANCEL-02 remain PARTIAL. CURRENT-STATE UPDATED: YES.
