@@ -451,12 +451,19 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
         payload: {}, headers: { ...auth, 'idempotency-key': randomUUID() } }),
       f.app.inject({ method: 'POST', url: '/api/v1/creative-setups/' + draft.id + '/confirm', headers: auth }),
     ]), 2);
-    assert.equal(accepted.statusCode, 202, 'Generation is never blocked by an upstream confirmation: ' + accepted.body);
-    const job = await jobRow(String(accepted.json().jobId));
-    if (confirmed.statusCode === 200) assert.equal(job.payload.input.setup.id, draft.id, 'Confirmation first: new context');
-    else {
+    // Exactly one order wins the lock. A new approved Setup invalidates the selected Angle (it belongs to
+    // the old Setup), so generation after it has no current Angle; generation first blocks the change.
+    const scriptJobs = await database.pool.query("select id from jobs where project_id=$1 and job_type='CONTROL_SCRIPT'", [ready.project.id]);
+    if (confirmed.statusCode === 200) {
+      assert.equal(accepted.statusCode, 409, 'Confirmation first: ' + accepted.body);
+      assert.equal(accepted.json().code, 'CREATIVE_ANGLE_NOT_CONFIRMED');
+      assert.equal(scriptJobs.rowCount, 0);
+    } else {
+      assert.equal(confirmed.statusCode, 409, 'Generation first: ' + confirmed.body);
       assert.equal(confirmed.json().code, 'SCRIPT_GENERATION_ACTIVE');
-      assert.equal(job.payload.input.setup.id, ready.setup.id, 'Generation first: the change is blocked');
+      assert.equal(accepted.statusCode, 202, accepted.body);
+      assert.equal((await jobRow(String(accepted.json().jobId))).payload.input.setup.id, ready.setup.id);
+      assert.equal(scriptJobs.rowCount, 1);
     }
   });
   // The lock holder commits a QUEUED Script Job while the confirmation waits. Only a gate that rereads
