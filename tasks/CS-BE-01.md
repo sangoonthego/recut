@@ -5915,3 +5915,41 @@ no M4 commit hash exists to add. Reviewer should commit only these three files w
 "docs(control-script): record MVP delivery, guide and current-state (M4)" and refresh the log/stat
 for the independent whole-branch review. No push, merge, PR or branch creation occurred.
 CS-BE-01 / CS-CONTRACT-CANCEL-02 remain PARTIAL. CURRENT-STATE UPDATED: YES.
+
+<a id="cs-mvp-final-review-20261025"></a>
+## CS-MVP-M1 whole-branch final review — 2026-10-25 (reviewer)
+
+**Range:** origin/develop 0c714d9..1629240 on feat/control-script-be. **Verdict:** ready for a PR into
+develop at the human's decision. Self-review by the plan author (no independent sub-agent was requested);
+each milestone was reviewed separately (M1/M2/M3 sections above), so this pass checks cross-milestone
+consistency, integration surfaces and the M4 documentation.
+
+**Host verification of the final tree (Docker 28.4.0):** npm test 248/248 (all tests/*.test.ts, Script
+API suite included); npm run db:test 68/68; governance 165/167 with only the two known docs-layout
+lifecycle failures present on origin/develop; docs PASS; task:check --base 521d320 PASS. Earlier on the
+same runtime code: four Script suites 185/185, typecheck, lint 0 errors, boundaries, contracts check,
+api-contracts 11/11. The M4 sandbox NOT_RUN results were environment limits only.
+
+**Cross-cutting checks without finding:**
+- FE compatibility: FE confirmation calls send no body (transport omits body/Content-Type), so the new
+  "{} only" rule cannot reject them; public types regenerated from v1.2 still typecheck in src/.
+- Auth/ownership: all Script routes sit behind the global Bearer hook; every repository read/write joins
+  owner_user_id; unknown/foreign IDs are 404.
+- Errors: 4xx envelopes carry codes only; 422 issues expose path/reason, never raw content or SQL.
+- Runtime: fake provider is the only Script provider; no new env variable, dependency, schema or migration;
+  dispatcher runs the CONTROL_SCRIPT worker through the existing worker list with recovery before listen.
+- Docs: server/README.md at 800 estimated tokens with all required headings/phrases; current-state facts
+  match the recorded evidence and keep CS-BE-01/CS-CONTRACT-CANCEL-02 PARTIAL.
+
+**Deferred minors (exhaustive):** M1 snapshot copy makes non-enumerable own data properties enumerable and
+drops null prototypes; M2 `changeJob('retry')` on a corrupt payload can rewrite SUCCEEDED to FAILED_FINAL;
+M2 a claim tick may return false while other Jobs are queued after a lock race.
+
+**Reviewer test corrections during M1–M3 (M0 authorship defects):** c466304 schema-valid projection
+fixture; 006d0d1 JSONB key-order digest oracle; bcaa58f API suite isolation and row-lock waiter count;
+90165ee serialize oracle when the Setup confirmation wins. One reviewer runtime fix: 7897181 (declared
+claims never license unsafe phrases).
+
+**Follow-ups (not started):** PR into develop (human decision); CONTRACT task for the five operations'
+contract-only metadata and the semantic Public Endpoints section; FE Script integration and E2E; GOV
+lifecycle review for DONE; deferred consent/replay/takeover backlog.
