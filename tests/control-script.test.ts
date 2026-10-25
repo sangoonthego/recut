@@ -114,9 +114,23 @@ async function state(ready: Ready) {
   validateContract('ControlScriptState', response.json());
   return response.json<Public['ControlScriptState']>();
 }
+// Cases share one database and may leave QUEUED Jobs in other projects; the worker takes the oldest
+// first, so a case waits for its own Job rather than assuming the next tick is its own.
+async function drainUntilDone(jobId: string) {
+  for (let tick = 0; tick < 50; tick++) {
+    const row = await database.pool.query<{ status: string }>('select status from jobs where id=$1', [jobId]);
+    if (!['QUEUED', 'RUNNING'].includes(row.rows[0]!.status)) return;
+    assert.equal(await scriptWorker().processNext(), true, 'Script worker must make progress while Jobs are queued');
+  }
+  throw new Error('Script Job ' + jobId + ' did not finish within 50 worker ticks');
+}
+async function drainQueue() {
+  for (let tick = 0; tick < 50; tick++) if (!await scriptWorker().processNext()) return;
+  throw new Error('Script queue did not drain within 50 worker ticks');
+}
 async function generated(ready: Ready) {
   const accepted = await generate(ready);
-  assert.equal(await scriptWorker().processNext(), true, 'Script worker must claim the queued Job');
+  await drainUntilDone(accepted.jobId);
   const current = await state(ready);
   assert.ok(current.script, 'BEHAVIORAL_RED: generated draft is published');
   return { ...accepted, script: current.script };
@@ -294,8 +308,9 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
     const runs = (await rows(ready.project.id)).runs!.length;
     const replay = await generate(ready, first.key);
     assert.equal(replay.jobId, first.jobId);
-    assert.equal(await scriptWorker().processNext(), false, 'Nothing is queued by a replay');
-    assert.equal((await rows(ready.project.id)).runs!.length, runs);
+    await drainQueue();
+    assert.equal((await rows(ready.project.id)).runs!.length, runs, 'A replay queues nothing for this project');
+    assert.equal((await job(first.jobId)).attempt, 1);
   });
   it('[CS-MVP-003] a different key while Script work is active is 409 without allocation', async () => {
     const ready = await readyProject();
@@ -332,6 +347,12 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
   }
 
   // CS-MVP-004 — fake execution publishes atomically
+  it('[CS-MVP-004] empty scene text stays empty strings', async () => {
+    const ready = await readyProject(), { script } = await generated(ready);
+    const scenes = structuredClone(script.content.scenes); scenes[0]!.onScreenText = ''; scenes[0]!.voiceOver = '';
+    const saved = (await save(script, { scenes })).json<Script>();
+    assert.equal(saved.content.scenes[0]!.onScreenText, ''); assert.equal(saved.content.scenes[0]!.voiceOver, '');
+  });
   it('[CS-MVP-004] fake execution publishes one draft, scenes, run and Job result with original provenance', async () => {
     const ready = await readyProject(), { jobId, script } = await generated(ready);
     validateContract('ControlScript', script);
@@ -477,7 +498,7 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
     const queued = await assembled.app.inject({ method: 'POST', url: '/api/v1/jobs/' + accepted.jobId + '/retry', headers: auth });
     assert.equal(queued.statusCode, 200, 'BEHAVIORAL_RED: Script Job retry: ' + queued.body);
     assert.equal(queued.json().state, 'QUEUED'); assert.equal(queued.json().attempt, 0);
-    assert.equal(await scriptWorker().processNext(), true);
+    await drainUntilDone(accepted.jobId);
     const done = await assembled.app.inject({ method: 'POST', url: '/api/v1/jobs/' + accepted.jobId + '/retry', headers: auth });
     assert.equal(done.json().state, 'SUCCEEDED'); assert.equal(done.json().attempt, 1);
   });
@@ -490,7 +511,7 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
     const before = await rows(ready.project.id);
     const again = await assembled.app.inject({ method: 'POST', url: cancelUrl, headers: auth });
     assert.equal(again.statusCode, 200); assert.deepEqual(again.json(), cancelled.json());
-    assert.equal(await scriptWorker().processNext(), false);
+    await drainQueue();
     assert.deepEqual(await rows(ready.project.id), before, 'Cancelled work allocates no run or Script');
     checkError(await assembled.app.inject({ method: 'POST', url: '/api/v1/jobs/' + accepted.jobId + '/retry', headers: auth }), 409, 'JOB_NOT_RETRYABLE');
   });
@@ -514,7 +535,7 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
   });
   it('[CS-MVP-013] unchanged confirmations and draft edits still work during active Script work; the gate lifts afterwards', async () => {
     const ready = await readyProject();
-    await generate(ready);
+    const accepted = await generate(ready);
     for (const [url, schema] of [
       ['/api/v1/product-profiles/' + ready.profile.id + '/confirm', 'ProductProfile'],
       ['/api/v1/creative-setups/' + ready.setup.id + '/confirm', 'CreativeSetup'],
@@ -525,7 +546,7 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
     }
     const draft = await newSetupDraft(ready);
     assert.equal(draft.status, 'draft', 'Draft edits are not blocked');
-    assert.equal(await scriptWorker().processNext(), true);
+    await drainUntilDone(accepted.jobId);
     const confirmed = await assembled.app.inject({ method: 'POST', url: '/api/v1/creative-setups/' + draft.id + '/confirm', headers: auth });
     assert.equal(confirmed.statusCode, 200, 'Gate lifts after the Script Job is terminal: ' + confirmed.body);
   });

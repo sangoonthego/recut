@@ -171,8 +171,10 @@ async function observedProjectLock<T>(projectId: string, operation: () => Promis
   let observed = false;
   try {
     for (let i = 0; i < 100; i++) {
+      // A second row-lock waiter is blocked by the first waiter, not the holder, so count all waiters.
       const blocked = await database.pool.query<{ pid: number }>(
-        "select pid from pg_stat_activity where $1=any(pg_blocking_pids(pid)) and wait_event_type='Lock'", [pid]);
+        "select pid from pg_stat_activity where datname=current_database() and pid<>$1 and wait_event_type='Lock'"
+        + ' and cardinality(pg_blocking_pids(pid)) > 0', [pid]);
       if ((blocked.rowCount ?? 0) >= expectedWaiters) { observed = true; break; }
       await delay(10);
     }
@@ -238,6 +240,31 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     const ready = await readyProject();
     assert.ok(await observedProjectLock(ready.project.id,
       () => database.pool.query('select id from projects where id=$1 for update', [ready.project.id])));
+  });
+
+  it('[CS-MVP-012] overlapping worker ticks claim once', async t => {
+    const f = await controlled(t, { gated: true }), ready = await readyProject();
+    const accepted = await generate(f, ready);
+    const [a, b] = [f.process(), f.process()];
+    await within(f.called(), 5000, 'provider invocation');
+    f.release();
+    assert.deepEqual((await Promise.all([a, b])).sort(), [false, true]);
+    assert.equal((await runRows(accepted.id)).length, 1);
+  });
+  it('[CS-MVP-006] a failed regeneration keeps the published script visible', async t => {
+    const f = await controlled(t), ready = await readyProject(), { script } = await succeeded(f, ready);
+    f.set({ kind: 'throw', error: new ControlScriptError('provider-error', 'temporary', true) });
+    await generate(f, ready); await f.process();
+    const state = await scriptState(f, ready);
+    assert.equal(state.script?.id, script.id); assert.equal(state.job?.state, 'FAILED_RETRYABLE');
+  });
+  it('[CS-MVP-011] retry of a superseded failed job is SCRIPT_CONTEXT_STALE', async t => {
+    const f = await controlled(t), ready = await readyProject();
+    f.set({ kind: 'throw', error: new ControlScriptError('provider-error', 'temporary', true) });
+    const old = await generate(f, ready); await f.process();
+    f.set({ kind: 'ok' }); await generate(f, ready); await f.process();
+    const response = await retry(f, old.id);
+    assert.equal(response.statusCode, 409); assert.equal(response.json().code, 'SCRIPT_CONTEXT_STALE');
   });
 
   // CS-MVP-004 / CS-MVP-016 / CS-MVP-018 — atomic publication from one accepted snapshot
@@ -372,6 +399,23 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     assert.equal((await rows(ready.project.id)).scripts!.length, 1, 'Exactly one artifact');
     assert.equal(state.script?.version, 1);
     assert.deepEqual((await runRows(accepted.id)).map(r => r.status), ['failed', 'succeeded']);
+  });
+  // Review M2: a provider that fails after the attempt deadline must not raise an unhandled rejection,
+  // which would terminate the backend process under Node's default policy.
+  it('[CS-MVP-005] a provider failure after the attempt timeout is contained', async t => {
+    const f = await controlled(t, { gated: true, timeoutMs: 200 }), ready = await readyProject();
+    f.set({ kind: 'throw', error: new ControlScriptError('provider-error', 'late failure', true) });
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', record);
+    try {
+      const accepted = await generate(f, ready);
+      assert.equal(await within(f.process(), 5000, 'timed-out attempt'), true);
+      f.release();
+      await delay(100);
+      assert.deepEqual(unhandled, [], 'The late provider failure is handled');
+      assert.equal((await jobRow(accepted.id)).status, 'FAILED_RETRYABLE');
+    } finally { process.off('unhandledRejection', record); }
   });
 
   // CS-MVP-012 — generic cancellation and the claim/cancel race

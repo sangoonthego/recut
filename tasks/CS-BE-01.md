@@ -4955,3 +4955,43 @@ PERMITTED cites the exact family/name condition in human Task 5.4. STOP means ou
 | DB | [CS-MVP-014] a confirmation fault preserves the old approval and the new draft exactly | PERMITTED: DB 014 named confirm/save case |
 | DB | [CS-MVP-014] concurrent saves with the same revision have one winner and one revision conflict | PERMITTED: DB 014 named confirm/save case |
 | DB | [CS-MVP-014] concurrent generations with different keys allocate exactly one Job | STOP: outside permitted list |
+
+<a id="cs-mvp-m2-review-20261025"></a>
+## CS-MVP-M1 M2 review — 2026-10-25 (reviewer)
+
+**Verdict:** M2 (Tasks 4–5) accepted. All 11 "outside the permitted list" failures were reviewer-authored
+M0 test defects, not runtime defects; the agent's STOP was correct.
+
+**Test defects fixed (reviewer, M0 authorship):**
+- API isolation: the API suite shares one database without truncation, so a prior case's QUEUED Job
+  is the oldest and is claimed first (correct worker rule). `generated()` now ticks until its own Job
+  finishes (`drainUntilDone`); "never claimed"/"nothing queued" assertions drain the queue and then check
+  this project's rows instead of `processNext() === false`. Affected: CS-MVP-001 version/job×3, 003×2,
+  004, 011, 012, 013 (unchanged confirmations), 018 provider.
+- Lock observer: with row locks a second waiter queues behind the first waiter, so
+  `pg_blocking_pids` of the second returns the first waiter, not the holder; the helper now counts every
+  Lock waiter of the suite-owned database. Fixes DB "concurrent generations…" (and the Task 6 save case).
+
+**Withdrawn reviewer finding:** a late provider rejection after the attempt timeout does not raise an
+unhandled rejection — `Promise.race` attaches handlers to every input. The test written to prove it
+("a provider failure after the attempt timeout is contained") passed before any change; kept as a
+regression guard. No runtime change in this review.
+
+**Reviewed without finding:** project-then-Job locking everywhere; claim discovery without a row lock
+then project lock + `skip locked`; JSONB snapshot rebuild with stored digest and taskId/projectId binding;
+publish guards (RUNNING + claimed attempt + running run with config.attempt); stale context fails final
+SCRIPT_CONTEXT_STALE; version/parent/superseded drafts; one transaction per publish; recover() per Job;
+decideJobChange rules; inbound AppError mapping (boundaries forbid shared/errors in application);
+composition fake default, three workers, Job routing order; 21-route static count preserved.
+
+**Minor (deferred):** `changeJob('retry')` on a corrupt payload rewrites any status, including SUCCEEDED,
+to FAILED_FINAL; only reachable through manual DB corruption. A claim tick can return false when its
+candidate was locked/cancelled between discovery and lock while other Jobs are queued (agent ruling).
+
+**Verification (reviewer machine, Docker 28.4.0):** four Script suites 184 = 144 pass / 40 fail,
+0 cancelled; every failing name is in the Task 5.4 permitted list (save/fork/confirm, upstream gate,
+confirmation body, Swagger, DB 013 gate cases, DB 014 confirm/save). Typecheck, focused lint,
+boundaries PASS. Agent-reported (unchanged code since): Node regressions 91/91, db:test non-Script 40/40,
+BA 12/12, api-contracts 11/11, contracts/docs/scope/diff PASS.
+
+**Next:** M3 = Task 6 (save/fork/confirm) and Task 7 (upstream gates, confirmation body, Swagger).
