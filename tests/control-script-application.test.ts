@@ -177,7 +177,8 @@ function sized(result: Result, target: number) {
     startSeconds: order * 0.75, endSeconds: (order + 1) * 0.75,
     functionalRole: (order === 19 ? 'CTA' : 'DEMO') as Ai['ControlScriptContent']['scenes'][number]['functionalRole'],
     isCTA: order === 19, voiceOver: order === 19 ? result.content.cta : '', evidence: [],
-    onScreenText: '', visualDirection: 'Cận cảnh', cameraDirection: '', productDirection: { visible: true, action: '' },
+    // cameraDirection is optional but minLength 1 when present; an empty value would fail the schema first.
+    onScreenText: '', visualDirection: 'Cận cảnh', cameraDirection: 'Cận cảnh', productDirection: { visible: true, action: '' },
   }));
   result.content.scenes = scenes;
   const measure = () => Buffer.byteLength(JSON.stringify({ expectedRevision: 1, title: result.content.title, scenes: result.content.scenes }));
