@@ -10,12 +10,28 @@ allowed_paths:
   - tests/control-script-domain.test.ts
   - tests/control-script-application.test.ts
   - tests/database/control-script.test.ts
+  - server/src/modules/control-script/**
 protected_paths:
   - src/**
   - public/**
   - tests/frontend/**
   - tests/e2e/**
-  - server/**
+  - server/src/app/**
+  - server/src/shared/**
+  - server/src/infrastructure/**
+  - server/src/integrations/**
+  - server/src/workflows/**
+  - server/src/modules/auth/**
+  - server/src/modules/foundation/**
+  - server/src/modules/product-profile/**
+  - server/src/modules/creative-setup/**
+  - server/src/modules/creative-angle/**
+  - server/src/modules/job/**
+  - server/src/modules/experiment/**
+  - server/src/fastify-app.ts
+  - server/src/app.ts
+  - server/src/main.ts
+  - server/README.md
   - ai/**
   - contracts/**
   - database/**
@@ -4202,3 +4218,371 @@ it('[CS-MVP-007] decimal scene boundaries round-trip exactly through storage', a
 - Spec coverage: every CS-MVP group maps to Tasks 1–7; deferred features (consent, replay, takeover) have no task by design.
 - Known limitation kept visible: the five Script operations keep their frozen `x-recut-delivery: contract-only` metadata; flipping it is a later CONTRACT task. The static governance route count stays 21 because Script routes live in the module adapter.
 - Two known governance lifecycle failures remain out of scope.
+
+## CS-MVP-M1 M1 execution — 2026-10-25
+
+### Explicit human authorization
+
+"Tôi đã xem và duyệt checkpoint M0 (contract v1.2 + Test Contract v2 + baseline 178 case). Cho phép thực hiện M1 = Task 0–3 của kế hoạch CS-MVP-M1 M1–M4, chỉ trong server/src/modules/control-script/**. Không làm M2–M4."
+
+Baseline HEAD: `8fc7ef3`; branch: `feat/control-script-be`; initial working tree clean.
+Original task SHA-256: `8d566b3f5c372c1e0310c8dd70bebdde096bc6a9a2a228dc3686722d85452c8e`.
+
+Scope: M1 Task 0–3 only: authority/baseline, pure model/errors/content validation,
+input snapshot/context digest, provider/result ports and outbound AI adapters, explicit exports.
+Only the nine source paths specified by the human instruction may change; task edits are limited
+to frontmatter and this appended record. M2–M4, tests, contracts, database, AI, FE, other server
+files and dependencies are excluded. No branch creation, worktree, source copy, push or merge.
+Current-state stays unchanged until M4 per the explicit milestone instruction.
+
+Ruling: Apply the current instruction's narrower M1 paths and Task 0–3 boundary — explicit human
+milestone authority supersedes the broader implementation plan — using the broader scope would
+modify protected paths and implement unauthorized milestones.
+Ruling: Use the canonical repository and OS temporary evidence — explicit repository/worktree ban
+and milestone scope override skill workspace defaults — an extra tree would violate the contract.
+
+### Task 0 checkpoint and blocked report
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: BLOCKED at Task 0.4; M1 is NOT complete. M2–M4 not started.
+SUMMARY: Recorded the exact M0 review authorization and narrowed frontmatter to the approved M1
+module scope. Metadata passed. The mandatory pre-code baseline differs from the approved 178/3
+checkpoint because the owned PostgreSQL setup is unavailable. Stopped before Task 0.5 and all
+source implementation, as explicitly required.
+FILES CHANGED: tasks/CS-BE-01.md only (frontmatter + this appended M1 execution record).
+PRE-EXISTING CHANGES: NONE (initial working tree clean).
+ALLOWED PATH VIOLATIONS: NONE.
+PROTECTED PATH MODIFICATIONS: NONE; the explicit frontmatter revision is authorized by Task 0.2.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+TEST CONTRACT: M0 Test Contract v2; four Script test files unchanged.
+BASELINE: 178 tests / 0 pass / 86 fail / 92 cancelled / 0 skipped / 0 todo; exit 1.
+This is NOT the required 178 tests / 3 pass. Both API/DB suites failed their setup hook with
+UNAVAILABLE_SETUP: owned HTTP/PostgreSQL harness. Setup failure is not behavioral RED.
+CASE COVERAGE: M1 target 89 GREEN / 69 RED / 20 UNAVAILABLE_RUNTIME_SEAM NOT reached or claimed.
+The 86 pure cases have no module runtime; the other 92 cases were cancelled by setup failures.
+
+VALIDATION:
+
+| Command | Exit | Observed result |
+|---|---|---|
+| npm.cmd run task:check -- --task CS-BE-01 --validate | 0 | Task metadata PASS after the frontmatter edit |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 178 tests, 0 pass, 86 fail, 92 cancelled, 0 skip/todo; 2 setup-hook failures; duration 60971.4362 ms |
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine |
+| npm.cmd run docs:check | 0 | Documentation PASS; 57 effective Markdown, steady-state budget 32, authorized task excess 25 |
+| npm.cmd run task:check -- --task CS-BE-01 --base 8fc7ef3 | 0 | PASS; one changed path, this task record; path scope only |
+| git diff --check | 0 | PASS |
+
+Task 0.1–0.3 complete; Task 0.4 blocked; Task 0.5 and Tasks 1–3 NOT_RUN.
+No commit, staging, branch creation, push or merge. HEAD remains 8fc7ef3.
+Domain/application/fake-provider checks, typecheck, lint, boundaries, contracts and Node regressions
+were NOT_RUN: implementation did not start after the mandatory baseline HARD_STOP.
+The baseline TAP output was captured in the command's OS sandbox temp and its summary was read.
+That sandbox-temp path was unavailable to a subsequent command; no durable raw-log availability is claimed.
+
+BLOCKERS: The execution sandbox cannot access the Docker Desktop Linux engine named pipe.
+The owned PostgreSQL harness therefore cannot establish the required baseline; the evidence does
+not establish whether Docker Desktop is stopped. No shared DATABASE_URL was used or modified.
+DECISION NEEDED: No product/scope decision. Restore Docker engine access for this execution
+environment, then rerun Task 0.4 and require the exact 178/3 baseline before proceeding.
+FOLLOW-UP: Resume Task 0.4, then commit Task 0 and implement Tasks 1–3 if the gate matches.
+M2 = Task 4–5 remains a later milestone and is not authorized in this execution.
+CURRENT-STATE UPDATED: NO (explicitly deferred to M4).
+
+Ruling: Stop before the Task 0 commit and all runtime code after the baseline mismatch — the
+human instruction makes the exact 178/3 checkpoint mandatory — proceeding would lose the approved
+pre-code baseline and treat infrastructure failure as implementation evidence.
+
+### Baseline retry after human .env update — 2026-10-25
+
+The human requested another attempt after editing .env. Its contents were neither read nor printed;
+no environment file was changed by this execution. Existing task edits were preserved.
+
+TASK: CS-BE-01 / TYPE: BE / STATUS: BLOCKED at Task 0.4; M1 incomplete; M2–M4 not started.
+SUMMARY: Repeated the exact four-suite baseline; Docker access and PostgreSQL setup remain unavailable.
+FILES CHANGED: tasks/CS-BE-01.md only (this retry record appended to the existing M1 execution section).
+ALLOWED PATH VIOLATIONS: NONE. PROTECTED PATH MODIFICATIONS: NONE.
+CONTRACT MODIFICATIONS: NONE. OUT-OF-SCOPE CHANGES: NONE.
+
+VALIDATION (retry):
+
+| Command | Exit | Actual result |
+|---|---|---|
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine |
+| npm.cmd run task:check -- --task CS-BE-01 --validate | 0 | Task metadata PASS; npm warns about unknown env config http-proxy |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 178 tests, 0 pass, 86 fail, 92 cancelled, 0 skipped/todo; duration 11771.494 ms |
+
+CASE COVERAGE: All 86 pure-case failures report UNAVAILABLE_RUNTIME_SEAM: control-script/index.ts.
+The two API/DB suite hooks report UNAVAILABLE_SETUP: owned HTTP/PostgreSQL harness; their 92 tests
+are cancelled. No behavioral RED or M1 target 89/69/20 is claimed from this setup-blocked run.
+BLOCKERS: Docker Desktop Linux engine named-pipe access is denied in the execution sandbox.
+FOLLOW-UP: Restore engine access for this execution environment and rerun Task 0.4; require 178/3
+before Task 0.5 and source work. M2 = Task 4–5 remains outside the current authorization.
+CURRENT-STATE UPDATED: NO (deferred to M4). No source/test/contract edits, commit, push or merge.
+The existing baseline-stop ruling remains unchanged; changing .env does not waive that gate.
+
+### Task 0.4 resumed from human-run baseline — 2026-10-25
+
+The human pasted the actual output of the exact four-suite command run in CMD at
+D:\Hoclaptrinh\PBL6\recut outside the agent sandbox. Observed: 178 tests, 2 suites,
+3 pass, 175 fail, 0 cancelled, 0 skipped, 0 todo, duration 36098.4794 ms. All three
+owned PostgreSQL/upstream CONTROL tests passed. This matches the required pre-code 178/3 gate.
+No exit-code line was supplied: exit 1 is INFERRED from the failed Node tests, not directly observed.
+The four test SHA-256 values still match the original M0 baseline locally; HEAD is 8fc7ef3.
+This human-run evidence supersedes the baseline blocker for implementation; Docker access from
+the agent sandbox itself remains unverified/unavailable and full final SQL verification needs
+an environment with engine access. Earlier setup-failed attempts remain preserved above.
+
+Ruling: Accept the human-pasted exact-command 178/3 run as pre-code baseline evidence — the human
+ran the prescribed command in the canonical path and all three setup controls passed; local HEAD
+and four immutable test hashes still match — if run against different unreported source, baseline
+attribution could be wrong; final SQL verification must remain explicitly attributed.
+
+Task 0.1–0.4 complete; proceed with the authorized Task 0.5 commit, then Tasks 1–3 only.
+
+### M1 continuation — verified oracle conflict and Git blocker — 2026-10-25
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: BLOCKED; M1 incomplete, M2–M4 not started.
+SUMMARY: Rechecked the canonical branch/HEAD, tried the authorized Task 0.5 commit, and audited
+M1 frozen IO before implementation. Git cannot create its index lock. Independently, an existing
+M0 projection fixture contradicts the frozen scene schema. The explicit human STOP condition for
+an apparently incorrect M0 test applies; no source implementation was started.
+FILES CHANGED: tasks/CS-BE-01.md only (authorized frontmatter and appended M1 execution records).
+PRE-EXISTING PATHS: tasks/CS-BE-01.md was already dirty from this execution's earlier authorized
+records when this continuation began; all earlier content was preserved. The human's .env edits
+were neither read nor changed.
+ALLOWED PATH VIOLATIONS: NONE.
+PROTECTED PATH MODIFICATIONS: NONE.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+TEST CONTRACT: M0 Test Contract v2; all four test files remain unchanged.
+BASELINE: Human-run exact four-suite command: 178 tests, 3 pass, 175 fail, 0 cancelled/skipped/todo;
+three owned PostgreSQL/upstream controls PASS. Duration 36098.4794 ms. Exit 1 remains INFERRED
+because the pasted output contains no exit-code line.
+CASE COVERAGE: Required M1 89 GREEN / 69 RED / 20 UNAVAILABLE_RUNTIME_SEAM NOT reached or claimed.
+
+#### Verified frozen-schema / test conflict
+
+Affected cases in tests/control-script-application.test.ts:196:
+- [CS-MVP-017][CS-MVP-005] editable projection of exactly 65536 UTF-8 bytes passes.
+- [CS-MVP-017][CS-MVP-005] editable projection of exactly 65537 UTF-8 bytes fails.
+
+The original sized() helper at line 180 initializes cameraDirection to an empty string.
+After its padding loop, scenes 10–19 still have cameraDirection === '' for BOTH target sizes.
+contracts/schemas/foundation.json $defs.ControlScriptScene.properties.cameraDirection is
+{ type: 'string', minLength: 1, maxLength: 300 }. Camera direction is optional, but a present
+empty string is invalid. A source-grounded diagnostic extracted the original sized() function
+verbatim, transpiled it with the existing TypeScript package, and called the unchanged
+validateContract('ControlScriptGenerationResult', result). Both fixtures fail minLength at
+/content/scenes/10/cameraDirection through /content/scenes/19/cameraDirection.
+
+Consequences with the prescribed stage order: both fixtures must fail AI_SCHEMA_INVALID at
+stage 1. The first test expects acceptance; the second expects AI_SCRIPT_OUTPUT_INVALID at the
+later projection stage. Neither expectation can hold for these original fixtures without
+changing the fixture, weakening the frozen schema, or bypassing required schema validation.
+
+Concrete proposal for HUMAN REVIEW ONLY, not applied to any test file:
+In sized(), replace cameraDirection: '' with cameraDirection: 'Cố định'. Keep all expectations,
+both exact byte targets, and the frozen schema unchanged. An in-memory copy of the helper with
+this one replacement produced BOTH exact sizes (65536 and 65537) and passed the unchanged frozen
+result schema. This diagnostic does not claim end-to-end result-boundary acceptance.
+
+A second intermediate-gate nuance: the domain test loader requires scriptContextDigest for every
+test, so its Task 1 run cannot show all content tests GREEN while that export is absent until
+Task 2. This does not invalidate the final domain assertions; no placeholder or test change
+has been introduced to work around it.
+
+#### Validation actually executed in this continuation
+
+| Command / diagnostic | Exit | Actual evidence |
+|---|---|---|
+| git status --short; git branch --show-current; git rev-parse --short HEAD | 0 | feat/control-script-be, 8fc7ef3, only this task record dirty |
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine |
+| git add -- tasks/CS-BE-01.md | 128 | Unable to create .git/index.lock: Permission denied; conditional git commit was not reached |
+| PowerShell here-string piped to node --import tsx --input-type=module: exact original sized() + validateContract | 0 | Diagnostic succeeds in confirming both fixtures are SCHEMA=FAIL with ten minLength errors each; not a feature PASS |
+| PowerShell here-string piped to node --import tsx --input-type=module: in-memory proposed helper correction + validateContract | 0 | Exact 65536 and 65537 byte projections both SCHEMA=PASS; original test bytes unchanged |
+
+Original application-test SHA-256 after both probes:
+f28fc88e1b8a119dbcd9c96525ba623005d3f10f5a58df8160a7d7f2cc3f73f6.
+Runtime/type/lint/full SQL verification is NOT_RUN after this STOP; no runtime source exists yet.
+
+BLOCKERS:
+1. The two M0 projection fixtures need narrow human-authorized correction in the otherwise
+   prohibited test file; BE schema validation must not be weakened to accommodate them.
+2. The current sandbox denies Git index writes; no commit was created. Docker pipe access is
+   independently still denied, although the human demonstrated working Docker outside the sandbox.
+FOLLOW-UP: Human decision on the one fixture correction above; restore Git/Docker access to the
+execution environment (or perform required Git/SQL steps outside it), then resume Task 0.5 and
+Tasks 1–3. M2 = Task 4–5 remains a later, unauthorized milestone.
+CURRENT-STATE UPDATED: NO (explicitly deferred to M4).
+
+Ruling: Stop implementation on the verified projection-oracle conflict — the human explicitly
+requires STOP if an M0 test appears wrong, and frozen schema validation has priority — continuing
+would require an unauthorized test edit or incorrectly accepting schema-invalid output.
+Ruling: Prepare the smallest fixture correction only in memory, retaining exact size assertions
+and all source bytes — make the new decision concrete and reviewable without editing protected
+tests — if this correction is semantically insufficient, later boundary checks must still expose it.
+
+Post-record checks for this continuation: npm.cmd run docs:check -> exit 0 (57 effective Markdown,
+budget 32, authorized excess 25); npm.cmd run task:check -- --task CS-BE-01 --validate -> exit 0;
+npm.cmd run task:check -- --task CS-BE-01 --base 8fc7ef3 -> exit 0 (only this task path changed);
+git diff --check -> exit 0. Warnings: npm unknown env config http-proxy and Git LF-to-CRLF.
+All four original test hashes still match M0. HEAD 8fc7ef3, staging empty, no source module created.
+
+### Resume after reviewer correction — 2026-10-25
+
+Reviewer commit c4663046f54c608f3dfe0c9517036cd2c0f206aa changes only the projection fixture
+cameraDirection default and its explanation; all assertions remain unchanged. This is reviewer-owned
+pre-existing work, not an implementation-agent test modification. Original baseline HEAD 8fc7ef3
+remains recorded; resume HEAD is c466304.
+
+Ruling: tiếp tục sau khi reviewer sửa fixture ở c466304 — fixture 65536/65537 trước đó vi phạm cameraDirection minLength 1 — cái giá nếu sai: không có
+
+Ruling: The existing test loaders require all module exports before any case executes, so the
+intermediate Task 1/2 suites remain UNAVAILABLE until later M1 exports exist — preserve the oracle
+and avoid placeholder exports; verify the complete suites once Task 3 exists — cost if wrong:
+intermediate case-level feedback is delayed until the complete real entry is present.
+
+### M1 source implementation and verification report — 2026-10-25
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: BLOCKED at final M1 acceptance/commits. Task 1–3 source implemented; M1 is not declared
+complete because the required exact-fixture fake-provider smoke fails upstream of BE validation,
+SQL verification is unavailable in the sandbox, and Git writes are denied. M2–M4 not implemented.
+SUMMARY: Added the pure module model, safe errors, aggregate content validation, detached deeply
+frozen JSON snapshot/digest factory, context digest, provider/result ports, independent ordered
+result boundary and explicit fake/provider adapters. Domain/application 86/86 PASS; typecheck,
+focused lint, boundaries and contract drift PASS. Reviewer fixture correction c466304 is preserved.
+No service/repository/worker/routes/composition/upstream gate/Swagger scaffolding or placeholder export.
+
+FILES CHANGED (implementation-agent paths; exact):
+- server/src/modules/control-script/domain/model.ts
+- server/src/modules/control-script/domain/errors.ts
+- server/src/modules/control-script/domain/content-validation.ts
+- server/src/modules/control-script/application/input-snapshot.ts
+- server/src/modules/control-script/application/ports/provider.ts
+- server/src/modules/control-script/application/ports/result-boundary.ts
+- server/src/modules/control-script/adapters/outbound/ai/result-boundary.ts
+- server/src/modules/control-script/adapters/outbound/ai/provider.ts
+- server/src/modules/control-script/index.ts
+- tasks/CS-BE-01.md (frontmatter + appended M1 execution records only)
+
+PRE-EXISTING WORK: tasks/CS-BE-01.md already contained this execution's uncommitted authority and
+blocked reports. Reviewer commit c466304 changed tests/control-script-application.test.ts only;
+that committed correction is not an implementation-agent file edit. HEAD remains c466304.
+ALLOWED PATH VIOLATIONS: NONE.
+PROTECTED PATH MODIFICATIONS: NONE.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+TEST CONTRACT: M0 v2 plus the reviewer-owned fixture correction in c466304; all assertions unchanged.
+BASELINE: Human-run pre-code 178 tests / 3 pass / 175 fail / 0 cancelled/skipped/todo, as attributed
+above. The reviewer changed fixture content afterward without changing assertions or test counts.
+
+VALIDATION (commands and actual exits):
+
+| Command | Exit | Actual result |
+|---|---|---|
+| git add -- tasks/CS-BE-01.md | 128 | .git/index.lock Permission denied; conditional Task 0 commit not reached |
+| docker info --format '{{.ServerVersion}}' | 1 | Docker named-pipe Access is denied |
+| node --import tsx --test tests/control-script-domain.test.ts (before code) | 1 | 50 tests, 0 pass, 50 missing-runtime failures |
+| same domain command after Task 1 | 1 | 50 unavailable: test loader requires the Task 2 context-digest export for every case |
+| node scripts/check-boundaries.mjs (after Task 1) | 0 | PASS |
+| node --import tsx --test --test-name-pattern 'CS-MVP-016' tests/control-script-application.test.ts tests/control-script-domain.test.ts (after Task 2) | 1 | 17 tests, 1 pass, 16 unavailable: application loader also requires the Task 3 boundary export |
+| node --import tsx --test tests/control-script-domain.test.ts (after Task 2) | 0 | 50/50 PASS |
+| node --import tsx --test tests/control-script-application.test.ts (before Task 3) | 1 | 36 missing-boundary failures |
+| node --import tsx --test tests/control-script-domain.test.ts tests/control-script-application.test.ts (after Task 3) | 0 | 86/86 PASS, 0 skip/cancel/todo |
+| node --import tsx --test --test-name-pattern 'CS-MVP-016' tests/control-script-application.test.ts tests/control-script-domain.test.ts (final) | 0 | 17/17 PASS |
+| npm.cmd run typecheck | 0 | PASS |
+| ./node_modules/.bin/eslint.cmd on the nine new .ts files | 0 | PASS, no lint warnings |
+| node scripts/check-boundaries.mjs (final source) | 0 | FE/BE/AI boundaries PASS |
+| node scripts/contracts.mjs check | 0 | public and internal-ai drift checks PASS |
+| npm.cmd run docs:check | 0 | 57 effective Markdown, budget 32, authorized excess 25 |
+| npm.cmd run task:check -- --task CS-BE-01 --base 8fc7ef3 | 0 | PASS; 11 paths include the pre-existing reviewer test delta plus 10 implementation-agent paths |
+| git diff --check | 0 | PASS |
+| node --import tsx --test on every tests/*.test.ts except control-script* (default sandbox temp) | 1 | 91 tests, 86 PASS / 5 FAIL: four legacy Foundation rename EPERM failures and one downstream HTTP INTERNAL_ERROR |
+| same regression command with TEMP/TMP scoped to an explicitly writable OS temp directory | 0 | 91/91 PASS, 0 skip/cancel/todo; no source/test changes |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 178 tests: 86 PASS / 0 test FAIL / 92 cancelled, two UNAVAILABLE_SETUP suite hooks; duration 71490.13 ms |
+| exact-fixture fake-provider -> boundary one-off (command below) | 1 | ScriptProviderFailure AI_PROVIDER_ERROR, retryable=false; raw provider rejects before producing output |
+| direct raw provider diagnosis against original fixture and detached snapshot | 0 | Both throw ControlScriptError kind unsupported-configuration, same static claim-safety rejection; confirms this is not a BE-validator rejection |
+| manual getter/__proto__/aggregation checks via node --import tsx --input-type=module | 0 | Getter never invoked, own __proto__ retained as frozen data without changing prototype, multiple semantic issues aggregated |
+
+Regression log retained in OS temp:
+C:\Users\ACER\AppData\Local\Temp\recut-cs-m1-regression-e5a266e5950845959323a567a63c2b13\regression.tap.
+Warnings: npm unknown env config http-proxy, npm update notice (no installation performed), Git
+LF-to-CRLF notices, docs' existing authorized temporary excess. The protected tests/contracts/AI/FE
+have no implementation-agent diff against c466304. Three unchanged test hashes still match M0;
+reviewer-corrected application-test SHA-256 is
+1f0c264c4adc1671be3d0fa643e2d3e9ad809a74c8a93ce8882511a3745cdce5.
+
+Exact one-off smoke executed from the repository root using a PowerShell here-string piped to
+node --import tsx --input-type=module (no test file created):
+
+```typescript
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createFakeScriptProvider, createScriptSnapshot, createScriptResultBoundary }
+  from './server/src/modules/control-script/index.ts';
+const fixture = JSON.parse(readFileSync('contracts/fixtures/control-script-v1.json', 'utf8'));
+const snapshot = createScriptSnapshot(fixture.input);
+const provider = createFakeScriptProvider();
+const raw = await provider.generate(snapshot.snapshot);
+const parsed = createScriptResultBoundary().parseResult(raw, { snapshot, descriptor: provider.descriptor });
+assert.equal(parsed.taskId, snapshot.snapshot.taskId);
+assert.equal(parsed.provenance.inputDigest, snapshot.inputDigest);
+console.log('FAKE_PROVIDER_BOUNDARY_PASS scenes=' + parsed.content.scenes.length);
+```
+
+The expected success line was NOT printed. Calling the existing raw
+controlScriptProvider({ provider: 'fake' }).generate(...) directly fails for BOTH original fixture
+input and the snapshot copy with kind unsupported-configuration and static message:
+Selected promise, identity or CTA needs claim-safety review before offline generation.
+The provider's existing unsafeCopy predicate matches angle.candidate.proofDirection. This is an
+AI-owned input-acceptance issue before BE content validation. The wrapper correctly maps that
+existing error to AI_PROVIDER_ERROR / retryable=false, as required. No live provider was used.
+Changing BE validation cannot make the upstream provider emit a result, and swallowing this error
+would violate the prescribed mapping. The current scope prohibits fixing ai/** or fixtures.
+
+CASE COVERAGE: All 86 pure M1 cases are VERIFIED GREEN. Required full M1 89 GREEN / 69 RED /
+20 UNAVAILABLE_RUNTIME_SEAM remains TODO VERIFY outside the sandbox; it is not inferred from a
+setup-cancelled run. No SQL/API completion or complete M1 acceptance is claimed.
+BLOCKERS:
+- Existing fake provider rejects the mandated fixture input before output; requires reviewer/AI
+  owner resolution without weakening BE validation, test expectations or error classification.
+- .git writes are denied, so Task 0/1/2/3 planned commits were not created. All nine source files
+  remain untracked; task changes remain unstaged. No alternate Git write route was attempted.
+- Docker named-pipe permission prevents final owned SQL/API verification in this environment.
+FOLLOW-UP: Review the fake-provider/fixture incompatibility, obtain working Git/Docker execution,
+then rerun the mandated smoke/full suite and create the four planned commits from exact approved
+paths. Stop after Task 3; M2 = Task 4–5 remains a later milestone, not implemented here.
+CURRENT-STATE UPDATED: NO (explicit human instruction defers this to M4).
+
+Ruling: Complete reversible module source and runnable checks while Git commits are blocked —
+the user explicitly authorized finishing M1, and source paths remain writable — cost if wrong:
+review/integration must reconstruct the intended per-task commits from uncommitted work.
+Ruling: Use a fresh directory under the explicitly writable Windows OS temp root for regression
+TEMP/TMP — default sandbox temp atomic rename failed with EPERM; no test/source policy change —
+cost if wrong: default-temp behavior is not proved; both initial failure and final 91/91 are retained.
+Ruling: Stop acceptance on the raw fake-provider rejection, retaining its required error mapping —
+original input fails in AI before BE validation and AI/fixture edits remain prohibited — cost if
+wrong: M1 approval waits for reviewer/AI-owner resolution rather than hiding the incompatibility.
+Review: self-review only; no independent source review or commit success is claimed. Source imports,
+actual exports, stage-scoped errors and JSON data-descriptor handling were inspected against the
+approved plan. The external reviewer remains responsible for the requested final review.
+
+Post-report verification: docs:check, metadata --validate, original-base scope check and
+ git diff --check all exit 0; source remains unchanged since the passing 86-case/type/lint checks.
+Named initial default-temp regression failures (all PASS on the explicitly writable-temp rerun),
+all in tests/foundation.test.ts:
+- durable commands replay across restart, preserve versions and reject owner/payload conflicts
+- retryable failure reuses job; cancellation and restart recovery are durable
+- invalid AI output cannot create a business artifact
+- transient retry budget is bounded and a second repository owner is rejected
+- HTTP startup, generated client, errors, authorization and async response contract
+
+Final inventory: 9 untracked module source files + modified task record; no staged files or new
+commits; HEAD c466304. The reviewer-owned test commit is the only test delta against original
+8fc7ef3. No implementation-agent test, AI, schema, contract, FE or other server modification.
