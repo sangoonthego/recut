@@ -3942,3 +3942,263 @@ M0 contract/test diff is recommended before M1; it is not claimed here.
 M0 stops here as approved. Next, after human review: apply the recorded M1..M4 BE source permission to this
 frontmatter and implement M1 (domain/factory/boundary) → M2 (repository/service/worker) → M3 (routes,
 upstream gates, composition, Swagger) → M4 (full verification, review, current-state).
+
+<a id="cs-mvp-impl-plan-20261025"></a>
+## CS-MVP-M1 M1–M4 Implementation Plan — PROPOSED 2026-10-25
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Read only this section, the [M0 report](#cs-mvp-m0-report-20261025), the [MVP plan](#cs-mvp-plan-20261024) §1–§4 and the files each task names. Do not load the historical sections of this file.
+
+**Goal:** Turn the M0 baseline (178 variants: 3 GREEN / 69 RED / 106 UNAVAILABLE) fully GREEN by implementing the five Control Script APIs with the fake provider, PostgreSQL persistence, edit/fork/confirm, retry/cancel, upstream gates and single-instance restart recovery.
+
+**Architecture:** New module `server/src/modules/control-script/` (Clean/Hexagonal): pure domain rules, application use-cases and ports, an outbound PostgreSQL adapter, an outbound AI adapter wrapping the existing deterministic provider, and an inbound HTTP adapter. App composition wires it next to the existing Profile/Setup/Angle services; the Script worker joins the existing worker list and dispatcher. Upstream repositories receive one injected "Script work active" check executed inside their existing project-locked transaction.
+
+**Tech Stack:** TypeScript, Fastify, Drizzle/PostgreSQL 18, node:test + tsx, Testcontainers (Docker must run), Ajv via `contracts/runtime.ts`. No new dependency.
+
+**Spec:** contracts/frozen/control-script-mvp-v1.2.json and docs/product/control-script-contract.md (Lifecycle, Versioning, Confirmation, Stale Context, Error Codes, Async Job Semantics, [MVP wire v1.2](../docs/product/control-script-contract.md#mvp-wire-v12)); the four M0 test files are the executable acceptance oracle.
+
+### Global Constraints
+
+- Tests are the oracle. Do not edit an M0 assertion to make code pass. Only add the Review Focus tests below. If an M0 test looks wrong, stop that task and report the exact case; the reviewer decides.
+- Writable paths (applied by Task 0): `server/src/modules/control-script/**`, the 15 integration paths of [MVP plan §7](#cs-mvp-plan-20261024), `server/README.md`, the four Script test files, this task file and `docs/report/current-state.md`. Importing other existing files is allowed; editing them is not.
+- Never modify: `contracts/**`, `database/**`, `drizzle/**`, migrations, `src/**`, `ai/**`, `tests/governance/**`, `tests/fixtures/**`, `package.json`, `package-lock.json`, `.env*`, AGENTS.md, CLAUDE.md.
+- No schema/migration change; reuse `jobs`, `ai_runs`, `scripts`, `script_scenes` exactly as defined in `server/src/shared/database/schema.ts`.
+- Provider: fake only (`controlScriptProvider({ provider: 'fake' })`); never read `RECUT_AI_PROVIDER` for Script, never call a live model.
+- Domain/application files import only their own module's domain/application files, `server/src/shared/kernel/**` and `node:crypto` (enforced by `scripts/check-boundaries.mjs`). Generated DTOs, Fastify, Drizzle, `contracts/runtime` and `ai/**` are adapter-only.
+- No provider await inside a DB transaction. All lifecycle writes lock the project row first (`select … from projects where id = $1 for update`), then the job row.
+- Error envelope: throw `AppError(status, code, message)` from `server/src/shared/errors.ts`; never put raw provider text, SQL or input content in messages.
+- Windows: run npm scripts as `npm.cmd`; Docker Desktop must be running for API/DB suites; never use a shared Neon `DATABASE_URL`.
+- Commit after every task with the message given; end every message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No push.
+
+### Physical mapping (decided; no schema change)
+
+| Concept | Storage |
+|---|---|
+| Script Job | `jobs.job_type='CONTROL_SCRIPT'`, `idempotency_key`=key, `payload={ input: <accepted snapshot> }`, `max_attempts=3`, `target_type='creative-angle'`, `target_id`=angle id; RUNNING `stage='GENERATING'`; `result={ kind:'CONTROL_SCRIPT', id, version }`; `error_code`, `error_message='Control Script generation could not complete.'` |
+| Active Script work | a `CONTROL_SCRIPT` job of the project with status `QUEUED` or `RUNNING` (FAILED_RETRYABLE is not active) |
+| Run | one `ai_runs` row per attempt: `capability='control-script-generation'`, descriptor fields, `input_snapshot`=job input, `config={ configurationVersion, simulated, attempt, timeoutMs }`, `status running→succeeded|failed`, `error_code`, `latency_ms` (observed; NULL on timeout), `output_snapshot` = validated result on success |
+| Script row | `scripts`: `version_no`, `status` draft/confirmed/superseded (DTO draft/approved/superseded), `role='control'`, `language`, `angle_id`, `parent_script_id`, `ai_run_id` = generating run (forks copy it), `confirmed_by/at`; `features={ schemaVersion:'control-script-v1', revision, userEdited, updatedAt, jobId, context, title, durationSeconds, cta }` |
+| Scene row | `script_scenes`: `sort_order`=order, `start_ms/end_ms`=`toMilliseconds(seconds)`, `functional_role`, `voice_over`, `text_overlay`=onScreenText, `visual_direction`, `product_state`=productDirection, `metadata={ logicalId, cameraDirection, isCTA, evidence }`; DTO seconds = ms/1000; empty strings stay `''` |
+| DTO provenance | `output_snapshot.provenance` of the row's `ai_run_id` |
+
+### Decided rule order (the tests assume it)
+
+- **generate:** key `^[a-zA-Z0-9_-]{1,128}$` else 400 IDEMPOTENCY_KEY_REQUIRED → `validateContract('GenerateControlScriptRequest', body)` (422) → owned project else 404 → lock project → existing job with the same key: resolved current context digest equal to the job input's context digest → replay that job (any state), otherwise 409 IDEMPOTENCY_CONFLICT → prerequisites: latest **approved** Profile (else PROFILE_NOT_CONFIRMED), latest **approved** Setup (else CREATIVE_SETUP_NOT_CONFIRMED), the **selected** Angle of the latest SUCCEEDED Angle job whose input profile/setup ids equal those (else CREATIVE_ANGLE_NOT_CONFIRMED) → active Script work → 409 SCRIPT_GENERATION_ACTIVE → insert QUEUED job, `taskId = job id`. Response 202 `{ jobId, statusUrl:'/api/v1/jobs/<id>', simulated: descriptor.simulated }` + `Location`.
+- **save (PUT):** owned script else 404 → `validateContract('UpdateControlScriptRequest', body)` (422) → lock project → active work 409 SCRIPT_GENERATION_ACTIVE → context ≠ current 409 SCRIPT_CONTEXT_STALE → status superseded 409 SCRIPT_NOT_EDITABLE → `expectedRevision ≠ revision` 409 SCRIPT_REVISION_CONFLICT → title and scenes deep-equal current → return current DTO, no write → draft: not the latest project version 409 SCRIPT_NOT_EDITABLE, else content validation (422 VALIDATION_ERROR) then replace scenes, `revision+1`, `userEdited=true`, `updatedAt=now` → approved: a newer version exists 409 SCRIPT_NOT_EDITABLE, else validate then insert a new draft (`version=max+1`, `revision=1`, `parentScriptId`=approved id, same jobId/ai_run_id/context, `userEdited=true`); the approval is untouched.
+- **confirm:** owned else 404 → `validateContract('ConfirmControlScriptRequest', body)` → lock → active 409 SCRIPT_GENERATION_ACTIVE → stale 409 SCRIPT_CONTEXT_STALE → approved with equal revision → return unchanged → approved/superseded otherwise or draft not latest 409 SCRIPT_NOT_CONFIRMABLE → revision mismatch 409 SCRIPT_REVISION_CONFLICT → content validation 422 → previous confirmed row(s) → superseded, this row → confirmed with `confirmed_by/at`, `features.updatedAt=now`.
+- **publish (worker):** lock project → lock job: must be RUNNING with the claimed attempt, and the run `running` with `config.attempt` equal, else discard silently (stale/late) → current context digest ≠ input context → fail FINAL SCRIPT_CONTEXT_STALE → `version = max(version_no)+1`, older drafts → superseded, `parent_script_id` = latest script id (or null) → insert script, scenes, run succeeded, job SUCCEEDED + result, one transaction.
+- **failure classes:** boundary codes are FAILED_FINAL; `ControlScriptError` with `transient=true` or `provider-timeout`, any non-ControlScript Error and the attempt timeout → AI_PROVIDER_ERROR retryable; `provider-configuration`/`unsupported-configuration` → AI_PROVIDER_ERROR final; DB failure while publishing → best-effort fail with code INTERNAL_ERROR retryable. Retryable becomes FINAL when `attempt >= max_attempts`.
+- **Job retry/cancel (Script jobs):** same as Angle `changeJob`: cancel → CANCELLED replay, QUEUED/FAILED_RETRYABLE → CANCELLED, else 409 JOB_NOT_CANCELLABLE; retry → QUEUED/RUNNING/SUCCEEDED unchanged, FAILED_RETRYABLE with attempt < max and context current and it is the latest Script job → QUEUED, stale → 409 SCRIPT_CONTEXT_STALE, else 409 JOB_NOT_RETRYABLE.
+- **Upstream gate:** inside the existing transaction, after the project lock and after the unchanged-replay check, before any other lifecycle rule: active Script work → 409 SCRIPT_GENERATION_ACTIVE. Applies to Profile confirm, Setup confirm, Angle confirm and a new Angle generation (an existing same-key Angle replay stays valid).
+
+### Review Focus
+
+1. Scene timing roundtrip: decimal seconds such as 1.001/27.333 must read back exactly after the ms storage — Task 6 adds `[CS-MVP-007] decimal scene boundaries round-trip exactly through storage`.
+2. Two overlapping `processNext()` calls in one process must claim at most one job — Task 5 adds `[CS-MVP-012] overlapping worker ticks claim once`.
+3. Empty `voiceOver`/`onScreenText` must stay `''`, never `null`, in DTOs — Task 5 adds `[CS-MVP-004] empty scene text stays empty strings`.
+4. A failed newer generation must not hide the latest published Script: state keeps `script`, shows the failed `job` — Task 5 adds `[CS-MVP-006] a failed regeneration keeps the published script visible`.
+5. Retry of an older FAILED_RETRYABLE job after a newer Script job exists is stale — Task 5 adds `[CS-MVP-011] retry of a superseded failed job is SCRIPT_CONTEXT_STALE`.
+
+### File structure
+
+All new files are under `server/src/modules/control-script/`.
+
+| File | Responsibility |
+|---|---|
+| `domain/model.ts` | Core-owned records: `ScriptJson`, `ScriptScene`, `ScriptContent`, `ScriptSetupSnapshot`, `ScriptSources`, `ScriptInput`, `ScriptContext`, `ScriptProvenance`, `ScriptResult` (structural, no generated types) |
+| `domain/errors.ts` | `ScriptValidationError` (`issues: { path: string; reason: string }[]`), `ScriptBoundaryError` (`code`: AI_SCHEMA_INVALID, AI_IDENTITY_MISMATCH, AI_PROVENANCE_MISMATCH, AI_SCRIPT_OUTPUT_INVALID), `ScriptLifecycleError` (codes listed in Task 4) |
+| `domain/lifecycle.ts` | Pure decisions on core records: `decideSave`, `decideConfirm`, `decideJobChange` — the decided rule order lives here, not in SQL |
+| `domain/content-validation.ts` | `toMilliseconds`, `validateScriptContent` |
+| `application/input-snapshot.ts` | `createScriptSnapshot`, `scriptContextDigest`, `ScriptSnapshot` type |
+| `application/ports/provider.ts` | `ScriptProvider` port (`descriptor`, `generate(input)`) and `ScriptProviderFailure` (normalized provider error) |
+| `application/ports/repository.ts` | `ControlScriptRepository` port (Tasks 4–6) |
+| `application/ports/result-boundary.ts` | `ScriptResultBoundary` port |
+| `application/use-cases/control-script-service.ts` | `ControlScriptService` (HTTP-facing use-cases + worker loop) |
+| `adapters/outbound/ai/result-boundary.ts` | Ajv/contract validation + mapping into core records |
+| `adapters/outbound/ai/provider.ts` | `wrapControlScriptProvider` (normalizes `ControlScriptError`) and `createFakeScriptProvider` |
+| `adapters/outbound/persistence/postgres-repository.ts` | `PostgresControlScriptRepository`, `hasActiveScriptWork(tx, projectId)` |
+| `adapters/inbound/http/routes.ts` | `registerControlScriptRoutes(app, service)` |
+| `index.ts` | explicit exports only (listed per task) |
+
+---
+
+### Task 0: Authority, scope and baseline check
+
+**Files:** Modify `tasks/CS-BE-01.md` (frontmatter + record).
+
+- [ ] **Step 1:** Confirm the human approved the M0 checkpoint in chat; quote it in a new record `## CS-MVP-M1 M1–M4 execution` at the end of this file. Without that quote, stop.
+- [ ] **Step 2:** In the frontmatter add to `allowed_paths`: `server/src/modules/control-script/**`, `server/README.md` and the 15 integration paths of MVP plan §7; remove `server/**` from `protected_paths` and add back as protected: `server/src/shared/database/**`, `server/src/infrastructure/**`, `server/src/modules/auth/**`, `server/src/modules/foundation/**`. Leave every other protection.
+- [ ] **Step 3:** Run `npm.cmd run task:check -- --task CS-BE-01 --validate` — Expected: `Task metadata PASS: CS-BE-01`.
+- [ ] **Step 4:** Re-run the baseline once: `node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts` — Expected: 178 tests, 3 pass (exit 1). Any other count: stop.
+- [ ] **Step 5: Commit** `chore(control-script): open M1–M4 source scope`.
+
+### Task 1: Domain model, errors and content validation (M1)
+
+**Files:** Create `domain/model.ts`, `domain/errors.ts`, `domain/content-validation.ts`, `index.ts`. Test: `tests/control-script-domain.test.ts` (all cases except the context-digest case, which Task 2 owns).
+
+**Interfaces — Produces:**
+- `toMilliseconds(seconds: number): number`
+- `validateScriptContent(content: ScriptContent, setup: ScriptSetupSnapshot, sources: ScriptSources): void` — throws `ScriptValidationError`
+- `index.ts` exports `toMilliseconds`, `validateScriptContent`, `ScriptValidationError`, `ScriptBoundaryError` and the model types.
+
+- [ ] **Step 1:** Run `node --import tsx --test tests/control-script-domain.test.ts` — Expected: all UNAVAILABLE_RUNTIME_SEAM.
+- [ ] **Step 2:** Implement `toMilliseconds`: reject non-finite, negative, `!Number.isSafeInteger(Math.round(s*1000))`, and `Math.abs(s*1000 - Math.round(s*1000)) > 1e-6`; return the rounded integer.
+- [ ] **Step 3:** Implement `validateScriptContent`, comparing in integer ms: 1–20 scenes; `order` equals index; unique `id`; first start 0, last end = Setup `durationSeconds`, each start = previous end, every end > start; `visualDirection.trim()` non-empty; at least one `productDirection.visible`; `language`, `durationSeconds`, `cta` equal Setup (absent Setup CTA ⇒ `cta === ''` and no `isCTA` or CTA role); with a CTA, every CTA-role scene has `isCTA`, at least one `isCTA` scene contains the exact CTA in `voiceOver` or `onScreenText`; PROOF/OFFER roles need ≥ 1 evidence item; evidence pointers start with `/`, decode `~1`→`/` then `~0`→`~`, reject any other `~` escape, walk own properties only (`Object.hasOwn`), bound array indexes; `source` selects `product-profile`→profile, `creative-setup`→setup, `creative-angle`→angle; string values must equal exactly, others equal `JSON.stringify(value)`; reject in every text field (voiceOver, onScreenText, visualDirection, cameraDirection, productDirection.action) the unsafe claim patterns `/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/i` (never a bare `lâm sàng`: safe disclaimers must pass) unless the exact phrase occurs in the Profile `claims` facts. Collect all issues, then throw one `ScriptValidationError`.
+- [ ] **Step 4:** Run the domain file — Expected: every case PASS except `[CS-MVP-016] context digest…` (still UNAVAILABLE). If the disclaimer corpus in the frozen fixture fails, narrow the regex to the failing phrase only; never add fixture-specific allowlists.
+- [ ] **Step 5:** `node scripts/check-boundaries.mjs` — Expected: `FE/BE/AI boundaries passed`.
+- [ ] **Step 6: Commit** `feat(control-script): add pure content validation`.
+
+### Task 2: Snapshot factory and context digest (M1)
+
+**Files:** Create `application/input-snapshot.ts`; modify `index.ts`. Tests: `tests/control-script-application.test.ts` `[CS-MVP-016]` cases and the domain context-digest case.
+
+**Interfaces — Produces:**
+- `type ScriptSnapshot = Readonly<{ snapshot: ScriptInput; inputDigest: string }>`
+- `createScriptSnapshot(raw: unknown): ScriptSnapshot`
+- `scriptContextDigest(projectId: string, context: Omit<ScriptContext, 'contextDigest'> & { contextDigest?: string }): string`
+
+- [ ] **Step 1:** Run `node --import tsx --test --test-name-pattern "CS-MVP-016" tests/control-script-application.test.ts tests/control-script-domain.test.ts` — Expected: FAIL (UNAVAILABLE).
+- [ ] **Step 2:** Implement `createScriptSnapshot`: recursive copy that rejects functions, symbols, bigint, `undefined` members, non-finite numbers, non-plain objects (`Object.getPrototypeOf(v) !== Object.prototype && !== null`, so `Date` fails), accessors and cycles (WeakSet); object keys sorted with the default `Array.prototype.sort()` (UTF-16), arrays kept in order; deep-freeze the copy; `inputDigest = sha256(JSON.stringify(copy))` hex; return `Object.freeze({ snapshot, inputDigest })`. Throw `ScriptValidationError` with path issues.
+- [ ] **Step 3:** Implement `scriptContextDigest` = sha256 hex of `JSON.stringify(['control-script-v1', projectId, profileId, profileVersion, setupId, setupVersion, angleId, angleBatch, angleGenerationId])`; ignores `contextDigest`.
+- [ ] **Step 4:** Export both and `ScriptSnapshot` from `index.ts`; run the Step 1 command — Expected: PASS.
+- [ ] **Step 5: Commit** `feat(control-script): add branded input snapshot factory`.
+
+### Task 3: Result boundary and provider adapter (M1)
+
+**Files:** Create `application/ports/provider.ts`, `application/ports/result-boundary.ts`, `adapters/outbound/ai/result-boundary.ts`, `adapters/outbound/ai/provider.ts`; modify `index.ts`. Test: remaining cases of `tests/control-script-application.test.ts`.
+
+**Interfaces — Produces:**
+- `interface ScriptProviderDescriptor { readonly provider: string; readonly model: string; readonly modelVersion: string; readonly promptVersion: string; readonly configurationVersion: string; readonly simulated: boolean }`
+- `interface ScriptProvider { readonly descriptor: ScriptProviderDescriptor; generate(input: ScriptInput): Promise<unknown> }`
+- `interface ScriptResultBoundary { parseResult(raw: unknown, expected: { snapshot: ScriptSnapshot; descriptor: ScriptProviderDescriptor }): ScriptResult }`
+- `createScriptResultBoundary(): ScriptResultBoundary` (exported from `index.ts`)
+- `class ScriptProviderFailure extends Error { constructor(readonly code: 'AI_PROVIDER_ERROR', readonly retryable: boolean) }` in `application/ports/provider.ts`
+- `wrapControlScriptProvider(raw: ControlScriptProvider): ScriptProvider` in `adapters/outbound/ai/provider.ts`: passes a `structuredClone` of the frozen snapshot; maps `ControlScriptError` with `transient` or kind `provider-timeout`/`provider-error` → `ScriptProviderFailure('AI_PROVIDER_ERROR', true)`, kinds `provider-configuration`/`unsupported-configuration` → `(…, false)`, `malformed-output` → `ScriptBoundaryError('AI_SCHEMA_INVALID')`, `invalid-output` → `ScriptBoundaryError('AI_SCRIPT_OUTPUT_INVALID')`, `provenance-mismatch` → `ScriptBoundaryError('AI_PROVENANCE_MISMATCH')`; any other error → `ScriptProviderFailure('AI_PROVIDER_ERROR', true)`
+- `createFakeScriptProvider(): ScriptProvider` = `wrapControlScriptProvider(controlScriptProvider({ provider: 'fake' }))`
+
+- [ ] **Step 1:** Run `node --import tsx --test tests/control-script-application.test.ts` — Expected: boundary cases FAIL.
+- [ ] **Step 2:** Implement `parseResult` with stage-scoped mapping: raw not a plain object, or `validateContract('ControlScriptGenerationResult', raw)` fails → AI_SCHEMA_INVALID; `raw.taskId !== snapshot.taskId` → AI_IDENTITY_MISMATCH; provenance `provider/modelVersion/promptVersion/configurationVersion/simulated` ≠ descriptor or `inputDigest` ≠ `snapshot.inputDigest` → AI_PROVENANCE_MISMATCH; `validateScriptContent(content, snapshot.setup, snapshot)` throws → AI_SCRIPT_OUTPUT_INVALID; `Buffer.byteLength(JSON.stringify({ expectedRevision: 1, title, scenes })) > 65536` → AI_SCRIPT_OUTPUT_INVALID. Return a `structuredClone`. Unexpected errors are rethrown unchanged.
+- [ ] **Step 3:** Run the application file — Expected: all PASS.
+- [ ] **Step 4:** Run `node --import tsx --test tests/control-script-domain.test.ts tests/control-script-application.test.ts` — Expected: 86/86 PASS; `node scripts/check-boundaries.mjs` PASS.
+- [ ] **Step 5: Commit** `feat(control-script): add independent result boundary and fake provider adapter`.
+
+### Task 4: Acceptance, reads and composition (M2+M3 vertical slice)
+
+**Files:** Create `application/ports/repository.ts`, `application/use-cases/control-script-service.ts`, `adapters/outbound/persistence/postgres-repository.ts`, `adapters/inbound/http/routes.ts`. Modify `server/src/app/composition/backend.ts`, `server/src/app/bootstrap/start-backend.ts`, `server/src/fastify-app.ts`, `server/src/shared/persistence/postgresCreativeAngleRepository.ts` (add `export` to `mapAngles` only), `tests/backend-architecture.test.ts` (BA-TC-003 expects three workers). Tests: API `CS-MVP-002`, `CS-MVP-003` (except the after-completion case), `CS-MVP-006` empty state.
+
+**Interfaces — Produces:**
+- `class ControlScriptService` (application layer: no generated/Fastify/SQL imports) with `getState(ownerId, projectId)`, `getVersion(ownerId, scriptId)`, `generate(ownerId, projectId, key: string, body: unknown)`, `handlesJob(ownerId, jobId): Promise<boolean>`, `getJob`, `retryJob`, `cancelJob`, `save(ownerId, scriptId, body: unknown)`, `confirm(ownerId, scriptId, body: unknown)`, `processNext(): Promise<boolean>`, `recoverInterruptedJobs(): Promise<number>`. Wire-returning methods are typed `Promise<unknown>`: the repository adapter builds and `validateContract`s each DTO and the route's `send` validates again. Request bodies are schema-validated by the inbound adapter before the service call.
+- `domain/model.ts` adds `ScriptRecord { id; projectId; version; revision; status: 'draft' | 'approved' | 'superseded'; parentScriptId?: string; context: ScriptContext; content: ScriptContent; jobId: string; userEdited: boolean }`.
+- `class ScriptLifecycleError extends Error { code: 'NOT_FOUND' | 'IDEMPOTENCY_CONFLICT' | 'PROFILE_NOT_CONFIRMED' | 'CREATIVE_SETUP_NOT_CONFIRMED' | 'CREATIVE_ANGLE_NOT_CONFIRMED' | 'SCRIPT_GENERATION_ACTIVE' | 'SCRIPT_CONTEXT_STALE' | 'SCRIPT_NOT_EDITABLE' | 'SCRIPT_NOT_CONFIRMABLE' | 'SCRIPT_REVISION_CONFLICT' | 'JOB_NOT_RETRYABLE' | 'JOB_NOT_CANCELLABLE' }`; the service maps NOT_FOUND → 404 and every other code → 409 with the same code.
+- `interface ControlScriptCompositionOptions { provider?: ScriptProvider; timeoutMs?: number }` (default `timeoutMs` 120000).
+- `composeBackend(database, foundation, env, options?: { controlScript?: ControlScriptCompositionOptions })`; `ComposeAppOptions.controlScript?: ControlScriptCompositionOptions`; `FastifyAppServices.controlScript?: ControlScriptService`; worker `{ jobType: 'CONTROL_SCRIPT', recoverInterruptedJobs, processNext }` appended after CREATIVE_ANGLE.
+- `registerControlScriptRoutes(app: FastifyInstance, service: ControlScriptService): void` — synchronous `app.get/put/post` for the five paths (Fastify `:param` form), responses through `send` from `app/server/http.ts`; generate sets `Location`.
+
+- [ ] **Step 1:** Run `node --import tsx --test --test-name-pattern "CS-MVP-00[236]" tests/control-script.test.ts` — Expected: RED (404) as in M0.
+- [ ] **Step 2:** Implement repository `resolveContext(tx, projectId)` per the decided generate order, building the input `{ schemaVersion:'control-script-v1', taskId, projectId, profile, setup, angle }` from `profileDto(profileRecord(row, projectId))`, `creativeSetupRecord(row)` and the selected entry of `mapAngles(tx, projectId)`; `validateContract('ControlScriptGenerationInput', input)`; snapshot via `createScriptSnapshot`.
+- [ ] **Step 3:** Implement `accept`, `state`, `version`, `getJob` (Job DTO like `angleJob`, RUNNING stage `GENERATING`, error `{ code, message, details:{}, requestId:'job_'+id, retryable }`) and the generate order. State: `currentContext` only when prerequisites resolve; `script` = highest `version_no`; `approvedScript` = confirmed row whose context digest equals current; `contextCurrent` = script context digest equals current; `controlledVariantsReady` = approvedScript present; `job` = latest Script job by `created_at`. Validate every DTO with `validateContract` before returning.
+- [ ] **Step 4:** Wire composition, `ComposeAppOptions`, `FastifyAppServices`, routes, and Job routing in `fastify-app.ts`: `jobService` checks `controlScript.handlesJob` first, then Angle, then Profile. Update BA-TC-003 to `['PRODUCT_PROFILE', 'CREATIVE_ANGLE', 'CONTROL_SCRIPT']`.
+- [ ] **Step 5:** Run the Step 1 command — Expected: those cases PASS. Then `node --import tsx --test tests/backend-architecture.test.ts` — Expected: PASS; and `node --test tests/governance/api-contracts.test.mjs` — Expected: 11/11 (its static count of 21 `app.<method>` routes in fastify-app.ts must hold, so Script routes stay in `routes.ts`).
+- [ ] **Step 6: Commit** `feat(control-script): accept generation and serve Script state`.
+
+### Task 5: Worker execution, failures, retry/cancel and recovery (M2)
+
+**Files:** Modify `control-script-service.ts`, `postgres-repository.ts`, `routes.ts` (none expected), add Review Focus tests 2–5 to `tests/control-script.test.ts` / `tests/database/control-script.test.ts`. Tests: API `CS-MVP-001` job operations, `004`, `011`, `012`, `018` provider; DB `003`, `004`, `005`, `011`, `012`, `015`, `016`, `018`.
+
+**Interfaces — Consumes:** Task 3 `ScriptResultBoundary`, `ScriptProvider`, `ScriptProviderFailure`; Task 4 repository/service. **Produces:** `decideJobChange(input: { status: string; attempt: number; maxAttempts: number; operation: 'retry' | 'cancel'; contextCurrent: boolean; isLatest: boolean }): 'unchanged' | 'cancel' | 'requeue'` (throws `ScriptLifecycleError`), repository `claim()`, `beginRun(job, descriptor, timeoutMs)`, `complete(job, runId, result, latencyMs)`, `fail(job, runId, code, retryable, latencyMs | null)`, `recover()`, `changeJob(jobId, ownerId, 'retry'|'cancel')`.
+
+- [ ] **Step 1: Add Review Focus tests** (they must fail first):
+
+```typescript
+// tests/database/control-script.test.ts
+it('[CS-MVP-012] overlapping worker ticks claim once', async t => {
+  const f = await controlled(t, { gated: true }), ready = await readyProject();
+  const accepted = await generate(f, ready);
+  const [a, b] = [f.process(), f.process()];
+  await within(f.called(), 5000, 'provider invocation');
+  f.release();
+  assert.deepEqual((await Promise.all([a, b])).sort(), [false, true]);
+  assert.equal((await runRows(accepted.id)).length, 1);
+});
+it('[CS-MVP-006] a failed regeneration keeps the published script visible', async t => {
+  const f = await controlled(t), ready = await readyProject(), { script } = await succeeded(f, ready);
+  f.set({ kind: 'throw', error: new ControlScriptError('provider-error', 'temporary', true) });
+  await generate(f, ready); await f.process();
+  const state = await scriptState(f, ready);
+  assert.equal(state.script?.id, script.id); assert.equal(state.job?.state, 'FAILED_RETRYABLE');
+});
+it('[CS-MVP-011] retry of a superseded failed job is SCRIPT_CONTEXT_STALE', async t => {
+  const f = await controlled(t), ready = await readyProject();
+  f.set({ kind: 'throw', error: new ControlScriptError('provider-error', 'temporary', true) });
+  const old = await generate(f, ready); await f.process();
+  f.set({ kind: 'ok' }); await generate(f, ready); await f.process();
+  const response = await retry(f, old.id);
+  assert.equal(response.statusCode, 409); assert.equal(response.json().code, 'SCRIPT_CONTEXT_STALE');
+});
+// tests/control-script.test.ts
+it('[CS-MVP-004] empty scene text stays empty strings', async () => {
+  const ready = await readyProject(), { script } = await generated(ready);
+  const scenes = structuredClone(script.content.scenes); scenes[0]!.onScreenText = ''; scenes[0]!.voiceOver = '';
+  const saved = (await save(script, { scenes })).json<Script>();
+  assert.equal(saved.content.scenes[0]!.onScreenText, ''); assert.equal(saved.content.scenes[0]!.voiceOver, '');
+});
+```
+
+(The last case passes only after Task 6; keep it in this commit — it is RED until then.)
+- [ ] **Step 2:** Run `node --import tsx --test tests/database/control-script.test.ts` — Expected: FAIL/UNAVAILABLE.
+- [ ] **Step 3:** Implement `processNext`: `working` flag (return false if busy); `claim()` = `for update skip locked` oldest QUEUED Script job, set RUNNING, `attempt+1`, `stage='GENERATING'`, `started_at`; then outside any transaction `beginRun`, `performance.now()`, `Promise.race([provider.generate(snapshot copy), timeout(timeoutMs)])` (clear the timer after settle); on value → `boundary.parseResult` → `complete`; on error → `ScriptBoundaryError` final with its code, `ScriptProviderFailure` with its `retryable`, timeout `AI_PROVIDER_ERROR` retryable, anything else (e.g. a DB error in `complete`) `INTERNAL_ERROR` retryable → `fail`. If the deterministic provider's own output is rejected by `validateScriptContent`, the BE rule is too strict: fix the rule, never `ai/**`. A late provider settlement after the race is ignored. `complete` follows the decided publish order; `fail` updates only `status='RUNNING' and attempt=<claimed>`.
+- [ ] **Step 4:** Implement `recover()` like Angle `recover()` with code `WORKER_INTERRUPTED` for every RUNNING Script job (runs `running` → failed; no run created); and `changeJob` per the decided retry/cancel rules (lock project → lock job).
+- [ ] **Step 5:** Run `node --import tsx --test tests/database/control-script.test.ts` and `node --import tsx --test --test-name-pattern "CS-MVP-0(01|04|11|12|18)" tests/control-script.test.ts` — Expected: all PASS except DB `CS-MVP-013`/`014` save-confirm cases and the empty-text case (Tasks 6–7).
+- [ ] **Step 6: Commit** `feat(control-script): execute, fail, retry, cancel and recover Script jobs`.
+
+### Task 6: Save, fork and confirm (M2+M3)
+
+**Files:** Modify `control-script-service.ts`, `postgres-repository.ts`, `routes.ts`; add Review Focus test 1. Tests: API `CS-MVP-001` save/confirm, `006` current/stale, `007`–`010`, `017`; DB `CS-MVP-014`.
+
+**Interfaces — Produces:** in `domain/lifecycle.ts`, `decideSave(input: { script: ScriptRecord; request: { expectedRevision: number; title: string; scenes: ScriptScene[] }; activeWork: boolean; currentContextDigest?: string; latestVersion: number; sources: ScriptSources }): { kind: 'noop' } | { kind: 'update' | 'fork'; content: ScriptContent }` and `decideConfirm(input: { script: ScriptRecord; expectedRevision: number; activeWork: boolean; currentContextDigest?: string; latestVersion: number; sources: ScriptSources }): 'noop' | 'confirm'`, both in the decided order and calling `validateScriptContent` (its `ScriptValidationError` becomes 422 in the service).
+
+- [ ] **Step 1: Add the Review Focus test** to `tests/control-script.test.ts`:
+
+```typescript
+it('[CS-MVP-007] decimal scene boundaries round-trip exactly through storage', async () => {
+  const ready = await readyProject(), { script } = await generated(ready);
+  const scenes = structuredClone(script.content.scenes);
+  scenes[0]!.endSeconds = 1.001; scenes[1]!.startSeconds = 1.001;
+  const saved = await save(script, { scenes });
+  assert.equal(saved.statusCode, 200, saved.body);
+  const read = (await assembled.app.inject({ url: '/api/v1/control-scripts/' + script.id, headers: auth })).json<Script>();
+  assert.equal(read.content.scenes[0]!.endSeconds, 1.001); assert.equal(read.content.scenes[1]!.startSeconds, 1.001);
+});
+```
+
+- [ ] **Step 2:** Run `node --import tsx --test --test-name-pattern "CS-MVP-0(07|08|09|10|17)" tests/control-script.test.ts` — Expected: FAIL.
+- [ ] **Step 3:** Implement `save` and `confirm` exactly in the decided order. Content validation uses the generating run's `input_snapshot` (setup and sources) and maps `ScriptValidationError` to `AppError(422, 'VALIDATION_ERROR', …, { issues })` with path/reason only. Scenes are replaced in the same transaction (delete then insert). Any thrown error rolls back the whole transaction.
+- [ ] **Step 4:** Run Step 2 command, then the full API file and `node --import tsx --test --test-name-pattern "CS-MVP-014" tests/database/control-script.test.ts` — Expected: all PASS except API `CS-MVP-013` and the Swagger case.
+- [ ] **Step 5: Commit** `feat(control-script): save, fork and confirm Scripts`.
+
+### Task 7: Upstream gates, confirmation bodies and Swagger truth (M3)
+
+**Files:** Modify `server/src/shared/persistence/postgresProductProfileRepository.ts`, `postgresCreativeSetupRepository.ts`, `postgresCreativeAngleRepository.ts`, `server/src/modules/product-profile/repository.ts`, `server/src/modules/creative-setup/repository.ts`, `server/src/modules/creative-angle/repository.ts`, `server/src/workflows/generate-product-profile/service.ts`, `server/src/app/composition/backend.ts`, `server/src/fastify-app.ts`, `server/src/app/server/swagger.ts`. Tests: API `CS-MVP-013`, `CS-MVP-018` Swagger; DB `CS-MVP-013`; `tests/backend-swagger.test.ts`, `tests/database/backend-swagger.test.ts` unchanged and green.
+
+**Interfaces — Produces:** `hasActiveScriptWork(tx, projectId): Promise<boolean>` exported from the persistence adapter and `index.ts`; each upstream repository constructor gains an optional last parameter `scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false`; composition passes `hasActiveScriptWork`. New error codes: `CreativeSetupStateError` code union adds `'SCRIPT_GENERATION_ACTIVE'`; `CreativeAngleStateError` union adds it; product-profile gets `class ProductProfileConfirmationError extends Error { code: 'SCRIPT_GENERATION_ACTIVE' }` mapped by `ProductProfileApplicationService.confirmProfile` to `AppError(409, 'SCRIPT_GENERATION_ACTIVE', …)`.
+
+- [ ] **Step 1:** Run `node --import tsx --test --test-name-pattern "CS-MVP-013" tests/control-script.test.ts tests/database/control-script.test.ts` — Expected: FAIL.
+- [ ] **Step 2:** Profile confirm: inside its transaction first `select id from projects where id = owned.projectId for update`, reread the profile (approved ⇒ return unchanged), then the gate, then the existing writes. Setup confirm: gate after the `current.status === 'approved'` no-op. Angle confirm: gate after `chosen.status === 'selected'` no-op, before every other check; Angle `start`: gate after the same-key replay branch.
+- [ ] **Step 3:** In `fastify-app.ts` add `assertEmptyConfirmationBody(body: unknown)` used by the three confirm routes before the service call: `undefined` or a plain object with zero own keys passes; anything else throws `AppError(422, 'VALIDATION_ERROR', 'Confirmation accepts only an empty JSON object.')`.
+- [ ] **Step 4:** In `swagger.ts` label an operation `[NOT IMPLEMENTED]` only when it is contract-only **and** `!app.hasRoute({ method, url: path.replace(/\{(\w+)\}/g, ':$1') })`.
+- [ ] **Step 5:** Run Step 1 command plus `node --import tsx --test tests/backend-swagger.test.ts tests/database/backend-swagger.test.ts tests/control-script.test.ts` — Expected: all PASS (backend-swagger apps without the Script service keep the five labels).
+- [ ] **Step 6: Commit** `feat(control-script): gate upstream changes and document live Script routes`.
+
+### Task 8: Full verification, review and delivery (M4)
+
+**Files:** Modify `tasks/CS-BE-01.md`, `docs/report/current-state.md`, `server/README.md` (FUTURE Control Script line → implemented placement, keep under the 800-token guide limit).
+
+- [ ] **Step 1:** Run and record exits: `node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts` (Expected: 178 + 6 Review Focus cases, all PASS, 0 skip); `npm.cmd test`; `npm.cmd run db:test`; `npm.cmd run typecheck`; `npm.cmd run lint`; `node scripts/contracts.mjs check`; `node scripts/check-boundaries.mjs`; `npm.cmd run docs:check`; `npm.cmd run test:governance` (Expected: only the two known docs-layout lifecycle failures); `npm.cmd run task:check -- --task CS-BE-01 --base 85eaaa7`; `git diff --check`.
+- [ ] **Step 2:** Request the independent whole-branch review (the human said the planner reviews after coding); fix Critical/Important findings with a failing test first.
+- [ ] **Step 3:** Update `server/README.md`, then replace the affected current-state facts in place (phase, capabilities, CS-BE-01 row, validation row, next work) and append the final report to this task with every standard field.
+- [ ] **Step 4: Commit** `feat(control-script): deliver MVP backend and verification record`.
+
+### Self-review
+
+- Spec coverage: every CS-MVP group maps to Tasks 1–7; deferred features (consent, replay, takeover) have no task by design.
+- Known limitation kept visible: the five Script operations keep their frozen `x-recut-delivery: contract-only` metadata; flipping it is a later CONTRACT task. The static governance route count stays 21 because Script routes live in the module adapter.
+- Two known governance lifecycle failures remain out of scope.
