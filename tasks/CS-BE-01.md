@@ -5244,3 +5244,32 @@ Additional actual test-level failure in both the combined Swagger command and db
 
 DB suite hook failures cancel their descendants; they are not independent behavioral failures.
 No skipped/cancelled/unrun gate is marked DONE or PASS.
+
+<a id="cs-mvp-m3-review-20261025"></a>
+## CS-MVP-M1 M3 review — 2026-10-25 (reviewer)
+
+**Verdict:** M3 (Tasks 6–7) accepted without change. The agent's NOT_RUN results were sandbox limits
+(Docker Access is denied, loopback EACCES, .git/index.lock); on the reviewer machine every gate ran.
+
+**Verification (reviewer machine, Docker 28.4.0, HEAD 90165ee + agent diff):**
+- four Script suites 185/185 PASS, 0 fail/cancel/skip (domain, application, API, owned-PostgreSQL)
+- Node regressions (tests/*.test.ts without Script) 91/91, including the Auth/startup cases that failed
+  only in the sandbox
+- npm run db:test 68/68 (Script DB, Auth, Foundation, Job regression, Swagger DB)
+- typecheck exit 0; lint 0 errors (20 pre-existing warnings); boundaries, contracts check, docs PASS;
+  api-contracts 11/11 (21-route static count kept); governance 165/167 with only the two known
+  docs-layout lifecycle failures; task:check --base 90165ee PASS; git diff --check clean
+
+**Reviewed without finding:** decideSave/decideConfirm order matches the decided rules (active → stale →
+superseded → revision → no-op → editability → content); order-insensitive structural equality for no-op;
+save/fork/confirm in one project-locked transaction with sources rebuilt from the generating run's JSONB
+input; fork leaves the approval untouched and copies job/run/context; confirm supersedes prior approvals;
+JSON-only bodies (415) and 422 issues limited to path/reason; gate positions (Profile locks the project
+first and rereads; Setup after its no-op; Angle confirm/start right after the project lock, before
+context(), with same-key/selected no-ops preserved); callbacks injected by composition, no upstream import
+of the Script module; Swagger labels only unregistered contract-only operations.
+
+**Minor (deferred):** none new. Earlier deferred minors (M1 snapshot enumerability, M2 corrupt-payload
+retry and claim tick) stand.
+
+**Next:** M4 = Task 8 — final verification record, server/README.md placement update, current-state.
