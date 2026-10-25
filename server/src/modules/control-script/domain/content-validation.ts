@@ -78,11 +78,10 @@ export function validateScriptContent(content: ScriptContent, setup: ScriptSetup
       voiceOver: scene.voiceOver, onScreenText: scene.onScreenText, visualDirection: scene.visualDirection,
       cameraDirection: scene.cameraDirection ?? '', 'productDirection/action': scene.productDirection.action,
     };
+    // Declared Profile claims are unverified input, never clinical or performance proof.
     for (const [field, text] of Object.entries(fields)) {
-      for (const match of text.matchAll(/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/gi)) {
-        if (!sources.profile.facts.claims.some(claim => claim.toLowerCase().includes(match[0].toLowerCase())))
-          issue(path + '/' + field, 'Unsupported safety or clinical claim.');
-      }
+      if (/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/i.test(text))
+        issue(path + '/' + field, 'Unsupported safety or clinical claim.');
     }
   }
   if (previousEnd !== undefined && duration !== undefined && previousEnd !== duration)

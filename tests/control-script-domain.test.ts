@@ -133,6 +133,13 @@ for (const field of ['voiceOver', 'onScreenText', 'visualDirection', 'cameraDire
     assert.throws(() => domain.validateScriptContent(content, fixture.input.setup, fixture.input));
   });
 }
+// SOT: declared user claims cannot become clinical/performance proof, so repeating one is still rejected.
+test('[CS-MVP-017] an unverified Profile claim does not license the same unsafe assertion', async () => {
+  const domain = await rules(), input = copy(fixture.input), content = copy(fixture.result.content);
+  input.profile.facts.claims = ['Đã chứng minh lâm sàng, chữa khỏi mụn vĩnh viễn'];
+  content.scenes[0]!.voiceOver = 'Đã chứng minh lâm sàng, chữa khỏi mụn vĩnh viễn';
+  assert.throws(() => domain.validateScriptContent(content, input.setup, input));
+});
 test('[CS-MVP-017] escaped JSON-pointer and exact nonstring evidence are accepted; unescaped path is rejected', async () => {
   const domain = await rules(), input = copy(fixture.input), content = copy(fixture.result.content);
   input.setup.voiceConfig = { 'creator/name': 'visible', enabled: true };

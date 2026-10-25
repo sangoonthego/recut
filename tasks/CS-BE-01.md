@@ -4058,7 +4058,7 @@ All new files are under `server/src/modules/control-script/`.
 
 - [ ] **Step 1:** Run `node --import tsx --test tests/control-script-domain.test.ts` — Expected: all UNAVAILABLE_RUNTIME_SEAM.
 - [ ] **Step 2:** Implement `toMilliseconds`: reject non-finite, negative, `!Number.isSafeInteger(Math.round(s*1000))`, and `Math.abs(s*1000 - Math.round(s*1000)) > 1e-6`; return the rounded integer.
-- [ ] **Step 3:** Implement `validateScriptContent`, comparing in integer ms: 1–20 scenes; `order` equals index; unique `id`; first start 0, last end = Setup `durationSeconds`, each start = previous end, every end > start; `visualDirection.trim()` non-empty; at least one `productDirection.visible`; `language`, `durationSeconds`, `cta` equal Setup (absent Setup CTA ⇒ `cta === ''` and no `isCTA` or CTA role); with a CTA, every CTA-role scene has `isCTA`, at least one `isCTA` scene contains the exact CTA in `voiceOver` or `onScreenText`; PROOF/OFFER roles need ≥ 1 evidence item; evidence pointers start with `/`, decode `~1`→`/` then `~0`→`~`, reject any other `~` escape, walk own properties only (`Object.hasOwn`), bound array indexes; `source` selects `product-profile`→profile, `creative-setup`→setup, `creative-angle`→angle; string values must equal exactly, others equal `JSON.stringify(value)`; reject in every text field (voiceOver, onScreenText, visualDirection, cameraDirection, productDirection.action) the unsafe claim patterns `/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/i` (never a bare `lâm sàng`: safe disclaimers must pass) unless the exact phrase occurs in the Profile `claims` facts. Collect all issues, then throw one `ScriptValidationError`.
+- [ ] **Step 3:** Implement `validateScriptContent`, comparing in integer ms: 1–20 scenes; `order` equals index; unique `id`; first start 0, last end = Setup `durationSeconds`, each start = previous end, every end > start; `visualDirection.trim()` non-empty; at least one `productDirection.visible`; `language`, `durationSeconds`, `cta` equal Setup (absent Setup CTA ⇒ `cta === ''` and no `isCTA` or CTA role); with a CTA, every CTA-role scene has `isCTA`, at least one `isCTA` scene contains the exact CTA in `voiceOver` or `onScreenText`; PROOF/OFFER roles need ≥ 1 evidence item; evidence pointers start with `/`, decode `~1`→`/` then `~0`→`~`, reject any other `~` escape, walk own properties only (`Object.hasOwn`), bound array indexes; `source` selects `product-profile`→profile, `creative-setup`→setup, `creative-angle`→angle; string values must equal exactly, others equal `JSON.stringify(value)`; reject in every text field (voiceOver, onScreenText, visualDirection, cameraDirection, productDirection.action) the unsafe claim patterns `/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/i` (never a bare `lâm sàng`: safe disclaimers must pass); declared Profile `claims` are unverified input and never license these phrases (SOT: Exact editable content and validation allocation). Collect all issues, then throw one `ScriptValidationError`.
 - [ ] **Step 4:** Run the domain file — Expected: every case PASS except `[CS-MVP-016] context digest…` (still UNAVAILABLE). If the disclaimer corpus in the frozen fixture fails, narrow the regex to the failing phrase only; never add fixture-specific allowlists.
 - [ ] **Step 5:** `node scripts/check-boundaries.mjs` — Expected: `FE/BE/AI boundaries passed`.
 - [ ] **Step 6: Commit** `feat(control-script): add pure content validation`.
@@ -4586,3 +4586,37 @@ all in tests/foundation.test.ts:
 Final inventory: 9 untracked module source files + modified task record; no staged files or new
 commits; HEAD c466304. The reviewer-owned test commit is the only test delta against original
 8fc7ef3. No implementation-agent test, AI, schema, contract, FE or other server modification.
+
+<a id="cs-mvp-m1-review-20261025"></a>
+## CS-MVP-M1 M1 review — 2026-10-25 (reviewer)
+
+**Verdict:** M1 accepted after one review fix. Agent work committed unchanged as 0ecd946 (its sandbox
+could not write .git/index.lock); the fix is a separate commit.
+
+**Blocker disposition (provider smoke):** The frozen fixture's `angle.candidate.proofDirection`
+("Demo trực quan, không khẳng định lâm sàng") is a disclaimer containing "lâm sàng"; the AI-owned
+deterministic provider refuses every "lâm sàng" by design (`unsafeCopy`), so it never produces output
+for that fixture. Real Angle output cannot contain the term (`riskyAngleClaim` filters proofDirection),
+so production journeys are unaffected. Not a BE defect; no ai/** or fixture change. Smoke rerun with only
+that field replaced: deterministic output passes the BE boundary (6 scenes), with and without Setup CTA.
+The M1 prompt's "use the frozen fixture" smoke instruction was the reviewer's error.
+
+**Finding fixed (Important):** `validateScriptContent` allowed an unsafe phrase whenever a Profile
+`claims` entry contained it. The SOT forbids promoting declared user claims to clinical/performance
+proof; the exception came from this plan's Task 1 text (now corrected). Test
+"[CS-MVP-017] an unverified Profile claim does not license the same unsafe assertion" RED → GREEN.
+
+**Reviewed without finding:** ordered boundary codes and stage-scoped catches; detached result; deep-
+frozen snapshot without getter execution, UTF-16 key order, array-hole/extra-property rejection;
+own-property JSON pointer walk with array bounds; provider error normalization; explicit index exports;
+domain/application import boundaries.
+
+**Verification (reviewer machine, Docker available):** four Script suites 178 = 89 GREEN / 69 RED /
+20 UNAVAILABLE_RUNTIME_SEAM, 0 setup (before the fix; the fix touches only domain rules not reached by
+API/DB cases); domain + application 87/87 after the fix (one added case); typecheck, focused lint,
+boundaries, contracts check, task:check scope (--base 8fc7ef3) PASS.
+
+**Minor (deferred):** non-enumerable own data properties become enumerable in the snapshot copy;
+null-prototype objects are copied with Object.prototype. Neither occurs in JSON-derived input.
+
+**Next:** M2 (Tasks 4–5) needs its own prompt and the 15 integration paths opened in the frontmatter.
