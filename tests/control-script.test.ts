@@ -24,6 +24,12 @@ const environment: NodeJS.ProcessEnv = {
   AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
 };
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+// PostgreSQL JSONB does not keep key order on read, so the stored snapshot is re-presented with
+// UTF-16 key order (the frozen MVP factory rule) before hashing. Arrays and values stay untouched.
+const sortKeys = (value: unknown): unknown => Array.isArray(value) ? value.map(sortKeys)
+  : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys((value as Record<string, unknown>)[key])])) : value;
+const snapshotDigest = (stored: unknown) => sha(JSON.stringify(sortKeys(stored)));
 
 async function rows(projectId: string) {
   const result = await database.pool.query(
@@ -336,7 +342,7 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
     assert.equal(finished.state, 'SUCCEEDED'); assert.equal(finished.attempt, 1);
     assert.deepEqual(finished.result, { kind: 'CONTROL_SCRIPT', id: script.id, version: 1 });
     const saved = await database.pool.query('select payload from jobs where id=$1', [jobId]);
-    assert.equal(script.provenance.inputDigest, sha(JSON.stringify(saved.rows[0].payload.input)),
+    assert.equal(script.provenance.inputDigest, snapshotDigest(saved.rows[0].payload.input),
       'Provenance binds the exact accepted snapshot sent to the provider');
     assert.equal(script.provenance.simulated, true);
     const physical = await rows(ready.project.id);

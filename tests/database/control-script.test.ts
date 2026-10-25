@@ -27,6 +27,12 @@ const environment: NodeJS.ProcessEnv = {
   AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
 };
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+// PostgreSQL JSONB does not keep key order on read, so the stored snapshot is re-presented with
+// UTF-16 key order (the frozen MVP factory rule) before hashing. Arrays and values stay untouched.
+const sortKeys = (value: unknown): unknown => Array.isArray(value) ? value.map(sortKeys)
+  : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys((value as Record<string, unknown>)[key])])) : value;
+const snapshotDigest = (stored: unknown) => sha(JSON.stringify(sortKeys(stored)));
 const verifier = () => new DevIdentityVerifier(new Map(tokens.map((token, i) => [token, owners[i]!])));
 
 async function rows(projectId: string) {
@@ -241,7 +247,7 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     const job = await jobRow(accepted.id), runs = await runRows(accepted.id);
     assert.equal(f.calls.length, 1);
     assert.deepEqual(f.calls[0], job.payload.input, 'The provider receives exactly the stored accepted snapshot');
-    assert.equal(sha(JSON.stringify(job.payload.input)), script.provenance.inputDigest);
+    assert.equal(snapshotDigest(job.payload.input), script.provenance.inputDigest);
     assert.equal(job.status, 'SUCCEEDED'); assert.equal(job.attempt, 1);
     assert.deepEqual(job.result, { kind: 'CONTROL_SCRIPT', id: script.id, version: 1 });
     assert.equal(runs.length, 1); assert.equal(runs[0]!.status, 'succeeded');
