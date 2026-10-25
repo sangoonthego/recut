@@ -10,9 +10,9 @@ import { creativeSetupRecord } from '../../../../../shared/persistence/postgresC
 import { mapAngles } from '../../../../../shared/persistence/postgresCreativeAngleRepository';
 import { profileDto } from '../../../../../workflows/generate-product-profile/mappers';
 import { ScriptLifecycleError } from '../../../domain/errors';
-import type { ScriptContext, ScriptResult, ScriptSources } from '../../../domain/model';
+import type { ScriptContext, ScriptResult, ScriptScene, ScriptSources } from '../../../domain/model';
 import { toMilliseconds } from '../../../domain/content-validation';
-import { decideJobChange } from '../../../domain/lifecycle';
+import { decideConfirm, decideJobChange, decideSave } from '../../../domain/lifecycle';
 import { createScriptSnapshot, scriptContextDigest } from '../../../application/input-snapshot';
 import type { ScriptSnapshot } from '../../../application/input-snapshot';
 import type { ControlScriptRepository, ScriptJob } from '../../../application/ports/repository';
@@ -111,6 +111,43 @@ async function latestJob(tx: Tx, projectId: string) {
   const [row] = await tx.select().from(jobs).where(and(eq(jobs.projectId, projectId), eq(jobs.jobType, jobType)))
     .orderBy(desc(jobs.createdAt), desc(jobs.id)).limit(1);
   return row;
+}
+
+export async function hasActiveScriptWork(tx: Tx, projectId: string): Promise<boolean> {
+  const [active] = await tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.projectId, projectId),
+    eq(jobs.jobType, jobType), sql`${jobs.status} in ('QUEUED', 'RUNNING')`)).limit(1);
+  return Boolean(active);
+}
+
+async function mutationState(tx: Tx, scriptId: string, ownerId: string) {
+  const [owned] = await tx.select({ projectId: scripts.projectId }).from(scripts)
+    .innerJoin(projects, eq(projects.id, scripts.projectId))
+    .where(and(eq(scripts.id, scriptId), eq(scripts.role, 'control'), eq(projects.ownerUserId, ownerId)));
+  if (!owned) throw new ScriptLifecycleError('NOT_FOUND');
+  await lockProject(tx, owned.projectId, ownerId);
+  const [row] = await tx.select().from(scripts).where(eq(scripts.id, scriptId)).for('update');
+  if (!row) throw new ScriptLifecycleError('NOT_FOUND');
+  const activeWork = await hasActiveScriptWork(tx, row.projectId);
+  const ctx = await currentContext(tx, row.projectId);
+  const [latest] = await tx.select({ version: scripts.versionNo }).from(scripts)
+    .where(eq(scripts.projectId, row.projectId)).orderBy(desc(scripts.versionNo)).limit(1);
+  const [run] = await tx.select({ input: aiRuns.inputSnapshot }).from(aiRuns).where(eq(aiRuns.id, row.aiRunId!));
+  const rebuilt = createScriptSnapshot(run?.input);
+  validateContract('ControlScriptGenerationInput', rebuilt.snapshot);
+  return { row, features: row.features as Features, script: await scriptDto(tx, row), activeWork,
+    currentContextDigest: ctx ? contextOf(row.projectId, ctx as ScriptSources).contextDigest : undefined,
+    latestVersion: latest!.version, sources: rebuilt.snapshot };
+}
+
+async function insertEditedScenes(tx: Tx, scriptId: string, scenes: ScriptScene[], timestamp: Date) {
+  await tx.insert(scriptScenes).values(scenes.map(scene => ({
+    id: randomUUID(), scriptId, sortOrder: scene.order, startMs: toMilliseconds(scene.startSeconds),
+    endMs: toMilliseconds(scene.endSeconds), functionalRole: scene.functionalRole,
+    voiceOver: scene.voiceOver, textOverlay: scene.onScreenText, visualDirection: scene.visualDirection,
+    productState: scene.productDirection, metadata: { logicalId: scene.id, isCTA: scene.isCTA, evidence: scene.evidence,
+      ...(typeof scene.cameraDirection === 'string' && scene.cameraDirection.length > 0
+        ? { cameraDirection: scene.cameraDirection } : {}) }, createdAt: timestamp,
+  })));
 }
 
 function jobDto(row: JobRow): Dto['Job'] {
@@ -226,6 +263,43 @@ export class PostgresControlScriptRepository implements ControlScriptRepository 
     const [owned] = await this.database.select({ id: jobs.id }).from(jobs).innerJoin(projects, eq(projects.id, jobs.projectId))
       .where(and(eq(jobs.id, jobId), eq(jobs.jobType, jobType), eq(projects.ownerUserId, ownerId)));
     return Boolean(owned);
+  }
+
+  async save(scriptId: string, ownerId: string, body: unknown): Promise<unknown> {
+    return this.database.transaction(async tx => {
+      const state = await mutationState(tx, scriptId, ownerId);
+      const decision = decideSave({ ...state, request: body as Dto['UpdateControlScriptRequest'] });
+      if (decision.kind === 'noop') return state.script;
+      const timestamp = new Date();
+      const features: Features = { ...state.features, revision: decision.kind === 'update' ? state.features.revision + 1 : 1,
+        userEdited: true, updatedAt: timestamp.toISOString(), title: decision.content.title };
+      let updated: ScriptRow;
+      if (decision.kind === 'update') {
+        await tx.delete(scriptScenes).where(eq(scriptScenes.scriptId, scriptId));
+        [updated] = await tx.update(scripts).set({ features }).where(eq(scripts.id, scriptId)).returning();
+      } else {
+        [updated] = await tx.insert(scripts).values({ id: randomUUID(), projectId: state.row.projectId,
+          versionNo: state.latestVersion + 1, role: 'control', status: 'draft', parentScriptId: scriptId,
+          angleId: state.row.angleId, aiRunId: state.row.aiRunId, language: state.row.language,
+          features, createdAt: timestamp }).returning();
+      }
+      await insertEditedScenes(tx, updated.id, decision.content.scenes, timestamp);
+      return scriptDto(tx, updated);
+    });
+  }
+
+  async confirm(scriptId: string, ownerId: string, body: unknown): Promise<unknown> {
+    return this.database.transaction(async tx => {
+      const state = await mutationState(tx, scriptId, ownerId);
+      const decision = decideConfirm({ ...state, expectedRevision: (body as Dto['ConfirmControlScriptRequest']).expectedRevision });
+      if (decision === 'noop') return state.script;
+      const timestamp = new Date();
+      await tx.update(scripts).set({ status: 'superseded' })
+        .where(and(eq(scripts.projectId, state.row.projectId), eq(scripts.status, 'confirmed')));
+      const [updated] = await tx.update(scripts).set({ status: 'confirmed', confirmedBy: ownerId, confirmedAt: timestamp,
+        features: { ...state.features, updatedAt: timestamp.toISOString() } }).where(eq(scripts.id, scriptId)).returning();
+      return scriptDto(tx, updated);
+    });
   }
 
   async claim() {

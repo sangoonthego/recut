@@ -27,6 +27,8 @@ export class ControlScriptService {
     return this.repository.getVersion(scriptId, ownerId);
   }
   handlesJob(ownerId: string, jobId: string) { return this.repository.ownsJob(jobId, ownerId); }
+  save(ownerId: string, scriptId: string, body: unknown) { return this.repository.save(scriptId, ownerId, body); }
+  confirm(ownerId: string, scriptId: string, body: unknown) { return this.repository.confirm(scriptId, ownerId, body); }
   async getJob(ownerId: string, jobId: string) {
     const job = await this.repository.getJob(jobId, ownerId);
     if (!job) throw new ScriptLifecycleError('NOT_FOUND');

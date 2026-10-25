@@ -16,25 +16,36 @@ allowed_paths:
   - server/src/fastify-app.ts
   - server/src/shared/persistence/postgresCreativeAngleRepository.ts
   - tests/backend-architecture.test.ts
+  - server/src/app/server/swagger.ts
+  - server/src/shared/persistence/postgresProductProfileRepository.ts
+  - server/src/shared/persistence/postgresCreativeSetupRepository.ts
+  - server/src/modules/product-profile/repository.ts
+  - server/src/modules/creative-setup/repository.ts
+  - server/src/modules/creative-angle/repository.ts
+  - server/src/workflows/generate-product-profile/service.ts
 protected_paths:
   - src/**
   - public/**
   - tests/frontend/**
   - tests/e2e/**
-  - server/src/app/server/**
+  - server/src/app/server/http.ts
   - server/src/shared/database/**
   - server/src/shared/errors.ts
   - server/src/shared/kernel/**
-  - server/src/shared/persistence/postgresProductProfileRepository.ts
-  - server/src/shared/persistence/postgresCreativeSetupRepository.ts
   - server/src/infrastructure/**
   - server/src/integrations/**
-  - server/src/workflows/**
+  - server/src/workflows/creative-setup/**
+  - server/src/workflows/creative-angle/**
+  - server/src/workflows/generation/**
+  - server/src/workflows/generate-product-profile/mappers.ts
   - server/src/modules/auth/**
   - server/src/modules/foundation/**
-  - server/src/modules/product-profile/**
-  - server/src/modules/creative-setup/**
-  - server/src/modules/creative-angle/**
+  - server/src/modules/product-profile/*/**
+  - server/src/modules/product-profile/index.ts
+  - server/src/modules/creative-setup/*/**
+  - server/src/modules/creative-setup/index.ts
+  - server/src/modules/creative-angle/*/**
+  - server/src/modules/creative-angle/index.ts
   - server/src/modules/job/**
   - server/src/modules/experiment/**
   - server/src/app.ts
@@ -4995,3 +5006,241 @@ boundaries PASS. Agent-reported (unchanged code since): Node regressions 91/91, 
 BA 12/12, api-contracts 11/11, contracts/docs/scope/diff PASS.
 
 **Next:** M3 = Task 6 (save/fork/confirm) and Task 7 (upstream gates, confirmation body, Swagger).
+
+## CS-MVP-M1 M3 execution — 2026-10-25
+
+### Explicit human authorization
+
+"Tôi đã xem review M2 (1b93581, bcaa58f) và duyệt. Cho phép thực hiện M3 = Task 6–7 của kế hoạch CS-MVP-M1 M1–M4: lưu bản nháp, fork bản đã duyệt, confirm Script; cổng chặn SCRIPT_GENERATION_ACTIVE trong confirm Profile/Setup/Angle và tạo Angle mới; body confirm khác {} trả 422; Swagger không gắn nhãn NOT IMPLEMENTED cho route đã đăng ký. Không làm M4."
+
+Baseline HEAD: 90165ee1ca3f8113a0e8ef1cfd00d1202e4ec1e4; branch feat/control-script-be;
+initial working tree clean. Scope: M3 Task 6–7 only, exact human-listed paths/restrictions.
+No M2 worker/generate/retry/cancel rule changes, existing assertion edits, contracts/schema/AI/FE,
+dependency installation, shared database use, current-state/README update, branch change,
+worktree, .recut-data, push, merge or M4 branch review. Temporary evidence uses OS-managed TEMP.
+Frontmatter narrowed only for the seven explicitly added M3 paths; allowed-path checks still
+restrict upstream root files to repository.ts, and all existing other workflow paths remain protected.
+
+### Task 0 checkpoint
+
+Metadata validation: exit 0, Task metadata PASS: CS-BE-01.
+Baseline command: node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts.
+Actual process exit 1: 184 total / 87 pass / 0 test failures / 97 setup-cancelled / 0 skipped,
+14184.5499 ms. API/DB baseline: NOT_RUN — sandbox không có Docker. This is not behavioral RED.
+docker info --format '{{.ServerVersion}}' exits 1: Access is denied opening
+//./pipe/dockerDesktopLinuxEngine. No Docker escalation, shared DB or alternative test target.
+Human Step 0.4 explicitly permits continuation on this environment failure.
+
+Evidence TEMP:
+C:\Users\ACER\AppData\Local\Packages\sandbox.{446508f0-2b03-4c7f-a1fe-036cf4c8060e}\AC\Temp\recut-cs-m3-c147c163abbe42e09a8616f15f999148
+Baseline TAP: baseline.tap in that directory.
+
+### Task 6–7 implementation checkpoint
+
+Step 0.5 staging failed with exit 128: Unable to create
+D:/Hoclaptrinh/PBL6/recut/.git/index.lock: Permission denied. No commit was reached.
+Task 6 and Task 7 commits are deferred under this same blocker; no Git escalation or lock removal.
+
+Task 6 added exactly the verbatim decimal round-trip test. Its attempted pre-code run exited 1:
+70 tests / 0 pass / 0 test failures / 70 setup-cancelled. It is NOT_RUN, not behavioral RED.
+Task 6 API selection: exit 1, 70 setup-cancelled; DB 014 selection: exit 1, 28 setup-cancelled.
+Task 7 pre-code 013 selection: exit 1, 98 setup-cancelled. All are Docker setup limitations.
+Task 6 and initial Task 7 typecheck/boundaries pass. Upstream Node regression selection:
+41/41 PASS, exit 0, zero skips/cancellations.
+
+The first automatically assigned sandbox TEMP namespace disappeared between command invocations;
+the attempted redirected decimal test then did not launch Node. A stable explicit OS temp
+directory was created and verified readable in a later command:
+C:\Users\ACER\AppData\Local\Temp\recut-cs-m3-20261025-c147c163
+All later TAP/probe evidence uses that directory. The initial baseline statistics above are
+preserved from the tool output; its sandbox-private full TAP is no longer accessible.
+
+Ruling: Continue M3 implementation with owned PostgreSQL behavior NOT_RUN — the human expressly
+allows this on sandbox Docker denial — cost if wrong: reviewer must run all DB gates before
+accepting M3; static/HTTP-only proof cannot establish transaction or locking behavior.
+Ruling: Narrow protected directory globs while retaining exact allowed paths — the human opens
+only named upstream repository/service files, and every other current workflow file stays
+protected — cost if wrong: metadata is only a path gate; semantic scope still requires exact diff
+inspection, and no other root file is authorized.
+Ruling: Rebuild validation sources from the generating ai_runs.input_snapshot — JSONB key order
+differs from accepted canonical serialization — cost if wrong: evidence-value checks could reject
+valid edits or lose provenance consistency; no Job payload/current upstream object substitutes it.
+Ruling: Add a JSON media check only to the two new Script mutation routes — unchanged CS-MVP-017
+expects text/plain to return 415; a real HTTP-only probe reproduced 422 before the fix and asserts
+415 JSON_REQUIRED afterwards (exit 1 to exit 0) — cost if wrong: non-JSON bodies receive 415 before
+schema validation; http.ts and the M2 generate route remain untouched.
+Ruling: Accept zero-key objects with Object.prototype or null prototype in upstream confirmation
+body checks, counting all own keys with Reflect.ownKeys — both represent an empty JSON object and
+non-JSON prototypes/arrays are rejected — cost if wrong: a non-HTTP null-prototype caller can pass
+the empty-body check; HTTP still supplies parsed JSON.
+Ruling: Query Angle Script activity before existing context resolution, bypassing only same-key
+start or an already-selected confirmation — the current human instruction explicitly pins this
+precedence over the older plan ordering — cost if wrong: active-work conflicts take precedence
+over legacy prerequisite errors on changed operations.
+Ruling: Keep M2 worker/generate/retry/cancel bodies unchanged and add separate save/confirm helpers —
+M3 explicitly forbids altering M2 behavior — cost if wrong: scene mapping has local duplication,
+which is preferable to an unauthorized M2 refactor in this milestone.
+
+### M3 final report — 2026-10-25
+
+TASK: CS-BE-01
+TYPE: BE
+STATUS: PARTIAL — M1–M2 accepted; M3 implementation handed off within Task 6–7 scope.
+M3 PostgreSQL acceptance is NOT_RUN in this sandbox, not VERIFIED complete. M4 is NOT_STARTED.
+
+SUMMARY: Added pure save/confirm lifecycle decisions with structural equality independent of object
+key order. Added project-locked save/update/fork/confirm transactions, canonical reconstruction of
+the generating Run input, exact millisecond scene writes, revision/parent/provenance preservation
+and inbound content-error mapping. Registered PUT save and POST Script confirm synchronously in
+the module adapter. Upstream composition injects activity callbacks; changed Profile/Setup/Angle
+confirmations and new Angle generation check Script activity under their project lock, preserving
+existing no-op/replay branches. Upstream confirmations accept only an absent body or an empty
+plain JSON object. Swagger labels contract-only operations only when their routes are absent.
+Added exactly one permanent test: the verbatim Task 6 decimal scene round-trip case.
+M2 function/method texts are preserved; no worker/generate/retry/cancel rule change or M4 review.
+
+FILES CHANGED (19, exact repository-relative paths; all modified, no new repository files):
+- server/src/app/composition/backend.ts
+- server/src/app/server/swagger.ts
+- server/src/fastify-app.ts
+- server/src/modules/control-script/adapters/inbound/http/routes.ts
+- server/src/modules/control-script/adapters/outbound/persistence/postgres-repository.ts
+- server/src/modules/control-script/application/ports/repository.ts
+- server/src/modules/control-script/application/use-cases/control-script-service.ts
+- server/src/modules/control-script/domain/lifecycle.ts
+- server/src/modules/control-script/domain/model.ts
+- server/src/modules/control-script/index.ts
+- server/src/modules/creative-angle/repository.ts
+- server/src/modules/creative-setup/repository.ts
+- server/src/modules/product-profile/repository.ts
+- server/src/shared/persistence/postgresCreativeAngleRepository.ts
+- server/src/shared/persistence/postgresCreativeSetupRepository.ts
+- server/src/shared/persistence/postgresProductProfileRepository.ts
+- server/src/workflows/generate-product-profile/service.ts
+- tasks/CS-BE-01.md (authorized frontmatter revision and appended M3 record only)
+- tests/control-script.test.ts (exactly the new round-trip test, 9 additions / 0 deletions)
+
+PRE-EXISTING DIRTY PATHS: NONE at HEAD 90165ee1ca3f8113a0e8ef1cfd00d1202e4ec1e4.
+ALLOWED PATH VIOLATIONS: NONE.
+PROTECTED PATH MODIFICATIONS: NONE after the expressly authorized Task 0.2 protection revision.
+CONTRACT MODIFICATIONS: NONE.
+OUT-OF-SCOPE CHANGES: NONE.
+TEST CONTRACT: existing four Script suites, reviewer corrections c466304 / 006d0d1 / bcaa58f /
+90165ee, plus exactly the Task 6 Review Focus test. No existing assertion or test helper was edited.
+
+VALIDATION:
+
+| Command / check | Exit | Actual result |
+|---|---|---|
+| git status --short; git branch --show-current; git rev-parse HEAD | 0 | Initially clean; feat/control-script-be; 90165ee1ca3f8113a0e8ef1cfd00d1202e4ec1e4 |
+| npm.cmd run task:check -- --task CS-BE-01 --validate | 0 | Task metadata PASS: CS-BE-01 |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts (baseline before added test/runtime) | 1 | 184 total / 87 pass / 0 test fail / 97 cancelled / 0 skipped; 14184.5499 ms. DB/API NOT_RUN — sandbox không có Docker |
+| docker info --format '{{.ServerVersion}}' | 1 | Access is denied opening //./pipe/dockerDesktopLinuxEngine; no escalation/workaround |
+| git add -- tasks/CS-BE-01.md | 128 | Unable to create .git/index.lock: Permission denied |
+| chore(control-script): open M3 scope | NOT_RUN | Commit not reached after staging failed |
+| node --import tsx --test --test-name-pattern "decimal scene boundaries round-trip exactly through storage" tests/control-script.test.ts (before runtime) | 1 | 70 total / 0 pass / 0 test fail / 70 setup-cancelled / 0 skipped; 4568.1522 ms; NOT_RUN, not RED; task6-before.tap |
+| node --import tsx --test --test-name-pattern "CS-MVP-0(01\|06\|07\|08\|09\|10\|17)" tests/control-script.test.ts | 1 | 70 / 0 pass / 0 test fail / 70 setup-cancelled; 4128.7592 ms; DB/API NOT_RUN; task6-api.tap |
+| node --import tsx --test --test-name-pattern "CS-MVP-014" tests/database/control-script.test.ts | 1 | 28 / 0 pass / 0 test fail / 28 setup-cancelled; 4337.9354 ms; NOT_RUN; task6-db.tap |
+| feat(control-script): save, fork and confirm Scripts | NOT_RUN | Commit deferred under index-lock denial; no retry/escalation |
+| node --import tsx --test --test-name-pattern "CS-MVP-013" tests/control-script.test.ts tests/database/control-script.test.ts (before Task 7) | 1 | 98 / 0 pass / 0 test fail / 98 setup-cancelled; 3648.0472 ms; NOT_RUN; task7-before.tap |
+| node --import tsx --test --test-name-pattern "CS-MVP-01[38]" tests/control-script.test.ts tests/database/control-script.test.ts | 1 | 98 / 0 pass / 0 test fail / 98 setup-cancelled; 3615.3993 ms; NOT_RUN; task7-script.tap |
+| node --import tsx --test tests/backend-swagger.test.ts tests/database/backend-swagger.test.ts | 1 | 6 total / 5 pass / 1 setup failure / 0 cancelled/skipped; existing Node Swagger 5/5 PASS; DB SWG-006 NOT_RUN; task7-swagger.tap |
+| node --import tsx --test tests/product-profile.test.ts tests/creative-setup.test.ts tests/creative-angle.test.ts tests/job-regression.test.ts tests/error-handling.test.ts | 0 | 41/41 PASS, zero cancelled/skipped; task7-upstream.tap |
+| feat(control-script): gate upstream changes and document live Script routes | NOT_RUN | Commit deferred under index-lock denial; no push/merge |
+| node --import tsx --test --test-concurrency=1 tests/control-script-domain.test.ts tests/control-script-application.test.ts tests/control-script.test.ts tests/database/control-script.test.ts (final) | 1 | 185 total / 87 pass / 0 executed test failures / 98 setup-cancelled / 0 skipped; 22283.9535 ms; final-script.tap |
+| node --import tsx --test <12 direct tests/*.test.ts paths excluding control-script*> | 1 | 91 total / 79 pass / 12 fail / 0 cancelled/skipped; 11 Auth unavailable/503 + 1 legacy foundation real-listener fetch failure; regression-node.tap |
+| npm.cmd run db:test | 1 | 68 total / 0 pass / 1 setup failure / 62 cancelled / 5 existing infrastructure skips; all database behavioral coverage NOT_RUN; regression-db.tap |
+| npm.cmd run typecheck | 0 | PASS after final code changes |
+| ./node_modules/.bin/eslint.cmd <all 19 git diff --name-only HEAD paths> | 0 | 0 errors, 1 warning: task Markdown has no matching ESLint configuration |
+| node scripts/check-boundaries.mjs | 0 | PASS; domain/application imports stay inward, upstream repositories do not import control-script |
+| node scripts/contracts.mjs check | 0 | public and internal-ai PASS |
+| node --test tests/governance/api-contracts.test.mjs (isolated, after all other tests ended) | 0 | 11/11 PASS, 0 cancelled/skipped; 6834.6258 ms; api-contracts.tap |
+| npm.cmd run docs:check | 0 | 57 effective Markdown / steady budget 32 / authorized temporary excess 25 |
+| npm.cmd run task:check -- --task CS-BE-01 --base 90165ee | 0 | Exactly 19 task-local paths PASS; path scope only |
+| git diff --check | 0 | PASS; Git emits LF-to-CRLF notices for nine touched files, no whitespace errors |
+| HTTP-only save text/plain probe against actual HTTP factory/routes | 1 then 0 | Before fix: 422 != expected 415. After fix: 415 JSON_REQUIRED PASS; no service repository or database invocation |
+| HTTP-only Swagger registration probe against buildFastifyApp | 0 | Five registered Script operations have no NOT IMPLEMENTED label or injected contract-only description; no service/database invocation |
+| Independent real loopback HTTP fetch probe | 1 | fetch failed; cause EACCES, confirming a sandbox networking restriction |
+| Scoped M2 source-preservation check using TypeScript AST text and git show 90165ee:<path> | 0 | 30 named M2 functions/methods byte-equal; m2-preservation.log. This is scope verification, not M4 branch review |
+
+Node regression path expansion used rg --files tests -g '*.test.ts', retained direct children of
+tests/, excluded control-script*, and passed the resulting 12 arguments to node. Lint expansion
+used git diff --name-only HEAD. No dependency install or environment/config file load/edit.
+No alternative database, Neon/shared-dev mutation, migration, Compose change or real AI call.
+The first redirected decimal invocation with the expired sandbox TEMP path did not launch Node;
+the later stable-temp invocation above is the actual attempt.
+
+CASE COVERAGE:
+- Target is 185/185 Script PASS with 0 skip/cancel. It has NOT been established in this sandbox.
+- Final Script run: 185 total / 87 pass / 0 executed-case fail / 98 cancelled / 0 skipped.
+  The 87 passing cases are the existing domain/application suites; do not interpret them as
+  save/fork/confirm or database-gate proof. All API/DB cases, including the new round-trip test,
+  empty scene text, concurrency and rollback cases, are NOT_RUN.
+- Requested upstream Node selection: 41/41 PASS.
+- All root Node tests: 79/91 PASS, 12 failing names listed below; no failures hidden as skips.
+- Existing Node Swagger: 5/5 PASS. Canonical-composition DB SWG-006 cannot start its container.
+- db:test: 0/68 pass, 1 setup failure / 62 cancelled / 5 environment skips; no DB PASS claim.
+- No existing assertion was rewritten. The one new permanent test has 9 additions / 0 deletions.
+- HTTP transport and registered Swagger probes establish only their stated transport/documentation
+  behavior. They do not replace PostgreSQL acceptance or canonical-composition DB SWG-006.
+
+BLOCKERS:
+1. Docker named-pipe access is denied by the sandbox. Thus owned Testcontainers, transaction
+   rollback/serialization, source freshness and complete save/fork/confirm journeys remain NOT_RUN.
+   The exact human continuation exception is applied; no meaningful behavioral RED/GREEN inferred.
+2. Sandbox loopback fetch is denied (independent probe cause EACCES). The full Node run has 11 Auth
+   failures reporting unavailable/503 and one legacy foundation fetch failure at foundation.test.ts:159,
+   before the modified Fastify routes are used. The same networking restriction is the supported
+   explanation, but those 12 tests are still FAIL, not PASS. Auth, networking configuration and the
+   legacy HTTP factory were not changed; rerun in the reviewer's functioning environment.
+3. Git staging cannot create .git/index.lock. No requested commit was created. HEAD remains
+   90165ee on feat/control-script-be; the complete 19-file diff is retained uncommitted.
+
+FOLLOW-UP: Reviewer runs the exact M3 commands outside the restricted Docker/loopback environment,
+requires 185/185 Script, all 91 Node and all 68 DB tests passing with no skips/cancellations, and
+checks/commits the preserved Task 0 / Task 6 / Task 7 changes. Resolve any genuine M3 failure within
+the approved boundary; do not modify M2 rules or existing assertions without the required decision.
+After successful M3 acceptance, M4 = Task 8 (full branch review/final delivery and living snapshot).
+CURRENT-STATE UPDATED: NO — explicitly deferred to M4; server/README.md is also unchanged.
+
+Ruling: Use an explicit stable OS temp path instead of the disappearing per-invocation sandbox
+TEMP namespace — a later invocation could not find the earlier path — cost if wrong: the initial
+baseline full TAP is unavailable, so its actual tool-output statistics are retained in this task;
+all later TAPs are in the stable path.
+Ruling: Keep all three commits deferred after the first index-lock denial — the human explicitly
+delegates commits to the reviewer in this environment — cost if wrong: reviewer must split the
+preserved diff into the planned commit boundaries; no Git workaround is attempted.
+Ruling: Report Auth/legacy-listener regressions as actual FAIL and leave their code unchanged —
+those paths are outside M3 and loopback EACCES is independently reproduced — cost if wrong:
+reviewer still must establish that these are environment-only failures before accepting M3.
+
+The seven implementation Rulings recorded in the preceding checkpoint are part of this report:
+Docker continuation, exact metadata protection narrowing, generating-Run snapshot reconstruction,
+JSON media handling, empty-body object definition, Angle gate precedence and M2 text preservation.
+Their reasons and costs are retained verbatim above. No M4 full-branch review was performed.
+
+Stable evidence directory:
+C:\Users\ACER\AppData\Local\Temp\recut-cs-m3-20261025-c147c163
+
+#### Failing case names — final Node regression and DB setup
+
+The 98 Script API/DB cancellations are NOT_RUN, not executed failing test cases. Full names are
+retained in final-script.tap. The final Node run has exactly the following 12 failing cases:
+- AUTH-BE-TC-001: Valid JWT yields verified sub as request.ownerUserId with 200/201 response
+- AUTH-BE-TC-002: Invalid, forged, expired, malformed tokens are rejected with 401 UNAUTHORIZED
+- AUTH-BE-02-TC-003: Token missing iat, with future iat, exceeding maxTokenAge TTL (900s), or non-finite exp/iat is rejected with 401
+- AUTH-BE-02-TC-014: Cross-owner access returns 404 NOT_FOUND, never 403, with zero tenant leakage
+- AUTH-BE-TC-006: JWT user_metadata claims are strictly ignored; ownerUserId derived only from sub
+- AUTH-BE-02-TC-008: Healthy JWKS with unknown kid returns 401, cold JWKS outage returns 503, and key rotation via HTTP injection returns 201
+- AUTH-BE-TC-009: Policy A allows token until exp, and rejects with 401 past exp + clockTolerance
+- AUTH-BE-TC-011: Sending an invalid replacement token does not taint or invalidate a valid token
+- AUTH-BE-02-TC-012: Error responses contain standard envelope with details: {}, requestId matches X-Request-Id, and secrets/SQL/stack are never logged or leaked across 401, 409, 503, and 500
+- AUTH-BE-02-TC-001: Trusted-key JWT without exp claim is rejected with 401 UNAUTHORIZED and details: {}
+- AUTH-BE-02-TC-007: Warm cache bounds remote JWKS fetches during cooldown for multiple unknown-kid tokens
+- HTTP startup, generated client, errors, authorization and async response contract
+
+Additional actual test-level failure in both the combined Swagger command and db:test:
+- SWG-006: canonical composition gates local documentation and documentation reads leave owned PostgreSQL unchanged — NOT_RUN, container startup unavailable.
+
+DB suite hook failures cancel their descendants; they are not independent behavioral failures.
+No skipped/cancelled/unrun gate is marked DONE or PASS.

@@ -74,7 +74,8 @@ export async function mapAngles(tx: Tx, projectId: string) {
 }
 
 export class PostgresCreativeAngleRepository implements CreativeAngleRepository {
-  constructor(private readonly database: RecutDatabase) {}
+  constructor(private readonly database: RecutDatabase,
+    private readonly scriptWorkActive: (tx: Tx, projectId: string) => Promise<boolean> = async () => false) {}
 
   async getState(projectId: string, ownerId: string): Promise<AngleDto['CreativeAngleState']> {
     return this.database.transaction(async tx => {
@@ -94,6 +95,9 @@ export class PostgresCreativeAngleRepository implements CreativeAngleRepository 
   async start(projectId: string, ownerId: string, key: string): Promise<AngleJob> {
     return this.database.transaction(async tx => {
       await lockProject(tx, projectId, ownerId);
+      const [sameKey] = await tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.projectId, projectId),
+        eq(jobs.jobType, jobType), eq(jobs.idempotencyKey, key)));
+      if (!sameKey && await this.scriptWorkActive(tx, projectId)) throw new CreativeAngleStateError('SCRIPT_GENERATION_ACTIVE');
       const ctx = await context(tx, projectId);
       const [existing] = await tx.select().from(jobs).where(and(eq(jobs.projectId, projectId), eq(jobs.jobType, jobType), eq(jobs.idempotencyKey, key)));
       if (existing) {
@@ -127,6 +131,9 @@ export class PostgresCreativeAngleRepository implements CreativeAngleRepository 
     if (!owned) throw new CreativeAngleStateError('NOT_FOUND');
     return this.database.transaction(async tx => {
       await lockProject(tx, owned.projectId, ownerId);
+      const [currentAngle] = await tx.select({ status: creativeAngles.status }).from(creativeAngles).where(eq(creativeAngles.id, angleId));
+      if (currentAngle?.status !== 'selected' && await this.scriptWorkActive(tx, owned.projectId))
+        throw new CreativeAngleStateError('SCRIPT_GENERATION_ACTIVE');
       const ctx = await context(tx, owned.projectId);
       const row = await latestJob(tx, owned.projectId);
       if (!row || row.status !== 'SUCCEEDED') throw new CreativeAngleStateError('ANGLE_NOT_CONFIRMABLE');

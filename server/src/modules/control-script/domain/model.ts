@@ -103,3 +103,16 @@ export interface ScriptResult {
   content: ScriptContent;
   provenance: ScriptProvenance;
 }
+
+export interface ScriptRecord {
+  id: string;
+  projectId: string;
+  version: number;
+  revision: number;
+  status: 'draft' | 'approved' | 'superseded';
+  parentScriptId?: string;
+  context: ScriptContext;
+  content: ScriptContent;
+  jobId: string;
+  userEdited: boolean;
+}

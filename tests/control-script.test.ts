@@ -377,6 +377,15 @@ describe('CS-MVP-M1: production-shared Script HTTP with owned PostgreSQL', { con
   });
 
   // CS-MVP-007/008 — save without saved-command replay
+  it('[CS-MVP-007] decimal scene boundaries round-trip exactly through storage', async () => {
+    const ready = await readyProject(), { script } = await generated(ready);
+    const scenes = structuredClone(script.content.scenes);
+    scenes[0]!.endSeconds = 1.001; scenes[1]!.startSeconds = 1.001;
+    const saved = await save(script, { scenes });
+    assert.equal(saved.statusCode, 200, saved.body);
+    const read = (await assembled.app.inject({ url: '/api/v1/control-scripts/' + script.id, headers: auth })).json<Script>();
+    assert.equal(read.content.scenes[0]!.endSeconds, 1.001); assert.equal(read.content.scenes[1]!.startSeconds, 1.001);
+  });
   it('[CS-MVP-007] changed draft save increments revision only and replaces the exact scenes; no key needed', async () => {
     const ready = await readyProject(), { script } = await generated(ready);
     const scenes = structuredClone(script.content.scenes);

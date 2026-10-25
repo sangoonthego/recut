@@ -18,6 +18,8 @@ export interface ControlScriptRepository {
   accept(projectId: string, ownerId: string, key: string): Promise<{ jobId: string }>;
   getJob(jobId: string, ownerId: string): Promise<unknown | undefined>;
   ownsJob(jobId: string, ownerId: string): Promise<boolean>;
+  save(scriptId: string, ownerId: string, body: unknown): Promise<unknown>;
+  confirm(scriptId: string, ownerId: string, body: unknown): Promise<unknown>;
   claim(): Promise<ScriptClaim | undefined>;
   beginRun(job: ScriptJob, snapshot: ScriptSnapshot, descriptor: ScriptProviderDescriptor, timeoutMs: number): Promise<string | undefined>;
   complete(job: ScriptJob, runId: string, result: ScriptResult, latencyMs: number): Promise<void>;
