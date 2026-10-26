@@ -115,7 +115,7 @@ test('CS-GC-005: configured Gemini prompt mode sends JSON without vendor schema 
   assert.equal(transport.mock.callCount(), 1);
 });
 
-test('CS-GC-006: Gemini absent or explicit schema mode preserves schema request and old versions', async t => {
+test('CS-GC-006: explicit Gemini schema mode preserves schema request and old versions', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
@@ -126,7 +126,7 @@ test('CS-GC-006: Gemini absent or explicit schema mode preserves schema request 
     assert.ok(!body.systemInstruction.parts[0].text.includes('BEGIN_EXAMPLE_JSON'));
     return sdkResponse(JSON.stringify(frozenScript.result.content));
   });
-  for (const mode of [undefined, 'schema']) {
+  for (const mode of ['schema', ' SCHEMA ']) {
     const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
     assert.equal(provider.descriptor.provider, 'gemini');
     assert.equal(provider.descriptor.promptVersion, 'control-script-openai-v1+gemini-seconds-v1');
@@ -134,6 +134,29 @@ test('CS-GC-006: Gemini absent or explicit schema mode preserves schema request 
     await provider.generate(createScriptSnapshot(frozenScript.input).snapshot);
   }
   assert.equal(transport.mock.callCount(), 2);
+});
+
+test('CS-GC-010: Gemini absent or blank output mode defaults to prompt JSON without a vendor schema', async t => {
+  const compose = fixture(t);
+  const transport = t.mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.generationConfig.responseMimeType, 'application/json');
+    assert.equal(body.generationConfig.maxOutputTokens, 8192);
+    assert.equal(Object.hasOwn(body.generationConfig, 'responseJsonSchema'), false);
+    assert.match(body.systemInstruction.parts[0].text, /BEGIN_EXAMPLE_JSON/);
+    return sdkResponse(JSON.stringify(frozenScript.result.content));
+  });
+  let expected = 0;
+  for (const mode of [undefined, '', '   ']) {
+    const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
+    assert.equal(transport.mock.callCount(), expected, 'Constructing Gemini must not call it');
+    assert.deepEqual(provider.descriptor, { provider: 'gemini', model, modelVersion: model,
+      promptVersion: 'control-script-openai-v1+gemini-prompt-json-v1',
+      configurationVersion: 'control-script-gemini-prompt-json-v1', simulated: false });
+    await provider.generate(createScriptSnapshot(frozenScript.input).snapshot);
+    expected++;
+  }
+  assert.equal(transport.mock.callCount(), 3);
 });
 
 test('CS-GC-007: explicitly injected provider wins over invalid environment and preserves timeout seam', async t => {

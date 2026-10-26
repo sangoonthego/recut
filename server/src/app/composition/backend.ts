@@ -36,7 +36,7 @@ function environmentScriptProvider(env: NodeJS.ProcessEnv): ScriptProvider {
   if (selected !== 'gemini') throw new Error('RECUT_SCRIPT_PROVIDER must be fake or gemini.');
   const apiKey = env.GEMINI_API_KEY?.trim();
   const model = env.RECUT_GEMINI_MODEL?.trim();
-  const outputMode = env.RECUT_GEMINI_OUTPUT_MODE?.trim().toLowerCase() || 'schema';
+  const outputMode = env.RECUT_GEMINI_OUTPUT_MODE?.trim().toLowerCase() || 'prompt';
   if (!apiKey) throw new Error('GEMINI_API_KEY is required when RECUT_SCRIPT_PROVIDER=gemini.');
   if (!model) throw new Error('RECUT_GEMINI_MODEL is required when RECUT_SCRIPT_PROVIDER=gemini.');
   if (outputMode !== 'schema' && outputMode !== 'prompt')
