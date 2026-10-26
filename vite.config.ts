@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 
-export function createApiProxyOptions(devToken: string | undefined): ProxyOptions {
+export function createApiProxyOptions(devToken: string | undefined, authMode?: string): ProxyOptions {
   return {
     target: 'http://127.0.0.1:3001',
     changeOrigin: true,
     configure(proxy) {
       proxy.on('proxyReq', (request) => {
-        if (devToken && !request.hasHeader('authorization')) request.setHeader('Authorization', `Bearer ${devToken}`);
+        if (authMode === 'dev' && devToken && !request.hasHeader('authorization')) request.setHeader('Authorization', `Bearer ${devToken}`);
       });
       proxy.on('error', (_error, _request, response) => {
         if (!('writeHead' in response) || response.headersSent || response.writableEnded) return;
@@ -36,6 +36,7 @@ export function createApiProxyOptions(devToken: string | undefined): ProxyOption
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const devToken = process.env.RECUT_DEV_TOKEN ?? env.RECUT_DEV_TOKEN;
+  const authMode = process.env.VITE_AUTH_MODE ?? env.VITE_AUTH_MODE;
   return ({
   plugins: [react()],
   resolve: {
@@ -50,14 +51,14 @@ export default defineConfig(({ mode }) => {
     host: true,
     port: 5173,
     proxy: {
-      '/api': createApiProxyOptions(devToken),
+      '/api': createApiProxyOptions(devToken, authMode),
     },
   },
   preview: {
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': createApiProxyOptions(devToken),
+      '/api': createApiProxyOptions(devToken, authMode),
     },
   },
 });

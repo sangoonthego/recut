@@ -77,6 +77,11 @@ export async function requestJson(method: string, url: string, token: string | u
     }, timeoutMs) : undefined;
 
     try {
+      // Async credential lookup can finish after the caller has cancelled.
+      // Do not enter fetch with an already-aborted signal.
+      if (controller.signal.aborted) {
+        throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
+      }
       const response = await fetch(url, {
         method: method.toUpperCase(),
         signal: controller.signal,
@@ -87,9 +92,14 @@ export async function requestJson(method: string, url: string, token: string | u
         },
         body: options.body ? JSON.stringify(options.body) : undefined,
       });
-      return await parseResponse(response, options.allowEmptySuccess === true);
+      const parsed = await parseResponse(response, options.allowEmptySuccess === true);
+      // Some fetch/test adapters resolve after abort. Such a result must never
+      // commit a cancelled query or mutation into the next identity's UI.
+      if (controller.signal.aborted) {
+        throw new PublicApiError({ code: timedOut ? 'TIMEOUT' : 'REQUEST_ABORTED', retryable: timedOut });
+      }
+      return parsed;
     } catch (cause) {
-      if (cause instanceof PublicApiError) throw cause;
       if (controller.signal.aborted) {
         throw new PublicApiError({
           code: timedOut ? 'TIMEOUT' : 'REQUEST_ABORTED',
@@ -97,6 +107,7 @@ export async function requestJson(method: string, url: string, token: string | u
           cause,
         });
       }
+      if (cause instanceof PublicApiError) throw cause;
       throw new PublicApiError({ code: 'NETWORK_ERROR', retryable: true, cause });
     } finally {
       if (timer !== undefined) globalThis.clearTimeout(timer);
