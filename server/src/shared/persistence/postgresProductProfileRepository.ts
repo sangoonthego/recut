@@ -12,7 +12,7 @@ import type {
   ProductProfileRepository,
   StartProfileJobInput,
 } from '../../modules/product-profile/repository';
-import { ProductProfileConfirmationError, ProductProfileJobStateError } from '../../modules/product-profile/repository';
+import { ProductProfileJobStateError } from '../../modules/product-profile/repository';
 import type { RecutDatabase } from '../database/client';
 import { aiRuns, jobs, productProfileVersions, productSources, products, projects } from '../database/schema';
 
@@ -123,8 +123,7 @@ async function ownedProject(executor: Executor, projectId: string, ownerUserId: 
 }
 
 export class PostgresProductProfileRepository implements ProductProfileRepository {
-  constructor(private readonly database: RecutDatabase,
-    private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false) {}
+  constructor(private readonly database: RecutDatabase) {}
 
   private async latestSource(executor: Executor, productId: string) {
     const [source] = await executor.select().from(productSources)
@@ -223,11 +222,7 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
     if (!owned) return undefined;
     if (owned.status === 'approved') return owned;
     return this.database.transaction(async (transaction) => {
-      await transaction.execute(sql`select id from ${projects} where ${projects.id} = ${owned.projectId} for update`);
       await transaction.execute(sql`select id from ${productProfileVersions} where ${productProfileVersions.id} = ${profileId} for update`);
-      const [current] = await transaction.select().from(productProfileVersions).where(eq(productProfileVersions.id, profileId));
-      if (current?.status === 'approved') return profileRecord(current, owned.projectId);
-      if (await this.scriptWorkActive(transaction, owned.projectId)) throw new ProductProfileConfirmationError('SCRIPT_GENERATION_ACTIVE');
       await transaction.update(productProfileVersions).set({ status: 'superseded' }).where(and(
         eq(productProfileVersions.productId, owned.productId), eq(productProfileVersions.status, 'approved'),
       ));

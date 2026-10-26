@@ -13,7 +13,7 @@ export class CreativeSetupPrerequisiteError extends Error {
 }
 
 export class CreativeSetupStateError extends Error {
-  constructor(public readonly code: 'SETUP_NOT_CONFIRMABLE' | 'SCRIPT_GENERATION_ACTIVE', message: string) {
+  constructor(public readonly code: 'SETUP_NOT_CONFIRMABLE', message: string) {
     super(message);
     this.name = 'CreativeSetupStateError';
   }

@@ -14,7 +14,7 @@ export interface AngleJob {
 export class CreativeAngleStateError extends Error {
   constructor(public readonly code: 'NOT_FOUND' | 'PROFILE_NOT_CONFIRMED' | 'CREATIVE_SETUP_NOT_CONFIRMED'
     | 'ANGLE_NOT_CONFIRMABLE' | 'ANGLE_CONTEXT_STALE' | 'ANGLE_GENERATION_ACTIVE' | 'IDEMPOTENCY_CONFLICT' | 'JOB_NOT_RUNNING'
-    | 'JOB_NOT_RETRYABLE' | 'JOB_NOT_CANCELLABLE' | 'SCRIPT_GENERATION_ACTIVE') {
+    | 'JOB_NOT_RETRYABLE' | 'JOB_NOT_CANCELLABLE') {
     super('Creative Angle state does not allow this operation.');
   }
 }

@@ -75,8 +75,7 @@ async function hasApprovedProductProfile(database: Executor, projectId: string):
 }
 
 export class PostgresCreativeSetupRepository implements CreativeSetupRepository {
-  constructor(private readonly database: RecutDatabase,
-    private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false) {}
+  constructor(private readonly database: RecutDatabase) {}
 
   async isProjectProfileApproved(projectId: string, ownerUserId: string): Promise<boolean> {
     const project = await ownedProject(this.database, projectId, ownerUserId);
@@ -205,8 +204,6 @@ export class PostgresCreativeSetupRepository implements CreativeSetupRepository 
         .limit(1);
       if (!current) return undefined;
       if (current.status === 'approved') return creativeSetupRecord(current);
-      if (await this.scriptWorkActive(transaction, existing.projectId))
-        throw new CreativeSetupStateError('SCRIPT_GENERATION_ACTIVE', 'Control Script generation is active.');
       if (current.status !== 'draft') {
         throw new CreativeSetupStateError('SETUP_NOT_CONFIRMABLE', 'Only the latest draft Creative Setup can be confirmed.');
       }

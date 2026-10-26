@@ -62,47 +62,18 @@ if (-not (Test-Path -LiteralPath .env)) {
 
 Edit the local `.env` before starting PostgreSQL or the backend:
 
-- Add `AUTH_MODE=dev` explicitly. Empty/missing values are rejected; the current `.env.example`
-  does not include this setting. `supabase` requires its separate JWT configuration.
 - Set a local-only `POSTGRES_PASSWORD` and the matching password in `DATABASE_URL`.
 - Set a random local-only `RECUT_DEV_TOKEN` of at least 24 characters.
 - Leave `RECUT_AI_PROVIDER=fake` for the verified offline workflow; no AI account is needed.
 
-For the default local Compose database, the required settings are:
-
-```dotenv
-AUTH_MODE=dev
-POSTGRES_USER=recut
-POSTGRES_DB=recut_dev
-POSTGRES_PORT=5432
-POSTGRES_PASSWORD=replace-with-your-local-password
-DATABASE_URL=postgresql://recut:replace-with-your-local-password@127.0.0.1:5432/recut_dev
-RECUT_DEV_TOKEN=replace-with-a-random-token-at-least-24-characters
-RECUT_AI_PROVIDER=fake
-```
-
-Replace both password placeholders with matching values and replace the token placeholder.
-For an existing local database, use its original credentials. URL-encode special characters
-in the password component of `DATABASE_URL`; `POSTGRES_PASSWORD` keeps the raw password.
-Generate a token once with PowerShell, then save it in the ignored `.env`:
-
-```powershell
-[guid]::NewGuid().ToString('N')
-```
-
 Do not overwrite an existing `.env`, commit secrets, or use `VITE_*` names for credentials.
-If the existing `DATABASE_URL` points to Neon or another remote host, preserve those settings
-and select a local connection before running migrations or the backend dispatcher.
 The backend and Vite dev proxy load the same root `.env`; if overriding `RECUT_DEV_TOKEN`
 in terminal environments, use the same value in both terminals.
-PowerShell `$env:...` values take precedence over `.env` for these processes. Terminal overrides
-last only for that terminal; saving the settings in `.env` makes them available on the next run.
 
 ### 2. Start PostgreSQL and apply migrations
 
 ```powershell
 npm run db:up
-# Wait for postgres to be healthy; inspect with: docker compose ps
 npm run db:migrate
 ```
 
@@ -119,36 +90,6 @@ npm run dev:server
 Fastify listens at `http://127.0.0.1:3001`. Keep this terminal running. The backend also
 runs the existing local job dispatcher and AI capabilities; no separate worker or AI
 server needs to be started.
-
-From another terminal, check the public health endpoint:
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/v1/health'
-```
-
-If `PORT` is changed, use that port for the health request and adjust the frontend proxy.
-Business API requests require `Authorization: Bearer <RECUT_DEV_TOKEN>` in dev mode.
-
-### Backend startup troubleshooting
-
-| Error | What to check |
-|---|---|
-| `AUTH_MODE is required...` | Set exactly `AUTH_MODE=dev` in the root `.env`; empty values and other spellings are invalid. |
-| `Set RECUT_DEV_TOKEN (at least 24 characters)` | Generate and save a random token of at least 24 characters; check for a stale terminal override. |
-| `ECONNREFUSED` / connection failure | Start Docker Desktop and `npm run db:up`; wait for a healthy database and match `POSTGRES_PORT` with `DATABASE_URL`. |
-| PostgreSQL password authentication failed | Use the credentials with which the local volume was initialized; changing `.env` does not change an existing database password. |
-| Business API returns `401` | Send the dev token in the Bearer header; health is public. |
-
-To override an empty auth mode for the current PowerShell session, after verifying the DB is local:
-
-```powershell
-$env:AUTH_MODE = 'dev'
-npm.cmd run dev:server
-```
-
-If an old `$env:AUTH_MODE` masks a corrected `.env`, remove that terminal override with
-`Remove-Item Env:AUTH_MODE -ErrorAction SilentlyContinue`, then restart the backend.
-Restart after changing `.env`; `dev:server` does not watch configuration files.
 
 ### 4. Start the frontend — terminal 2
 

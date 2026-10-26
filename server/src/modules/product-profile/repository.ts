@@ -2,13 +2,6 @@ import type { components as PublicComponents } from '../../../../contracts/gener
 import type { components as AiComponents } from '../../../../contracts/generated/internal-ai';
 import type { JobStatus } from '../foundation/repository';
 
-export class ProductProfileConfirmationError extends Error {
-  constructor(readonly code: 'SCRIPT_GENERATION_ACTIVE') {
-    super('Control Script generation is active.');
-    this.name = 'ProductProfileConfirmationError';
-  }
-}
-
 type PublicDto = PublicComponents['schemas'];
 type AiDto = AiComponents['schemas'];
 

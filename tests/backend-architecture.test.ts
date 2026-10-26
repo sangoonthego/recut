@@ -70,7 +70,7 @@ test('BA-TC-003: composition reuses supplied database and unchanged fake provide
     const foundation = createFoundationRepository(database.db);
     const composition = composeBackend(database.db, foundation, {});
     assert.equal(database.pool.totalCount, 0);
-    assert.deepEqual(composition.workers.map(worker => worker.jobType), ['PRODUCT_PROFILE', 'CREATIVE_ANGLE', 'CONTROL_SCRIPT']);
+    assert.deepEqual(composition.workers.map(worker => worker.jobType), ['PRODUCT_PROFILE', 'CREATIVE_ANGLE']);
     const profile = composition.services.productProfile as unknown as { foundation: unknown; profiles: { database: unknown }; provider: { descriptor: { simulated: boolean } } };
     const setup = composition.services.creativeSetup as unknown as { foundation: unknown; repository: { database: unknown } };
     const angle = composition.services.creativeAngle as unknown as { repository: { database: unknown }; provider: { descriptor: { simulated: boolean } } };

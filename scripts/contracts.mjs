@@ -20,106 +20,14 @@ const predecessorManifestPath = 'contracts/frozen/control-script-v1.json';
 const reviewedAuthContractV1Digest = '81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca';
 // AUTH-CONTRACT-REPAIR-04 reviewed manifest, pinned outside the manifest itself. Status may be REVIEW or FROZEN.
 const reviewedAuthContractV2Digest = '6c9a68fb286eecf802d23b0e99876e8bc6ce20e962c77731a44c31a1a86768b4';
-// CS-CONTRACT-CANCEL-02: explicit human wire-only activation, not G1/G2 or runtime approval.
-const cancellationManifestPath = 'contracts/frozen/control-script-cancellation-v1.1.json';
-const reviewedCancellationDigest = '2b650331b6582e5c0557a03402bea7b85ef9f93e0b4965e3437ab4b08f5c85a0';
-const cancellationSourcePaths = [
-  predecessorManifestPath, 'contracts/frozen/auth-contract-v2.json',
-  'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json',
-  'contracts/fixtures/control-script-v1.json',
-];
-// CS-MVP-M1 (CS-CONTRACT-CANCEL-02): human-approved forward MVP wire successor of cancellation-v1.1.
-const mvpManifestPath = 'contracts/frozen/control-script-mvp-v1.2.json';
-const reviewedMvpDigest = 'e18a453f4a37af7596fd81a63b9971d0e003b7a98783be79a1cd2d123e3da63b';
-const mvpSourcePaths = [
-  predecessorManifestPath, cancellationManifestPath, 'contracts/frozen/auth-contract-v2.json',
-  'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json', 'contracts/fixtures/control-script-v1.json',
-];
 const methods = ['get', 'post', 'put', 'patch', 'delete'];
 const requireContract = (condition, message) => { if (!condition) throw new Error(message); };
 
-const readCanonicalSource = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-
-export function validateCancellationSuccessor(predecessor, successor, sources) {
-  requireContract(successor?.taskId === 'CS-CONTRACT-CANCEL-02' && successor.status === 'FROZEN'
-    && successor.activation?.scope === 'PUBLIC_CONFIRMATION_WIRE_ONLY',
-  'Invalid cancellation successor registration');
-  requireContract(contractDigest(successor) === reviewedCancellationDigest,
-    'Unreviewed cancellation successor drift');
-  const rawSources = sources ?? Object.fromEntries(cancellationSourcePaths.map(p => [p, readCanonicalSource(p)]));
-  requireContract(contractDigest(predecessor) === contractDigest(JSON.parse(rawSources[predecessorManifestPath])),
-    'Cancellation predecessor object drift');
-  for (const path of cancellationSourcePaths) {
-    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
-    catch (error) { throw new Error('Cancellation source drift: ' + path, { cause: error }); }
-  }
-  const expected = [...predecessor.baseline.publicOperations, ...predecessor.publicOperations];
-  for (const entry of successor.activation.changedPublicOperations) {
-    requireContract(expected.some(old => old.method === entry.method && old.path === entry.path
-      && old.operationId === entry.operationId && old.digest === entry.predecessorDigest),
-    'Cancellation predecessor operation drift: ' + entry.path);
-  }
-  const policyClosure = Object.fromEntries(Object.entries(successor).filter(([k]) => k.startsWith('approved'))
-    .map(([k, value]) => [k, contractDigest(value)]));
-  requireContract(contractDigest(policyClosure) === successor.activation.selectedPolicyClosureDigest,
-    'Cancellation selected policy closure drift');
-  return successor.activation;
-}
-
-export function validateMvpSuccessor(predecessor, cancellation, successor, sources) {
-  requireContract(successor?.taskId === 'CS-CONTRACT-CANCEL-02' && successor.status === 'FROZEN'
-    && successor.revision === 'control-script-mvp-v1.2' && successor.activation?.scope === 'PUBLIC_MVP_WIRE_ALIGNMENT',
-  'Invalid MVP wire successor registration');
-  requireContract(contractDigest(successor) === reviewedMvpDigest, 'Unreviewed MVP wire successor drift');
-  requireContract(successor.predecessor?.manifestPath === cancellationManifestPath
-    && successor.predecessor.digest === contractDigest(cancellation), 'MVP successor predecessor drift');
-  const rawSources = sources ?? Object.fromEntries(mvpSourcePaths.map(p => [p, readCanonicalSource(p)]));
-  for (const path of mvpSourcePaths) {
-    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
-    catch (error) { throw new Error('MVP successor source drift: ' + path, { cause: error }); }
-  }
-  requireContract(Object.keys(successor.activation.addedPublicComponents).length === 0
-    && JSON.stringify(successor.activation.deferredPublicComponents)
-      === JSON.stringify(Object.keys(cancellation.activation.addedPublicComponents)),
-  'MVP successor component allowance drift');
-  const v1 = [...predecessor.baseline.publicOperations, ...predecessor.publicOperations];
-  for (const entry of successor.activation.changedPublicOperations) {
-    const prior = cancellation.activation.changedPublicOperations
-      .find(old => old.method === entry.method && old.path === entry.path);
-    const original = v1.find(old => old.method === entry.method && old.path === entry.path);
-    requireContract(original?.operationId === entry.operationId
-      && entry.predecessorDigest === (prior ? prior.candidateDigest : original.digest),
-    'MVP predecessor operation drift: ' + entry.path);
-  }
-  return successor.activation;
-}
-
-// Effective digest of each changed public operation: the latest frozen successor wins.
-function effectiveOperationDigests(...activations) {
-  const digests = new Map();
-  for (const activation of activations) {
-    for (const entry of activation.changedPublicOperations) digests.set(entry.method + ' ' + entry.path, entry.candidateDigest);
-  }
-  return digests;
-}
-
-function canonicalOperationDigests(manifest) {
-  const cancellation = JSON.parse(readCanonicalSource(cancellationManifestPath));
-  const mvp = validateMvpSuccessor(manifest, cancellation, JSON.parse(readCanonicalSource(mvpManifestPath)));
-  return effectiveOperationDigests(cancellation.activation, mvp);
-}
-
-function assertInventory(actual, expected, name) {
-  requireContract(JSON.stringify([...actual].sort()) === JSON.stringify([...expected].sort()),
-    'Frozen inventory drift: ' + name);
-}
-
 // Freeze-time delivery metadata is not runtime implementation evidence. Only these reviewed
 // operations may be absent; old routes can never acquire an exemption through a new annotation.
-export function publicOperationInventory(document, manifest, operationDigests) {
+export function publicOperationInventory(document, manifest) {
   requireContract(manifest.taskId === 'CS-CONTRACT-01' && ['REVIEW', 'FROZEN'].includes(manifest.status),
     'Invalid Control Script freeze manifest');
-  const effective = operationDigests ?? canonicalOperationDigests(manifest);
   const implemented = [], contractOnly = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
   for (const [path, item] of Object.entries(document.paths)) {
@@ -131,8 +39,7 @@ export function publicOperationInventory(document, manifest, operationDigests) {
       if (delivery || expected) {
         requireContract(expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
-          && delivery?.status === 'contract-only'
-          && (effective.get(key) ?? expected.digest) === contractDigest(operation),
+          && delivery?.status === 'contract-only' && expected.digest === contractDigest(operation),
         'Unreviewed contract-only operation: ' + key);
         contractOnly.push(key);
       } else implemented.push(key);
@@ -142,16 +49,15 @@ export function publicOperationInventory(document, manifest, operationDigests) {
   return { implemented: implemented.sort(), contractOnly: contractOnly.sort() };
 }
 
-export function assertRouteCoverage(routes, document, manifest, operationDigests) {
-  const inventory = publicOperationInventory(document, manifest, operationDigests);
+export function assertRouteCoverage(routes, document, manifest) {
+  const inventory = publicOperationInventory(document, manifest);
   const registered = new Set(routes);
   for (const key of inventory.implemented) requireContract(registered.has(key), 'Missing implemented route: ' + key);
   const all = new Set([...inventory.implemented, ...inventory.contractOnly]);
   for (const key of registered) requireContract(all.has(key), 'Uncontracted route: ' + key);
 }
 
-export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest,
-  cancellationManifest, cancellationSources, mvpManifest, mvpSources) {
+export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest) {
   const checkDefinitions = definitions => {
     for (const [name, hash] of Object.entries(definitions)) {
       requireContract(foundation.$defs[name] && contractDigest(foundation.$defs[name]) === hash,
@@ -201,35 +107,15 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
     requireContract(publicSecDigest === manifest.baseline.security, 'Existing auth contract drift');
   }
 
-  const cancellationObject = cancellationManifest === undefined
-    ? JSON.parse(readCanonicalSource(cancellationManifestPath)) : cancellationManifest;
-  const cancellation = validateCancellationSuccessor(manifest, cancellationObject, cancellationSources);
-  const mvp = validateMvpSuccessor(manifest, cancellationObject,
-    mvpManifest === undefined ? JSON.parse(readCanonicalSource(mvpManifestPath)) : mvpManifest, mvpSources);
-  const operationDigests = effectiveOperationDigests(cancellation, mvp);
-  for (const [name, digest] of Object.entries(cancellation.addedPublicComponents)) requireContract(
-    publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === digest,
-    'Frozen cancellation component drift: ' + name);
-  assertInventory(Object.keys(publicDocument.components.schemas),
-    [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents)], 'public components');
-  assertInventory(Object.keys(internalDocument.components.schemas), Object.keys(manifest.internalComponents), 'internal components');
-  assertInventory(Object.keys(foundation.$defs),
-    new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions)]), 'foundation definitions');
   for (const [document, operations] of [
     [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations]],
     [internalDocument, [...manifest.baseline.internalOperations, ...manifest.internalOperations]],
   ]) {
     for (const entry of operations) {
       const operation = document.paths[entry.path]?.[entry.method.toLowerCase()];
-      const override = document === publicDocument && operationDigests.get(entry.method + ' ' + entry.path);
-      requireContract(operation?.operationId === entry.operationId
-        && contractDigest(operation) === (override || entry.digest),
+      requireContract(operation?.operationId === entry.operationId && contractDigest(operation) === entry.digest,
         'Frozen/baseline operation drift: ' + entry.method + ' ' + entry.path);
     }
-    const keys = Object.entries(document.paths).flatMap(([path, item]) =>
-      Object.keys(item).filter(m => [...methods, 'head', 'options', 'trace'].includes(m))
-        .map(m => m.toUpperCase() + ' ' + path));
-    assertInventory(keys, operations.map(entry => entry.method + ' ' + entry.path), 'operations');
   }
   requireContract(JSON.stringify(foundation.$defs.ArtifactRef.properties.kind.enum)
     === JSON.stringify([...manifest.baseline.artifactRefKinds, 'CONTROL_SCRIPT']),
@@ -237,7 +123,7 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   const oldRef = structuredClone(foundation.$defs.ArtifactRef);
   oldRef.properties.kind.enum = manifest.baseline.artifactRefKinds;
   requireContract(contractDigest(oldRef) === manifest.baseline.artifactRefDigest, 'Existing ArtifactRef shape drift');
-  publicOperationInventory(publicDocument, manifest, operationDigests);
+  publicOperationInventory(publicDocument, manifest);
 }
 
 export function verifyPredecessorSha(rawContent, expectedSha) {
@@ -404,14 +290,7 @@ export async function runContracts(mode = 'check') {
 
   validateSuccessorFreeze(csManifest, authV1Manifest, csRaw);
   validateSuccessorFreeze(authV1Manifest, authV2Manifest, authV1Raw);
-  const cancellationManifest = JSON.parse(await readFile(new URL('../' + cancellationManifestPath, import.meta.url), 'utf8'));
-  const cancellationSources = Object.fromEntries(await Promise.all(cancellationSourcePaths.map(async path =>
-    [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
-  const mvpManifest = JSON.parse(await readFile(new URL('../' + mvpManifestPath, import.meta.url), 'utf8'));
-  const mvpSources = Object.fromEntries(await Promise.all(mvpSourcePaths.map(async path =>
-    [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
-  validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest,
-    cancellationManifest, cancellationSources, mvpManifest, mvpSources);
+  validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest);
 
   for (const { name, url } of documents) {
     if (mode !== 'validate') {
@@ -420,12 +299,7 @@ export async function runContracts(mode = 'check') {
       if (mode === 'generate') {
         const { mkdir } = await import('node:fs/promises');
         await mkdir(new URL('../contracts/generated/', import.meta.url), { recursive: true });
-        let current;
-        try { current = await readFile(output, 'utf8'); }
-        catch (error) { if (error.code !== 'ENOENT') throw error; }
-        if (current === undefined || normalizeNewlines(current) !== normalizeNewlines(generated)) {
-          await writeFile(output, generated);
-        }
+        await writeFile(output, generated);
       } else assertGeneratedCurrent(name, await readFile(output, 'utf8'), generated);
     }
     console.log(`${name}: ${mode} passed`);

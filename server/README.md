@@ -2,9 +2,7 @@
 
 ## Architecture Overview
 
-Modular Monolith + Clean Architecture + Hexagonal/Ports & Adapters. IMPLEMENTED: app/infrastructure/Foundation/Control Script MVP; others LEGACY_RETAINED.
-
-Local run: [PowerShell setup, auth and troubleshooting](../README.md#setup-and-run).
+Modular Monolith + Clean Architecture + Hexagonal/Ports & Adapters. IMPLEMENTED: app/infrastructure/Foundation; others LEGACY_RETAINED.
 
 ## Where New Code Goes
 
@@ -51,7 +49,7 @@ server/src/
 
 ## How to Implement a New Feature
 
-Control Script MVP IMPLEMENTED: `modules/control-script/` holds `domain`, `application/{use-cases,ports}` and HTTP/persistence/AI adapters, wired in `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Its contract-only freeze tag is historical; consent/replay/takeover stay FUTURE. Test Contract/baseline first; frozen contracts, no invented endpoints.
+FUTURE Control Script: BE NOT YET IMPLEMENTED; five contract-only operations. After task approval, `modules/control-script/` holds `domain`, `application/{use-cases,ports}` and HTTP/persistence/AI adapters. Wire `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Test Contract/baseline first; frozen contracts, no invented endpoints.
 
 ## Dependency Rules
 

@@ -13,11 +13,6 @@ allowed_paths:
   - docs/architecture/app-architecture.md
   - docs/report/current-state.md
   - tasks/BE-DEVELOPER-GUIDE-01.md
-supporting_changes:
-  - path: README.md
-    necessity: The user requested persistent backend startup guidance after AUTH_MODE prevented local startup.
-    intent_preserved: Documentation only on the resumed working branch; preserve auth, runtime, contracts, environment and restored CS work.
-    validation: Source/configuration audit, existing docs tests, metadata and original local-baseline scope checks.
 protected_paths:
   - server/src/**
   - src/**
@@ -124,25 +119,3 @@ Docs checker registers server/README.md, budget32 and this exact human-reviewed 
 Pre-change docs-layout11/11 PASS. New regression baseline10 PASS/5 FAIL: four new acceptance assertions failed and the route simulation could not read the missing guide (setup absence, not behavioral RED). After implementation, one size assertion failed at824 estimated tokens; text shortened to799 without dropping required sections/guards. Focused15/15 and full governance122/122 PASS, zero skips; docs/boundaries/contracts drift/metadata/lint/diff PASS, exit0. Lint keeps ten pre-existing warnings; Git notes LF→CRLF normalization for the newly restored README. No DB/worker/live-provider/build/UI calls; no runtime/contracts/schema/config edits.
 
 Original scope-baseline.json is immutable. Its CLI comparison rejects the approved new documentation ownership hash, as designed. reviewed-baseline.json records the authorization/reason/original SHA and binds the identical ORIGINAL inventory to the new ownership hash under tasks README governance-rebinding policy; it never captures post-change files. Reviewed-binding CLI scope PASS, eight authorized deltas, zero violations. Unrelated initial dirty work, backend source and other task metadata remain preserved; current-state updated only for this verified guide/governance outcome. Prior BE-ARCH-SCAFFOLD-01 closure still needs separate GOV lifecycle authority. Stop; no Control Script implementation.
-
-## Approved maintenance — local startup on the resumed branch, 2026-10-22
-
-**Authority:** The user requested README guidance, reverted the edits because develop was the wrong branch, then requested returning to the unfinished branch, popping the saved work and continuing. This maintenance applies that existing documentation request on fix/db-snapshot-task-lifecycle. Historical completion above is preserved; CS-BE-01 CONTRACT/G1/G2 boundaries are unchanged.
-
-**Scope:** README.md is the exact neutral supporting path recorded above. Edit its existing startup section, link it from server/README.md and record the result here. Preserve the existing Swagger usage link and all other restored work. No runtime/tests/checkers/contracts/schema/config changes, dependency installation, DB/provider execution, commit or push.
-
-**Baseline:** HEAD e19ffbedac1e52cc50b26441c9dd3e481fd542d5,16 pre-existing restored dirty paths. All16 were verified against the pre-stash raw backup; CS-BE candidate SHA256 remains fca99f70c17c9ed90e3db06c085237bee7af27387f08626eaeb09b52858b57fa. Intended stash0e348f7 was popped only after verification; the three unrelated stashes remain. Original inventory is .recut-data/governance/BE-DEVELOPER-GUIDE-01/readme-local-resume-20261022/before.json; preservation.json records environment and stash hashes. Never overwrite old inventories or report them as current acceptance.
-
-**Acceptance:** Document persistent dev auth/token/local Compose settings, safe handling of a non-local .env, environment precedence, startup order, health and common errors. Keep all seven guide sections and the unchanged800-token heuristic limit. Only documentation/source checks are performed; no claim that a server or DB was started.
-
-**Maintenance report:**
-
-- **TASK / TYPE / STATUS:** BE-DEVELOPER-GUIDE-01 maintenance / GOVERNANCE_POLICY / DONE for the requested documentation. Historical completion evidence above remains historical.
-- **SUMMARY:** Added persistent local AUTH_MODE/token/Compose settings, credential and environment precedence guidance, startup/health commands and troubleshooting to the existing root README. Backend guide links to it, preserves its Swagger usage link and all seven architecture sections, and is791 estimated tokens under the unchanged800 limit.
-- **FILES CHANGED:** README.md (exact neutral support), server/README.md and tasks/BE-DEVELOPER-GUIDE-01.md. The16 restored dirty paths are the pre-existing baseline; server/README.md is the only intentional overlap. Other restored paths remain unchanged.
-- **ALLOWED PATH VIOLATIONS / PROTECTED PATH MODIFICATIONS / CONTRACT MODIFICATIONS / OUT-OF-SCOPE CHANGES:** NONE. No new runtime/test/checker/.env/schema/migration/dependency edits. Git actions were only the explicit branch/stash restoration, not commits/pushes.
-- **VALIDATION:** docs check, task metadata and scope against the original local inventory exit0; scope reports exactly the three documented paths with explicit README support. Existing docs-layout17/17 PASS, zero skips, on this branch. README sample is accepted by actual auth parsing with matching local DB credentials/fake provider; all11 PowerShell blocks parse, none executed. git diff --check exit0 with pre-existing LF-to-CRLF notices. Markdown52/budget32/temporary excess20 remains. The earlier develop suite and its two unrelated failures are not results for this branch.
-- **PRESERVATION:** Reviewed CS-BE-01 SHA256 remains fca99f70c17c9ed90e3db06c085237bee7af27387f08626eaeb09b52858b57fa; current .env hash and all three unrelated stashes match the captured baseline. No DB/server/provider started. No new feature tests or baseline execution; G1/G2 remain unopened.
-- **BLOCKERS:** NONE for README maintenance. CS-BE-01 separately retains its CONTRACT/DB decisions and approval gates.
-- **FOLLOW-UP TASKS:** Continue CS-BE-01 from its reviewed PREPARE_FIX packet; obtain the outstanding replay-storage choice before a separate DB design/migration scope. No schema or accepted migration changes are implied.
-- **CURRENT-STATE UPDATED:** NO, documentation-only maintenance; no implementation/readiness fact changed.
