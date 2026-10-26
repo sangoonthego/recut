@@ -110,9 +110,10 @@ Standard fields, original/final refs, actual test exits and push proof; no DONE 
 
 ## Active teamwork summary
 
-User corrected merge direction and approved restoration. Both refs currentlycd98637;
-remote has no later commit, revert range22 has no merge commit. Recovery pending; earlier
-fresh tests257 Node/68 DB/66 AI belong to the prior identical feature source, not a new run.
+Remote develop restored by69b21eb; its complete tree equals0c714d9. Working branch records the
+restored upstream ancestry while retaining its full feature tree. Fresh checks: restored
+develop Node91/91,DB40/40; feature Node257/257,AI66/66; type/contracts/boundaries PASS.
+Corrected merge commit and normal working-branch push follow final docs/hash checks; no force push.
 
 ## Prior attempt — wrong direction (superseded)
 
@@ -157,3 +158,39 @@ actual post-commit tool output/chat; no unexecuted push is labeled PASS in this 
 Ruling: Undo the accidental shared-branch publication with a new commit — explicitly approved after the direction error — public history remains, and no force push is authorized.
 Ruling: A content-preserving merge is allowed only for the verified restoration-only upstream — its tree is the already-integrated0c714d9 baseline — any legitimate new upstream commit invalidates this shortcut.
 Evidence: OS TEMP recut-branch-direction-recovery-20261026; initial refs, original dirty hash and prior record. No new live AI/DB/shared-data authorization.
+
+## Recovery report — 2026-10-26
+
+TASK: CS-MERGE-DEVELOP-01 / TYPE: INTEGRATION / STATUS: PARTIAL (administrative lifecycle).
+SUMMARY: Corrected the agent's wrong-direction publication under the explicit recovery approval.
+Feature authority correction7f4baf8 was saved first. develop69b21eb is one compensating commit
+reversing exactly22 linear commits0c714d9..cd98637; full tree78747ddfae5c4309155875e8d089169d6d7778ea
+matches0c714d9 exactly. Normal remote restoration push and ls-remote verification passed.
+FILES CHANGED: authorized Git restoration of60 paths on develop; only this task/current-state
+hand-edited on the feature. ALLOWED PATH VIOLATIONS / OUT-OF-SCOPE CHANGES: NONE for recovery.
+PROTECTED PATH MODIFICATIONS: approved Git reversal only on develop; no source/test hand edits,
+no feature-source loss; CLAUDE.md remains dirty and its original raw hash is preserved.
+CONTRACT MODIFICATIONS: no new schema/version or manual edit; develop returns to the old tree,
+while all original feature contracts and accepted migrations remain intact in feature/history.
+VALIDATION: restored develop Node91/91 exit0(47062.8223ms),DB40/40 exit0(34315.8834ms),typecheck/
+contracts/boundaries exit0. Pre-commit docs exit1 reported staged open-task deletions; after the
+approved restoration commit docs exit0(55 Markdown). No checker/test was bypassed or modified.
+Feature Node257/257 exit0(61736.5609ms),AI66/66 exit0(2146.8ms),typecheck/contracts/boundaries exit0.
+No new live AI or shared DB call. Prior68-case DB result is historical, not rerun as68 here.
+SCOPE: exact Git-tree/ancestor checks and staged diff preserve every feature product blob;
+original snapshots remain, not rebound to different HEADs. One default-sandbox write-tree audit
+was denied index.lock permission; read-only git diff --cached provided the same content check,
+no lock removal or permission bypass. Final docs/metadata/diff checks precede the merge commit.
+TEST CONTRACT / BASELINE / CASE COVERAGE: Git repair only; before-repair feature7f4baf8,restored
+baseline0c714d9; all fresh suites above pass,no skip/cancel; source stays equal toabb3771.
+Ruling: Use an ours merge only for this restoration-only upstream — origin/develop is exactly
+0c714d9's tree, already an ancestor of feature, with no new legitimate upstream code — record
+69b21eb as a parent without letting its reversal delete feature work. Exact full-feature index
+equality was verified before the final two documentation edits; any new remote code cancels this shortcut.
+BLOCKERS: NONE for approved repair; existing GOV/live-Gemini limitations remain unchanged.
+FOLLOW-UP TASKS: push the corrected working branch normally and verify both remote refs;
+subsequent PR/release needs the human decision. No feature branch/stash/history deletion.
+CURRENT-STATE UPDATED: YES, corrected direction/restoration fact. Evidence: OS TEMP
+recut-branch-direction-recovery-20261026, refs/hash/logs and merge-content-proof.json.
+This committed checkpoint records the already verified develop restoration; the final feature
+push SHA is verified after commit and reported in chat, not predeclared successful here.

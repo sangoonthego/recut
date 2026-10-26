@@ -73,7 +73,7 @@ migration execution was performed. Exact package versions come from package-lock
 ## Next work
 
 1. Review the captured malformed Gemini response and decide any separately scoped AI reliability remediation before treating live Script generation as stable.
-2. Correct integration direction is develop into feat/control-script-be. The earlier publication to develop was an agent error; the human approved a compensating-commit restoration and preservation/push of the working branch. See [recovery checkpoint](../../tasks/CS-MERGE-DEVELOP-01.md).
+2. The earlier wrong-direction publication was corrected: develop69b21eb has the exact pre-publication tree0c714d9. The working branch retains Control Script and records restored develop ancestry; delivery/verification is tracked in the [recovery checkpoint](../../tasks/CS-MERGE-DEVELOP-01.md). Further PRs/releases remain human decisions.
 3. Separate CONTRACT task to retire the five Script operations' historical contract-only metadata (manifest, OpenAPI, guard tests). The prose in the semantic SOT, contracts README and architecture catalog already states the delivered backend (CS-DOCS-SYNC-01).
 4. FE Script integration and its cross-layer/E2E acceptance.
 5. Separate GOV lifecycle review for DONE; CS-BE-01 and CS-CONTRACT-CANCEL-02 remain PARTIAL.
