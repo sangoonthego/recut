@@ -2,7 +2,7 @@
 task_id: CS-MERGE-DEVELOP-01
 task_type: INTEGRATION
 owner: SHARED
-feature: Update develop and integrate the committed Control Script branch before pushing
+feature: Restore develop after a wrong-direction push and synchronize the working branch
 status: PARTIAL
 allowed_paths:
   - tasks/CS-MERGE-DEVELOP-01.md
@@ -37,8 +37,11 @@ generated_paths: []
 
 ## Objective
 
-Human authorization: "Hãy quay lại nhánh develop, pull code mới về nếu có code mới thì hãy merge rồi mới push lên".
-Update origin/develop, integrate feat/control-script-be, verify and push develop without force.
+Original request: "Hãy quay lại nhánh develop, pull code mới về nếu có code mới thì hãy merge rồi mới push lên".
+The agent misread its direction and pushed develop. Human clarification: "không ý tôi là merge develop vào nhánh làm việc chứ không phải ngược lại".
+Explicit recovery approval: "Khôi phục develop, giữ và push nhánh làm việc (khuyến nghị)".
+Restore develop content to0c714d9 through a normal compensating commit; preserve/push the full
+feat/control-script-be and merge restored develop into that branch, never the reverse.
 
 ## Context
 
@@ -54,8 +57,11 @@ remain. Fetch succeeded; one canonical checkout, no new worktree. Preserve initi
 
 ## Scope
 
-Switch develop, pull --ff-only, merge committed feature, verify final code and push origin develop.
-Two manual documentation paths only; Git consumes existing approved commits unchanged.
+Git-level reversal of exactly0c714d9..cd98637 on develop, with tree equality to0c714d9
+before commit/push. Existing committed feature work stays recoverable on feat/control-script-be.
+Then merge restored develop ancestry into the working branch while preserving all feature code.
+Only this record/current-state are hand-edited; the user explicitly authorizes the Git reversal,
+including removing the accidentally published feature files from develop, not from the feature.
 
 ## Out of Scope
 
@@ -68,17 +74,23 @@ Two documentation paths above; source integration is existing Git history, not n
 
 ## Protected Paths
 
-No hand edits to protected sources; CLAUDE.md's raw dirty bytes must survive all Git operations.
+No hand edits to protected source or old frozen files. Reversal consumes exact existing Git
+commits under the explicit recovery approval; feature source must match abb3771. Preserve the
+raw dirty CLAUDE.md hash, all old branches/stashes, and never stage the private .env.
 
 ## Implementation Requirements
 
-Use fast-forward where ancestry permits. Stop for substantive conflicts/new regressions;
-retain history and do not reset/clean/delete locks. Only normal push after fresh verification.
+First commit corrected authority on the working branch. On develop, reverse the22 linear
+commits without rewriting history; the staged/committed tree must equal0c714d9 exactly.
+Before preserving feature content during the restored-develop merge, prove restored develop's
+tree equals0c714d9, that baseline is already an ancestor of the feature, and no new remote code
+would be ignored. Otherwise stop for a normal merge review. Validate and use normal pushes.
 
 ## Stop Conditions
 
-Unknown remote/branch, new semantic conflict, meaningful failing regression or destructive action.
-Report the two known governance failures and live Gemini JSON limitation without promoting readiness.
+Unexpected remote commits, dirty/index changes, a non-linear revert range, tree/hash mismatch,
+new meaningful regression, or any need for force/history rewrite. No additional confirmation
+is needed for the exact compensating-commit recovery just approved; no unrelated rollback.
 
 ## Validation Commands
 
@@ -88,8 +100,9 @@ Offline subprocesses force fake providers and omit DB/key env; Testcontainers ow
 
 ## Acceptance Criteria
 
-develop contains refreshed origin and the full committed feature; relevant fresh checks pass;
-normal push verified against remote; original CLAUDE.md remains uncommitted/byte-identical.
+Remote develop has the content tree of0c714d9 with preserved history; working branch contains
+restored develop ancestry plus all committed Control Script source, normal push verified.
+CLAUDE.md remains uncommitted and byte-identical; no existing stash/branch is deleted.
 
 ## Final Report Format
 
@@ -97,11 +110,13 @@ Standard fields, original/final refs, actual test exits and push proof; no DONE 
 
 ## Active teamwork summary
 
-develop updated c37d600 ->0c714d9, then fast-forwarded to feature abb3771; no conflict/code edit.
-Fresh Node257/257,DB68/68,AI66/66 and static gates PASS. Report commit precedes the authorized
-normal push; actual remote SHA is verified and reported in chat. CLAUDE.md remains untouched.
+User corrected merge direction and approved restoration. Both refs currentlycd98637;
+remote has no later commit, revert range22 has no merge commit. Recovery pending; earlier
+fresh tests257 Node/68 DB/66 AI belong to the prior identical feature source, not a new run.
 
-## Final report — local integration checkpoint
+## Prior attempt — wrong direction (superseded)
+
+The following is retained evidence of the agent mistake; its target interpretation was not what the human intended.
 
 TASK: CS-MERGE-DEVELOP-01 / TYPE: INTEGRATION / STATUS: PARTIAL (administrative lifecycle;
 local integration/verification complete; normal push follows this checkpoint commit).
@@ -136,3 +151,9 @@ CURRENT-STATE UPDATED: YES, one integration/Next-work fact only.
 Evidence: OS TEMP recut-develop-integration-20261026; initial refs/status/hash, per-gate logs,
 exit JSON and immutable CS-MERGE-DEVELOP-01-initial-20261026.json. Remote push proof is the
 actual post-commit tool output/chat; no unexecuted push is labeled PASS in this committed checkpoint.
+
+## Approved recovery — 2026-10-26
+
+Ruling: Undo the accidental shared-branch publication with a new commit — explicitly approved after the direction error — public history remains, and no force push is authorized.
+Ruling: A content-preserving merge is allowed only for the verified restoration-only upstream — its tree is the already-integrated0c714d9 baseline — any legitimate new upstream commit invalidates this shortcut.
+Evidence: OS TEMP recut-branch-direction-recovery-20261026; initial refs, original dirty hash and prior record. No new live AI/DB/shared-data authorization.
