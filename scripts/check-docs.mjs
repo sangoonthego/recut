@@ -23,9 +23,11 @@ export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01
   'AUTH-BE-01', 'AUTH-BE-02', 'AUTH-BE-PLAN-01', 'AUTH-CONTRACT-GUARD-02',
   'AUTH-DOCS-01', 'AUTH-GIT-SPLIT-01', 'AUTH-PLAN-02', 'AUTH-REVIEW-01',
   'BE-DOCS-CLEANUP-01', 'AUTH-MERGE-01']; // No general DONE exemption.
-// Exact retained completions reviewed under GOV-LIFECYCLE-REVIEW-01.
+// Exact retained completions reviewed under GOV-LIFECYCLE-REVIEW-01 and
+// the human-approved GOV-AUTH-GUARD-CLOSE-01 FINAL CLOSURE.
 // This list accepts DONE only; it does not grant approval to DRAFT or future tasks.
-export const reviewedDoneTasks = ['BE-ARCH-SCAFFOLD-01', 'DB-SNAPSHOT-REPAIR-01', 'GOV-LIFECYCLE-REVIEW-01'];
+export const reviewedDoneTasks = ['BE-ARCH-SCAFFOLD-01', 'DB-SNAPSHOT-REPAIR-01', 'GOV-LIFECYCLE-REVIEW-01',
+  'AUTH-GUARD-01', 'GOV-AUTH-GUARD-CLOSE-01'];
 export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed guide task evidence.
 // Exact lifecycle review authorized by GOV-FE-BASELINE-CLOSE-01 (not baseline history).
 // Digests bind the complete retained task: approval, scope, acceptance, executed gates,

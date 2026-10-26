@@ -15,6 +15,29 @@ const vendor = name => /^(?:openai|@anthropic-ai\/|@google\/(?:generative-ai|gen
 const framework = name => /^(?:react(?:-dom)?|fastify|drizzle-orm|drizzle-kit|pg|openai)(?:\/|$)/.test(name)
   || /^(?:@tanstack|@aws-sdk|@supabase|@anthropic-ai|@fastify)\//.test(name) || vendor(name);
 
+const authAdapter = 'src/infrastructure/auth/supabase-auth.ts';
+const authSdk = '@supabase/supabase-js';
+const authTypes = new Set(['AuthUser', 'AuthSession', 'AuthChangeEvent', 'Subscription', 'Provider', 'AuthError']);
+
+// The installed root exports AuthClient without requiring a full database/storage client.
+// Allow static named Auth imports only; this is not a runtime capability sandbox.
+function allowedAuthImport(file, node, name) {
+  if (file !== authAdapter || name !== authSdk || !ts.isImportDeclaration(node)) return false;
+  const clause = node.importClause, bindings = clause?.namedBindings;
+  return !clause?.name && bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0
+    && bindings.elements.every(element => {
+      const imported = (element.propertyName ?? element.name).text;
+      return imported === 'AuthClient' || (clause.isTypeOnly || element.isTypeOnly) && authTypes.has(imported);
+    });
+}
+
+const staticName = node => node && (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) ? node.text : undefined;
+function unwrapExpression(node) {
+  while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+    || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node))) node = node.expression;
+  return node;
+}
+
 async function files(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   return (await Promise.all(entries.map(e => e.isDirectory() ? files(`${dir}/${e.name}`) : `${dir}/${e.name}`))).flat();
@@ -47,6 +70,11 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
       file.endsWith('tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const report = (node, message) => failures.push(`${file}:${tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1}: ${message}`);
+    const authBindings = new Set(tree.statements.flatMap(node => {
+      if (!ts.isImportDeclaration(node) || node.moduleSpecifier.text !== authSdk) return [];
+      const bindings = node.importClause?.namedBindings;
+      return bindings && ts.isNamedImports(bindings) ? bindings.elements.map(element => element.name.text) : [];
+    }));
     const dependency = (node, name) => {
       const opts = file.startsWith('src/') ? options : backendOptions ?? options;
       const resolved = ts.resolveModuleName(name, resolve(root, file), opts, host).resolvedModule?.resolvedFileName;
@@ -70,7 +98,12 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
       const targetFe = target && feature(target), targetBe = target && modulePath(target);
 
       // Preserve original guards, extending them to resolved, dynamic and type dependencies.
-      if (file.startsWith('src/') && (/server\/|ai\/|internal-ai|contracts\/runtime|openai|anthropic|generative-ai|supabase|drizzle|(?:^|\/)pg$/.test(name)
+      const supabaseDependency = /supabase/.test(name) && local !== stripExtension(authAdapter)
+        || /(?:^|\/)node_modules\/@supabase\//.test(slash(resolved ?? ''))
+        || /^node_modules\/@supabase\//.test(target ?? '');
+      if (file.startsWith('src/') && (/server\/|ai\/|internal-ai|contracts\/runtime|openai|anthropic|generative-ai|drizzle|(?:^|\/)pg$/.test(name)
+        || supabaseDependency && !allowedAuthImport(file, node, name)
+        || name === 'server-only' || name.startsWith('node:')
         || /^(?:server|database|ai)\//.test(target ?? '') || /contracts\/(?:runtime|generated\/internal-ai)/.test(target ?? '')
         || /^database\//.test(name) || vendor(name) || /^(?:fastify(?:\/|$)|@fastify\/)/.test(name))) report(node, `forbidden FE dependency ${name}`);
       if (file.startsWith('ai/') && (/server\/|src\/store|prisma|supabase|drizzle|(?:^|\/)pg$|sqlite|node:fs/.test(name)
@@ -122,6 +155,24 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
       }
     };
     function inspect(node) {
+      if (file === authAdapter) {
+        const exported = node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
+        if (ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause && ts.isNamedExports(node.exportClause)
+          && node.exportClause.elements.some(element => authBindings.has((element.propertyName ?? element.name).text))
+          || ts.isExportAssignment(node) && authBindings.has(staticName(unwrapExpression(node.expression)))
+          || exported && ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => authBindings.has(staticName(unwrapExpression(declaration.initializer))))
+          || exported && ts.isTypeAliasDeclaration(node) && ts.isTypeReferenceNode(node.type) && authBindings.has(staticName(node.type.typeName))) {
+          report(node, 'Auth SDK binding re-export; expose provider-neutral adapter functions/types');
+        }
+        const property = ts.isPropertyAccessExpression(node) ? node.name.text
+          : ts.isElementAccessExpression(node) && node.argumentExpression && ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text
+            : ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) ? staticName(node.propertyName ?? node.name) : undefined;
+        if (property === 'admin') report(node, 'privileged Auth admin access');
+      }
+      if (file.startsWith('src/') && (ts.isIdentifier(node) || ts.isStringLiteralLike(node))
+        && /SUPABASE_(?:SERVICE_ROLE|SECRET)_KEY|^serviceRoleKey$|^service_role$|^sb_secret_/i.test(node.text)) {
+        report(node, 'privileged Supabase credential in browser source');
+      }
       let specifier = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier : undefined;
       if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) specifier = node.moduleReference.expression;
       if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) specifier = node.argument.literal;

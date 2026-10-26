@@ -111,6 +111,115 @@ test('ignores import-like words in comments and strings', () => {
   assert.deepEqual(analyzeSources({ [domain]: '// import Fastify from "fastify";\nconst note = "import openai";' }), []);
 });
 
+const authAdapter = 'src/infrastructure/auth/supabase-auth.ts';
+const authSdk = '@supabase/supabase-js';
+const authImport = `import { AuthClient as BrowserAuth } from '${authSdk}';`;
+
+test('AUTH-GUARD allows only named browser Auth exports at the exact adapter', () => {
+  assert.deepEqual(analyzeSources({ [authAdapter]: `${authImport}
+    import type { AuthUser, AuthSession, AuthChangeEvent, Subscription, Provider, AuthError } from '${authSdk}';
+    import { type AuthSession as Session } from '${authSdk}';
+    // Public adapter functions wrap the SDK; they do not re-export its bindings.
+    function sessionSubject(session: Session) { return session.user.id; }
+    export const providerName = 'supabase';
+  ` }), []);
+});
+
+test('AUTH-GUARD permits callers of the neutral adapter facade, retaining pure-layer restrictions', () => {
+  const sources = { [authAdapter]: `${authImport} export const providerName = 'supabase';` };
+  const consumer = "import { providerName } from '@/infrastructure/auth/supabase-auth';";
+  assert.deepEqual(analyzeSources({ ...sources, 'src/features/auth/queries/use-user.ts': consumer }), []);
+  const errors = analyzeSources({ ...sources, 'src/features/auth/model/user.ts': consumer }).join('\n');
+  assert.match(errors, /pure FE layer/);
+});
+
+for (const file of [
+  'src/features/auth/api/provider.ts', 'src/features/auth/pages/Login.tsx',
+  'src/features/auth/queries/use-session.ts', 'src/features/auth/model/session.ts',
+  'src/features/auth/application/login.ts', 'src/pages/AuthPage.tsx',
+  'src/components/AuthButton.tsx', 'src/hooks/use-auth.ts', 'src/shared/lib/auth.ts',
+  'src/infrastructure/auth/other.ts', 'src/infrastructure/http/auth.ts',
+  'src/infrastructure/auth/supabase-auth.tsx',
+]) test(`AUTH-GUARD rejects SDK value and type imports in ${file}`, () => {
+  for (const source of [authImport, `import type { AuthUser } from '${authSdk}';`]) {
+    assert.match(analyzeSources({ [file]: source }).join('\n'), /forbidden FE dependency/);
+  }
+});
+
+for (const source of [
+  `import * as sdk from '${authSdk}';`, `import sdk from '${authSdk}';`,
+  `import '${authSdk}';`, `export * from '${authSdk}';`,
+  `export { AuthClient } from '${authSdk}';`, `export type { AuthUser } from '${authSdk}';`,
+  `const sdk = import('${authSdk}');`, `const sdk = require('${authSdk}');`,
+  `import sdk = require('${authSdk}');`, `type User = import('${authSdk}').AuthUser;`,
+  `import { AuthUser } from '${authSdk}';`,
+]) test(`AUTH-GUARD rejects unauthorized adapter import syntax: ${source}`, () => {
+  assert.match(analyzeSources({ [authAdapter]: source }).join('\n'), /forbidden FE dependency/);
+});
+
+for (const symbol of ['createClient', 'SupabaseClient', 'PostgrestError', 'StorageClient',
+  'FunctionsClient', 'RealtimeClient', 'GoTrueAdminApi', 'AuthAdminApi']) {
+  test(`AUTH-GUARD rejects non-browser-Auth export ${symbol}`, () => {
+    assert.match(analyzeSources({ [authAdapter]: `import { ${symbol} } from '${authSdk}';` }).join('\n'), /forbidden FE dependency/);
+  });
+}
+
+for (const name of ['@supabase/auth-js', '@supabase/supabase-js/dist/module/index',
+  '@supabase/supabase-js/src/index', '@supabase/postgrest-js', '@supabase/storage-js',
+  '@supabase/functions-js', '@supabase/realtime-js', '@supabase/ssr', '@supabase/node-fetch',
+  'server-only', 'node:fs', 'node:child_process']) {
+  test(`AUTH-GUARD rejects other provider/server entry point ${name}`, () => {
+    assert.match(analyzeSources({ [authAdapter]: `import { AuthClient } from '${name}';` }).join('\n'), /forbidden FE dependency/);
+  });
+}
+
+for (const source of [
+  `${authImport} export { BrowserAuth };`, `${authImport} export { BrowserAuth as Client };`,
+  `${authImport} export default BrowserAuth;`,
+  `${authImport} export default (BrowserAuth as unknown);`,
+  `${authImport} export const RawClient = BrowserAuth;`,
+  `import type { AuthUser as User } from '${authSdk}'; export type { User };`,
+  `import type { AuthUser as User } from '${authSdk}'; export type RawUser = User;`,
+]) test(`AUTH-GUARD rejects SDK binding re-export: ${source}`, () => {
+  assert.match(analyzeSources({ [authAdapter]: source }).join('\n'), /Auth SDK binding re-export/);
+});
+
+for (const access of ['client.admin', "client['admin']", 'const { admin: privileged } = client', "const { 'admin': privileged } = client"]) {
+  test(`AUTH-GUARD rejects Auth admin API access: ${access}`, () => {
+    assert.match(analyzeSources({ [authAdapter]: `${authImport} ${access};` }).join('\n'), /privileged Auth admin access/);
+  });
+}
+
+for (const source of [
+  'const key = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;',
+  'const credential = "sb_secret_fixture_not_a_real_key";',
+  'const role = "service_role";',
+]) test('AUTH-GUARD rejects known privileged credential markers without printing their value', () => {
+  const errors = analyzeSources({ [authAdapter]: source }).join('\n');
+  assert.match(errors, /privileged Supabase credential/);
+  assert.doesNotMatch(errors, /sb_secret_fixture|VITE_SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('AUTH-GUARD resolves package aliases and retains other adapter restrictions', () => {
+  const frontendOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler, baseUrl: process.cwd(),
+    paths: { 'identity-sdk': ['node_modules/@supabase/supabase-js/dist/module/index.d.ts'] } };
+  for (const file of [authAdapter, ui]) assert.match(analyzeSources({
+    [file]: "import { AuthClient } from 'identity-sdk';",
+  }, { frontendOptions }).join('\n'), /forbidden FE dependency/);
+  for (const source of ["import { Pool } from 'pg';", "import { eq } from 'drizzle-orm';",
+    "import { service } from '@/features/product';", 'const secret = process.env.PRIVATE_KEY;']) {
+    assert.notDeepEqual(analyzeSources({ [authAdapter]: `${authImport} ${source}` }), []);
+  }
+});
+
+test('AUTH-GUARD permits public configuration and local session storage interfaces, ignoring comment markers', () => {
+  assert.deepEqual(analyzeSources({ [authAdapter]: `${authImport}
+    // Never use service_role or sb_secret_ credentials here.
+    const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const persistence = { storage: window.sessionStorage };
+  ` }), []);
+});
+
 test('CLI exits nonzero for illegal dependency and zero after fixture correction', () => {
   const directory = mkdtempSync(join(tmpdir(), 'recut-architecture-'));
   try {
@@ -124,6 +233,26 @@ test('CLI exits nonzero for illegal dependency and zero after fixture correction
     writeFileSync(file, 'export const pure = true;');
     const passed = spawnSync(process.execPath, [script], { cwd: directory, encoding: 'utf8' });
     assert.equal(passed.status, 0, passed.stderr);
+  } finally {
+    assert.ok(directory.startsWith(resolve(tmpdir()) + sep) && dirname(directory) === resolve(tmpdir()));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('AUTH-GUARD CLI accepts exact Auth import and rejects full client and alternate owner', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'recut-auth-boundary-'));
+  try {
+    for (const folder of ['src/infrastructure/auth', 'src/pages', 'server', 'ai']) mkdirSync(join(directory, folder), { recursive: true });
+    for (const config of ['tsconfig.app.json', 'tsconfig.foundation.json']) writeFileSync(join(directory, config), JSON.stringify({ compilerOptions: { moduleResolution: 'Bundler', module: 'ESNext' }, include: ['src/**/*.ts'] }));
+    const file = join(directory, authAdapter);
+    const check = () => spawnSync(process.execPath, [resolve('scripts/check-boundaries.mjs')], { cwd: directory, encoding: 'utf8' });
+    writeFileSync(file, authImport);
+    const allowed = check(); assert.equal(allowed.status, 0, allowed.stderr);
+    writeFileSync(file, `import { createClient } from '${authSdk}';`);
+    const full = check(); assert.equal(full.status, 1); assert.match(full.stderr, /forbidden FE dependency/);
+    writeFileSync(file, 'export const neutral = true;');
+    writeFileSync(join(directory, 'src/pages/Login.ts'), authImport);
+    const page = check(); assert.equal(page.status, 1); assert.match(page.stderr, /src\/pages\/Login.ts.*forbidden FE dependency/);
   } finally {
     assert.ok(directory.startsWith(resolve(tmpdir()) + sep) && dirname(directory) === resolve(tmpdir()));
     rmSync(directory, { recursive: true, force: true });

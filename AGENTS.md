@@ -6,6 +6,10 @@ Global authority and context router. Governance/approved architecture → frozen
 
 Resolve one approved tasks/<TASK-ID>.md before implementation. Sufficient explicit objective/scope/non-goals/acceptance automatically derives READY/ACTIVE; vague intent/templates grant no authority. Read-only tasks stay read-only. Capture/review original dirty paths/content hashes, preserve unrelated work, audit callers/tests, plan exact expected/support paths.
 
+## No Unnecessary Markdown Generation
+
+Default: do not create new `.md` files while implementing, fixing, auditing, testing or refactoring code. Do not automatically generate task files, audit reports, implementation plans, progress logs, handoff documents or additional READMEs. Reuse existing approved task files, architecture docs and instructions whenever possible; report results, test evidence and summaries in chat. Create or modify Markdown only when the user explicitly requests it, a new permanent document is genuinely required, or existing authoritative governance explicitly requires it. Before creating a governance-required task Markdown, check whether an existing approved parent task covers the work; never bypass task authority or governance checks. Never delete or modify frozen/approved task documents merely to reduce file count.
+
 ## Context routes
 
 Always load this file, full active task authority/STOP/acceptance, applicable hard safety and relevant [current-state](docs/report/current-state.md) gates. Links do not auto-load. Explicitly load the relevant skill/sections below before source; expand complete frozen contracts/source when dependencies require. YAML required_reading uses real paths; task Reading map selects sections. Initial Markdown target 3–7K estimated tokens is soft: never omit safety. No default all-docs/all-skills/history loading.

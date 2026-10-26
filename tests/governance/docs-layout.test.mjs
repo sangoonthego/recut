@@ -361,13 +361,14 @@ test('invalid task metadata and duplicate teamwork summaries fail closed', () =>
 for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
   const encode = text => text.replaceAll('\r\n', '\n').replaceAll('\n', newline);
   test(`${style}: only exact reviewed FE/GOV DONE records retain closure`, () => fixture(({ root, put }) => {
-    for (const id of ['FE-BASELINE-01', 'GOV-FE-BASELINE-CLOSE-01']) {
+    // GOV-LIFECYCLE-REVIEW-01 explicitly approved the exact BE architecture task too.
+    for (const id of ['FE-BASELINE-01', 'GOV-FE-BASELINE-CLOSE-01', 'BE-ARCH-SCAFFOLD-01']) {
       const text = read(`tasks/${id}.md`);
       assert.equal(parseTask(text).status, 'DONE', 'Reviewed records must carry actual completed evidence');
       put(`tasks/${id}.md`, encode(text));
     }
     assert.deepEqual(checkDocumentation(root).failures, []);
-    for (const id of ['UNREVIEWED-DOCS-01', 'BE-ARCH-SCAFFOLD-01']) {
+    for (const id of ['UNREVIEWED-DOCS-01', 'BE-ARCH-SCAFFOLD-02']) {
       put(`tasks/${id}.md`, encode(taskExample(id, 'DONE')));
       assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
     }
