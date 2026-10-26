@@ -41,9 +41,22 @@ export type GeminiFailure = 'configuration' | 'authentication' | 'permission' | 
 export interface GeminiDiagnostic {
   provider: 'gemini'; category: GeminiFailure; retryable: boolean;
   httpStatus?: number; errorCode?: string; requestId?: string;
+  invalidFields?: string[];
 }
 const codes = new Set(['INVALID_ARGUMENT', 'UNAUTHENTICATED', 'PERMISSION_DENIED', 'NOT_FOUND',
   'RESOURCE_EXHAUSTED', 'DEADLINE_EXCEEDED', 'INTERNAL', 'UNAVAILABLE', 'FAILED_PRECONDITION']);
+// Exact request identifiers only; never arbitrary provider paths or schema property names.
+// Google RPC reports proto field paths, so the snake_case spellings map to the same canonical names.
+const diagnosticFields = new Map<string, string>([
+  ['model', 'model'], ['contents', 'contents'],
+  ['systemInstruction', 'systemInstruction'], ['system_instruction', 'systemInstruction'],
+  ['generationConfig.responseJsonSchema', 'generationConfig.responseJsonSchema'],
+  ['generation_config.response_json_schema', 'generationConfig.responseJsonSchema'],
+  ['generationConfig.responseMimeType', 'generationConfig.responseMimeType'],
+  ['generation_config.response_mime_type', 'generationConfig.responseMimeType'],
+  ['generationConfig.maxOutputTokens', 'generationConfig.maxOutputTokens'],
+  ['generation_config.max_output_tokens', 'generationConfig.maxOutputTokens'],
+]);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object'
   && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export const geminiModelId = (value: unknown): value is string => typeof value === 'string'
@@ -51,7 +64,7 @@ export const geminiModelId = (value: unknown): value is string => typeof value =
 const safeId = (value: unknown, secret?: string): value is string => typeof value === 'string'
   && /^[A-Za-z0-9_-]{1,128}$/.test(value) && value !== secret;
 
-/** Inspect vendor evidence internally; retain only bounded allowlisted metadata, never messages/headers/details. */
+/** Retain bounded allowlisted metadata, never messages/headers/raw details or arbitrary field paths. */
 export function geminiHttpDiagnostic(status: number, body: unknown, headers?: Headers, secret?: string): GeminiDiagnostic {
   const error = record(record(body).error);
   const details = Array.isArray(error.details) ? error.details.map(record) : [];
@@ -75,6 +88,13 @@ export function geminiHttpDiagnostic(status: number, body: unknown, headers?: He
   if (typeof error.status === 'string' && codes.has(error.status)) diagnostic.errorCode = error.status;
   const requestId = headers?.get('x-request-id') ?? headers?.get('x-goog-request-id');
   if (safeId(requestId, secret)) diagnostic.requestId = requestId;
+  if (status === 400) {
+    const invalidFields = [...new Set(details.filter(item => item['@type'] === 'type.googleapis.com/google.rpc.BadRequest')
+      .flatMap(item => Array.isArray(item.fieldViolations) ? item.fieldViolations.map(record) : [])
+      .map(item => item.field).filter((field): field is string => typeof field === 'string' && field !== secret)
+      .map(field => diagnosticFields.get(field)).filter((field): field is string => field !== undefined))];
+    if (invalidFields.length) diagnostic.invalidFields = invalidFields;
+  }
   return diagnostic;
 }
 

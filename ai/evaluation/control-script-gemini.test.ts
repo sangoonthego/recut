@@ -28,6 +28,218 @@ const errorInfo = (reason: string) => ({ '@type': 'type.googleapis.com/google.rp
 const quota = (quotaId: string, quotaValue?: string) => ({ '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
   violations: [{ quotaId, ...(quotaValue ? { quotaValue } : {}) }] });
 
+// Exact synthetic live capture, 2026-10-26; original UTF-8 SHA256 is asserted below.
+// Embedded here so regression never depends on a machine-local TEMP path.
+const capturedMalformedText = String.raw`{
+  "title": "Trải nghiệm Nuvia Cream",
+  "language": "vi",
+  "durationSeconds": 15,
+  "cta": "Tìm hiểu sản phẩm",
+  "scenes": [
+    {
+      "id": "scene_hook_01",
+      "order": 0,
+      "startSeconds": 0,
+      "endSeconds": 4,
+      "functionalRole": "HOOK",
+.      "voiceOver": "Cùng nhìn gần hơn vào Nuvia Cream.",
+      "onScreenText": "Nuvia Cream",
+      "visualDirection": "Cận cảnh bao bì Nuvia Cream trên tay người giới thiệu, góc máy quay rõ nét nhãn sản phẩm.",
+      "cameraDirection": "Góc máy cận, tĩnh vững",
+      "productDirection": {
+        "visible": true,
+        "action": "Giữ và xoay nhẹ hộp sản phẩm"
+      },
+      "isCTA": false,
+      "evidence": [
+        {
+          "source": "product-profile",
+          "field": "/facts/name",
+          "value": "Nuvia Cream"
+        }
+      ]
+    },
+    {
+      "id": "scene_demo_02",
+      "order": 1,
+      "startSeconds": 4,
+      "endSeconds": 11,
+      "functionalRole": "DEMO",
+      "voiceOver": "Sản phẩm mang lại khả năng hỗ trợ dưỡng ẩm cho routine.",
+      "onScreenText": "Hỗ trợ dưỡng ẩm",
+      "visualDirection": "Thao tác mở nắp và lấy một lượng sản phẩm lên tay để minh họa kết cấu trực quan.",
+      "cameraDirection": "Góc quay từ trên xuống rõ chi tiết tay và chất kem",
+      "productDirection": {
+        "visible": true,
+        "action": "Mở nắp và lấy kem ra đầu ngón tay"
+      },
+      "isCTA": false,
+      "evidence": [
+        {
+          "source": "product-profile",
+          "field": "/facts/benefits/0",
+          "value": "Hỗ trợ dưỡng ẩm"
+        }
+      ]
+    },
+    {
+      "id": "scene_cta_03",
+      "order": 2,
+      "startSeconds": 11,
+      "endSeconds": 15,
+      "functionalRole": "CTA",
+      "voiceOver": "Tìm hiểu sản phẩm",
+      "onScreenText": "Tìm hiểu sản phẩm",
+      "visualDirection": "Đặt lọ Nuvia Cream gọn gàng giữa khung hình với thông tin kêu gọi hành động.",
+      "cameraDirection": "Góc quay chính diện sản phẩm",
+      "productDirection": {
+        "visible": true,
+        "action": "Đặt lọ kem đứng vững trên bàn"
+      },
+      "isCTA": true,
+      "evidence": [
+        {
+          "source": "creative-setup",
+          "field": "/cta",
+          "value": "Tìm hiểu sản phẩm"
+        }
+      ]
+    }
+  ]
+}`;
+
+test('GEM-REL-001: exact captured HTTP200/STOP response remains malformed and is rejected without repair or retry', async () => {
+  assert.equal(createHash('sha256').update(capturedMalformedText, 'utf8').digest('hex'),
+    '7d825e7af9baa40fcccf832364896918f9fc9c3b68923dc369624169e8813fcd');
+  assert.equal(capturedMalformedText.indexOf('.      "voiceOver"'), 262);
+  assert.equal(capturedMalformedText.split('\n')[12], '.      "voiceOver": "Cùng nhìn gần hơn vào Nuvia Cream.",');
+  assert.throws(() => JSON.parse(capturedMalformedText), SyntaxError);
+  let calls = 0;
+  const provider = new GeminiControlScriptProvider({ apiKey: key, model: 'gemini-3.5-flash-lite',
+    outputMode: 'prompt', fetch: async () => {
+      calls++;
+      return response({ candidates: [{ finishReason: 'STOP', content: { role: 'model',
+        parts: [{ text: capturedMalformedText }] } }] });
+    } });
+  await assert.rejects(generateControlScript(controlScriptFixture(), provider), (error: unknown) => {
+    assert.ok(error instanceof GeminiControlScriptError);
+    assert.equal(error.kind, 'malformed-output');
+    assert.equal(error.transient, false);
+    assert.deepEqual(error.diagnostic, { provider: 'gemini', category: 'malformed-output', retryable: false });
+    assert.ok(!error.message.includes('Nuvia'));
+    return true;
+  });
+  assert.equal(calls, 1);
+});
+
+test('GEM-REL-002: schema request uses only the documented JSON Schema field and retains closed nested constraints', async () => {
+  const provider = new GeminiControlScriptProvider({ apiKey: key, model: 'gemini-3.5-flash-lite',
+    fetch: async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.contents.at(-1).role, 'user');
+      assert.equal(Object.hasOwn(body.generationConfig, 'responseSchema'), false);
+      assert.equal(Object.hasOwn(body.generationConfig, 'temperature'), false);
+      assert.equal(Object.hasOwn(body.generationConfig, 'topP'), false);
+      assert.equal(Object.hasOwn(body.generationConfig, 'topK'), false);
+      assert.deepEqual(body.generationConfig.responseJsonSchema, controlScriptGeminiSchema);
+      const schema = body.generationConfig.responseJsonSchema;
+      assert.equal(schema.additionalProperties, false);
+      assert.equal(schema.properties.scenes.maxItems, 20);
+      assert.equal(schema.properties.scenes.items.additionalProperties, false);
+      assert.equal(schema.properties.scenes.items.properties.evidence.maxItems, 8);
+      assert.equal(schema.properties.scenes.items.properties.evidence.items.additionalProperties, false);
+      return response(sdkResponse(await content()));
+    } });
+  const result = await generateControlScript(controlScriptFixture(), provider);
+  validateContract('ControlScriptGenerationResult', result);
+});
+
+const badRequest = (fieldViolations: unknown) => ({
+  '@type': 'type.googleapis.com/google.rpc.BadRequest', fieldViolations,
+});
+
+test('GEM-REL-003: HTTP400 retains deduplicated allowlisted field identifiers without vendor descriptions or retry', async () => {
+  let calls = 0;
+  const provider = new GeminiControlScriptProvider({ apiKey: key, model, fetch: async () => {
+    calls++;
+    return response({ error: { status: 'INVALID_ARGUMENT', message: 'Private vendor message ' + key,
+      details: [badRequest([
+        { field: 'generationConfig.responseJsonSchema', description: 'Private description ' + key },
+        { field: 'generationConfig.responseJsonSchema', reason: key },
+        ...['model', 'contents', 'systemInstruction', 'generationConfig.responseMimeType',
+          'generationConfig.maxOutputTokens'].map(field => ({ field })),
+        { field: key }, { field: 'generationConfig.responseJsonSchema.properties.' + key },
+      ])] } }, 400);
+  } });
+  await assert.rejects(generateControlScript(controlScriptFixture(), provider), (error: unknown) => {
+    assert.ok(error instanceof GeminiControlScriptError);
+    assert.deepEqual(error.diagnostic, { provider: 'gemini', category: 'configuration', retryable: false,
+      httpStatus: 400, errorCode: 'INVALID_ARGUMENT', requestId: 'request_mock',
+      invalidFields: ['generationConfig.responseJsonSchema', 'model', 'contents', 'systemInstruction',
+        'generationConfig.responseMimeType', 'generationConfig.maxOutputTokens'] });
+    assert.equal(error.kind, 'provider-configuration');
+    assert.equal(error.transient, false);
+    assert.ok(!JSON.stringify(error).includes(key));
+    assert.ok(!error.stack?.includes(key));
+    return true;
+  });
+  assert.equal(calls, 1);
+});
+
+test('GEM-REL-004: absent, malformed, unknown or secret field identifiers and non400 details remain private', () => {
+  const cases: Array<[number, unknown]> = [
+    [400, undefined], [400, {}], [400, [null, 7, {}, badRequest(null), badRequest({})]],
+    [400, [badRequest([{ field: 'unknown' }, { field: 'generation_config.temperature' },
+      { field: 'generation_config.response_json_schema.properties.secret' },
+      { field: 'generationConfig.responseJsonSchema.properties.secret' }, { field: key },
+      { field: 7 }, { field: null }, 'generationConfig.responseJsonSchema'])]],
+    [400, [{ '@type': 'wrong-type', fieldViolations: [{ field: 'generationConfig.responseJsonSchema' }] }]],
+    [503, [badRequest([{ field: 'generationConfig.responseJsonSchema' }])]],
+  ];
+  for (const [status, details] of cases) {
+    const diagnostic = geminiHttpDiagnostic(status, { error: { status: status === 400 ? 'INVALID_ARGUMENT' : 'UNAVAILABLE',
+      message: key, details } }, undefined, key);
+    assert.equal(Object.hasOwn(diagnostic, 'invalidFields'), false);
+    assert.ok(!JSON.stringify(diagnostic).includes(key));
+  }
+  const secretAsField = geminiHttpDiagnostic(400, { error: {
+    details: [badRequest([{ field: 'generationConfig.responseJsonSchema' }])] } },
+  undefined, 'generationConfig.responseJsonSchema');
+  assert.equal(Object.hasOwn(secretAsField, 'invalidFields'), false);
+});
+
+test('GEM-REL-006: proto snake_case request identifiers normalize to the same canonical identifiers', () => {
+  const diagnostic = geminiHttpDiagnostic(400, { error: { status: 'INVALID_ARGUMENT', message: key,
+    details: [badRequest([
+      { field: 'generation_config.response_json_schema', description: key },
+      { field: 'generationConfig.responseJsonSchema' },
+      { field: 'system_instruction' }, { field: 'generation_config.response_mime_type' },
+      { field: 'generation_config.max_output_tokens' }, { field: 'model' }, { field: 'contents' },
+      { field: 'generation_config.temperature' },
+      { field: 'generation_config.response_json_schema.properties.' + key },
+    ])] } }, undefined, key);
+  assert.deepEqual(diagnostic.invalidFields, ['generationConfig.responseJsonSchema', 'systemInstruction',
+    'generationConfig.responseMimeType', 'generationConfig.maxOutputTokens', 'model', 'contents']);
+  assert.ok(!JSON.stringify(diagnostic).includes(key));
+});
+
+test('GEM-REL-005: runner observation preserves only allowlisted bad-request field identifiers', async () => {
+  const body = { error: { status: 'INVALID_ARGUMENT', message: 'Private vendor message ' + key,
+    details: [badRequest([{ field: 'generationConfig.responseJsonSchema', description: key },
+      { field: key }])] } };
+  const observation = observeGeminiResponse(400, body, undefined, key);
+  assert.deepEqual(observation, { httpStatus: 400, failure: 'configuration', retryable: false,
+    errorCode: 'INVALID_ARGUMENT', invalidFields: ['generationConfig.responseJsonSchema'] });
+  let calls = 0;
+  const report = await verifyControlScriptLive({ provider: 'gemini', apiKey: key, model, cases: ['serum'],
+    fetch: async () => { calls++; return response(body, 400); } });
+  assert.equal(calls, 1);
+  const serialized = serializeLiveReport(report, key);
+  assert.deepEqual(JSON.parse(serialized).cases[0].observation.invalidFields, ['generationConfig.responseJsonSchema']);
+  assert.ok(!serialized.includes(key));
+  assert.ok(!serialized.includes('Private vendor'));
+});
+
 test('official Gemini SDK sends full frozen context and structured Content; trusted provenance uses the configured model', async () => {
   let calls = 0;
   const input = controlScriptFixture();
