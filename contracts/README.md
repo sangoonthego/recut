@@ -19,9 +19,9 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `generated/` | Boundary consumers | Derived output, not an authority |
-| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; delivery is contract-only |
-| frozen/control-script-cancellation-v1.1.json | BE + FE; AI-run observability affected | FROZEN public-confirmation wire only, activated2026-10-24: three consent-capable confirmation schemas and two components; verifier/type generation validated. Private physical mapping, feature G1/G2 and BE runtime remain pending. |
-| frozen/control-script-mvp-v1.2.json | BE + FE | FROZEN2026-10-25 forward MVP wire successor of v1.1 (CS-MVP-M1): five operation deltas — empty-body confirmations with 409 SCRIPT_GENERATION_ACTIVE and 422 for consent, Angle-generation Script gate, save without Idempotency-Key/replay. Current public head; runtime pending. See [MVP wire v1.2](../docs/product/control-script-contract.md#mvp-wire-v12). |
+| `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; its contract-only delivery tag is freeze-time metadata, the five operations are now registered by the backend |
+| frozen/control-script-cancellation-v1.1.json | BE + FE; AI-run observability affected | FROZEN public-confirmation wire only, activated2026-10-24: three consent-capable confirmation schemas and two components; verifier/type generation validated. Superseded for the five operations by MVP v1.2; the consent wire and private recovery mappings are deferred backlog. |
+| frozen/control-script-mvp-v1.2.json | BE + FE | FROZEN2026-10-25 forward MVP wire successor of v1.1 (CS-MVP-M1): five operation deltas — empty-body confirmations with 409 SCRIPT_GENERATION_ACTIVE and 422 for consent, Angle-generation Script gate, save without Idempotency-Key/replay. Current public head; implemented by the backend MVP (CS-BE-01). See [MVP wire v1.2](../docs/product/control-script-contract.md#mvp-wire-v12). |
 | `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
 | `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
 
@@ -44,8 +44,9 @@ for the source-backed inventory, representation mapping, compatibility and expli
 CS-CONTRACT-01 establishes the new Control Script V1 contract under explicit human freeze authority,
 with local review/validation, not fabricated independent BE/FE/AI signatures. See
 [feature semantics/handoffs](../docs/product/control-script-contract.md) and the manifest's status
-and exact semantic digests. Five public operations and one stateless capability are contract-only;
-the existing 21 operations/three capabilities remain implemented baselines. No Script runtime added.
+and exact semantic digests. Five public operations and one stateless capability carry the freeze-time contract-only tag;
+the backend MVP has since registered the five operations (the tag is historical metadata). The existing 21 operations and
+three capabilities remain implemented baselines; the freeze itself added no runtime.
 The one shared extension is ArtifactRef.kind=CONTROL_SCRIPT; old values/payloads are unchanged.
 Closed/exhaustive consumers must update before this new Job result kind is activated.
 
@@ -207,7 +208,7 @@ output. Governance regressions cover invalid unused schemas, stale output, route
 same-name FE DTO duplication and inward domain imports; they do not prove full semantic compatibility.
 Control Script freeze validation also checks immutable/baseline definition and operation digests,
 with positive/negative fixtures and explicit delivery inventory. Route coverage never permits an old
-operation to become a contract-only exception. Semantic/application invariants still need BE tests.
+operation to become a contract-only exception. Semantic/application invariants are enforced by the backend module and its tests.
 
 The Product/Profile surface owns Product create/read/update, durable Profile generation,
 project-scoped recovery state, immutable Profile reads, confirmation, and Job observation/retry.
@@ -243,7 +244,8 @@ The [API/data foundation](README.md#audited-baseline) records the actual
 It is boundary guidance, not a second executable schema or historical freeze approval.
 
 CS-CONTRACT-01 adds five Control Script public operations and one internal capability, marked
-`x-recut-delivery.status=contract-only`: these are frozen contract surfaces, not deployed endpoints.
+`x-recut-delivery.status=contract-only`: freeze-time metadata pinned by digest. The backend MVP has since registered
+these operations, so the tag no longer means undeployed; it stays until a separate CONTRACT task retires it.
 The [manifest](frozen/control-script-v1.json) pins semantic revisions; the
 [feature SOT](../docs/product/control-script-contract.md) defines edits/versioning/stale context.
 Generated types do not activate routes/providers. Preserve all 21 implemented route/auth checks;
@@ -283,7 +285,7 @@ See [semantics](../docs/product/control-script-contract.md),
 
 Keep FE, BE and AI compatible without merging transport, domain, persistence and UI.
 This contract includes the production-shaped Product Information to Product Profile vertical slice;
-Creative Setup is integrated and Creative Angle backend operations exist; the currently routed Angle UI is demo-local. Five Control Script operations exist in the frozen public specification but remain contract-only/unimplemented; later runtime stages are pending.
+Creative Setup is integrated and Creative Angle backend operations exist; the currently routed Angle UI is demo-local. Five Control Script operations are frozen in the public specification and implemented by the backend MVP (frozen wire v1.2); the frontend editor and later runtime stages are pending.
 
 ### 2. Source of Truth
 
@@ -453,6 +455,9 @@ review; they do not prove the absence of arbitrary dynamically constructed depen
 
 ### 17. Control Script V1 contract-only extension
 
+Status: this section records the freeze. The backend MVP has since registered the five operations under
+[MVP wire v1.2](frozen/control-script-mvp-v1.2.json); "contract-only" below means the freeze-time delivery tag.
+
 [Control Script semantics](../docs/product/control-script-contract.md) and its
 [freeze manifest](frozen/control-script-v1.json) define five additive public operations
 and one in-process capability. Existing operations and Profile/Setup/Angle fields retain their meaning.
@@ -478,7 +483,7 @@ Schema validation does not establish timing/evidence/ownership/stale-context app
 
 CS-CONTRACT-01 extends the protected baseline with a
 [Control Script V1 contract](../docs/product/control-script-contract.md), not runtime implementation:
-26 public operations = 21 implemented + five digest-bound contract-only; four internal capabilities =
+26 public operations = 21 implemented + five digest-bound contract-only at freeze (all 26 are registered since the backend MVP); four internal capabilities =
 three established + one contract-only; 49 shared definitions = 36 baseline + 13 new. The original
 inventory/traces below remain implementation evidence. The
 [freeze manifest](frozen/control-script-v1.json) pins old/new semantic digests.
@@ -907,14 +912,14 @@ slices into a new documentation tree:
 | Product/Profile | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-generate-product-profile), [module](../docs/architecture/app-architecture.md#server-src-modules-product-profile) |
 | Creative Setup | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-creative-setup), [module](../docs/architecture/app-architecture.md#server-src-modules-creative-setup) |
 | Creative Angle | [Workflow](../docs/architecture/app-architecture.md#server-src-workflows-creative-angle), [module](../docs/architecture/app-architecture.md#server-src-modules-creative-angle) |
-| Control Script / Storyboard V1 (contract-only) | [Semantic SOT / handoffs](../docs/product/control-script-contract.md), [frozen revision](frozen/control-script-v1.json) |
+| Control Script / Storyboard V1 (freeze tag: contract-only; backend MVP implemented) | [Semantic SOT / handoffs](../docs/product/control-script-contract.md), [frozen revision](frozen/control-script-v1.json) |
 | All Generation/Optimizer semantics | [Pipeline contract](../docs/product/pipeline-contract.md) |
 
 Future slice checklist: Objective → Inputs/Outputs → Semantics/Invariants → Non-goals → Contract
 references → Ownership → Acceptance → Integration expectations. A missing contract/freeze is a
 dependency to resolve before independent implementation, not a license to design another layer.
-Control Script V1 has a contract-only CS-CONTRACT-01 freeze; runtime and later stages are not
-implemented by this registry or FOUNDATION-01.
+Control Script V1 has a CS-CONTRACT-01 freeze (contract-only tag at freeze); the backend runtime is implemented by CS-BE-01,
+not by this registry or FOUNDATION-01, and the frontend editor and later stages are pending.
 
 <a id="errors"></a>
 

@@ -74,7 +74,7 @@ migration execution was performed. Exact package versions come from package-lock
 
 1. Review the captured malformed Gemini response and decide any separately scoped AI reliability remediation before treating live Script generation as stable.
 2. Independent whole-branch review and a PR into develop, only when the human decides; no automatic push/merge/PR.
-3. Separate CONTRACT task to update the five Script operations' historical contract-only metadata and the Public Endpoints section in docs/product/control-script-contract.md.
+3. Separate CONTRACT task to retire the five Script operations' historical contract-only metadata (manifest, OpenAPI, guard tests). The prose in the semantic SOT, contracts README and architecture catalog already states the delivered backend (CS-DOCS-SYNC-01).
 4. FE Script integration and its cross-layer/E2E acceptance.
 5. Separate GOV lifecycle review for DONE; CS-BE-01 and CS-CONTRACT-CANCEL-02 remain PARTIAL.
 6. Deferred backlog: consent cancellation, seven-day command replay/expiry/cleanup and multi-instance takeover; known governance lifecycle failures remain separate scope.

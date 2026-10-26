@@ -2,7 +2,8 @@
 
 > V1 frozen baseline below is retained. The [consented cancellation amendment](#consented-cancellation-amendment)
 > records human-approved cancellation policies; the2026-10-24 successor freezes only public confirmation wire. Private recovery/timing mappings remain proposals.
-> Three confirmation schemas and public types now include optional consent; backend runtime behavior remains pending.
+> The backend MVP (CS-BE-01) now implements the five operations under the frozen [MVP wire v1.2](#mvp-wire-v12), which supersedes the
+> optional consent wire where they differ; consent, command replay and multi-instance recovery remain deferred.
 
 > SOT: Control Script V1 feature semantics and implementation handoff.
 > Wire authority: [shared schemas](../../contracts/schemas/foundation.json),
@@ -10,7 +11,8 @@
 > Freeze: [semantic revision manifest](../../contracts/frozen/control-script-v1.json), CS-CONTRACT-01.
 > Depends on: [pipeline](pipeline-contract.md), [API conventions](../../contracts/README.md#api-conventions),
 > [contract lifecycle](../../contracts/README.md) and approved Database V1.
-> Contract only: no Control Script API, worker, provider or frontend integration is implemented.
+> Delivery: backend API, worker and fake/opt-in Gemini provider are implemented (`server/src/modules/control-script/`);
+> the frontend editor is not. The V1 freeze text below is retained as the frozen baseline.
 
 ## Domain Model
 
@@ -75,12 +77,14 @@ GET /api/v1/control-scripts/{scriptId} → ControlScript (historical versions al
 PUT /api/v1/control-scripts/{scriptId} → 200 ControlScript (save draft / fork approval).
 POST /api/v1/control-scripts/{scriptId}/confirm → 200 ControlScript.
 Reuse GET /api/v1/jobs/{jobId}, POST retry and POST cancel; no new job API.
-Every new public operation is marked contract-only, not registered. Bearer/owner conventions unchanged.
+All five operations are registered by the backend module (`registerControlScriptRoutes`) under MVP wire v1.2.
+`x-recut-delivery.status=contract-only` in the frozen specification is historical freeze-time metadata, not runtime status.
+Bearer/owner conventions unchanged.
 
 ## Request Schemas
 
-GenerateControlScriptRequest is closed {}: backend resolves context. Generate and PUT require the
-existing Idempotency-Key header convention (1–128 chars). UpdateControlScriptRequest is closed
+GenerateControlScriptRequest is closed {}: backend resolves context. Generate requires the
+existing Idempotency-Key header convention (1–128 chars); PUT save takes no key under MVP wire v1.2. UpdateControlScriptRequest is closed
 {expectedRevision,title,scenes}; only title and all scene content are editable. Context, setup-owned
 language/duration/CTA, version, job and provenance are not editable. ConfirmControlScriptRequest is
 closed {expectedRevision}. No optional upstream override or client readiness flag.
@@ -99,8 +103,8 @@ GET version exposes historical superseded/stale versions by ID; no speculative l
 Reuse Error and NOT_FOUND/UNAUTHORIZED/VALIDATION_ERROR/INTERNAL_ERROR, HTTP parser/limit errors,
 PROFILE_NOT_CONFIRMED/CREATIVE_SETUP_NOT_CONFIRMED, JOB_NOT_RETRYABLE/JOB_NOT_CANCELLABLE.
 New 409 codes: CREATIVE_ANGLE_NOT_CONFIRMED, SCRIPT_GENERATION_ACTIVE, SCRIPT_CONTEXT_STALE,
-SCRIPT_NOT_EDITABLE, SCRIPT_NOT_CONFIRMABLE, SCRIPT_REVISION_CONFLICT; reuse IDEMPOTENCY_CONFLICT.
-Missing/invalid key is 400 IDEMPOTENCY_KEY_REQUIRED. Domain-invalid edits are 422 VALIDATION_ERROR with safe
+SCRIPT_NOT_EDITABLE, SCRIPT_NOT_CONFIRMABLE, SCRIPT_REVISION_CONFLICT; reuse IDEMPOTENCY_CONFLICT for generation.
+Missing/invalid generation key is 400 IDEMPOTENCY_KEY_REQUIRED; a confirmation body other than {} is 422 VALIDATION_ERROR. Domain-invalid edits are 422 VALIDATION_ERROR with safe
 field paths. AI shape invalid → existing AI_SCHEMA_INVALID; semantic/grounding/timing invalid →
 AI_SCRIPT_OUTPUT_INVALID; provenance mismatch → existing AI_PROVENANCE_MISMATCH. Invalid output
 is FAILED_FINAL, no artifact. Provider/network transient → AI_PROVIDER_ERROR, FAILED_RETRYABLE until
@@ -110,15 +114,18 @@ budget exhausted; interrupted attempts follow existing recovery. Raw diagnostics
 
 Generate atomically resolves/locks context and persists Job with immutable AI input, taskId=jobId.
 Same project/type/key and same resolved context replays same Job; conflicting payload/key is 409.
-PUT same key plus same script/request returns its persisted result snapshot (even after later edits);
-different target/body for that project/type/key is 409. Validate ownership/current context before
-mutation replay. FE refetches state after replay, never assumes snapshot is latest.
-One QUEUED/RUNNING Script job per project. Generation/save/confirm block conflicting active work.
+PUT save has no key or saved-command replay in the MVP: a stale expectedRevision is 409 SCRIPT_REVISION_CONFLICT,
+an unchanged eligible save is a no-op, and after a lost response the client recovers with GET state/version.
+FE refetches state after generation replay, never assumes a snapshot is latest.
+One QUEUED/RUNNING Script job per project. Generation/save/confirm block conflicting active work, and changed
+Profile/Setup/Angle confirmations and new Angle generation return 409 SCRIPT_GENERATION_ACTIVE meanwhile.
 Retry FAILED_RETRYABLE reuses ID/input and increments attempt; current context and no competing
 active job required; max three attempts. Existing Job stages ANALYZING/GENERATING/VALIDATING suffice.
 SUCCEEDED.result={kind:"CONTROL_SCRIPT",id:scriptId,version}; retry/recovery cannot duplicate artifact.
 Cancel never deletes an already published artifact; terminal semantics retain existing Job contract.
-BE implementation must extend generic dispatch/mapper later; this task does not add worker behavior.
+Implemented by the backend MVP: the CONTROL_SCRIPT worker joins the existing worker list, the shared Job read/retry/cancel
+routes recognize Script Jobs (RUNNING is not cancellable), each attempt has a finite timeout (120 s default) and a
+restart closes interrupted work as WORKER_INTERRUPTED without calling the provider again.
 
 ## AI Input Schema
 
@@ -137,7 +144,7 @@ JSON.stringify(the persisted input snapshot), preserving persisted key order acr
 Provider/model/prompt/config descriptors and simulated marker are checked against trusted adapter
 configuration. schemaVersion is explicit; promptVersion remains in Provenance.
 
-Semantic rules for future BE/AI (not implemented by schema): scene order equals zero-based index;
+Semantic rules for BE/AI (not enforced by schema; enforced by the backend domain validation and result boundary): scene order equals zero-based index;
 IDs unique; integer-millisecond bounds; first start=0, last end=setup duration; all start<end,
 adjacent end=start (no gaps/overlaps); language and duration equal Setup; CTA equals Setup.cta or ""
 when absent, never invent an offer. At least one product-visible scene, no contradictory action;
@@ -230,7 +237,7 @@ for all timeline comparisons and DB writes. Never silently round sub-millisecond
 Generated content must fit its editable JSON request projection within 64 KiB in UTF-8; otherwise
 AI_SCRIPT_OUTPUT_INVALID, not an uneditable draft. Oversized incoming HTTP requests remain 413
 BODY_TOO_LARGE; wrong media 415 JSON_REQUIRED; malformed JSON 400 INVALID_JSON.
-Application invariant validation is a future BE/AI responsibility, not implemented by this freeze.
+Application invariant validation is implemented by the backend module (domain content validation and result boundary), not by the schema or this freeze.
 Contract tests include a clearly test-only timing/evidence reference oracle, not a runtime validator.
 
 ## Persistence mapping (design, not DB implementation)
@@ -256,7 +263,7 @@ No DB design/schema/migration change, no generated SQL, and no storage of extern
 
 ## Independent handoffs and activation
 
-BE_READY: implement inward domain/application/repository/HTTP boundaries from frozen DTOs;
+BE_READY (delivered by CS-BE-01 MVP; FE_READY is open): implement inward domain/application/repository/HTTP boundaries from frozen DTOs;
 five routes, existing Job dispatch extension, schema + semantic validation, ownership, durable
 idempotency, three-attempt recovery and atomic version/confirmation. Use existing storage mapping;
 prove constraints with PostgreSQL tests. No provider-vendor choice or schema invention.
@@ -267,7 +274,7 @@ AI_READY: implement stateless ControlScriptProvider from the generated internal 
 validate input/structured result and evaluate language/safety/grounding/timing. No DB writes or
 approval lifecycle, no public API/UI changes; no permanent vendor chosen.
 
-Delivery metadata records status AT FREEZE. Before exposing CONTROL_SCRIPT jobs, regenerate
+Delivery metadata records status AT FREEZE; the backend has since registered all five routes (historical tag retained). Before exposing CONTROL_SCRIPT jobs, regenerate
 consumer schemas, replace closed/exhaustive assumptions, extend BE Job dispatch/mapper and test
 all five real registrations/auth. Existing governance exceptions allow only five digest-bound new
 operations to be absent; implementation follow-ups must tighten runtime coverage as routes land,
@@ -278,7 +285,7 @@ by generation of TypeScript. Separate approved owner tasks are still required; t
 
 <a id="mvp-wire-v12"></a>
 
-## MVP wire revision v1.2 — FROZEN 2026-10-25; runtime pending
+## MVP wire revision v1.2 — FROZEN 2026-10-25; backend implemented
 
 Human approval of the CS-MVP-M1 package (tasks/CS-BE-01.md#cs-mvp-m1-approval-20261025) freezes
 `contracts/frozen/control-script-mvp-v1.2.json`, the forward successor of cancellation-v1.1.
@@ -302,9 +309,9 @@ single-instance restart closure of interrupted work. Deferred: RUNNING-Job conse
 seven-day command replay/expiry/cleanup, late-result metadata, cross-instance takeover/fencing,
 commit-ack-loss reconciliation and token/cost/quota. Supported operating model: one backend worker
 process per database. The two consent components stay in the document as unreferenced deferred
-definitions. Runtime, FE and schema are unchanged by this freeze.
+definitions. The freeze itself changed no runtime, FE or schema; the backend MVP (CS-BE-01) then implemented it.
 
-## Consented cancellation amendment — public wire FROZEN; runtime pending
+## Consented cancellation amendment — v1.1 wire FROZEN, superseded by MVP v1.2; deferred
 
 Authority: explicit human policy approval and update request on2026-10-19, recorded in
 [CS-CONTRACT-CANCEL-02](../../tasks/CS-CONTRACT-CANCEL-02.md). The
