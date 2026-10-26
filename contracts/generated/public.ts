@@ -273,7 +273,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key. */
+        /** @description Requires latest approved Profile/Setup. Snapshots immutable context. Same-key replay returns same job; different-key requests while a generation is active return 409 ANGLE_GENERATION_ACTIVE. Deliberate later generation requires a new idempotency key. MVP revision (control-script-mvp-v1.2): while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING, a new generation returns 409 SCRIPT_GENERATION_ACTIVE without effects; a same-key replay of an existing generation stays valid. */
         post: operations["generateCreativeAngles"];
         delete?: never;
         options?: never;
@@ -369,7 +369,7 @@ export interface paths {
         get: operations["getControlScript"];
         /**
          * Save draft or fork an approved baseline, preserving original content
-         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation.
+         * @description Control Script V1 contract-only; no runtime route is implemented by CS-CONTRACT-01. See docs/product/control-script-contract.md for lifecycle, replay, stale-context and semantic validation. MVP revision (control-script-mvp-v1.2): no Idempotency-Key and no saved-command replay; after a lost response recover the actual state with GET state/version. An unchanged eligible save is a no-op.
          */
         put: operations["saveControlScript"];
         post?: never;
@@ -702,6 +702,15 @@ export interface components {
         };
         ConfirmControlScriptRequest: {
             expectedRevision: number;
+        };
+        ControlScriptCancellationConsent: {
+            jobId: components["schemas"]["Id"];
+            expectedAttempt: number;
+            /** @description SHA-256 of the exact context identity tuple defined in control-script-contract.md. */
+            expectedContextDigest: string;
+        };
+        ConfirmWithControlScriptCancellationRequest: {
+            controlScriptCancellationConsent?: components["schemas"]["ControlScriptCancellationConsent"];
         };
         Id: string;
         ProductEvidence: {
@@ -1107,7 +1116,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work. */
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
         responses: {
             /** @description Confirmed immutable Profile version */
             200: {
@@ -1116,6 +1130,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductProfile"];
+                };
+            };
+            /** @description Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Non-empty confirmation body; consent envelopes are unsupported in the MVP revision */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Standard error */
@@ -1235,7 +1267,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work. */
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
         responses: {
             /** @description Confirmed immutable Creative Setup version; sets CREATIVE_ANGLE_READY */
             200: {
@@ -1244,6 +1281,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreativeSetup"];
+                };
+            };
+            /** @description Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Non-empty confirmation body; consent envelopes are unsupported in the MVP revision */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Standard error */
@@ -1368,6 +1423,15 @@ export interface operations {
                     "application/json": components["schemas"]["JobAccepted"];
                 };
             };
+            /** @description Existing Angle generation conflicts, plus a new generation while Control Script work is active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             default: components["responses"]["AngleError"];
         };
     };
@@ -1380,7 +1444,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Optional empty JSON object; an absent body or {} confirms. Any member, including the deferred controlScriptCancellationConsent envelope, is rejected with 422 VALIDATION_ERROR in the MVP revision (control-script-mvp-v1.2); it never cancels Script work. */
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
         responses: {
             /** @description Confirmed angle; Script readiness only */
             200: {
@@ -1389,6 +1458,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreativeAngle"];
+                };
+            };
+            /** @description Existing confirmation conflicts, plus a changed approval while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING (no effects). An unchanged confirmation replay still returns 200. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Non-empty confirmation body; consent envelopes are unsupported in the MVP revision */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["AngleError"];
@@ -1628,9 +1715,7 @@ export interface operations {
     saveControlScript: {
         parameters: {
             query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
+            header?: never;
             path: {
                 scriptId: components["schemas"]["Id"];
             };
@@ -1651,7 +1736,7 @@ export interface operations {
                     "application/json": components["schemas"]["ControlScript"];
                 };
             };
-            /** @description Malformed JSON or invalid/missing idempotency key */
+            /** @description Malformed JSON */
             400: {
                 headers: {
                     [name: string]: unknown;

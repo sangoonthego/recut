@@ -9,6 +9,7 @@ import { composeBackend, createFoundationRepository, type BackendComposition } f
 import type { IdentityVerifier } from '../../modules/auth/domain/identityVerifier';
 import { DevIdentityVerifier } from '../../modules/auth/infrastructure/adapters/devIdentityVerifier';
 import { SupabaseJwtVerifier } from '../../modules/auth/infrastructure/adapters/supabaseJwtVerifier';
+import type { ControlScriptProvider } from '../../../../ai/capabilities/control-script-generation';
 
 type Signal = 'SIGINT' | 'SIGTERM';
 interface RuntimeServer {
@@ -37,6 +38,7 @@ const defaultDependencies: BootstrapDependencies = {
 };
 
 export interface ComposeAppOptions {
+  controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
   env?: NodeJS.ProcessEnv;
   database?: DatabaseContext;
   verifier?: IdentityVerifier;
@@ -57,7 +59,7 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     if (authConfig.mode === 'dev' && !await foundation.findUser(authConfig.ownerId)) {
       await foundation.createUser({ id: authConfig.ownerId, email: 'local-developer@recut.invalid', fullName: 'Local ReCut Developer' });
     }
-    const composition = composeBackend(database.db, foundation, env);
+    const composition = composeBackend(database.db, foundation, env, { controlScript: options.controlScript });
     const verifier = options.verifier ?? (authConfig.mode === 'supabase'
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })

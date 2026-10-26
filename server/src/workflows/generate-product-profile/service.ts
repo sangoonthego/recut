@@ -5,7 +5,7 @@ import { ContractViolation, validateContract } from '../../../../contracts/runti
 import type { FoundationRepository } from '../../modules/foundation/repository';
 import { PersistenceConflictError } from '../../modules/foundation/repository';
 import type { ProductProfileRepository } from '../../modules/product-profile/repository';
-import { ProductProfileJobStateError } from '../../modules/product-profile/repository';
+import { ProductProfileConfirmationError, ProductProfileJobStateError } from '../../modules/product-profile/repository';
 import { AppError } from '../../shared/errors';
 import {
   executeValidatedProductIntelligence,
@@ -157,9 +157,15 @@ export class ProductProfileApplicationService {
   }
 
   async confirmProfile(ownerUserId: string, profileId: string) {
-    const profile = await this.profiles.confirmProfile(profileId, ownerUserId);
-    if (!profile) throw new AppError(404, 'NOT_FOUND', 'Product Profile not found.');
-    return profileDto(profile);
+    try {
+      const profile = await this.profiles.confirmProfile(profileId, ownerUserId);
+      if (!profile) throw new AppError(404, 'NOT_FOUND', 'Product Profile not found.');
+      return profileDto(profile);
+    } catch (error) {
+      if (error instanceof ProductProfileConfirmationError)
+        throw new AppError(409, 'SCRIPT_GENERATION_ACTIVE', 'Control Script generation is active.');
+      throw error;
+    }
   }
 
   async getJob(ownerUserId: string, jobId: string) {

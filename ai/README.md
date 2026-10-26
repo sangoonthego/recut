@@ -23,9 +23,8 @@ Implemented capabilities/adapters are:
   `ProductIntelligenceProvider`; backend Ajv/evidence validation remains authoritative.
 - Control Script / Storyboard (CS-AI-01): input-sensitive offline templates and an isolated
   OpenAI Responses adapter consume frozen `control-script-v1` snapshots. A Gemini SDK adapter
-  is also implemented/mock-validated (CS-AI-GEMINI-01); its first live request returned 503
-  UNAVAILABLE, so successful live output remains TODO VERIFY. AI schema,
-  provenance and candidate-quality checks pass offline; live model execution is TODO VERIFY.
+  supports schema/prompt modes; [Gemini evidence](#gemini-verification) records prior live success
+  and the latest malformed-output rejection. Offline validation passes; live reliability remains unverified.
   Script routes, jobs, persistence, confirmation and frontend integration need separate tasks.
 
 There is no Python product project, committed model credential, trained model, downloaded
@@ -233,50 +232,67 @@ Scope authority: [CS-AI-01](README.md#control-script-handoff). Wire/semantic sou
 
 ### Gemini Control Script handoff
 
-[Gemini adapter](providers/control-script-gemini.ts) uses the pinned official `@google/genai@2.28.0`
-SDK and generateContent with JSON MIME type/responseJsonSchema. The factory retains `fake` and
-`openai`, adding explicit `{provider:'gemini',apiKey,model,timeoutMs?}` configuration. The default
-remains offline. No BE runtime or provider environment selection is changed, and no error falls
-back to another provider. AI owns no business storage or Job state.
+[Adapter](providers/control-script-gemini.ts): official @google/genai@2.28.0 generateContent.
+The in-process factory supports fake/OpenAI/Gemini; explicit Gemini config is
+{provider:'gemini',apiKey,model,timeoutMs?,outputMode?,fetch?}. SDK default30s, one attempt
+(zero retries), max8192 output tokens; fetch is an offline-test seam. AI owns no DB/Job state.
 
-The adapter reuses the existing prompt/full frozen context, adding only a versioned clarification
-that scene timestamps are seconds. Descriptor provider is `gemini`, modelVersion is the configured
-model, simulated=false; digest binds the accepted input snapshot before awaiting the SDK.
-The vendor schema resolves canonical refs and retains optional cameraDirection, enums, nested
-closed objects and supported ranges/array bounds. Unsupported length/pointer/exclusive bounds
-remain enforced by canonical Ajv; capability timing/CTA/evidence/provenance checks still apply.
-This projection follows the [official SDK schema subset](https://googleapis.github.io/js-genai/release_docs/interfaces/types.GenerateContentConfig.html),
-and is not a second business contract. Mock coverage does not establish live schema acceptance.
+| outputMode | SDK request / trusted versions |
+|---|---|
+| schema (adapter default when outputMode is omitted; backend opt-in) | JSON MIME + derived responseJsonSchema; base rules/seconds clarification; prompt +gemini-seconds-v1, config control-script-gemini-generate-content-v1. The full projection got HTTP400 on gemini-3.5-flash-lite (0/3); only a bounds-free variant was accepted ([bisect](../tasks/CS-AI-GEMINI-RELIABILITY-01.md)) |
+| prompt (backend default) | JSON MIME without vendor schema; full base rules, exact textual fields and marked frozen example; prompt +gemini-prompt-json-v1, config control-script-gemini-prompt-json-v1. Free text that should be JSON: no syntax guarantee, so malformed output is rejected, never repaired |
 
-SDK timeout defaults to 30 seconds, attempts=1 (zero retries). The live smoke used an explicit
-60-second deadline. Private sanitized diagnostics distinguish auth, permission, model access,
-quota, short-window rate, ambiguous 429, schema rejection, timeout, transport, blocked/empty/
-incomplete/malformed/canonical output and server errors. Daily/zero quota is not automatically
-retryable; unknown 429 is ambiguous. Retryable is metadata only; the runner never retries.
+Prompt prefixes are control-script-openai-v1; [prompt source](prompts/control-script-gemini.ts)
+uses the example for structure only, with facts/IDs/evidence grounded in the current input.
+The schema projection preserves closed/optional/enum/nested constraints; omitted vendor
+keywords remain canonical Ajv duties. Both modes strictly JSON.parse then validate schema,
+timing/seconds/CTA/evidence/provenance; no markdown extraction, renaming, stripping or repair.
+Provider/model/prompt/config, accepted-input digest, timestamp and simulated flag are trusted
+adapter provenance. Invalid/empty/blocked/truncated/non-text output is rejected; private
+allowlisted diagnostics distinguish config/auth/permission/access/quota/rate/timeout/transport/
+provider/schema errors without exposing keys or raw vendor details. Daily/zero quota is not
+retryable automatically; unknown429 remains ambiguous. No fake fallback on real failure.
 
-Run offline evaluation explicitly (legacy root npm test does not discover AI tests):
+**Backend opt-in:** default fake; actual composition accepts RECUT_SCRIPT_PROVIDER=gemini,
+GEMINI_API_KEY and explicit RECUT_GEMINI_MODEL. RECUT_GEMINI_OUTPUT_MODE defaults to prompt
+([CS-BE-GEMINI-DEFAULT-MODE-01](../tasks/CS-BE-GEMINI-DEFAULT-MODE-01.md)); set schema to opt in to the
+vendor-schema mode. The adapter's own default stays schema because the composition always passes the mode
+explicitly. Missing key/model or unknown selection stops startup;
+explicit injected provider wins. RECUT_AI_PROVIDER still configures Profile separately.
+For a verified local DB and private key in ignored .env, use the
+[local startup guide](../README.md#setup-and-run), then set:
 
-```text
-node --import tsx --test ai/evaluation/control-script-gemini.test.ts ai/evaluation/control-script.test.ts ai/evaluation/control-script-live.test.ts ai/evaluation/creative-angle-real.test.ts
-```
+~~~powershell
+$env:RECUT_SCRIPT_PROVIDER = 'gemini'
+$env:RECUT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+$env:RECUT_GEMINI_OUTPUT_MODE = 'prompt'   # optional: prompt is already the backend default
+~~~
 
-The same live runner supports `--provider gemini` and requires `--live`, a local
-`GEMINI_API_KEY`, and explicit `--model` or optional `RECUT_GEMINI_MODEL`. No environment files
-are edited or committed. Its first Gemini run accepts only serum; optional cases require one
-successful same-provider/model capture on stdin with `--continue`. Count is preserved across
-continuation, capped at three. Official endpoint/POST guards reject other calls before dispatch.
-Gemini API token counters are retained as supplied, with separate thinking tokens and omitted
-unknown cached usage. No cost is invented when usage/billing evidence is missing.
+Restart after config/key changes. A shell GEMINI_API_KEY overrides --env-file; remove that
+shell variable before startup when deliberately reloading the rotated .env key. Workers may
+process queued jobs. JSON MIME did not ensure valid syntax in the historical VERIFY-01 response.
 
-The 2026-10-09 run stopped at one real request: HTTP 503/UNAVAILABLE, canonical validation NOT_RUN,
-no content/usage/cost, no second/third case or retry. [Sanitized evaluation and BE handoff](README.md#gemini-verification)
-records MOCK VERIFIED, LIVE API NOT VERIFIED, CONTENT QUALITY NOT REVIEWED and BE E2E NOT VERIFIED.
-The developer command in that report documents the completed run; another live run requires
-fresh human authorization after provider recovery. Scope: [CS-AI-GEMINI-01](../tasks/CS-AI-GEMINI-01.md).
+**Offline tests** (root npm test does not discover AI evaluation files):
+
+~~~text
+node --import tsx --test ai/evaluation/control-script-gemini.test.ts ai/evaluation/control-script.test.ts ai/evaluation/control-script-live.test.ts ai/evaluation/creative-angle-real.test.ts tests/backend-control-script-provider.test.ts
+~~~
+
+[AI26 cases](evaluation/control-script-gemini.test.ts) protect SDK/output/provenance;
+[BE9 cases](../tests/backend-control-script-provider.test.ts) protect environment composition,
+injection and error mapping. Keep both. [Current results](#gemini-verification) separate
+regression from live reliability.
+
+Isolated AI runner: --live --provider gemini, private key, explicit --model (or RECUT_GEMINI_MODEL).
+This existing isolated runner does not expose prompt outputMode; prompt live records used the backend.
+It starts with serum; --continue requires a successful same-provider/model capture on stdin,
+keeps the cumulative max3 count and stops on any error. Official endpoint/POST guards apply;
+SDK retry metadata never grants another call. Each actual run needs fresh human cost/budget
+approval. Usage counters are retained only when supplied; thinking/cache may be absent, monetary
+cost/billing/tier unknown unless independently evidenced. No live command was run by docs cleanup.
 
 See [architecture](../docs/architecture/app-architecture.md),
-[contracts](../contracts/README.md), [API conventions](../contracts/README.md#api-conventions)
-and [AI agent rules](../.agents/skills/ai-pipeline/SKILL.md#rules).
+[contracts](../contracts/README.md#api-conventions) and [AI rules](../.agents/skills/ai-pipeline/SKILL.md#rules).
 
 <a id="openai-verification"></a>
 
@@ -353,43 +369,89 @@ No live output is relabelled as a fixture, and mock provenance does not prove ne
 
 ### Provider and verification levels
 
-| Provider | MOCK VERIFIED | LIVE API VERIFIED | CONTENT QUALITY REVIEWED | BE E2E VERIFIED |
-|---|---|---|---|---|
-| Deterministic | YES (existing regression) | N/A | Offline fixture coverage only | NOT VERIFIED for Script |
-| OpenAI | YES (regression retained) | NO; prior CS-AI-LIVE-01 HTTP 429 unchanged | NO real output | NOT VERIFIED |
-| Gemini | YES | NO; this run HTTP 503 | NOT RUN; no output | NOT VERIFIED / out of scope |
+Gemini's offline baseline passes82/82 (AI72+BE10). Revision4 prompt-mode measurements through the
+real AI adapter/canonical wrapper:3/3 VALID; parse/Ajv/semantic/provenance checks all pass.
+Historical backend prompt observations remain1/2 usable; descriptive mixed history is4/5 across
+different paths/inputs, not a homogeneous reliability experiment. Stable generation, human-reviewed
+content quality, browser/FE and production readiness remain unverified. Deterministic regression
+and OpenAI's historical429 result are unchanged; a passing mock/build is separate from live evidence.
 
 ### Live evidence
 
-Sanitized [capture + review](evaluation/control-script-gemini-report.json) retains the original live capture,
-request input fixture and allowlisted diagnostics. The redundant ignored stdout was retired after byte-equivalent capture verification; the durable tracked record is ai/evaluation/control-script-gemini-report.json (capture field).
-
-| Field | Actual result |
+| Recorded run | Outcome / source |
 |---|---|
-| Model | gemini-3.8-flash, explicitly supplied; no model env setting required. |
-| Case | Serum Moc / Texture Demo / 15 seconds / Vietnamese, existing frozen synthetic fixture. |
-| Requests | 1 of max 3; zero retries/fallback; sunscreen and moisturizer NOT RUN. |
-| HTTP / provider code | 503 / UNAVAILABLE, category provider, retryable=true metadata only. |
-| Latency | 2680ms measured from generation start to failure. |
-| Canonical Result / schema compatibility | NOT_RUN; no generated content. |
-| Identity/grounding/angle/timing/CTA/claims/language/tone/quality | NOT_RUN; no live output to inspect. |
-| Request ID | Not provided in captured allowlisted fields. |
-| Usage / estimated cost | Unknown / null; no API-reported usage. No zero-cost claim. |
-| Billing/quota/access | Unknown / TODO VERIFY; 503 does not prove key/model entitlement or quota. |
+| 2026-10-09 AI schema smoke, gemini-3.8-flash |503/UNAVAILABLE,2680ms,1 call/0 retries; serum15s/vi; no content/requestId/usage/cost or canonical/quality proof. [Original capture](evaluation/control-script-gemini-report.json) |
+| 2026-10-25 adapter retry, same model |503/UNAVAILABLE,11770ms; one call/0 retries; no output. [Authority/result](../tasks/CS-AI-GEMINI-01.md#authorized-live-smoke-retry--2026-10-25) |
+| Project schema mode, gemini-3.5-flash-lite |400/INVALID_ARGUMENT;1 failed Run,0 Script/scenes; exact rejected parameter unknown. [Record](../tasks/CS-BE-GEMINI-SMOKE-01.md) |
+| Prompt Phase C, same model |200/STOP -> approved15s/3-scene Script;1 call/0 retries; BE/schema/digest/read/replay/confirm PASS. [Record](../tasks/CS-BE-GEMINI-PROMPT-SMOKE-01.md) |
+| Latest pre-commit real HTTP, same prompt mode |200/STOP but literal period before first-scene voiceOver; parse fails at262,line13,column1 -> FAILED_FINAL/AI_SCHEMA_INVALID,0 Script/scenes. No repair/retry. [Regression and raw evidence](../tasks/CS-BE-GEMINI-VERIFY-01.md#fresh-runtime-finding--2026-10-26) |
+| Revision4 serum, prompt mode / runner fixture through AI adapter |200/STOP, VALID;5873ms total,3821 input+667 output=4488 tokens; parse/Ajv/semantic PASS |
+| Revision4 sunscreen, same path/mode |200/STOP, VALID;9602ms total,3823+680=4503 tokens; parse/Ajv/semantic PASS |
+| Revision4 moisturizer, same path/mode |200/STOP, VALID;8502ms total,3843+725=4568 tokens; parse/Ajv/semantic PASS |
 
-Completed command (documentation of this run, not authorization to repeat it):
+Revision4 used a separate3/3 request budget, one per synthetic fixture in the specified order,
+zero retries, same prompt/schema policy/model/config throughout. All three use the existing
+prompt mode explicitly; this is AI adapter proof, without backend/DB/Testcontainers. Exact wire
+bodies were captured offline first; verbatim model text, sanitized results and separate automatic
+reviewSignals remain outside repo. [Measurement/evidence](../tasks/CS-AI-GEMINI-RELIABILITY-01.md#prompt-mode-measurement--revision-4).
+No MALFORMED was observed in this cohort; no deletion analysis or repair occurred. Cost unknown.
+Content quality is PENDING HUMAN REVIEW; reviewSignals do not decide validity or reliability.
+Three successes do not prove stability: with0 failures/3 independent common-rate Bernoulli trials,
+the one-sided95% upper failure-rate bound is1-0.05^(1/3), about63%; differing fixtures further limit
+generalization. The earlier backend malformed response remains evidence, never overwritten.
 
-~~~text
-node --env-file-if-exists=.env --import tsx ai/evaluation/control-script-live.ts --live --provider gemini --model gemini-3.8-flash --cases serum --timeout-ms 60000
-~~~
+The earlier503 proves no key/model entitlement, quota, billing or schema success. Consumer
+subscription is not API billing evidence. Historical task approvals/reports remain recoverable
+at Git017379772df4e9d6fe5af45580d88681b8ebc9c5; current task IDs and scopes remain in tasks/.
+No table row authorizes another paid request.
+[Offline reliability diagnosis](../tasks/CS-AI-GEMINI-RELIABILITY-01.md) verifies the original
+malformed response hash and embeds its exact text in GEM-REL-001: the real SDK/adapter still
+rejects it, with one mocked request and no repair/retry.
+For HTTP400 BadRequest.fieldViolations, adapter/runner diagnostics now retain only deduplicated
+exact identifiers for model, contents, systemInstruction, generationConfig.responseJsonSchema,
+generationConfig.responseMimeType and generationConfig.maxOutputTokens; the proto snake_case spellings
+(system_instruction, generation_config.*) normalize to the same names. Descriptions/messages,
+unknown or nested paths and raw details are discarded; missing identifiers are omitted.
 
-Stdout was redirected explicitly into the ignored capture. Request counts were emitted before
-dispatch and after failure. Any error ends this verification run; no retry, alternate model,
-provider swap, model-list request or optional case was executed. The
-[rate-limit guide](https://ai.google.dev/gemini-api/docs/rate-limits) puts active project limits in
-AI Studio; no authenticated billing/quota context was available. The
-[pricing documentation](https://ai.google.dev/gemini-api/docs/pricing) distinguishes API tiers;
-consumer subscription status is not used as API billing evidence.
+**Authorized live run, 2026-10-26** (human-approved: one schema-mode request, gemini-3.5-flash-lite, synthetic
+serum fixture via this isolated runner, zero retries): HTTP400 INVALID_ARGUMENT in 2144ms, category
+configuration, no allowlisted field identifier, no usage/response model. The historical schema400 therefore
+reproduced with a different input through the same adapter/schema/model/mode, which points at static request
+elements rather than the project context (one observation each, weak). The raw body is discarded by design, so
+"no vendor field details" cannot be distinguished from "details outside the allowlist". Schema mode: 0/2
+successful observations; prompt mode unchanged at 1/2. Sanitized report SHA256
+F59AA27529F5D6EDCD12E9568F09948D5A360699E79C4721866837B34164B57A (OS temp).
 
+**Revision 3 bisect, same day:** three authorized synthetic probes used the same SDK/client,
+JSON MIME/max256 and minimal Vietnamese text, with no system instruction or retry:
 
-Historical complete task reports and authorization remain recoverable at Git 017379772df4e9d6fe5af45580d88681b8ebc9c5. Current runner/capture instructions do not authorize another request; fresh explicit cost/provider authority is required. Offline suites do not prove live schema/content or BE E2E.
+| responseJsonSchema variant | HTTP / finish | Latency / reported tokens |
+|---|---|---|
+| V1 trivial103-byte schema |200 /STOP |3067ms /18 total |
+| V2a full1936-byte projection |400 /INVALID_ARGUMENT |1802ms /usage absent |
+| V3-reduced1805-byte projection |200 /STOP |1431ms /164 total |
+
+The reduced temporary schema removes only minimum/maximum/minItems/maxItems (ten occurrences).
+VERIFIED: the field accepts the trivial and reduced schemas in these requests; full schema is
+rejected (now0/3 full-schema request observations across different contexts/token caps).
+INFERRED: the bound/array-size constraint group or its interactions cause the rejection; an
+individual keyword/compiler threshold is still TODO VERIFY. All three reports have no google.rpc
+details/field violations. HTTP200/STOP is request acceptance, not canonical/semantic Script proof.
+Total task budget4/4 used, remaining0; cost unknown. responseSchema and production-context branches
+were not run live. Script, exact schemas, persistent counter, sanitized results and SHA256 inventory
+are in OS TEMP recut-gemini-bisect-20261026; [task evidence/design](../tasks/CS-AI-GEMINI-RELIABILITY-01.md#bisect--revision-3).
+This conditional diagnostic does not recover the historical400's discarded details or change
+its classification, output policy, request configuration or provenance versions.
+SDK2.28.0 already sends responseJsonSchema unchanged, separately from the OpenAPI-style
+responseSchema. The actual1936-byte projection uses documented keywords. Schema complexity is
+a hypothesis, not a proven cause; ranked hypotheses and choices A–F are in the task.
+Google documents structured output support for the
+[model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) and potential
+[schema complexity rejections](https://ai.google.dev/gemini-api/docs/structured-output#limitations).
+The [model API changes](https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates)
+say sampling overrides are ignored; lowering temperature is not a supported reliability remedy.
+No generation change or improvement is established. The immediate next step is human review of
+the3 synthetic prompt-mode outputs; a larger measurement requires a new explicit budget. The
+schema vendor-projection fix design is optional if schema mode is revisited, with canonical
+bounds unchanged and paired AI/BE approval for an honest pinned config-version bump. No
+implementation or additional live call is authorized; reliability remains unproven.

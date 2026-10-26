@@ -3,6 +3,16 @@ import type { CreativeSetupApplicationService } from './workflows/creative-setup
 import type { CreativeAngleApplicationService } from './workflows/creative-angle/service';
 import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
+import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
+import { AppError } from './shared/errors';
+
+function assertEmptyConfirmationBody(body: unknown): void {
+  if (body === undefined) return;
+  if (body !== null && typeof body === 'object'
+    && (Object.getPrototypeOf(body) === Object.prototype || Object.getPrototypeOf(body) === null)
+    && Reflect.ownKeys(body).length === 0) return;
+  throw new AppError(422, 'VALIDATION_ERROR', 'Confirmation accepts only an empty JSON object.');
+}
 
 export type { AuthConfig, AuthOptions, UserProvisioner } from './app/server/http';
 
@@ -10,6 +20,7 @@ export interface FastifyAppServices {
   productProfile: ProductProfileApplicationService;
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
+  controlScript?: ControlScriptService;
 }
 
 export function buildFastifyApp(
@@ -22,10 +33,13 @@ export function buildFastifyApp(
   const service = 'productProfile' in serviceOrServices ? serviceOrServices.productProfile : serviceOrServices;
   const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
+  const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
-    creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
+    controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
+      : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
 
   const app = createHttpServer(authConfig, logger, httpOptions);
+  if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 
@@ -59,8 +73,10 @@ export function buildFastifyApp(
   });
   app.get<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId', async (request, reply) =>
     send(reply, 200, 'ProductProfile', await service.getProfile(request.ownerUserId, request.params.profileId)));
-  app.post<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId/confirm', async (request, reply) =>
-    send(reply, 200, 'ProductProfile', await service.confirmProfile(request.ownerUserId, request.params.profileId)));
+  app.post<{ Params: { profileId: string } }>('/api/v1/product-profiles/:profileId/confirm', async (request, reply) => {
+    assertEmptyConfirmationBody(request.body);
+    return send(reply, 200, 'ProductProfile', await service.confirmProfile(request.ownerUserId, request.params.profileId));
+  });
   app.get<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId', async (request, reply) =>
     send(reply, 200, 'Job', await (await jobService(request.ownerUserId, request.params.jobId)).getJob(request.ownerUserId, request.params.jobId)));
   app.post<{ Params: { jobId: string } }>('/api/v1/jobs/:jobId/retry', async (request, reply) =>
@@ -77,8 +93,10 @@ export function buildFastifyApp(
       reply.header('Location', value.statusUrl);
       return send(reply, 202, 'JobAccepted', value);
     });
-    app.post<{ Params: { angleId: string } }>('/api/v1/creative-angles/:angleId/confirm', async (request, reply) =>
-      send(reply, 200, 'CreativeAngle', await creativeAngleService.confirm(request.ownerUserId, request.params.angleId)));
+    app.post<{ Params: { angleId: string } }>('/api/v1/creative-angles/:angleId/confirm', async (request, reply) => {
+      assertEmptyConfirmationBody(request.body);
+      return send(reply, 200, 'CreativeAngle', await creativeAngleService.confirm(request.ownerUserId, request.params.angleId));
+    });
   }
 
   if (creativeSetupService) {
@@ -91,8 +109,10 @@ export function buildFastifyApp(
     app.get<{ Params: { setupId: string } }>('/api/v1/creative-setups/:setupId', async (request, reply) =>
       send(reply, 200, 'CreativeSetup', await creativeSetupService.getSetup(request.ownerUserId, request.params.setupId)));
 
-    app.post<{ Params: { setupId: string } }>('/api/v1/creative-setups/:setupId/confirm', async (request, reply) =>
-      send(reply, 200, 'CreativeSetup', await creativeSetupService.confirmSetup(request.ownerUserId, request.params.setupId)));
+    app.post<{ Params: { setupId: string } }>('/api/v1/creative-setups/:setupId/confirm', async (request, reply) => {
+      assertEmptyConfirmationBody(request.body);
+      return send(reply, 200, 'CreativeSetup', await creativeSetupService.confirmSetup(request.ownerUserId, request.params.setupId));
+    });
   }
 
 

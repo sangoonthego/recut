@@ -1,0 +1,91 @@
+{
+  "taskId": "CS-CONTRACT-CANCEL-02",
+  "revision": "control-script-mvp-v1.2",
+  "status": "FROZEN",
+  "authority": "Human package approval 2026-10-25: \"Commit G1 trước, rồi duyệt gói CS-MVP-M1, dừng sau M0, dùng v1.2.\" Recorded in tasks/CS-BE-01.md#cs-mvp-m1-approval-20261025 and tasks/CS-CONTRACT-CANCEL-02.md#mvp-v12-approval-20261025.",
+  "predecessor": {
+    "manifestPath": "contracts/frozen/control-script-cancellation-v1.1.json",
+    "taskId": "CS-CONTRACT-CANCEL-02",
+    "digest": "2b650331b6582e5c0557a03402bea7b85ef9f93e0b4965e3437ab4b08f5c85a0"
+  },
+  "semanticSource": "docs/product/control-script-contract.md#mvp-wire-v12",
+  "approvedMvpScope": {
+    "kept": [
+      "Fake-provider generate, validate and atomic persistence of Script/scenes/run/Job; read, edit, fork and confirm",
+      "Ownership, safe DTO/errors, original approved context, immutable approval/history and revision conflicts",
+      "Generation Idempotency-Key on the existing Script generate operation; basic Job GET/retry/cancel",
+      "Simple project-row locking, atomic writes and exact Job/run/attempt/status guards",
+      "Finite configurable 120 s attempt timeout, observed latency, max 3 attempts and explicit retry"
+    ],
+    "deferred": [
+      "Consent cancellation of RUNNING Jobs and observation of cancelled executions",
+      "Seven-day command-result replay, expiry markers, late-result metadata and hourly cleanup",
+      "Cross-instance restart takeover, liveness evidence, boot inventory and old-writer fencing",
+      "Network/COMMIT-ack-loss reconciliation and exhaustive distributed fault combinations",
+      "Persisted dispatch-admission clocks, deadline round-trip calculus, token/cost/quota features"
+    ],
+    "supportedOperatingModel": "One backend worker process per database, including across restarts; concurrent HTTP requests in that process must serialize correctly.",
+    "upstreamGate": "A changed Profile/Setup/Angle approval or a new Angle generation is rejected with 409 SCRIPT_GENERATION_ACTIVE while a CONTROL_SCRIPT Job of the project is QUEUED or RUNNING, checked inside the same project-locked transaction; unchanged replays keep their existing no-op behavior.",
+    "saveReplay": "saveControlScript has no Idempotency-Key or saved-command replay; stale revision is 409 SCRIPT_REVISION_CONFLICT, a repeated fork may be 409 SCRIPT_NOT_EDITABLE, and GET state/version recovers after a lost response."
+  },
+  "activation": {
+    "version": 1,
+    "scope": "PUBLIC_MVP_WIRE_ALIGNMENT",
+    "approvedOn": "2026-10-25",
+    "changedPublicOperations": [
+      {
+        "method": "POST",
+        "path": "/api/v1/product-profiles/{profileId}/confirm",
+        "operationId": "confirmProductProfile",
+        "predecessorDigest": "392d7c162545a209012251a7eecb1cfaf1695fa3f9ae44e69ab014dbd22bb23d",
+        "candidateDigest": "058d1b851f49c5f903db860b02d81d0ae1d65283cef7bd8bd343e72eb0b43a23"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-setups/{setupId}/confirm",
+        "operationId": "confirmCreativeSetup",
+        "predecessorDigest": "b2d3a7c974deefbbad1ac15b580323899b5016b6b596912d56a6473b8cb11597",
+        "candidateDigest": "93b05c520b07368ce29f89b9b5cf0199b1076feb0ec158ec37a76fa894f89f9e"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-angles/{angleId}/confirm",
+        "operationId": "confirmCreativeAngle",
+        "predecessorDigest": "cbf66c0cac9685115cef6a14c5096778056c6a516611aa0cabb3af6318d921f9",
+        "candidateDigest": "793537bae663c5c089cf5e3953e77b675a925187251e30712f777e3f8243949e"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/creative-angles/generate",
+        "operationId": "generateCreativeAngles",
+        "predecessorDigest": "0774efe456bfaf05248f2a53b158d8deca5e8ebb6a72bcb238faa955b1571ae7",
+        "candidateDigest": "c0bab300f027776e0a9331ebb054ffe7daa5da22f89b2bfa338bf14a67ea3e2d"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/control-scripts/{scriptId}",
+        "operationId": "saveControlScript",
+        "predecessorDigest": "416c506cfb230108461208ada87b1536c09c9a898d3a63f3c0c9725debc571ef",
+        "candidateDigest": "e269bf14e5c1920423027ee427cf39572c70507dc52a2f347ee4d55a4751bbcc"
+      }
+    ],
+    "addedPublicComponents": {},
+    "deferredPublicComponents": [
+      "ControlScriptCancellationConsent",
+      "ConfirmWithControlScriptCancellationRequest"
+    ],
+    "unchangedSources": {
+      "contracts/frozen/control-script-v1.json": "e01ecd335de0fe05c9a228943d3ea0699bff271a2937afede22e8345abca1fd1",
+      "contracts/frozen/control-script-cancellation-v1.1.json": "a1e47324b90f5c877def71ec074171eaaedd0cfe05393328e4d96a26ea749774",
+      "contracts/frozen/auth-contract-v2.json": "661975505c32174ff98f1c30899811714828248ba1b24018217f42f2d5e9f543",
+      "contracts/schemas/foundation.json": "f198811f186cf13fec887dc94112933f8c90e9a863c3a810b002c1c1a8cb3e16",
+      "contracts/openapi/internal-ai.json": "8c5cc24b95bace0cc34161b8d51901cc6ecf063c817b8eda5ab485b9856e9b12",
+      "contracts/fixtures/control-script-v1.json": "22aade265186d450573984429cf812634983ce45eedb416144990eea554b1ab4"
+    },
+    "runtimeImplemented": false,
+    "frontendImplemented": false,
+    "databaseSchemaChanged": false,
+    "internalGeneratedChanged": false,
+    "compatibility": "Same routes, operationIds and success DTOs. Confirmation consent and save command replay are withdrawn for the MVP; consent components remain as unreferenced deferred definitions."
+  }
+}

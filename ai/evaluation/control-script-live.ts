@@ -15,6 +15,7 @@ interface Usage { inputTokens: number; cachedInputTokens?: number; outputTokens:
 interface Observation {
   httpStatus?: number; responseModel?: string; responseStatus?: string; usage?: Usage;
   errorCode?: string; failure?: Failure; unsupportedSchemaKeyword?: string; requestId?: string; retryable?: boolean;
+  invalidFields?: string[];
   observedContent?: ControlScriptResult['content'];
 }
 export interface LiveCase {
@@ -96,6 +97,7 @@ export function observeGeminiResponse(status: number, body: unknown, headers?: H
     const diagnostic = geminiHttpDiagnostic(status, body, headers, secret);
     return { ...observation, failure: diagnostic.category, retryable: diagnostic.retryable,
       ...(diagnostic.errorCode ? { errorCode: diagnostic.errorCode } : {}),
+      ...(diagnostic.invalidFields ? { invalidFields: diagnostic.invalidFields } : {}),
       ...(diagnostic.requestId ? { requestId: diagnostic.requestId } : {}) };
   }
   if (!body || typeof body !== 'object') return observation;
