@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AuthPort } from '@/features/auth/model/auth-port';
 import { useReCutStore } from '@/store/useReCutStore';
 import { demoContentAngles, demoGenerationVariants } from '@/data/demoGeneration';
 import { demoHypotheses } from '@/data/demoHypotheses';
@@ -200,13 +201,51 @@ describe('Actual App router (never a replacement route table)', () => {
     await screen.findByRole('heading', { name: title });
     expect(window.location.pathname).toBe(`/app/projects/demo/${slug}`); expect(requests).toEqual([]);
   });
-  it.each(['/app', '/app/projects', '/auth', '/'])('R00 VERIFIED_PASS top-level actual route %s renders its registered surface', async path => {
+  it.each(['/app', '/app/projects', '/'])('R00 VERIFIED_PASS top-level actual route %s renders its registered surface', async path => {
     const { requests } = mockPublicTransport(); mountApp(path);
     if (path === '/app') await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
     else if (path === '/app/projects') await screen.findByRole('heading', { name: 'Dự án' });
-    else if (path === '/auth') await screen.findByPlaceholderText('Enter your email');
     else expect(document.querySelector('main h1')).not.toBeNull();
     expect(window.location.pathname).toBe(path); expect(requests).toEqual([]);
+  });
+  it('R00 VERIFIED_PASS /auth renders unavailable sign-in honestly', async () => {
+    const { requests } = mockPublicTransport();
+    mountApp('/auth', 'unconfigured');
+    await screen.findByPlaceholderText('Enter your email');
+    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeDisabled();
+    expect(window.location.pathname).toBe('/auth');
+    expect(requests).toEqual([]);
+  });
+  it.each(['Continue with Google', 'Continue with Apple', 'Continue with SSO', 'Continue with email'])(
+    'R00 local demo keeps landing and sign-in, then %s opens workspace', async buttonName => {
+      vi.stubEnv('DEV', true);
+      const { requests } = mockPublicTransport();
+      mountApp('/');
+      expect(window.location.pathname).toBe('/');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Đăng nhập' })[0]);
+      await waitFor(() => expect(window.location.pathname).toBe('/auth'));
+      const button = screen.getByRole('button', { name: buttonName });
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+      await waitFor(() => expect(window.location.pathname).toBe('/app/projects'));
+      expect(requests).toEqual([]);
+    },
+  );
+  it('R00 local Supabase entry retains the public landing page', async () => {
+    vi.stubEnv('DEV', true);
+    const authPort: AuthPort = {
+      signInWithGoogle: vi.fn().mockResolvedValue(undefined),
+      getSession: vi.fn().mockResolvedValue(null),
+      getAccessToken: vi.fn().mockResolvedValue(null),
+      refreshSession: vi.fn().mockResolvedValue(null),
+      subscribe: vi.fn().mockReturnValue(() => {}),
+      signOut: vi.fn().mockResolvedValue(undefined),
+    };
+    const { requests } = mockPublicTransport();
+    mountApp('/', 'supabase', authPort);
+    expect(document.querySelector('main h1')).not.toBeNull();
+    expect(window.location.pathname).toBe('/');
+    expect(requests).toEqual([]);
   });
   it('R08 CURRENT_BEHAVIOR actual Sidebar library link clicks through unregistered route to landing', async () => {
     mockPublicTransport(); mountApp('/app/projects/demo/product');

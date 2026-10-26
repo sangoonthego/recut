@@ -1,9 +1,10 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, configure, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import App from '@/App';
-import { ReCutThemeProvider } from '@/components/theme/ReCutThemeProvider';
+import { AppProviders } from '@/app/providers/AppProviders';
+import type { AuthPort } from '@/features/auth/model/auth-port';
 import { useReCutStore } from '@/store/useReCutStore';
 import { angleState, jsonResponse, productState, requestRecord, setupState, type RequestRecord } from './baseline-fixtures';
 
@@ -48,12 +49,15 @@ export function mockPublicTransport(handle?: (request: RequestRecord) => Respons
   vi.stubGlobal('fetch', fetchMock);
   return { requests, fetchMock };
 }
-export function mountApp(path: string) {
+export function mountApp(path: string, authMode: 'dev' | 'supabase' | 'unconfigured' = 'dev', authPort?: AuthPort) {
   browserStubs();
+  // The established Generation fixtures exercise explicit local dev transport.
+  // Real Supabase auth lifecycle is covered by the dedicated AUTH-FE tests.
+  vi.stubEnv('VITE_AUTH_MODE', authMode === 'unconfigured' ? '' : authMode);
   window.history.replaceState({}, '', path);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   clients.push(client);
-  const view = render(<QueryClientProvider client={client}><ReCutThemeProvider><App /></ReCutThemeProvider></QueryClientProvider>);
+  const view = render(<AppProviders authPort={authPort} queryClient={client}><App /></AppProviders>);
   return { ...view, client };
 }
 export async function visit(path: string) {

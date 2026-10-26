@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TextEncoder as NodeTextEncoder } from 'node:util';
+
+const fakeAuth = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  getAccessToken: vi.fn(),
+  refreshSession: vi.fn(),
+  signInWithGoogle: vi.fn(),
+  signOut: vi.fn(),
+  subscribe: vi.fn(() => () => {}),
+}));
+
+vi.mock('../../src/infrastructure/auth/supabase-auth', () => ({
+  getBrowserAuthPort: () => fakeAuth,
+}));
+
+const errorBody = (code: string, retryable = false) => ({
+  code,
+  message: 'Backend technical detail must remain private.',
+  details: {},
+  requestId: 'req_auth_1',
+  retryable,
+});
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'content-type': 'application/json' },
+});
+const bearer = (init?: RequestInit) => new Headers(init?.headers).get('authorization');
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(finish => { resolve = finish; });
+  return { promise, resolve };
+}
+
+async function proxyRequest(mode: string, alreadyAuthorized = false) {
+  // Vite's Node-side config needs Node's encoder in this jsdom test environment.
+  vi.stubGlobal('TextEncoder', class extends NodeTextEncoder {
+    encode(input = '') { return Uint8Array.from(super.encode(input)); }
+  });
+  const { createApiProxyOptions } = await import('../../vite.config');
+  const on = vi.fn();
+  const createWithMode = createApiProxyOptions as (token: string, authMode: string) => ReturnType<typeof createApiProxyOptions>;
+  const options = createWithMode('shared-dev-token', mode);
+  options.configure?.({ on } as unknown as Parameters<NonNullable<typeof options.configure>>[0], options);
+  const handler = on.mock.calls.find(([event]) => event === 'proxyReq')?.[1] as ((request: {
+    hasHeader(name: string): boolean;
+    setHeader(name: string, value: string): void;
+  }) => void) | undefined;
+  if (!handler) throw new Error('Vite proxy request hook was not registered');
+  const request = { hasHeader: vi.fn().mockReturnValue(alreadyAuthorized), setHeader: vi.fn() };
+  handler(request);
+  return request;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubEnv('VITE_AUTH_MODE', 'supabase');
+  fakeAuth.getSession.mockReset().mockResolvedValue({ subject: 'user-a', expiresAt: 1234567890 });
+  fakeAuth.getAccessToken.mockReset().mockResolvedValue('supabase-access-jwt');
+  fakeAuth.refreshSession.mockReset().mockResolvedValue({ subject: 'user-a', expiresAt: 1234567890 });
+  fakeAuth.signOut.mockReset();
+  fakeAuth.subscribe.mockClear();
+  sessionStorage.setItem('recut.devToken', 'legacy-browser-dev-token');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  sessionStorage.clear();
+});
+
+describe('Supabase access JWT → ReCut public API', () => {
+  it('Vite proxy injects a shared dev identity only in explicit dev mode and never overwrites a JWT', async () => {
+    expect((await proxyRequest('supabase')).setHeader).not.toHaveBeenCalled();
+    expect((await proxyRequest('')).setHeader).not.toHaveBeenCalled();
+    expect((await proxyRequest('dev', true)).setHeader).not.toHaveBeenCalled();
+    expect((await proxyRequest('dev')).setHeader).toHaveBeenCalledWith('Authorization', 'Bearer shared-dev-token');
+  });
+
+  it('obtains an async provider token at request time and never uses a browser dev token in real mode', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ id: 'project-a' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+
+    await expect(publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' },
+    })).resolves.toMatchObject({ id: 'project-a' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(bearer(fetchMock.mock.calls[0][1])).toBe('Bearer supabase-access-jwt');
+    expect(bearer(fetchMock.mock.calls[0][1])).not.toContain('legacy-browser-dev-token');
+    expect(fakeAuth.getAccessToken).toHaveBeenCalled();
+  });
+
+  it('refreshes and retries one safe GET after 401, using the new access JWT', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
+      .mockResolvedValueOnce(json({ id: 'project-a' }));
+    vi.stubGlobal('fetch', fetchMock);
+    fakeAuth.getAccessToken.mockResolvedValueOnce('expired-jwt').mockResolvedValueOnce('fresh-jwt');
+    const { publicClient } = await import('../../src/api/client');
+
+    await expect(publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' },
+    })).resolves.toMatchObject({ id: 'project-a' });
+
+    expect(fakeAuth.refreshSession).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bearer(fetchMock.mock.calls[0][1])).toBe('Bearer expired-jwt');
+    expect(bearer(fetchMock.mock.calls[1][1])).toBe('Bearer fresh-jwt');
+  });
+
+  it('does not replay an idempotent or non-idempotent mutation after 401', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(errorBody('UNAUTHORIZED'), 401));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+
+    await expect(publicClient('post', '/api/v1/projects', {
+      body: { name: 'Project A' }, idempotencyKey: 'create-project-a',
+    })).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get('idempotency-key')).toBe('create-project-a');
+  });
+
+  it('treats 404 as resource opacity, 409 as identity conflict, and 503 as availability without signing out', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(errorBody('NOT_FOUND'), 404))
+      .mockResolvedValueOnce(json(errorBody('IDENTITY_COLLISION'), 409))
+      .mockResolvedValueOnce(json(errorBody('SERVICE_UNAVAILABLE', true), 503));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+
+    await expect(publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'foreign-project' },
+    })).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    await expect(publicClient('post', '/api/v1/projects', {
+      body: { name: 'Project A' }, idempotencyKey: 'collision',
+    })).rejects.toMatchObject({ code: 'IDENTITY_COLLISION', status: 409 });
+    await expect(publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' },
+    })).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, retryable: true });
+
+    expect(observer.mock.calls.map(([event]) => event.kind)).toEqual(['accepted', 'rejected', 'unavailable']);
+    expect(fakeAuth.signOut).not.toHaveBeenCalled();
+    expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('drops an A response that arrives after the provider switches to B', async () => {
+    let subject = 'user-a';
+    fakeAuth.getSession.mockImplementation(async () => ({ subject, expiresAt: 1234567890 }));
+    const pendingResponse = deferred<Response>();
+    const fetchMock = vi.fn().mockReturnValue(pendingResponse.promise);
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+
+    const request = publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' },
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    subject = 'user-b';
+    pendingResponse.resolve(json({ id: 'project-a', name: 'A private data' }));
+
+    await expect(request).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
+    expect(observer).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('never sends a request aborted while awaiting the provider token', async () => {
+    const pendingToken = deferred<string>();
+    fakeAuth.getAccessToken.mockReturnValue(pendingToken.promise);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+    const controller = new AbortController();
+
+    const request = publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' }, signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(fakeAuth.getAccessToken).toHaveBeenCalledTimes(1));
+    controller.abort();
+    pendingToken.resolve('late-jwt');
+
+    await expect(request).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

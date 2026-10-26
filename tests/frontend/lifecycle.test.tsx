@@ -64,11 +64,25 @@ describe('Timer/listener/object URL ownership', () => {
     expect(useReCutStore.getState().pipelineStage).toBe('VARIANTS_READY');
     expect(useReCutStore.getState().variants).toHaveLength(4);
   });
-  it('L04 KNOWN_DEFECT FE-DEFECT-014 Auth navigation timeout survives page removal', async () => {
-    vi.useFakeTimers(); mockPublicTransport(); const mounted = mountApp('/auth');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' })); mounted.unmount();
+  it('L04 VERIFIED_PASS Google initiation cannot simulate login after page removal', async () => {
+    const signInWithGoogle = vi.fn().mockResolvedValue(undefined);
+    const port = {
+      signInWithGoogle,
+      getSession: async () => null,
+      getAccessToken: async () => null,
+      refreshSession: async () => null,
+      subscribe: () => () => {},
+      signOut: async () => {},
+    };
+    mockPublicTransport(); const mounted = mountApp('/auth', 'unconfigured', port);
+    const button = await screen.findByRole('button', { name: 'Continue with Google' });
+    expect(button).toBeEnabled();
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(button); await Promise.resolve(); });
+    expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+    mounted.unmount();
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-    expect(window.location.pathname).toBe('/app/projects');
+    expect(window.location.pathname).toBe('/auth');
   });
   it('L05 KNOWN_DEFECT FE-DEFECT-015 Showcase transition schedules second timeout after unmount', async () => {
     browserStubs(); vi.useFakeTimers(); const timers = vi.spyOn(globalThis, 'setTimeout');
