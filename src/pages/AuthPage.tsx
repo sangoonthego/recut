@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/app/providers/AppProviders';
+import { safeReturnPath } from '@/infrastructure/auth/supabase-auth';
 
 interface BeautySlide {
   id: string;
@@ -161,13 +162,19 @@ function GradientTriangleIcon({ className }: { className?: string }) {
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { theme, setTheme } = useTheme();
+  const { status, backendStatus, error, loginPending, logoutPending, signInWithGoogle, signOut } = useAuth();
+  const localDemo = import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev';
 
   const [activeSlideIndex, setActiveSlideIndex] = useState(0); // Start with DNA slide
   const [slideProgress, setSlideProgress] = useState(0);
-  const [email, setEmail] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const returnPath = safeReturnPath(searchParams.get('returnTo') ?? searchParams.get('return'));
+  useEffect(() => {
+    if (!localDemo && status === 'AUTHENTICATED' && backendStatus !== 'REJECTED') navigate(returnPath, { replace: true });
+  }, [localDemo, status, backendStatus, navigate, returnPath]);
 
   // Auto-progress animation
   useEffect(() => {
@@ -203,21 +210,10 @@ export function AuthPage() {
     setSlideProgress(0);
   };
 
-  const handleAuthSuccess = (provider: string) => {
-    setIsLoading(true);
-    toast.success(`Đăng nhập thành công với ${provider}`);
-    setTimeout(() => {
-      navigate('/app/projects');
-    }, 400);
-  };
-
-  const handleEmailSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !email.includes('@')) {
-      toast.error('Vui lòng nhập địa chỉ email hợp lệ');
-      return;
-    }
-    handleAuthSuccess(email);
+  const enterLocalWorkspace = () => navigate(returnPath, { replace: true });
+  const startGoogleSignIn = () => {
+    if (localDemo) { enterLocalWorkspace(); return; }
+    void signInWithGoogle(returnPath).catch(() => {});
   };
 
   return (
@@ -355,6 +351,15 @@ export function AuthPage() {
               </h1>
             </header>
 
+            {localDemo && <p role="status" className="text-center text-xs text-muted-foreground">
+              Chế độ demo local: mọi nút đăng nhập mở workspace bằng cùng một tài khoản dev.
+            </p>}
+
+            {status === 'INITIALIZING' && <p role="status" className="text-center text-xs text-muted-foreground">Đang khôi phục phiên đăng nhập…</p>}
+            {(status === 'UNAVAILABLE' || error) && <p role="alert" className="text-center text-xs text-destructive">{error ?? 'Đăng nhập hiện chưa sẵn sàng.'}</p>}
+            {status === 'AUTHENTICATED' && backendStatus === 'REJECTED' &&
+              <button type="button" disabled={logoutPending} onClick={() => { void signOut(); }} className="text-xs text-foreground underline disabled:opacity-50">Đăng xuất tài khoản hiện tại</button>}
+
             {/* Sub-label */}
             <p className="-mb-4 text-center text-xs font-medium text-muted-foreground">
               Log in with
@@ -366,19 +371,20 @@ export function AuthPage() {
               {/* Google Button */}
               <button
                 type="button"
-                onClick={() => handleAuthSuccess('Google')}
-                disabled={isLoading}
+                onClick={startGoogleSignIn}
+                disabled={loginPending || (!localDemo && (status === 'INITIALIZING' || status === 'UNAVAILABLE'))}
                 className="h-10 w-full rounded-lg border border-border bg-white dark:bg-[#1a1a1a] text-sm font-medium text-foreground hover:bg-muted/30 dark:hover:bg-[#222222] transition-colors shadow-2xs flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
               >
                 <GoogleIcon className="h-4 w-4 shrink-0" />
-                <span>Continue with Google</span>
+                <span>{loginPending ? 'Connecting to Google…' : 'Continue with Google'}</span>
               </button>
 
               {/* Apple Button */}
               <button
                 type="button"
-                onClick={() => handleAuthSuccess('Apple')}
-                disabled={isLoading}
+                onClick={localDemo ? enterLocalWorkspace : undefined}
+                disabled={!localDemo}
+                title={localDemo ? 'Open local demo workspace' : 'Apple sign-in is not available yet'}
                 className="h-10 w-full rounded-lg bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-sm font-medium text-foreground hover:bg-[rgba(115,115,115,0.12)] dark:hover:bg-white/[0.12] transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
               >
                 <AppleIcon className="size-4 shrink-0 text-foreground" />
@@ -388,8 +394,9 @@ export function AuthPage() {
               {/* SSO Button */}
               <button
                 type="button"
-                onClick={() => handleAuthSuccess('SSO')}
-                disabled={isLoading}
+                onClick={localDemo ? enterLocalWorkspace : undefined}
+                disabled={!localDemo}
+                title={localDemo ? 'Open local demo workspace' : 'SSO sign-in is not available yet'}
                 className="h-10 w-full rounded-lg bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-sm font-medium text-foreground hover:bg-[rgba(115,115,115,0.12)] dark:hover:bg-white/[0.12] transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
               >
                 <SsoIcon className="h-4 shrink-0 text-foreground" />
@@ -406,42 +413,41 @@ export function AuthPage() {
             </div>
 
             {/* Email Form */}
-            <form onSubmit={handleEmailSubmit} className="flex w-full flex-col gap-3">
+            <div className="flex w-full flex-col gap-3">
               <div className="flex w-full flex-col gap-1">
                 <input
                   type="email"
                   name="email"
                   autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={!localDemo}
                   placeholder="Enter your email"
                   className="h-10 w-full rounded-lg border border-border bg-transparent px-3 text-sm font-normal text-foreground placeholder:text-muted-foreground focus:border-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/25 transition-all"
                 />
               </div>
 
               <button
-                type="submit"
-                disabled={!email.trim() || isLoading}
+                type={localDemo ? 'button' : 'submit'}
+                onClick={localDemo ? enterLocalWorkspace : undefined}
+                disabled={!localDemo}
                 className={cn(
                   'inline-flex items-center justify-center gap-2 font-medium transition duration-150 ease-in-out h-10 px-4 text-sm rounded-lg w-full',
-                  email.trim()
-                    ? 'bg-primary text-primary-foreground font-semibold hover:bg-primary/90 shadow-sm cursor-pointer'
+                  localDemo ? 'bg-primary text-white hover:bg-primary-hover cursor-pointer'
                     : 'bg-[rgba(115,115,115,0.06)] dark:bg-white/[0.08] text-muted-foreground cursor-default opacity-60'
                 )}
               >
-                {isLoading ? 'Processing...' : 'Continue'}
+                {localDemo ? 'Continue with email' : 'Email sign-in is not available yet'}
               </button>
-            </form>
+            </div>
 
             {/* Sign up prompt */}
             <p className="text-center text-xs text-muted-foreground">
               Don’t you have an account?{' '}
               <button
                 type="button"
-                onClick={() => handleAuthSuccess('Sign up')}
-                className="font-medium text-foreground hover:underline cursor-pointer"
+                disabled
+                className="font-medium text-muted-foreground cursor-not-allowed"
               >
-                Sign up
+                Sign up (coming soon)
               </button>
             </p>
 

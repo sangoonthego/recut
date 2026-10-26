@@ -25,6 +25,7 @@ import { ConfidenceMemoryPage } from '@/pages/ConfidenceMemoryPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { useReCutStore, getHighestUnlockedStep } from '@/store/useReCutStore';
 import { useEffect } from 'react';
+import { useAuth } from '../providers/AppProviders';
 
 /* ------------------------------------------------------------------ */
 /*  Route guard — redirect to highest valid stage if future locked     */
@@ -70,6 +71,26 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+/** Authentication gates real workspace routes; demo readiness remains a separate guard. */
+export function AuthenticatedAppShell() {
+  const location = useLocation();
+  const { status, backendStatus, error, retryBackend } = useAuth();
+  const isExplicitDemo = /^\/app\/projects\/demo(?:\/|$)/.test(location.pathname);
+  if (isExplicitDemo) return <AppShell />;
+  if (status === 'INITIALIZING') return <div role="status" className="p-8 text-foreground">Đang khôi phục phiên đăng nhập…</div>;
+  if (status === 'ANONYMOUS') {
+    const returnPath = `${location.pathname}${location.search}`;
+    return <Navigate to={`/auth?return=${encodeURIComponent(returnPath)}`} replace />;
+  }
+  if (status === 'UNAVAILABLE') return <div role="alert" className="p-8 text-foreground">{error ?? 'Đăng nhập hiện chưa sẵn sàng. Vui lòng thử lại sau.'}</div>;
+  if (backendStatus === 'REJECTED') return <Navigate to="/auth" replace />;
+  if (backendStatus === 'UNAVAILABLE') return <div role="alert" className="p-8 text-foreground">
+    <p>{error ?? 'Máy chủ tạm thời chưa sẵn sàng.'}</p>
+    <button type="button" onClick={retryBackend} className="mt-3 rounded-lg bg-primary px-4 py-2 text-primary-foreground">Thử lại</button>
+  </div>;
+  return <AppShell />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,7 +149,7 @@ export function AppRouter() {
         <Route path="/login" element={<Navigate to="/auth" replace />} />
 
         {/* App workspace — inside AppShell */}
-        <Route path="/app" element={<AppShell />}>
+        <Route path="/app" element={<AuthenticatedAppShell />}>
           <Route index element={<HomePage />} />
           <Route path="overview" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />

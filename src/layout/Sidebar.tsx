@@ -19,6 +19,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from '@/app/providers/AppProviders';
 import {
   CommandDialog,
   CommandEmpty,
@@ -57,6 +58,7 @@ interface SidebarProps {
 
 export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
   const navigate = useNavigate();
+  const { status: authStatus, subject, logoutPending, signOut } = useAuth();
   const [searchOpen, setSearchOpen] = useState(false);
 
   // User preference for pinning collapsed vs expanded (Magnific style)
@@ -101,6 +103,10 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
       setSearchOpen(false);
       navigate(to);
     });
+  };
+
+  const handleSignOut = () => {
+    void signOut().then(success => { if (success) goTo('/auth'); });
   };
 
   return (
@@ -293,11 +299,11 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                   <DropdownMenuLabel className="font-normal px-2 py-1.5">
                     <div className="flex items-center gap-2">
                       <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold">
-                        NT
+                        RC
                       </div>
                       <div className="min-w-0 flex flex-col">
-                        <span className="text-xs font-bold text-foreground truncate">Ngọc Tuấn</span>
-                        <span className="text-[10px] text-muted-foreground truncate">Pro Workspace</span>
+                        <span className="text-xs font-bold text-foreground truncate">{authStatus === 'AUTHENTICATED' ? 'Tài khoản ReCut' : 'Bản demo ReCut'}</span>
+                        <span className="text-[10px] text-muted-foreground truncate">{subject ? 'Phiên riêng tư' : 'Dữ liệu demo'}</span>
                       </div>
                     </div>
                   </DropdownMenuLabel>
@@ -311,9 +317,9 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                     Quản lý gói & Bảng giá
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => goTo("/login")} className="cursor-pointer gap-2 rounded-lg text-xs text-destructive">
+                  <DropdownMenuItem disabled={authStatus !== 'AUTHENTICATED' || !subject || logoutPending || import.meta.env.VITE_AUTH_MODE === 'dev'} onClick={handleSignOut} className="cursor-pointer gap-2 rounded-lg text-xs text-destructive">
                     <LogOut className="h-3.5 w-3.5" />
-                    Đăng xuất
+                    {logoutPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -330,19 +336,19 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                   <button
                     type="button"
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-muted/60 text-muted-foreground hover:text-foreground text-[10px] font-bold border border-border/60"
-                    title="Ngọc Tuấn"
+                    title="Tài khoản ReCut"
                   >
-                    NT
+                    RC
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="right" className="w-48 rounded-xl p-1.5 ml-2">
-                  <DropdownMenuLabel className="text-xs font-bold">Ngọc Tuấn</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-xs font-bold">Tài khoản ReCut</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => goTo("/app/settings")} className="text-xs cursor-pointer">
                     Cài đặt
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => goTo("/login")} className="text-xs text-destructive cursor-pointer">
-                    Đăng xuất
+                  <DropdownMenuItem disabled={authStatus !== 'AUTHENTICATED' || !subject || logoutPending || import.meta.env.VITE_AUTH_MODE === 'dev'} onClick={handleSignOut} className="text-xs text-destructive cursor-pointer">
+                    {logoutPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
