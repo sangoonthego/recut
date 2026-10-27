@@ -16,6 +16,45 @@ const goldenTools = [
   'ai/evaluation/generation-context-package.ts',
   'ai/evaluation/generation-context-fixtures.test.ts',
 ];
+const localFoundationFs = [
+  'ai/src/local-foundation/package-asset-resolver.ts',
+  'ai/evaluation/build-enriched-serum-fixture.ts',
+  'ai/evaluation/enriched-serum-fixture.test.ts',
+  'ai/evaluation/local-foundation-assets.test.ts',
+  'ai/evaluation/local-foundation-runner.ts',
+  'ai/evaluation/local-foundation-e2e.test.ts',
+];
+test('GOV-P0D-FS01: exact six offline boundaries accept only node:fs', () => {
+  for (const file of localFoundationFs) {
+    assert.deepEqual(analyzeSources({ [file]: "import { readFileSync } from 'node:fs';" }), []);
+    for (const name of ['fs', 'fs/promises', 'node:fs/promises', 'pg', 'drizzle-orm']) {
+      assert.match(analyzeSources({ [file]: `import * as value from '${name}';` }).join('\n'), /AI business\/storage/);
+    }
+  }
+});
+test('GOV-P0D-FS02: pure processing modules and boundary lookalikes retain filesystem rejection', () => {
+  for (const file of ['ai/src/local-foundation/asset-intake.ts', 'ai/src/local-foundation/image-preprocessing.ts',
+    'ai/src/local-foundation/product-grounding.ts', 'ai/src/local-foundation/pipeline.ts',
+    'ai/src/local-foundation/other-resolver.ts', 'ai/src/local-foundation/package-asset-resolver.tsx',
+    'ai/evaluation/local-foundation-grounding.test.ts', 'ai/evaluation/other.test.ts']) {
+    assert.match(analyzeSources({ [file]: "const fs = require('node:fs');" }).join('\n'), /AI business\/storage/);
+  }
+});
+test('GOV-P0D-FS03: core cannot import resolver or evaluation tools through Node URL spellings', () => {
+  for (const target of localFoundationFs) {
+    const suffix = target.startsWith('ai/src/') ? './package-asset-resolver.ts' : '../../evaluation/' + target.slice('ai/evaluation/'.length);
+    for (const name of [suffix, suffix + '?test', suffix.replace('-', '%2D'), new URL('../../' + target, import.meta.url).href]) {
+      assert.match(analyzeSources({ 'ai/src/local-foundation/pipeline.ts': `const tool = import('${name}');` }).join('\n'), /local processing filesystem boundary|evaluation tool outside approved/);
+    }
+  }
+});
+test('GOV-P0D-FS04: research runner/test may compose resolver while old P0-C tools stay isolated', () => {
+  for (const file of ['ai/evaluation/local-foundation-runner.ts', 'ai/evaluation/local-foundation-assets.test.ts', 'ai/evaluation/local-foundation-e2e.test.ts']) {
+    assert.deepEqual(analyzeSources({ [file]: "import { createPackageAssetResolver } from '../src/local-foundation/package-asset-resolver';" }), []);
+  }
+  assert.match(analyzeSources({ 'ai/evaluation/build-enriched-serum-fixture.ts': "import { buildGoldenContext } from './build-golden-serum-fixture';" }).join('\n'), /fixture tool outside approved/);
+});
+
 test('GOV-P0C-FS01: only the three approved fixture tools accept node:fs', () => {
   for (const file of goldenTools) assert.deepEqual(analyzeSources({
     [file]: "import { readFileSync } from 'node:fs';",

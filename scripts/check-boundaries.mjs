@@ -22,6 +22,21 @@ const goldenFixtureTools = new Set([
   'ai/evaluation/generation-context-fixtures.test.ts',
 ]);
 const goldenFixtureModules = new Set([...goldenFixtureTools].map(stripExtension));
+// GOV-P0-D-BOUNDARY-01: exact offline I/O boundaries; pure S01-S03 receive bytes/ports.
+const localResearchTools = new Set([
+  'ai/evaluation/build-enriched-serum-fixture.ts',
+  'ai/evaluation/enriched-serum-fixture.test.ts',
+  'ai/evaluation/local-foundation-assets.test.ts',
+  'ai/evaluation/local-foundation-runner.ts',
+  'ai/evaluation/local-foundation-e2e.test.ts',
+]);
+const localResearchModules = new Set([...localResearchTools].map(stripExtension));
+const packageResolver = 'ai/src/local-foundation/package-asset-resolver.ts';
+const resolverCallers = new Set([
+  'ai/evaluation/local-foundation-assets.test.ts',
+  'ai/evaluation/local-foundation-runner.ts',
+  'ai/evaluation/local-foundation-e2e.test.ts',
+]);
 const filesystem = name => /^(?:node:)?fs(?:\/|$)/.test(name);
 
 const authAdapter = 'src/infrastructure/auth/supabase-auth.ts';
@@ -117,7 +132,7 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
         || /^database\//.test(name) || vendor(name) || /^(?:fastify(?:\/|$)|@fastify\/)/.test(name))) report(node, `forbidden FE dependency ${name}`);
       if (file.startsWith('ai/') && (/server\/|src\/store|prisma|supabase|drizzle|(?:^|\/)pg$|sqlite/.test(name)
         || filesystem(name) && !(name === 'node:fs' && (goldenFixtureTools.has(file)
-         ))
+          || localResearchTools.has(file) || file === packageResolver))
         || /^(?:server|database|src)\//.test(target ?? ''))) report(node, `forbidden AI business/storage dependency ${name}`);
       // Use Node URL semantics for local/file specifiers (percent escapes and suffixes).
       // This only classifies the three tools; it never grants filesystem access.
@@ -129,6 +144,10 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
       const toolTarget = stripExtension(toolPath.split(/[?#]/, 1)[0]).toLowerCase();
       if (file.startsWith('ai/') && !goldenFixtureTools.has(file) && goldenFixtureModules.has(toolTarget))
         report(node, `fixture tool outside approved authoring files ${name}`);
+      if (file.startsWith('ai/') && !localResearchTools.has(file) && localResearchModules.has(toolTarget))
+        report(node, `evaluation tool outside approved research files ${name}`);
+      if (file.startsWith('ai/') && toolTarget === stripExtension(packageResolver) && !resolverCallers.has(file))
+        report(node, `local processing filesystem boundary outside research composition ${name}`);
       const providerPlacement = file.startsWith('server/src/integrations/')
         || /^server\/src\/modules\/[^/]+\/adapters\/outbound\/ai\//.test(file)
         || file.startsWith('server/src/infrastructure/openai/');
