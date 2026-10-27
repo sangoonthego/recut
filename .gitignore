@@ -41,3 +41,4 @@ test-results/
 playwright-report/
 .agent-runs/
 *.png
+!ai/evaluation/fixtures/generation-context-v1/serum-minimal/assets/product-hero.png
