@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative, dirname, isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const slash = value => value.replaceAll('\\', '/');
@@ -14,6 +14,15 @@ const vendor = name => /^(?:openai|@anthropic-ai\/|@google\/(?:generative-ai|gen
   || /^@anthropic-ai\//.test(name);
 const framework = name => /^(?:react(?:-dom)?|fastify|drizzle-orm|drizzle-kit|pg|openai)(?:\/|$)/.test(name)
   || /^(?:@tanstack|@aws-sdk|@supabase|@anthropic-ai|@fastify)\//.test(name) || vendor(name);
+
+// GOV-P0-C-VERIFY-CLOSE-01: authoring/test tools only, never a general AI storage grant.
+const goldenFixtureTools = new Set([
+  'ai/evaluation/build-golden-serum-fixture.ts',
+  'ai/evaluation/generation-context-package.ts',
+  'ai/evaluation/generation-context-fixtures.test.ts',
+]);
+const goldenFixtureModules = new Set([...goldenFixtureTools].map(stripExtension));
+const filesystem = name => /^(?:node:)?fs(?:\/|$)/.test(name);
 
 const authAdapter = 'src/infrastructure/auth/supabase-auth.ts';
 const authSdk = '@supabase/supabase-js';
@@ -106,8 +115,20 @@ export function analyzeSources(sources, { root = process.cwd(), frontendOptions,
         || name === 'server-only' || name.startsWith('node:')
         || /^(?:server|database|ai)\//.test(target ?? '') || /contracts\/(?:runtime|generated\/internal-ai)/.test(target ?? '')
         || /^database\//.test(name) || vendor(name) || /^(?:fastify(?:\/|$)|@fastify\/)/.test(name))) report(node, `forbidden FE dependency ${name}`);
-      if (file.startsWith('ai/') && (/server\/|src\/store|prisma|supabase|drizzle|(?:^|\/)pg$|sqlite|node:fs/.test(name)
+      if (file.startsWith('ai/') && (/server\/|src\/store|prisma|supabase|drizzle|(?:^|\/)pg$|sqlite/.test(name)
+        || filesystem(name) && !(name === 'node:fs' && (goldenFixtureTools.has(file)
+         ))
         || /^(?:server|database|src)\//.test(target ?? ''))) report(node, `forbidden AI business/storage dependency ${name}`);
+      // Use Node URL semantics for local/file specifiers (percent escapes and suffixes).
+      // This only classifies the three tools; it never grants filesystem access.
+      let toolPath = target ?? '';
+      if (name.startsWith('.') || name.startsWith('file:')) {
+        try { toolPath = slash(relative(root, fileURLToPath(new URL(name, pathToFileURL(resolve(root, file)))))); }
+        catch { /* Invalid file specifiers remain a typecheck/runtime error. */ }
+      }
+      const toolTarget = stripExtension(toolPath.split(/[?#]/, 1)[0]).toLowerCase();
+      if (file.startsWith('ai/') && !goldenFixtureTools.has(file) && goldenFixtureModules.has(toolTarget))
+        report(node, `fixture tool outside approved authoring files ${name}`);
       const providerPlacement = file.startsWith('server/src/integrations/')
         || /^server\/src\/modules\/[^/]+\/adapters\/outbound\/ai\//.test(file)
         || file.startsWith('server/src/infrastructure/openai/');

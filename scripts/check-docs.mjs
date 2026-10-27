@@ -36,7 +36,11 @@ export const markdownBudget = 32; // BE-DEVELOPER-GUIDE-01: README plus reviewed
 const reviewedClosures = {
   'FE-BASELINE-01': 'd9b468970fb69568a6ea6cb0d0d3588240f8580ebf3c7b231a185801a264ab6b',
   'GOV-FE-BASELINE-CLOSE-01': '57c670d1277a114bbc66b50376bbfc677298a46134dcc06fbaacc631bc5ece45',
+  'RECUT-P0-C-GOLDEN-FIXTURE': '9f9cb81cd0e959e0e7bf7a5d4c13e58c5087a52fb4ac35c1679815def6f97af8',
+  'GOV-P0-C-VERIFY-CLOSE-01': 'ed9136665761d22406a1150c3c41a10cee74f573a016f4d0dfb3b266ab1dfece',
 };
+// Explicit human GOV-P0-C-VERIFY-CLOSE-01 approval: only this complete reviewed pair.
+const p0cClosurePair = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
 function matchesReviewedClosure(root, id) {
   const path = resolve(root, `tasks/${id}.md`);
   if (!Object.hasOwn(reviewedClosures, id) || !existsSync(path) || !lstatSync(path).isFile()) return false;
@@ -46,6 +50,7 @@ function matchesReviewedClosure(root, id) {
     && createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex') === reviewedClosures[id];
 }
 function hasReviewedClosure(root, task) {
+  if (p0cClosurePair.includes(task.task_id)) return p0cClosurePair.every(id => matchesReviewedClosure(root, id));
   return matchesReviewedClosure(root, task.task_id)
     && matchesReviewedClosure(root, 'GOV-FE-BASELINE-CLOSE-01');
 }
