@@ -11,6 +11,132 @@ const domain = 'server/src/modules/angle/domain/rules.ts';
 const application = 'server/src/modules/angle/application/use-cases/confirm.ts';
 const model = 'src/features/angle/model/rules.ts';
 const ui = 'src/features/angle/ui/Card.tsx';
+const goldenTools = [
+  'ai/evaluation/build-golden-serum-fixture.ts',
+  'ai/evaluation/generation-context-package.ts',
+  'ai/evaluation/generation-context-fixtures.test.ts',
+];
+const localFoundationFs = [
+  'ai/src/local-foundation/package-asset-resolver.ts',
+  'ai/evaluation/build-enriched-serum-fixture.ts',
+  'ai/evaluation/enriched-serum-fixture.test.ts',
+  'ai/evaluation/local-foundation-assets.test.ts',
+  'ai/evaluation/local-foundation-runner.ts',
+  'ai/evaluation/local-foundation-e2e.test.ts',
+];
+test('GOV-P0D-FS01: exact six offline boundaries accept only node:fs', () => {
+  for (const file of localFoundationFs) {
+    assert.deepEqual(analyzeSources({ [file]: "import { readFileSync } from 'node:fs';" }), []);
+    for (const name of ['fs', 'fs/promises', 'node:fs/promises', 'pg', 'drizzle-orm']) {
+      assert.match(analyzeSources({ [file]: `import * as value from '${name}';` }).join('\n'), /AI business\/storage/);
+    }
+  }
+});
+test('GOV-P0D-FS02: pure processing modules and boundary lookalikes retain filesystem rejection', () => {
+  for (const file of ['ai/src/local-foundation/asset-intake.ts', 'ai/src/local-foundation/image-preprocessing.ts',
+    'ai/src/local-foundation/product-grounding.ts', 'ai/src/local-foundation/pipeline.ts',
+    'ai/src/local-foundation/other-resolver.ts', 'ai/src/local-foundation/package-asset-resolver.tsx',
+    'ai/evaluation/local-foundation-grounding.test.ts', 'ai/evaluation/other.test.ts']) {
+    assert.match(analyzeSources({ [file]: "const fs = require('node:fs');" }).join('\n'), /AI business\/storage/);
+  }
+});
+test('GOV-P0D-FS03: core cannot import resolver or evaluation tools through Node URL spellings', () => {
+  for (const target of localFoundationFs) {
+    const suffix = target.startsWith('ai/src/') ? './package-asset-resolver.ts' : '../../evaluation/' + target.slice('ai/evaluation/'.length);
+    for (const name of [suffix, suffix + '?test', suffix.replace('-', '%2D'), new URL('../../' + target, import.meta.url).href]) {
+      assert.match(analyzeSources({ 'ai/src/local-foundation/pipeline.ts': `const tool = import('${name}');` }).join('\n'), /local processing filesystem boundary|evaluation tool outside approved/);
+    }
+  }
+});
+test('GOV-P0D-FS04: research runner/test may compose resolver while old P0-C tools stay isolated', () => {
+  for (const file of ['ai/evaluation/local-foundation-runner.ts', 'ai/evaluation/local-foundation-assets.test.ts', 'ai/evaluation/local-foundation-e2e.test.ts']) {
+    assert.deepEqual(analyzeSources({ [file]: "import { createPackageAssetResolver } from '../src/local-foundation/package-asset-resolver';" }), []);
+  }
+  assert.match(analyzeSources({ 'ai/evaluation/build-enriched-serum-fixture.ts': "import { buildGoldenContext } from './build-golden-serum-fixture';" }).join('\n'), /fixture tool outside approved/);
+});
+
+test('GOV-P0C-FS01: only the three approved fixture tools accept node:fs', () => {
+  for (const file of goldenTools) assert.deepEqual(analyzeSources({
+    [file]: "import { readFileSync } from 'node:fs';",
+  }), [], file);
+});
+
+test('GOV-P0C-FS02: production, other evaluations and lookalike paths retain the filesystem ban', () => {
+  for (const file of ['ai/src/intake.ts', 'ai/capabilities/rule.ts', 'ai/providers/rule.ts',
+    'ai/evaluation/other.test.ts', 'ai/evaluation/nested/generation-context-package.ts',
+    'ai/evaluation/generation-context-package.tsx', 'ai/evaluation/generation-context-package-copy.ts']) {
+    for (const source of ["import { readFileSync } from 'node:fs';", "export * from 'node:fs';",
+      "const fs = import('node:fs');", "const fs = require('node:fs');",
+      "import fs = require('node:fs');", "type FS = import('node:fs').Stats;"]) {
+      assert.match(analyzeSources({ [file]: source }).join('\n'), /AI business\/storage/, file);
+    }
+  }
+});
+
+test('GOV-P0C-FS03: no alternate filesystem entry point is approved, even in fixture tools', () => {
+  for (const file of [...goldenTools, 'ai/src/intake.ts']) {
+    for (const name of ['fs', 'fs/promises', 'node:fs/promises']) assert.match(analyzeSources({
+      [file]: `import * as filesystem from '${name}';`,
+    }).join('\n'), /AI business\/storage/, `${file}: ${name}`);
+  }
+});
+
+test('GOV-P0C-FS04: the three tools retain all business database and application import bans', () => {
+  for (const file of goldenTools) for (const name of ['pg', 'drizzle-orm', '@supabase/supabase-js',
+    '../../server/src/main', '../../database/schema/data', '../../src/store/usePipelineStore']) {
+    assert.match(analyzeSources({ [file]: `import value from '${name}';` }).join('\n'), /AI business\/storage/);
+  }
+});
+
+test('GOV-P0C-FS05: other AI files cannot import the fixture tools through any static dependency form', () => {
+  for (const tool of goldenTools) {
+    const name = '../evaluation/' + tool.slice('ai/evaluation/'.length).replace(/\.ts$/, '');
+    for (const source of [`import value from '${name}';`, `export * from '${name}';`,
+      `const tool = import('${name}');`, `const tool = require('${name}');`,
+      `import tool = require('${name}');`, `type Tool = import('${name}').Tool;`]) {
+      assert.match(analyzeSources({ 'ai/src/intake.ts': source, [tool]: 'export const value = 1;' }).join('\n'), /fixture tool outside approved authoring files/);
+    }
+  }
+  assert.match(analyzeSources({
+    'ai/evaluation/other.test.ts': "export * from './generation-context-package';",
+    'ai/evaluation/generation-context-package.ts': 'export const value = 1;',
+  }).join('\n'), /fixture tool outside approved authoring files/);
+});
+
+test('GOV-P0C-FS06: resolved aliases cannot hide tool imports; approved tools may compose each other', () => {
+  const sources = {
+    'ai/src/intake.ts': "import value from 'fixture-tools/generation-context-package';",
+    'ai/evaluation/generation-context-package.ts': 'export const value = 1;',
+  };
+  const backendOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler, baseUrl: process.cwd(),
+    paths: { 'fixture-tools/*': ['ai/evaluation/*'] } };
+  assert.match(analyzeSources(sources, { backendOptions }).join('\n'), /fixture tool outside approved authoring files/);
+  assert.deepEqual(analyzeSources({
+    [goldenTools[2]]: "import { verifyGoldenPackage } from './generation-context-package';",
+    [goldenTools[1]]: "import { readFileSync } from 'node:fs'; export const verifyGoldenPackage = 1;",
+  }), []);
+});
+test('GOV-P0C-FS07: Node URL query and fragment suffixes cannot hide a fixture tool', () => {
+  for (const tool of goldenTools) for (const suffix of ['?review', '#review']) {
+    const name = '../evaluation/' + tool.slice('ai/evaluation/'.length) + suffix;
+    for (const source of [`import value from '${name}';`, `export * from '${name}';`, `const tool = import('${name}');`]) {
+      assert.match(analyzeSources({ 'ai/src/intake.ts': source }).join('\n'), /fixture tool outside approved authoring files/);
+    }
+  }
+});
+test('GOV-P0C-FS08: file URLs, percent escapes and Windows path casing retain tool ownership', () => {
+  for (const tool of goldenTools) {
+    const filename = tool.slice('ai/evaluation/'.length);
+    for (const name of [new URL('../../' + tool, import.meta.url).href,
+      '../evaluation/' + filename.replace('g', '%67'),
+      '../evaluation/' + filename.replace('-', '%2D'),
+      '../evaluation/' + filename.toUpperCase().replace(/\.TS$/, '.ts')]) {
+      for (const source of [`import value from '${name}';`, `export * from '${name}';`, `const tool = import('${name}');`]) {
+        assert.match(analyzeSources({ 'ai/src/intake.ts': source }).join('\n'), /fixture tool outside approved authoring files/, name);
+      }
+    }
+  }
+});
 const rejects = [
   ['domain Fastify', domain, "import type { FastifyInstance } from 'fastify';", /BE domain/],
   ['application Drizzle', application, "import { eq } from 'drizzle-orm';", /BE application/],

@@ -359,6 +359,42 @@ test('invalid task metadata and duplicate teamwork summaries fail closed', () =>
 }));
 
 for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const p0cIds = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
+  const p0cCompleted = id => read(`tasks/${id}.md`).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE').replaceAll('\n', newline);
+  test(`GOV-P0C-LC01 ${style}: exact complete reviewed pair accepts DONE; future IDs and DRAFT do not`, () => fixture(({ root, put }) => {
+    for (const id of p0cIds) put(`tasks/${id}.md`, p0cCompleted(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ['RECUT-P0-C-GOLDEN-FIXTURE-02', 'GOV-P0-C-VERIFY-CLOSE-02']) {
+      put(`tasks/${id}.md`, taskExample(id, 'DONE'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+      unlinkSync(resolve(root, `tasks/${id}.md`));
+    }
+    for (const id of p0cIds) {
+      put(`tasks/${id}.md`, p0cCompleted(id).replace('status: DONE', 'status: DRAFT'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+      put(`tasks/${id}.md`, p0cCompleted(id));
+    }
+  }));
+  test(`GOV-P0C-LC02 ${style}: stale evidence, scope and incomplete or absent counterpart invalidate paired closure`, () => fixture(({ root, put }) => {
+    for (const id of p0cIds) put(`tasks/${id}.md`, p0cCompleted(id));
+    for (const id of p0cIds) {
+      const path = `tasks/${id}.md`, original = p0cCompleted(id);
+      const counterpart = p0cIds.find(other => other !== id);
+      for (const changed of [original + newline + 'Unreviewed acceptance claim.' + newline,
+        original.replace('contract_mutation: false', 'contract_mutation: true'),
+        original.replace('status: DONE', 'status: ACTIVE')]) {
+        assert.notEqual(changed, original);
+        put(path, changed);
+        // Invalid counterpart metadata can fail parsing before the lifecycle diagnostic;
+        // either path must refuse the unchanged DONE record on the other side.
+        assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${counterpart}.md`)));
+      }
+      unlinkSync(resolve(root, path));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${counterpart}.md`)));
+      put(path, original);
+      assert.deepEqual(checkDocumentation(root).failures, []);
+    }
+  }));
   const encode = text => text.replaceAll('\r\n', '\n').replaceAll('\n', newline);
   test(`${style}: only exact reviewed FE/GOV DONE records retain closure`, () => fixture(({ root, put }) => {
     // GOV-LIFECYCLE-REVIEW-01 explicitly approved the exact BE architecture task too.
