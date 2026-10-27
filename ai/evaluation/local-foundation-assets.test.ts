@@ -29,8 +29,9 @@ function temp(t: TestContext): string {
   return root;
 }
 function forBytes(bytes: Uint8Array, mediaType = 'image/png'): ValidatedGenerationContext {
-  const input = golden(); input.context.assets = [{ ...declaration(), mediaType, sha256: sha256(bytes) }];
-  return input;
+  const context = JSON.parse(goldenBytes.toString('utf8'));
+  context.assets = [{ ...declaration(), mediaType, sha256: sha256(bytes) }];
+  return validateGenerationContext(context);
 }
 async function synthetic(options: { width?: number; height?: number; alpha?: number; noAlpha?: boolean;
   orientation?: number; faintPixel?: boolean } = {}): Promise<Buffer> {
@@ -67,8 +68,9 @@ test('LF-S01-002: required missing assets fail without manufactured data', async
   await assert.rejects(intakeAssets(golden(), { resolve: async () => undefined }), rejects('LF_ASSET_MISSING'));
 });
 test('LF-S01-003: optional absence/invalid media return explicit per-asset warnings', async () => {
-  const bytes = await synthetic(), input = forBytes(bytes);
-  input.context.assets.push({ ...declaration('optional.png'), id: 'optional', role: 'gallery', required: false });
+  const bytes = await synthetic(), context = structuredClone(forBytes(bytes).context);
+  context.assets.push({ ...declaration('optional.png'), id: 'optional', role: 'gallery', required: false });
+  const input = validateGenerationContext(context);
   const missing: AssetResolver = { resolve: async asset => asset.id === 'optional' ? undefined : memory(bytes).resolve(asset, DEFAULT_ASSET_LIMITS) };
   let actual = await intakeAssets(input, missing);
   assert.equal(actual.assets.length, 1);
@@ -78,7 +80,8 @@ test('LF-S01-003: optional absence/invalid media return explicit per-asset warni
   assert.ok(actual.diagnostics.some(d => d.assetId === 'optional' && d.code === 'LF_ASSET_DECODE_FAILED'));
 });
 test('LF-S01-004: hash mismatches and missing required hashes fail', async () => {
-  const bytes = await synthetic(), input = forBytes(bytes); input.context.assets[0].sha256 = 'a'.repeat(64);
+  // Deliberately corrupt a mutable copy to exercise defensive S01 checks below the context gate.
+  const bytes = await synthetic(), input = structuredClone(forBytes(bytes)); input.context.assets[0].sha256 = 'a'.repeat(64);
   await assert.rejects(intakeAssets(input, memory(bytes)), rejects('LF_ASSET_HASH_MISMATCH'));
   delete input.context.assets[0].sha256;
   await assert.rejects(intakeAssets(input, memory(bytes)), rejects('LF_ASSET_HASH_REQUIRED'));
@@ -111,7 +114,9 @@ test('LF-S01-008: resolver/context copies isolate caller data from a mutating re
   assert.equal(sha256(bytes), input.context.assets[0].sha256);
 });
 test('LF-S01-009: research cannot resolve backend IDs even via an injected resolver', async () => {
-  const input = golden(); input.context.assets[0].reference = { kind: 'backend-asset', assetId: input.context.assets[0].id };
+  const context = JSON.parse(goldenBytes.toString('utf8'));
+  context.assets[0].reference = { kind: 'backend-asset', assetId: context.assets[0].id };
+  const input = validateGenerationContext(context);
   let called = false;
   await assert.rejects(intakeAssets(input, { resolve: async () => { called = true; return undefined; } }), rejects('LF_ASSET_REFERENCE_UNSUPPORTED'));
   assert.equal(called, false);
@@ -139,7 +144,8 @@ test('LF-S01-012: directory symlink/junction escapes are rejected without readin
   await assert.rejects(createPackageAssetResolver(pkg).resolve(declaration('link/secret.png'), DEFAULT_ASSET_LIMITS), rejects('LF_ASSET_PATH_ESCAPE'));
 });
 test('LF-S01-013: unsafe optional references remain hard failures', async t => {
-  const input = golden(); input.context.assets = [{ ...declaration('../secret.png'), required: false }];
+  // Deliberately bypass the canonical gate on a copy to test resolver defense in depth.
+  const input = structuredClone(golden()); input.context.assets = [{ ...declaration('../secret.png'), required: false }];
   await assert.rejects(intakeAssets(input, createPackageAssetResolver(temp(t))), rejects('LF_ASSET_REFERENCE_INVALID'));
 });
 test('LF-S01-014: root/read errors use typed errors without disclosing host paths', t => {

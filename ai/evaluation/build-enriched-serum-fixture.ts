@@ -233,6 +233,11 @@ export function verifyEnrichedSerumPackage(packageRoot = ENRICHED_FIXTURE_ROOT) 
   const readiness = inspectGenerationContext(context);
   requireFixture(readiness.contractReady && context.source.kind === 'research-fixture'
     && context.source.fixtureId === ENRICHED_FIXTURE_ID && context.source.fixtureVersion === 2, 'EV_CONTEXT_NOT_READY');
+  const declared = context.assets[0], packaged = manifest.assets[0];
+  requireFixture(context.assets.length === 1 && declared.id === packaged.id && declared.role === packaged.role
+    && declared.mediaType === packaged.mediaType && declared.required === true
+    && declared.reference.kind === 'package-relative' && declared.reference.path === packaged.path
+    && declared.sha256 === packaged.sha256, 'EV_ASSET_DECLARATION');
   requireFixture(context.assets[0].sha256 === hash(hero), 'EV_HERO_HASH');
   const original = JSON.parse(readFileSync(resolve(ORIGINAL_FIXTURE_ROOT, 'generation-context.json'), 'utf8')) as GenerationContextView;
   requireFixture(isDeepStrictEqual(context.approvedScript.content, original.approvedScript.content)

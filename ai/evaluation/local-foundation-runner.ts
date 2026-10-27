@@ -60,7 +60,9 @@ export async function runResearchFoundation(options: ResearchRunOptions = {}) {
   put('prepared-reference.png', result.prepared.referencePng);
   put('product-mask.png', result.prepared.maskPng);
   const { assets, ...intakeHeader } = result.intake;
-  put('asset-intake.json', { ...intakeHeader, assets: assets.map(({ bytes: _bytes, ...asset }) => asset) });
+  put('asset-intake.json', { ...intakeHeader,
+    assets: assets.map(({ id, role, sourceReference, sha256, byteLength, mediaType, metadata, alpha }) =>
+      ({ id, role, sourceReference, sha256, byteLength, mediaType, metadata, alpha })) });
   put('transform.json', { ...result.prepared.transform, alpha: result.prepared.alpha, tool: result.prepared.tool,
     diagnostics: result.prepared.diagnostics, sourceSha256: result.prepared.sourceSha256,
     imageSha256: result.prepared.imageSha256, maskSha256: result.prepared.maskSha256 });

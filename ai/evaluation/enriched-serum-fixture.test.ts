@@ -32,6 +32,19 @@ function temporaryPackage(t: TestContext) {
   });
   return root;
 }
+function repinContext(root: string, mutate: (context: GenerationContextView) => void) {
+  const context = loadContext(root); mutate(context);
+  const contextBytes = Buffer.from(JSON.stringify(context));
+  writeFileSync(join(root, 'generation-context.json'), contextBytes);
+  const evidence = JSON.parse(read(root, 'evidence.json').toString('utf8')) as ProductResearchEvidence;
+  evidence.contextSha256 = hash(contextBytes);
+  const evidenceBytes = Buffer.from(JSON.stringify(evidence));
+  writeFileSync(join(root, 'evidence.json'), evidenceBytes);
+  const manifest = JSON.parse(read(root, 'package-manifest.json').toString('utf8'));
+  manifest.context.sha256 = hash(contextBytes); manifest.context.bytes = contextBytes.length;
+  manifest.evidence.sha256 = hash(evidenceBytes); manifest.evidence.bytes = evidenceBytes.length;
+  writeFileSync(join(root, 'package-manifest.json'), JSON.stringify(manifest));
+}
 
 test('EV-P01: V2 uses the same frozen schema and semantic readiness, with explicit execution deferrals', () => {
   const context = loadContext();
@@ -221,5 +234,18 @@ test('EV-N11: package format, asset declarations and upstream hashes cannot sile
     const root = temporaryPackage(t), manifest = JSON.parse(read(root, 'package-manifest.json').toString('utf8'));
     mutate(manifest); writeFileSync(join(root, 'package-manifest.json'), JSON.stringify(manifest));
     fails(() => verifyEnrichedSerumPackage(root), 'EV_MANIFEST_INVALID');
+  }
+});
+test('EV-N12: repinned context assets must correspond exactly to the packaged manifest hero', t => {
+  for (const mutate of [
+    (c: GenerationContextView) => { c.assets[0].reference = { kind: 'package-relative', path: 'assets/other-hero.png' }; },
+    (c: GenerationContextView) => { c.assets[0].id = 'different-context-hero'; },
+    (c: GenerationContextView) => { c.assets[0].mediaType = 'image/jpeg'; },
+    (c: GenerationContextView) => { c.assets[0].reference = { kind: 'backend-asset', assetId: c.assets[0].id }; },
+    (c: GenerationContextView) => { c.assets.push({ ...c.assets[0], id: 'extra-gallery', role: 'gallery', required: false }); },
+  ]) {
+    const root = temporaryPackage(t); repinContext(root, mutate);
+    assert.equal(inspectGenerationContext(loadContext(root)).contractReady, true);
+    fails(() => verifyEnrichedSerumPackage(root), 'EV_ASSET_DECLARATION');
   }
 });

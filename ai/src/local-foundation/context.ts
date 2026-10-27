@@ -6,6 +6,14 @@ import { LocalFoundationError, type GenerationContextView, type ValidatedGenerat
 
 export const sha256 = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
 
+function freezeJson<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezeJson(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 /** Canonical validation precedes this internal view; no duplicate schema or approval authority. */
 export function validateGenerationContext(input: unknown, contextBytes?: Uint8Array): ValidatedGenerationContext {
   const inspected = inspectGenerationContext(input);
@@ -19,12 +27,13 @@ export function validateGenerationContext(input: unknown, contextBytes?: Uint8Ar
     if (!isDeepStrictEqual(input, parsed)) throw new LocalFoundationError('LF_CONTEXT_BYTES_MISMATCH');
   }
   const context = structuredClone(input) as GenerationContextView;
-  return { context, identity: {
+  return freezeJson({ context, identity: {
     projectId: context.projectId, productId: context.productId,
     profileId: context.profile.id, profileVersion: context.profile.version,
     scriptId: context.approvedScript.id, scriptVersion: context.approvedScript.version,
     scriptRevision: context.approvedScript.revision,
     ...(context.source.kind === 'research-fixture' ? { fixtureId: context.source.fixtureId, fixtureVersion: context.source.fixtureVersion } : {}),
     contextSha256: sha256(contextBytes ?? JSON.stringify(context)),
-  }, digestBasis: contextBytes ? 'supplied-bytes' : 'json-serialization', executionReady: false };
+  }, contextJsonSha256: sha256(JSON.stringify(context)),
+    digestBasis: contextBytes ? 'supplied-bytes' : 'json-serialization', executionReady: false } as ValidatedGenerationContext);
 }

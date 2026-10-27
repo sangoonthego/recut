@@ -105,3 +105,21 @@ test('LF-E07: repinned but unrelated evidence is rejected rather than silently a
   await assert.rejects(runResearchFoundation({ packageRoot: root, fixtureAnnotations: true }),
     (error: unknown) => error instanceof LocalFoundationError);
 });
+
+test('LF-E08: observation callbacks cannot mutate the validated context under its original byte hash', async () => {
+  const bytes = readFileSync(resolve(ENRICHED_FIXTURE_ROOT, 'generation-context.json'));
+  const context = JSON.parse(bytes.toString());
+  const original = JSON.stringify(context);
+  await assert.rejects(runLocalFoundation({ context, contextBytes: bytes,
+    resolver: createPackageAssetResolver(ENRICHED_FIXTURE_ROOT),
+    evidence: json(ENRICHED_FIXTURE_ROOT, 'evidence.json') as ProductResearchEvidence,
+    observe: ({ validated }) => {
+      validated.context.profile.facts.usps.push('Clinically proven 99% improvement');
+      return { source: [], prepared: [] };
+    } }), TypeError);
+  assert.equal(JSON.stringify(context), original);
+  const validated = validateGenerationContext(context, bytes);
+  assert.equal(validated.contextJsonSha256, sha256(JSON.stringify(context)));
+  assert.ok(Object.isFrozen(validated) && Object.isFrozen(validated.identity)
+    && Object.isFrozen(validated.context.profile.facts.usps));
+});
