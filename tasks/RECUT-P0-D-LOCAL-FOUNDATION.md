@@ -3,7 +3,7 @@ task_id: RECUT-P0-D-LOCAL-FOUNDATION
 task_type: AI
 owner: AI
 feature: Offline CPU TypeScript S01-S03 foundation
-status: ACTIVE
+status: DONE
 allowed_paths:
   - tasks/RECUT-P0-D-LOCAL-FOUNDATION.md
   - ai/src/local-foundation/types.ts
@@ -156,6 +156,46 @@ conditional readiness and any missing administrative authority. No additional re
 
 ## Active teamwork summary
 
-Wave0 authority created from explicit prompt. Primary is sole writer of shared files.
-Three implementation lanes and independent cross-review are required; results pending.
+External checkout checkpoint,2026-10-27: while execution was interrupted the canonical branch
+advanced through d302f83/3b56380 to HEAD84d18a9bc200027d10637252ca016f9638eef56f.
+These commits were observed, not created by this orchestrator's commands. Preserve them.
+Original17802f8 baseline/inventory remains immutable historical authority evidence; subsequent
+fixes are audited with a separate external-head checkpoint and original-content attribution,
+never by relabelling a post-edit snapshot as the original. Task scope/owner metadata is unchanged.
+
+Three implementation lanes ran concurrently after the primary defined types/context interfaces.
+Lane2 S01/S02 final25/25PASS, strict TypeScript/lint0; Lane3 S03 final28/28PASS, strict TypeScript/lint0;
+main E2E final8/8PASS. Combined new suites plus original V1 are112/112PASS, no skips.
+Relevant existing AI/backend regressions179/179PASS. Root typecheck PASS after approved install;
+no P0-B/P0-C compiler exception inherited. All cross-reviews APPROVED after reconciliation.
+
+Review repaired mutable validated-context/old-byte-hash binding: primary recursively freezes
+the snapshot/identity/wrapper and records contextJsonSha256; S03 rejects a stale cloned view.
+Untraced USPs now remain unknown/restricted. Exact manifest/context asset correspondence was
+also repaired by Lane1. No expectation was changed to approve unsupported claims.
+S01 uses the injected resolver; only the exact offline adapter touches files. S02 uses approved
+Sharp0.35.5, actual alpha bounds751,220,499x1560; scale0.7384615384615385, resized368x1152,
+offset176,64 on720x1280,64padding. All nonzero alpha retained; no background removal.
+Prepared PNG is sRGB RGBA8; mask is RGB PNG with equal intensity channels encoding alpha,
+not a single-channel PNG declaration. Future workflow adapters must check their mask format.
+Manual prepared-image/mask review: cap, label, silhouette present, no clipping or obvious
+brand-colour change; pale edge/halo limitations retained, no numerical fidelity score.
+
+Actual research outputs are in host OS TEMP recut-local-foundation-XFNNad.
+Prepared reference SHA f4f45a98860dce50e4b59135395efed79014f47b1c8f4b888afe81a2ed1dd9c8;
+mask SHA39e4be3ce42caa3121208500ae3b61aced4df45835b5ccb24198647f7e6c4da8.
+Intake/transform/grounding/report are real files with source/config/tool/output hashes.
+Lane3 independently executed accepted V2->S01->S02->S03 with matching actual hash packet,
+six attribute MATCH results and NEEDS_REVIEW. Observations are explicit fixture annotations,
+not image recognition. Unapproved benefits, partial ingredients and unresolved formula retain
+conditional P0-E readiness; executionReady/productionExportReady remain false. No S04-S07,
+Python, models, GPU or business lifecycle implementation.
+Technical work is accepted; explicit human three-task lifecycle review now authorizes DONE.
+Serial full
+governance301/301PASS with unchanged assertions/timeouts;592 distinct cases across112+179+301PASS.
+New exact-triple lifecycle LF/CRLF4/4PASS; final post-pin full governance is rerun and reported
+in current-state/chat. TASK: RECUT-P0-D-LOCAL-FOUNDATION; TYPE: AI; STATUS: DONE.
+Scope/contract/protected violations: NONE under attributed authorities. CURRENT-STATE UPDATED: YES.
+BLOCKERS: NONE for technical research execution; creative readiness remains NEEDS_REVIEW.
+FOLLOW-UP: separately approved P0-E S04-S07, no implementation here.
 

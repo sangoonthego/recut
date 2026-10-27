@@ -3,7 +3,7 @@ task_id: GOV-P0-D-BOUNDARY-01
 task_type: GOVERNANCE_POLICY
 owner: GOV
 feature: Exact P0-D filesystem and approved Sharp dependency support
-status: ACTIVE
+status: DONE
 allowed_paths:
   - tasks/GOV-P0-D-BOUNDARY-01.md
   - scripts/check-boundaries.mjs
@@ -12,6 +12,10 @@ allowed_paths:
   - package.json
   - package-lock.json
   - docs/report/current-state.md
+  - scripts/check-docs.mjs
+  - tests/governance/docs-layout.test.mjs
+  - tasks/RECUT-GOLDEN-V2-ENRICHMENT.md
+  - tasks/RECUT-P0-D-LOCAL-FOUNDATION.md
 protected_paths:
   - contracts/**
   - server/**
@@ -37,8 +41,6 @@ protected_paths:
   - ai/src/**
   - ai/evaluation/fixtures/generation-context-v1/serum-enriched-v2/**
   - scripts/check-task-scope.mjs
-  - scripts/check-docs.mjs
-  - tests/governance/docs-layout.test.mjs
 contract_mutation: false
 cross_layer_mutation: false
 generated_paths: []
@@ -86,6 +88,17 @@ Original screenshot binary was not supplied with this prompt; transcribed assert
 
 ## Scope
 
+Explicit human narrow revision,2026-10-27: answer "Phê duyệt closure đúng ba task"
+authorizes exactly scripts/check-docs.mjs, tests/governance/docs-layout.test.mjs and closure
+metadata of RECUT-GOLDEN-V2-ENRICHMENT, RECUT-P0-D-LOCAL-FOUNDATION and this GOV task.
+Only the two exact docs-checker/test protections above are lifted; all other protections
+remain hard. Recognize DONE only for this complete SHA-bound triple, requiring all three
+records present, DONE and unchanged after review. No other lifecycle rule, existing reviewed
+record, contract, V1 asset, business code or dependency revision is authorized by this closure.
+No extra task Markdown or compiler exception. Technical acceptance was592/592PASS before
+requesting this decision. Original authority/baselines remain immutable; capture a separate
+revised-authority closure checkpoint before policy/status edits and retain all original deltas.
+
 Only exact frontmatter paths. Three disjoint implementation lanes share orchestrator-owned
 types/context/pipeline, governance, tasks and current-state. Orchestrator is sole writer of
 shared files and this summary. Current-state is narrow completion support.
@@ -109,7 +122,7 @@ authorized shared checker/package/current-state support owned by the separate GO
 
 ## Implementation Requirements
 
-Attached prompt sections6/9 explicitly require orchestrator-owned scoped boundary authorization. Extend exact node:fs allowance only for ai/src/local-foundation/package-asset-resolver.ts, ai/evaluation/build-enriched-serum-fixture.ts, ai/evaluation/enriched-serum-fixture.test.ts, ai/evaluation/local-foundation-assets.test.ts, ai/evaluation/local-foundation-runner.ts and ai/evaluation/local-foundation-e2e.test.ts. Preserve every pre-existing P0-C exception and anti-import rule. Reject fs aliases/subpaths elsewhere, business/DB dependencies even at allowed files, and production imports of evaluation harnesses. Canonical pure core uses injected resolver; only runner/tests compose the filesystem adapter. Add meaningful negative guard tests including URL/encoded imports. Unignore only the exact enriched package hero. Human answer 'Phê duyệt Sharp 0.35.5',2026-10-27, approves package/lock changes for exact Sharp and necessary transitives, no other dependency version upgrades/models/GPU. Review resulting lock delta. No new root typecheck exception or DONE lifecycle exemption has been approved; retain accurate ACTIVE/PARTIAL status if those gates require a later decision.
+Attached prompt sections6/9 explicitly require orchestrator-owned scoped boundary authorization. Extend exact node:fs allowance only for ai/src/local-foundation/package-asset-resolver.ts, ai/evaluation/build-enriched-serum-fixture.ts, ai/evaluation/enriched-serum-fixture.test.ts, ai/evaluation/local-foundation-assets.test.ts, ai/evaluation/local-foundation-runner.ts and ai/evaluation/local-foundation-e2e.test.ts. Preserve every pre-existing P0-C exception and anti-import rule. Reject fs aliases/subpaths elsewhere, business/DB dependencies even at allowed files, and production imports of evaluation harnesses. Canonical pure core uses injected resolver; only runner/tests compose the filesystem adapter. Add meaningful negative guard tests including URL/encoded imports. Unignore only the exact enriched package hero. Human answer 'Phê duyệt Sharp 0.35.5',2026-10-27, approves package/lock changes for exact Sharp and necessary transitives, no other dependency version upgrades/models/GPU. Review resulting lock delta. No root typecheck exception is approved or needed. DONE recognition is limited to the explicit three-task lifecycle revision above; all other records/rules stay unchanged.
 
 ## Stop Conditions
 
@@ -148,6 +161,48 @@ conditional readiness and any missing administrative authority. No additional re
 
 ## Active teamwork summary
 
-Wave0 authority created from explicit prompt. Primary is sole writer of shared files.
-Three implementation lanes and independent cross-review are required; results pending.
+External checkout checkpoint,2026-10-27: while execution was interrupted the canonical branch
+advanced through d302f83/3b56380 to HEAD84d18a9bc200027d10637252ca016f9638eef56f.
+These commits were observed, not created by this orchestrator's commands. Preserve them.
+Original17802f8 baseline/inventory remains immutable historical authority evidence; subsequent
+fixes are audited with a separate external-head checkpoint and original-content attribution,
+never by relabelling a post-edit snapshot as the original. Task scope/owner metadata is unchanged.
+
+Primary alone modified shared governance/package files. Human Sharp0.35.5 approval executed:
+npm install --save-exact sharp@0.35.5 --ignore-scripts --no-audit --no-fund, exit0.
+Lock audit: no existing package version changed or removed; only Sharp/necessary transitives
+added. npm reported30added/1changed installed package, existing optional-peer and Node engine
+warnings for testcontainers/undici retained. No models/GPU or new scripts. Root typecheck nowPASS.
+
+Exact six new filesystem boundaries are guarded; pure AI modules retain filesystem/business
+dependency bans and cannot import the offline resolver or evaluation tools through file URLs,
+percent escapes, queries/fragments or aliases. Existing P0-C restrictions remain unchanged.
+New P0-D guard tests initially2/4PASS+2behavioralRED, then4/4PASS; with P0-C guards12/12PASS.
+Original completed P0-B/P0-C/GOV task records, frozen sources and V1 package stay byte-identical.
+One exact enriched hero ignore exception is added; canonical package containment justifies
+the byte-identical V2 hero copy. Source authors do not write governance or other lanes.
+
+Initial full governance300/301: only pre-existing15s Fastify child probe ETIMEDOUT under
+concurrent load, not a source/assertion failure. Serial unchanged-source rerun301/301PASS;
+never relax its timeout. Earlier setup/junction restrictions are separate from behavioral RED.
+Other checks: V2/local/V1 combined112/112, existing regressions179/179, root typecheck PASS;
+lint final0errors/11existingwarnings, boundaries/contracts validate/check/ai smoke PASS.
+Three cross-reviews APPROVED; primary inspected actual prepared image and aligned mask.
+
+Original624-file master SHA5a503974693c6ba7380a15a66086f04191b44a2f6dcbd78e12d30d351c37f182
+and original task authority bindings are retained across the observed external HEAD transition.
+Bound original-inventory attribution PASS for25deltas, zero unauthorized paths;19of22 initial
+dirty files remain byte-identical, only approved ignore/boundary checker/test changed so far.
+A separate post-resume external-head checkpoint records later fixes; no fresh original CLI
+HEAD-bound PASS is claimed. No Git mutation was issued by this orchestrator.
+New DONE recognition is authorized only by the explicit three-task revision recorded above,
+not by the earlier P0-C exception. New lifecycle LF/CRLF tests0/4behavioralRED->4/4GREEN:
+exact complete triple accepted; unknown/lookalike/DRAFT, missing/edited/incomplete members
+reject both counterpart closures. Complete normalized-text SHA pins bind all three DONE records;
+historical lists and P0-C/FE behavior remain unchanged. Independent final GOV review and full
+post-pin regression are performed after these final records. No new compiler exception.
+TASK: GOV-P0-D-BOUNDARY-01; TYPE: GOVERNANCE_POLICY; STATUS: DONE. Exact lifecycle authority
+lifts only the documented docs checker/test protections; no unauthorized protected/contract/
+business mutation. Original raw baseline and revised-authority checkpoint remain separate.
+CURRENT-STATE UPDATED: YES. FOLLOW-UP: P0-E under separate task; no production/GPU promotion.
 

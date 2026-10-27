@@ -359,6 +359,35 @@ test('invalid task metadata and duplicate teamwork summaries fail closed', () =>
 }));
 
 for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const p0dIds = ['RECUT-GOLDEN-V2-ENRICHMENT', 'RECUT-P0-D-LOCAL-FOUNDATION', 'GOV-P0-D-BOUNDARY-01'];
+  const p0dCompleted = id => read(`tasks/${id}.md`).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE').replaceAll('\n', newline);
+  test(`GOV-P0D-LC01 ${style}: only the exact complete reviewed triple accepts DONE`, () => fixture(({ root, put }) => {
+    for (const id of p0dIds) put(`tasks/${id}.md`, p0dCompleted(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ['RECUT-GOLDEN-V3-ENRICHMENT', 'RECUT-P0-D-LOCAL-FOUNDATION-02', 'GOV-P0-D-BOUNDARY-02']) {
+      put(`tasks/${id}.md`, taskExample(id, 'DONE'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+      unlinkSync(resolve(root, `tasks/${id}.md`));
+    }
+  }));
+  test(`GOV-P0D-LC02 ${style}: missing, edited, invalid or incomplete member invalidates both counterpart closures`, () => fixture(({ root, put }) => {
+    for (const id of p0dIds) put(`tasks/${id}.md`, p0dCompleted(id));
+    for (const id of p0dIds) {
+      const path = `tasks/${id}.md`, original = p0dCompleted(id);
+      const counterparts = p0dIds.filter(other => other !== id);
+      for (const changed of [original + newline + 'Unreviewed closure evidence.' + newline,
+        original.replace('contract_mutation: false', 'contract_mutation: true'),
+        original.replace('status: DONE', 'status: ACTIVE'), original.replace('status: DONE', 'status: DRAFT')]) {
+        assert.notEqual(changed, original); put(path, changed);
+        const errors = checkDocumentation(root).failures;
+        for (const other of counterparts) assert.ok(errors.some(error => error.includes(`tasks/${other}.md`)), other);
+        if (changed.includes('status: DRAFT')) assert.ok(errors.some(error => error.includes(path)), 'DRAFT is never reviewed completion');
+      }
+      unlinkSync(resolve(root, path));
+      for (const other of counterparts) assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${other}.md`)));
+      put(path, original); assert.deepEqual(checkDocumentation(root).failures, []);
+    }
+  }));
   const p0cIds = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
   const p0cCompleted = id => read(`tasks/${id}.md`).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE').replaceAll('\n', newline);
   test(`GOV-P0C-LC01 ${style}: exact complete reviewed pair accepts DONE; future IDs and DRAFT do not`, () => fixture(({ root, put }) => {

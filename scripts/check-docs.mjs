@@ -38,9 +38,14 @@ const reviewedClosures = {
   'GOV-FE-BASELINE-CLOSE-01': '57c670d1277a114bbc66b50376bbfc677298a46134dcc06fbaacc631bc5ece45',
   'RECUT-P0-C-GOLDEN-FIXTURE': '9f9cb81cd0e959e0e7bf7a5d4c13e58c5087a52fb4ac35c1679815def6f97af8',
   'GOV-P0-C-VERIFY-CLOSE-01': 'ed9136665761d22406a1150c3c41a10cee74f573a016f4d0dfb3b266ab1dfece',
+  'RECUT-GOLDEN-V2-ENRICHMENT': 'ee78158b99026e16582a95d4fa5f27b00ae8ac20132913aac73725207f3f5a9e',
+  'RECUT-P0-D-LOCAL-FOUNDATION': '61e49546820a4171ed15101ec5aa46e88cf94bcb869887d728ae5869b2a9ea25',
+  'GOV-P0-D-BOUNDARY-01': 'efabcc944aa98bc277427872ed9924f669dd5683568c5015072952acd3785d5b',
 };
 // Explicit human GOV-P0-C-VERIFY-CLOSE-01 approval: only this complete reviewed pair.
 const p0cClosurePair = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
+// Explicit three-task lifecycle review under GOV-P0-D-BOUNDARY-01; no general DONE grant.
+const p0dClosureTriple = ['RECUT-GOLDEN-V2-ENRICHMENT', 'RECUT-P0-D-LOCAL-FOUNDATION', 'GOV-P0-D-BOUNDARY-01'];
 function matchesReviewedClosure(root, id) {
   const path = resolve(root, `tasks/${id}.md`);
   if (!Object.hasOwn(reviewedClosures, id) || !existsSync(path) || !lstatSync(path).isFile()) return false;
@@ -50,6 +55,7 @@ function matchesReviewedClosure(root, id) {
     && createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex') === reviewedClosures[id];
 }
 function hasReviewedClosure(root, task) {
+  if (p0dClosureTriple.includes(task.task_id)) return p0dClosureTriple.every(id => matchesReviewedClosure(root, id));
   if (p0cClosurePair.includes(task.task_id)) return p0cClosurePair.every(id => matchesReviewedClosure(root, id));
   return matchesReviewedClosure(root, task.task_id)
     && matchesReviewedClosure(root, 'GOV-FE-BASELINE-CLOSE-01');
