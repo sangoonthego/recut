@@ -42,3 +42,4 @@ playwright-report/
 .agent-runs/
 *.png
 !ai/evaluation/fixtures/generation-context-v1/serum-minimal/assets/product-hero.png
+!ai/evaluation/fixtures/generation-context-v1/serum-enriched-v2/assets/product-hero.png
