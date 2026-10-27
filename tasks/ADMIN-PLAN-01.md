@@ -6,6 +6,25 @@ feature: Admin P0 specification (functions, statistics, API, tests, DB changes)
 status: ACTIVE
 allowed_paths:
   - tasks/ADMIN-PLAN-01.md
+  - tasks/ADMIN-CONTRACT-01.md
+  - tasks/ADMIN-CONTRACT-02.md
+  - tasks/ADMIN-DB-01.md
+  - tasks/ADMIN-BE-01.md
+  - tasks/ADMIN-BE-02.md
+  - tasks/ADMIN-BE-03.md
+  - tasks/ADMIN-BE-04.md
+  - tasks/ADMIN-BE-05.md
+  - tasks/ADMIN-BE-06.md
+  - tasks/ADMIN-BE-07.md
+  - tasks/ADMIN-BE-08.md
+  - tasks/ADMIN-BE-09.md
+  - tasks/ADMIN-BE-10.md
+  - tasks/ADMIN-FE-01.md
+  - tasks/ADMIN-FE-02.md
+  - tasks/ADMIN-FE-03.md
+  - tasks/ADMIN-FE-04.md
+  - tasks/ADMIN-FE-05.md
+  - tasks/ADMIN-INT-01.md
 protected_paths:
   - src/**
   - server/**
@@ -371,6 +390,21 @@ Mỗi case viết thành test trước khi có code sản phẩm; Given/When/The
 | ADM-T74 | Trạng thái trống, đang tải, lỗi 5xx | Hiển thị đúng, không có số giả |
 | ADM-T75 | Màn hình 375px | Bảng cuộn ngang trong khung, không tràn trang |
 
+**Case-ID bổ sung sau review chia task**
+
+| ID | Given / When | Then |
+|---|---|---|
+| ADM-T86 | Mỗi operation admin đã bàn giao (có trong `DELIVERED`) | Route tồn tại ở app thật và gọi không token trả 401 `UNAUTHORIZED` |
+| ADM-T87 | Operation nằm trong `DELIVERED` nhưng route bị bỏ, hoặc `DELIVERED` có operation lạ | Checker giao route thất bại |
+| ADM-T88 | `COMPLETE = true` | Cả 10 operation của manifest đều đăng ký; thiếu bất kỳ operation nào thì thất bại |
+| ADM-T89 | API trả 401 khi đang thao tác ở trang admin | Đi theo luồng xác thực hiện có về `/auth` (kèm return path), không về `/app`, không báo mất quyền admin |
+| ADM-C06 | Kiểm kê operation công khai | 10 operation vào nhóm `adminPlanned` (digest và `operationId` khớp manifest); 21 implemented + 5 contract-only giữ nguyên; tổng bằng toàn bộ operation |
+| ADM-C07 | Op admin hoặc `/me` không được ghim, bị đổi digest, mang `x-recut-delivery`, hoặc op ghim bị xóa | Kiểm kê thất bại; op không ghim vẫn bị đòi literal route |
+| ADM-C08 | DTO admin qua `validateContract` | Hợp lệ được chấp nhận, sai bị từ chối; tên cũ không đổi; hai tệp schema không trùng tên |
+| ADM-C09 | Vòng đời manifest | REVIEW không có `approval`; FROZEN đòi `approval` khớp revision và digest; sửa phần đã ghim sau FROZEN thì thất bại |
+| ADM-E05 | Harness E2E admin | Từ chối khi URL DB không phải DB do container harness tạo; provider là `fake` |
+| ADM-E06 | Hai danh tính thật qua JWKS cục bộ | `GET /me` trả `admin` và `marketer` đúng danh tính; token sai nhận 401; không dùng dev token một-user |
+
 ## Out of Scope
 
 Gói cước và thanh toán; token, chi phí AI và quota; thống kê lưu trữ; retry/cancel job của user khác;
@@ -388,17 +422,75 @@ triển khai.
 
 ## Implementation Requirements
 
-### Delivery plan (mỗi bước là một task riêng, cần duyệt riêng)
+### Delivery plan (19 task nhỏ, mỗi task một owner, chạy tuần tự từng task)
 
-| Thứ tự | Task đề xuất | Loại | Nội dung | Phụ thuộc |
-|---|---|---|---|---|
-| 1 | ADMIN-CONTRACT-01 | CONTRACT | Kế nhiệm auth v2: phân quyền theo role, 403 và các mã 409; thêm `/me` và 9 endpoint admin vào `public.json`, schema dữ liệu; **logical schema `database/schema/recut-db-v1.sql` và `.dbml` thêm `admin_audit_log`** (A15); `contracts:generate` | Spec được duyệt |
-| 2 | ADMIN-DB-01 | BE (DB authority) | Migration `0006` (DB-01, DB-02 gồm trigger UPDATE/DELETE/TRUNCATE); journal `meta/`; Drizzle schema trong `server/src/shared/database/`; cập nhật `scripts/db/inspect.ts` và `tests/database/foundation.test.ts` (24 bảng, 7 migration); test DB cô lập T63, T65 | 1 (logical schema đã duyệt) |
-| 3 | ADMIN-BE-01 | BE | Module `server/src/modules/admin/` theo layout domain / application / adapters; giữ `role` trong request context; guard; truy vấn thống kê; quản lý user; advisory lock và kiểm tra lại actor; audit; CLI `grant-first-admin`; Test Contract ADM-T01–T59, T60–T65 | 1, 2 |
-| 4 | ADMIN-FE-01 | FE | `src/features/admin/` (api, model, pages, queries); route guard; các trang Tổng quan, Người dùng, Chi tiết, Jobs, AI runs, Nhật ký; ADM-T70–T75 | 1, 3 |
+Mỗi task có file riêng `tasks/<ID>.md` ở trạng thái `READY`. Chạy mỗi lần một task, theo thứ tự dưới đây; task chỉ
+bắt đầu khi các task phụ thuộc đã đạt [cổng phụ thuộc](#dependency-gate) và người dùng nói rõ "bắt đầu <ID>". Ngôi sao (★) là vùng auth/security (HARD_STOP).
+Phạm vi các file task con này là phạm vi tài liệu của chính task GOV này (frontmatter liệt kê chính xác 19 file); nó không mở quyền triển khai sản phẩm.
 
-Phân quyền thuộc vùng HARD_STOP auth/security theo [AGENTS](../AGENTS.md): task 1 và 3 cần
-duyệt rõ ràng của con người trước khi chạy.
+| # | Task | Loại / owner | Nội dung chính | Case-ID | Phụ thuộc (đã đạt cổng) |
+|---|---|---|---|---|---|
+| 1 | [ADMIN-CONTRACT-01](ADMIN-CONTRACT-01.md) ★ | CONTRACT | 10 operation, `contracts/schemas/admin.json`, validator runtime, manifest `admin-contract-v1` qua M1 `REVIEW` rồi M2 `FROZEN`, mã lỗi, sinh type, kiểm kê operation | ADM-C01–C09 | Spec duyệt |
+| 2 | [ADMIN-BE-01](ADMIN-BE-01.md) | BE | Căn `tests/backend-swagger.test.ts`; tạo `tests/admin-route-delivery.test.ts` (danh sách giao route) | T66, T86–T88 | CONTRACT-01 |
+| 3 | [ADMIN-CONTRACT-02](ADMIN-CONTRACT-02.md) | CONTRACT | Logical schema `admin_audit_log` (`.sql`, `.dbml`) | ADM-C10–C13 | không |
+| 4 | [ADMIN-DB-01](ADMIN-DB-01.md) | BE (DB) | Migration `0006`, Drizzle, trigger chỉ-thêm-dòng, kiểm kê 24 bảng / 7 migration | T63, T65, D01–D04 | CONTRACT-02, BE-01 |
+| 5 | [ADMIN-BE-02](ADMIN-BE-02.md) ★ | BE | `role` trong context, `GET /me`, guard admin, khung `registerAdminRoutes` | T01–T08, T76, T86 | BE-01 |
+| 6 | [ADMIN-BE-03](ADMIN-BE-03.md) | BE | Audit repository, advisory lock chung, `GET /admin/audit-log` | T62, T67, T68, T77, T86 | DB-01, BE-02 |
+| 7 | [ADMIN-BE-04](ADMIN-BE-04.md) | BE | Danh sách và chi tiết user | T40–T42, T69, T78, T86 | BE-02 |
+| 8 | [ADMIN-BE-05](ADMIN-BE-05.md) ★ | BE | Khóa/mở khóa và đổi role (lock, đọc lại actor, audit) | T43–T48, T50–T59, T64, T86 | BE-03, BE-04 |
+| 9 | [ADMIN-BE-06](ADMIN-BE-06.md) ★ | BE | CLI `grant-first-admin` | T09–T15 | BE-03 |
+| 10 | [ADMIN-BE-07](ADMIN-BE-07.md) | BE | Truy vấn user/project và endpoint `timeseries`; chưa mở overview | T20, T21, T27–T30, T86 | BE-02 |
+| 11 | [ADMIN-BE-08](ADMIN-BE-08.md) | BE | Truy vấn thống kê job, kiểm thử độc lập; không đăng ký route | T21–T24 | BE-07 |
+| 12 | [ADMIN-BE-09](ADMIN-BE-09.md) | BE | Truy vấn AI run, lắp ghép và đăng ký overview hoàn chỉnh từ bốn nhóm thật | T20, T21, T25, T26, T29, T31, T86 | BE-07, BE-08 |
+| 13 | [ADMIN-BE-10](ADMIN-BE-10.md) | BE | Danh sách job và AI run; đóng danh sách giao route (`COMPLETE = true`) | T60, T61, T79, T88 | BE-02, BE-09 |
+| 14 | [ADMIN-FE-01](ADMIN-FE-01.md) | FE | Client, `useMe`, route guard, menu, khung trang | T70, T73, T74, T80 | CONTRACT-01 |
+| 15 | [ADMIN-FE-02](ADMIN-FE-02.md) | FE | Trang Tổng quan | T74, T75, T81 | FE-01 |
+| 16 | [ADMIN-FE-03](ADMIN-FE-03.md) | FE | Danh sách và chi tiết user (chỉ đọc) | T74, T75, T82, T83 | FE-01 |
+| 17 | [ADMIN-FE-04](ADMIN-FE-04.md) ★ | FE | Hộp thoại khóa/mở khóa và đổi role; 403 về `/app`, 401 về `/auth` | T71–T73, T84, T89 | FE-03 |
+| 18 | [ADMIN-FE-05](ADMIN-FE-05.md) | FE | Trang Jobs, AI runs, Nhật ký (điền lịch sử vào chi tiết user) | T74, T75, T85 | FE-01, FE-03 |
+| 19 | [ADMIN-INT-01](ADMIN-INT-01.md) ★ | INTEGRATION | E2E với harness riêng: DB do test sở hữu, hai danh tính thật, provider fake | E01–E06 | BE-05, BE-06, BE-09, BE-10, FE-02, FE-04, FE-05 |
+
+Ghi chú về thứ tự:
+
+- BE-01 chạy ngay sau CONTRACT-01 và trước DB-01 để `npm test` không đỏ vì số operation khi các task sau chạy.
+- Task FE kiểm thử bằng mock transport sau khi contract `FROZEN`; không buộc chờ BE cho tới ADMIN-INT-01 (lần tích hợp thật đầu tiên).
+- Không bao giờ hai task cùng ghi một tập file. Không dùng worktree hay bản sao nguồn lồng trong ReCut (AGENTS cấm); chạy tuần tự trên cùng một checkout.
+- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T89, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13) được định nghĩa trong
+  chính file task tương ứng và tóm tắt ở mục "Case-ID bổ sung" của Test Contract; mỗi file ánh xạ Case-ID sang file test cụ thể.
+- Phát hiện khi chia task: `tests/backend-swagger.test.ts` (BE) và `tests/governance/api-contracts.test.mjs` (GOV) ghim số operation công khai
+  (26) và kiểm kê route; thêm 10 operation làm chúng lỗi, nên cần CONTRACT-01 mở rộng kiểm kê và BE-01 căn test BE.
+- Overview (`GET /admin/stats/overview`) chỉ được đăng ký ở BE-09 khi đủ bốn nhóm số liệu thật; không bao giờ trả khung rỗng khi DB có dữ liệu (BE-07 và BE-08 chỉ giao truy vấn và endpoint timeseries).
+
+Phân quyền thuộc vùng HARD_STOP auth/security theo [AGENTS](../AGENTS.md): các task đánh ★ cần người dùng xác nhận rõ ràng trước khi chạy.
+
+<a id="dependency-gate"></a>
+
+#### Cổng phụ thuộc và đóng hạn
+
+Vì sao không dùng `DONE`: `scripts/check-docs.mjs` chỉ nhận trạng thái kết thúc `DONE` cho ID đã được GOV rà lifecycle (`reviewedDoneTasks`, `reviewedClosures`);
+mọi ID mới ở `DONE` bị báo "Additional task requires lifecycle review". Do đó `DONE` không là điều kiện phụ thuộc, và không đánh dấu `DONE` giả để qua phụ thuộc.
+Cơ chế đã chọn: bàn giao dựa trên deliverable đã kiểm chứng và được người dùng chấp nhận; đóng hành chính xử lý riêng.
+
+1. **Task CONTRACT** (CONTRACT-01, CONTRACT-02): đạt cổng khi kết thúc ở `FROZEN` (trạng thái hợp lệ của task CONTRACT) và task tiêu thụ trích đúng `revision` và digest trong báo cáo cuối.
+   Với CONTRACT-01, M1 (`REVIEW`) chưa đủ; chỉ M2 sau khi người dùng duyệt đúng revision và digest.
+2. **Task BE, FE, INT**: đạt cổng khi (a) báo cáo cuối nêu mọi tiêu chí chấp nhận đã đạt, kèm exit code thật của từng lệnh validation và các lỗi nền tách riêng; (b) người dùng nói rõ "chấp nhận <ID>"
+   kèm commit; (c) task ghi một dòng `ACCEPTED <ngày> <commit>` vào Active teamwork summary của chính nó. File task giữ trạng thái `ACTIVE`, không đổi thành `DONE`.
+3. `PARTIAL` hoặc `BLOCKED` không đạt cổng.
+4. **Đóng hành chính (ngoài 19 task)**: sau ADMIN-INT-01, một task GOV riêng (đề xuất `ADMIN-GOV-CLOSE-01`, GOVERNANCE_POLICY, **chưa tạo**, cần người dùng duyệt) rà lifecycle để đưa các ID vào
+   danh sách đã rà hoặc lưu giữ theo [chính sách lưu giữ](README.md#retention-and-lifecycle-cleanup-policy). Việc này không chặn bất kỳ task nào trong kế hoạch.
+5. **`docs/report/current-state.md`**: mọi task admin bảo vệ `docs/**`, và chỉ thêm `allowed_paths` cho tệp này trong khi giữ `protected_paths: docs/**` thì vô tác dụng (protected thắng), nên không làm vậy.
+   Marker xung đột merge đã có trong HEAD (docs:check không phát hiện) cần một task riêng sửa trước (đề xuất `DOC-CURRENT-STATE-REPAIR-01`, **chưa tạo**). Sau đó `ADMIN-GOV-CLOSE-01` cập nhật các mốc triển khai
+   từ danh sách "sự kiện cần ghi" mà báo cáo cuối của từng task đã nêu (`CURRENT-STATE UPDATED: NO — chuyển cho ADMIN-GOV-CLOSE-01`). Đây là mặc định cần người dùng xác nhận; có thể giao cho người khác.
+
+<a id="route-delivery"></a>
+
+#### Giao route: khi nào route admin bắt buộc có ở runtime
+
+- Lúc thiết kế, 10 operation được manifest `admin-contract-v1` ghim (nhóm `adminPlanned`) và được miễn duy nhất việc đếm literal route trong `fastify-app.ts`; chúng **không** mang `x-recut-delivery` và không có miễn trừ nào khỏi kiểm tra route runtime.
+- Bắt buộc có route từ thay đổi của task giao nó, ghi trong `DELIVERED` của `tests/admin-route-delivery.test.ts` (BE-01 tạo; BE sở hữu): BE-02 (`GET /me`), BE-03 (`audit-log`), BE-04 (`users`, `users/{userId}`),
+  BE-05 (hai `PATCH`), BE-07 (`timeseries`), BE-09 (`overview`), BE-10 (`jobs`, `ai-runs`). Mỗi phần tử phải tồn tại ở app thật và trả 401 khi không token (ADM-T86); bỏ route đã bàn giao làm test thất bại (ADM-T87).
+- BE-10 đặt `COMPLETE = true`: từ đó test khẳng định cả 10 operation của manifest (không còn danh sách để thu hẹp); thiếu bất kỳ operation nào thì thất bại (ADM-T88). Lật cờ về `false` hiện diện trong diff để rà soát.
+- Governance (CONTRACT-01) chỉ ghim phân loại, digest và `routeEnforcement` của manifest (ADM-C06, C07); không đọc nội dung test BE.
 
 ## Stop Conditions
 
@@ -441,3 +533,11 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report).
   chỉnh A10, A13, đường dẫn module, T20, `jobs_failed` theo `completed_at`. Một phát hiện thêm khi
   đối chiếu: không code nào ghi `projects.status = 'SCRIPT_CONFIRMED'` (A13). Ngoài phạm vi: `docs/report/current-state.md`
   đang có marker xung đột merge trong HEAD, cần task riêng.
+- 2026-10-27, chia task: mục Delivery plan thay bằng 19 task nhỏ (CONTRACT-01/02, DB-01, BE-01…10, FE-01…05, INT-01),
+  mỗi task có file `READY` riêng; chỉ đổi cách chia việc, không đổi ngữ nghĩa của spec (D1–D13, chức năng, API, test, DB).
+- 2026-10-27, sửa theo review chia task (8 điểm): (1) CONTRACT-01 tách hai mốc `REVIEW` / `FROZEN`, task tiêu thụ yêu cầu `FROZEN` đúng revision và digest; (2) thay điều kiện `DONE` bằng cổng phụ thuộc
+  `FROZEN`/`ACCEPTED` và giao đóng hành chính cho task GOV riêng chưa tạo; (3) BE-07 không mở overview, BE-08 chỉ truy vấn, BE-09 lắp ghép và đăng ký overview; (4) thêm `contracts/schemas/admin.json`,
+  validator runtime (ADM-C08) và vòng đời giao route (`tests/admin-route-delivery.test.ts`, ADM-T86–T88, C06–C07, C09); (5) INT-01 có harness riêng (DB sở hữu, hai danh tính thật, provider fake, seed, teardown,
+  build trước Playwright, spec `.e2e.ts` để runner mặc định không gom); (6) thêm phụ thuộc INT→FE-02 và FE-05→FE-03, tách 401 khỏi 403 ở FE-04 (ADM-T89), đưa BE-01 ngay sau CONTRACT-01 trước DB-01;
+  (7) current-state: giao `DOC-CURRENT-STATE-REPAIR-01` (sửa marker) rồi `ADMIN-GOV-CLOSE-01` (cập nhật mốc), đều chưa tạo; (8) frontmatter của task này liệt kê chính xác 19 file task con.
+  Ngữ nghĩa spec (D1–D13, chức năng, API, test, DB) không đổi.
