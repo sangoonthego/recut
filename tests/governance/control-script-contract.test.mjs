@@ -32,6 +32,7 @@ function runIsolatedCli(options = {}) {
     copyFileSync(join(root, 'contracts/openapi/public.json'), join(tempDir, 'contracts/openapi/public.json'));
     copyFileSync(join(root, 'contracts/openapi/internal-ai.json'), join(tempDir, 'contracts/openapi/internal-ai.json'));
     copyFileSync(join(root, 'contracts/schemas/foundation.json'), join(tempDir, 'contracts/schemas/foundation.json'));
+    copyFileSync(join(root, 'contracts/schemas/generation-context-v1.json'), join(tempDir, 'contracts/schemas/generation-context-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-v1.json'), join(tempDir, 'contracts/frozen/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/auth-contract-v1.json'), join(tempDir, 'contracts/frozen/auth-contract-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/auth-contract-v2.json'), join(tempDir, 'contracts/frozen/auth-contract-v2.json'));

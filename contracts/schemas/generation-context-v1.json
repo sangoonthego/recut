@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GenerationContextV1",
+  "description": "Provider-independent pinned input for future TypeScript Local Processing under ai/src/. Identity is projectId + approvedScript.id/version/revision + approvedScript.context. Validation is not business authorization, database freshness, clinical proof or media-byte verification. Review candidate; not frozen.",
+  "$comment": "Resolve foundation.json relative to this canonical schema. Preserve all source provenance digests. A future package manifest hashes the exact UTF-8 context JSON bytes and asset bytes separately; do not embed a self-referential context hash, redefine contextDigest, or derive experiment identity from a hash. Equal JSON values need not have equal byte hashes. No serializer or package is implemented here. Breaking or closed-envelope additions require reviewed version evolution.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "generation-context-v1" },
+    "source": {
+      "oneOf": [
+        { "$ref": "#/$defs/BackendSource" },
+        { "$ref": "#/$defs/ResearchSource" }
+      ]
+    },
+    "pinnedAt": { "type": "string", "format": "date-time", "description": "Snapshot creation time, never an approval timestamp." },
+    "projectId": { "$ref": "foundation.json#/$defs/Id" },
+    "productId": { "$ref": "foundation.json#/$defs/Id" },
+    "profile": { "$ref": "foundation.json#/$defs/ProductProfile" },
+    "setup": { "$ref": "foundation.json#/$defs/CreativeSetup" },
+    "selectedAngle": { "$ref": "foundation.json#/$defs/CreativeAngle" },
+    "approvedScript": {
+      "$ref": "foundation.json#/$defs/ControlScript",
+      "description": "The approved version/revision including user edits, not a reconstruction from original provider output. Its canonical status and confirmation are checked semantically."
+    },
+    "assets": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/Asset" },
+      "description": "Semantic readiness requires exactly one required hero image and SHA-256 for every required asset. Declarations do not prove resolution, decoding or byte integrity."
+    }
+  },
+  "required": ["schemaVersion", "source", "pinnedAt", "projectId", "productId", "profile", "setup", "selectedAngle", "approvedScript", "assets"],
+  "$defs": {
+    "BackendSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "backend-approved" },
+        "approvalBasis": { "const": "backend-confirmation", "description": "Caller assertion; an authorized backend must resolve genuine owned/current confirmations. This marker cannot prove authenticity. Deterministic generation may still have simulated:true provenance." }
+      },
+      "required": ["kind", "approvalBasis"]
+    },
+    "ResearchSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "research-fixture" },
+        "approvalBasis": { "const": "fixture-simulation" },
+        "fixtureId": { "$ref": "foundation.json#/$defs/Id" },
+        "fixtureVersion": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["kind", "approvalBasis", "fixtureId", "fixtureVersion"]
+    },
+    "Sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "PackageReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "package-relative" },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+          "description": "Portable relative path with ASCII segments; no absolute path, URI, backslash, percent encoding, query, fragment or dot traversal. S01 must additionally resolve symlinks within an authorized root."
+        }
+      },
+      "required": ["kind", "path"]
+    },
+    "BackendAssetReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "backend-asset" },
+        "assetId": { "$ref": "foundation.json#/$defs/Id" }
+      },
+      "required": ["kind", "assetId"]
+    },
+    "Attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "rightsStatement": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      },
+      "required": ["source"],
+      "description": "Available source/rights assertions only. Absence grants no permission; no legal or training rights are inferred or verified."
+    },
+    "Asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "foundation.json#/$defs/Id" },
+        "role": { "enum": ["hero", "gallery", "demo", "extra_upload"] },
+        "reference": { "oneOf": [{ "$ref": "#/$defs/PackageReference" }, { "$ref": "#/$defs/BackendAssetReference" }] },
+        "mediaType": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$" },
+        "required": { "type": "boolean" },
+        "sha256": { "$ref": "#/$defs/Sha256", "description": "Expected hash of original asset bytes, never an unspecified database checksum. Required assets without it are not semantically ready." },
+        "attribution": { "$ref": "#/$defs/Attribution" }
+      },
+      "required": ["id", "role", "reference", "mediaType", "required"]
+    }
+  }
+}
