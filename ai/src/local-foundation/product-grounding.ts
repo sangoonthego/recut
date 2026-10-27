@@ -41,6 +41,9 @@ function validateInputs(input: ProductGroundingInput) {
   requireInput(object(input) && object(input.validated), 'LF_GROUNDING_INPUT_INVALID');
   const { validated, intake, prepared } = input;
   const checked = validateGenerationContext(validated.context);
+  requireInput(hash(validated.contextJsonSha256)
+    && validated.contextJsonSha256 === sha256(JSON.stringify(validated.context)),
+  'LF_GROUNDING_CONTEXT_SNAPSHOT_MISMATCH');
   requireInput(object(validated.identity) && hash(validated.identity.contextSha256)
     && validated.executionReady === false
     && ['supplied-bytes', 'json-serialization'].includes(validated.digestBasis), 'LF_GROUNDING_CONTEXT_IDENTITY_INVALID');

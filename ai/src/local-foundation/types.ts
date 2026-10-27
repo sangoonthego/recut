@@ -24,6 +24,8 @@ export interface ContextIdentity {
 }
 export interface ValidatedGenerationContext {
   context: GenerationContextView; identity: ContextIdentity;
+  /** Internal snapshot binding, distinct from exact source bytes and the frozen schema digest. */
+  contextJsonSha256: string;
   digestBasis: 'supplied-bytes' | 'json-serialization'; executionReady: false;
 }
 export interface Diagnostic { code: string; severity: 'info' | 'warning' | 'error'; message: string; assetId?: string }

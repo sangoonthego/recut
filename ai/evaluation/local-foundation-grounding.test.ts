@@ -23,7 +23,9 @@ function scenario(): ProductGroundingInput {
   for (const [field, values] of [['ingredient', ingredientNames], ['benefit', context.profile.facts.benefits]] as const) {
     for (const value of values) context.profile.facts.evidence.push({ field, value, source: 'product-input' });
   }
-  const validated = validateGenerationContext(context);
+  // Mutable detached doubles let negative cases corrupt stage metadata intentionally.
+  // The real factory freezes its own context, identity and wrapper.
+  const validated = structuredClone(validateGenerationContext(context));
   const attributes: Record<ProductAttribute, string> = { productName: context.profile.facts.name,
     branding: 'IMAGE MD', bottleColor: 'amber', capColor: 'black', labelColor: 'blue-purple', bottleShape: 'cylindrical glass bottle' };
   const assertions: SourceAssertion[] = [
@@ -67,7 +69,7 @@ function scenario(): ProductGroundingInput {
 }
 
 function rebind(input: ProductGroundingInput) {
-  input.validated = validateGenerationContext(input.validated.context);
+  input.validated = structuredClone(validateGenerationContext(input.validated.context));
   input.intake.context = structuredClone(input.validated.identity);
   input.evidence!.contextSha256 = input.validated.identity.contextSha256;
 }
@@ -217,6 +219,13 @@ test('S03-N17 novel USPs cannot bypass source and claim review through a derived
   const traced = groundProduct(input);
   assert.ok(!traced.unknowns.some(item => item.code === 'LF_USP_EVIDENCE_MISSING'));
   assert.ok(traced.unsupportedClaims.some(item => item.id === 'benefit'));
+});
+test('S03-N18 a mutated supplied-byte snapshot cannot retain its old context identity and evidence', () => {
+  const input = scenario(); input.validated.digestBasis = 'supplied-bytes';
+  input.validated.context.profile.facts.usps.push('A newly inserted unsupported USP');
+  rejects(input, 'LF_GROUNDING_CONTEXT_SNAPSHOT_MISMATCH');
+  const malformed = scenario(); malformed.validated.contextJsonSha256 = 'not-a-sha256';
+  rejects(malformed, 'LF_GROUNDING_CONTEXT_SNAPSHOT_MISMATCH');
 });
 test('S03-P03 supplied-byte identity binding does not pretend to reconstruct original formatting', () => {
   const input = scenario(); input.validated.digestBasis = 'supplied-bytes'; input.validated.identity.contextSha256 = 'a'.repeat(64);
