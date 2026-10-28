@@ -15,3 +15,8 @@ export { PostgresAdminUserReader } from './adapters/outbound/persistence/postgre
 export { registerAdminUsersRoutes } from './adapters/inbound/http/users-routes';
 export type { AdminFeatureServices } from './adapters/inbound/http/services';
 export type { AdminUserReader, UserListQuery, AdminUserRecord, AdminUserDetailRecord } from './application/ports/user-reader';
+export { ChangeUserStatus, ChangeUserRole } from './application/use-cases/change-user';
+export { PostgresAdminUserWriter } from './adapters/outbound/persistence/postgres-user-writer';
+export { registerAdminUsersWriteRoutes } from './adapters/inbound/http/users-write-routes';
+export type { AdminUserWriter, UserWriteCommand, UserChange, WriteUser } from './application/ports/user-writer';
+export { AdminUserChangeError } from './domain/user-change-error';

@@ -25,7 +25,8 @@ const manifestOperations = manifest.publicOperations;
 
 // Each delivering BE task adds its METHOD /path keys here. ADMIN-BE-10 closes delivery.
 const DELIVERED: readonly string[] = ['GET /api/v1/me', 'GET /api/v1/admin/audit-log',
-  'GET /api/v1/admin/users', 'GET /api/v1/admin/users/{userId}'];
+  'GET /api/v1/admin/users', 'GET /api/v1/admin/users/{userId}',
+  'PATCH /api/v1/admin/users/{userId}/status', 'PATCH /api/v1/admin/users/{userId}/role'];
 const COMPLETE = false;
 const fixtureId = '00000000-0000-4000-8000-000000000002';
 const operationKey = (operation: ManifestOperation) => `${operation.method} ${operation.path}`;
@@ -85,6 +86,9 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
   }, audit: { list: async () => { throw new Error('Guard must reject before audit service executes'); } }, users: {
     list: async () => { throw new Error('Guard must reject before users list executes'); },
     get: async () => { throw new Error('Guard must reject before users detail executes'); },
+  }, userWrites: {
+    status: { execute: async () => { throw new Error('Guard must reject before status writer executes'); } },
+    role: { execute: async () => { throw new Error('Guard must reject before role writer executes'); } },
   } } };
   const app = buildFastifyApp(services, auth, false, undefined, options);
   t.after(() => app.close());

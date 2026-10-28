@@ -1,5 +1,6 @@
 import type { RecutDatabase } from '../../infrastructure/database/client';
-import { AdminIdentityService, AdminAuditService, PostgresAdminAuditRepository, AdminUsersService, PostgresAdminUserReader } from '../../modules/admin';
+import { AdminIdentityService, AdminAuditService, PostgresAdminAuditRepository, AdminUsersService, PostgresAdminUserReader,
+  ChangeUserStatus, ChangeUserRole, PostgresAdminUserWriter } from '../../modules/admin';
 import type { FoundationRepository } from '../../modules/foundation';
 import { PostgresFoundationRepository } from '../../modules/foundation/adapters/outbound/persistence/postgres-repository';
 import { PostgresProductProfileRepository } from '../../shared/persistence/postgresProductProfileRepository';
@@ -61,10 +62,13 @@ export function composeBackend(
     ? wrapControlScriptProvider(options.controlScript.provider) : environmentScriptProvider(env);
   const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
     scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
+  const userWriter = new PostgresAdminUserWriter(database), auditRepository = new PostgresAdminAuditRepository(database);
+  const userReader = new PostgresAdminUserReader(database);
   return {
     services: { productProfile, creativeSetup, creativeAngle, controlScript, admin: {
-      identity: new AdminIdentityService(), audit: new AdminAuditService(new PostgresAdminAuditRepository(database)),
-      users: new AdminUsersService(new PostgresAdminUserReader(database)),
+      identity: new AdminIdentityService(), audit: new AdminAuditService(auditRepository),
+      users: new AdminUsersService(userReader),
+      userWrites: { status: new ChangeUserStatus(userWriter, auditRepository, userReader), role: new ChangeUserRole(userWriter, auditRepository, userReader) },
     } },
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
