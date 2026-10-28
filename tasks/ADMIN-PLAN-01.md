@@ -25,6 +25,7 @@ allowed_paths:
   - tasks/ADMIN-FE-04.md
   - tasks/ADMIN-FE-05.md
   - tasks/ADMIN-INT-01.md
+  - tasks/ADMIN-DB-APPLY-01.md
 protected_paths:
   - src/**
   - server/**
@@ -404,6 +405,15 @@ Mỗi case viết thành test trước khi có code sản phẩm; Given/When/The
 | ADM-C09 | Vòng đời manifest | REVIEW không có `approval`; FROZEN đòi `approval` khớp revision và digest; sửa phần đã ghim sau FROZEN thì thất bại |
 | ADM-E05 | Harness E2E admin | Từ chối khi URL DB không phải DB do container harness tạo; provider là `fake` |
 | ADM-E06 | Hai danh tính thật qua JWKS cục bộ | `GET /me` trả `admin` và `marketer` đúng danh tính; token sai nhận 401; không dùng dev token một-user |
+| ADM-N01 | Áp `0006` lên Neon: xác minh đích | Project, branch, endpoint, database đúng đích đã ghi; không suy từ tên; sai hoặc không xác định thì dừng |
+| ADM-N02 | Preflight chỉ đọc | Sáu dòng sổ cái khớp hash/thứ tự; 23 bảng khớp số liệu cơ sở; chưa có `admin_audit_log`, function, trigger; không phiên migrate khác |
+| ADM-N03 | Nguồn migration | sha256 `0006` khớp báo cáo DB-01; migration và snapshot cũ không đổi; không thay đổi chưa commit dưới `database/migrations/**` |
+| ADM-N04 | Áp dụng | Đúng một migration chờ, một lần, qua cơ chế repo với URL trực tiếp trong môi trường tiến trình; không thử lại mù; chỉ sau xác nhận ghi riêng |
+| ADM-N05 | Bảng sau áp | 24 bảng; `admin_audit_log` khớp DDL đã duyệt (cột, kiểu, nullable, PK, 2 FK RESTRICT, CHECK, 2 index) |
+| ADM-N06 | Trigger | Function và hai trigger (mức dòng `BEFORE UPDATE OR DELETE`, mức câu lệnh `BEFORE TRUNCATE`) tồn tại và bật; xác minh bằng danh mục, không ghi hay xóa trên shared-dev |
+| ADM-N07 | Sổ cái | Bảy dòng; sáu dòng đầu y nguyên; dòng bảy là `0006` với hash của repo |
+| ADM-N08 | Không tác dụng phụ | Bảng mới 0 dòng; số dòng bảng nghiệp vụ không đổi; không GRANT PUBLIC; production, `.env` không đổi; không lộ bí mật |
+| ADM-N09 | `db:inspect` chỉ đọc | Exit 0 với kiểm kê 24 bảng |
 
 ## Out of Scope
 
@@ -422,11 +432,11 @@ triển khai.
 
 ## Implementation Requirements
 
-### Delivery plan (19 task nhỏ, mỗi task một owner, chạy tuần tự từng task)
+### Delivery plan (20 task nhỏ, mỗi task một owner, chạy tuần tự từng task)
 
 Mỗi task có file riêng `tasks/<ID>.md` ở trạng thái `READY`. Chạy mỗi lần một task, theo thứ tự dưới đây; task chỉ
-bắt đầu khi các task phụ thuộc đã đạt [cổng phụ thuộc](#dependency-gate) và người dùng nói rõ "bắt đầu <ID>". Ngôi sao (★) là vùng auth/security (HARD_STOP).
-Phạm vi các file task con này là phạm vi tài liệu của chính task GOV này (frontmatter liệt kê chính xác 19 file); nó không mở quyền triển khai sản phẩm.
+bắt đầu khi các task phụ thuộc đã đạt [cổng phụ thuộc](#dependency-gate) và người dùng nói rõ "bắt đầu <ID>". Ngôi sao (★) là vùng auth/security hoặc thay đổi bên ngoài khó hoàn tác như ghi vào DB dùng chung (HARD_STOP).
+Phạm vi các file task con này là phạm vi tài liệu của chính task GOV này (frontmatter liệt kê chính xác 20 file); nó không mở quyền triển khai sản phẩm.
 
 | # | Task | Loại / owner | Nội dung chính | Case-ID | Phụ thuộc (đã đạt cổng) |
 |---|---|---|---|---|---|
@@ -449,13 +459,14 @@ Phạm vi các file task con này là phạm vi tài liệu của chính task GO
 | 17 | [ADMIN-FE-04](ADMIN-FE-04.md) ★ | FE | Hộp thoại khóa/mở khóa và đổi role; 403 về `/app`, 401 về `/auth` | T71–T73, T84, T89 | FE-03 |
 | 18 | [ADMIN-FE-05](ADMIN-FE-05.md) | FE | Trang Jobs, AI runs, Nhật ký (điền lịch sử vào chi tiết user) | T74, T75, T85 | FE-01, FE-03 |
 | 19 | [ADMIN-INT-01](ADMIN-INT-01.md) ★ | INTEGRATION | E2E với harness riêng: DB do test sở hữu, hai danh tính thật, provider fake | E01–E06 | BE-05, BE-06, BE-09, BE-10, FE-02, FE-04, FE-05 |
+| 20 | [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md) ★ | INTEGRATION (ghi bên ngoài) | Áp migration `0006` lên Neon shared-dev sau khi xong phần admin: preflight chỉ đọc, xác nhận ghi riêng, áp một lần, xác minh danh mục chỉ đọc | ADM-N01–N09 | DB-01, INT-01 |
 
 Ghi chú về thứ tự:
 
 - BE-01 chạy ngay sau CONTRACT-01 và trước DB-01 để `npm test` không đỏ vì số operation khi các task sau chạy.
 - Task FE kiểm thử bằng mock transport sau khi contract `FROZEN`; không buộc chờ BE cho tới ADMIN-INT-01 (lần tích hợp thật đầu tiên).
 - Không bao giờ hai task cùng ghi một tập file. Không dùng worktree hay bản sao nguồn lồng trong ReCut (AGENTS cấm); chạy tuần tự trên cùng một checkout.
-- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T89, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13) được định nghĩa trong
+- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T89, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13, ADM-N01–N09) được định nghĩa trong
   chính file task tương ứng và tóm tắt ở mục "Case-ID bổ sung" của Test Contract; mỗi file ánh xạ Case-ID sang file test cụ thể.
 - Phát hiện khi chia task: `tests/backend-swagger.test.ts` (BE) và `tests/governance/api-contracts.test.mjs` (GOV) ghim số operation công khai
   (26) và kiểm kê route; thêm 10 operation làm chúng lỗi, nên cần CONTRACT-01 mở rộng kiểm kê và BE-01 căn test BE.
@@ -476,7 +487,7 @@ Cơ chế đã chọn: bàn giao dựa trên deliverable đã kiểm chứng và
 2. **Task BE, FE, INT**: đạt cổng khi (a) báo cáo cuối nêu mọi tiêu chí chấp nhận đã đạt, kèm exit code thật của từng lệnh validation và các lỗi nền tách riêng; (b) người dùng nói rõ "chấp nhận <ID>"
    kèm commit; (c) task ghi một dòng `ACCEPTED <ngày> <commit>` vào Active teamwork summary của chính nó. File task giữ trạng thái `ACTIVE`, không đổi thành `DONE`.
 3. `PARTIAL` hoặc `BLOCKED` không đạt cổng.
-4. **Đóng hành chính (ngoài 19 task)**: sau ADMIN-INT-01, một task GOV riêng (đề xuất `ADMIN-GOV-CLOSE-01`, GOVERNANCE_POLICY, **chưa tạo**, cần người dùng duyệt) rà lifecycle để đưa các ID vào
+4. **Đóng hành chính (ngoài 20 task)**: sau ADMIN-INT-01, một task GOV riêng (đề xuất `ADMIN-GOV-CLOSE-01`, GOVERNANCE_POLICY, **chưa tạo**, cần người dùng duyệt) rà lifecycle để đưa các ID vào
    danh sách đã rà hoặc lưu giữ theo [chính sách lưu giữ](README.md#retention-and-lifecycle-cleanup-policy). Việc này không chặn bất kỳ task nào trong kế hoạch.
 5. **`docs/report/current-state.md`**: mọi task admin bảo vệ `docs/**`, và chỉ thêm `allowed_paths` cho tệp này trong khi giữ `protected_paths: docs/**` thì vô tác dụng (protected thắng), nên không làm vậy.
    Marker xung đột merge đã có trong HEAD (docs:check không phát hiện) cần một task riêng sửa trước (đề xuất `DOC-CURRENT-STATE-REPAIR-01`, **chưa tạo**). Sau đó `ADMIN-GOV-CLOSE-01` cập nhật các mốc triển khai
@@ -541,3 +552,5 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report).
   build trước Playwright, spec `.e2e.ts` để runner mặc định không gom); (6) thêm phụ thuộc INT→FE-02 và FE-05→FE-03, tách 401 khỏi 403 ở FE-04 (ADM-T89), đưa BE-01 ngay sau CONTRACT-01 trước DB-01;
   (7) current-state: giao `DOC-CURRENT-STATE-REPAIR-01` (sửa marker) rồi `ADMIN-GOV-CLOSE-01` (cập nhật mốc), đều chưa tạo; (8) frontmatter của task này liệt kê chính xác 19 file task con.
   Ngữ nghĩa spec (D1–D13, chức năng, API, test, DB) không đổi.
+- 2026-10-28, theo yêu cầu của chủ repo: thêm task thứ 20 `ADMIN-DB-APPLY-01` (áp migration `0006` lên Neon shared-dev sau khi xong phần admin, phụ thuộc DB-01 và INT-01, Case-ID ADM-N01–N09). Lệnh "bắt đầu" chỉ cấp preflight chỉ đọc;
+  quyền ghi cần xác nhận riêng. DB-01 và các task BE vẫn chỉ dùng Testcontainers và không chạm Neon. Nên chạy trước `ADMIN-GOV-CLOSE-01` (chưa tạo). Frontmatter task này liệt kê chính xác 20 file task con; ngữ nghĩa spec không đổi.

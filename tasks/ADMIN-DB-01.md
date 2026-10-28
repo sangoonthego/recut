@@ -108,7 +108,7 @@ Case-ID lấy từ phần Test Contract của [ADMIN-PLAN-01](ADMIN-PLAN-01.md) 
 
 ## Out of Scope
 
-Mọi code nghiệp vụ trong `server/src/modules|workflows|app`, route, contract, `database/schema/**` (đã làm ở ADMIN-CONTRACT-02), migration 0000–0005 và snapshot của chúng, thu hồi quyền của vai trò DB runtime ở từng môi trường, chạy migration trên shared-dev.
+Mọi code nghiệp vụ trong `server/src/modules|workflows|app`, route, contract, `database/schema/**` (đã làm ở ADMIN-CONTRACT-02), migration 0000–0005 và snapshot của chúng, thu hồi quyền của vai trò DB runtime ở từng môi trường, chạy migration trên shared-dev (việc đó thuộc [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md), chạy sau khi xong phần admin).
 
 ## Allowed Paths
 
