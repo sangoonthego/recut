@@ -1640,6 +1640,1244 @@
           }
         }
       }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Read the authenticated account with normalized DB role/status",
+        "description": "Roles come from DB, not JWT; NULL role is marketer and NULL status is active.",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read the authenticated account with normalized DB role/status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/overview": {
+      "get": {
+        "operationId": "getAdminOverview",
+        "summary": "Read Admin P0 aggregate statistics",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d"
+              ]
+            },
+            "description": "Statistics interval [from, to); daily buckets use Asia/Ho_Chi_Minh."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read Admin P0 aggregate statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/timeseries": {
+      "get": {
+        "operationId": "getAdminTimeseries",
+        "summary": "Read daily statistics in Asia/Ho_Chi_Minh",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "users_created",
+                "projects_created",
+                "jobs_created",
+                "jobs_failed"
+              ]
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d"
+              ]
+            },
+            "description": "Statistics interval [from, to); daily buckets use Asia/Ho_Chi_Minh."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read daily statistics in Asia/Ho_Chi_Minh",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminTimeseries"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "listAdminUsers",
+        "summary": "List account metadata",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "marketer",
+                "reviewer",
+                "admin"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt_desc",
+                "createdAt_asc",
+                "email_asc",
+                "lastActivityAt_desc"
+              ],
+              "default": "createdAt_desc"
+            },
+            "description": "Always use id as a secondary criterion; lastActivityAt NULL values sort last. Unknown sort values return 422. Owner-approved addition after ADMIN-PLAN-01, 2026-10-27."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List account metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminUserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{userId}": {
+      "get": {
+        "operationId": "getAdminUser",
+        "summary": "Read account metadata and aggregate activity",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read account metadata and aggregate activity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Target account does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{userId}/status": {
+      "patch": {
+        "operationId": "updateAdminUserStatus",
+        "summary": "Disable or enable another account with an audit reason",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/admin.json#/$defs/StatusChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Disable or enable another account with an audit reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminUserRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Target account does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Self-modification, unchanged value or defensive last-admin protection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "SELF_MODIFICATION_FORBIDDEN",
+              "LAST_ADMIN_PROTECTED",
+              "STATUS_UNCHANGED"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{userId}/role": {
+      "patch": {
+        "operationId": "updateAdminUserRole",
+        "summary": "Change another account role between marketer and admin",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/admin.json#/$defs/RoleChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change another account role between marketer and admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminUserRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Target account does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Self-modification, unchanged value or defensive last-admin protection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "SELF_MODIFICATION_FORBIDDEN",
+              "LAST_ADMIN_PROTECTED",
+              "ROLE_UNCHANGED"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/jobs": {
+      "get": {
+        "operationId": "listAdminJobs",
+        "summary": "List job metadata without payload or result",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRODUCT_PROFILE",
+                "CREATIVE_ANGLE",
+                "CONTROL_SCRIPT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "RUNNING",
+                "SUCCEEDED",
+                "FAILED_RETRYABLE",
+                "FAILED_FINAL",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List job metadata without payload or result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminJobPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-runs": {
+      "get": {
+        "operationId": "listAdminAiRuns",
+        "summary": "List AI run metadata without provider IO",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "capability",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List AI run metadata without provider IO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminAiRunPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-log": {
+      "get": {
+        "operationId": "listAdminAuditLog",
+        "summary": "Read admin audit metadata",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "targetUserId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user.status_changed",
+                "user.role_changed"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read admin audit metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/admin.json#/$defs/AdminAuditLogPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid parameters or body; assigning reviewer is unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1787,6 +3025,48 @@
             "$ref": "#/components/schemas/ControlScriptCancellationConsent"
           }
         }
+      },
+      "Me": {
+        "$ref": "../schemas/admin.json#/$defs/Me"
+      },
+      "AdminUserRow": {
+        "$ref": "../schemas/admin.json#/$defs/AdminUserRow"
+      },
+      "AdminUserDetail": {
+        "$ref": "../schemas/admin.json#/$defs/AdminUserDetail"
+      },
+      "StatusChange": {
+        "$ref": "../schemas/admin.json#/$defs/StatusChange"
+      },
+      "RoleChange": {
+        "$ref": "../schemas/admin.json#/$defs/RoleChange"
+      },
+      "AdminJobRow": {
+        "$ref": "../schemas/admin.json#/$defs/AdminJobRow"
+      },
+      "AdminAiRunRow": {
+        "$ref": "../schemas/admin.json#/$defs/AdminAiRunRow"
+      },
+      "AuditEntry": {
+        "$ref": "../schemas/admin.json#/$defs/AuditEntry"
+      },
+      "AdminOverview": {
+        "$ref": "../schemas/admin.json#/$defs/AdminOverview"
+      },
+      "AdminTimeseries": {
+        "$ref": "../schemas/admin.json#/$defs/AdminTimeseries"
+      },
+      "AdminUserPage": {
+        "$ref": "../schemas/admin.json#/$defs/AdminUserPage"
+      },
+      "AdminJobPage": {
+        "$ref": "../schemas/admin.json#/$defs/AdminJobPage"
+      },
+      "AdminAiRunPage": {
+        "$ref": "../schemas/admin.json#/$defs/AdminAiRunPage"
+      },
+      "AdminAuditLogPage": {
+        "$ref": "../schemas/admin.json#/$defs/AdminAuditLogPage"
       }
     }
   }
