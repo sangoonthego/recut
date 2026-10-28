@@ -399,6 +399,8 @@ Mỗi case viết thành test trước khi có code sản phẩm; Given/When/The
 | ADM-T87 | Operation nằm trong `DELIVERED` nhưng route bị bỏ, hoặc `DELIVERED` có operation lạ | Checker giao route thất bại |
 | ADM-T88 | `COMPLETE = true` | Cả 10 operation của manifest đều đăng ký; thiếu bất kỳ operation nào thì thất bại |
 | ADM-T89 | API trả 401 khi đang thao tác ở trang admin | Đi theo luồng xác thực hiện có về `/auth` (kèm return path), không về `/app`, không báo mất quyền admin |
+| ADM-T90 | Route admin đã giao (`DELIVERED`) gọi bằng người dùng đã xác thực không phải admin | 403 `FORBIDDEN` (`details: {}`), handler không chạy; kiểm tra trên app thật qua hook xác thực thật |
+| ADM-T91 | Ca âm: route admin không có guard (trả 200, 404, 500 hoặc sai mã lỗi cho người dùng không phải admin) | Checker giao route thất bại |
 | ADM-C06 | Kiểm kê operation công khai | 10 operation vào nhóm `adminPlanned` (digest và `operationId` khớp manifest); 21 implemented + 5 contract-only giữ nguyên; tổng bằng toàn bộ operation |
 | ADM-C07 | Op admin hoặc `/me` không được ghim, bị đổi digest, mang `x-recut-delivery`, hoặc op ghim bị xóa | Kiểm kê thất bại; op không ghim vẫn bị đòi literal route |
 | ADM-C08 | DTO admin qua `validateContract` | Hợp lệ được chấp nhận, sai bị từ chối; tên cũ không đổi; hai tệp schema không trùng tên |
@@ -445,7 +447,7 @@ Phạm vi các file task con này là phạm vi tài liệu của chính task GO
 | 3 | [ADMIN-CONTRACT-02](ADMIN-CONTRACT-02.md) | CONTRACT | Logical schema `admin_audit_log` (`.sql`, `.dbml`) | ADM-C10–C13 | không |
 | 4 | [ADMIN-DB-01](ADMIN-DB-01.md) | BE (DB) | Migration `0006`, Drizzle, trigger chỉ-thêm-dòng, kiểm kê 24 bảng / 7 migration | T63, T65, D01–D04 | CONTRACT-02, BE-01 |
 | 5 | [ADMIN-BE-02](ADMIN-BE-02.md) ★ | BE | `role` trong context, `GET /me`, guard admin, khung `registerAdminRoutes` | T01–T08, T76, T86 | BE-01 |
-| 6 | [ADMIN-BE-03](ADMIN-BE-03.md) | BE | Audit repository, advisory lock chung, `GET /admin/audit-log` | T62, T67, T68, T77, T86 | DB-01, BE-02 |
+| 6 | [ADMIN-BE-03](ADMIN-BE-03.md) | BE | Audit repository, advisory lock chung, `GET /admin/audit-log`; siết ratchet giao route: route admin đã giao phải trả 403 cho người dùng không phải admin | T62, T67, T68, T77, T86, T90, T91 | DB-01, BE-02 |
 | 7 | [ADMIN-BE-04](ADMIN-BE-04.md) | BE | Danh sách và chi tiết user | T40–T42, T69, T78, T86 | BE-02 |
 | 8 | [ADMIN-BE-05](ADMIN-BE-05.md) ★ | BE | Khóa/mở khóa và đổi role (lock, đọc lại actor, audit) | T43–T48, T50–T59, T64, T86 | BE-03, BE-04 |
 | 9 | [ADMIN-BE-06](ADMIN-BE-06.md) ★ | BE | CLI `grant-first-admin` | T09–T15 | BE-03 |
@@ -466,7 +468,7 @@ Ghi chú về thứ tự:
 - BE-01 chạy ngay sau CONTRACT-01 và trước DB-01 để `npm test` không đỏ vì số operation khi các task sau chạy.
 - Task FE kiểm thử bằng mock transport sau khi contract `FROZEN`; không buộc chờ BE cho tới ADMIN-INT-01 (lần tích hợp thật đầu tiên).
 - Không bao giờ hai task cùng ghi một tập file. Không dùng worktree hay bản sao nguồn lồng trong ReCut (AGENTS cấm); chạy tuần tự trên cùng một checkout.
-- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T89, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13, ADM-N01–N09) được định nghĩa trong
+- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T91, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13, ADM-N01–N09) được định nghĩa trong
   chính file task tương ứng và tóm tắt ở mục "Case-ID bổ sung" của Test Contract; mỗi file ánh xạ Case-ID sang file test cụ thể.
 - Phát hiện khi chia task: `tests/backend-swagger.test.ts` (BE) và `tests/governance/api-contracts.test.mjs` (GOV) ghim số operation công khai
   (26) và kiểm kê route; thêm 10 operation làm chúng lỗi, nên cần CONTRACT-01 mở rộng kiểm kê và BE-01 căn test BE.
@@ -500,6 +502,8 @@ Cơ chế đã chọn: bàn giao dựa trên deliverable đã kiểm chứng và
 - Lúc thiết kế, 10 operation được manifest `admin-contract-v1` ghim (nhóm `adminPlanned`) và được miễn duy nhất việc đếm literal route trong `fastify-app.ts`; chúng **không** mang `x-recut-delivery` và không có miễn trừ nào khỏi kiểm tra route runtime.
 - Bắt buộc có route từ thay đổi của task giao nó, ghi trong `DELIVERED` của `tests/admin-route-delivery.test.ts` (BE-01 tạo; BE sở hữu): BE-02 (`GET /me`), BE-03 (`audit-log`), BE-04 (`users`, `users/{userId}`),
   BE-05 (hai `PATCH`), BE-07 (`timeseries`), BE-09 (`overview`), BE-10 (`jobs`, `ai-runs`). Mỗi phần tử phải tồn tại ở app thật và trả 401 khi không token (ADM-T86); bỏ route đã bàn giao làm test thất bại (ADM-T87).
+- Từ BE-03, mỗi route đã giao dưới `/api/v1/admin/` còn phải trả 403 `FORBIDDEN` cho người dùng đã xác thực nhưng không phải admin, và handler không chạy (ADM-T90; ca âm ADM-T91). Lý do: guard của BE-02 chỉ bao các route đăng ký qua `registerAdminRoutes`,
+  nên một route đăng ký thẳng trên app gốc sẽ không có guard mà ratchet cũ (chỉ kiểm tra tồn tại và 401) vẫn xanh. BE-03 sở hữu việc siết checker; BE-04…BE-10 hưởng tự động vì dùng chung `checkRouteDelivery`. `GET /me` không thuộc phạm vi này.
 - BE-10 đặt `COMPLETE = true`: từ đó test khẳng định cả 10 operation của manifest (không còn danh sách để thu hẹp); thiếu bất kỳ operation nào thì thất bại (ADM-T88). Lật cờ về `false` hiện diện trong diff để rà soát.
 - Governance (CONTRACT-01) chỉ ghim phân loại, digest và `routeEnforcement` của manifest (ADM-C06, C07); không đọc nội dung test BE.
 
@@ -554,3 +558,5 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report).
   Ngữ nghĩa spec (D1–D13, chức năng, API, test, DB) không đổi.
 - 2026-10-28, theo yêu cầu của chủ repo: thêm task thứ 20 `ADMIN-DB-APPLY-01` (áp migration `0006` lên Neon shared-dev sau khi xong phần admin, phụ thuộc DB-01 và INT-01, Case-ID ADM-N01–N09). Lệnh "bắt đầu" chỉ cấp preflight chỉ đọc;
   quyền ghi cần xác nhận riêng. DB-01 và các task BE vẫn chỉ dùng Testcontainers và không chạm Neon. Nên chạy trước `ADMIN-GOV-CLOSE-01` (chưa tạo). Frontmatter task này liệt kê chính xác 20 file task con; ngữ nghĩa spec không đổi.
+- 2026-10-28, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-02: thêm ADM-T90 và T91 (siết ratchet giao route: route admin đã giao phải trả 403 `FORBIDDEN` cho người dùng đã xác thực không phải admin, ca âm cho route thiếu guard) vào ADMIN-BE-03,
+  vì guard của BE-02 chỉ bao route đăng ký qua `registerAdminRoutes`. Chỉ siết kiểm thử; không đổi ngữ nghĩa D1–D13, contract hay DB.

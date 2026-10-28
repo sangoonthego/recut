@@ -70,6 +70,10 @@ Xây phần dùng chung cho mọi thao tác ghi quản trị (D12): helper giao 
 - Port `AdminAuditRepository` (append trong transaction của người gọi; list có lọc `actorId`, `targetUserId`, `action`, `from`, `to`, phân trang) và adapter Postgres dùng bảng `admin_audit_log` đã có.
 - Helper `withAdminGovernanceLock`: mở transaction, `pg_advisory_xact_lock` với một khóa hằng có tài liệu, rồi chạy hàm của người gọi; là điểm tuần tự hóa duy nhất cho đổi role, đổi status và CLI.
 - Use case và route `GET /api/v1/admin/audit-log` (mới nhất trước), kiểu trả `AuditEntry` đúng contract; quyền admin qua guard của BE-02.
+- Siết ratchet giao route (ADM-T90, T91; BE-03 sở hữu việc siết checker, các task BE sau dùng lại): mở rộng `checkRouteDelivery` trong `tests/admin-route-delivery.test.ts` để với mỗi operation bắt buộc có đường dẫn dưới `/api/v1/admin/`,
+  ngoài 401 không token, một người dùng đã xác thực nhưng không phải admin (đi qua hook xác thực thật; kho user giả trả `role: marketer`, `status: active`) nhận 403 `FORBIDDEN` với `details: {}` và handler hay dịch vụ của route không được chạy
+  (dịch vụ giả trong test ném lỗi nếu bị gọi). Mục đích: một route admin đăng ký ngoài khung `registerAdminRoutes` (không qua guard của BE-02) làm test thất bại. `GET /api/v1/me` không thuộc phạm vi này vì mọi người dùng hợp lệ gọi được.
+  Giữ nguyên mọi ca T86–T88 hiện có, không giảm yêu cầu của checker.
 
 ## Test Contract
 
@@ -82,6 +86,8 @@ Case-ID lấy từ phần Test Contract của [ADMIN-PLAN-01](ADMIN-PLAN-01.md) 
 | ADM-T68 | Hai transaction dùng helper bị tuần tự hóa: bên sau chờ bên trước (xác nhận bằng `pg_locks`, hai connection thật, không dựa thời gian) | `tests/database/admin-audit-repository.test.ts` |
 | ADM-T77 | Dòng audit của hệ thống (`actor_kind = system`) hiển thị đúng với `actorId = null` | `tests/admin-audit.test.ts` |
 | ADM-T86 | Mọi operation task này đăng ký đã nằm trong `DELIVERED` và được kiểm tra: route tồn tại, gọi không token trả 401 `UNAUTHORIZED` | `tests/admin-route-delivery.test.ts` |
+| ADM-T90 | Mọi route admin đã giao (từ task này có `GET /api/v1/admin/audit-log`) nhận 403 `FORBIDDEN` (`details: {}`) từ người dùng đã xác thực không phải admin, và handler không chạy; kiểm tra trên app thật qua hook xác thực thật | `tests/admin-route-delivery.test.ts` |
+| ADM-T91 | Ca âm: route admin không có guard (trả 200, 404, 500 hoặc sai mã lỗi cho người dùng không phải admin) thì checker thất bại | `tests/admin-route-delivery.test.ts` |
 
 ## Out of Scope
 
@@ -99,6 +105,7 @@ Theo frontmatter; `protected_paths` luôn thắng.
 
 1. Viết test T62, T67, T68, T77 trước. Test PostgreSQL chạy trên Testcontainers, không dùng shared-dev.
 2. Hằng khóa advisory được khai báo một chỗ, có comment nêu phạm vi dùng.
+3. Viết T90 và T91 trước và thấy RED có ý nghĩa (checker hiện chưa kiểm tra 403 nên ca âm chưa thất bại), rồi mới siết checker. Giữ GREEN các ca T86–T88 hiện có.
 
 ## Stop Conditions
 
@@ -127,6 +134,7 @@ Báo cáo exit code thực tế của từng lệnh; không đánh dấu PASS ch
 - Mọi case GREEN; audit append luôn cùng transaction với thao tác của người gọi.
 - Helper lock là cơ chế duy nhất, không có đường lấy khóa dòng user trước lock.
 - Route audit-log trả đúng DTO, chỉ admin hoạt động truy cập được.
+- Ratchet giao route buộc mọi route admin đã giao qua guard: `GET /api/v1/admin/audit-log` nằm trong `DELIVERED` và đạt cả 401 lẫn 403 (ADM-T90, T91).
 
 ## Final Report Format
 
@@ -138,3 +146,4 @@ Trường `CURRENT-STATE UPDATED` ghi `NO` kèm lý do "chuyển cho ADMIN-GOV-C
 
 - 2026-10-27: task được chuẩn bị từ ADMIN-PLAN-01 đã duyệt; `READY`, chưa chạy. Chưa sửa code, contract hay schema.
 - 2026-10-27, sửa theo review kế hoạch chia task: ghi route giao vào `DELIVERED`.
+- 2026-10-28, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-02: thêm ADM-T90 và T91 (siết ratchet giao route: route admin đã giao phải trả 403 cho người dùng không phải admin; BE-03 sở hữu thay đổi checker). Lý do: ratchet cũ chỉ kiểm tra route tồn tại và 401 không token, nên một route admin đăng ký ngoài khung guard vẫn qua.
