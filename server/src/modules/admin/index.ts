@@ -10,3 +10,8 @@ export { withAdminGovernanceLock, ADMIN_GOVERNANCE_LOCK } from './adapters/outbo
 export type { AdminGovernanceTx } from './adapters/outbound/persistence/governance-lock';
 export { registerAdminAuditRoutes } from './adapters/inbound/http/audit-routes';
 export type { AdminAuditServices } from './adapters/inbound/http/audit-routes';
+export { AdminUsersService } from './application/use-cases/read-users';
+export { PostgresAdminUserReader } from './adapters/outbound/persistence/postgres-user-reader';
+export { registerAdminUsersRoutes } from './adapters/inbound/http/users-routes';
+export type { AdminFeatureServices } from './adapters/inbound/http/services';
+export type { AdminUserReader, UserListQuery, AdminUserRecord, AdminUserDetailRecord } from './application/ports/user-reader';
