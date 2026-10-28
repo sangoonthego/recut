@@ -5,6 +5,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { AppError } from './shared/errors';
+import { registerAdminRoutes, type AdminServices } from './modules/admin';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -21,6 +22,7 @@ export interface FastifyAppServices {
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
   controlScript?: ControlScriptService;
+  admin?: AdminServices;
 }
 
 export function buildFastifyApp(
@@ -34,12 +36,14 @@ export function buildFastifyApp(
   const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
   const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
+  const adminServices = 'admin' in serviceOrServices ? serviceOrServices.admin : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
     controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
       : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
 
   const app = createHttpServer(authConfig, logger, httpOptions);
   if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
+  if (adminServices) registerAdminRoutes(app, adminServices);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

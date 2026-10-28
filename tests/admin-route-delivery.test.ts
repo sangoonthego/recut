@@ -23,7 +23,7 @@ assert.equal(manifest.semanticDigest, '1b4e6023292a4d04218cd9a9f37263e83f17e3b9c
 const manifestOperations = manifest.publicOperations;
 
 // Each delivering BE task adds its METHOD /path keys here. ADMIN-BE-10 closes delivery.
-const DELIVERED: readonly string[] = [];
+const DELIVERED: readonly string[] = ['GET /api/v1/me'];
 const COMPLETE = false;
 const fixtureId = '00000000-0000-4000-8000-000000000002';
 const operationKey = (operation: ManifestOperation) => `${operation.method} ${operation.path}`;
@@ -67,7 +67,10 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
   } as unknown as ProductProfileApplicationService;
   const auth = new Map([[token, owner]]);
   const options = { documentation: true, nodeEnv: 'development' };
-  const app = buildFastifyApp(service, auth, false, undefined, options);
+  const services = { productProfile: service, admin: { identity: {
+    getMe: () => { throw new Error('Anonymous requests must not access the profile'); },
+  } } };
+  const app = buildFastifyApp(services, auth, false, undefined, options);
   t.after(() => app.close());
   await app.ready();
   await checkRouteDelivery(app, DELIVERED, manifestOperations, COMPLETE);

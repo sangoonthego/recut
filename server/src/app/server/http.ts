@@ -8,8 +8,17 @@ import { registerApiDocumentation } from './swagger';
 
 type SchemaName = Parameters<typeof validateContract>[0];
 
+export interface ProvisionedUser {
+  id: string;
+  status?: string | null;
+  role?: string | null;
+  email?: string;
+  fullName?: string | null;
+  avatarUrl?: string | null;
+}
+
 export interface UserProvisioner {
-  findOrProvisionUser(principal: VerifiedPrincipal): Promise<{ id: string; status?: string | null }>;
+  findOrProvisionUser(principal: VerifiedPrincipal): Promise<ProvisionedUser>;
 }
 
 export interface AuthOptions {
@@ -86,6 +95,9 @@ export function createHttpServer(authConfig: AuthConfig, logger: FastifyServerOp
       const user = await userRepository.findOrProvisionUser(result.principal);
       if (user.status === 'disabled') throw new AppError(401, 'UNAUTHORIZED', 'Account is disabled.');
       request.ownerUserId = user.id;
+      request.authUser = user;
+      request.role = user.role;
+      request.status = user.status;
     } else {
       request.ownerUserId = result.principal.subject;
     }
@@ -128,5 +140,8 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     ownerUserId: string;
+    authUser?: ProvisionedUser;
+    role?: string | null;
+    status?: string | null;
   }
 }
