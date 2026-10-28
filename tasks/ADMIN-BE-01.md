@@ -3,7 +3,7 @@ task_id: ADMIN-BE-01
 task_type: BE
 owner: BE
 feature: Align backend operation-inventory test with the approved admin public contract
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/ADMIN-BE-01.md
   - tests/backend-swagger.test.ts
@@ -80,6 +80,15 @@ Case-ID lấy từ phần Test Contract của [ADMIN-PLAN-01](ADMIN-PLAN-01.md) 
 | ADM-T87 | Ca âm: operation nằm trong `DELIVERED` nhưng route bị bỏ (app giả) thì checker thất bại; operation lạ cũng thất bại | `tests/admin-route-delivery.test.ts` |
 | ADM-T88 | Ca âm: `COMPLETE = true` nhưng thiếu bất kỳ trong 10 operation thì checker thất bại | `tests/admin-route-delivery.test.ts` |
 
+Execution binding 2026-10-28: nguồn frozen `admin-contract-v1-r1` / semanticDigest
+`1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d`.
+Fixture checker dùng operation key `METHOD /path` lấy từ manifest, app giả có `hasRoute`/`inject`;
+assertion kiểm tra missing/unknown route, 401 và body `UNAUTHORIZED`, cùng cả mười vị trí thiếu khi
+COMPLETE=true. App thật dùng đúng `buildFastifyApp(service, auth, false, undefined, options)` của
+Swagger test. DB effects của task/checker: NONE; không thêm route hay gọi service ghi dữ liệu.
+Case hoãn: auth/role/metadata/business admin thật (BE-02 trở đi), route delivery do từng task sau
+ghi vào DELIVERED và việc đóng COMPLETE do BE-10; không được xem DELIVERED rỗng là bằng chứng đã giao route.
+
 ## Out of Scope
 
 Mọi code `server/`, mọi file contract, các test khác. Route thật chưa tồn tại ở task này nên `DELIVERED` giữ rỗng.
@@ -131,5 +140,11 @@ Trường `CURRENT-STATE UPDATED` ghi `NO` kèm lý do "chuyển cho ADMIN-GOV-C
 
 ## Active teamwork summary
 
+- 2026-10-28 — implementation/verification hoàn tất trong scope, task giữ `ACTIVE`, chờ chủ repo chấp nhận kèm commit theo dependency gate; không tự đóng DONE hay ghi acceptance. ADM-T66: SWG-002 lấy tổng từ frozen `baseline.publicOperations.length + publicOperations.length` = 36, contractOnly vẫn 5; giữ nguyên toàn bộ kiểm tra `$ref`, `NOT IMPLEMENTED`, auth và byte public source. Swagger GREEN 5/5 chứng minh bundle admin.json vượt qua checkRefs, không sửa server/swagger.ts. ADM-T86–T88: checker nằm ngay trong test BE, đọc toàn bộ operation từ manifest, DELIVERED=[], COMPLETE=false; unknown delivered bị chặn ở cả hai mode; route phải tồn tại và anonymous 401/UNAUTHORIZED; COMPLETE kiểm tra cả manifest, ca âm thử thiếu lần lượt từng trong 10 operation. Không có route admin thật được bàn giao ở task này.
+  - TEST CONTRACT / BASELINE / CASE COVERAGE: nguồn Test Contract của task + ADMIN-PLAN-01 route-delivery + frozen revision/digest nêu dưới. Swagger baseline exit 1, 4/5 (SWG-002 `36 !== 26`); npm test đầu exit 1, 187 pass/1 fail/70 cancelled vì Docker daemon chưa chạy (UNAVAILABLE_SETUP, không tính behavioral RED). Khởi động Docker Desktop đã cài, chỉ harness Testcontainers do suite sở hữu; baseline npm test chạy lại exit 1, 257/258, duy nhất SWG-002. Không dùng .env/Neon/shared-dev, không cài dependency. Route test ban đầu chưa có: lệnh baseline exit 1 (missing file, không tính RED); sau viết assertions và no-op seam có 5 RED `Missing expected rejection` / 4 GREEN, exit 1; hiện thực checker rồi 9/9 GREEN, exit 0. Không sửa oracle cho khớp code. Case hoãn là route/auth/business admin thật (BE-02 trở đi), COMPLETE=true trên app thật (BE-10), không phải test checker còn thiếu.
+  - VALIDATION cuối: `npx.cmd --no-install tsx --test tests/backend-swagger.test.ts` exit 0 (5/5); `npx.cmd --no-install tsx --test tests/admin-route-delivery.test.ts` exit 0 (9/9); `npm.cmd run typecheck`, `lint` (21 warning baseline, 0 error), `boundaries:check`, `docs:check` (92 effective Markdown/budget 32, excess 60), `task:check -- --task ADMIN-BE-01 --validate`, `git diff --check`: exit 0. `npm.cmd test` exit 0, 267/267, 0 fail/cancel/skip/TODO. Reviewer độc lập không có defect; chạy lại hai file test 14/14 PASS, exit 0. `task:check -- --task ADMIN-BE-01 --baseline scope/ADMIN-BE-01/baseline-20261028.json` exit 0, đúng 3 path task-local. Default HEAD scope exit 1 vì 14 path dirty có sẵn: CLAUDE.md, contracts/README.md, contracts/frozen/admin-contract-v1.json, contracts/generated/public.ts, contracts/openapi/public.json, contracts/runtime.ts, contracts/schemas/admin.json, scripts/contracts.mjs, tasks/ADMIN-CONTRACT-01.md, tasks/ADMIN-DB-01.md, tasks/ADMIN-DB-APPLY-01.md, tasks/ADMIN-PLAN-01.md, tests/governance/api-contracts.test.mjs, tests/governance/control-script-contract.test.mjs; không xử lý chúng trong BE-01.
+  - FILES / SCOPE / LIMITS: chỉ tests/backend-swagger.test.ts, tests/admin-route-delivery.test.ts và task này; supporting_changes rỗng, không protected/contract/out-of-scope mutation. Đối chiếu immutable original-hashes.json ngoài repo: mọi pre-existing/protected hash giữ nguyên, gồm manifest SHA `141cbd4efc9cdcf97c51b613e229f5f74804a15690dd9f3e25bbe372ca1ff1fb`, server/swagger.ts và fastify-app.ts. Branch/HEAD giữ nguyên; không revert/stage/commit/push. Logs và evidence ở OS TEMP `recut-admin-be-01-20261028/`. Không có blocker implementation; cổng phụ thuộc BE chưa đạt trước khi chủ repo chấp nhận kèm commit.
+  - CURRENT-STATE UPDATED: NO — chuyển cho ADMIN-GOV-CLOSE-01; docs/** được bảo vệ và marker conflict current-state có từ trước giữ nguyên. Sự kiện cần ghi: Swagger operation inventory 36 (21 implemented / 5 contractOnly / 10 adminPlanned); schema admin $ref đã được kiểm chứng qua served bundle; tests/admin-route-delivery.test.ts đã có checker và ca âm, DELIVERED rỗng / COMPLETE=false, runtime admin routes chưa giao. Follow-up nhỏ nhất: chủ repo chấp nhận ADMIN-BE-01 kèm commit theo gate, rồi mới task phụ thuộc; không tự triển khai task sau hoặc tạo GOV.
+- 2026-10-28: chủ repo ra lệnh tường minh `bắt đầu ADMIN-BE-01`; bắt đầu trên `feat/admin-p0`, HEAD `bd5a9fe62ee1707e41c1769ce72eaae13c547bad`. Dependency gate đã đối chiếu trước ghi: manifest FROZEN `admin-contract-v1-r1`, semanticDigest `1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d`, SHA-256 `141cbd4efc9cdcf97c51b613e229f5f74804a15690dd9f3e25bbe372ca1ff1fb`. Dirty baseline gồm 14 path có sẵn (CONTRACT-01, ADMIN-PLAN-01/DB-01/DB-APPLY-01, CLAUDE.md); đã lưu hash immutable và snapshot `scope/ADMIN-BE-01/baseline-20261028.json` trong OS TEMP Windows ổn định, không sửa/stage/commit/push các path đó. Chỉ ba allowed paths của task; test mới thuộc BE root suite, không thêm module/route/server/helper ngoài scope. DELIVERED ban đầu rỗng, COMPLETE=false; task giữ ACTIVE chờ acceptance kèm commit sau khi bàn giao, không tự ghi ACCEPTED/DONE.
 - 2026-10-27: task được chuẩn bị từ ADMIN-PLAN-01 đã duyệt; `READY`, chưa chạy. Chưa sửa code, contract hay schema.
 - 2026-10-27, sửa theo review kế hoạch chia task: thêm `tests/admin-route-delivery.test.ts` (DELIVERED/COMPLETE, ADM-T86–T88) để route admin trở thành bắt buộc theo từng lần giao; chạy ngay sau CONTRACT-01, trước DB-01.

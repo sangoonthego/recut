@@ -58,7 +58,11 @@ test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five 
       }
     }
   }
-  assert.equal(operations, 26);
+  // ADM-T66: the frozen manifest owns the old baseline plus the adminPlanned additions.
+  const adminManifest = JSON.parse(readFileSync(new URL('../contracts/frozen/admin-contract-v1.json', import.meta.url), 'utf8')) as {
+    baseline: { publicOperations: unknown[] }; publicOperations: unknown[];
+  };
+  assert.equal(operations, adminManifest.baseline.publicOperations.length + adminManifest.publicOperations.length);
   assert.equal(contractOnly, 5);
   function checkRefs(value: unknown) {
     if (!value || typeof value !== 'object') return;
