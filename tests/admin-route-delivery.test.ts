@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import type { HTTPMethods } from 'fastify';
 import { buildFastifyApp } from '../server/src/fastify-app';
 import type { ProductProfileApplicationService } from '../server/src/workflows/generate-product-profile/service';
+import { DevIdentityVerifier } from '../server/src/modules/auth/infrastructure/adapters/devIdentityVerifier';
 
 type ManifestOperation = { method: HTTPMethods; path: string; operationId: string; deliveredBy: string };
 type RouteDeliveryApp = {
   hasRoute(options: { method: HTTPMethods; url: string }): boolean;
-  inject(options: { method: HTTPMethods; url: string }): PromiseLike<{
+  inject(options: { method: HTTPMethods; url: string; headers?: { authorization: string } }): PromiseLike<{
     statusCode: number;
-    json(): { code?: unknown };
+    json(): { code?: unknown; details?: unknown };
   }>;
 };
 
@@ -23,10 +24,11 @@ assert.equal(manifest.semanticDigest, '1b4e6023292a4d04218cd9a9f37263e83f17e3b9c
 const manifestOperations = manifest.publicOperations;
 
 // Each delivering BE task adds its METHOD /path keys here. ADMIN-BE-10 closes delivery.
-const DELIVERED: readonly string[] = ['GET /api/v1/me'];
+const DELIVERED: readonly string[] = ['GET /api/v1/me', 'GET /api/v1/admin/audit-log'];
 const COMPLETE = false;
 const fixtureId = '00000000-0000-4000-8000-000000000002';
 const operationKey = (operation: ManifestOperation) => `${operation.method} ${operation.path}`;
+const nonAdminToken = 'delivery-marketer-test-only-token';
 
 async function checkRouteDelivery(
   app: RouteDeliveryApp,
@@ -45,16 +47,25 @@ async function checkRouteDelivery(
     const response = await app.inject({ method: operation.method, url: operation.path.replace(/\{\w+\}/g, fixtureId) });
     assert.equal(response.statusCode, 401, `${key}: expected anonymous 401`);
     assert.equal(response.json().code, 'UNAUTHORIZED', `${key}: expected UNAUTHORIZED`);
+    if (operation.path.startsWith('/api/v1/admin/')) {
+      const forbidden = await app.inject({ method: operation.method, url: operation.path.replace(/\{\w+\}/g, fixtureId),
+        headers: { authorization: `Bearer ${nonAdminToken}` } });
+      assert.equal(forbidden.statusCode, 403, `${key}: expected authenticated non-admin 403`);
+      assert.equal(forbidden.json().code, 'FORBIDDEN', `${key}: expected FORBIDDEN`);
+      assert.deepEqual(forbidden.json().details, {}, `${key}: safe forbidden details`);
+    }
   }
 }
 
-function fakeApp(operations: readonly ManifestOperation[], statusCode = 401, code = 'UNAUTHORIZED'): RouteDeliveryApp {
+function fakeApp(operations: readonly ManifestOperation[], statusCode = 401, code = 'UNAUTHORIZED',
+  nonAdminStatus = 403, nonAdminCode = 'FORBIDDEN', details: unknown = {}): RouteDeliveryApp {
   const routes = new Set(operations.map(op => `${op.method} ${op.path.replace(/\{(\w+)\}/g, ':$1')}`));
   const requests = new Set(operations.map(op => `${op.method} ${op.path.replace(/\{\w+\}/g, fixtureId)}`));
   return {
     hasRoute: ({ method, url }) => routes.has(`${method} ${url}`),
-    inject: async ({ method, url }) => requests.has(`${method} ${url}`)
-      ? { statusCode, json: () => ({ code }) }
+    inject: async ({ method, url, headers }) => requests.has(`${method} ${url}`)
+      ? headers ? { statusCode: nonAdminStatus, json: () => ({ code: nonAdminCode, details }) }
+        : { statusCode, json: () => ({ code }) }
       : { statusCode: 404, json: () => ({ code: 'NOT_FOUND' }) },
   };
 }
@@ -65,11 +76,12 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
   const service = {
     getProject: async () => ({ id: fixtureId, name: 'Route delivery fixture', createdAt: '2026-10-28T00:00:00.000Z' }),
   } as unknown as ProductProfileApplicationService;
-  const auth = new Map([[token, owner]]);
+  const auth = { mode: 'dev' as const, verifier: new DevIdentityVerifier(new Map([[token, owner], [nonAdminToken, owner]])),
+    userRepository: { findOrProvisionUser: async () => ({ id: owner, role: 'marketer', status: 'active', email: 'fixture@example.test' }) } };
   const options = { documentation: true, nodeEnv: 'development' };
   const services = { productProfile: service, admin: { identity: {
     getMe: () => { throw new Error('Anonymous requests must not access the profile'); },
-  } } };
+  }, audit: { list: async () => { throw new Error('Guard must reject before audit service executes'); } } } };
   const app = buildFastifyApp(services, auth, false, undefined, options);
   t.after(() => app.close());
   await app.ready();
@@ -125,4 +137,19 @@ test('ADM-T88: COMPLETE requires every manifest operation even when DELIVERED is
 
 test('ADM-T88: COMPLETE accepts all manifest routes with anonymous 401 UNAUTHORIZED', async () => {
   await checkRouteDelivery(fakeApp(manifestOperations), [], manifestOperations, true);
+});
+
+test('ADM-T90: delivered admin routes require authenticated non-admin 403 as well as anonymous 401', async () => {
+  await checkRouteDelivery(fakeApp(manifestOperations), DELIVERED, manifestOperations, false);
+});
+test('ADM-T91: non-admin success/not-found/server-error/wrong-code or nonempty details fails the ratchet', async () => {
+  for (const [status, code, details] of [[200, 'FORBIDDEN', {}], [404, 'FORBIDDEN', {}], [500, 'FORBIDDEN', {}],
+    [403, 'UNAUTHORIZED', {}], [403, 'FORBIDDEN', { internal: true }]] as const) {
+    await assert.rejects(checkRouteDelivery(fakeApp(manifestOperations, 401, 'UNAUTHORIZED', status, code, details),
+      ['GET /api/v1/admin/audit-log'], manifestOperations, false));
+  }
+});
+test('ADM-T90: /me is exempt from the admin-only 403 assertion', async () => {
+  await checkRouteDelivery(fakeApp(manifestOperations, 401, 'UNAUTHORIZED', 200, 'NOT_ADMIN_ONLY'),
+    ['GET /api/v1/me'], manifestOperations, false);
 });

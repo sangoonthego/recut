@@ -1,5 +1,5 @@
 import type { RecutDatabase } from '../../infrastructure/database/client';
-import { AdminIdentityService } from '../../modules/admin';
+import { AdminIdentityService, AdminAuditService, PostgresAdminAuditRepository } from '../../modules/admin';
 import type { FoundationRepository } from '../../modules/foundation';
 import { PostgresFoundationRepository } from '../../modules/foundation/adapters/outbound/persistence/postgres-repository';
 import { PostgresProductProfileRepository } from '../../shared/persistence/postgresProductProfileRepository';
@@ -62,7 +62,9 @@ export function composeBackend(
   const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
     scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
   return {
-    services: { productProfile, creativeSetup, creativeAngle, controlScript, admin: { identity: new AdminIdentityService() } },
+    services: { productProfile, creativeSetup, creativeAngle, controlScript, admin: {
+      identity: new AdminIdentityService(), audit: new AdminAuditService(new PostgresAdminAuditRepository(database)),
+    } },
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },

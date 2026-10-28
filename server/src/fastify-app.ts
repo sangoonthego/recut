@@ -5,7 +5,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { AppError } from './shared/errors';
-import { registerAdminRoutes, type AdminServices } from './modules/admin';
+import { registerAdminRoutes, registerAdminAuditRoutes, type AdminAuditServices } from './modules/admin';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -22,7 +22,7 @@ export interface FastifyAppServices {
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
   controlScript?: ControlScriptService;
-  admin?: AdminServices;
+  admin?: AdminAuditServices;
 }
 
 export function buildFastifyApp(
@@ -43,7 +43,10 @@ export function buildFastifyApp(
 
   const app = createHttpServer(authConfig, logger, httpOptions);
   if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
-  if (adminServices) registerAdminRoutes(app, adminServices);
+  if (adminServices) registerAdminRoutes(app, { identity: adminServices.identity, routes: async scoped => {
+    if (adminServices.audit) registerAdminAuditRoutes(scoped, adminServices.audit);
+    if (adminServices.routes) await scoped.register(adminServices.routes);
+  } });
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 
