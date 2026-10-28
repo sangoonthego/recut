@@ -22,6 +22,7 @@ import { composeBackend, createFoundationRepository } from '../../server/src/app
 import { databaseConfig } from '../../server/src/infrastructure/database/config';
 import { intervalScheduler } from '../../server/src/infrastructure/queue/dispatcher';
 import { setTimeout as pollDelay } from 'node:timers/promises';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 // The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -82,17 +83,27 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     await container?.stop();
   });
 
-  it('applies all migrations to PostgreSQL 18 with exactly 23 business tables and pgvector', async () => {
+  it('ADM-T65: applies exactly 24 approved business tables and seven migrations to PostgreSQL 18', async () => {
     const version = await context.pool.query<{ version: string }>('select version()');
     assert.match(version.rows[0]!.version, /PostgreSQL 18/);
     const tables = await context.pool.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'",
     );
-    assert.equal(tables.rowCount, 23);
+    assert.equal(tables.rowCount, 24);
+    assert.deepEqual(tables.rows.map(row => row.table_name).sort(), [
+      'admin_audit_log', 'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
+      'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
+      'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
+      'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
+    ]);
     const extension = await context.pool.query("select 1 from pg_extension where extname='vector'");
     assert.equal(extension.rowCount, 1);
     const migrations = await context.pool.query('select count(*)::int as count from drizzle.__drizzle_migrations');
-    assert.equal(migrations.rows[0].count, 6);
+    assert.equal(migrations.rows[0].count, 7);
+    const packaged = readMigrationFiles({ migrationsFolder: 'database/migrations' });
+    assert.equal(packaged.length, 7);
+    const applied = await context.pool.query('select hash from drizzle.__drizzle_migrations order by id');
+    assert.deepEqual(applied.rows.map(row => row.hash), packaged.map(migration => migration.hash));
   });
 
   it('enforces ownership foreign keys and the project-product one-to-one invariant', async () => {

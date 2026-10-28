@@ -1,6 +1,6 @@
 # ReCut Database V1
 
-ReCut now has an executable PostgreSQL 18 physical foundation for the 23-table Beauty/Skincare
+ReCut now has an executable PostgreSQL 18 physical foundation for the 24-table Beauty/Skincare
 Generation and Optimizer domain. PostgreSQL stores business state, metadata, provenance, and
 lineage; media binaries remain outside the database.
 
@@ -17,8 +17,13 @@ applied. Generate forward-only SQL, then review it manually.
 
 Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
 These are deployment inputs, not disposable build caches. A fresh clone cannot run the
-Drizzle migrator without the journal. The latest `0005_snapshot.json` is the generated
-baseline for the approved 23-table model, so future generation does not recreate those tables.
+Drizzle migrator without the journal. The latest `0006_snapshot.json` is the generated
+baseline for the approved 24-table model, so future generation does not recreate those tables.
+
+ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
+audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.
+The six legacy journal entries and snapshots remain unchanged; applying this migration to
+Neon shared-dev is a separate ADMIN-DB-APPLY-01 operation, not implied by repository validation.
 
 The original metadata directory was excluded by `.gitignore` and never committed. The restored
 six-entry journal uses the SQL introduction commit's timestamp with monotonic offsets; it does
@@ -39,7 +44,8 @@ approved metadata; do not reset a populated database or regenerate its historica
 | Pattern/reasoning | `patterns`, `pattern_embeddings`, `pattern_retrievals`, `intervention_candidates`, `evidence_items` | 5 |
 | Controlled variants | `experiments`, `variants`, `variant_validations`, `renders` | 4 |
 | Export | `exports` | 1 |
-| **Total** |  | **23** |
+| Administration | `admin_audit_log` | 1 |
+| **Total** |  | **24** |
 
 Drizzle's migration ledger lives in its own `drizzle` schema and is not a business table.
 
@@ -101,7 +107,7 @@ npm run db:logs        Follow PostgreSQL logs
 npm run db:generate    Generate a reviewed forward migration from Drizzle schema changes
 npm run db:check       Validate the migration journal
 npm run db:migrate     Apply pending migrations
-npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 23-table inventory
+npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 24-table inventory
 npm run db:test        Run isolated Testcontainers integration tests
 ```
 

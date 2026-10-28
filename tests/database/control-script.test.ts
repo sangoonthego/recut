@@ -231,9 +231,9 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     await database.pool.query('truncate projects cascade');
   });
 
-  it('CONTROL: PostgreSQL 18/pgvector, six migrations, two owners and a real upstream chain', async () => {
+  it('CONTROL: PostgreSQL 18/pgvector, seven migrations, two owners and a real upstream chain', async () => {
     assert.match((await database.pool.query('select version()')).rows[0].version, /PostgreSQL 18/);
-    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 6);
+    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 7);
     await readyProject(); await readyProject(owners[1]);
   });
   it('CONTROL: actual project-row blocking is observable before the holder releases it', async () => {

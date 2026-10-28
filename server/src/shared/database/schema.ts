@@ -39,6 +39,26 @@ export const users = pgTable('users', {
   check('users_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('active', 'disabled')`),
 ]);
 
+export const adminAuditLog = pgTable('admin_audit_log', {
+  id: uuid('id').primaryKey(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  actorKind: varchar('actor_kind', { length: 16 }).notNull(),
+  action: varchar('action', { length: 64 }).notNull(),
+  targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  before: jsonb('before').notNull(),
+  after: jsonb('after').notNull(),
+  reason: text('reason').notNull(),
+  requestId: varchar('request_id', { length: 128 }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  check('admin_audit_log_actor_kind_check', sql`${table.actorKind} IN ('user', 'system')`),
+  check('admin_audit_log_action_check', sql`${table.action} IN ('user.status_changed', 'user.role_changed')`),
+  check('admin_audit_log_reason_check', sql`char_length(${table.reason}) BETWEEN 10 AND 500`),
+  check('admin_audit_log_actor_identity_check', sql`(${table.actorKind} = 'user') = (${table.actorUserId} IS NOT NULL)`),
+  index('admin_audit_log_created_at_idx').on(table.createdAt),
+  index('admin_audit_log_target_created_idx').on(table.targetUserId, table.createdAt),
+]);
+
 export const projects = pgTable('projects', {
   id: uuid('id').primaryKey(),
   ownerUserId: uuid('owner_user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
