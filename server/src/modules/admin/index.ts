@@ -44,3 +44,5 @@ export type { AdminStatsReader, UserStats, ProjectStats, CoreStats, StatsPoint }
 export { AdminStatsService } from './application/use-cases/read-timeseries';
 export { PostgresAdminStatsReader } from './adapters/outbound/persistence/postgres-stats-reader';
 export { registerAdminStatsRoutes } from './adapters/inbound/http/stats-routes';
+export { JOB_STUCK_AFTER_MS, jobStuckCutoff } from './domain/job-statistics';
+export type { JobMeasurement, JobTypeStats, JobsStats } from './application/ports/stats-reader';
