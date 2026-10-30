@@ -14,5 +14,5 @@ export async function withAdminGovernanceLock<T>(database: RecutDatabase, action
   return database.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(${ADMIN_GOVERNANCE_LOCK.toString()}::bigint)`);
     return action(tx as AdminGovernanceTx);
-  });
+  }, { isolationLevel: 'read committed' });
 }

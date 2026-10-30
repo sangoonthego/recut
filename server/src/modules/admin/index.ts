@@ -1,3 +1,18 @@
+import type { DatabaseConfig } from '../../infrastructure/database/config';
+import { createDatabaseContext, type DatabasePoolErrorHandler } from '../../infrastructure/database/client';
+import { GrantFirstAdmin } from './application/use-cases/grant-first-admin';
+import { PostgresBootstrapUserWriter } from './adapters/outbound/persistence/postgres-bootstrap-user-writer';
+import { PostgresAdminAuditRepository } from './adapters/outbound/persistence/postgres-audit-repository';
+
+/** Explicit module composition for the standalone CLI; importing the public
+ * surface never connects. Pool ownership is returned to the caller for cleanup. */
+export async function createAdminBootstrapRuntime(config: DatabaseConfig, onPoolError: DatabasePoolErrorHandler) {
+  const context = createDatabaseContext(config, onPoolError);
+  try {
+    return { grant: new GrantFirstAdmin(new PostgresBootstrapUserWriter(context.db), new PostgresAdminAuditRepository(context.db)), close: () => context.close() };
+  } catch (error) { await context.close(); throw error; }
+}
+
 export { effectiveRole, isActiveAdmin } from './domain/identity';
 export type { AdminIdentity } from './domain/identity';
 export { AdminIdentityService } from './application/identity-service';
@@ -20,3 +35,6 @@ export { PostgresAdminUserWriter } from './adapters/outbound/persistence/postgre
 export { registerAdminUsersWriteRoutes } from './adapters/inbound/http/users-write-routes';
 export type { AdminUserWriter, UserWriteCommand, UserChange, WriteUser } from './application/ports/user-writer';
 export { AdminUserChangeError } from './domain/user-change-error';
+export { GrantFirstAdmin } from './application/use-cases/grant-first-admin';
+export { PostgresBootstrapUserWriter } from './adapters/outbound/persistence/postgres-bootstrap-user-writer';
+export type { BootstrapSelector, BootstrapUserWriter } from './application/ports/bootstrap-user-writer';
