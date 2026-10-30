@@ -120,7 +120,7 @@ lại cùng logical schema hay không.
 | D9 | Ngày được gom theo múi `Asia/Ho_Chi_Minh` (UTC+7); mốc thời gian trong API là ISO-8601 UTC |
 | D10 | Giá trị không có dữ liệu trả `null`, không trả `0` (ví dụ tỷ lệ khi mẫu số bằng 0) |
 | D11 | Một predicate duy nhất cho "admin hoạt động": `role = 'admin' AND coalesce(status, 'active') = 'active'`. Dùng giống hệt ở guard, truy vấn khóa/đếm admin, đích của CLI và mọi test. "User hoạt động" nói chung là `coalesce(status, 'active') = 'active'`; "bị khóa" là `status = 'disabled'` |
-| D12 | Mọi thao tác ghi quản trị (đổi role, đổi status, CLI) được tuần tự hóa bằng một advisory lock giao dịch chung, lấy trước mọi khóa dòng user. Actor được đọc lại trong transaction sau khi giữ lock |
+| D12 | Mọi thao tác ghi quản trị (đổi role, đổi status, CLI) được tuần tự hóa bằng một advisory lock giao dịch chung, lấy trước mọi khóa dòng user. Actor được đọc lại trong transaction sau khi giữ lock. Transaction này luôn mở ở `READ COMMITTED` tường minh, không phụ thuộc mặc định của phiên, để câu lệnh đọc sau khi giữ lock thấy dữ liệu đã commit trong lúc chờ |
 | D13 | `LAST_ADMIN_PROTECTED` là kiểm tra bất biến phòng thủ: khi actor đã được kiểm tra lại là admin hoạt động và không được tự thao tác, ít nhất actor còn lại nên API không đạt được lỗi này; test ở tầng use-case. Có thể bỏ mã lỗi này nếu người duyệt không muốn giữ |
 
 ### Chức năng
@@ -562,3 +562,4 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report).
 - 2026-10-28, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-02: thêm ADM-T90 và T91 (siết ratchet giao route: route admin đã giao phải trả 403 `FORBIDDEN` cho người dùng đã xác thực không phải admin, ca âm cho route thiếu guard) vào ADMIN-BE-03,
   vì guard của BE-02 chỉ bao route đăng ký qua `registerAdminRoutes`. Chỉ siết kiểm thử; không đổi ngữ nghĩa D1–D13, contract hay DB.
 - 2026-10-28, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-04: đồng bộ ADM-T92 (bốn kiểu `sort` của `GET /admin/users`, mặc định `createdAt_desc`, `id` phụ, NULL cuối, `sort` lạ → 422) vào bảng Case-ID bổ sung, danh sách Case-ID mới và hàng BE-04. T92 đã được thêm vào task record của BE-04 và chứng minh ở HTTP lẫn SQL; sort đã được duyệt ngày 2026-10-27 và nằm trong manifest `admin-contract-v1` (`postSpecOwnerDecisions.userSort`). Chỉ đồng bộ tài liệu; không đổi ngữ nghĩa D1–D13, contract hay DB.
+- 2026-10-30, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-06: D12 ghi rõ transaction của lock chung luôn mở ở `READ COMMITTED` tường minh. Giả định này trước đó chưa được ghi và chưa được ép: dưới mặc định phiên `REPEATABLE READ`, hai CLI đồng thời đã tạo hai admin hoạt động. Đã sửa trong helper ở commit `967bcb9`. Làm rõ cơ chế của D12, không đổi kết quả nghiệp vụ, contract hay DB.
