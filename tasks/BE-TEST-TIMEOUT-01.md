@@ -138,4 +138,5 @@ Chủ repo duyệt đề xuất ngày 2026-10-31 với câu trả lời nguyên 
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-10-31 6c89410 — chủ repo đồng ý merge bản sửa ("Merge và gỡ") theo commit `6c89410` (`test(backend): raise BA-TC-001 child process limit to 120 seconds`). Đã đối chiếu trong worktree: diff file test 2 dòng thêm, 1 dòng xóa; `tests/backend-architecture.test.ts` 12/12, `task:check --validate`, `task:check`, `docs:check`, `git diff --check` đều exit 0. Lượt tải nặng và ba đột biến lấy từ báo cáo của phiên thực hiện, chưa chạy lại độc lập. Còn lại: `AUTH-BE-02-TC-004` vẫn lỗi 4/12 lượt ở 4 `npm test` cùng lúc. File task giữ `ACTIVE`, chờ lifecycle review.
 - 2026-10-31: task `ACTIVE` sau khi được duyệt. Kết quả kiểm chứng được báo trong phiên thực hiện.
