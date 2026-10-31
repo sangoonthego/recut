@@ -46,3 +46,6 @@ export { PostgresAdminStatsReader } from './adapters/outbound/persistence/postgr
 export { registerAdminStatsRoutes } from './adapters/inbound/http/stats-routes';
 export { JOB_STUCK_AFTER_MS, jobStuckCutoff } from './domain/job-statistics';
 export type { JobMeasurement, JobTypeStats, JobsStats } from './application/ports/stats-reader';
+export type { AiRunStats, OverviewQueries, AdminOverviewReader } from './application/ports/stats-reader';
+export { GetOverview } from './application/use-cases/get-overview';
+export { registerAdminOverviewRoutes } from './adapters/inbound/http/overview-routes';

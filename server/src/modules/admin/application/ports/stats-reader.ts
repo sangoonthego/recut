@@ -27,9 +27,27 @@ export interface JobsStats {
   topErrorCodes: { code: string; count: number }[];
   retryRate: number | null;
 }
+export interface AiRunStats {
+  capability: string | null;
+  provider: string | null;
+  model: string | null;
+  provenance: 'simulated' | 'real' | 'unknown';
+  count: number;
+  succeeded: number;
+  failed: number;
+  running: number;
+  unknownStatus: number;
+  failureRate: number | null;
+  latencyMs: JobMeasurement | null;
+}
 export interface AdminStatsReader {
   /** The two groups and all their counters share one database snapshot. */
   userAndProjectStats(period: StatsPeriod): Promise<CoreStats>;
   timeseries(metric: StatsMetric, period: StatsPeriod): Promise<StatsPoint[]>;
   jobStats(period: StatsPeriod): Promise<JobsStats>;
+  aiRunStats(period: StatsPeriod): Promise<AiRunStats[]>;
+}
+export type OverviewQueries = Pick<AdminStatsReader, 'userAndProjectStats' | 'jobStats' | 'aiRunStats'>;
+export interface AdminOverviewReader {
+  withOverviewSnapshot<T>(action: (queries: OverviewQueries) => Promise<T>): Promise<T>;
 }

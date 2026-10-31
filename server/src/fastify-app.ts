@@ -5,7 +5,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { AppError } from './shared/errors';
-import { registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, type AdminFeatureServices } from './modules/admin';
+import { registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, type AdminFeatureServices } from './modules/admin';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -48,6 +48,7 @@ export function buildFastifyApp(
     if (adminServices.users) registerAdminUsersRoutes(scoped, adminServices.users);
     if (adminServices.userWrites) registerAdminUsersWriteRoutes(scoped, adminServices.userWrites);
     if (adminServices.stats) registerAdminStatsRoutes(scoped, adminServices.stats);
+    if (adminServices.overview) registerAdminOverviewRoutes(scoped, adminServices.overview);
     if (adminServices.routes) await scoped.register(adminServices.routes);
   } });
 

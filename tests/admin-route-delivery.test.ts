@@ -27,7 +27,7 @@ const manifestOperations = manifest.publicOperations;
 const DELIVERED: readonly string[] = ['GET /api/v1/me', 'GET /api/v1/admin/audit-log',
   'GET /api/v1/admin/users', 'GET /api/v1/admin/users/{userId}',
   'PATCH /api/v1/admin/users/{userId}/status', 'PATCH /api/v1/admin/users/{userId}/role',
-  'GET /api/v1/admin/stats/timeseries'];
+  'GET /api/v1/admin/stats/timeseries', 'GET /api/v1/admin/stats/overview'];
 const COMPLETE = false;
 const fixtureId = '00000000-0000-4000-8000-000000000002';
 const operationKey = (operation: ManifestOperation) => `${operation.method} ${operation.path}`;
@@ -90,7 +90,8 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
   }, userWrites: {
     status: { execute: async () => { throw new Error('Guard must reject before status writer executes'); } },
     role: { execute: async () => { throw new Error('Guard must reject before role writer executes'); } },
-  }, stats: { timeseries: async () => { throw new Error('Guard must reject before stats service executes'); } } } };
+  }, stats: { timeseries: async () => { throw new Error('Guard must reject before stats service executes'); } },
+  overview: { execute: async () => { throw new Error('Guard must reject before overview service executes'); } } } };
   const app = buildFastifyApp(services, auth, false, undefined, options);
   t.after(() => app.close());
   await app.ready();
@@ -100,8 +101,8 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
 test('ADM-T86: an empty delivery set requires no route before delivery is complete', async () => {
   await checkRouteDelivery(fakeApp([]), [], manifestOperations, false);
 });
-test('ADM-T86: stats overview is not delivered before ADMIN-BE-09', () => {
-  assert.equal(DELIVERED.includes('GET /api/v1/admin/stats/overview'), false);
+test('ADM-T86: stats overview is delivered by ADMIN-BE-09 while BE-10 delivery remains incomplete', () => {
+  assert.equal(DELIVERED.includes('GET /api/v1/admin/stats/overview'), true); assert.equal(COMPLETE, false);
 });
 
 test('ADM-T86: every selected manifest operation must exist and return anonymous 401 UNAUTHORIZED', async () => {

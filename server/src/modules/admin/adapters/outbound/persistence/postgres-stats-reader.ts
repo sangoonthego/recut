@@ -1,18 +1,18 @@
 import { sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { users, projects, jobs } from '../../../../../shared/database/schema';
-import type { AdminStatsReader, CoreStats, StatsPoint, JobsStats } from '../../../application/ports/stats-reader';
+import type { AdminStatsReader, AdminOverviewReader, OverviewQueries, CoreStats, StatsPoint, JobsStats, AiRunStats } from '../../../application/ports/stats-reader';
 import type { StatsMetric, StatsPeriod } from '../../../domain/statistics';
 import { jobStuckCutoff } from '../../../domain/job-statistics';
 
-export class PostgresAdminStatsReader implements AdminStatsReader {
-  constructor(private readonly database: RecutDatabase) {}
+export class PostgresAdminStatsReader implements AdminStatsReader, AdminOverviewReader {
+  constructor(private readonly database: RecutDatabase, private readonly executor: Pick<RecutDatabase, 'execute'> = database) {}
 
   async userAndProjectStats(period: StatsPeriod): Promise<CoreStats> {
     const from = period.from.toISOString(), to = period.to.toISOString();
     // A single statement provides one snapshot across both groups. Never select
     // content columns or multiply counts by joining users/projects/jobs together.
-    const result = await this.database.execute<CoreStats & Record<string, unknown>>(sql`
+    const result = await this.executor.execute<CoreStats & Record<string, unknown>>(sql`
       with user_counts as (
         select count(*)::int as total,
           count(*) filter (where created_at >= ${from}::timestamptz and created_at < ${to}::timestamptz)::int as new_in_range,
@@ -46,7 +46,7 @@ export class PostgresAdminStatsReader implements AdminStatsReader {
       jobs_created: { table: jobs, at: jobs.createdAt }, jobs_failed: { table: jobs, at: jobs.completedAt },
     }[metric];
     const day = sql`to_char(${source.at} at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')`;
-    const result = await this.database.execute<StatsPoint & Record<string, unknown>>(sql`
+    const result = await this.executor.execute<StatsPoint & Record<string, unknown>>(sql`
       select ${day} as date, count(*)::int as value from ${source.table}
       where ${source.at} >= ${period.from.toISOString()}::timestamptz and ${source.at} < ${period.to.toISOString()}::timestamptz
         ${metric === 'jobs_failed' ? sql`and ${jobs.status} = 'FAILED_FINAL' and ${jobs.completedAt} is not null` : sql``}
@@ -63,7 +63,7 @@ export class PostgresAdminStatsReader implements AdminStatsReader {
     const runMs = sql`(extract(epoch from (completed_at - started_at)) * 1000)::float8`;
     // One statement snapshot for period metrics AND global queue state. No joins
     // to projects or content reads; each grouped CTE has one row per grouping key.
-    const result = await this.database.execute<{ jobs: JobsStats }>(sql`
+    const result = await this.executor.execute<{ jobs: JobsStats }>(sql`
       with in_range as (
         select job_type, status, attempt, created_at, started_at, completed_at, error_code
         from jobs where created_at >= ${from}::timestamptz and created_at < ${to}::timestamptz
@@ -104,5 +104,36 @@ export class PostgresAdminStatsReader implements AdminStatsReader {
         'topErrorCodes', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'count', n) order by n desc, code asc) from errors), '[]'::jsonb),
         'retryRate', r.rate) as jobs from snapshot_counts q cross join retries r`);
     return result.rows[0].jobs;
+  }
+
+  async aiRunStats(period: StatsPeriod): Promise<AiRunStats[]> {
+    const result = await this.executor.execute<{ value: AiRunStats }>(sql`
+      with in_range as (
+        select capability, provider, model, status, latency_ms,
+          case when config->>'simulated' = 'true' then 'simulated'
+            when config->>'simulated' = 'false' then 'real' else 'unknown' end as provenance
+        from ai_runs where created_at >= ${period.from.toISOString()}::timestamptz and created_at < ${period.to.toISOString()}::timestamptz
+      ), grouped as (
+        select capability, provider, model, provenance, count(*)::int as n,
+          count(*) filter (where status = 'succeeded')::int as succeeded,
+          count(*) filter (where status = 'failed')::int as failed,
+          count(*) filter (where status = 'running')::int as running,
+          count(*) filter (where status is null)::int as unknown_status,
+          count(latency_ms)::int as sample_count,
+          percentile_cont(0.5) within group (order by latency_ms::float8) filter (where latency_ms is not null) as p50,
+          percentile_cont(0.95) within group (order by latency_ms::float8) filter (where latency_ms is not null) as p95
+        from in_range group by capability, provider, model, provenance
+      )
+      select jsonb_build_object('capability', capability, 'provider', provider, 'model', model, 'provenance', provenance,
+        'count', n, 'succeeded', succeeded, 'failed', failed, 'running', running, 'unknownStatus', unknown_status,
+        'failureRate', failed::float8 / nullif(succeeded + failed, 0),
+        'latencyMs', case when sample_count = 0 then null else jsonb_build_object('p50', p50, 'p95', p95, 'sampleCount', sample_count) end) as value
+      from grouped order by capability asc nulls last, provider asc nulls last, model asc nulls last, provenance asc nulls last`);
+    return result.rows.map(row => row.value);
+  }
+
+  withOverviewSnapshot<T>(action: (queries: OverviewQueries) => Promise<T>): Promise<T> {
+    return this.database.transaction(async tx => action(new PostgresAdminStatsReader(this.database, tx)),
+      { isolationLevel: 'repeatable read', accessMode: 'read only' });
   }
 }
