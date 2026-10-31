@@ -530,7 +530,7 @@ Phạm vi các file task con này là phạm vi tài liệu của chính task GO
 | 17 | [ADMIN-FE-04](ADMIN-FE-04.md) ★ | FE | Hộp thoại khóa/mở khóa và đổi role; 403 về `/app`, 401 về `/auth` | T71–T73, T84, T89 | FE-03 |
 | 18 | [ADMIN-FE-05](ADMIN-FE-05.md) | FE | Trang Jobs, AI runs, Nhật ký (điền lịch sử vào chi tiết user) | T74, T75, T85 | FE-01, FE-03 |
 | 19 | [ADMIN-INT-01](ADMIN-INT-01.md) ★ | INTEGRATION | E2E với harness riêng: DB do test sở hữu, hai danh tính thật, provider fake | E01–E06 | BE-05, BE-06, BE-09, BE-10, FE-02, FE-04, FE-05 |
-| 20 | [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md) ★ | INTEGRATION (ghi bên ngoài) | Áp migration `0006` lên Neon shared-dev sau khi xong phần admin: preflight chỉ đọc, xác nhận ghi riêng, áp một lần, xác minh danh mục chỉ đọc | ADM-N01–N12 | DB-01, INT-01 |
+| 20 | [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md) ★ | INTEGRATION (ghi bên ngoài) | Áp migration `0006` lên Neon shared-dev sau khi xong phần admin: preflight chỉ đọc, xác nhận ghi riêng, áp một lần, xác minh danh mục chỉ đọc | ADM-N01–N12 | DB-01 (chủ repo bỏ điều kiện INT-01 ngày 2026-10-31) |
 
 Ghi chú về thứ tự:
 
