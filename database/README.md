@@ -23,7 +23,7 @@ baseline for the approved 24-table model, so future generation does not recreate
 ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
 audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.
 The six legacy journal entries and snapshots remain unchanged; applying this migration to
-Neon shared-dev is a separate ADMIN-DB-APPLY-01 operation, not implied by repository validation.
+Neon shared-dev was a separate ADMIN-DB-APPLY-01 operation, not implied by repository validation.
 
 The original metadata directory was excluded by `.gitignore` and never committed. The restored
 six-entry journal uses the SQL introduction commit's timestamp with monotonic offsets; it does
@@ -54,9 +54,11 @@ Drizzle's migration ledger lives in its own `drizzle` schema and is not a busine
 [NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;
 [NEON-DB-01](README.md#neon-shared-development-database) initialized project `tiny-pond-22967474`, branch `shared-dev`
 (`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
-verified. All six accepted migrations and their exact ledger hashes/order match the repository.
-Independent read-only verification matches 23 business tables, 275 columns, 23 primary keys,
-52 RESTRICT foreign keys, nine uniques, 46 checks and 18 explicit indexes (50 including key indexes).
+verified. ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log` on 2026-10-31, so all seven accepted
+migrations and their exact ledger hashes/order match the repository; the first six ledger rows are unchanged.
+Independent read-only verification matches 24 business tables, 285 columns, 24 primary keys,
+54 RESTRICT foreign keys, nine uniques, 50 checks and both append-only triggers, enabled.
+Existing row counts are unchanged and `admin_audit_log` is empty.
 No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
 This is shared-development schema readiness, not staging/production or complete application E2E.
 
@@ -67,6 +69,22 @@ Credentials were not printed or persisted. Normal migration tooling reads whiche
 is loaded; it does **not** independently validate Neon branch identity or serialize external runners.
 Do not run `db:migrate` blindly against the active shared target. Future migration/data work needs
 its own approved task, direct target verification, preflight and recovery review; never use push/reset.
+
+### After pulling code that contains migration 0006
+
+1. Run `npm install`. Do not use `npm ci`: the lockfile is currently out of sync. Do not commit a lockfile change this produces.
+2. Keep your `.env`; do not copy `.env.example` over it. It needs `AUTH_MODE=dev` and a `RECUT_DEV_TOKEN` of at least 24 characters.
+3. On Neon shared-dev, do not migrate: 0006 is already applied. Run `npm run db:inspect` and expect 24 tables.
+4. On a local Compose database, run `npm run db:up`, `npm run db:migrate`, then `npm run db:inspect`.
+
+| What you see | Meaning | What to do |
+|---|---|---|
+| `Public table inventory mismatch`, Expected lacks `admin_audit_log` | Your code predates 0006 | Pull |
+| `Public table inventory mismatch`, Expected has `admin_audit_log`, found lacks it | That database has not applied 0006 | Local: run `db:migrate`. Neon: tell the repo owner |
+| `Migration history is ahead of or inconsistent with this checkout` | Your code is older than the database | Pull |
+| `relation "admin_audit_log" does not exist` | The database in use has not applied 0006 | As above |
+| 403 from an admin API | The account is not an admin. This is correct; the repo owner grants admin separately | Nothing |
+| `truncate users` or deleting an audit row is rejected | By design: `admin_audit_log` is append-only, and users with audit rows cannot be deleted | Do not bypass it |
 
 `npm run db:inspect` is read-only and loads `.env`; its table/version output is not a replacement
 for relational/ledger validation. Never run ordinary E2E or mutation-capable checks on shared-dev.

@@ -3,7 +3,7 @@ task_id: ADMIN-DB-APPLY-01
 task_type: INTEGRATION
 owner: SHARED
 feature: Apply admin_audit_log migration 0006 to the Neon shared-dev database (external mutation, after Admin P0)
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/ADMIN-DB-APPLY-01.md
   - database/README.md
@@ -219,5 +219,10 @@ Nên chạy task này trước ADMIN-GOV-CLOSE-01 để mốc Neon được ghi 
 
 ## Active teamwork summary
 
+- 2026-10-31, đã áp `0006` lên Neon shared-dev lúc 2026-10-31T09:37:37Z sau xác nhận ghi của chủ repo (đã báo nhóm, không tạo nhánh sao lưu). Thực hiện trực tiếp trong phiên chính, không qua agent riêng. Đích do chính Neon báo qua kết nối trực tiếp: project `tiny-pond-22967474`, branch `br-sweet-boat-b3p9u3p9`, endpoint `ep-noisy-snow-b36io6e9`, database `neondb`; URL trực tiếp chỉ nằm trong môi trường tiến trình, không in, không sửa `.env`.
+  - PREFLIGHT: 23 bảng, 275 cột, 23 PK, 52 FK RESTRICT, 9 unique, 46 check; 6 dòng sổ cái khớp hash và thứ tự; không có đối tượng của `0006`; không có phiên khác hay advisory lock; `job_type` lạ 0 dòng, email sai định dạng 0/1 user (ADM-N10); sha256 `339c36d677ff7f0f4ed92bec3e034b24b0a13c7a7034413ca65c14be17732815` khớp; `db:check` đạt. Cửa sổ khôi phục Neon CHƯA xác minh: máy không có `neonctl`, không đọc được bằng SQL.
+  - SAU KHI ÁP: `db:migrate` chạy một lần, exit 0. ADM-N01, N05–N09 đạt: 24 bảng, 285 cột, 24 PK, 54 FK RESTRICT, 9 unique, 50 check, hai index mới, function và hai trigger đang bật; sổ cái 7 dòng, 6 dòng đầu không đổi cả hash lẫn thời gian, dòng 7 là `0006`; `admin_audit_log` 0 dòng, số dòng bảng nghiệp vụ không đổi, không có GRANT PUBLIC; `db:inspect` exit 0 với 24 bảng đúng endpoint trên. Thử kết nối bằng đường đọc thật của backend trên phiên chỉ đọc: overview, timeseries, jobs, ai-runs, users, audit-log đều trả dữ liệu đạt contract; phiên từ chối thao tác ghi.
+  - GIỚI HẠN: không tạo được snapshot `--baseline` trước khi sửa vì file task đã được sửa trước đó. Không thử trigger bằng thao tác ghi trên shared-dev; hành vi chặn đã được chứng minh ở DB-01. Code `main` chỉ đọc mã, chưa chạy. `MIGRATE`: đúng một lần, không thử lại. Script và log ở thư mục tạm của phiên, ngoài repo. ADMIN_DB_APPLY_01_STATUS=APPLIED_VERIFIED, NEON_SHARED_DEV_HAS_0006=YES, PRODUCTION_BRANCH_CHANGED=NO, MIGRATION_SOURCE_CHANGED=NO, BUSINESS_BEHAVIOR_CHANGED=NO. CURRENT-STATE UPDATED: NO — chuyển cho ADMIN-GOV-CLOSE-01; sự kiện cần ghi: Neon shared-dev có `0006`, 24 bảng, 7 migration, áp ngày 2026-10-31.
+- 2026-10-31, quyết định của chủ repo: áp `0006` và kiểm tra kết nối trước khi push nhánh ("hãy cập nhật noen rồi kiểm tra kết nối thử rồi mới push nhánh"), tức bỏ điều kiện [ADMIN-INT-01](ADMIN-INT-01.md) ở cổng phụ thuộc cho riêng task này. Các điều kiện khác giữ nguyên: DB-01 đã ACCEPTED, migration đã commit, preflight chỉ đọc trước, xác nhận ghi riêng. Hệ quả: E2E của INT-01 sẽ chạy sau khi shared-dev đã có `0006`.
 - 2026-10-31, theo yêu cầu của chủ repo: thêm báo trước cho nhóm và kiểm tra `job_type` ở preflight (ADM-N10, N11); rà lại hướng dẫn khi nhóm pull code, thêm bảng tổ hợp code và DB, cảnh báo `db:migrate`, sửa `README.md` gốc (ADM-N12). Mô phỏng trên Testcontainers: dữ liệu hiện có giữ nguyên từng byte, sáu dòng sổ cái không đổi, chạy lại là no-op. Chưa chạm Neon.
 - 2026-10-28: task được chuẩn bị theo yêu cầu của chủ repo (áp `0006` lên Neon sau khi xong phần admin); `READY`, chưa chạy. Chưa chạm DB, mã, migration hay cấu hình. Preflight chỉ đọc cần lệnh "bắt đầu"; quyền ghi cần xác nhận riêng.

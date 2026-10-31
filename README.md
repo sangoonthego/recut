@@ -17,8 +17,8 @@ guaranteed uplift.
   explicit workflows, and an in-process Product Profile dispatcher.
 - `contracts/`: canonical OpenAPI 3.1 and JSON Schema 2020-12, Ajv runtime validation and
   generated TypeScript types.
-- `database/`: executable 23-table PostgreSQL 18 + pgvector physical model through Drizzle,
-  `node-postgres`, and six reviewed migrations. pg-boss remains deferred.
+- `database/`: executable 24-table PostgreSQL 18 + pgvector physical model through Drizzle,
+  `node-postgres`, and seven reviewed migrations. pg-boss remains deferred.
 - `ai/`: deterministic TypeScript capabilities plus an optional OpenAI adapter behind the same
   provider boundary. Node owns orchestration; future local
   ML/video work uses Python 3.12, PyTorch, Diffusers and PEFT behind an internal boundary.
@@ -108,7 +108,9 @@ npm run db:migrate
 
 PostgreSQL uses port `5432` by default (`POSTGRES_PORT` in `.env`). Run migrations after
 initial setup or when new reviewed migrations are added. Existing data is not reset by
-these commands.
+these commands. Never run `npm run db:migrate` while `DATABASE_URL` points to Neon shared-dev:
+it would apply pending migrations outside the approved process. See the
+[database guide](database/README.md#neon-shared-development-database).
 
 ### 3. Start the backend — terminal 1
 
