@@ -27,8 +27,9 @@ const manifestOperations = manifest.publicOperations;
 const DELIVERED: readonly string[] = ['GET /api/v1/me', 'GET /api/v1/admin/audit-log',
   'GET /api/v1/admin/users', 'GET /api/v1/admin/users/{userId}',
   'PATCH /api/v1/admin/users/{userId}/status', 'PATCH /api/v1/admin/users/{userId}/role',
-  'GET /api/v1/admin/stats/timeseries', 'GET /api/v1/admin/stats/overview'];
-const COMPLETE = false;
+  'GET /api/v1/admin/stats/timeseries', 'GET /api/v1/admin/stats/overview',
+  'GET /api/v1/admin/jobs', 'GET /api/v1/admin/ai-runs'];
+const COMPLETE = true;
 const fixtureId = '00000000-0000-4000-8000-000000000002';
 const operationKey = (operation: ManifestOperation) => `${operation.method} ${operation.path}`;
 const nonAdminToken = 'delivery-marketer-test-only-token';
@@ -73,7 +74,7 @@ function fakeApp(operations: readonly ManifestOperation[], statusCode = 401, cod
   };
 }
 
-test('ADM-T86: current delivery set is checked against the same assembled app used by Swagger tests', async t => {
+function deliveryApp(omit?: 'jobs' | 'aiRuns') {
   const token = 'route-delivery-test-only-token-1234567890';
   const owner = '00000000-0000-4000-8000-000000000001';
   const service = {
@@ -91,8 +92,13 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
     status: { execute: async () => { throw new Error('Guard must reject before status writer executes'); } },
     role: { execute: async () => { throw new Error('Guard must reject before role writer executes'); } },
   }, stats: { timeseries: async () => { throw new Error('Guard must reject before stats service executes'); } },
-  overview: { execute: async () => { throw new Error('Guard must reject before overview service executes'); } } } };
-  const app = buildFastifyApp(services, auth, false, undefined, options);
+  overview: { execute: async () => { throw new Error('Guard must reject before overview service executes'); } },
+  jobs: { list: async () => { throw new Error('Guard must reject before jobs service executes'); } },
+  aiRuns: { list: async () => { throw new Error('Guard must reject before AI runs service executes'); } } } };
+  return buildFastifyApp({ ...services, admin: { ...services.admin, ...(omit ? { [omit]: undefined } : {}) } }, auth, false, undefined, options);
+}
+test('ADM-T86: current delivery set is checked against the same assembled app used by Swagger tests', async t => {
+  const app = deliveryApp();
   t.after(() => app.close());
   await app.ready();
   await checkRouteDelivery(app, DELIVERED, manifestOperations, COMPLETE);
@@ -101,8 +107,23 @@ test('ADM-T86: current delivery set is checked against the same assembled app us
 test('ADM-T86: an empty delivery set requires no route before delivery is complete', async () => {
   await checkRouteDelivery(fakeApp([]), [], manifestOperations, false);
 });
-test('ADM-T86: stats overview is delivered by ADMIN-BE-09 while BE-10 delivery remains incomplete', () => {
-  assert.equal(DELIVERED.includes('GET /api/v1/admin/stats/overview'), true); assert.equal(COMPLETE, false);
+test('ADM-T86/T88: ADMIN-BE-10 completes delivery of exactly all ten manifest operations', () => {
+  assert.equal(COMPLETE, true); assert.equal(DELIVERED.length, 10);
+  assert.deepEqual([...DELIVERED].sort(), manifestOperations.map(operationKey).sort());
+});
+
+test('ADM-T88: removing each ops capability from a real app produces Missing delivered route', async t => {
+  for (const missing of ['jobs', 'aiRuns'] as const) {
+    const key = missing === 'jobs' ? 'GET /api/v1/admin/jobs' : 'GET /api/v1/admin/ai-runs';
+    // First prove the actual app has both routes; then assemble it with one omitted.
+    const full = deliveryApp(); t.after(() => full.close()); await full.ready();
+    assert.equal(full.hasRoute({ method: 'GET', url: '/api/v1/admin/jobs' }), true);
+    assert.equal(full.hasRoute({ method: 'GET', url: '/api/v1/admin/ai-runs' }), true);
+    const app = deliveryApp(missing);
+    t.after(() => app.close()); await app.ready();
+    await assert.rejects(checkRouteDelivery(app, DELIVERED, manifestOperations, COMPLETE),
+      { message: 'Missing delivered route: ' + key });
+  }
 });
 
 test('ADM-T86: every selected manifest operation must exist and return anonymous 401 UNAUTHORIZED', async () => {

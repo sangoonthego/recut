@@ -49,3 +49,7 @@ export type { JobMeasurement, JobTypeStats, JobsStats } from './application/port
 export type { AiRunStats, OverviewQueries, AdminOverviewReader } from './application/ports/stats-reader';
 export { GetOverview } from './application/use-cases/get-overview';
 export { registerAdminOverviewRoutes } from './adapters/inbound/http/overview-routes';
+export type { JobListQuery, AiRunListQuery, AdminJobRecord, AdminAiRunRecord, AdminJobReader, AdminAiRunReader } from './application/ports/ops-reader';
+export { AdminJobsService, AdminAiRunsService } from './application/use-cases/list-ops';
+export { PostgresAdminOpsReader } from './adapters/outbound/persistence/postgres-ops-reader';
+export { registerAdminJobsRoutes, registerAdminAiRunsRoutes } from './adapters/inbound/http/ops-routes';

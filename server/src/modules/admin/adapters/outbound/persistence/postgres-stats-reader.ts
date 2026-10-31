@@ -4,6 +4,7 @@ import { users, projects, jobs } from '../../../../../shared/database/schema';
 import type { AdminStatsReader, AdminOverviewReader, OverviewQueries, CoreStats, StatsPoint, JobsStats, AiRunStats } from '../../../application/ports/stats-reader';
 import type { StatsMetric, StatsPeriod } from '../../../domain/statistics';
 import { jobStuckCutoff } from '../../../domain/job-statistics';
+import { aiRunProvenance } from './ai-run-provenance';
 
 export class PostgresAdminStatsReader implements AdminStatsReader, AdminOverviewReader {
   constructor(private readonly database: RecutDatabase, private readonly executor: Pick<RecutDatabase, 'execute'> = database) {}
@@ -110,8 +111,7 @@ export class PostgresAdminStatsReader implements AdminStatsReader, AdminOverview
     const result = await this.executor.execute<{ value: AiRunStats }>(sql`
       with in_range as (
         select capability, provider, model, status, latency_ms,
-          case when config->>'simulated' = 'true' then 'simulated'
-            when config->>'simulated' = 'false' then 'real' else 'unknown' end as provenance
+          ${aiRunProvenance} as provenance
         from ai_runs where created_at >= ${period.from.toISOString()}::timestamptz and created_at < ${period.to.toISOString()}::timestamptz
       ), grouped as (
         select capability, provider, model, provenance, count(*)::int as n,
