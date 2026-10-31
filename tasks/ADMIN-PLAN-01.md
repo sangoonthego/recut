@@ -122,6 +122,7 @@ lại cùng logical schema hay không.
 | D11 | Một predicate duy nhất cho "admin hoạt động": `role = 'admin' AND coalesce(status, 'active') = 'active'`. Dùng giống hệt ở guard, truy vấn khóa/đếm admin, đích của CLI và mọi test. "User hoạt động" nói chung là `coalesce(status, 'active') = 'active'`; "bị khóa" là `status = 'disabled'` |
 | D12 | Mọi thao tác ghi quản trị (đổi role, đổi status, CLI) được tuần tự hóa bằng một advisory lock giao dịch chung, lấy trước mọi khóa dòng user. Actor được đọc lại trong transaction sau khi giữ lock. Transaction này luôn mở ở `READ COMMITTED` tường minh, không phụ thuộc mặc định của phiên, để câu lệnh đọc sau khi giữ lock thấy dữ liệu đã commit trong lúc chờ |
 | D13 | `LAST_ADMIN_PROTECTED` là kiểm tra bất biến phòng thủ: khi actor đã được kiểm tra lại là admin hoạt động và không được tự thao tác, ít nhất actor còn lại nên API không đạt được lỗi này; test ở tầng use-case. Có thể bỏ mã lỗi này nếu người duyệt không muốn giữ |
+| D14 | `Sidebar` được gọi `GET /api/v1/me` để biết có hiện menu Quản trị hay không, trên mọi trang đã đăng nhập trừ trang demo. Kết quả được dùng chung qua một query TanStack duy nhất, không gọi lặp khi đã có kết quả và không sao chép sang Zustand |
 
 ### Chức năng
 
@@ -299,6 +300,70 @@ Hệ quả đã chốt cho hai thao tác đồng thời (ví dụ A và B hạ q
 bên còn lại, sau khi đọc lại actor, nhận 403 (đã bị hạ quyền) hoặc 401 (đã bị khóa), không nhất thiết
 409. Trạng thái cuối luôn còn đúng một admin hoạt động.
 
+### Gợi ý cho người làm FE
+
+Phần này tóm tắt hành vi backend đã giao (đến commit `93347ce`) để làm FE nhanh hơn. Đây là gợi ý, không thay đổi các quyết định D1–D14. Nếu có khác biệt thì `contracts/openapi/public.json` và `contracts/schemas/admin.json` thắng.
+
+**Áp dụng cho mọi API admin**
+
+| Chủ đề | Backend làm gì | Gợi ý cho FE |
+|---|---|---|
+| Lỗi | Body gồm `code`, `message`, `details`, `requestId`, `retryable`; `details` luôn là `{}` | Rẽ nhánh theo `code`, không theo `message` |
+| 401 và 403 | Tài khoản bị khóa hoặc token sai: 401. Đã đăng nhập nhưng không phải admin: 403 | 401 đi theo luồng xác thực hiện có; 403 làm mới `/me` và về `/app`. Không gộp hai trường hợp |
+| Query strict | Tham số lạ hoặc lặp trả 422. Giá trị rỗng của `role`, `status`, `page`, `type`, `userId` cũng trả 422 | Bỏ hẳn khóa khi bộ lọc trống, không gửi `key=` |
+| Phân trang | `page` mặc định 1, `pageSize` mặc định 20, tối đa 100. Trang vượt cuối trả `items: []` với `total` vẫn đúng | Dùng `total` để tính số trang; khi `items` rỗng mà `total > 0` thì quay về trang hợp lệ |
+| Thời gian | `from`, `to` phải là UTC đuôi `Z`, lọc theo `[from, to)`; `from >= to` trả 422 | Đổi ngày người dùng chọn sang UTC bằng `toISOString()`; không gửi `+07:00` |
+| Giá trị `null` | Tỷ lệ và phân vị không có mẫu trả `null` (D10); `0` là số thật | Hiển thị `null` là "chưa có dữ liệu", không dùng `?? 0` |
+| `job_type` lạ | Một dòng có `job_type` ngoài contract làm overview và các trang danh sách job có chứa dòng đó trả 500 an toàn | Hiện trạng thái lỗi có nút thử lại, không coi là mất quyền |
+
+**ADMIN-FE-01**
+
+- Dùng một hook `useMe` với một query key cho cả `Sidebar` và guard, để cả hai chỉ tốn một request (D14). Mặc định `staleTime` của app là 15 giây nên guard mount lại sẽ gọi lại; gợi ý đặt khoảng 5 phút và làm mới khi API admin trả 403.
+- Tắt `useMe` trên `/app/projects/demo/*`, vì các test demo khẳng định không có request nào.
+- Hai test R00 trong `tests/frontend/app-routing.test.tsx` trên `/app` và `/app/projects` cần bỏ qua đúng `/api/v1/me`. File này đã nằm trong `allowed_paths`.
+- Khi đang tải `/me` hoặc `/me` lỗi 5xx thì không chuyển hướng, để admin tải lại trang không bị đẩy về `/app`.
+- Ở chế độ supabase, `/me` lỗi 5xx làm `AuthenticatedAppShell` hiện màn lỗi cho cả app, do `src/api/client.ts` phát sự kiện `unavailable`. Đây là chính sách có sẵn, nằm ngoài phạm vi task này.
+- `searchItems` trong `Sidebar` là hằng số cấp module; đừng để lộ mục Quản trị cho non-admin qua Ctrl+K.
+
+**ADMIN-FE-02**
+
+- Overview nhận đúng một tham số `range`; timeseries nhận `metric` và `range`, cả hai bắt buộc.
+- `points` của timeseries là chuỗi thưa, chỉ có ngày có dữ liệu. Biểu đồ phải tự thêm các ngày thiếu với giá trị 0. `date` là `YYYY-MM-DD` theo UTC+7, nên dùng trực tiếp, đừng đổi múi giờ lần nữa.
+- Kỳ là kỳ trượt: `24h` có tối đa 2 điểm, `7d` tối đa 8, `30d` tối đa 31. Ngày đầu và ngày cuối chỉ chứa một phần ngày, nên biểu đồ có thể tụt ở hai đầu dù dữ liệu đúng.
+- `users.total`, `users.disabled`, `users.byRole`, `projects.total`, `projects.byStatus`, `jobs.queued`, `jobs.running`, `jobs.stuck` là ảnh chụp hiện tại, không đổi theo `range`. Nên ghi chú để người xem không hiểu nhầm.
+- `byRole` luôn đủ ba khóa. `projects.byStatus`, `jobs.byType` và `byType[].byStatus` chỉ có nhóm tồn tại; `projects.byStatus` có thể có khóa `UNKNOWN`.
+- `waitMs`, `runMs`, `successRate` nằm trong từng phần tử `jobs.byType`, không có số tổng. `aiRuns` có thể có `capability`, `provider`, `model` bằng `null`; hiển thị thành nhóm riêng, đừng bỏ.
+- Tổng AI "thật" chỉ cộng nhóm `provenance = real`. `unknown` không bao giờ được tính là `real`.
+- `generatedAt` bằng `to`.
+
+**ADMIN-FE-03**
+
+- `q` tìm một phần của email hoặc họ tên, không phân biệt hoa thường; `q` rỗng bị bỏ qua.
+- `sort` nhận `createdAt_desc` (mặc định), `createdAt_asc`, `email_asc`, `lastActivityAt_desc`; `lastActivityAt` `null` xếp cuối.
+- `role` và `status` trong DTO không bao giờ `null`, backend đã chuẩn hóa (D7). `fullName` và `lastActivityAt` có thể `null`.
+- `userId` sai định dạng trả 422, user không tồn tại trả 404; nên có hai trạng thái khác nhau.
+
+**ADMIN-FE-04**
+
+- Body: `{ status, reason }` hoặc `{ role, reason }`, không có khóa nào khác. `reason` dài 10–500 ký tự.
+- `role` chỉ nhận `marketer` hoặc `admin`; gán `reviewer` trả 422 (D1). User đang là `reviewer` vẫn hiển thị đúng role, chỉ không có lựa chọn gán.
+- Lỗi 409 theo `code`: `SELF_MODIFICATION_FORBIDDEN`, `STATUS_UNCHANGED` hoặc `ROLE_UNCHANGED`, `LAST_ADMIN_PROTECTED`. Thứ tự backend kiểm tra: 404, tự thao tác, giá trị không đổi, còn admin cuối.
+- So `me.id` với id của user đích để vô hiệu nút trên chính mình; backend vẫn chặn độc lập.
+- Hai admin thao tác đồng thời có thể làm một bên nhận 401 hoặc 403 thay vì 409, nên phải xử lý được cả hai.
+- Response 200 là `AdminUserRow`, không phải `AdminUserDetail`. Sau khi thành công nên invalidate cả danh sách và chi tiết thay vì ghép tay.
+
+**ADMIN-FE-05**
+
+- Jobs lọc theo `type`, `status`, `userId`, `from`, `to`. AI runs lọc theo `capability`, `provider`, `status`, `from`, `to`. Audit lọc theo `actorId`, `targetUserId`, `action` (`user.status_changed`, `user.role_changed`), `from`, `to`. Cả ba mới nhất trước.
+- `capability`, `provider` so khớp chính xác và phân biệt hoa thường, không có tìm một phần. Nếu dùng ô nhập tự do, người dùng cần gõ đúng từng ký tự.
+- Không lọc được AI run có `status` `null`; các dòng đó chỉ hiện khi không lọc `status`.
+- `userId` không tồn tại trả danh sách rỗng, không phải 404.
+- `before`, `after` của audit chỉ chứa trường bị đổi. `actorKind = system` đi cùng `actorId` `null`, nên phải hiển thị được dòng không có người thực hiện.
+
+**Chạy và kiểm thử**
+
+Mặc định test bằng mock transport (`tests/frontend/baseline-harness.tsx`), không cần backend hay Docker. Nếu cần backend thật, phải xác nhận `DATABASE_URL` trỏ tới DB local: `.env` có thể trỏ Neon shared-dev và migration `0006` chỉ được áp lên đó ở ADMIN-DB-APPLY-01. Liên hệ người làm BE để được hỗ trợ cấp admin đầu tiên.
+
 ## Test Contract (kế thừa cho task BE và FE)
 
 Mỗi case viết thành test trước khi có code sản phẩm; Given/When/Then rút gọn.
@@ -416,7 +481,10 @@ Mỗi case viết thành test trước khi có code sản phẩm; Given/When/The
 | ADM-N06 | Trigger | Function và hai trigger (mức dòng `BEFORE UPDATE OR DELETE`, mức câu lệnh `BEFORE TRUNCATE`) tồn tại và bật; xác minh bằng danh mục, không ghi hay xóa trên shared-dev |
 | ADM-N07 | Sổ cái | Bảy dòng; sáu dòng đầu y nguyên; dòng bảy là `0006` với hash của repo |
 | ADM-N08 | Không tác dụng phụ | Bảng mới 0 dòng; số dòng bảng nghiệp vụ không đổi; không GRANT PUBLIC; production, `.env` không đổi; không lộ bí mật |
-| ADM-N09 | `db:inspect` chỉ đọc | Exit 0 với kiểm kê 24 bảng |
+| ADM-N09 | `db:inspect` chỉ đọc | Exit 0 với kiểm kê 24 bảng, đúng đích đã xác minh |
+| ADM-N10 | Preflight tương thích dữ liệu | Đã kiểm `job_type` và email theo contract; dòng lạ thì dừng chờ chủ repo, không sửa dữ liệu |
+| ADM-N11 | Báo trước cho nhóm | Thông báo được trình ở preflight; xác nhận ghi nêu rõ đã gửi; có thông báo sau khi xong |
+| ADM-N12 | Hướng dẫn sau khi pull code | `database/README.md` và `README.md` khớp bảng tổ hợp code và DB; có cảnh báo `db:migrate` trên Neon |
 
 ## Out of Scope
 
@@ -462,14 +530,14 @@ Phạm vi các file task con này là phạm vi tài liệu của chính task GO
 | 17 | [ADMIN-FE-04](ADMIN-FE-04.md) ★ | FE | Hộp thoại khóa/mở khóa và đổi role; 403 về `/app`, 401 về `/auth` | T71–T73, T84, T89 | FE-03 |
 | 18 | [ADMIN-FE-05](ADMIN-FE-05.md) | FE | Trang Jobs, AI runs, Nhật ký (điền lịch sử vào chi tiết user) | T74, T75, T85 | FE-01, FE-03 |
 | 19 | [ADMIN-INT-01](ADMIN-INT-01.md) ★ | INTEGRATION | E2E với harness riêng: DB do test sở hữu, hai danh tính thật, provider fake | E01–E06 | BE-05, BE-06, BE-09, BE-10, FE-02, FE-04, FE-05 |
-| 20 | [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md) ★ | INTEGRATION (ghi bên ngoài) | Áp migration `0006` lên Neon shared-dev sau khi xong phần admin: preflight chỉ đọc, xác nhận ghi riêng, áp một lần, xác minh danh mục chỉ đọc | ADM-N01–N09 | DB-01, INT-01 |
+| 20 | [ADMIN-DB-APPLY-01](ADMIN-DB-APPLY-01.md) ★ | INTEGRATION (ghi bên ngoài) | Áp migration `0006` lên Neon shared-dev sau khi xong phần admin: preflight chỉ đọc, xác nhận ghi riêng, áp một lần, xác minh danh mục chỉ đọc | ADM-N01–N12 | DB-01, INT-01 |
 
 Ghi chú về thứ tự:
 
 - BE-01 chạy ngay sau CONTRACT-01 và trước DB-01 để `npm test` không đỏ vì số operation khi các task sau chạy.
 - Task FE kiểm thử bằng mock transport sau khi contract `FROZEN`; không buộc chờ BE cho tới ADMIN-INT-01 (lần tích hợp thật đầu tiên).
 - Không bao giờ hai task cùng ghi một tập file. Không dùng worktree hay bản sao nguồn lồng trong ReCut (AGENTS cấm); chạy tuần tự trên cùng một checkout.
-- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T92, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13, ADM-N01–N09) được định nghĩa trong
+- Case-ID mới ngoài bảng Test Contract gốc (T66–T69, T76–T92, ADM-D01–D04, ADM-E01–E06, ADM-C01–C13, ADM-N01–N12) được định nghĩa trong
   chính file task tương ứng và tóm tắt ở mục "Case-ID bổ sung" của Test Contract; mỗi file ánh xạ Case-ID sang file test cụ thể.
 - Phát hiện khi chia task: `tests/backend-swagger.test.ts` (BE) và `tests/governance/api-contracts.test.mjs` (GOV) ghim số operation công khai
   (26) và kiểm kê route; thêm 10 operation làm chúng lỗi, nên cần CONTRACT-01 mở rộng kiểm kê và BE-01 căn test BE.
@@ -563,3 +631,5 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report).
   vì guard của BE-02 chỉ bao route đăng ký qua `registerAdminRoutes`. Chỉ siết kiểm thử; không đổi ngữ nghĩa D1–D13, contract hay DB.
 - 2026-10-28, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-04: đồng bộ ADM-T92 (bốn kiểu `sort` của `GET /admin/users`, mặc định `createdAt_desc`, `id` phụ, NULL cuối, `sort` lạ → 422) vào bảng Case-ID bổ sung, danh sách Case-ID mới và hàng BE-04. T92 đã được thêm vào task record của BE-04 và chứng minh ở HTTP lẫn SQL; sort đã được duyệt ngày 2026-10-27 và nằm trong manifest `admin-contract-v1` (`postSpecOwnerDecisions.userSort`). Chỉ đồng bộ tài liệu; không đổi ngữ nghĩa D1–D13, contract hay DB.
 - 2026-10-30, theo yêu cầu của chủ repo sau khi chấp nhận ADMIN-BE-06: D12 ghi rõ transaction của lock chung luôn mở ở `READ COMMITTED` tường minh. Giả định này trước đó chưa được ghi và chưa được ép: dưới mặc định phiên `REPEATABLE READ`, hai CLI đồng thời đã tạo hai admin hoạt động. Đã sửa trong helper ở commit `967bcb9`. Làm rõ cơ chế của D12, không đổi kết quả nghiệp vụ, contract hay DB.
+- 2026-10-31, theo yêu cầu của chủ repo: thêm D14 (`Sidebar` được gọi `/me`, kết quả dùng chung) và mục "Gợi ý cho người làm FE", vì chủ repo chỉ làm BE và phần FE do người khác đảm nhận. Mục gợi ý chỉ tóm tắt hành vi backend đã giao; không đổi D1–D13, contract hay DB.
+- 2026-10-31, theo yêu cầu của chủ repo: thêm ADM-N10–N12 cho ADMIN-DB-APPLY-01 (kiểm tra dữ liệu ở preflight, báo trước cho nhóm, hướng dẫn sau khi pull code). Không đổi D1–D14, contract hay DB.

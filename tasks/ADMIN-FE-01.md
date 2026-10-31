@@ -10,6 +10,7 @@ allowed_paths:
   - src/app/router/AppRouter.tsx
   - src/layout/Sidebar.tsx
   - tests/frontend/admin-foundation.test.tsx
+  - tests/frontend/app-routing.test.tsx
 protected_paths:
   - server/**
   - ai/**
@@ -134,5 +135,6 @@ Trường `CURRENT-STATE UPDATED` ghi `NO` kèm lý do "chuyển cho ADMIN-GOV-C
 
 ## Active teamwork summary
 
+- 2026-10-31: chủ repo chốt Sidebar được gọi API lấy thông tin tài khoản và kết quả được dùng chung để tránh request lặp. Vì vậy thêm `tests/frontend/app-routing.test.tsx` vào `allowed_paths`, chỉ để hai test R00 trên `/app` và `/app/projects` bỏ qua đúng `/api/v1/me`; test trang demo vẫn khẳng định không có request.
 - 2026-10-27: task được chuẩn bị từ ADMIN-PLAN-01 đã duyệt; `READY`, chưa chạy. Chưa sửa code, contract hay schema.
 - 2026-10-27, sửa theo review kế hoạch chia task: cổng phụ thuộc; FE kiểm thử bằng mock transport sau khi contract FROZEN, không bắt buộc chờ BE.
