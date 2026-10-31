@@ -454,7 +454,12 @@ export function validateSuccessorFreeze(predecessorManifest, successorManifest, 
 }
 
 /** Structural OpenAPI validation alone does not validate every unused 3.1 Schema Object. */
-export function validateJsonSchemas(foundation, documents, admin = JSON.parse(readCanonicalSource(adminSchemaPath))) {
+export function validateJsonSchemas(foundation, documents, admin = JSON.parse(readCanonicalSource(adminSchemaPath)), standaloneSchemas = []) {
+  // Keep the Admin schema argument and develop's standalone-schema array callers.
+  if (Array.isArray(admin)) {
+    standaloneSchemas = admin;
+    admin = JSON.parse(readCanonicalSource(adminSchemaPath));
+  }
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
   const foundationUrl = new URL('../contracts/schemas/foundation.json', import.meta.url).href;
@@ -469,6 +474,11 @@ export function validateJsonSchemas(foundation, documents, admin = JSON.parse(re
     ajv.getSchema(`${adminUrl}#/$defs/${pointerToken(name)}`);
   }
   for (const { url, document } of documents) ajv.addSchema(document, url);
+  for (const { url, document } of standaloneSchemas) ajv.addSchema(document, url);
+  for (const { url, document } of standaloneSchemas) {
+    ajv.getSchema(url);
+    for (const name of Object.keys(document.$defs ?? {})) ajv.getSchema(`${url}#/$defs/${pointerToken(name)}`);
+  }
 
   // Compile schema roots; Ajv handles nested keywords/refs. Do not interpret examples as schemas.
   const visit = (value, pointer, url) => {
@@ -499,7 +509,10 @@ export async function runContracts(mode = 'check') {
     documents.push({ name, url: input.href, document: JSON.parse(await readFile(input, 'utf8')) });
   }
   const foundation = JSON.parse(await readFile(new URL('../contracts/schemas/foundation.json', import.meta.url), 'utf8'));
-  validateJsonSchemas(foundation, documents);
+  const generationContextUrl = new URL('../contracts/schemas/generation-context-v1.json', import.meta.url);
+  validateJsonSchemas(foundation, documents, [{ url: generationContextUrl.href,
+    document: JSON.parse(await readFile(generationContextUrl, 'utf8')) }]);
+  console.log('generation-context-v1: validate passed (review candidate; not frozen)');
 
   const csUrl = new URL('../contracts/frozen/control-script-v1.json', import.meta.url);
   const csRaw = await readFile(csUrl, 'utf8');
