@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -114,40 +114,105 @@ function assertInventory(actual, expected, name) {
     'Frozen inventory drift: ' + name);
 }
 
+const deliveryRegistryPath = 'contracts/delivery-registry.json';
+
+function canonicalDeliveryRegistry() {
+  try {
+    return JSON.parse(readCanonicalSource(deliveryRegistryPath));
+  } catch (error) {
+    if (error.code === 'ENOENT') return { entries: [] };
+    throw error;
+  }
+}
+
+function normalizeDeliveryRegistry(registry, scriptManifest, scriptPlanned) {
+  const entries = Array.isArray(registry) ? registry : (registry?.entries ?? []);
+  requireContract(Array.isArray(entries), 'Invalid delivery registry');
+  const map = new Map();
+  const operationIds = new Set();
+  for (const entry of entries) {
+    requireContract(entry && typeof entry.taskId === 'string' && entry.taskId.trim().length > 0
+      && entry.taskId !== scriptManifest.taskId && Array.isArray(entry.operations),
+    'Invalid delivery registry entry');
+    for (const op of entry.operations) {
+      requireContract(op && typeof op.method === 'string' && typeof op.path === 'string'
+        && typeof op.operationId === 'string' && typeof op.digest === 'string',
+      'Invalid delivery registry operation');
+      const key = op.method.toUpperCase() + ' ' + op.path;
+      requireContract(!scriptPlanned.has(key) && !map.has(key), 'Unreviewed contract-only operation: ' + key);
+      requireContract(!operationIds.has(op.operationId), 'Duplicate operationId: ' + op.operationId);
+      operationIds.add(op.operationId);
+      map.set(key, { taskId: entry.taskId, method: op.method.toUpperCase(), path: op.path, operationId: op.operationId, digest: op.digest });
+    }
+  }
+  return map;
+}
+
 // Freeze-time delivery metadata is not runtime implementation evidence. Only these reviewed
 // operations may be absent; old routes can never acquire an exemption through a new annotation.
-export function publicOperationInventory(document, manifest, operationDigests) {
+export function publicOperationInventory(document, manifest, operationDigests, registry) {
   requireContract(manifest.taskId === 'CS-CONTRACT-01' && ['REVIEW', 'FROZEN'].includes(manifest.status),
     'Invalid Control Script freeze manifest');
   const effective = operationDigests ?? canonicalOperationDigests(manifest);
   const implemented = [], contractOnly = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
+  const registryPlanned = normalizeDeliveryRegistry(registry ?? canonicalDeliveryRegistry(), manifest, planned);
+  let seenScriptPlanned = 0;
+  const seenRegistryKeys = new Set();
   for (const [path, item] of Object.entries(document.paths)) {
     for (const method of Object.keys(item).filter(m => methods.includes(m))) {
       const operation = item[method], key = method.toUpperCase() + ' ' + path;
       requireContract(!ids.has(operation.operationId), 'Duplicate operationId: ' + operation.operationId);
       ids.add(operation.operationId);
       const delivery = operation['x-recut-delivery'], expected = planned.get(key);
-      if (delivery || expected) {
+      const regExpected = registryPlanned.get(key);
+      if (expected || delivery?.taskId === manifest.taskId) {
         requireContract(expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
           && delivery?.status === 'contract-only'
           && (effective.get(key) ?? expected.digest) === contractDigest(operation),
         'Unreviewed contract-only operation: ' + key);
         contractOnly.push(key);
+        seenScriptPlanned++;
+      } else if (delivery || regExpected) {
+        requireContract(regExpected && regExpected.operationId === operation.operationId
+          && delivery?.taskId === regExpected.taskId
+          && delivery?.status === 'contract-only'
+          && regExpected.digest === contractDigest(operation),
+        'Unreviewed contract-only operation: ' + key);
+        contractOnly.push(key);
+        seenRegistryKeys.add(key);
       } else implemented.push(key);
     }
   }
-  requireContract(contractOnly.length === planned.size, 'Missing reviewed Control Script operation');
+  for (const key of registryPlanned.keys()) {
+    requireContract(seenRegistryKeys.has(key), 'Unreviewed contract-only operation: ' + key);
+  }
+  requireContract(seenScriptPlanned === planned.size, 'Missing reviewed Control Script operation');
   return { implemented: implemented.sort(), contractOnly: contractOnly.sort() };
 }
 
-export function assertRouteCoverage(routes, document, manifest, operationDigests) {
-  const inventory = publicOperationInventory(document, manifest, operationDigests);
+export function assertRouteCoverage(routes, document, manifest, operationDigests, registry) {
+  const inventory = publicOperationInventory(document, manifest, operationDigests, registry);
   const registered = new Set(routes);
   for (const key of inventory.implemented) requireContract(registered.has(key), 'Missing implemented route: ' + key);
   const all = new Set([...inventory.implemented, ...inventory.contractOnly]);
   for (const key of registered) requireContract(all.has(key), 'Uncontracted route: ' + key);
+}
+
+export function scanServerRoutes(rootDir, parseRoutes) {
+  const files = ['server/src/fastify-app.ts'];
+  for (const entry of readdirSync(resolve(rootDir, 'server/src/modules'), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const candidate = `server/src/modules/${entry.name}/adapters/inbound/http/routes.ts`;
+    try {
+      readFileSync(resolve(rootDir, candidate), 'utf8');
+      files.push(candidate);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  return files.flatMap(file => parseRoutes(readFileSync(resolve(rootDir, file), 'utf8'), file));
 }
 
 export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest,

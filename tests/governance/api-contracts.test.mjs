@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import ts from 'typescript';
-import { assertGeneratedCurrent, validateJsonSchemas, publicOperationInventory, assertRouteCoverage } from '../../scripts/contracts.mjs';
+import { assertGeneratedCurrent, validateJsonSchemas, publicOperationInventory, assertRouteCoverage, scanServerRoutes } from '../../scripts/contracts.mjs';
 import { analyzeSources } from '../../scripts/check-boundaries.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -73,8 +73,8 @@ function operations(document) {
     .map(method => `${method.toUpperCase()} ${path}`)).sort();
 }
 
-test('Fastify inventory covers implemented public operations; only digest-bound contract-only routes may be absent', () => {
-  const source = ts.createSourceFile('routes.ts', read('server/src/fastify-app.ts'), ts.ScriptTarget.Latest, true);
+function parseFastifyRoutes(text, file = 'routes.ts') {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const routes = [];
   const visit = node => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
@@ -86,9 +86,15 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
     ts.forEachChild(node, visit);
   };
   visit(source);
+  return routes;
+}
+
+test('Fastify inventory covers implemented public operations; only digest-bound contract-only routes may be absent', () => {
+  const routes = scanServerRoutes(root, parseFastifyRoutes);
   assertRouteCoverage(routes, documents[0].document, freeze);
   const inventory = publicOperationInventory(documents[0].document, freeze);
-  assert.deepEqual(routes.sort(), inventory.implemented);
+  const plannedSet = new Set(inventory.contractOnly);
+  assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
   assert.equal(inventory.implemented.length, 21);
   assert.equal(inventory.contractOnly.length, 5);
   assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), operations(documents[0].document));

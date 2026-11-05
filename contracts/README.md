@@ -18,6 +18,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/public.json` | FE + BE | Established protected baseline |
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
+| `delivery-registry.json` | Tooling + governance | Generic delivery registry for planned (contract-only) operations pending backend delivery |
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; its contract-only delivery tag is freeze-time metadata, the five operations are now registered by the backend |
 | frozen/control-script-cancellation-v1.1.json | BE + FE; AI-run observability affected | FROZEN public-confirmation wire only, activated2026-10-24: three consent-capable confirmation schemas and two components; verifier/type generation validated. Superseded for the five operations by MVP v1.2; the consent wire and private recovery mappings are deferred backlog. |
@@ -183,6 +184,12 @@ Workflow: feature/slice → CONTRACT review/freeze → narrow BE/FE/AI tasks →
 → E2E → current-state. Validate canonical sources, regenerate authorized outputs and drift-check;
 never hand-edit generated types. Dataset/research IO and DB design need their own approved scope,
 not guessed mappings from the public API. No actual dataset contract is created here.
+
+### Delivery registry and operation lifecycle: planned → delivered
+
+Planned public operations are registered before backend implementation:
+1. **Planned (contract-only)**: A CONTRACT task adds the operation to `openapi/public.json` marked with `x-recut-delivery: { taskId, status: "contract-only" }` and records an entry in `contracts/delivery-registry.json` with `taskId`, `method`, `path`, `operationId`, and `digest = contractDigest(operation)` (including its `x-recut-delivery` marker). `publicOperationInventory` recognizes the matching entry as `contractOnly`, allowing contract-first landing without requiring an implemented backend route. Any unreviewed marker, digest mismatch, or missing operation fails closed.
+2. **Delivered**: When the backend task delivers the endpoint, the `x-recut-delivery` marker is removed from `openapi/public.json` and the operation entry is removed from `contracts/delivery-registry.json`. The operation transitions to `implemented`, requiring route registration in `server/src/fastify-app.ts` or a module `routes.ts` file scanned by route coverage guards.
 
 ## Existing registry and workflow
 
