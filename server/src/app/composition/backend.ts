@@ -14,6 +14,8 @@ import type { ControlScriptProvider } from '../../../../ai/capabilities/control-
 import { GeminiControlScriptProvider } from '../../../../ai/providers/control-script-gemini';
 import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
   createFakeScriptProvider, wrapControlScriptProvider, hasActiveScriptWork, type ScriptProvider } from '../../modules/control-script';
+import type { GenerationContextService } from '../../modules/generation-context';
+import { createGenerationContextService } from './generation-context';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -24,6 +26,11 @@ export interface BackgroundWorker {
 export interface BackendComposition {
   services: FastifyAppServices;
   workers: readonly BackgroundWorker[];
+}
+
+/** In-process, read-only GenerationContextV1 assembly; no public route is registered for it. */
+export interface GenerationContextComposition {
+  generationContext: GenerationContextService;
 }
 
 export function createFoundationRepository(database: RecutDatabase): PostgresFoundationRepository {
@@ -50,7 +57,7 @@ export function composeBackend(
   foundation: FoundationRepository,
   env: NodeJS.ProcessEnv = process.env,
   options: { controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number } } = {},
-): BackendComposition {
+): BackendComposition & GenerationContextComposition {
   const productProfile = new ProductProfileApplicationService(foundation,
     new PostgresProductProfileRepository(database, hasActiveScriptWork), productIntelligenceProvider(env));
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
@@ -62,6 +69,7 @@ export function composeBackend(
     scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
   return {
     services: { productProfile, creativeSetup, creativeAngle, controlScript },
+    generationContext: createGenerationContextService({ creativeAngle, controlScript }),
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },
