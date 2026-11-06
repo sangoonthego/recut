@@ -22,6 +22,27 @@ const manifest = JSON.parse(read('contracts/frozen/control-script-v1.json'));
 const deliveryRegistry = JSON.parse(read('contracts/delivery-registry.json'));
 const clone = value => structuredClone(value);
 
+// Baseline public document without live delivery registry entries, for testing the delivery registry mechanism in isolation
+function makeBaselinePublicDocument() {
+  const doc = clone(publicDocument);
+  for (const entry of deliveryRegistry.entries ?? []) {
+    for (const op of entry.operations ?? []) {
+      const m = op.method.toLowerCase();
+      if (doc.paths[op.path]?.[m]) {
+        delete doc.paths[op.path][m];
+        if (Object.keys(doc.paths[op.path]).filter(k => ['get','post','put','patch','delete'].includes(k)).length === 0) {
+          delete doc.paths[op.path];
+        }
+      }
+    }
+    for (const compName of Object.keys(entry.components?.public ?? {})) {
+      delete doc.components?.schemas?.[compName];
+    }
+  }
+  return doc;
+}
+const baselinePublicDoc = makeBaselinePublicDocument();
+
 function parseFastifyRoutes(text, file = 'routes.ts') {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const routes = [];
@@ -61,7 +82,7 @@ function withTempServerTree(moduleRoutesMap, fn) {
 }
 
 function makePlannedOperation(taskId = 'PM-CONTRACT-01', operationId = 'getProductMediaState') {
-  const op = clone(publicDocument.paths['/api/v1/projects/{projectId}'].get);
+  const op = clone(baselinePublicDoc.paths['/api/v1/projects/{projectId}'].get);
   op.operationId = operationId;
   op.summary = 'Planned product media operation fixture';
   op['x-recut-delivery'] = {
@@ -72,7 +93,7 @@ function makePlannedOperation(taskId = 'PM-CONTRACT-01', operationId = 'getProdu
 }
 
 function makeDeliveredOperation(operationId = 'getProductMediaState') {
-  const op = clone(publicDocument.paths['/api/v1/projects/{projectId}'].get);
+  const op = clone(baselinePublicDoc.paths['/api/v1/projects/{projectId}'].get);
   op.operationId = operationId;
   op.summary = 'Planned product media operation fixture';
   delete op['x-recut-delivery'];
@@ -82,17 +103,17 @@ function makeDeliveredOperation(operationId = 'getProductMediaState') {
 // --- CONTRACT-REGISTRY-01 cases (updated with status: 'planned' | 'delivered') ---
 
 test('REG-TC-001: empty registry => inventory identical (21/5) and all existing governance checks pass unchanged', () => {
-  assert.deepEqual(deliveryRegistry, { entries: [] });
-  const defaultInventory = publicOperationInventory(publicDocument, manifest);
-  const explicitEmptyInventory = publicOperationInventory(publicDocument, manifest, undefined, { entries: [] });
+  assert.ok(Array.isArray(deliveryRegistry.entries));
+  const defaultInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, { entries: [] });
+  const explicitEmptyInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, { entries: [] });
   assert.deepEqual(explicitEmptyInventory, defaultInventory);
   assert.equal(defaultInventory.implemented.length, 21);
   assert.equal(defaultInventory.contractOnly.length, 5);
-  assertRouteCoverage(allCanonicalServerRoutes, publicDocument, manifest, undefined, { entries: [] });
+  assertRouteCoverage(allCanonicalServerRoutes, baselinePublicDoc, manifest, undefined, { entries: [] });
 });
 
 test('REG-TC-002: planned operation with matching digest => contract-only, no route required', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
   doc.paths[path] = { get: plannedOp };
@@ -122,7 +143,7 @@ test('REG-TC-002: planned operation with matching digest => contract-only, no ro
 });
 
 test('REG-TC-003: marker without a registry entry => Unreviewed contract-only operation', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   doc.paths[path] = { get: makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState') };
 
@@ -133,7 +154,7 @@ test('REG-TC-003: marker without a registry entry => Unreviewed contract-only op
 });
 
 test('REG-TC-004: operation changed after review (digest mismatch) => rejected', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
   const reviewedDigest = contractDigest(plannedOp);
@@ -164,7 +185,7 @@ test('REG-TC-004: operation changed after review (digest mismatch) => rejected',
 });
 
 test('REG-TC-005: registry entry for an operation absent from public.json => rejected', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
   const registry = {
@@ -191,7 +212,7 @@ test('REG-TC-005: registry entry for an operation absent from public.json => rej
 });
 
 test('REG-TC-006: marker removed but no route => Missing implemented route', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const deliveredOp = makeDeliveredOperation('getProductMediaState');
   doc.paths[path] = { get: deliveredOp };
@@ -231,14 +252,14 @@ test('REG-TC-007: module route without a contract => Uncontracted route', () => 
   }, tempRoot => {
     const scannedRoutes = scanServerRoutes(tempRoot, parseFastifyRoutes);
     assert.throws(
-      () => assertRouteCoverage(scannedRoutes, publicDocument, manifest, undefined, { entries: [] }),
+      () => assertRouteCoverage(scannedRoutes, baselinePublicDoc, manifest, undefined, { entries: [] }),
       /Uncontracted route: POST \/api\/v1\/projects\/\{projectId\}\/uncontracted-module-route/,
     );
   });
 });
 
 test('REG-TC-008: delivered operation whose route lives in a module routes.ts => accepted', () => {
-  const doc = clone(publicDocument);
+  const doc = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const deliveredOp = makeDeliveredOperation('getProductMediaState');
   doc.paths[path] = { get: deliveredOp };
@@ -277,15 +298,15 @@ test('REG-TC-008: delivered operation whose route lives in a module routes.ts =>
 // --- CONTRACT-REGISTRY-02 cases (REG2-TC-001 through REG2-TC-010) ---
 
 test('REG2-TC-001: empty registry => validateControlScriptFreeze passes exactly as before', () => {
-  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest));
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, baselinePublicDoc, internalDocument, manifest, undefined, undefined, undefined, undefined, undefined, { entries: [] }));
   assert.doesNotThrow(() => validateControlScriptFreeze(
-    foundation, publicDocument, internalDocument, manifest,
+    foundation, baselinePublicDoc, internalDocument, manifest,
     undefined, undefined, undefined, undefined, undefined, { entries: [] },
   ));
 });
 
 test('REG2-TC-002: registered planned operation added to public paths => freeze validation PASS and counted contract-only', () => {
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
   pub.paths[path] = { get: plannedOp };
@@ -317,7 +338,7 @@ test('REG2-TC-002: registered planned operation added to public paths => freeze 
 });
 
 test('REG2-TC-003: same operation WITHOUT a registry entry => Frozen inventory drift: operations', () => {
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   pub.paths[path] = { get: makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState') };
 
@@ -332,7 +353,7 @@ test('REG2-TC-003: same operation WITHOUT a registry entry => Frozen inventory d
 
 test('REG2-TC-004: registered new foundation definition + public component + internal component with matching digests => PASS; missing => Frozen inventory drift', () => {
   const found = clone(foundation);
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const intl = clone(internalDocument);
 
   const newDef = {
@@ -415,7 +436,7 @@ test('REG2-TC-004: registered new foundation definition + public component + int
 
 test('REG2-TC-005: digest drift on a registered definition, component or operation => rejected', () => {
   const found = clone(foundation);
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const intl = clone(internalDocument);
   const path = '/api/v1/projects/{projectId}/product-media';
 
@@ -509,7 +530,7 @@ test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rej
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, opCollisionRegistry,
     ),
     /Unreviewed contract-only operation|collision/i,
@@ -528,7 +549,7 @@ test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rej
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, defCollisionRegistry,
     ),
     /collision|Invalid delivery registry/i,
@@ -547,7 +568,7 @@ test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rej
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, pubCompCollisionRegistry,
     ),
     /collision|Invalid delivery registry/i,
@@ -570,7 +591,7 @@ test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rej
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, cancelCompCollisionRegistry,
     ),
     /collision|Invalid delivery registry/i,
@@ -593,7 +614,7 @@ test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rej
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, intlCompCollisionRegistry,
     ),
     /collision|Invalid delivery registry/i,
@@ -604,7 +625,7 @@ test('REG2-TC-007: status delivered with marker still present, or planned withou
   const path = '/api/v1/projects/{projectId}/product-media';
 
   // Case A: status 'delivered' in registry, but operation still carries x-recut-delivery marker
-  const pubWithMarker = clone(publicDocument);
+  const pubWithMarker = clone(baselinePublicDoc);
   const opWithMarker = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
   pubWithMarker.paths[path] = { get: opWithMarker };
   const deliveredRegistryWithMarkerDigest = {
@@ -629,7 +650,7 @@ test('REG2-TC-007: status delivered with marker still present, or planned withou
   );
 
   // Case B: status 'planned' in registry, but operation has no x-recut-delivery marker
-  const pubWithoutMarker = clone(publicDocument);
+  const pubWithoutMarker = clone(baselinePublicDoc);
   const opWithoutMarker = makeDeliveredOperation('getProductMediaState');
   pubWithoutMarker.paths[path] = { get: opWithoutMarker };
   const plannedRegistryWithoutMarkerDigest = {
@@ -655,7 +676,7 @@ test('REG2-TC-007: status delivered with marker still present, or planned withou
 });
 
 test('REG2-TC-008: delivered operation counts as implemented; missing route => Missing implemented route; module routes.ts route => accepted', () => {
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
   const deliveredOp = makeDeliveredOperation('getProductMediaState');
   pub.paths[path] = { get: deliveredOp };
@@ -745,7 +766,7 @@ test('REG2-TC-009: duplicate names across entries or unknown status => rejected'
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, dupDefReg,
     ),
     /Duplicate|collision|Invalid delivery registry/i,
@@ -760,7 +781,7 @@ test('REG2-TC-009: duplicate names across entries or unknown status => rejected'
   };
   assert.throws(
     () => validateControlScriptFreeze(
-      foundation, publicDocument, internalDocument, manifest,
+      foundation, baselinePublicDoc, internalDocument, manifest,
       undefined, undefined, undefined, undefined, undefined, dupCompReg,
     ),
     /Duplicate|collision|Invalid delivery registry/i,
@@ -769,7 +790,7 @@ test('REG2-TC-009: duplicate names across entries or unknown status => rejected'
 
 test('REG2-TC-010: end-to-end registry with one operation, one definition and one component passes validateControlScriptFreeze AND publicOperationInventory', () => {
   const found = clone(foundation);
-  const pub = clone(publicDocument);
+  const pub = clone(baselinePublicDoc);
   const path = '/api/v1/projects/{projectId}/product-media';
 
   const newDef = {

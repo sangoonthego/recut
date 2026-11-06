@@ -18,6 +18,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/public.json` | FE + BE | Established protected baseline |
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
+| `schemas/product-media-v1.json` | Shared contracts | Product commercial pricing and image media schemas (review candidate, not frozen) |
 | `delivery-registry.json` | Tooling + governance | Generic delivery registry for planned (contract-only) operations pending backend delivery |
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; its contract-only delivery tag is freeze-time metadata, the five operations are now registered by the backend |
@@ -190,6 +191,10 @@ not guessed mappings from the public API. No actual dataset contract is created 
 Reviewed additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components) are registered in `contracts/delivery-registry.json` (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`):
 1. **Planned (`status: "planned"`, contract-only)**: A CONTRACT task adds the definitions/components/operations, marks each planned public operation with `x-recut-delivery: { taskId, status: "contract-only" }`, and records an entry in `contracts/delivery-registry.json` with `status: "planned"` and `contractDigest` hashes (operation digests include `x-recut-delivery`). `validateControlScriptFreeze` and `publicOperationInventory` extend expected inventories by the registered names, verify digests, reject collisions/duplicates, and count planned operations as `contractOnly` without requiring a backend route.
 2. **Delivered (`status: "delivered"`, implemented)**: In a reviewed CONTRACT change upon backend delivery, the `x-recut-delivery` marker is removed from `openapi/public.json`, the registry entry's `status` is flipped from `"planned"` to `"delivered"` (entry is retained, never deleted), and the operation digest is updated to the marker-free operation. The operation counts as `implemented` and requires a registered route in `server/src/fastify-app.ts` or a module `routes.ts`.
+
+Standalone schema files (`product-media-v1.json`, `generation-context-v1.json`) are validated independently alongside `foundation.json` and are referenced directly by OpenAPI components (`../schemas/product-media-v1.json#/$defs/<Name>`). Because `delivery-registry.json`'s `definitions` field binds only `foundation.json` `$defs`, additive contracts introducing standalone schemas leave `definitions: {}` empty in their registry entries and register their component projections under `components.public`.
+
+Under `CONTRACT-PRODUCT-MEDIA-01`, seven public operations are registered as planned (`status: "planned"`): `getProductCommercial`, `putProductCommercial`, `listProductMedia`, `uploadProductMedia`, `getProductMediaContent`, `putProductMediaRole`, and `deleteProductMedia`. These declare commercial pricing and product image media wire contracts contract-first, pending later backend delivery.
 
 ## Existing registry and workflow
 

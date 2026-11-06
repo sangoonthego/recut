@@ -1640,6 +1640,472 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/product-commercial": {
+      "get": {
+        "operationId": "getProductCommercial",
+        "summary": "Get product commercial pricing",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product commercial pricing details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/product-media-v1.json#/$defs/ProductCommercial"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      },
+      "put": {
+        "operationId": "putProductCommercial",
+        "summary": "Update product commercial pricing",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/product-media-v1.json#/$defs/ProductCommercialInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated product commercial pricing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/product-media-v1.json#/$defs/ProductCommercial"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/product-media": {
+      "get": {
+        "operationId": "listProductMedia",
+        "summary": "List product media assets",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of product media assets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      },
+      "post": {
+        "operationId": "uploadProductMedia",
+        "summary": "Upload product media image",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Product media uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/product-media-v1.json#/$defs/ProductMedia"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict - media limit reached or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "MEDIA_LIMIT_REACHED",
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "MEDIA_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "UNSUPPORTED_MEDIA_TYPE"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/product-media/{mediaId}/content": {
+      "get": {
+        "operationId": "getProductMediaContent",
+        "summary": "Get product media raw binary content",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw media bytes",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/product-media/{mediaId}/role": {
+      "put": {
+        "operationId": "putProductMediaRole",
+        "summary": "Update product media role",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated product media role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/product-media-v1.json#/$defs/ProductMedia"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/product-media/{mediaId}": {
+      "delete": {
+        "operationId": "deleteProductMedia",
+        "summary": "Delete product media asset",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Media deleted successfully"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+          "status": "contract-only"
+        }
+      }
     }
   },
   "components": {
@@ -1787,6 +2253,30 @@
             "$ref": "#/components/schemas/ControlScriptCancellationConsent"
           }
         }
+      },
+      "Money": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/Money"
+      },
+      "ProductCommercial": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductCommercial"
+      },
+      "ProductCommercialInput": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductCommercialInput"
+      },
+      "ProductMediaRole": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaRole"
+      },
+      "ProductMedia": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductMedia"
+      },
+      "ProductMediaList": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaList"
+      },
+      "ProductMediaUploadRequest": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaUploadRequest"
+      },
+      "ProductMediaRoleRequest": {
+        "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaRoleRequest"
       }
     }
   }

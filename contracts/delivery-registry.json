@@ -1,3 +1,66 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+      "status": "planned",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/product-commercial",
+          "operationId": "getProductCommercial",
+          "digest": "8be2efc5a836157994f63d8f27499685ab696717b2188c244c5f6d778dd3a41a"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/projects/{projectId}/product-commercial",
+          "operationId": "putProductCommercial",
+          "digest": "281ff1e0bade10935126beadd7855b13925bcd354a6f053eae8c43f95182ec49"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/product-media",
+          "operationId": "listProductMedia",
+          "digest": "c6cdec6e364062accabe0bc130c86b04f2183c23860053c108272a09797fa0e1"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/{projectId}/product-media",
+          "operationId": "uploadProductMedia",
+          "digest": "b0286ffc7f137b16af9d61df039c0b13f5cb4a3b277fcdb5188c525c502a4172"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/product-media/{mediaId}/content",
+          "operationId": "getProductMediaContent",
+          "digest": "ebcd7e2b0822ebf9e5fcde5c70c999d85c39ea644458dab96097a6a584fab676"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/product-media/{mediaId}/role",
+          "operationId": "putProductMediaRole",
+          "digest": "6b5e911e939b95ded989702f3213a1c7ead41ff5233d69d343b2777e9c0eefad"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/product-media/{mediaId}",
+          "operationId": "deleteProductMedia",
+          "digest": "0e90b6cd4b79d4f3429545b51b40264a58260c642d7340e460385b888b9cd298"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "Money": "27252a1526cafdbbef6c462b63afc697370a0a40f5997c418df322d7b7b2498b",
+          "ProductCommercial": "7e4f7b70c4fa62c8ff28588b8e9630f4748fd0d7c472ef36823968cb6969f5cb",
+          "ProductCommercialInput": "7279fe552b10bd6cd9246ca88153095d6130b30cffc6b6a114d9f8ef9ec4b8bb",
+          "ProductMediaRole": "2da39baa0c25a8c861e58b6419cc1bd2cfad95b101282c1b584b570acc2731c9",
+          "ProductMedia": "cf5e5858ec75652eb40eedf086e7a355277975ee57b9332256eb50913a1d1f25",
+          "ProductMediaList": "dc41605579af1dfb3b336ae83cf8e08b3d77ea43f6de191b5f89fe19cb9701d8",
+          "ProductMediaUploadRequest": "ee9033ac0e8b5d6751f49eb81ba9ed27742e87dcc82c09f0b55a4215f3ed58bf",
+          "ProductMediaRoleRequest": "6b946d68d37cf04f109dcdc739431f8e7fe72cb074f4682f6b6ba2e86b001660"
+        },
+        "internal": {}
+      }
+    }
+  ]
 }

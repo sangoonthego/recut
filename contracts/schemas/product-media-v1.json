@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProductMediaV1",
+  "description": "Shared contract schemas for product commercial pricing and product media assets. Review candidate; not frozen.",
+  "$comment": "Resolve foundation.json relative to this canonical schema. Breaking or closed-envelope additions require reviewed version evolution.",
+  "$defs": {
+    "Money": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000,
+          "description": "Smallest currency unit, e.g. cents/xu/raw integer."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 uppercase 3-letter currency code, e.g. VND, USD, EUR."
+        }
+      },
+      "required": ["amount", "currency"]
+    },
+    "ProductCommercialInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "price": {
+          "$ref": "#/$defs/Money"
+        }
+      }
+    },
+    "ProductCommercial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "productId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "price": {
+          "$ref": "#/$defs/Money"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["projectId", "productId", "updatedAt"]
+    },
+    "ProductMediaRole": {
+      "type": "string",
+      "enum": ["hero", "gallery", "demo", "extra_upload"]
+    },
+    "ProductMedia": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "productId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "role": {
+          "$ref": "#/$defs/ProductMediaRole"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image/png", "image/jpeg", "image/webp"]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "originalFilename": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "productId",
+        "role",
+        "mediaType",
+        "sizeBytes",
+        "sha256",
+        "width",
+        "height",
+        "createdAt"
+      ]
+    },
+    "ProductMediaList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProductMedia"
+          }
+        }
+      },
+      "required": ["items"]
+    },
+    "ProductMediaUploadRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "format": "binary",
+          "description": "Raw image file binary data."
+        },
+        "role": {
+          "$ref": "#/$defs/ProductMediaRole"
+        }
+      },
+      "required": ["file"]
+    },
+    "ProductMediaRoleRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/ProductMediaRole"
+        }
+      },
+      "required": ["role"]
+    }
+  }
+}

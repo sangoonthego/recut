@@ -17,9 +17,19 @@ const documents = ['public', 'internal-ai'].map(name => ({
   url: new URL(`../../contracts/openapi/${name}.json`, import.meta.url).href,
   document: JSON.parse(read(`contracts/openapi/${name}.json`)),
 }));
+const standaloneSchemas = [
+  {
+    url: new URL('../../contracts/schemas/generation-context-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/generation-context-v1.json')),
+  },
+  {
+    url: new URL('../../contracts/schemas/product-media-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/product-media-v1.json')),
+  },
+];
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {
-  validateJsonSchemas(foundation, documents);
+  validateJsonSchemas(foundation, documents, standaloneSchemas);
 });
 
 test('invalid OpenAPI structure is rejected independently of type generation', async () => {
@@ -56,7 +66,7 @@ test('examples are data, not an alternative schema source', () => {
   withExample[0].document.paths['/api/v1/projects'].post.requestBody.content['application/json'].example = {
     schema: 'not a JSON Schema Object',
   };
-  validateJsonSchemas(foundation, withExample);
+  validateJsonSchemas(foundation, withExample, standaloneSchemas);
 });
 
 test('generated drift rejects stale public and internal output but permits newline normalization', () => {
@@ -96,7 +106,7 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
   const plannedSet = new Set(inventory.contractOnly);
   assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
   assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 5);
+  assert.equal(inventory.contractOnly.length, 12);
   assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), operations(documents[0].document));
 });
 
