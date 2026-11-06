@@ -125,27 +125,104 @@ function canonicalDeliveryRegistry() {
   }
 }
 
-function normalizeDeliveryRegistry(registry, scriptManifest, scriptPlanned) {
+function normalizeDeliveryRegistry(registry, scriptManifest, extraForbiddenPublicComponents = []) {
   const entries = Array.isArray(registry) ? registry : (registry?.entries ?? []);
   requireContract(Array.isArray(entries), 'Invalid delivery registry');
-  const map = new Map();
+  const operations = new Map();
   const operationIds = new Set();
+  const definitions = new Map();
+  const publicComponents = new Map();
+  const internalComponents = new Map();
+
+  const baselinePublicOps = scriptManifest.baseline?.publicOperations ?? [];
+  const scriptPublicOps = scriptManifest.publicOperations ?? [];
+  const baselineInternalOps = scriptManifest.baseline?.internalOperations ?? [];
+  const scriptInternalOps = scriptManifest.internalOperations ?? [];
+
+  const forbiddenOpKeys = new Set(
+    [...baselinePublicOps, ...scriptPublicOps, ...baselineInternalOps, ...scriptInternalOps]
+      .map(o => o.method.toUpperCase() + ' ' + o.path),
+  );
+  const forbiddenOpIds = new Set(
+    [...baselinePublicOps, ...scriptPublicOps, ...baselineInternalOps, ...scriptInternalOps]
+      .map(o => o.operationId),
+  );
+  const forbiddenDefs = new Set([
+    ...Object.keys(scriptManifest.baseline?.definitions ?? {}),
+    ...Object.keys(scriptManifest.definitions ?? {}),
+  ]);
+  const forbiddenPubComps = new Set([
+    ...Object.keys(scriptManifest.publicComponents ?? {}),
+    ...extraForbiddenPublicComponents,
+  ]);
+  const forbiddenIntlComps = new Set(Object.keys(scriptManifest.internalComponents ?? {}));
+
   for (const entry of entries) {
     requireContract(entry && typeof entry.taskId === 'string' && entry.taskId.trim().length > 0
-      && entry.taskId !== scriptManifest.taskId && Array.isArray(entry.operations),
+      && entry.taskId !== scriptManifest.taskId
+      && ['planned', 'delivered'].includes(entry.status)
+      && (entry.operations === undefined || Array.isArray(entry.operations)),
     'Invalid delivery registry entry');
-    for (const op of entry.operations) {
+    for (const op of entry.operations ?? []) {
       requireContract(op && typeof op.method === 'string' && typeof op.path === 'string'
         && typeof op.operationId === 'string' && typeof op.digest === 'string',
       'Invalid delivery registry operation');
       const key = op.method.toUpperCase() + ' ' + op.path;
-      requireContract(!scriptPlanned.has(key) && !map.has(key), 'Unreviewed contract-only operation: ' + key);
+      requireContract(!forbiddenOpKeys.has(key) && !forbiddenOpIds.has(op.operationId),
+        'Invalid delivery registry collision: ' + key);
+      requireContract(!operations.has(key), 'Duplicate delivery registry operation: ' + key);
       requireContract(!operationIds.has(op.operationId), 'Duplicate operationId: ' + op.operationId);
       operationIds.add(op.operationId);
-      map.set(key, { taskId: entry.taskId, method: op.method.toUpperCase(), path: op.path, operationId: op.operationId, digest: op.digest });
+      operations.set(key, {
+        taskId: entry.taskId,
+        status: entry.status,
+        method: op.method.toUpperCase(),
+        path: op.path,
+        operationId: op.operationId,
+        digest: op.digest,
+      });
+    }
+
+    const entryDefs = entry.definitions ?? {};
+    requireContract(entryDefs && typeof entryDefs === 'object' && !Array.isArray(entryDefs),
+      'Invalid delivery registry definitions');
+    for (const [name, digest] of Object.entries(entryDefs)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry definition digest: ' + name);
+      requireContract(!forbiddenDefs.has(name), 'Invalid delivery registry definition collision: ' + name);
+      requireContract(!definitions.has(name), 'Duplicate delivery registry definition: ' + name);
+      definitions.set(name, digest);
+    }
+
+    const entryComps = entry.components ?? {};
+    requireContract(entryComps && typeof entryComps === 'object' && !Array.isArray(entryComps),
+      'Invalid delivery registry components');
+    for (const scopeKey of Object.keys(entryComps)) {
+      requireContract(scopeKey === 'public' || scopeKey === 'internal',
+        'Invalid delivery registry component scope: ' + scopeKey);
+    }
+    const pubComps = entryComps.public ?? {};
+    requireContract(pubComps && typeof pubComps === 'object' && !Array.isArray(pubComps),
+      'Invalid delivery registry public components');
+    for (const [name, digest] of Object.entries(pubComps)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry component digest: ' + name);
+      requireContract(!forbiddenPubComps.has(name), 'Invalid delivery registry component collision: ' + name);
+      requireContract(!publicComponents.has(name), 'Duplicate delivery registry public component: ' + name);
+      publicComponents.set(name, digest);
+    }
+    const intlComps = entryComps.internal ?? {};
+    requireContract(intlComps && typeof intlComps === 'object' && !Array.isArray(intlComps),
+      'Invalid delivery registry internal components');
+    for (const [name, digest] of Object.entries(intlComps)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry component digest: ' + name);
+      requireContract(!forbiddenIntlComps.has(name), 'Invalid delivery registry component collision: ' + name);
+      requireContract(!internalComponents.has(name), 'Duplicate delivery registry internal component: ' + name);
+      internalComponents.set(name, digest);
     }
   }
-  return map;
+  return { operations, definitions, publicComponents, internalComponents };
 }
 
 // Freeze-time delivery metadata is not runtime implementation evidence. Only these reviewed
@@ -156,7 +233,7 @@ export function publicOperationInventory(document, manifest, operationDigests, r
   const effective = operationDigests ?? canonicalOperationDigests(manifest);
   const implemented = [], contractOnly = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
-  const registryPlanned = normalizeDeliveryRegistry(registry ?? canonicalDeliveryRegistry(), manifest, planned);
+  const { operations: registryOps } = normalizeDeliveryRegistry(registry ?? canonicalDeliveryRegistry(), manifest);
   let seenScriptPlanned = 0;
   const seenRegistryKeys = new Set();
   for (const [path, item] of Object.entries(document.paths)) {
@@ -165,7 +242,7 @@ export function publicOperationInventory(document, manifest, operationDigests, r
       requireContract(!ids.has(operation.operationId), 'Duplicate operationId: ' + operation.operationId);
       ids.add(operation.operationId);
       const delivery = operation['x-recut-delivery'], expected = planned.get(key);
-      const regExpected = registryPlanned.get(key);
+      const regExpected = registryOps.get(key);
       if (expected || delivery?.taskId === manifest.taskId) {
         requireContract(expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
@@ -175,17 +252,26 @@ export function publicOperationInventory(document, manifest, operationDigests, r
         contractOnly.push(key);
         seenScriptPlanned++;
       } else if (delivery || regExpected) {
-        requireContract(regExpected && regExpected.operationId === operation.operationId
-          && delivery?.taskId === regExpected.taskId
-          && delivery?.status === 'contract-only'
-          && regExpected.digest === contractDigest(operation),
-        'Unreviewed contract-only operation: ' + key);
-        contractOnly.push(key);
-        seenRegistryKeys.add(key);
+        if (regExpected?.status === 'delivered') {
+          requireContract(!delivery && regExpected.operationId === operation.operationId
+            && regExpected.digest === contractDigest(operation),
+          'Unreviewed contract-only operation: ' + key);
+          implemented.push(key);
+          seenRegistryKeys.add(key);
+        } else {
+          requireContract(regExpected && regExpected.status === 'planned'
+            && regExpected.operationId === operation.operationId
+            && delivery?.taskId === regExpected.taskId
+            && delivery?.status === 'contract-only'
+            && regExpected.digest === contractDigest(operation),
+          'Unreviewed contract-only operation: ' + key);
+          contractOnly.push(key);
+          seenRegistryKeys.add(key);
+        }
       } else implemented.push(key);
     }
   }
-  for (const key of registryPlanned.keys()) {
+  for (const key of registryOps.keys()) {
     requireContract(seenRegistryKeys.has(key), 'Unreviewed contract-only operation: ' + key);
   }
   requireContract(seenScriptPlanned === planned.size, 'Missing reviewed Control Script operation');
@@ -216,7 +302,7 @@ export function scanServerRoutes(rootDir, parseRoutes) {
 }
 
 export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest,
-  cancellationManifest, cancellationSources, mvpManifest, mvpSources) {
+  cancellationManifest, cancellationSources, mvpManifest, mvpSources, registry) {
   const checkDefinitions = definitions => {
     for (const [name, hash] of Object.entries(definitions)) {
       requireContract(foundation.$defs[name] && contractDigest(foundation.$defs[name]) === hash,
@@ -275,13 +361,28 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   for (const [name, digest] of Object.entries(cancellation.addedPublicComponents)) requireContract(
     publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === digest,
     'Frozen cancellation component drift: ' + name);
+
+  const reg = normalizeDeliveryRegistry(
+    registry ?? canonicalDeliveryRegistry(),
+    manifest,
+    Object.keys(cancellation.addedPublicComponents),
+  );
+  checkDefinitions(Object.fromEntries(reg.definitions));
+  for (const [name, hash] of reg.publicComponents) requireContract(
+    publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === hash,
+    'Frozen component mapping drift: ' + name);
+  for (const [name, hash] of reg.internalComponents) requireContract(
+    internalDocument.components.schemas[name] && contractDigest(internalDocument.components.schemas[name]) === hash,
+    'Frozen component mapping drift: ' + name);
+
   assertInventory(Object.keys(publicDocument.components.schemas),
-    [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents)], 'public components');
-  assertInventory(Object.keys(internalDocument.components.schemas), Object.keys(manifest.internalComponents), 'internal components');
+    [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents), ...reg.publicComponents.keys()], 'public components');
+  assertInventory(Object.keys(internalDocument.components.schemas),
+    [...Object.keys(manifest.internalComponents), ...reg.internalComponents.keys()], 'internal components');
   assertInventory(Object.keys(foundation.$defs),
-    new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions)]), 'foundation definitions');
+    new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions), ...reg.definitions.keys()]), 'foundation definitions');
   for (const [document, operations] of [
-    [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations]],
+    [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations, ...reg.operations.values()]],
     [internalDocument, [...manifest.baseline.internalOperations, ...manifest.internalOperations]],
   ]) {
     for (const entry of operations) {
@@ -302,7 +403,7 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   const oldRef = structuredClone(foundation.$defs.ArtifactRef);
   oldRef.properties.kind.enum = manifest.baseline.artifactRefKinds;
   requireContract(contractDigest(oldRef) === manifest.baseline.artifactRefDigest, 'Existing ArtifactRef shape drift');
-  publicOperationInventory(publicDocument, manifest, operationDigests);
+  publicOperationInventory(publicDocument, manifest, operationDigests, registry);
 }
 
 export function verifyPredecessorSha(rawContent, expectedSha) {

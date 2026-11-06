@@ -5,11 +5,19 @@ import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { contractDigest, publicOperationInventory, assertRouteCoverage, scanServerRoutes } from '../../scripts/contracts.mjs';
+import {
+  contractDigest,
+  publicOperationInventory,
+  assertRouteCoverage,
+  scanServerRoutes,
+  validateControlScriptFreeze,
+} from '../../scripts/contracts.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = path => readFileSync(resolve(root, path), 'utf8');
+const foundation = JSON.parse(read('contracts/schemas/foundation.json'));
 const publicDocument = JSON.parse(read('contracts/openapi/public.json'));
+const internalDocument = JSON.parse(read('contracts/openapi/internal-ai.json'));
 const manifest = JSON.parse(read('contracts/frozen/control-script-v1.json'));
 const deliveryRegistry = JSON.parse(read('contracts/delivery-registry.json'));
 const clone = value => structuredClone(value);
@@ -63,6 +71,16 @@ function makePlannedOperation(taskId = 'PM-CONTRACT-01', operationId = 'getProdu
   return op;
 }
 
+function makeDeliveredOperation(operationId = 'getProductMediaState') {
+  const op = clone(publicDocument.paths['/api/v1/projects/{projectId}'].get);
+  op.operationId = operationId;
+  op.summary = 'Planned product media operation fixture';
+  delete op['x-recut-delivery'];
+  return op;
+}
+
+// --- CONTRACT-REGISTRY-01 cases (updated with status: 'planned' | 'delivered') ---
+
 test('REG-TC-001: empty registry => inventory identical (21/5) and all existing governance checks pass unchanged', () => {
   assert.deepEqual(deliveryRegistry, { entries: [] });
   const defaultInventory = publicOperationInventory(publicDocument, manifest);
@@ -83,6 +101,7 @@ test('REG-TC-002: planned operation with matching digest => contract-only, no ro
     entries: [
       {
         taskId: 'PM-CONTRACT-01',
+        status: 'planned',
         operations: [
           {
             method: 'GET',
@@ -125,6 +144,7 @@ test('REG-TC-004: operation changed after review (digest mismatch) => rejected',
     entries: [
       {
         taskId: 'PM-CONTRACT-01',
+        status: 'planned',
         operations: [
           {
             method: 'GET',
@@ -151,6 +171,7 @@ test('REG-TC-005: registry entry for an operation absent from public.json => rej
     entries: [
       {
         taskId: 'PM-CONTRACT-01',
+        status: 'planned',
         operations: [
           {
             method: 'GET',
@@ -172,15 +193,30 @@ test('REG-TC-005: registry entry for an operation absent from public.json => rej
 test('REG-TC-006: marker removed but no route => Missing implemented route', () => {
   const doc = clone(publicDocument);
   const path = '/api/v1/projects/{projectId}/product-media';
-  const deliveredOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
-  delete deliveredOp['x-recut-delivery'];
+  const deliveredOp = makeDeliveredOperation('getProductMediaState');
   doc.paths[path] = { get: deliveredOp };
+  const registry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'delivered',
+        operations: [
+          {
+            method: 'GET',
+            path,
+            operationId: 'getProductMediaState',
+            digest: contractDigest(deliveredOp),
+          },
+        ],
+      },
+    ],
+  };
 
-  const inventory = publicOperationInventory(doc, manifest, undefined, { entries: [] });
+  const inventory = publicOperationInventory(doc, manifest, undefined, registry);
   assert.equal(inventory.implemented.length, 22);
   assert.ok(inventory.implemented.includes(`GET ${path}`));
   assert.throws(
-    () => assertRouteCoverage(allCanonicalServerRoutes, doc, manifest, undefined, { entries: [] }),
+    () => assertRouteCoverage(allCanonicalServerRoutes, doc, manifest, undefined, registry),
     /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/product-media/,
   );
 });
@@ -204,9 +240,24 @@ test('REG-TC-007: module route without a contract => Uncontracted route', () => 
 test('REG-TC-008: delivered operation whose route lives in a module routes.ts => accepted', () => {
   const doc = clone(publicDocument);
   const path = '/api/v1/projects/{projectId}/product-media';
-  const deliveredOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
-  delete deliveredOp['x-recut-delivery'];
+  const deliveredOp = makeDeliveredOperation('getProductMediaState');
   doc.paths[path] = { get: deliveredOp };
+  const registry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'delivered',
+        operations: [
+          {
+            method: 'GET',
+            path,
+            operationId: 'getProductMediaState',
+            digest: contractDigest(deliveredOp),
+          },
+        ],
+      },
+    ],
+  };
 
   withTempServerTree({
     'product-media': `
@@ -216,9 +267,559 @@ test('REG-TC-008: delivered operation whose route lives in a module routes.ts =>
     `,
   }, tempRoot => {
     const scannedRoutes = scanServerRoutes(tempRoot, parseFastifyRoutes);
-    const inventory = publicOperationInventory(doc, manifest, undefined, { entries: [] });
+    const inventory = publicOperationInventory(doc, manifest, undefined, registry);
     assert.equal(inventory.implemented.length, 22);
     assert.equal(inventory.contractOnly.length, 5);
-    assert.doesNotThrow(() => assertRouteCoverage(scannedRoutes, doc, manifest, undefined, { entries: [] }));
+    assert.doesNotThrow(() => assertRouteCoverage(scannedRoutes, doc, manifest, undefined, registry));
   });
+});
+
+// --- CONTRACT-REGISTRY-02 cases (REG2-TC-001 through REG2-TC-010) ---
+
+test('REG2-TC-001: empty registry => validateControlScriptFreeze passes exactly as before', () => {
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest));
+  assert.doesNotThrow(() => validateControlScriptFreeze(
+    foundation, publicDocument, internalDocument, manifest,
+    undefined, undefined, undefined, undefined, undefined, { entries: [] },
+  ));
+});
+
+test('REG2-TC-002: registered planned operation added to public paths => freeze validation PASS and counted contract-only', () => {
+  const pub = clone(publicDocument);
+  const path = '/api/v1/projects/{projectId}/product-media';
+  const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
+  pub.paths[path] = { get: plannedOp };
+  const registry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [
+          {
+            method: 'GET',
+            path,
+            operationId: 'getProductMediaState',
+            digest: contractDigest(plannedOp),
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateControlScriptFreeze(
+    foundation, pub, internalDocument, manifest,
+    undefined, undefined, undefined, undefined, undefined, registry,
+  ));
+  const inventory = publicOperationInventory(pub, manifest, undefined, registry);
+  assert.equal(inventory.implemented.length, 21);
+  assert.equal(inventory.contractOnly.length, 6);
+  assert.ok(inventory.contractOnly.includes(`GET ${path}`));
+});
+
+test('REG2-TC-003: same operation WITHOUT a registry entry => Frozen inventory drift: operations', () => {
+  const pub = clone(publicDocument);
+  const path = '/api/v1/projects/{projectId}/product-media';
+  pub.paths[path] = { get: makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState') };
+
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, pub, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, { entries: [] },
+    ),
+    /Frozen inventory drift: operations/,
+  );
+});
+
+test('REG2-TC-004: registered new foundation definition + public component + internal component with matching digests => PASS; missing => Frozen inventory drift', () => {
+  const found = clone(foundation);
+  const pub = clone(publicDocument);
+  const intl = clone(internalDocument);
+
+  const newDef = {
+    type: 'object',
+    additionalProperties: false,
+    properties: { assetId: { type: 'string' } },
+    required: ['assetId'],
+  };
+  const newPubComp = { $ref: '../schemas/foundation.json#/$defs/ProductMediaAsset' };
+  const newIntlComp = {
+    type: 'object',
+    additionalProperties: false,
+    properties: { mediaCheck: { type: 'boolean' } },
+    required: ['mediaCheck'],
+  };
+
+  found.$defs.ProductMediaAsset = newDef;
+  pub.components.schemas.ProductMediaAsset = newPubComp;
+  intl.components.schemas.InternalMediaProbe = newIntlComp;
+
+  const fullRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [],
+        definitions: {
+          ProductMediaAsset: contractDigest(newDef),
+        },
+        components: {
+          public: {
+            ProductMediaAsset: contractDigest(newPubComp),
+          },
+          internal: {
+            InternalMediaProbe: contractDigest(newIntlComp),
+          },
+        },
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateControlScriptFreeze(
+    found, pub, intl, manifest,
+    undefined, undefined, undefined, undefined, undefined, fullRegistry,
+  ));
+
+  // Missing definition from registry
+  const missingDefReg = clone(fullRegistry);
+  delete missingDefReg.entries[0].definitions.ProductMediaAsset;
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, pub, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, missingDefReg,
+    ),
+    /Frozen inventory drift: foundation definitions/,
+  );
+
+  // Missing public component from registry
+  const missingPubReg = clone(fullRegistry);
+  delete missingPubReg.entries[0].components.public.ProductMediaAsset;
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, pub, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, missingPubReg,
+    ),
+    /Frozen inventory drift: public components/,
+  );
+
+  // Missing internal component from registry
+  const missingIntlReg = clone(fullRegistry);
+  delete missingIntlReg.entries[0].components.internal.InternalMediaProbe;
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, pub, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, missingIntlReg,
+    ),
+    /Frozen inventory drift: internal components/,
+  );
+});
+
+test('REG2-TC-005: digest drift on a registered definition, component or operation => rejected', () => {
+  const found = clone(foundation);
+  const pub = clone(publicDocument);
+  const intl = clone(internalDocument);
+  const path = '/api/v1/projects/{projectId}/product-media';
+
+  const newDef = { type: 'object', additionalProperties: false, properties: { id: { type: 'string' } } };
+  const newPubComp = { $ref: '../schemas/foundation.json#/$defs/ProductMediaAsset' };
+  const newIntlComp = { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean' } } };
+  const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
+
+  found.$defs.ProductMediaAsset = newDef;
+  pub.components.schemas.ProductMediaAsset = newPubComp;
+  intl.components.schemas.InternalMediaProbe = newIntlComp;
+  pub.paths[path] = { get: plannedOp };
+
+  const baseRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(plannedOp) }],
+        definitions: { ProductMediaAsset: contractDigest(newDef) },
+        components: {
+          public: { ProductMediaAsset: contractDigest(newPubComp) },
+          internal: { InternalMediaProbe: contractDigest(newIntlComp) },
+        },
+      },
+    ],
+  };
+
+  // Mutate definition
+  const driftedFound = clone(found);
+  driftedFound.$defs.ProductMediaAsset.additionalProperties = true;
+  assert.throws(
+    () => validateControlScriptFreeze(
+      driftedFound, pub, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, baseRegistry,
+    ),
+    /definition drift: ProductMediaAsset/i,
+  );
+
+  // Mutate public component
+  const driftedPubComp = clone(pub);
+  driftedPubComp.components.schemas.ProductMediaAsset = { type: 'string' };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, driftedPubComp, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, baseRegistry,
+    ),
+    /component mapping drift: ProductMediaAsset/i,
+  );
+
+  // Mutate internal component
+  const driftedIntlComp = clone(intl);
+  driftedIntlComp.components.schemas.InternalMediaProbe = { type: 'string' };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, pub, driftedIntlComp, manifest,
+      undefined, undefined, undefined, undefined, undefined, baseRegistry,
+    ),
+    /component mapping drift: InternalMediaProbe/i,
+  );
+
+  // Mutate operation
+  const driftedPubOp = clone(pub);
+  driftedPubOp.paths[path].get.summary = 'Drifted summary';
+  assert.throws(
+    () => validateControlScriptFreeze(
+      found, driftedPubOp, intl, manifest,
+      undefined, undefined, undefined, undefined, undefined, baseRegistry,
+    ),
+    /operation drift|Unreviewed contract-only operation/i,
+  );
+});
+
+test('REG2-TC-006: registry entry colliding with a baseline/manifest name => rejected', () => {
+  // Colliding with baseline operation
+  const opCollisionRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [
+          {
+            method: 'POST',
+            path: '/api/v1/projects',
+            operationId: 'createProject',
+            digest: contractDigest(publicDocument.paths['/api/v1/projects'].post),
+          },
+        ],
+      },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, opCollisionRegistry,
+    ),
+    /Unreviewed contract-only operation|collision/i,
+  );
+
+  // Colliding with baseline definition
+  const defCollisionRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [],
+        definitions: { Project: contractDigest(foundation.$defs.Project) },
+      },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, defCollisionRegistry,
+    ),
+    /collision|Invalid delivery registry/i,
+  );
+
+  // Colliding with public component
+  const pubCompCollisionRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [],
+        components: { public: { Project: contractDigest(publicDocument.components.schemas.Project) } },
+      },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, pubCompCollisionRegistry,
+    ),
+    /collision|Invalid delivery registry/i,
+  );
+
+  // Colliding with cancellation component
+  const cancelCompCollisionRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [],
+        components: {
+          public: {
+            ControlScriptCancellationConsent: contractDigest(publicDocument.components.schemas.ControlScriptCancellationConsent),
+          },
+        },
+      },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, cancelCompCollisionRegistry,
+    ),
+    /collision|Invalid delivery registry/i,
+  );
+
+  // Colliding with internal component
+  const intlCompCollisionRegistry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [],
+        components: {
+          internal: {
+            ControlScriptGenerationInput: contractDigest(internalDocument.components.schemas.ControlScriptGenerationInput),
+          },
+        },
+      },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, intlCompCollisionRegistry,
+    ),
+    /collision|Invalid delivery registry/i,
+  );
+});
+
+test('REG2-TC-007: status delivered with marker still present, or planned without marker => rejected', () => {
+  const path = '/api/v1/projects/{projectId}/product-media';
+
+  // Case A: status 'delivered' in registry, but operation still carries x-recut-delivery marker
+  const pubWithMarker = clone(publicDocument);
+  const opWithMarker = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
+  pubWithMarker.paths[path] = { get: opWithMarker };
+  const deliveredRegistryWithMarkerDigest = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'delivered',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(opWithMarker) }],
+      },
+    ],
+  };
+  assert.throws(
+    () => publicOperationInventory(pubWithMarker, manifest, undefined, deliveredRegistryWithMarkerDigest),
+    /Unreviewed contract-only operation/,
+  );
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, pubWithMarker, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, deliveredRegistryWithMarkerDigest,
+    ),
+    /Unreviewed contract-only operation/,
+  );
+
+  // Case B: status 'planned' in registry, but operation has no x-recut-delivery marker
+  const pubWithoutMarker = clone(publicDocument);
+  const opWithoutMarker = makeDeliveredOperation('getProductMediaState');
+  pubWithoutMarker.paths[path] = { get: opWithoutMarker };
+  const plannedRegistryWithoutMarkerDigest = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(opWithoutMarker) }],
+      },
+    ],
+  };
+  assert.throws(
+    () => publicOperationInventory(pubWithoutMarker, manifest, undefined, plannedRegistryWithoutMarkerDigest),
+    /Unreviewed contract-only operation/,
+  );
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, pubWithoutMarker, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, plannedRegistryWithoutMarkerDigest,
+    ),
+    /Unreviewed contract-only operation/,
+  );
+});
+
+test('REG2-TC-008: delivered operation counts as implemented; missing route => Missing implemented route; module routes.ts route => accepted', () => {
+  const pub = clone(publicDocument);
+  const path = '/api/v1/projects/{projectId}/product-media';
+  const deliveredOp = makeDeliveredOperation('getProductMediaState');
+  pub.paths[path] = { get: deliveredOp };
+  const registry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'delivered',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(deliveredOp) }],
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateControlScriptFreeze(
+    foundation, pub, internalDocument, manifest,
+    undefined, undefined, undefined, undefined, undefined, registry,
+  ));
+
+  const inventory = publicOperationInventory(pub, manifest, undefined, registry);
+  assert.equal(inventory.implemented.length, 22);
+  assert.equal(inventory.contractOnly.length, 5);
+  assert.ok(inventory.implemented.includes(`GET ${path}`));
+
+  assert.throws(
+    () => assertRouteCoverage(allCanonicalServerRoutes, pub, manifest, undefined, registry),
+    /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/product-media/,
+  );
+
+  withTempServerTree({
+    'product-media': `
+      export function registerProductMediaRoutes(app) {
+        app.get('/api/v1/projects/:projectId/product-media', async () => {});
+      }
+    `,
+  }, tempRoot => {
+    const scannedRoutes = scanServerRoutes(tempRoot, parseFastifyRoutes);
+    assert.doesNotThrow(() => assertRouteCoverage(scannedRoutes, pub, manifest, undefined, registry));
+  });
+});
+
+test('REG2-TC-009: duplicate names across entries or unknown status => rejected', () => {
+  const path = '/api/v1/projects/{projectId}/product-media';
+  const op = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
+
+  // Unknown status
+  const unknownStatusReg = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'draft',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(op) }],
+      },
+    ],
+  };
+  assert.throws(
+    () => publicOperationInventory(publicDocument, manifest, undefined, unknownStatusReg),
+    /Invalid delivery registry/,
+  );
+
+  // Duplicate operation across entries
+  const dupOpReg = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState', digest: contractDigest(op) }],
+      },
+      {
+        taskId: 'PM-CONTRACT-02',
+        status: 'planned',
+        operations: [{ method: 'GET', path, operationId: 'getProductMediaState2', digest: contractDigest(op) }],
+      },
+    ],
+  };
+  assert.throws(
+    () => publicOperationInventory(publicDocument, manifest, undefined, dupOpReg),
+    /Unreviewed contract-only operation|Duplicate/,
+  );
+
+  // Duplicate definition across entries
+  const newDef = { type: 'string' };
+  const dupDefReg = {
+    entries: [
+      { taskId: 'PM-CONTRACT-01', status: 'planned', operations: [], definitions: { NewSharedDef: contractDigest(newDef) } },
+      { taskId: 'PM-CONTRACT-02', status: 'planned', operations: [], definitions: { NewSharedDef: contractDigest(newDef) } },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, dupDefReg,
+    ),
+    /Duplicate|collision|Invalid delivery registry/i,
+  );
+
+  // Duplicate public component across entries
+  const dupCompReg = {
+    entries: [
+      { taskId: 'PM-CONTRACT-01', status: 'planned', operations: [], components: { public: { NewComp: contractDigest(newDef) } } },
+      { taskId: 'PM-CONTRACT-02', status: 'planned', operations: [], components: { public: { NewComp: contractDigest(newDef) } } },
+    ],
+  };
+  assert.throws(
+    () => validateControlScriptFreeze(
+      foundation, publicDocument, internalDocument, manifest,
+      undefined, undefined, undefined, undefined, undefined, dupCompReg,
+    ),
+    /Duplicate|collision|Invalid delivery registry/i,
+  );
+});
+
+test('REG2-TC-010: end-to-end registry with one operation, one definition and one component passes validateControlScriptFreeze AND publicOperationInventory', () => {
+  const found = clone(foundation);
+  const pub = clone(publicDocument);
+  const path = '/api/v1/projects/{projectId}/product-media';
+
+  const newDef = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      projectId: { $ref: '#/$defs/Id' },
+      assets: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['projectId', 'assets'],
+  };
+  const newPubComp = { $ref: '../schemas/foundation.json#/$defs/ProductMediaState' };
+  const plannedOp = makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState');
+  plannedOp.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/ProductMediaState' };
+
+  found.$defs.ProductMediaState = newDef;
+  pub.components.schemas.ProductMediaState = newPubComp;
+  pub.paths[path] = { get: plannedOp };
+
+  const registry = {
+    entries: [
+      {
+        taskId: 'PM-CONTRACT-01',
+        status: 'planned',
+        operations: [
+          {
+            method: 'GET',
+            path,
+            operationId: 'getProductMediaState',
+            digest: contractDigest(plannedOp),
+          },
+        ],
+        definitions: {
+          ProductMediaState: contractDigest(newDef),
+        },
+        components: {
+          public: {
+            ProductMediaState: contractDigest(newPubComp),
+          },
+        },
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateControlScriptFreeze(
+    found, pub, internalDocument, manifest,
+    undefined, undefined, undefined, undefined, undefined, registry,
+  ));
+  const inventory = publicOperationInventory(pub, manifest, undefined, registry);
+  assert.equal(inventory.implemented.length, 21);
+  assert.equal(inventory.contractOnly.length, 6);
+  assert.ok(inventory.contractOnly.includes(`GET ${path}`));
 });

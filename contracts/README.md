@@ -187,9 +187,9 @@ not guessed mappings from the public API. No actual dataset contract is created 
 
 ### Delivery registry and operation lifecycle: planned → delivered
 
-Planned public operations are registered before backend implementation:
-1. **Planned (contract-only)**: A CONTRACT task adds the operation to `openapi/public.json` marked with `x-recut-delivery: { taskId, status: "contract-only" }` and records an entry in `contracts/delivery-registry.json` with `taskId`, `method`, `path`, `operationId`, and `digest = contractDigest(operation)` (including its `x-recut-delivery` marker). `publicOperationInventory` recognizes the matching entry as `contractOnly`, allowing contract-first landing without requiring an implemented backend route. Any unreviewed marker, digest mismatch, or missing operation fails closed.
-2. **Delivered**: When the backend task delivers the endpoint, the `x-recut-delivery` marker is removed from `openapi/public.json` and the operation entry is removed from `contracts/delivery-registry.json`. The operation transitions to `implemented`, requiring route registration in `server/src/fastify-app.ts` or a module `routes.ts` file scanned by route coverage guards.
+Reviewed additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components) are registered in `contracts/delivery-registry.json` (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`):
+1. **Planned (`status: "planned"`, contract-only)**: A CONTRACT task adds the definitions/components/operations, marks each planned public operation with `x-recut-delivery: { taskId, status: "contract-only" }`, and records an entry in `contracts/delivery-registry.json` with `status: "planned"` and `contractDigest` hashes (operation digests include `x-recut-delivery`). `validateControlScriptFreeze` and `publicOperationInventory` extend expected inventories by the registered names, verify digests, reject collisions/duplicates, and count planned operations as `contractOnly` without requiring a backend route.
+2. **Delivered (`status: "delivered"`, implemented)**: In a reviewed CONTRACT change upon backend delivery, the `x-recut-delivery` marker is removed from `openapi/public.json`, the registry entry's `status` is flipped from `"planned"` to `"delivered"` (entry is retained, never deleted), and the operation digest is updated to the marker-free operation. The operation counts as `implemented` and requires a registered route in `server/src/fastify-app.ts` or a module `routes.ts`.
 
 ## Existing registry and workflow
 
