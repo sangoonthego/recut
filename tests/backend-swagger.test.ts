@@ -11,6 +11,9 @@ const projectId = '00000000-0000-4000-8000-000000000002';
 const project = { id: projectId, name: 'Swagger fixture', createdAt: '2026-10-19T00:00:00.000Z' };
 const service = { getProject: async () => project } as unknown as ProductProfileApplicationService;
 const specPath = new URL('../contracts/openapi/public.json', import.meta.url);
+const registryPath = new URL('../contracts/delivery-registry.json', import.meta.url);
+type RegistryOperation = { method: string; path: string };
+type RegistryFile = { entries: { status: string; operations: RegistryOperation[] }[] };
 
 function appFor(options = { documentation: true, nodeEnv: 'development' }, auth: AuthConfig = new Map([[token, owner]])) {
   return buildFastifyApp(service, auth, false, undefined, options);
@@ -36,7 +39,7 @@ test('SWG-001: registered local documentation HTML and assets load without authe
   assert.equal(head.statusCode, 200);
 });
 
-test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five unimplemented operations', async t => {
+test('SWG-002: served OpenAPI resolves local schemas and labels every contract-only operation', async t => {
   const before = readFileSync(specPath);
   const app = appFor();
   t.after(() => app.close());
@@ -46,11 +49,20 @@ test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five 
   assert.equal(document.openapi, '3.1.0');
   assert.deepEqual(document.servers, [{ url: '/' }]);
   assert.equal(document.components.securitySchemes.bearerAuth.scheme, 'bearer');
+  const methods = ['get', 'post', 'put', 'patch', 'delete'];
+  const source = JSON.parse(readFileSync(specPath, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
+  const sourceOperations = Object.values(source.paths)
+    .reduce((count, item) => count + Object.keys(item).filter(method => methods.includes(method)).length, 0);
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as RegistryFile;
+  const planned = registry.entries.filter(entry => entry.status === 'planned').flatMap(entry => entry.operations);
+  const delivered = registry.entries.filter(entry => entry.status === 'delivered').flatMap(entry => entry.operations);
+  // The five Control Script freeze-time operations stay contract-only; they have no planned registry entry.
+  const controlScriptContractOnly = 5;
   let operations = 0;
   let contractOnly = 0;
   for (const item of Object.values(document.paths) as Record<string, Record<string, unknown>>[]) {
     for (const [method, operation] of Object.entries(item)) {
-      if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+      if (!methods.includes(method)) continue;
       operations++;
       if ((operation['x-recut-delivery'] as { status?: string } | undefined)?.status === 'contract-only') {
         contractOnly++;
@@ -58,8 +70,19 @@ test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five 
       }
     }
   }
-  assert.equal(operations, 26);
-  assert.equal(contractOnly, 5);
+  assert.equal(operations, sourceOperations);
+  assert.equal(contractOnly, controlScriptContractOnly + planned.length);
+  for (const { method, path } of planned) {
+    const operation = document.paths[path]?.[method.toLowerCase()] as Record<string, unknown> | undefined;
+    assert.ok(operation, `planned ${method} ${path} is served`);
+    assert.equal((operation['x-recut-delivery'] as { status?: string } | undefined)?.status, 'contract-only', `${method} ${path}`);
+    assert.match(String(operation.summary), /NOT IMPLEMENTED/, `${method} ${path}`);
+  }
+  for (const { method, path } of delivered) {
+    const operation = document.paths[path]?.[method.toLowerCase()] as Record<string, unknown> | undefined;
+    assert.notEqual((operation?.['x-recut-delivery'] as { status?: string } | undefined)?.status, 'contract-only', `${method} ${path}`);
+    assert.doesNotMatch(String(operation?.summary ?? ''), /NOT IMPLEMENTED/, `${method} ${path}`);
+  }
   function checkRefs(value: unknown) {
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
