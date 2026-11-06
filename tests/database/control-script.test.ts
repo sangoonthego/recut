@@ -10,7 +10,9 @@ import { PostgresFoundationRepository } from '../../server/src/modules/foundatio
 import { DevIdentityVerifier } from '../../server/src/modules/auth/infrastructure/adapters/devIdentityVerifier';
 import { ControlScriptError, DeterministicControlScriptProvider, type ControlScriptInput }
   from '../../ai/capabilities/control-script-generation';
+import { QwenControlScriptProvider } from '../../ai/providers/control-script-qwen';
 import { validateContract } from '../../contracts/runtime';
+import frozenScript from '../../contracts/fixtures/control-script-v1.json';
 import type { components } from '../../contracts/generated/public';
 
 // CS-MVP-M1 Test Contract v2 — persistence, failure, retry, timeout, locking and single-instance restart
@@ -50,19 +52,19 @@ const setupBody = (tone = 'Tự nhiên') => ({
   platform: 'TikTok' as const, objective: 'Chuyển đổi' as const, durationSeconds: 15, aspectRatio: '9:16' as const, language: 'vi',
   tone, cta: 'Tìm hiểu sản phẩm', claimSafetyConstraints: ['Không thêm tuyên bố lâm sàng hay cam kết hiệu quả'],
 });
-async function readyProject(owner: string = owners[0]) {
+async function readyProject(owner: string = owners[0], app = assembled) {
   const key = randomUUID();
-  const p = await assembled.service.createProject(owner, key, { name: 'CS MVP DB ' + key });
-  const product = await assembled.service.putProduct(owner, p.id, {
+  const p = await app.service.createProject(owner, key, { name: 'CS MVP DB ' + key });
+  const product = await app.service.putProduct(owner, p.id, {
     name: 'Nuvia Cream', brand: 'Nuvia', category: 'Skincare', description: 'Hồ sơ do người dùng cung cấp',
     benefits: ['Hỗ trợ dưỡng ẩm'], ingredients: ['Ceramide NP'], claims: [],
   });
-  await assembled.service.startGeneration(owner, product.id, key + '-profile', {});
-  assert.equal(await assembled.service.processNext(), true, 'UNAVAILABLE_SETUP: existing Profile worker control');
-  const draft = (await assembled.service.getState(owner, p.id)).profile;
+  await app.service.startGeneration(owner, product.id, key + '-profile', {});
+  assert.equal(await app.service.processNext(), true, 'UNAVAILABLE_SETUP: existing Profile worker control');
+  const draft = (await app.service.getState(owner, p.id)).profile;
   assert.ok(draft, 'UNAVAILABLE_SETUP: existing Profile output');
-  const profile = await assembled.service.confirmProfile(owner, draft.id);
-  const setups = assembled.creativeSetupService!, angles = assembled.creativeAngleService!;
+  const profile = await app.service.confirmProfile(owner, draft.id);
+  const setups = app.creativeSetupService!, angles = app.creativeAngleService!;
   const setup = await setups.confirmSetup(owner, (await setups.saveSetup(owner, p.id, setupBody())).id);
   await angles.generate(owner, p.id, key + '-angles', {});
   assert.equal(await angles.processNext(), true, 'UNAVAILABLE_SETUP: existing Angle worker control');
@@ -77,7 +79,8 @@ interface JobRow {
   id: string; status: string; attempt: number; max_attempts: number; error_code: string | null;
   payload: { input: ControlScriptInput }; result: unknown;
 }
-interface RunRow { id: string; job_id: string; status: string; error_code: string | null; latency_ms: number | null; input_snapshot: unknown }
+interface RunRow { id: string; job_id: string; status: string; error_code: string | null; latency_ms: number | null;
+  input_snapshot: unknown; config: { attempt: number; diagnostic?: Record<string, unknown> } }
 async function jobRow(id: string) {
   const row = await database.pool.query<JobRow>('select * from jobs where id=$1', [id]);
   assert.equal(row.rowCount, 1, 'UNAVAILABLE_SETUP: accepted Job exists');
@@ -236,6 +239,40 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 6);
     await readyProject(); await readyProject(owners[1]);
   });
+  it('ROUTE-002: records each actual model on the same Job through Profile, Angle and Script failover', async t => {
+    const flash = 'qwen/qwen3.8-omni-flash:free', max = 'qwen/qwen3.8-max:free', groq = 'openai/gpt-oss-20b';
+    const requested: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
+      const { model, messages } = JSON.parse(String(init.body));
+      requested.push(model);
+      const system: string = messages[0].content;
+      const isScript = system.includes('ControlScriptContent');
+      if (model === max || (isScript ? model === groq : model === flash))
+        return Response.json({ error: { message: 'temporarily unavailable' } }, { status: 503 });
+      let content: unknown = { uspIndices: [0] };
+      if (system.includes('whyFits')) content = { choices: [
+        { angleType: 'demo', whyFits: 'Cận cảnh bao bì để người xem nhận diện sản phẩm bằng hình ảnh và tìm tên trên nhãn.' },
+        { angleType: 'routine', whyFits: 'Đặt sản phẩm cạnh gương trong một góc chăm sóc cá nhân để gợi ra một tình huống quen thuộc.' },
+        { angleType: 'benefit', whyFits: 'Mở bằng câu hỏi về nhu cầu dưỡng ẩm để người xem hiểu ngay chủ đề chăm sóc được giới thiệu.' },
+      ] };
+      if (isScript) content = (await new DeterministicControlScriptProvider().generate(JSON.parse(messages[1].content))).content;
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(content) } }] });
+    });
+    const app = await composeApp({ database, env: { ...environment, RECUT_AI_PROVIDER: 'auto', RECUT_ANGLE_PROVIDER: 'auto',
+      RECUT_SCRIPT_PROVIDER: 'auto', XKIRO_API_KEY: 'offline', GROQ_API_KEY: 'offline' }, verifier: verifier(), logger: false });
+    t.after(() => app.app.close());
+    const ready = await readyProject(owners[0], app);
+    const script = app.composition.services.controlScript!;
+    await script.generate(owners[0], ready.project.id, randomUUID());
+    await app.composition.workers.find(w => w.jobType === 'CONTROL_SCRIPT')!.processNext();
+    assert.deepEqual(requested, [flash, groq, max, groq, groq, max, flash]);
+    const runs = await database.pool.query('select r.capability,r.model,r.status,j.attempt,j.status job_status '
+      + 'from ai_runs r join jobs j on j.id=r.job_id where r.project_id=$1 order by r.created_at', [ready.project.id]);
+    assert.deepEqual(runs.rows.map(r => [r.model, r.status]), [
+      [flash,'failed'],[groq,'succeeded'],[max,'failed'],[groq,'succeeded'],[groq,'failed'],[max,'failed'],[flash,'succeeded'],
+    ]);
+    assert.ok(runs.rows.every(r => r.attempt === 1 && r.job_status === 'SUCCEEDED'));
+  });
   it('CONTROL: actual project-row blocking is observable before the holder releases it', async () => {
     const ready = await readyProject();
     assert.ok(await observedProjectLock(ready.project.id,
@@ -353,6 +390,133 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     assert.deepEqual(runs.map(r => r.status), ['failed', 'succeeded']);
     assert.deepEqual(f.calls[1], f.calls[0], 'The retried attempt sends the same accepted input');
     assert.deepEqual(done.payload.input, failed.payload.input);
+  });
+  it('GROQ-006: failed Groq Script preserves semantic diagnostics without publishing a draft', async t => {
+    const ready = await readyProject();
+    const provider = new QwenControlScriptProvider({ apiKey: 'offline', transport: 'groq', fetch: async (_url, init) => {
+      const input = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+      const content = (await new DeterministicControlScriptProvider().generate(input)).content;
+      content.scenes[0].evidence = [{ source: 'product-profile', field: '/facts/name', value: 'invented' }];
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(content) } }] });
+    } });
+    const app = await composeApp({ database, env: environment, verifier: verifier(), logger: false, controlScript: { provider } });
+    t.after(() => app.app.close());
+    const service = app.composition.services.controlScript!;
+    const accepted = await service.generate(owners[0], ready.project.id, randomUUID());
+    await app.composition.workers.find(w => w.jobType === 'CONTROL_SCRIPT')!.processNext();
+    const run = (await runRows(accepted.jobId))[0]!;
+    assert.equal(run.error_code, 'AI_SCRIPT_OUTPUT_INVALID');
+    assert.deepEqual(run.config.diagnostic, { category: 'semantic-invalid', finishReason: 'stop',
+      reasons: ['evidence-mismatch'], attempt: 1, latencyMs: run.latency_ms });
+    assert.equal((await rows(ready.project.id)).scripts!.length, 0);
+  });
+
+  it('QSD-005: Qwen failures persist safe diagnostics per attempt and keep public Job details empty', async t => {
+    const ready = await readyProject();
+    let calls = 0;
+    const invalidSchema = structuredClone(frozenScript.result.content) as Record<string, unknown>;
+    delete invalidSchema.title;
+    (invalidSchema.scenes as Array<Record<string, unknown>>)[0].voiceOver = { privateValue: 'never-store-model-value' };
+    const invalidSemantic = structuredClone(frozenScript.result.content);
+    invalidSemantic.scenes[0].order = 9;
+    const qwen = new QwenControlScriptProvider({ apiKey: 'offline-test-only', fetch: async () => {
+      calls++;
+      if (calls === 1) return new Response(JSON.stringify({ error: {
+        code: 'rate_limit_exceeded', message: 'private-provider-message',
+      } }), { status: 429, headers: { 'content-type': 'application/json',
+        'x-request-id': 'req_db_429', 'retry-after': '13' } });
+      if (calls === 3) return new Response(JSON.stringify({ error: {
+        code: 'private_vendor_code', message: 'private-provider-message',
+      } }), { status: 503, headers: { 'content-type': 'application/json',
+        'x-request-id': 'secret identifier with spaces', 'retry-after': 'invalid' } });
+      if (calls === 4) return new Response('{}', { status: 503, headers: {
+        'content-type': 'application/json', 'retry-after': '20',
+      } });
+      return new Response(JSON.stringify({ id: 'offline', object: 'chat.completion', created: 1,
+        model: 'qwen/qwen3.8-omni-flash:free', choices: [{ index: 0,
+          message: { role: 'assistant', content: JSON.stringify(calls === 2 ? invalidSchema : invalidSemantic) },
+          finish_reason: 'stop' }] }),
+      { status: 200, headers: { 'content-type': 'application/json',
+        'x-request-id': calls === 2 ? 'req_schema_safe' : 'req_semantic_safe' } });
+    } });
+    const app = await composeApp({ database, env: environment, verifier: verifier(), logger: false,
+      controlScript: { provider: qwen } });
+    t.after(() => app.app.close());
+    const service = app.composition.services.controlScript!;
+    const worker = app.composition.workers.find(item => item.jobType === 'CONTROL_SCRIPT')!;
+    const accepted = await service.generate(owners[0], ready.project.id, randomUUID());
+    assert.equal(await worker.processNext(), true);
+    const job = await jobRow(accepted.jobId);
+    assert.equal(job.status, 'FAILED_RETRYABLE');
+    assert.equal(job.error_code, 'AI_PROVIDER_ERROR');
+    const first = (await runRows(job.id))[0]!;
+    assert.equal(first.job_id, job.id);
+    assert.equal(first.config.attempt, 1);
+    assert.ok(first.id);
+    assert.ok(first.latency_ms !== null);
+    assert.deepEqual(first.config.diagnostic, { category: 'provider-http-error', httpStatus: 429,
+      providerCode: 'rate_limit_exceeded', requestId: 'req_db_429', retryAfterSeconds: 13,
+      attempt: 1, latencyMs: first.latency_ms });
+
+    const waiting = await service.retryJob(owners[0], job.id) as Public['Job'];
+    assert.equal(waiting.state, 'FAILED_RETRYABLE');
+    assert.equal(waiting.attempt, 1);
+    const retryAt = waiting.error?.details.retryAt as string;
+    assert.ok(Date.parse(retryAt) > Date.now());
+    assert.equal(Date.parse(retryAt) - Date.parse(waiting.updatedAt), 13_000);
+    assert.equal(await worker.processNext(), false);
+    assert.equal(calls, 1);
+    await database.pool.query("update jobs set payload=jsonb_set(payload, '{retryAt}', to_jsonb($2::text)) where id=$1",
+      [job.id, new Date(0).toISOString()]);
+    const requeues = await Promise.all([service.retryJob(owners[0], job.id), service.retryJob(owners[0], job.id)]) as Public['Job'][];
+    assert.ok(requeues.every(item => item.id === job.id && item.state === 'QUEUED'));
+    assert.equal(await worker.processNext(), true);
+    const final = await jobRow(job.id);
+    assert.equal(final.status, 'FAILED_FINAL');
+    assert.equal(final.error_code, 'AI_SCHEMA_INVALID');
+    const runs = (await runRows(job.id)).sort((a, b) => a.config.attempt - b.config.attempt);
+    assert.equal(runs.length, 2);
+    assert.deepEqual(runs[0]!.config.diagnostic, first.config.diagnostic);
+    assert.deepEqual(runs[1]!.config.diagnostic, { category: 'schema-invalid', finishReason: 'stop',
+      requestId: 'req_schema_safe', fields: ['/scenes/*/voiceOver', '/title'], reasons: ['required', 'type'],
+      attempt: 2, latencyMs: runs[1]!.latency_ms });
+    assert.equal((await rows(ready.project.id)).scripts!.length, 0);
+    const publicJob = await service.getJob(owners[0], job.id) as Public['Job'];
+    assert.deepEqual(publicJob.error?.details, {});
+    const secondJob = await service.generate(owners[0], ready.project.id, randomUUID());
+    assert.equal(await worker.processNext(), true);
+    const secondFirst = (await runRows(secondJob.jobId))[0]!;
+    assert.deepEqual(secondFirst.config.diagnostic, { category: 'provider-http-error', httpStatus: 503,
+      attempt: 1, latencyMs: secondFirst.latency_ms });
+    const waiting503 = await service.retryJob(owners[0], secondJob.jobId) as Public['Job'];
+    assert.equal(waiting503.state, 'FAILED_RETRYABLE');
+    const backoff = Date.parse(waiting503.error?.details.retryAt as string) - Date.parse(waiting503.updatedAt);
+    assert.ok(backoff >= 5_000 && backoff <= 6_000);
+    await database.pool.query("update jobs set payload=jsonb_set(payload, '{retryAt}', to_jsonb($2::text)) where id=$1",
+      [secondJob.jobId, new Date(0).toISOString()]);
+    await service.retryJob(owners[0], secondJob.jobId);
+    assert.equal(await worker.processNext(), true);
+    const nextWait = await service.retryJob(owners[0], secondJob.jobId) as Public['Job'];
+    assert.equal(nextWait.state, 'FAILED_RETRYABLE');
+    assert.equal(Date.parse(nextWait.error?.details.retryAt as string) - Date.parse(nextWait.updatedAt), 20_000);
+    await database.pool.query("update jobs set payload=jsonb_set(payload, '{retryAt}', to_jsonb($2::text)) where id=$1",
+      [secondJob.jobId, new Date(0).toISOString()]);
+    await service.retryJob(owners[0], secondJob.jobId);
+    assert.equal(await worker.processNext(), true);
+    const secondRuns = (await runRows(secondJob.jobId)).sort((a, b) => a.config.attempt - b.config.attempt);
+    assert.equal((await jobRow(secondJob.jobId)).error_code, 'AI_SCRIPT_OUTPUT_INVALID');
+    assert.equal(secondRuns.length, 3);
+    assert.deepEqual(secondRuns[0]!.config.diagnostic, secondFirst.config.diagnostic);
+    assert.equal(secondRuns[2]!.config.diagnostic?.category, 'semantic-invalid');
+    assert.equal(secondRuns[2]!.config.diagnostic?.finishReason, 'stop');
+    assert.equal(secondRuns[2]!.config.diagnostic?.requestId, 'req_semantic_safe');
+    assert.ok((secondRuns[2]!.config.diagnostic?.reasons as string[]).includes('scene-order'));
+    assert.equal(secondRuns[2]!.config.diagnostic?.attempt, 3);
+    assert.equal(secondRuns[2]!.config.diagnostic?.latencyMs, secondRuns[2]!.latency_ms);
+    assert.equal((await rows(ready.project.id)).scripts!.length, 0);
+    assert.doesNotMatch(JSON.stringify([...runs, ...secondRuns].map(run => run.config.diagnostic)),
+      /private-provider-message|offline-test-only|never-store-model-value|private_vendor_code/);
+    assert.equal(calls, 5);
   });
   it('[CS-MVP-011] the third transient failure exhausts the budget; retry is then rejected', async t => {
     const f = await controlled(t), ready = await readyProject();

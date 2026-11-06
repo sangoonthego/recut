@@ -1,4 +1,5 @@
 import type { ScriptInput } from '../../domain/model';
+import type { ScriptFailureDiagnostic, ScriptResponseMetadata } from '../../domain/failure-diagnostic';
 
 export interface ScriptProviderDescriptor {
   readonly provider: string;
@@ -12,10 +13,12 @@ export interface ScriptProviderDescriptor {
 export interface ScriptProvider {
   readonly descriptor: ScriptProviderDescriptor;
   generate(input: ScriptInput): Promise<unknown>;
+  diagnosticFor?(output: unknown): ScriptResponseMetadata | undefined;
 }
 
 export class ScriptProviderFailure extends Error {
-  constructor(readonly code: 'AI_PROVIDER_ERROR', readonly retryable: boolean) {
+  constructor(readonly code: 'AI_PROVIDER_ERROR', readonly retryable: boolean,
+    readonly diagnostic?: ScriptFailureDiagnostic) {
     super('Control Script provider could not complete.');
     this.name = 'ScriptProviderFailure';
   }

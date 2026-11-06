@@ -36,7 +36,7 @@ test('SWG-001: registered local documentation HTML and assets load without authe
   assert.equal(head.statusCode, 200);
 });
 
-test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five unimplemented operations', async t => {
+test('SWG-002: served OpenAPI resolves local schemas and preserves frozen delivery metadata', async t => {
   const before = readFileSync(specPath);
   const app = appFor();
   t.after(() => app.close());
@@ -58,8 +58,12 @@ test('SWG-002: served OpenAPI resolves local schemas and distinguishes all five 
       }
     }
   }
-  assert.equal(operations, 26);
-  assert.equal(contractOnly, 5);
+  assert.equal(operations, 27);
+  assert.equal(document.paths['/api/v1/projects'].get.operationId, 'listProjects');
+  assert.equal(document.paths['/api/v1/projects'].get['x-recut-delivery'].taskId, 'PROJECT-LIST-CONTRACT-01');
+  // The project-list freeze retains its own contract-only label alongside the five Script labels.
+  // These are freeze-time metadata, not a claim about current runtime implementation.
+  assert.equal(contractOnly, 6);
   function checkRefs(value: unknown) {
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {

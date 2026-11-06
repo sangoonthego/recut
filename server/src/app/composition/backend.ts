@@ -1,5 +1,6 @@
 import type { RecutDatabase } from '../../infrastructure/database/client';
 import type { FoundationRepository } from '../../modules/foundation';
+import { ListProjectsUseCase } from '../../modules/foundation/application/use-cases/list-projects';
 import { PostgresFoundationRepository } from '../../modules/foundation/adapters/outbound/persistence/postgres-repository';
 import { PostgresProductProfileRepository } from '../../shared/persistence/postgresProductProfileRepository';
 import { PostgresCreativeSetupRepository } from '../../shared/persistence/postgresCreativeSetupRepository';
@@ -8,10 +9,15 @@ import { ProductProfileApplicationService } from '../../workflows/generate-produ
 import { CreativeSetupApplicationService } from '../../workflows/creative-setup/service';
 import { CreativeAngleApplicationService } from '../../workflows/creative-angle/service';
 import { productIntelligenceProvider } from '../../integrations/ai/provider-factory';
-import { FakeCreativeAngleProvider } from '../../integrations/ai/creative-angle';
+import { modelRouteConfigs } from '../../integrations/ai/model-route';
+import { QwenProductIntelligenceProvider } from '../../integrations/ai/qwen-product-intelligence';
+import { QwenCreativeAngleProvider } from '../../../../ai/providers/creative-angle-qwen';
+import { closeUnavailableRun } from '../../shared/persistence/close-unavailable-run';
+import { creativeAngleProviderFactory } from '../../integrations/ai/creative-angle';
 import type { FastifyAppServices } from '../../fastify-app';
 import type { ControlScriptProvider } from '../../../../ai/capabilities/control-script-generation';
 import { GeminiControlScriptProvider } from '../../../../ai/providers/control-script-gemini';
+import { QwenControlScriptProvider } from '../../../../ai/providers/control-script-qwen';
 import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
   createFakeScriptProvider, wrapControlScriptProvider, hasActiveScriptWork, type ScriptProvider } from '../../modules/control-script';
 
@@ -33,7 +39,17 @@ export function createFoundationRepository(database: RecutDatabase): PostgresFou
 function environmentScriptProvider(env: NodeJS.ProcessEnv): ScriptProvider {
   const selected = env.RECUT_SCRIPT_PROVIDER?.trim().toLowerCase() || 'fake';
   if (selected === 'fake') return createFakeScriptProvider();
-  if (selected !== 'gemini') throw new Error('RECUT_SCRIPT_PROVIDER must be fake or gemini.');
+  if (selected === 'groq') {
+    const apiKey = env.GROQ_API_KEY?.trim();
+    if (!apiKey) throw new Error('GROQ_API_KEY is required when RECUT_SCRIPT_PROVIDER=groq.');
+    return wrapControlScriptProvider(new QwenControlScriptProvider({ apiKey, transport: 'groq' }));
+  }
+  if (selected === 'qwen') {
+    const apiKey = env.XKIRO_API_KEY?.trim();
+    if (!apiKey) throw new Error('XKIRO_API_KEY is required when RECUT_SCRIPT_PROVIDER=qwen.');
+    return wrapControlScriptProvider(new QwenControlScriptProvider({ apiKey }));
+  }
+  if (selected !== 'gemini') throw new Error('RECUT_SCRIPT_PROVIDER must be fake, qwen, groq or gemini.');
   const apiKey = env.GEMINI_API_KEY?.trim();
   const model = env.RECUT_GEMINI_MODEL?.trim();
   const outputMode = env.RECUT_GEMINI_OUTPUT_MODE?.trim().toLowerCase() || 'prompt';
@@ -51,17 +67,26 @@ export function composeBackend(
   env: NodeJS.ProcessEnv = process.env,
   options: { controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number } } = {},
 ): BackendComposition {
+  const close = (runId: string, latencyMs: number) => closeUnavailableRun(database, runId, latencyMs);
+  const products = env.RECUT_AI_PROVIDER?.trim().toLowerCase() === 'auto'
+    ? modelRouteConfigs('product', env).map(config => new QwenProductIntelligenceProvider(config)) : [];
+  const angles = env.RECUT_ANGLE_PROVIDER?.trim().toLowerCase() === 'auto'
+    ? modelRouteConfigs('angle', env).map(config => new QwenCreativeAngleProvider(config)) : [];
+  const scripts = !options.controlScript?.provider && env.RECUT_SCRIPT_PROVIDER?.trim().toLowerCase() === 'auto'
+    ? modelRouteConfigs('script', env).map(config => wrapControlScriptProvider(new QwenControlScriptProvider(config))) : [];
   const productProfile = new ProductProfileApplicationService(foundation,
-    new PostgresProductProfileRepository(database, hasActiveScriptWork), productIntelligenceProvider(env));
+    new PostgresProductProfileRepository(database, hasActiveScriptWork), products[0] ?? productIntelligenceProvider(env),
+    products.length ? { backups: products.slice(1), close } : undefined);
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
-  // Preserve the current Angle fake-only activation boundary.
-  const creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork), new FakeCreativeAngleProvider());
+  const creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
+    angles[0] ?? creativeAngleProviderFactory(env), angles.length ? { backups: angles.slice(1), close } : undefined);
   const scriptProvider = options.controlScript?.provider
-    ? wrapControlScriptProvider(options.controlScript.provider) : environmentScriptProvider(env);
+    ? wrapControlScriptProvider(options.controlScript.provider) : scripts[0] ?? environmentScriptProvider(env);
   const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
-    scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
+    scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
+    scripts.length ? { backups: scripts.slice(1), close } : undefined);
   return {
-    services: { productProfile, creativeSetup, creativeAngle, controlScript },
+    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript },
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },

@@ -2,10 +2,12 @@ import { ContractViolation, validateContract } from '../../../../contracts/runti
 import { CreativeAngleStateError, type AngleDto, type CreativeAngleRepository } from '../../modules/creative-angle/repository';
 import { executeValidatedCreativeAngles, type CreativeAngleProvider } from '../../integrations/ai/creative-angle';
 import { AppError } from '../../shared/errors';
+import { dispatchProvider, type ProviderRoute } from '../../shared/kernel/provider-route';
 
 export class CreativeAngleApplicationService {
   private working = false;
-  constructor(private readonly repository: CreativeAngleRepository, private readonly provider: CreativeAngleProvider) {}
+  constructor(private readonly repository: CreativeAngleRepository, private readonly provider: CreativeAngleProvider,
+    private readonly route?: ProviderRoute<CreativeAngleProvider>) {}
 
   private async command<T>(operation: () => Promise<T>): Promise<T> {
     try { return await operation(); }
@@ -50,10 +52,16 @@ export class CreativeAngleApplicationService {
       const job = await this.repository.claim();
       if (!job) return false;
       let runId: string | undefined;
-      const startedAt = performance.now();
+      let startedAt = performance.now();
       try {
-        runId = await this.repository.beginRun(job, this.provider.descriptor);
-        const output = await executeValidatedCreativeAngles(this.provider, job.input);
+        const output = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+          runId = undefined;
+          runId = await this.repository.beginRun(job, provider.descriptor);
+          started(runId);
+          startedAt = performance.now();
+          return executeValidatedCreativeAngles(provider, job.input);
+        });
+        if (!runId) throw new Error('Missing Creative Angle run.');
         await this.repository.complete(job, runId, output, Math.round(performance.now() - startedAt));
       } catch (error) {
         const final = error instanceof ContractViolation || error instanceof AppError || error instanceof CreativeAngleStateError;

@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import {
   Image as ImageIcon,
@@ -26,6 +27,7 @@ const CAPABILITIES = [
 ];
 
 export function CreativeSuiteScene() {
+  const { translate } = useLandingLanguage();
   const [activeCap, setActiveCap] = useState('image');
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({
     closeup: true,
@@ -43,20 +45,15 @@ export function CreativeSuiteScene() {
       {/* Left Column: Headings & Capabilities Navigation */}
       <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-between h-full py-1 lg:py-2">
         <div>
-          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">
-            Pro-level production, end to end
-          </h3>
+          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">{translate("Pro-level production, end to end")}</h3>
 
-          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">
-            Start with an idea. Direct the shots. Add sound. Explore variations.
-            Explore workflows. Connect in Spaces. Your team, creating together.
-          </p>
+          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">{translate("Start with an idea. Direct the shots. Add sound. Explore variations. Explore workflows. Connect in Spaces. Your team, creating together.")}</p>
 
           <a
             href="#take-a-tour"
             className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
-            <span>Take a tour</span>
+            <span>{translate("Take a tour")}</span>
             <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
@@ -85,14 +82,14 @@ export function CreativeSuiteScene() {
                       isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
                     }`}
                   >
-                    {cap.label}
+                    {translate(cap.label)}
                   </span>
                 </div>
 
                 {isActive && (
                   <div className="mt-2 pl-6 animate-in fade-in duration-200">
                     <p className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-xs">
-                      {cap.description}
+                      {translate(cap.description)}
                     </p>
                     <div className="w-12 h-[2px] bg-white/70 mt-3" />
                   </div>
@@ -111,7 +108,7 @@ export function CreativeSuiteScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/hero/hero-skincare-model.jpg"
-              alt="Skincare Model Luminous Skin Closeup"
+              alt={translate("Skincare Model Luminous Skin Closeup")}
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -121,7 +118,7 @@ export function CreativeSuiteScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/serum-application.jpg"
-              alt="Serum Dropper Application Routine"
+              alt={translate("Serum Dropper Application Routine")}
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -131,7 +128,7 @@ export function CreativeSuiteScene() {
           <div className="hidden sm:block relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 opacity-60">
             <img
               src="/images/inspiration/botanical-set.jpg"
-              alt="Botanical Skincare Packshot"
+              alt={translate("Botanical Skincare Packshot")}
               className="w-full h-full object-cover object-center filter brightness-[0.85]"
             />
           </div>
@@ -140,7 +137,7 @@ export function CreativeSuiteScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/clay-mask-routine.jpg"
-              alt="Model Skincare Treatment"
+              alt={translate("Model Skincare Treatment")}
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -150,7 +147,7 @@ export function CreativeSuiteScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/facial-mask-routine.jpg"
-              alt="Facial Mask Treatment Campaign"
+              alt={translate("Facial Mask Treatment Campaign")}
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -160,7 +157,7 @@ export function CreativeSuiteScene() {
           <div className="hidden sm:block relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 opacity-60">
             <img
               src="/images/inspiration/moisturizer-texture.jpg"
-              alt="Cream Texture Swirl"
+              alt={translate("Cream Texture Swirl")}
               className="w-full h-full object-cover object-center filter brightness-[0.85]"
             />
           </div>
@@ -181,24 +178,18 @@ export function CreativeSuiteScene() {
               <span className="w-1 h-1 rounded-[0.5px] bg-zinc-400" />
             </div>
             <div>
-              <div className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider leading-none">
-                Tools
-              </div>
-              <div className="text-sm font-semibold text-white leading-tight">
-                Variations
-              </div>
+              <div className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider leading-none">{translate("Tools")}</div>
+              <div className="text-sm font-semibold text-white leading-tight">{translate("Variations")}</div>
             </div>
           </div>
 
           {/* Mode */}
           <div className="mt-2.5">
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block mb-1">
-              Mode
-            </span>
+            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block mb-1">{translate("Mode")}</span>
             <div className="w-full bg-[#2A2733] border border-white/10 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-xs text-zinc-200">
               <div className="flex items-center gap-1.5">
                 <Maximize className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Reframe</span>
+                <span>{translate("Reframe")}</span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
             </div>
@@ -206,17 +197,15 @@ export function CreativeSuiteScene() {
 
           {/* Perspective Checkboxes */}
           <div className="mt-3">
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block mb-1.5">
-              Perspective
-            </span>
+            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block mb-1.5">{translate("Perspective")}</span>
             <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-zinc-300">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">Extreme long</span>
+                <span className="truncate">{translate("Extreme long")}</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">Medium long</span>
+                <span className="truncate">{translate("Medium long")}</span>
               </label>
 
               <label
@@ -232,11 +221,11 @@ export function CreativeSuiteScene() {
                 >
                   {checkedItems.closeup && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
-                <span className="truncate">Closeup</span>
+                <span className="truncate">{translate("Closeup")}</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">Low angle</span>
+                <span className="truncate">{translate("Low angle")}</span>
               </label>
 
               <label
@@ -252,11 +241,11 @@ export function CreativeSuiteScene() {
                 >
                   {checkedItems.extreme_closeup && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
-                <span className="truncate">Ext. closeup</span>
+                <span className="truncate">{translate("Ext. closeup")}</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">Medium close</span>
+                <span className="truncate">{translate("Medium close")}</span>
               </label>
 
               <label
@@ -272,11 +261,11 @@ export function CreativeSuiteScene() {
                 >
                   {checkedItems.back_view && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
-                <span className="truncate">Back view</span>
+                <span className="truncate">{translate("Back view")}</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">High angle</span>
+                <span className="truncate">{translate("High angle")}</span>
               </label>
 
               <label
@@ -292,11 +281,11 @@ export function CreativeSuiteScene() {
                 >
                   {checkedItems.wide && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
-                <span className="truncate">Wide</span>
+                <span className="truncate">{translate("Wide")}</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <span className="w-3.5 h-3.5 rounded-[3px] border border-white/20 bg-black/40 flex items-center justify-center text-[10px]" />
-                <span className="truncate">POV</span>
+                <span className="truncate">{translate("POV")}</span>
               </label>
             </div>
           </div>
@@ -306,7 +295,7 @@ export function CreativeSuiteScene() {
             type="button"
             className="w-full mt-3.5 py-2 px-3 rounded-lg bg-[#536DFE] hover:bg-[#4355db] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all"
           >
-            <span>Create variations</span>
+            <span>{translate("Create variations")}</span>
             <Sparkles className="w-3.5 h-3.5 text-white/90" />
           </button>
         </div>

@@ -5,10 +5,8 @@ import {
   CirclePlay,
   FlaskConical,
   Layers3,
-  Link as LinkIcon,
   Play,
   ScanSearch,
-  Upload,
   WandSparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,7 +18,6 @@ import {
 
 export function HomePage() {
   const navigate = useNavigate();
-  const [inputValue, setInputValue] = useState("");
   const [activeFilter, setActiveFilter] = useState<InspirationFilter>("Tất cả");
 
   const filteredVideos = useMemo(() => {
@@ -108,7 +105,7 @@ export function HomePage() {
           </div>
 
           {/* Optimizer Card */}
-          <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:border-border-strong hover:bg-surface-raised">
+          {/* <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:border-border-strong hover:bg-surface-raised">
             <div className="flex h-full flex-col sm:flex-row gap-4 items-center">
               <div className="w-full sm:w-[170px] h-[160px] shrink-0 rounded-xl overflow-hidden bg-surface-raised relative">
                 <img
@@ -147,10 +144,10 @@ export function HomePage() {
                 </div>
               </div>
             </div>
-          </div>
+          </div> */}
         </section>
         {/* Input Launcher */}
-        <section className="mt-6 flex flex-col rounded-2xl border border-border bg-card p-3 shadow-xs">
+        {/* <section className="mt-6 flex flex-col rounded-2xl border border-border bg-card p-3 shadow-xs">
           <div className="flex items-center gap-2.5 px-3 py-1.5">
             <LinkIcon className="h-4 w-4 text-muted-foreground/80 shrink-0" />
             <input
@@ -192,7 +189,7 @@ export function HomePage() {
               Bắt đầu <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
-        </section>
+        </section> */}
 
         {/* Tiếp tục công việc matching Image 2 */}
         <section className="mt-8">

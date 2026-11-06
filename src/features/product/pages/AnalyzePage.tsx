@@ -84,6 +84,7 @@ export function AnalyzePage() {
           </p>
           {jobError && supportReference(jobError) ? <p className="mt-3 text-xs text-text-secondary">{supportReference(jobError)}</p> : null}
           {unscheduled ? <Button className="mt-5" onClick={() => { void startSavedProduct(); }} disabled={regenerateProfile.isPending}>Phân tích sản phẩm đã lưu</Button> : null}
+          {job?.state === 'FAILED_FINAL' ? <Button className="mt-5" onClick={() => { void startSavedProduct(); }} disabled={regenerateProfile.isPending}>Phân tích lại sản phẩm đã lưu</Button> : null}
           {saveError ? <p role="alert" className="mt-4 text-sm text-destructive">{saveError}</p> : null}
           {awaitingAccepted ? <Button variant="outline" className="mt-5" disabled={profileState.isFetching} onClick={() => { void profileState.refetch(); }}>Kiểm tra phiên bản mới</Button> : null}
           {job ? <p className="mt-4 text-xs font-semibold text-text-secondary" data-testid="profile-job-state">{job.state}</p> : null}
@@ -454,70 +455,70 @@ export function AnalyzePage() {
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <h2 className="text-base font-bold text-ink mb-4">Tín hiệu đã trích xuất</h2>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3">
                 {/* 1. Ảnh */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
                     <ImageIcon className="h-4 w-4 text-text-secondary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.images}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">ảnh</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.images}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">ảnh</div>
                   </div>
                 </div>
 
                 {/* 2. Lợi ích */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
                     <Sparkles className="h-4 w-4 text-primary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.benefits}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">lợi ích</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.benefits}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">lợi ích</div>
                   </div>
                 </div>
 
                 {/* 3. Claim */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
                     <Megaphone className="h-4 w-4 text-text-secondary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.claims}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">claim</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.claims}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">claim</div>
                   </div>
                 </div>
 
                 {/* 4. Review */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground">
                     <MessageSquare className="h-4 w-4 text-text-secondary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.reviews}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">review</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.reviews}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">review</div>
                   </div>
                 </div>
 
                 {/* 5. Thành phần */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
                     <FlaskConical className="h-4 w-4 text-text-secondary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.ingredients}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">thành phần</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.ingredients}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">thành phần</div>
                   </div>
                 </div>
 
                 {/* 6. Biến thể */}
-                <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface p-3 shadow-sm">
+                <div className="flex min-h-20 items-center gap-2 rounded-xl border border-border/80 bg-surface p-2.5 shadow-sm">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-raised border border-border text-foreground shrink-0">
                     <Boxes className="h-4 w-4 text-text-secondary" />
                   </div>
-                  <div>
-                    <div className="text-base font-bold text-ink leading-none">{data.signals.variants}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">biến thể</div>
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-5 tabular-nums text-ink">{data.signals.variants}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs leading-4 text-text-secondary">biến thể</div>
                   </div>
                 </div>
               </div>

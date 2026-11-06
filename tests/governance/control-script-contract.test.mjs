@@ -24,6 +24,7 @@ function runIsolatedCli(options = {}) {
     copyFileSync(join(root, 'contracts/fixtures/control-script-v1.json'), join(tempDir, 'contracts/fixtures/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-cancellation-v1.1.json'), join(tempDir, 'contracts/frozen/control-script-cancellation-v1.1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-mvp-v1.2.json'), join(tempDir, 'contracts/frozen/control-script-mvp-v1.2.json'));
+    copyFileSync(join(root, 'contracts/frozen/project-list-v1.json'), join(tempDir, 'contracts/frozen/project-list-v1.json'));
 
     // The isolated verifier copy changes only dependency locations; its guard/generator stays exact.
     const verifier = readFileSync(join(root, 'scripts/contracts.mjs'), 'utf8')

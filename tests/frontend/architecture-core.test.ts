@@ -15,6 +15,7 @@ describe('Phase6 actual architecture responsibility regression', () => {
     const router = source('app/router/AppRouter.tsx');
     expect(router).toContain('<ProductStagePage');
     expect(router).toContain('<CreativeAnglePage');
+    expect(router).toContain('<ControlScriptPage');
     expect(router).toContain('<GenerationUnavailablePage');
     expect(router).toContain('projects/demo/script');
   });

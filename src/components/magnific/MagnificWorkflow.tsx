@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import {
   ArrowRight,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 
 export function MagnificWorkflow() {
+  const { translate } = useLandingLanguage();
   const [activeFilter, setActiveFilter] = useState<'all' | 'image' | 'video' | 'audio' | '3d'>('all');
   const [isRunning, setIsRunning] = useState(false);
   const [hasRun, setHasRun] = useState(false);
@@ -31,20 +33,15 @@ export function MagnificWorkflow() {
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 lg:mb-16">
           <div className="max-w-2xl">
-            <h2 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold text-[#271217] tracking-tight leading-[1.08]">
-              Start simple.<br />
-              Scale when you&apos;re ready
-            </h2>
-            <p className="mt-4 text-base sm:text-lg text-[#6B635F] leading-relaxed">
-              From a single tool to a complete workflow, at your own pace.
-            </p>
+            <h2 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold text-[#271217] tracking-tight leading-[1.08]">{translate("Start simple.")}<br />{translate("Scale when you're ready")}</h2>
+            <p className="mt-4 text-base sm:text-lg text-[#6B635F] leading-relaxed">{translate("From a single tool to a complete workflow, at your own pace.")}</p>
           </div>
 
           <a
             href="#signup"
             className="inline-flex items-center gap-2 bg-[#FE2C55] hover:bg-[#ff4065] active:scale-[0.98] text-white font-medium text-sm sm:text-base px-6 py-3.5 rounded-xl transition-all duration-200 shrink-0 shadow-md shadow-[#FE2C55]/25 group"
           >
-            <span>Start creating</span>
+            <span>{translate("Start creating")}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </a>
         </div>
@@ -55,12 +52,8 @@ export function MagnificWorkflow() {
           <div className="lg:col-span-5 rounded-[28px] sm:rounded-[36px] bg-[#FBFBFA] p-6 sm:p-9 flex flex-col justify-between overflow-hidden relative shadow-sm border border-black/8">
             {/* Top Text Content */}
             <div>
-              <h3 className="text-2xl sm:text-[28px] font-bold text-[#1C1917] tracking-tight">
-                Every tool, ready to go
-              </h3>
-              <p className="mt-3 text-sm sm:text-[15px] text-[#5E5854] leading-relaxed">
-                Every tool, ready to go. Image, video, audio, 3D—thirty tools, no setup. Open what you need, make what you want.
-              </p>
+              <h3 className="text-2xl sm:text-[28px] font-bold text-[#1C1917] tracking-tight">{translate("Every tool, ready to go")}</h3>
+              <p className="mt-3 text-sm sm:text-[15px] text-[#5E5854] leading-relaxed">{translate("Every tool, ready to go. Image, video, audio, 3D—thirty tools, no setup. Open what you need, make what you want.")}</p>
             </div>
 
             {/* Bottom Micro-UI Tool Gallery */}
@@ -84,7 +77,7 @@ export function MagnificWorkflow() {
                         : 'text-[#7E7975] hover:text-[#1C1917]'
                     }`}
                   >
-                    {tab.label}
+                    {translate(tab.label)}
                   </button>
                 ))}
               </div>
@@ -95,7 +88,7 @@ export function MagnificWorkflow() {
                 <div className="group relative rounded-2xl overflow-hidden aspect-square bg-zinc-900 border border-black/10 shadow-sm cursor-pointer">
                   <img
                     src="/magnific/workflow/swirl-marble.jpg"
-                    alt="Image Generator Swirl"
+                    alt={translate("Image Generator Swirl")}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Top Right Heart Favorite Icon */}
@@ -106,7 +99,7 @@ export function MagnificWorkflow() {
                   <div className="absolute bottom-2.5 left-2.5 right-2.5">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md text-[10px] font-bold text-white tracking-wider uppercase border border-white/10">
                       <ImageIcon className="w-3 h-3 text-white" />
-                      <span>IMAGE GENERATOR</span>
+                      <span>{translate("IMAGE GENERATOR")}</span>
                     </div>
                   </div>
                 </div>
@@ -115,14 +108,14 @@ export function MagnificWorkflow() {
                 <div className="group relative rounded-2xl overflow-hidden aspect-square bg-zinc-900 border border-black/10 shadow-sm cursor-pointer">
                   <img
                     src="/magnific/workflow/sculpture-portrait.jpg"
-                    alt="Video Generator Sculpture"
+                    alt={translate("Video Generator Sculpture")}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Bottom Tool Label */}
                   <div className="absolute bottom-2.5 left-2.5 right-2.5">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md text-[10px] font-bold text-white tracking-wider uppercase border border-white/10">
                       <Video className="w-3 h-3 text-white" />
-                      <span>VIDEO GENERATOR</span>
+                      <span>{translate("VIDEO GENERATOR")}</span>
                     </div>
                   </div>
                 </div>
@@ -131,14 +124,14 @@ export function MagnificWorkflow() {
                 <div className="group relative rounded-2xl overflow-hidden aspect-square bg-zinc-900 border border-black/10 shadow-sm cursor-pointer">
                   <img
                     src="/magnific/workflow/boxer.jpg"
-                    alt="Video Editor Boxer"
+                    alt={translate("Video Editor Boxer")}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Bottom Tool Label */}
                   <div className="absolute bottom-2.5 left-2.5 right-2.5">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md text-[10px] font-bold text-white tracking-wider uppercase border border-white/10">
                       <Video className="w-3 h-3 text-white" />
-                      <span>VIDEO EDITOR</span>
+                      <span>{translate("VIDEO EDITOR")}</span>
                     </div>
                   </div>
                 </div>
@@ -159,7 +152,7 @@ export function MagnificWorkflow() {
                   {/* Bottom Tool Label */}
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md text-[10px] font-bold text-white tracking-wider uppercase border border-white/10 w-fit">
                     <Volume2 className="w-3 h-3 text-white" />
-                    <span>AUDIO</span>
+                    <span>{translate("AUDIO")}</span>
                   </div>
                 </div>
               </div>
@@ -181,12 +174,8 @@ export function MagnificWorkflow() {
 
               {/* Text Header */}
               <div className="relative z-10 max-w-md">
-                <h3 className="text-2xl sm:text-[28px] font-bold text-white tracking-tight leading-[1.2]">
-                  Your entire creative process on one node-based canvas
-                </h3>
-                <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 leading-relaxed">
-                  All your tools. All your workflows. One infinite, node-based canvas. Branch ideas, compare versions, work with your team, all in Spaces.
-                </p>
+                <h3 className="text-2xl sm:text-[28px] font-bold text-white tracking-tight leading-[1.2]">{translate("Your entire creative process on one node-based canvas")}</h3>
+                <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 leading-relaxed">{translate("All your tools. All your workflows. One infinite, node-based canvas. Branch ideas, compare versions, work with your team, all in Spaces.")}</p>
               </div>
 
               {/* Interactive Visual Node Canvas */}
@@ -218,7 +207,7 @@ export function MagnificWorkflow() {
                   <div className="relative w-28 sm:w-36 aspect-[4/3]">
                     <img
                       src="/magnific/workflow/red-car.jpg"
-                      alt="Sports Car Node"
+                      alt={translate("Sports Car Node")}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1.5 left-1.5 p-1 rounded bg-black/50 text-white">
@@ -244,7 +233,7 @@ export function MagnificWorkflow() {
                   <div className="relative w-28 sm:w-36 aspect-[4/3]">
                     <img
                       src="/magnific/workflow/cyclist.jpg"
-                      alt="Cyclist Node"
+                      alt={translate("Cyclist Node")}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1.5 left-1.5 p-1 rounded bg-black/50 text-white">
@@ -276,12 +265,8 @@ export function MagnificWorkflow() {
 
                 {/* Text Content */}
                 <div className="relative z-10">
-                  <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                    One place, whole team
-                  </h3>
-                  <p className="mt-2.5 text-xs sm:text-sm text-white/75 leading-relaxed">
-                    Organize brand assets, generated content, and workflows with Projects. Your team works together, your work stays together.
-                  </p>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{translate("One place, whole team")}</h3>
+                  <p className="mt-2.5 text-xs sm:text-sm text-white/75 leading-relaxed">{translate("Organize brand assets, generated content, and workflows with Projects. Your team works together, your work stays together.")}</p>
                 </div>
 
                 {/* Visual Project Folders */}
@@ -291,16 +276,14 @@ export function MagnificWorkflow() {
                     <div className="rounded-xl overflow-hidden aspect-[4/3] relative bg-black">
                       <img
                         src="/magnific/workflow/brand-coast.jpg"
-                        alt="Brand Project Coast"
+                        alt={translate("Brand Project Coast")}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute top-2 left-2 p-1 rounded-full bg-black/50 text-white">
                         <Users className="w-2.5 h-2.5" />
                       </div>
                     </div>
-                    <div className="mt-2 px-1 text-[11px] font-bold tracking-wider text-white uppercase truncate">
-                      BRAND PROJECT
-                    </div>
+                    <div className="mt-2 px-1 text-[11px] font-bold tracking-wider text-white uppercase truncate">{translate("BRAND PROJECT")}</div>
                   </div>
 
                   {/* Folder 2: Campaign Assets */}
@@ -308,13 +291,11 @@ export function MagnificWorkflow() {
                     <div className="rounded-xl overflow-hidden aspect-[4/3] relative bg-black">
                       <img
                         src="/magnific/workflow/campaign-dove.jpg"
-                        alt="Campaign Assets Dove"
+                        alt={translate("Campaign Assets Dove")}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                     </div>
-                    <div className="mt-2 px-1 text-[11px] font-bold tracking-wider text-white uppercase truncate">
-                      CAMPAIGN ASSETS
-                    </div>
+                    <div className="mt-2 px-1 text-[11px] font-bold tracking-wider text-white uppercase truncate">{translate("CAMPAIGN ASSETS")}</div>
                   </div>
                 </div>
               </div>
@@ -326,19 +307,15 @@ export function MagnificWorkflow() {
 
                 {/* Text Content */}
                 <div className="relative z-10">
-                  <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                    Workflow in one click
-                  </h3>
-                  <p className="mt-2.5 text-xs sm:text-sm text-white/75 leading-relaxed">
-                    Save any complex on-brand workflow as an App. The next person runs it in one click.
-                  </p>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{translate("Workflow in one click")}</h3>
+                  <p className="mt-2.5 text-xs sm:text-sm text-white/75 leading-relaxed">{translate("Save any complex on-brand workflow as an App. The next person runs it in one click.")}</p>
                 </div>
 
                 {/* Visual Basketball Scene with Neon RUN APP Pill */}
                 <div className="relative z-10 mt-6 rounded-2xl overflow-hidden aspect-[16/10] bg-zinc-950 border border-white/15 shadow-2xl group">
                   <img
                     src="/magnific/workflow/basketball.jpg"
-                    alt="Workflow in One Click Basketball"
+                    alt={translate("Workflow in One Click Basketball")}
                     className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
@@ -357,7 +334,7 @@ export function MagnificWorkflow() {
                       }`}
                     >
                       <Play className={`w-3.5 h-3.5 fill-current ${isRunning ? 'animate-spin' : ''}`} />
-                      <span>{isRunning ? 'RUNNING...' : hasRun ? 'DEPLOYED ✨' : 'RUN APP'}</span>
+                      <span>{translate(isRunning ? 'RUNNING...' : hasRun ? 'DEPLOYED ✨' : 'RUN APP')}</span>
                     </button>
                   </div>
                 </div>

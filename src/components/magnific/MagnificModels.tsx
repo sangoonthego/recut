@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import { Sparkles, ArrowRight, Cpu, Video, Image as ImageIcon } from 'lucide-react';
 
@@ -112,6 +113,7 @@ const MODELS_DATA: ModelItem[] = [
 ];
 
 export function MagnificModels() {
+  const { translate } = useLandingLanguage();
   const [filter, setFilter] = useState<'all' | 'image' | 'video'>('all');
 
   const filteredModels = MODELS_DATA.filter((m) => {
@@ -129,14 +131,10 @@ export function MagnificModels() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
               <Cpu className="w-3.5 h-3.5 text-[#FE2C55]" />
-              <span>Multi-Model Foundation</span>
+              <span>{translate("Multi-Model Foundation")}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
-              With all the latest models
-            </h2>
-            <p className="mt-3 text-base sm:text-lg text-[#57534E] leading-relaxed">
-              Get access to the world&apos;s leading AI research labs and cutting-edge image and video models in one unified studio subscription.
-            </p>
+            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">{translate("With all the latest models")}</h2>
+            <p className="mt-3 text-base sm:text-lg text-[#57534E] leading-relaxed">{translate("Get access to the world's leading AI research labs and cutting-edge image and video models in one unified studio subscription.")}</p>
           </div>
 
           {/* Filter Pills */}
@@ -148,8 +146,7 @@ export function MagnificModels() {
                   ? 'bg-[#FE2C55] text-white shadow-sm shadow-[#FE2C55]/25'
                   : 'text-[#57534E] hover:text-[#FE2C55]'
                 }`}
-            >
-              All Models ({MODELS_DATA.length})
+            >{translate("All Models (")}{MODELS_DATA.length})
             </button>
             <button
               type="button"
@@ -160,7 +157,7 @@ export function MagnificModels() {
                 }`}
             >
               <ImageIcon className="w-3 h-3" />
-              <span>Image</span>
+              <span>{translate("Image")}</span>
             </button>
             <button
               type="button"
@@ -192,7 +189,7 @@ export function MagnificModels() {
                 {/* Header Row */}
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-xs font-mono font-medium text-[#78716C] uppercase tracking-wider">
-                    {model.provider}
+                    {translate(model.provider)}
                   </span>
                   {model.badge && (
                     <span
@@ -201,23 +198,23 @@ export function MagnificModels() {
                           : 'bg-[#FE2C55] text-white shadow-xs shadow-[#FE2C55]/25'
                         }`}
                     >
-                      {model.badge}
+                      {translate(model.badge)}
                     </span>
                   )}
                 </div>
 
                 {/* Model Title & Tag */}
                 <h3 className="text-xl font-bold text-[#1C1917] tracking-tight group-hover:text-[#FE2C55] transition-colors">
-                  {model.name}
+                  {translate(model.name)}
                 </h3>
                 <div className="text-xs font-medium text-[#57534E] mt-0.5 flex items-center gap-1.5">
                   <Sparkles className="w-3 h-3 text-amber-500" />
-                  <span>{model.tag}</span>
+                  <span>{translate(model.tag)}</span>
                 </div>
 
                 {/* Description */}
                 <p className="mt-3 text-sm text-[#57534E] leading-relaxed">
-                  {model.description}
+                  {translate(model.description)}
                 </p>
               </div>
 
@@ -229,7 +226,7 @@ export function MagnificModels() {
                       key={spec}
                       className="text-[11px] font-medium px-2 py-0.5 rounded bg-black/5 text-[#57534E]"
                     >
-                      {spec}
+                      {translate(spec)}
                     </span>
                   ))}
                 </div>
@@ -238,7 +235,7 @@ export function MagnificModels() {
                   type="button"
                   className="w-full h-9 rounded-lg bg-black/5 hover:bg-[#FE2C55] hover:text-white text-black font-semibold text-xs flex items-center justify-center gap-2 transition-all duration-200 hover:shadow-md hover:shadow-[#FE2C55]/20"
                 >
-                  <span>Open in Canvas</span>
+                  <span>{translate("Open in Canvas")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>

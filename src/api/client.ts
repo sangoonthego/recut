@@ -17,6 +17,7 @@ type ResponseBody<O> = O extends { responses: infer R } ? {
 
 export interface PublicClientOptions<TBody> {
   params?: Record<string, string>;
+  query?: Record<string, string | undefined>;
   body?: TBody;
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -54,8 +55,13 @@ export function createPublicClient(getToken: TokenGetter, baseUrl = '') {
       if (!options.params?.[key]) throw new PublicApiError({ code: 'INTERNAL_ERROR', message: `Missing API path parameter: ${key}` });
       return encodeURIComponent(options.params[key]);
     });
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined) query.set(key, value);
+    }
+    const suffix = query.size ? `?${query.toString()}` : '';
     const token = await getToken();
-    return await requestJson(method, `${baseUrl}${url}`, token ?? undefined, options) as ResponseBody<Operation<P, M>>;
+    return await requestJson(method, `${baseUrl}${url}${suffix}`, token ?? undefined, options) as ResponseBody<Operation<P, M>>;
   };
 }
 
