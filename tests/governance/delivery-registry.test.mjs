@@ -30,7 +30,7 @@ function makeBaselinePublicDocument() {
       const m = op.method.toLowerCase();
       if (doc.paths[op.path]?.[m]) {
         delete doc.paths[op.path][m];
-        if (Object.keys(doc.paths[op.path]).filter(k => ['get','post','put','patch','delete'].includes(k)).length === 0) {
+        if (Object.keys(doc.paths[op.path]).filter(k => ['get', 'post', 'put', 'patch', 'delete'].includes(k)).length === 0) {
           delete doc.paths[op.path];
         }
       }
@@ -42,6 +42,38 @@ function makeBaselinePublicDocument() {
   return doc;
 }
 const baselinePublicDoc = makeBaselinePublicDocument();
+
+const emptyRegistry = Object.freeze({ entries: Object.freeze([]) });
+
+// Fixed 26-route baseline fixture (21 baseline implemented + 5 Control Script routes) for hermetic route-coverage tests
+const baselineServerRoutes = Object.freeze([
+  'GET /api/v1/health',
+  'POST /api/v1/projects',
+  'GET /api/v1/projects/{projectId}',
+  'PUT /api/v1/projects/{projectId}/product',
+  'GET /api/v1/projects/{projectId}/product',
+  'PATCH /api/v1/products/{productId}',
+  'POST /api/v1/products/{productId}/product-profile-jobs',
+  'GET /api/v1/projects/{projectId}/product-profile',
+  'POST /api/v1/projects/{projectId}/product-profile-jobs',
+  'GET /api/v1/product-profiles/{profileId}',
+  'POST /api/v1/product-profiles/{profileId}/confirm',
+  'GET /api/v1/jobs/{jobId}',
+  'POST /api/v1/jobs/{jobId}/retry',
+  'POST /api/v1/jobs/{jobId}/cancel',
+  'GET /api/v1/projects/{projectId}/creative-setup',
+  'PUT /api/v1/projects/{projectId}/creative-setup',
+  'GET /api/v1/creative-setups/{setupId}',
+  'POST /api/v1/creative-setups/{setupId}/confirm',
+  'GET /api/v1/projects/{projectId}/creative-angles',
+  'POST /api/v1/projects/{projectId}/creative-angles/generate',
+  'POST /api/v1/creative-angles/{angleId}/confirm',
+  'GET /api/v1/projects/{projectId}/control-script',
+  'POST /api/v1/projects/{projectId}/control-scripts/generate',
+  'GET /api/v1/control-scripts/{scriptId}',
+  'PUT /api/v1/control-scripts/{scriptId}',
+  'POST /api/v1/control-scripts/{scriptId}/confirm',
+]);
 
 function parseFastifyRoutes(text, file = 'routes.ts') {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -58,8 +90,6 @@ function parseFastifyRoutes(text, file = 'routes.ts') {
   visit(source);
   return routes;
 }
-
-const allCanonicalServerRoutes = scanServerRoutes(root, parseFastifyRoutes);
 
 function withTempServerTree(moduleRoutesMap, fn) {
   const tempRoot = mkdtempSync(join(tmpdir(), 'recut-delivery-registry-'));
@@ -104,12 +134,39 @@ function makeDeliveredOperation(operationId = 'getProductMediaState') {
 
 test('REG-TC-001: empty registry => inventory identical (21/5) and all existing governance checks pass unchanged', () => {
   assert.ok(Array.isArray(deliveryRegistry.entries));
-  const defaultInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, { entries: [] });
+  assert.deepEqual(
+    [...baselineServerRoutes].sort(),
+    [
+      ...manifest.baseline.publicOperations.map(op => `${op.method} ${op.path}`),
+      ...manifest.publicOperations.map(op => `${op.method} ${op.path}`),
+    ].sort(),
+  );
+  const defaultInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, emptyRegistry);
   const explicitEmptyInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, { entries: [] });
   assert.deepEqual(explicitEmptyInventory, defaultInventory);
   assert.equal(defaultInventory.implemented.length, 21);
   assert.equal(defaultInventory.contractOnly.length, 5);
-  assertRouteCoverage(allCanonicalServerRoutes, baselinePublicDoc, manifest, undefined, { entries: [] });
+  assertRouteCoverage(baselineServerRoutes, baselinePublicDoc, manifest, undefined, emptyRegistry);
+  assert.throws(
+    () => assertRouteCoverage(
+      baselineServerRoutes.filter(route => route !== 'GET /api/v1/health'),
+      baselinePublicDoc,
+      manifest,
+      undefined,
+      emptyRegistry,
+    ),
+    /Missing implemented route: GET \/api\/v1\/health/,
+  );
+  assert.throws(
+    () => assertRouteCoverage(
+      [...baselineServerRoutes, 'GET /api/v1/uncontracted-probe'],
+      baselinePublicDoc,
+      manifest,
+      undefined,
+      emptyRegistry,
+    ),
+    /Uncontracted route: GET \/api\/v1\/uncontracted-probe/,
+  );
 });
 
 test('REG-TC-002: planned operation with matching digest => contract-only, no route required', () => {
@@ -139,7 +196,8 @@ test('REG-TC-002: planned operation with matching digest => contract-only, no ro
   assert.equal(inventory.implemented.length, 21);
   assert.equal(inventory.contractOnly.length, 6);
   assert.ok(inventory.contractOnly.includes(`GET ${path}`));
-  assert.doesNotThrow(() => assertRouteCoverage(allCanonicalServerRoutes, doc, manifest, undefined, registry));
+  assert.doesNotThrow(() => assertRouteCoverage(baselineServerRoutes, doc, manifest, undefined, registry));
+  assert.doesNotThrow(() => assertRouteCoverage([...baselineServerRoutes, `GET ${path}`], doc, manifest, undefined, registry));
 });
 
 test('REG-TC-003: marker without a registry entry => Unreviewed contract-only operation', () => {
@@ -148,7 +206,7 @@ test('REG-TC-003: marker without a registry entry => Unreviewed contract-only op
   doc.paths[path] = { get: makePlannedOperation('PM-CONTRACT-01', 'getProductMediaState') };
 
   assert.throws(
-    () => publicOperationInventory(doc, manifest, undefined, { entries: [] }),
+    () => publicOperationInventory(doc, manifest, undefined, emptyRegistry),
     /Unreviewed contract-only operation: GET \/api\/v1\/projects\/\{projectId\}\/product-media/,
   );
 });
@@ -237,7 +295,7 @@ test('REG-TC-006: marker removed but no route => Missing implemented route', () 
   assert.equal(inventory.implemented.length, 22);
   assert.ok(inventory.implemented.includes(`GET ${path}`));
   assert.throws(
-    () => assertRouteCoverage(allCanonicalServerRoutes, doc, manifest, undefined, registry),
+    () => assertRouteCoverage(baselineServerRoutes, doc, manifest, undefined, registry),
     /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/product-media/,
   );
 });
@@ -252,7 +310,7 @@ test('REG-TC-007: module route without a contract => Uncontracted route', () => 
   }, tempRoot => {
     const scannedRoutes = scanServerRoutes(tempRoot, parseFastifyRoutes);
     assert.throws(
-      () => assertRouteCoverage(scannedRoutes, baselinePublicDoc, manifest, undefined, { entries: [] }),
+      () => assertRouteCoverage(scannedRoutes, baselinePublicDoc, manifest, undefined, emptyRegistry),
       /Uncontracted route: POST \/api\/v1\/projects\/\{projectId\}\/uncontracted-module-route/,
     );
   });
@@ -298,7 +356,7 @@ test('REG-TC-008: delivered operation whose route lives in a module routes.ts =>
 // --- CONTRACT-REGISTRY-02 cases (REG2-TC-001 through REG2-TC-010) ---
 
 test('REG2-TC-001: empty registry => validateControlScriptFreeze passes exactly as before', () => {
-  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, baselinePublicDoc, internalDocument, manifest, undefined, undefined, undefined, undefined, undefined, { entries: [] }));
+  assert.doesNotThrow(() => validateControlScriptFreeze(foundation, baselinePublicDoc, internalDocument, manifest, undefined, undefined, undefined, undefined, undefined, emptyRegistry));
   assert.doesNotThrow(() => validateControlScriptFreeze(
     foundation, baselinePublicDoc, internalDocument, manifest,
     undefined, undefined, undefined, undefined, undefined, { entries: [] },
@@ -345,7 +403,7 @@ test('REG2-TC-003: same operation WITHOUT a registry entry => Frozen inventory d
   assert.throws(
     () => validateControlScriptFreeze(
       foundation, pub, internalDocument, manifest,
-      undefined, undefined, undefined, undefined, undefined, { entries: [] },
+      undefined, undefined, undefined, undefined, undefined, emptyRegistry,
     ),
     /Frozen inventory drift: operations/,
   );
@@ -701,7 +759,7 @@ test('REG2-TC-008: delivered operation counts as implemented; missing route => M
   assert.ok(inventory.implemented.includes(`GET ${path}`));
 
   assert.throws(
-    () => assertRouteCoverage(allCanonicalServerRoutes, pub, manifest, undefined, registry),
+    () => assertRouteCoverage(baselineServerRoutes, pub, manifest, undefined, registry),
     /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/product-media/,
   );
 
@@ -732,7 +790,7 @@ test('REG2-TC-009: duplicate names across entries or unknown status => rejected'
     ],
   };
   assert.throws(
-    () => publicOperationInventory(publicDocument, manifest, undefined, unknownStatusReg),
+    () => publicOperationInventory(baselinePublicDoc, manifest, undefined, unknownStatusReg),
     /Invalid delivery registry/,
   );
 
@@ -752,7 +810,7 @@ test('REG2-TC-009: duplicate names across entries or unknown status => rejected'
     ],
   };
   assert.throws(
-    () => publicOperationInventory(publicDocument, manifest, undefined, dupOpReg),
+    () => publicOperationInventory(baselinePublicDoc, manifest, undefined, dupOpReg),
     /Unreviewed contract-only operation|Duplicate/,
   );
 

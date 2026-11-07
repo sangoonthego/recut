@@ -89,8 +89,13 @@ CREATE TABLE "products" (
   "name" varchar(255),
   "brand" varchar(255),
   "category" varchar(64),
+  "price_amount" bigint,
+  "price_currency" char(3),
   "created_at" timestamptz NOT NULL,
-  "updated_at" timestamptz NOT NULL
+  "updated_at" timestamptz NOT NULL,
+  CONSTRAINT "products_price_pair_check" CHECK (("price_amount" IS NULL) = ("price_currency" IS NULL)),
+  CONSTRAINT "products_price_amount_check" CHECK ("price_amount" IS NULL OR ("price_amount" >= 0 AND "price_amount" <= 1000000000000)),
+  CONSTRAINT "products_price_currency_check" CHECK ("price_currency" IS NULL OR "price_currency" ~ '^[A-Z]{3}$')
 );
 
 CREATE TABLE "product_sources" (
@@ -110,7 +115,10 @@ CREATE TABLE "product_media" (
   "asset_id" uuid NOT NULL,
   "role" varchar(32),
   "sort_order" integer DEFAULT 0,
-  "created_at" timestamptz NOT NULL
+  "idempotency_key" varchar(128),
+  "created_at" timestamptz NOT NULL,
+  CONSTRAINT "product_media_product_idempotency_unique" UNIQUE ("product_id", "idempotency_key"),
+  CONSTRAINT "product_media_idempotency_key_check" CHECK ("idempotency_key" IS NULL OR "idempotency_key" ~ '^[a-zA-Z0-9_-]{1,128}$')
 );
 
 CREATE TABLE "product_profile_versions" (
@@ -345,6 +353,8 @@ CREATE TABLE "exports" (
 );
 
 CREATE UNIQUE INDEX ON "product_media" ("product_id", "asset_id");
+
+CREATE UNIQUE INDEX "product_media_one_hero_per_product_idx" ON "product_media" USING btree ("product_id") WHERE "product_media"."role" = 'hero';
 
 CREATE UNIQUE INDEX ON "projects" ("owner_user_id", "idempotency_key");
 
