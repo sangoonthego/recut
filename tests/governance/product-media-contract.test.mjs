@@ -91,15 +91,12 @@ test('PMC-TC-001: contracts:validate passes with the planned registry entry; rej
   );
 });
 
-test('PMC-TC-002: each of the 7 operations has expected method/path/operationId, planned marker, bearer security, default Error, and Idempotency-Key only on upload', () => {
+test('PMC-TC-002: each of the 7 operations has expected method/path/operationId, no planned marker, bearer security, default Error, and Idempotency-Key only on upload', () => {
   for (const { method, path, operationId } of expectedOperations) {
     const op = publicDocument.paths[path]?.[method.toLowerCase()];
     assert.ok(op, `Missing operation: ${method} ${path}`);
     assert.equal(op.operationId, operationId);
-    assert.deepEqual(op['x-recut-delivery'], {
-      taskId: 'CONTRACT-PRODUCT-MEDIA-01',
-      status: 'contract-only',
-    });
+    assert.equal(op['x-recut-delivery'], undefined);
     // Bearer security must be inherited (not overridden to empty or non-bearer)
     assert.equal(op.security, undefined);
     assert.ok(op.responses?.default, `Missing default Error response on ${method} ${path}`);
@@ -245,23 +242,23 @@ test('PMC-TC-007: upload request requires binary file; optional role; multipart 
   assert.ok(uploadOp.requestBody?.content?.['multipart/form-data']?.schema, 'uploadProductMedia must declare multipart/form-data');
 });
 
-test('PMC-TC-008: publicOperationInventory: implemented stays 21; contractOnly = 5 + 7; assertRouteCoverage passes with no new routes', () => {
+test('PMC-TC-008: publicOperationInventory: implemented becomes 28; contractOnly = 5; assertRouteCoverage passes with live routes', () => {
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
-  assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 12);
+  assert.equal(inventory.implemented.length, 28);
+  assert.equal(inventory.contractOnly.length, 5);
   for (const { method, path } of expectedOperations) {
-    assert.ok(inventory.contractOnly.includes(`${method} ${path}`));
+    assert.ok(inventory.implemented.includes(`${method} ${path}`));
   }
 
   const serverRoutes = scanServerRoutes(root, parseFastifyRoutes);
   assert.doesNotThrow(() => assertRouteCoverage(serverRoutes, publicDocument, manifest, undefined, deliveryRegistry));
 });
 
-test('PMC-TC-009: delivery registry entry has exact structure, status planned, empty definitions, and matching digests', () => {
+test('PMC-TC-009: delivery registry entry has exact structure, status delivered, empty definitions, and matching digests', () => {
   assert.equal(deliveryRegistry.entries.length, 1);
   const entry = deliveryRegistry.entries[0];
   assert.equal(entry.taskId, 'CONTRACT-PRODUCT-MEDIA-01');
-  assert.equal(entry.status, 'planned');
+  assert.equal(entry.status, 'delivered');
   assert.equal(entry.operations.length, 7);
   assert.deepEqual(entry.definitions, {});
   assert.equal(Object.keys(entry.components.public).length, 8);

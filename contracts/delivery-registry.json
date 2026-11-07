@@ -2,49 +2,49 @@
   "entries": [
     {
       "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-      "status": "planned",
+      "status": "delivered",
       "operations": [
         {
           "method": "GET",
           "path": "/api/v1/projects/{projectId}/product-commercial",
           "operationId": "getProductCommercial",
-          "digest": "8be2efc5a836157994f63d8f27499685ab696717b2188c244c5f6d778dd3a41a"
+          "digest": "fff182e8127025b817d32ded96f4a46c1525435d0b721bfdfa32933c5a136588"
         },
         {
           "method": "PUT",
           "path": "/api/v1/projects/{projectId}/product-commercial",
           "operationId": "putProductCommercial",
-          "digest": "281ff1e0bade10935126beadd7855b13925bcd354a6f053eae8c43f95182ec49"
+          "digest": "15d1eeb76f3dce6a42099bc1bfffbc647ae93e43aef439744962a3bdc567c000"
         },
         {
           "method": "GET",
           "path": "/api/v1/projects/{projectId}/product-media",
           "operationId": "listProductMedia",
-          "digest": "c6cdec6e364062accabe0bc130c86b04f2183c23860053c108272a09797fa0e1"
+          "digest": "c336444c809af997d88995473c9cd627b6c64e24b44e42671325ed914850df4f"
         },
         {
           "method": "POST",
           "path": "/api/v1/projects/{projectId}/product-media",
           "operationId": "uploadProductMedia",
-          "digest": "b0286ffc7f137b16af9d61df039c0b13f5cb4a3b277fcdb5188c525c502a4172"
+          "digest": "57d601ecd8e0cd559d855ec9425925480462bb97dafd10ea8c87a13745ebb12a"
         },
         {
           "method": "GET",
           "path": "/api/v1/product-media/{mediaId}/content",
           "operationId": "getProductMediaContent",
-          "digest": "ebcd7e2b0822ebf9e5fcde5c70c999d85c39ea644458dab96097a6a584fab676"
+          "digest": "dbcc2f0977cfd3d927dfcfd7627524e7bbb0a71668f3f85e85d6234c25d723f6"
         },
         {
           "method": "PUT",
           "path": "/api/v1/product-media/{mediaId}/role",
           "operationId": "putProductMediaRole",
-          "digest": "6b5e911e939b95ded989702f3213a1c7ead41ff5233d69d343b2777e9c0eefad"
+          "digest": "e8035cff8217c88d378e4c7ddd9a1fcc548dea21ae6e625fb81acd9dbc69a2f4"
         },
         {
           "method": "DELETE",
           "path": "/api/v1/product-media/{mediaId}",
           "operationId": "deleteProductMedia",
-          "digest": "0e90b6cd4b79d4f3429545b51b40264a58260c642d7340e460385b888b9cd298"
+          "digest": "2d5cd7ef53248a15cfec524b415a64fee167963966a6a5f660f53f13eb04ee88"
         }
       ],
       "definitions": {},

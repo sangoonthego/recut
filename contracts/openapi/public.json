@@ -1689,10 +1689,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       },
       "put": {
@@ -1752,10 +1748,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       }
     },
@@ -1807,10 +1799,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       },
       "post": {
@@ -1919,10 +1907,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       }
     },
@@ -1987,10 +1971,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       }
     },
@@ -2052,10 +2032,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       }
     },
@@ -2100,10 +2076,6 @@
               }
             }
           }
-        },
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-PRODUCT-MEDIA-01",
-          "status": "contract-only"
         }
       }
     }

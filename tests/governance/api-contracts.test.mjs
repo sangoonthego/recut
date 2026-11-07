@@ -105,8 +105,8 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
   const inventory = publicOperationInventory(documents[0].document, freeze);
   const plannedSet = new Set(inventory.contractOnly);
   assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
-  assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 12);
+  assert.equal(inventory.implemented.length, 28);
+  assert.equal(inventory.contractOnly.length, 5);
   assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), operations(documents[0].document));
 });
 
@@ -120,7 +120,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
     const document = JSON.parse(readFileSync('contracts/openapi/public.json', 'utf8'));
     const freeze = JSON.parse(readFileSync('contracts/frozen/control-script-v1.json', 'utf8'));
     const planned = new Set(publicOperationInventory(document, freeze).contractOnly);
-    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {} }, new Map(), false);
+    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {} }, new Map(), false);
     try {
       await app.ready();
       for (const [path, item] of Object.entries(document.paths)) {
