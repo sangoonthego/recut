@@ -7,6 +7,7 @@
     { "idx": 2, "version": "7", "when": 1790568255002, "tag": "0002_003_creative", "breakpoints": true },
     { "idx": 3, "version": "7", "when": 1790568255003, "tag": "0003_004_pattern_reasoning", "breakpoints": true },
     { "idx": 4, "version": "7", "when": 1790568255004, "tag": "0004_005_controlled_variant", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1790568255005, "tag": "0005_006_export", "breakpoints": true }
+    { "idx": 5, "version": "7", "when": 1790568255005, "tag": "0005_006_export", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1793964656954, "tag": "0006_product_media", "breakpoints": true }
   ]
 }

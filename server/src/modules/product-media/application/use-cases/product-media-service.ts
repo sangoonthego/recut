@@ -1,0 +1,291 @@
+import { randomUUID } from 'node:crypto';
+import { ProductMediaError } from '../../domain/errors';
+import { sha256Hex, sniffMediaType } from '../../domain/image';
+import { MAX_PRODUCT_IMAGES, isMoneyValid, isProductMediaRole, type MediaType, type Money, type ProductMediaRole } from '../../domain/model';
+import {
+  assertMediaSize, decideIdempotentUpload, planRoleChange, resolveUploadRole, sanitizeOriginalFilename,
+} from '../../domain/rules';
+import type { ImageInspector } from '../ports/image-inspector';
+import { MediaBlobNotFoundError, type MediaBlobStore } from '../ports/media-blob-store';
+import type { MediaRecord, ProductMediaStore, ProductRecord } from '../ports/product-media-store';
+
+export interface ProductCommercialView {
+  readonly projectId: string;
+  readonly productId: string;
+  readonly price: Money | undefined;
+  readonly updatedAt: Date;
+}
+
+export interface ProductMediaView {
+  readonly id: string;
+  readonly projectId: string;
+  readonly productId: string;
+  readonly role: ProductMediaRole;
+  readonly mediaType: MediaType;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly width: number;
+  readonly height: number;
+  readonly originalFilename: string | null;
+  readonly createdAt: Date;
+}
+
+export interface ProductMediaUploadInput {
+  readonly idempotencyKey: string;
+  readonly bytes: Buffer;
+  readonly role?: ProductMediaRole;
+  readonly originalFilename?: string;
+}
+
+export interface ProductMediaLogger {
+  warn(event: string, details: Record<string, unknown>): void;
+}
+
+export interface ProductMediaServiceOptions {
+  readonly now?: () => Date;
+  readonly newId?: () => string;
+  readonly logger?: ProductMediaLogger;
+  /** Recorded in asset metadata, for example 'memory'. */
+  readonly blobProvider?: string;
+}
+
+const noopLogger: ProductMediaLogger = { warn: () => undefined };
+const KEY_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function notFound(): ProductMediaError {
+  return new ProductMediaError('NOT_FOUND', 'Resource not found.');
+}
+
+function commercialView(product: ProductRecord): ProductCommercialView {
+  return { projectId: product.projectId, productId: product.id, price: product.price, updatedAt: product.updatedAt };
+}
+
+export function mediaView(record: MediaRecord): ProductMediaView {
+  return {
+    id: record.id,
+    projectId: record.projectId,
+    productId: record.productId,
+    role: record.role,
+    mediaType: record.mediaType,
+    sizeBytes: record.sizeBytes,
+    sha256: record.sha256,
+    width: record.width,
+    height: record.height,
+    originalFilename: record.originalFilename,
+    createdAt: record.createdAt,
+  };
+}
+
+type UploadOutcome =
+  | { readonly kind: 'created'; readonly media: MediaRecord }
+  | { readonly kind: 'replay'; readonly media: MediaRecord }
+  | { readonly kind: 'conflict' }
+  | { readonly kind: 'limit' }
+  | { readonly kind: 'missing' };
+
+/**
+ * Product commercial and media use cases. Every method resolves ownership first, so a missing or foreign
+ * resource is reported as NOT_FOUND without touching state.
+ */
+export class ProductMediaService {
+  private readonly now: () => Date;
+  private readonly newId: () => string;
+  private readonly logger: ProductMediaLogger;
+  private readonly blobProvider: string;
+
+  constructor(
+    private readonly store: ProductMediaStore,
+    private readonly blobs: MediaBlobStore,
+    private readonly inspector: ImageInspector,
+    options: ProductMediaServiceOptions = {},
+  ) {
+    this.now = options.now ?? (() => new Date());
+    this.newId = options.newId ?? randomUUID;
+    this.logger = options.logger ?? noopLogger;
+    this.blobProvider = options.blobProvider ?? 'memory';
+  }
+
+  async getCommercial(ownerUserId: string, projectId: string): Promise<ProductCommercialView> {
+    return commercialView(await this.requireProduct(ownerUserId, projectId));
+  }
+
+  async putCommercial(ownerUserId: string, projectId: string, input: { price?: Money }): Promise<ProductCommercialView> {
+    if (input.price !== undefined && !isMoneyValid(input.price)) {
+      throw new ProductMediaError('VALIDATION_ERROR', 'Price needs an integer amount and an uppercase ISO 4217 currency.');
+    }
+    const product = await this.requireProduct(ownerUserId, projectId);
+    const price = input.price === undefined ? undefined : { amount: input.price.amount, currency: input.price.currency };
+    const updatedAt = this.now();
+    await this.store.transaction(async (tx) => {
+      if (!await tx.lockProduct(product.id)) throw notFound();
+      await tx.setProductPrice(product.id, price, updatedAt);
+    });
+    return { projectId: product.projectId, productId: product.id, price, updatedAt };
+  }
+
+  async listMedia(ownerUserId: string, projectId: string): Promise<ProductMediaView[]> {
+    const product = await this.requireProduct(ownerUserId, projectId);
+    return (await this.store.listMedia(product.id)).map(mediaView);
+  }
+
+  /**
+   * Order: size, sniffed format, decodability, then idempotency and transactional persistence. Blob first,
+   * then the database transaction; any failure after the blob write compensates the pending asset and blob.
+   */
+  async upload(ownerUserId: string, projectId: string, input: ProductMediaUploadInput):
+  Promise<{ media: ProductMediaView; replayed: boolean }> {
+    if (!KEY_PATTERN.test(input.idempotencyKey)) {
+      throw new ProductMediaError('IDEMPOTENCY_KEY_REQUIRED', 'Supply a valid Idempotency-Key.');
+    }
+    if (input.role !== undefined && !isProductMediaRole(input.role)) {
+      throw new ProductMediaError('VALIDATION_ERROR', 'Role must be hero, gallery, demo or extra_upload.');
+    }
+    const product = await this.requireProduct(ownerUserId, projectId);
+    assertMediaSize(input.bytes.byteLength);
+    const sniffed = sniffMediaType(input.bytes);
+    const inspected = sniffed === undefined ? undefined : await this.inspector.inspect(input.bytes);
+    if (sniffed === undefined || inspected === undefined || inspected.mediaType !== sniffed) {
+      throw new ProductMediaError('UNSUPPORTED_MEDIA_TYPE', 'Upload a readable PNG, JPEG or WebP image.');
+    }
+
+    const sha256 = sha256Hex(input.bytes);
+    const prior = await this.store.findMediaByIdempotencyKey(product.id, input.idempotencyKey);
+    const early = decideIdempotentUpload(prior ? { mediaId: prior.id, sha256: prior.sha256 } : undefined, sha256);
+    if (prior && early.kind === 'replay') return { media: mediaView(prior), replayed: true };
+    if (early.kind === 'conflict') throw conflictError();
+
+    const assetId = this.newId();
+    const mediaId = this.newId();
+    const storageKey = 'product-media/' + product.id + '/' + assetId;
+    const createdAt = this.now();
+    const originalFilename = sanitizeOriginalFilename(input.originalFilename);
+    await this.store.insertPendingAsset({
+      id: assetId, projectId: product.projectId, ownerUserId, storageKey, provider: this.blobProvider,
+      mediaType: sniffed, sizeBytes: input.bytes.byteLength, sha256, width: inspected.width, height: inspected.height,
+      originalFilename, createdAt,
+    });
+    try {
+      await this.blobs.put(storageKey, input.bytes, sniffed);
+    } catch {
+      await this.compensateUpload(assetId, storageKey, 'blob_put_failed');
+      throw new ProductMediaError('STORAGE_UNAVAILABLE', 'Media storage is unavailable.');
+    }
+
+    let outcome: UploadOutcome;
+    try {
+      outcome = await this.store.transaction(async (tx): Promise<UploadOutcome> => {
+        if (!await tx.lockProduct(product.id)) return { kind: 'missing' };
+        const existing = await tx.findMediaByIdempotencyKey(product.id, input.idempotencyKey);
+        const decision = decideIdempotentUpload(existing ? { mediaId: existing.id, sha256: existing.sha256 } : undefined, sha256);
+        if (existing && decision.kind === 'replay') return { kind: 'replay', media: existing };
+        if (decision.kind === 'conflict') return { kind: 'conflict' };
+        const count = await tx.countMedia(product.id);
+        if (count >= MAX_PRODUCT_IMAGES) return { kind: 'limit' };
+        const heroId = await tx.findHeroMediaId(product.id);
+        const role = resolveUploadRole(input.role, heroId !== undefined);
+        const plan = planRoleChange({ mediaId, nextRole: role, currentHeroMediaId: heroId });
+        if (plan.demoteMediaId !== undefined) await tx.setMediaRole(plan.demoteMediaId, 'gallery');
+        await tx.markAssetReady(assetId);
+        await tx.insertMedia({ id: mediaId, productId: product.id, assetId, role, sortOrder: count,
+          idempotencyKey: input.idempotencyKey, createdAt });
+        return { kind: 'created', media: {
+          id: mediaId, projectId: product.projectId, productId: product.id, assetId, role, sortOrder: count,
+          idempotencyKey: input.idempotencyKey, mediaType: sniffed, sizeBytes: input.bytes.byteLength, sha256,
+          width: inspected.width, height: inspected.height, originalFilename, assetStatus: 'ready', storageKey, createdAt,
+        } };
+      });
+    } catch (error) {
+      await this.compensateUpload(assetId, storageKey, 'transaction_failed');
+      throw error;
+    }
+
+    if (outcome.kind === 'created') return { media: mediaView(outcome.media), replayed: false };
+    await this.compensateUpload(assetId, storageKey, outcome.kind);
+    if (outcome.kind === 'replay') return { media: mediaView(outcome.media), replayed: true };
+    if (outcome.kind === 'conflict') throw conflictError();
+    if (outcome.kind === 'limit') {
+      throw new ProductMediaError('MEDIA_LIMIT_REACHED', 'A product can have at most ' + MAX_PRODUCT_IMAGES + ' images.',
+        { limit: MAX_PRODUCT_IMAGES });
+    }
+    throw notFound();
+  }
+
+  async getContent(ownerUserId: string, mediaId: string): Promise<{ media: ProductMediaView; bytes: Buffer }> {
+    const media = await this.store.findOwnedMedia(ownerUserId, mediaId);
+    if (!media || media.assetStatus !== 'ready') throw notFound();
+    try {
+      return { media: mediaView(media), bytes: await this.blobs.get(media.storageKey) };
+    } catch (error) {
+      if (error instanceof MediaBlobNotFoundError) {
+        this.logger.warn('media_blob_missing', { mediaId });
+        throw notFound();
+      }
+      throw new ProductMediaError('STORAGE_UNAVAILABLE', 'Media storage is unavailable.');
+    }
+  }
+
+  async setRole(ownerUserId: string, mediaId: string, role: ProductMediaRole): Promise<ProductMediaView> {
+    if (!isProductMediaRole(role)) throw new ProductMediaError('VALIDATION_ERROR', 'Role must be hero, gallery, demo or extra_upload.');
+    const media = await this.store.findOwnedMedia(ownerUserId, mediaId);
+    if (!media) throw notFound();
+    const updated = await this.store.transaction(async (tx) => {
+      if (!await tx.lockProduct(media.productId)) return undefined;
+      const current = await tx.lockMedia(mediaId);
+      if (!current) return undefined;
+      const heroId = await tx.findHeroMediaId(media.productId);
+      const plan = planRoleChange({ mediaId, nextRole: role, currentHeroMediaId: heroId });
+      if (plan.demoteMediaId !== undefined) await tx.setMediaRole(plan.demoteMediaId, 'gallery');
+      await tx.setMediaRole(mediaId, role);
+      return { ...current, role };
+    });
+    if (!updated) throw notFound();
+    return mediaView(updated);
+  }
+
+  /**
+   * Ordering: database rows are removed and committed first, then the blob. A blob failure after commit leaves
+   * only an unreferenced blob (logged), never a row that points at a missing blob. No hero promotion.
+   */
+  async delete(ownerUserId: string, mediaId: string): Promise<void> {
+    const media = await this.store.findOwnedMedia(ownerUserId, mediaId);
+    if (!media) throw notFound();
+    const removed = await this.store.transaction(async (tx) => {
+      if (!await tx.lockProduct(media.productId)) return undefined;
+      const current = await tx.lockMedia(mediaId);
+      if (!current) return undefined;
+      await tx.deleteMediaWithAsset(mediaId, current.assetId);
+      return current;
+    });
+    if (!removed) throw notFound();
+    try {
+      await this.blobs.delete(removed.storageKey);
+    } catch {
+      this.logger.warn('media_blob_orphaned', { mediaId, storageKey: removed.storageKey });
+    }
+  }
+
+  private async requireProduct(ownerUserId: string, projectId: string): Promise<ProductRecord> {
+    const product = await this.store.findOwnedProduct(ownerUserId, projectId);
+    if (!product) throw notFound();
+    return product;
+  }
+
+  /** Row first, then blob: if the row cannot be removed the blob is kept so the pending row never dangles. */
+  private async compensateUpload(assetId: string, storageKey: string, reason: string): Promise<void> {
+    try {
+      await this.store.deletePendingAsset(assetId);
+    } catch {
+      this.logger.warn('media_pending_asset_cleanup_failed', { assetId, reason });
+      return;
+    }
+    try {
+      await this.blobs.delete(storageKey);
+    } catch {
+      this.logger.warn('media_blob_cleanup_failed', { storageKey, reason });
+    }
+  }
+}
+
+function conflictError(): ProductMediaError {
+  return new ProductMediaError('IDEMPOTENCY_CONFLICT', 'Idempotency-Key was already used for different content.');
+}

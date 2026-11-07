@@ -43,6 +43,17 @@ approved metadata; do not reset a populated database or regenerate its historica
 
 Drizzle's migration ledger lives in its own `drizzle` schema and is not a business table.
 
+## Product price and media columns
+
+Forward migration `0006_product_media` (journal entry and `0006_snapshot.json`) keeps the 23-table
+inventory unchanged and adds: `products.price_amount` (bigint, 0 to 1,000,000,000,000 smallest unit) and
+`products.price_currency` (char(3), uppercase ISO code), with a pair check so both are set or both are null;
+`product_media.idempotency_key` (unique per product, format-checked); and the partial unique index
+`product_media_one_hero_per_product_idx` (one `hero` row per product). Image bytes stay outside the database:
+`assets` rows use `storage_provider = 'other'`, `status` pending then ready, and `checksum` holds the SHA-256 of
+the original bytes. The `database/schema/recut-db-v1.{sql,dbml}` logical documents do not yet record these
+columns; that edit belongs to a SHARED/CONTRACT task and is not part of BE-PRODUCT-MEDIA-01.
+
 ## Neon shared development database
 
 [NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;

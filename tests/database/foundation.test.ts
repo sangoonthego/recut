@@ -92,7 +92,7 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     const extension = await context.pool.query("select 1 from pg_extension where extname='vector'");
     assert.equal(extension.rowCount, 1);
     const migrations = await context.pool.query('select count(*)::int as count from drizzle.__drizzle_migrations');
-    assert.equal(migrations.rows[0].count, 6);
+    assert.equal(migrations.rows[0].count, 7);
   });
 
   it('enforces ownership foreign keys and the project-product one-to-one invariant', async () => {

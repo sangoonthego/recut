@@ -1,0 +1,199 @@
+import { and, asc, count, eq } from 'drizzle-orm';
+import type { RecutDatabase } from '../../../../../infrastructure/database/client';
+import { assets, productMedia, products, projects } from '../../../../../shared/database/schema';
+import type {
+  MediaAssetStatus, MediaRecord, NewMediaRow, PendingAssetRecord, ProductMediaStore, ProductMediaTransaction, ProductRecord,
+} from '../../../application/ports/product-media-store';
+import { PRODUCT_MEDIA_ROLES, SUPPORTED_MEDIA_TYPES, type MediaType, type Money, type ProductMediaRole } from '../../../domain/model';
+
+type Transaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
+type Executor = RecutDatabase | Transaction;
+
+const mediaSelection = {
+  id: productMedia.id,
+  productId: productMedia.productId,
+  assetId: productMedia.assetId,
+  role: productMedia.role,
+  sortOrder: productMedia.sortOrder,
+  idempotencyKey: productMedia.idempotencyKey,
+  createdAt: productMedia.createdAt,
+  projectId: assets.projectId,
+  mimeType: assets.mimeType,
+  sizeBytes: assets.sizeBytes,
+  checksum: assets.checksum,
+  width: assets.width,
+  height: assets.height,
+  originalFilename: assets.originalFilename,
+  assetStatus: assets.status,
+  storageKey: assets.storageKey,
+};
+
+type MediaRow = Awaited<ReturnType<typeof selectMediaRows>>[number];
+
+function selectMediaRows(executor: Executor) {
+  return executor.select(mediaSelection).from(productMedia).innerJoin(assets, eq(assets.id, productMedia.assetId));
+}
+
+function isMediaType(value: string): value is MediaType {
+  return (SUPPORTED_MEDIA_TYPES as readonly string[]).includes(value);
+}
+
+function isRole(value: string | null): value is ProductMediaRole {
+  return value !== null && (PRODUCT_MEDIA_ROLES as readonly string[]).includes(value);
+}
+
+function toProduct(row: typeof products.$inferSelect): ProductRecord {
+  const price: Money | undefined = row.priceAmount === null || row.priceCurrency === null
+    ? undefined : { amount: Number(row.priceAmount), currency: row.priceCurrency };
+  return { id: row.id, projectId: row.projectId, price, updatedAt: row.updatedAt };
+}
+
+function toMedia(row: MediaRow): MediaRecord {
+  if (!isMediaType(row.mimeType)) throw new Error('Unexpected stored media type.');
+  if (!isRole(row.role)) throw new Error('Unexpected stored media role.');
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    productId: row.productId,
+    assetId: row.assetId,
+    role: row.role,
+    sortOrder: row.sortOrder ?? 0,
+    idempotencyKey: row.idempotencyKey,
+    mediaType: row.mimeType,
+    sizeBytes: Number(row.sizeBytes),
+    sha256: row.checksum ?? '',
+    width: row.width ?? 0,
+    height: row.height ?? 0,
+    originalFilename: row.originalFilename,
+    assetStatus: (row.assetStatus ?? 'failed') as MediaAssetStatus,
+    storageKey: row.storageKey,
+    createdAt: row.createdAt,
+  };
+}
+
+/** Transaction-scoped operations. Read-then-write methods rely on the product row lock taken first. */
+class SqlProductMediaOperations implements ProductMediaTransaction {
+  constructor(protected readonly executor: Executor) {}
+
+  async lockProduct(productId: string): Promise<ProductRecord | undefined> {
+    const [row] = await this.executor.select().from(products).where(eq(products.id, productId)).for('update');
+    return row ? toProduct(row) : undefined;
+  }
+
+  async setProductPrice(productId: string, price: Money | undefined, updatedAt: Date): Promise<void> {
+    await this.executor.update(products).set({
+      priceAmount: price?.amount ?? null,
+      priceCurrency: price?.currency ?? null,
+      updatedAt,
+    }).where(eq(products.id, productId));
+  }
+
+  async findMediaByIdempotencyKey(productId: string, idempotencyKey: string): Promise<MediaRecord | undefined> {
+    const [row] = await selectMediaRows(this.executor)
+      .where(and(eq(productMedia.productId, productId), eq(productMedia.idempotencyKey, idempotencyKey))).limit(1);
+    return row ? toMedia(row) : undefined;
+  }
+
+  async countMedia(productId: string): Promise<number> {
+    const [row] = await this.executor.select({ value: count() }).from(productMedia)
+      .where(eq(productMedia.productId, productId));
+    return Number(row?.value ?? 0);
+  }
+
+  async findHeroMediaId(productId: string): Promise<string | undefined> {
+    const [row] = await this.executor.select({ id: productMedia.id }).from(productMedia)
+      .where(and(eq(productMedia.productId, productId), eq(productMedia.role, 'hero'))).limit(1);
+    return row?.id;
+  }
+
+  async lockMedia(mediaId: string): Promise<MediaRecord | undefined> {
+    const [locked] = await this.executor.select({ id: productMedia.id }).from(productMedia)
+      .where(eq(productMedia.id, mediaId)).for('update');
+    if (!locked) return undefined;
+    const [row] = await selectMediaRows(this.executor).where(eq(productMedia.id, mediaId)).limit(1);
+    return row ? toMedia(row) : undefined;
+  }
+
+  async insertMedia(row: NewMediaRow): Promise<void> {
+    await this.executor.insert(productMedia).values({
+      id: row.id,
+      productId: row.productId,
+      assetId: row.assetId,
+      role: row.role,
+      sortOrder: row.sortOrder,
+      idempotencyKey: row.idempotencyKey,
+      createdAt: row.createdAt,
+    });
+  }
+
+  async markAssetReady(assetId: string): Promise<void> {
+    await this.executor.update(assets).set({ status: 'ready' }).where(eq(assets.id, assetId));
+  }
+
+  async setMediaRole(mediaId: string, role: ProductMediaRole): Promise<void> {
+    await this.executor.update(productMedia).set({ role }).where(eq(productMedia.id, mediaId));
+  }
+
+  async deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void> {
+    await this.executor.delete(productMedia).where(eq(productMedia.id, mediaId));
+    await this.executor.delete(assets).where(eq(assets.id, assetId));
+  }
+}
+
+/** PostgreSQL adapter for the product media port. Ownership is enforced through the project join. */
+export class PostgresProductMediaStore implements ProductMediaStore {
+  constructor(private readonly database: RecutDatabase) {}
+
+  async findOwnedProduct(ownerUserId: string, projectId: string): Promise<ProductRecord | undefined> {
+    const [row] = await this.database.select({ product: products }).from(products)
+      .innerJoin(projects, eq(projects.id, products.projectId))
+      .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).limit(1);
+    return row ? toProduct(row.product) : undefined;
+  }
+
+  async findOwnedMedia(ownerUserId: string, mediaId: string): Promise<MediaRecord | undefined> {
+    const [row] = await selectMediaRows(this.database)
+      .innerJoin(products, eq(products.id, productMedia.productId))
+      .innerJoin(projects, eq(projects.id, products.projectId))
+      .where(and(eq(productMedia.id, mediaId), eq(projects.ownerUserId, ownerUserId))).limit(1);
+    return row ? toMedia(row) : undefined;
+  }
+
+  async listMedia(productId: string): Promise<MediaRecord[]> {
+    const rows = await selectMediaRows(this.database).where(eq(productMedia.productId, productId))
+      .orderBy(asc(productMedia.sortOrder), asc(productMedia.createdAt));
+    return rows.map(toMedia);
+  }
+
+  async findMediaByIdempotencyKey(productId: string, idempotencyKey: string): Promise<MediaRecord | undefined> {
+    return new SqlProductMediaOperations(this.database).findMediaByIdempotencyKey(productId, idempotencyKey);
+  }
+
+  async insertPendingAsset(asset: PendingAssetRecord): Promise<void> {
+    await this.database.insert(assets).values({
+      id: asset.id,
+      projectId: asset.projectId,
+      uploadedBy: asset.ownerUserId,
+      assetType: 'image',
+      storageProvider: 'other',
+      storageKey: asset.storageKey,
+      originalFilename: asset.originalFilename,
+      mimeType: asset.mediaType,
+      sizeBytes: BigInt(asset.sizeBytes),
+      width: asset.width,
+      height: asset.height,
+      checksum: asset.sha256,
+      status: 'pending',
+      metadata: { provider: asset.provider, checksumSha256: asset.sha256 },
+      createdAt: asset.createdAt,
+    });
+  }
+
+  async deletePendingAsset(assetId: string): Promise<void> {
+    await this.database.delete(assets).where(and(eq(assets.id, assetId), eq(assets.status, 'pending')));
+  }
+
+  async transaction<T>(work: (tx: ProductMediaTransaction) => Promise<T>): Promise<T> {
+    return this.database.transaction(async (trx) => work(new SqlProductMediaOperations(trx)));
+  }
+}
