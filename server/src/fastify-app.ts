@@ -4,6 +4,7 @@ import type { CreativeAngleApplicationService } from './workflows/creative-angle
 import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
+import { registerProductMediaRoutes, type ProductMediaService } from './modules/product-media';
 import { AppError } from './shared/errors';
 
 function assertEmptyConfirmationBody(body: unknown): void {
@@ -21,6 +22,7 @@ export interface FastifyAppServices {
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
   controlScript?: ControlScriptService;
+  productMedia?: ProductMediaService;
 }
 
 export function buildFastifyApp(
@@ -40,6 +42,8 @@ export function buildFastifyApp(
 
   const app = createHttpServer(authConfig, logger, httpOptions);
   if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
+  const productMediaService = 'productMedia' in serviceOrServices ? serviceOrServices.productMedia : undefined;
+  if (productMediaService) registerProductMediaRoutes(app, productMediaService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

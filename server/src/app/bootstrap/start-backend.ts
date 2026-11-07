@@ -6,6 +6,7 @@ import { runtimeConfig, type RuntimeConfig } from '../../infrastructure/config/r
 import { intervalScheduler, startDispatcher, type IntervalScheduler } from '../../infrastructure/queue/dispatcher';
 import type { FoundationRepository } from '../../modules/foundation';
 import { composeBackend, createFoundationRepository, type BackendComposition } from '../composition/backend';
+import { composeProductMedia } from '../composition/product-media';
 import type { IdentityVerifier } from '../../modules/auth/domain/identityVerifier';
 import { DevIdentityVerifier } from '../../modules/auth/infrastructure/adapters/devIdentityVerifier';
 import { SupabaseJwtVerifier } from '../../modules/auth/infrastructure/adapters/supabaseJwtVerifier';
@@ -64,7 +65,8 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
-    app = buildFastifyApp(composition.services,
+    const productMedia = composeProductMedia(database.db, env);
+    app = buildFastifyApp({ ...composition.services, productMedia: productMedia.productMedia },
       { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
       { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
     return {
