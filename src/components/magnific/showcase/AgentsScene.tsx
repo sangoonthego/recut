@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import {
   BookOpen,
@@ -27,6 +28,7 @@ const CAPABILITIES = [
 ];
 
 export function AgentsScene() {
+  const { translate } = useLandingLanguage();
   const [activeCap, setActiveCap] = useState('knowledge');
 
   return (
@@ -34,19 +36,15 @@ export function AgentsScene() {
       {/* Left Column: Headings, Links & Capabilities Navigation */}
       <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-between h-full py-1 lg:py-2">
         <div>
-          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">
-            Design the agent. Direct the work.
-          </h3>
+          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">{translate("Design the agent. Direct the work.")}</h3>
 
-          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">
-            Feed it your brand book, your references, your workflow. The agent learns your world and works the way you do.
-          </p>
+          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">{translate("Feed it your brand book, your references, your workflow. The agent learns your world and works the way you do.")}</p>
 
           <a
             href="#build-agent"
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
-            <span>Build your agent</span>
+            <span>{translate("Build your agent")}</span>
             <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
@@ -75,14 +73,14 @@ export function AgentsScene() {
                       isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
                     }`}
                   >
-                    {cap.label}
+                    {translate(cap.label)}
                   </span>
                 </div>
 
                 {isActive && (
                   <div className="mt-2 pl-6 animate-in fade-in duration-200">
                     <p className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-xs">
-                      {cap.description}
+                      {translate(cap.description)}
                     </p>
                     <div className="w-12 h-[2px] bg-white/70 mt-3" />
                   </div>
@@ -101,7 +99,7 @@ export function AgentsScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/hero/hero-skincare-model.jpg"
-              alt="Skincare Model Portrait"
+              alt={translate("Skincare Model Portrait")}
               className="w-full h-full object-cover filter brightness-[0.92] contrast-[1.05]"
             />
           </div>
@@ -110,7 +108,7 @@ export function AgentsScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/routine-flatlay.jpg"
-              alt="Ceramide Skincare Routine Flatlay"
+              alt={translate("Ceramide Skincare Routine Flatlay")}
               className="w-full h-full object-cover filter brightness-[0.92] contrast-[1.05]"
             />
           </div>
@@ -119,7 +117,7 @@ export function AgentsScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/moisturizer-texture.jpg"
-              alt="Hydrating Cream Texture"
+              alt={translate("Hydrating Cream Texture")}
               className="w-full h-full object-cover filter brightness-[0.92] contrast-[1.05]"
             />
           </div>
@@ -128,7 +126,7 @@ export function AgentsScene() {
           <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-lg bg-zinc-900 group">
             <img
               src="/images/inspiration/facial-mask-routine.jpg"
-              alt="Beauty Mask Campaign Routine"
+              alt={translate("Beauty Mask Campaign Routine")}
               className="w-full h-full object-cover filter brightness-[0.92] contrast-[1.05]"
             />
           </div>
@@ -139,7 +137,7 @@ export function AgentsScene() {
           {/* Agent Header */}
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div className="flex items-center gap-1.5 font-semibold text-xs sm:text-sm text-stone-900 cursor-pointer">
-              <span>Skincare Campaign Agent</span>
+              <span>{translate("Skincare Campaign Agent")}</span>
               <ChevronDown className="w-3.5 h-3.5 text-stone-500" />
             </div>
 
@@ -154,38 +152,32 @@ export function AgentsScene() {
           <div className="my-auto space-y-3 py-2">
             {/* User Bubble */}
             <div className="flex justify-end">
-              <div className="bg-[#F4F4F5] text-stone-800 text-xs px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] leading-relaxed font-normal">
-                Generate 4 campaign images in our brand style
-              </div>
+              <div className="bg-[#F4F4F5] text-stone-800 text-xs px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] leading-relaxed font-normal">{translate("Generate 4 campaign images in our brand style")}</div>
             </div>
 
             {/* Agent Progress Steps */}
             <div className="space-y-1.5 text-[11px] text-stone-600 pl-1">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#DB2777] fill-[#FCE7F3]" />
-                <span>Reading ceramide_brand_book.md...</span>
+                <span>{translate("Reading ceramide_brand_book.md...")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#DB2777] fill-[#FCE7F3]" />
-                <span>Running Skincare Image generation node...</span>
+                <span>{translate("Running Skincare Image generation node...")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#DB2777] fill-[#FCE7F3]" />
-                <span>Applying color palette and luminous tone...</span>
+                <span>{translate("Applying color palette and luminous tone...")}</span>
               </div>
             </div>
 
             {/* Agent Text Response */}
-            <div className="text-xs text-stone-700 leading-relaxed pl-1">
-              Done. 4 images placed on your canvas with brand guidelines applied. Ready to upscale further or iterate.
-            </div>
+            <div className="text-xs text-stone-700 leading-relaxed pl-1">{translate("Done. 4 images placed on your canvas with brand guidelines applied. Ready to upscale further or iterate.")}</div>
           </div>
 
           {/* Bottom Chat Input Bar */}
           <div className="bg-[#F4F4F5] rounded-2xl p-2 sm:p-2.5 flex flex-col gap-2 border border-stone-200/50">
-            <div className="text-xs text-stone-400 pl-1 select-none">
-              Ask me anything...
-            </div>
+            <div className="text-xs text-stone-400 pl-1 select-none">{translate("Ask me anything...")}</div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-stone-400">
                 <div className="p-1 rounded-full hover:bg-stone-200 cursor-pointer transition-colors">

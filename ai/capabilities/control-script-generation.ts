@@ -17,7 +17,7 @@ export interface ControlScriptProvider {
 }
 
 export type ControlScriptErrorKind = 'invalid-input' | 'unsupported-configuration'
-  | 'malformed-output' | 'invalid-output' | 'provenance-mismatch' | 'provider-error'
+  | 'malformed-output' | 'schema-invalid-output' | 'invalid-output' | 'provenance-mismatch' | 'provider-error'
   | 'provider-timeout' | 'provider-configuration';
 
 /** Private capability errors; BE decides HTTP mapping and retry/lifecycle policy. */

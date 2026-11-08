@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import {
   Cpu,
@@ -26,6 +27,7 @@ const CAPABILITIES = [
 ];
 
 export function McpApiScene() {
+  const { translate } = useLandingLanguage();
   const [activeCap, setActiveCap] = useState('mcp');
   const [copied, setCopied] = useState(false);
 
@@ -39,13 +41,9 @@ export function McpApiScene() {
       {/* Left Column: Headings, Links & API Subtabs */}
       <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-between h-full py-1 lg:py-2">
         <div>
-          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">
-            The models, assets, and workflows that run ReCut, now yours
-          </h3>
+          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">{translate("The models, assets, and workflows that run ReCut, now yours")}</h3>
 
-          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">
-            Connect via MCP and use ReCut from any AI agent. Or go deeper with the API. Both run on credits, like the rest of your plan.
-          </p>
+          <p className="mt-3 text-sm sm:text-[15px] text-zinc-400 font-normal leading-relaxed max-w-sm">{translate("Connect via MCP and use ReCut from any AI agent. Or go deeper with the API. Both run on credits, like the rest of your plan.")}</p>
 
           {/* Links */}
           <div className="mt-4 flex items-center gap-5">
@@ -92,14 +90,14 @@ export function McpApiScene() {
                       isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
                     }`}
                   >
-                    {cap.label}
+                    {translate(cap.label)}
                   </span>
                 </div>
 
                 {isActive && (
                   <div className="mt-2 pl-6 animate-in fade-in duration-200">
                     <p className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-xs">
-                      {cap.description}
+                      {translate(cap.description)}
                     </p>
                     <div className="w-12 h-[2px] bg-white/70 mt-3" />
                   </div>
@@ -116,7 +114,7 @@ export function McpApiScene() {
         <div className="relative w-full h-full rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-zinc-950">
           <img
             src="/images/inspiration/serum-application.jpg"
-            alt="Cinematic Skincare Campaign Commercial Shot"
+            alt={translate("Cinematic Skincare Campaign Commercial Shot")}
             className="w-full h-full object-cover object-center filter brightness-[0.82] contrast-[1.08]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/40 pointer-events-none" />
@@ -124,7 +122,7 @@ export function McpApiScene() {
           {/* Floating Pill Badge Top-Right */}
           <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-xs text-indigo-300 font-mono">
             <Code2 className="w-3 h-3 text-[#536DFE]" />
-            <span>campaign generation</span>
+            <span>{translate("campaign generation")}</span>
           </div>
         </div>
 
@@ -147,7 +145,7 @@ export function McpApiScene() {
               type="button"
               onClick={handleCopy}
               className="text-zinc-400 hover:text-white transition-colors"
-              title="Copy code"
+              title={translate("Copy code")}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>

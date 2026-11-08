@@ -46,6 +46,49 @@
       }
     },
     "/api/v1/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "description": "List only the authenticated owner's projects, newest update first. Fixed page size 20; resumeStep is derived from current approved artifacts rather than navigation or project status.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Trimmed case-insensitive substring of the project title. Accents match as stored.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque keyset cursor bound to the same normalized q; malformed or mismatched cursors return HTTP 422.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[A-Za-z0-9_-]+$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned project page; an empty result has items=[] and nextCursor=null.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectListPage" }
+              }
+            }
+          },
+          "default": {
+            "description": "Standard safe error; invalid q/cursor returns HTTP 422.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "../schemas/foundation.json#/$defs/Error" }
+              }
+            }
+          }
+        },
+        "x-recut-delivery": {
+          "status": "contract-only",
+          "taskId": "PROJECT-LIST-CONTRACT-01",
+          "schemaVersion": "project-list-v1"
+        }
+      },
       "post": {
         "operationId": "createProject",
         "parameters": [
@@ -1668,6 +1711,31 @@
       },
       "Project": {
         "$ref": "../schemas/foundation.json#/$defs/Project"
+      },
+      "ProjectListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "../schemas/foundation.json#/$defs/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "resumeStep": { "enum": ["product", "creative-setup", "creative-angle", "control-script"] }
+        },
+        "required": ["id", "name", "createdAt", "updatedAt", "resumeStep"]
+      },
+      "ProjectListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/ProjectListItem" }
+          },
+          "nextCursor": { "type": ["string", "null"], "minLength": 1, "maxLength": 512 }
+        },
+        "required": ["items", "nextCursor"]
       },
       "CreateProjectRequest": {
         "$ref": "../schemas/foundation.json#/$defs/CreateProjectRequest"

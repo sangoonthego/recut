@@ -22,6 +22,7 @@ const server = await createServer({
     },
   }],
   resolve: { alias: { '@': path.resolve('src') } },
+  define: { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('dev') },
   server: { host: '127.0.0.1', port: 4175, strictPort: true },
 });
 await server.listen();

@@ -4,7 +4,7 @@ import type { AuthPort } from '@/features/auth/model/auth-port';
 import { useReCutStore } from '@/store/useReCutStore';
 import { demoContentAngles, demoGenerationVariants } from '@/data/demoGeneration';
 import { demoHypotheses } from '@/data/demoHypotheses';
-import { angleState, angleBatchState, jobState, jsonResponse, productState, setupState } from './baseline-fixtures';
+import { angleState, angleBatchState, jobState, jsonResponse, productState, scriptState, setupState } from './baseline-fixtures';
 import { mockPublicTransport, mountApp, resetBaseline, visit } from './baseline-harness';
 
 afterEach(resetBaseline);
@@ -93,6 +93,7 @@ describe('Actual App router (never a replacement route table)', () => {
     let value = angleBatchState();
     const { requests } = mockPublicTransport(r => {
       if (r.path.endsWith('/creative-angles')) return jsonResponse(value);
+      if (r.path.endsWith('/control-script')) return jsonResponse(scriptState('project-1', 'empty'));
       if (r.path.endsWith('/confirm')) { value = angleBatchState('project-1', true); return jsonResponse(value.candidates[1]); }
     });
     mountApp('/app/projects/project-1/angles');
@@ -107,15 +108,26 @@ describe('Actual App router (never a replacement route table)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/app/projects/project-1/script'));
     expect(requests.filter(r => r.method === 'POST')).toHaveLength(1);
     expect(requests.find(r => r.method === 'POST')?.path).toBe('/api/v1/creative-angles/angle-job-project-1-angle-2/confirm');
-    expect(await screen.findByTestId('generation-unavailable')).toBeInTheDocument();
+    expect(await screen.findByTestId('control-script-heading')).toBeInTheDocument();
   });
-  it.each(['script', 'variants'])('R06/R07 ACCEPTANCE FE-DEFECT-006 direct real %s discloses unavailable implementation without fixtures', async slug => {
-    mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse(productState('project-1', false)) : undefined);
-    mountApp(`/app/projects/project-1/${slug}`);
+  it('R06 direct real Script shows missing prerequisite without demo fixtures', async () => {
+    const script = scriptState('project-1', 'empty'); delete script.currentContext;
+    mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse(productState('project-1', false))
+      : r.path.endsWith('/control-script') ? jsonResponse(script) : undefined);
+    mountApp('/app/projects/project-1/script');
     await screen.findByTestId('generation-workflow');
     await waitFor(() => expect(screen.getByRole('button', { name: /Thiết lập creative/ })).toBeDisabled());
-    expect(window.location.pathname).toBe(`/app/projects/project-1/${slug}`);
-    expect(screen.getByRole('button', { name: slug === 'script' ? /Script & Storyboard/ : /Biến thể/ })).toHaveAttribute('aria-current', 'step');
+    expect(window.location.pathname).toBe('/app/projects/project-1/script');
+    expect(screen.getByRole('button', { name: /Script & Storyboard/ })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByTestId('control-script-heading')).toBeInTheDocument();
+    expect(screen.getByTestId('script-generate')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Xem storyboard chi tiết' })).not.toBeInTheDocument();
+  });
+  it('R07 direct real Variants remains unavailable without fixtures', async () => {
+    mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse(productState('project-1', false)) : undefined);
+    mountApp('/app/projects/project-1/variants');
+    await screen.findByTestId('generation-workflow');
+    expect(screen.getByRole('button', { name: /Biến thể/ })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByTestId('generation-unavailable')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xem storyboard chi tiết' })).not.toBeInTheDocument();
     for (const variant of demoGenerationVariants) expect(screen.queryByText(variant.title)).not.toBeInTheDocument();
@@ -206,7 +218,11 @@ describe('Actual App router (never a replacement route table)', () => {
     if (path === '/app') await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
     else if (path === '/app/projects') await screen.findByRole('heading', { name: 'Dự án' });
     else expect(document.querySelector('main h1')).not.toBeNull();
-    expect(window.location.pathname).toBe(path); expect(requests).toEqual([]);
+    expect(window.location.pathname).toBe(path);
+    if (path === '/app/projects') {
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
+    } else expect(requests).toEqual([]);
   });
   it('R00 VERIFIED_PASS /auth renders unavailable sign-in honestly', async () => {
     const { requests } = mockPublicTransport();
@@ -228,7 +244,8 @@ describe('Actual App router (never a replacement route table)', () => {
       expect(button).toBeEnabled();
       fireEvent.click(button);
       await waitFor(() => expect(window.location.pathname).toBe('/app/projects'));
-      expect(requests).toEqual([]);
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
     },
   );
   it('R00 local Supabase entry retains the public landing page', async () => {

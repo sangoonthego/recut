@@ -7,6 +7,7 @@ import { PersistenceConflictError } from '../../modules/foundation/repository';
 import type { ProductProfileRepository } from '../../modules/product-profile/repository';
 import { ProductProfileConfirmationError, ProductProfileJobStateError } from '../../modules/product-profile/repository';
 import { AppError } from '../../shared/errors';
+import { dispatchProvider, type ProviderRoute } from '../../shared/kernel/provider-route';
 import {
   executeValidatedProductIntelligence,
   ProductIntelligenceConfigurationError,
@@ -69,6 +70,7 @@ export class ProductProfileApplicationService {
     private readonly foundation: FoundationRepository,
     private readonly profiles: ProductProfileRepository,
     private readonly provider: ProductIntelligenceProvider,
+    private readonly route?: ProviderRoute<ProductIntelligenceProvider>,
   ) {}
 
   async createProject(ownerUserId: string, key: string, request: PublicDto['CreateProjectRequest']) {
@@ -216,20 +218,28 @@ export class ProductProfileApplicationService {
         return true;
       }
       const input = productIntelligenceInput(job.id, productDto(product));
-      const run = await this.profiles.createProductIntelligenceRun(job, input, this.provider.descriptor);
-      const startedAt = performance.now();
+      let runId: string | undefined;
+      let startedAt = performance.now();
       try {
-        const output = await executeValidatedProductIntelligence(this.provider, input);
+        const { output, descriptor } = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+          runId = undefined;
+          const run = await this.profiles.createProductIntelligenceRun(job, input, provider.descriptor);
+          runId = run.id;
+          started(run.id);
+          startedAt = performance.now();
+          return { output: await executeValidatedProductIntelligence(provider, input), descriptor: provider.descriptor };
+        });
+        if (!runId) throw new Error('Missing Product Intelligence run.');
         if (output.taskId !== job.id || !isDeepStrictEqual(
           [output.facts.name, output.facts.brand, output.facts.category],
           [product.name, product.brand, product.category],
         )) throw new AppError(422, 'AI_IDENTITY_MISMATCH', 'Product Intelligence output does not match the Product.');
         assertEvidenceBackedFacts(input, output);
-        if (output.provenance.provider !== this.provider.descriptor.provider
-          || output.provenance.simulated !== this.provider.descriptor.simulated) {
+        if (output.provenance.provider !== descriptor.provider || (this.route && output.provenance.modelVersion !== descriptor.modelVersion)
+          || output.provenance.simulated !== descriptor.simulated) {
           throw new AppError(422, 'AI_PROVENANCE_MISMATCH', 'Provider provenance does not match the configured adapter.');
         }
-        await this.profiles.completeProductProfile({ jobId: job.id, aiRunId: run.id, output,
+        await this.profiles.completeProductProfile({ jobId: job.id, aiRunId: runId, output,
           latencyMs: Math.max(0, Math.round(performance.now() - startedAt)) });
       } catch (error) {
         const final = error instanceof ContractViolation || error instanceof AppError
@@ -239,7 +249,7 @@ export class ProductProfileApplicationService {
             : error instanceof ProductIntelligenceOutputError ? 'AI_OUTPUT_MALFORMED'
               : error instanceof ProductIntelligenceConfigurationError ? 'AI_PROVIDER_CONFIGURATION'
                 : 'AI_PROVIDER_ERROR';
-        await this.profiles.failProductProfileJob(job, run.id, code,
+        await this.profiles.failProductProfileJob(job, runId, code,
           final ? 'Product Intelligence output was rejected.' : 'Product Intelligence provider is temporarily unavailable.',
           !final, Math.max(0, Math.round(performance.now() - startedAt)));
       }

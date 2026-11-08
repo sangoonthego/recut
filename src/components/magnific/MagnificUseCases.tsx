@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import { Target, ArrowRight } from 'lucide-react';
 
@@ -76,6 +77,7 @@ const USE_CASES_DATA: UseCaseItem[] = [
 ];
 
 export function MagnificUseCases() {
+  const { translate } = useLandingLanguage();
   const [activeCase, setActiveCase] = useState<string>('product-launch');
 
   const selectedCase = USE_CASES_DATA.find((c) => c.id === activeCase) || USE_CASES_DATA[0];
@@ -88,21 +90,17 @@ export function MagnificUseCases() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
               <Target className="w-3.5 h-3.5 text-[#FE2C55]" />
-              <span>Creative Impact</span>
+              <span>{translate("Creative Impact")}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
-              From product shot to high-converting creative
-            </h2>
-            <p className="mt-3 text-base sm:text-lg text-[#57534E] leading-relaxed">
-              Leading beauty brands, skincare growth teams, and creative agencies rely on ReCut to produce, validate, and scale high-performing short-form ads.
-            </p>
+            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">{translate("From product shot to high-converting creative")}</h2>
+            <p className="mt-3 text-base sm:text-lg text-[#57534E] leading-relaxed">{translate("Leading beauty brands, skincare growth teams, and creative agencies rely on ReCut to produce, validate, and scale high-performing short-form ads.")}</p>
           </div>
 
           <a
             href="#signup"
             className="inline-flex items-center gap-2 text-sm font-semibold text-black hover:text-[#FE2C55] transition-colors group"
           >
-            <span>Start creating</span>
+            <span>{translate("Start creating")}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </a>
         </div>
@@ -119,7 +117,7 @@ export function MagnificUseCases() {
                 : 'bg-white text-[#57534E] hover:text-[#FE2C55] border border-black/8 hover:border-[#FE2C55]/20'
                 }`}
             >
-              {item.category}
+              {translate(item.category)}
             </button>
           ))}
         </div>
@@ -129,16 +127,15 @@ export function MagnificUseCases() {
           {/* Text & Metrics Column (col-span-6) */}
           <div className="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-between">
             <div>
-              <div className="inline-block px-3 py-1 rounded-md bg-[#FE2C55]/10 text-[#FE2C55] font-mono text-xs font-semibold mb-4">
-                CASE STUDY — {selectedCase.category.toUpperCase()}
+              <div className="inline-block px-3 py-1 rounded-md bg-[#FE2C55]/10 text-[#FE2C55] font-mono text-xs font-semibold mb-4">{translate("CASE STUDY — ")}{translate(selectedCase.category).toUpperCase()}
               </div>
 
               <h3 className="text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight leading-[1.2]">
-                {selectedCase.title}
+                {translate(selectedCase.title)}
               </h3>
 
               <p className="mt-4 text-base text-[#57534E] leading-relaxed">
-                {selectedCase.subtitle}
+                {translate(selectedCase.subtitle)}
               </p>
 
               {/* Tags */}
@@ -148,7 +145,7 @@ export function MagnificUseCases() {
                     key={tag}
                     className="text-xs font-medium px-3 py-1 rounded-full bg-black/5 text-[#57534E]"
                   >
-                    {tag}
+                    {translate(tag)}
                   </span>
                 ))}
               </div>
@@ -158,10 +155,10 @@ export function MagnificUseCases() {
             <div className="mt-10 pt-8 border-t border-black/5 flex items-end justify-between gap-4">
               <div>
                 <div className="text-4xl sm:text-5xl font-black text-[#1C1917] tracking-tight">
-                  {selectedCase.metric}
+                  {translate(selectedCase.metric)}
                 </div>
                 <div className="text-xs sm:text-sm text-[#78716C] mt-1 font-medium">
-                  {selectedCase.metricLabel}
+                  {translate(selectedCase.metricLabel)}
                 </div>
               </div>
 
@@ -169,7 +166,7 @@ export function MagnificUseCases() {
                 href="#signup"
                 className="bg-[#FE2C55] hover:bg-[#ff4065] active:scale-[0.98] text-white font-semibold text-xs sm:text-sm h-11 px-6 rounded-xl transition-all flex items-center gap-2 shadow-md shadow-[#FE2C55]/25 shrink-0"
               >
-                <span>Launch Workflow</span>
+                <span>{translate("Launch Workflow")}</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
             </div>
@@ -179,7 +176,7 @@ export function MagnificUseCases() {
           <div className="lg:col-span-6 bg-zinc-950 relative min-h-[320px] lg:min-h-[480px] h-full overflow-hidden">
             <img
               src={selectedCase.image}
-              alt={selectedCase.title}
+              alt={translate(selectedCase.title)}
               className="w-full h-full object-cover object-center transition-all duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />

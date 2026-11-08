@@ -10,12 +10,13 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  LayoutTemplate,
   Wand2,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { useAuth } from '@/app/providers/AppProviders';
+import { savedProjectPath, savedProjectStageLabel, useProjectList } from '@/features/projects';
 import {
   ProjectGridCard,
   ProjectInsightPanel,
@@ -70,7 +71,13 @@ type ViewMode = 'grid' | 'list';
 type SortMode = 'updated-desc' | 'updated-asc' | 'name-asc' | 'stage-desc';
 type StatusTab = 'Tất cả' | 'Generation' | 'Optimizer';
 
-const statusTabs: StatusTab[] = ['Tất cả', 'Generation', 'Optimizer'];
+// Temporary presentation switch; retain Optimizer fixtures and routes for later use.
+const showOptimizer = false;
+const visibleProjects = projectLibraryProjects.filter((project) => showOptimizer || project.mode === 'Generation');
+const statusTabs: StatusTab[] = showOptimizer ? ['Tất cả', 'Generation', 'Optimizer'] : ['Tất cả', 'Generation'];
+const featuredProjects = visibleProjects.filter((project) =>
+  project.id === projectLibraryProjects.find((candidate) => candidate.mode === project.mode)?.id
+);
 
 const stagePaths = [
   '/app/projects/demo/upload',
@@ -203,6 +210,7 @@ function FeaturedProjectCard({
 
 export function ProjectsPage() {
   const navigate = useNavigate();
+  const { subject } = useAuth();
   const demoMode = useReCutStore((state) => state.demoMode);
   const pipelineStage = useReCutStore((state) => state.pipelineStage);
   const loadDemo = useReCutStore((state) => state.loadDemo);
@@ -212,6 +220,9 @@ export function ProjectsPage() {
 
   const [activeStatus, setActiveStatus] = useState<StatusTab>('Tất cả');
   const [searchQuery, setSearchQuery] = useState('');
+  const [savedSearch, setSavedSearch] = useState('');
+  const savedProjects = useProjectList(subject, savedSearch.trim());
+  const savedItems = savedProjects.data?.pages.flatMap((page) => page.items) ?? [];
   const [category, setCategory] = useState('all');
   const [platform, setPlatform] = useState('all');
   const [modeFilter, setModeFilter] = useState('all');
@@ -238,7 +249,7 @@ export function ProjectsPage() {
 
   const filteredProjects = useMemo(() => {
     const normalizedQuery = searchable(searchQuery.trim());
-    const projects = projectLibraryProjects.filter((project) => {
+    const projects = visibleProjects.filter((project) => {
       const projectText = searchable(
         [project.name, project.brand, project.category, project.platform].join(' ')
       );
@@ -295,7 +306,7 @@ export function ProjectsPage() {
     <div className="mx-auto w-full max-w-[1240px] px-4 pb-12 pt-2 sm:px-6 sm:pt-4 xl:px-8 xl:pt-6">
       <PageHeader
         title="Dự án"
-        subtitle="Quản lý creative xuyên suốt Generation, Optimization và Test & Learn cho ngành Beauty & Skincare."
+        subtitle="Quản lý creative Generation cho ngành Beauty & Skincare."
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -309,7 +320,7 @@ export function ProjectsPage() {
           <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 bg-card border-border/80 shadow-lg">
             <DropdownMenuItem
               className="cursor-pointer gap-3 rounded-xl p-2.5 transition-colors"
-              onClick={() => navigate('/app/projects/demo/upload')}
+              onClick={() => navigate('/app/projects/new/product')}
             >
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-500 shrink-0">
                 <Wand2 className="h-4 w-4" />
@@ -319,21 +330,101 @@ export function ProjectsPage() {
                 <span className="text-[10px] text-muted-foreground leading-tight">Tạo creative AI mới từ Product DNA</span>
               </div>
             </DropdownMenuItem>
-            <DropdownMenuItem
+            {/* <DropdownMenuItem
               className="mt-1 cursor-pointer gap-3 rounded-xl p-2.5 transition-colors"
               onClick={() => navigate('/app/projects/demo/upload')}
             >
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500 shrink-0">
-                <LayoutTemplate className="h-4 w-4" />
+                <Zap className="h-4 w-4" />
               </div>
               <div className="flex flex-col min-w-0">
                 <span className="font-semibold text-foreground text-xs">Optimizer</span>
                 <span className="text-[10px] text-muted-foreground leading-tight">Chẩn đoán & tái tạo creative có sẵn</span>
               </div>
-            </DropdownMenuItem>
+            </DropdownMenuItem> */}
           </DropdownMenuContent>
         </DropdownMenu>
       </PageHeader>
+
+      <section className="mt-7" aria-labelledby="saved-projects-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="saved-projects-heading" className="text-base font-bold tracking-tight text-foreground">
+              Dự án đã lưu
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Dữ liệu thật của tài khoản hiện tại · Tiếp tục đúng giai đoạn đã lưu.
+            </p>
+          </div>
+          <span className="rounded-full border border-border/80 bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+            {savedItems.length} đã tải
+          </span>
+        </div>
+        <label className="relative mt-4 block max-w-md">
+          <span className="sr-only">Tìm dự án đã lưu</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={savedSearch}
+            onChange={(event) => setSavedSearch(event.target.value)}
+            maxLength={100}
+            placeholder="Tìm theo tên dự án đã lưu…"
+            className="h-10 w-full rounded-xl border border-border/80 bg-background pl-9 pr-3 text-xs text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+          />
+        </label>
+
+        <div className="mt-4" aria-live="polite">
+          {savedProjects.isPending ? (
+            <p className="rounded-2xl border border-border/80 bg-card px-5 py-6 text-sm text-muted-foreground">
+              Đang tải dự án đã lưu…
+            </p>
+          ) : savedProjects.isError && !savedProjects.data ? (
+            <div role="alert" className="rounded-2xl border border-border/80 bg-card px-5 py-6">
+              <p className="text-sm font-medium text-foreground">Không tải được dự án đã lưu.</p>
+              <Button variant="outline" className="mt-3 rounded-xl" onClick={() => void savedProjects.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          ) : savedItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border/80 bg-card px-5 py-8 text-center">
+              <p className="text-sm font-medium text-foreground">
+                {savedSearch.trim() ? 'Không tìm thấy dự án đã lưu phù hợp.' : 'Chưa có dự án thật nào được lưu.'}
+              </p>
+              {!savedSearch.trim() && <p className="mt-1 text-xs text-muted-foreground">Chọn Dự án mới → Generation để bắt đầu.</p>}
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {savedItems.map((project) => (
+                  <article key={project.id} className="flex min-w-0 flex-col justify-between rounded-2xl border border-border/80 bg-card p-4">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Generation · Đã lưu</span>
+                      <h3 className="mt-2 truncate text-base font-semibold text-foreground" title={project.name}>{project.name}</h3>
+                      <p className="mt-2 text-xs text-muted-foreground">Giai đoạn: {savedProjectStageLabel[project.resumeStep]}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Cập nhật {new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(project.updatedAt))}
+                      </p>
+                    </div>
+                    <Button className="mt-4 h-9 self-start rounded-xl bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+                      onClick={() => navigate(savedProjectPath(project))}>
+                      Tiếp tục <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </article>
+                ))}
+              </div>
+              {savedProjects.isFetchNextPageError && (
+                <p role="alert" className="mt-3 text-xs text-destructive">Không tải được trang tiếp theo. Vui lòng thử lại.</p>
+              )}
+              {savedProjects.hasNextPage && (
+                <Button variant="outline" className="mt-4 rounded-xl" disabled={savedProjects.isFetchingNextPage}
+                  onClick={() => void savedProjects.fetchNextPage()}>
+                  {savedProjects.isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm dự án'}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </section>
 
       {/* Featured In-Progress Section */}
       <section className="mt-7" aria-labelledby="continue-heading">
@@ -342,15 +433,16 @@ export function ProjectsPage() {
             id="continue-heading"
             className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
           >
-            Tiếp tục công việc
+            Khám phá dự án mẫu
           </h2>
           <span className="text-[11px] text-muted-foreground">
-            2 dự án đang thực hiện
+            {featuredProjects.length} ví dụ demo
           </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FeaturedProjectCard project={featuredOptimizer} onClick={continueDemo} />
-          <FeaturedProjectCard project={featuredGeneration} onClick={continueDemo} />
+        <div className={cn('grid grid-cols-1 gap-4', featuredProjects.length > 1 && 'md:grid-cols-2')}>
+          {featuredProjects.map((project) => (
+            <FeaturedProjectCard key={project.id} project={project} onClick={continueDemo} />
+          ))}
         </div>
       </section>
 
@@ -363,8 +455,8 @@ export function ProjectsPage() {
               {statusTabs.map((status) => {
                 const count =
                   status === 'Tất cả'
-                    ? projectLibraryProjects.length
-                    : projectLibraryProjects.filter((project) => project.mode === status).length;
+                    ? visibleProjects.length
+                    : visibleProjects.filter((project) => project.mode === status).length;
                 const isActive = activeStatus === status;
 
                 return (
@@ -544,10 +636,10 @@ export function ProjectsPage() {
         <div className="mt-6 flex items-center justify-between gap-4">
           <div>
             <h2 id="library-heading" className="text-base font-bold tracking-tight text-foreground">
-              Tất cả dự án Beauty Intelligence
+              Thư viện dự án mẫu
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {filteredProjects.length} dự án · Sáng tạo & tối ưu hóa video ngắn Beauty & Skincare.
+              {filteredProjects.length} dự án demo · Sáng tạo & tối ưu hóa video ngắn Beauty & Skincare.
             </p>
           </div>
           {activeFilterCount > 0 && (

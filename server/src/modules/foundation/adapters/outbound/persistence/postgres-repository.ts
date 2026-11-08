@@ -18,6 +18,7 @@ import { PersistenceConflictError } from '../../../index';
 import { AppError } from '../../../../../shared/errors';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { aiRuns, jobs, productProfileVersions, products, projects, users } from '../../../../../shared/database/schema';
+import type { OwnedProjectListRow, ProjectListCursor } from '../../../application/ports/repository';
 
 type Transaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
 type Executor = RecutDatabase | Transaction;
@@ -129,6 +130,71 @@ export class PostgresFoundationRepository implements FoundationRepository {
       eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId),
     )).limit(1);
     return row;
+  }
+
+  async listOwnedProjects(ownerUserId: string, query: string | null, cursor?: ProjectListCursor): Promise<OwnedProjectListRow[]> {
+    type Row = {
+      id: string; title: string; created_at: string; updated_at: string; cursor_at: string;
+      has_approved_profile: boolean; has_approved_setup: boolean;
+      has_current_angle: boolean; has_current_script: boolean;
+    };
+    const search = query === null ? sql`` : sql`and strpos(lower(p.title), lower(${query})) > 0`;
+    const after = cursor === undefined ? sql`` : sql`and (p.updated_at, p.id) <
+      (${cursor.updatedAt}::timestamptz, ${cursor.id}::uuid)`;
+    const result = await this.database.execute<Row>(sql`
+      with owned_page as (
+        select p.id, p.title, p.created_at, p.updated_at,
+          to_char(p.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at
+        from projects p
+        where p.owner_user_id = ${ownerUserId}::uuid ${search} ${after}
+        order by p.updated_at desc, p.id desc
+        limit 21
+      )
+      select p.*,
+        (profile.id is not null) as has_approved_profile,
+        (setup.id is not null) as has_approved_setup,
+        (angle.id is not null) as has_current_angle,
+        (script.id is not null) as has_current_script
+      from owned_page p
+      left join lateral (
+        select v.id from product_profile_versions v
+        join products product on product.id = v.product_id
+        where product.project_id = p.id and v.status = 'approved'
+        order by v.version_no desc limit 1
+      ) profile on true
+      left join lateral (
+        select s.id from creative_setup_versions s
+        where s.project_id = p.id and s.status = 'approved' and profile.id is not null
+        order by s.version_no desc limit 1
+      ) setup on true
+      left join lateral (
+        select j.id, j.status from jobs j
+        where j.project_id = p.id and j.job_type = 'CREATIVE_ANGLE'
+        order by (j.payload->>'batch')::int desc limit 1
+      ) angle_job on true
+      left join lateral (
+        select a.id from creative_angles a
+        join ai_runs run on run.id = a.ai_run_id
+        where a.project_id = p.id and a.status = 'selected'
+          and a.setup_version_id = setup.id
+          and angle_job.status = 'SUCCEEDED' and run.job_id = angle_job.id
+          and run.input_snapshot->'profile'->>'id' = profile.id::text
+        limit 1
+      ) angle on true
+      left join lateral (
+        select s.id from scripts s
+        where s.project_id = p.id and s.role = 'control'
+          and s.status in ('draft', 'confirmed') and s.angle_id = angle.id
+        limit 1
+      ) script on true
+      order by p.updated_at desc, p.id desc
+    `);
+    return result.rows.map(row => ({
+      id: row.id, title: row.title, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at),
+      cursorAt: row.cursor_at, hasApprovedProfile: row.has_approved_profile,
+      hasApprovedSetup: row.has_approved_setup, hasCurrentAngle: row.has_current_angle,
+      hasCurrentScript: row.has_current_script,
+    }));
   }
 
   async updateProjectWorkflow(projectId: string, status: string, currentStage: string) {

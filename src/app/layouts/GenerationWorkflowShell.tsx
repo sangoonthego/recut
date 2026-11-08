@@ -6,6 +6,7 @@ import { generationStages } from '@/lib/generation-workflow';
 import { useProductProfileState } from '@/features/product';
 import { useCreativeSetupState } from '@/features/creative-setup';
 import { useCreativeAngleState } from '@/features/creative-angle';
+import { currentApprovedScript, useControlScriptState } from '@/features/control-script';
 import { useReCutStore } from '@/store/useReCutStore';
 import { profileStateIsCurrent } from '@/features/product';
 import { setupStateMatchesProject } from '@/features/creative-setup';
@@ -28,12 +29,15 @@ export function GenerationWorkflowShell({ projectId, slug, children }: { project
     && angles.data?.profile.id === profile.data?.profile?.id && angles.data?.profile.version === profile.data?.profile?.version
     && angles.data?.setup.id === setup.data?.setup?.id && angles.data?.setup.version === setup.data?.setup?.version
     && (!search.has('angleJob') || search.get('angleJob') === angles.data?.job?.id);
+  const control = useControlScriptState(!demo && angleReady ? projectId : undefined, search.get('scriptJob'));
+  const scriptReady = angleReady && Boolean(currentApprovedScript(control.data, projectId))
+    && (!search.has('scriptJob') || search.get('scriptJob') === control.data?.job?.id);
   const current = generationStages.findIndex(stage => stage.slug === slug) + 1 || 1;
   // Local demo readiness remains separate from persisted server approval.
   const completed = demo ? [demoProfile ? 1 : 0, demoStep > 3 ? 2 : 0, demoStep > 4 ? 3 : 0, demoStep > 5 ? 4 : 0].filter(Boolean)
-    : [profileReady ? 1 : 0, setupReady ? 2 : 0, angleReady ? 3 : 0].filter(Boolean);
+    : [profileReady ? 1 : 0, setupReady ? 2 : 0, angleReady ? 3 : 0, scriptReady ? 4 : 0].filter(Boolean);
   const enabled = demo ? [1, ...(demoProfile ? [2] : []), ...(demoStep >= 4 ? [3] : []), ...(demoStep >= 5 ? [4] : []), ...(demoStep >= 6 ? [5] : [])]
-    : [1, ...(profileReady ? [2] : []), ...(setupReady ? [3] : [])];
+    : [1, ...(profileReady ? [2] : []), ...(setupReady ? [3] : []), ...(angleReady ? [4] : [])];
   return (
     <div data-testid="generation-workflow" className="min-w-0 w-full pb-16">
       {/* Top Header Bar inside Workflow: Breadcrumb & Back to Projects */}

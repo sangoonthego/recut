@@ -1,6 +1,7 @@
 import type { ScriptResult } from '../../domain/model';
 import type { ScriptSnapshot } from '../input-snapshot';
 import type { ScriptProviderDescriptor } from './provider';
+import type { ScriptFailureDiagnostic } from '../../domain/failure-diagnostic';
 
 export interface ScriptJob {
   readonly id: string;
@@ -23,7 +24,8 @@ export interface ControlScriptRepository {
   claim(): Promise<ScriptClaim | undefined>;
   beginRun(job: ScriptJob, snapshot: ScriptSnapshot, descriptor: ScriptProviderDescriptor, timeoutMs: number): Promise<string | undefined>;
   complete(job: ScriptJob, runId: string, result: ScriptResult, latencyMs: number): Promise<void>;
-  fail(job: ScriptJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number | null): Promise<void>;
+  fail(job: ScriptJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number | null,
+    diagnostic?: ScriptFailureDiagnostic): Promise<void>;
   recover(): Promise<number>;
   changeJob(jobId: string, ownerId: string, operation: 'retry' | 'cancel'): Promise<unknown | undefined>;
 }

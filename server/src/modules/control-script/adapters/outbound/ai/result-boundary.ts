@@ -1,5 +1,6 @@
 import { ContractViolation, validateContract } from '../../../../../../../contracts/runtime';
 import { ScriptBoundaryError, ScriptValidationError } from '../../../domain/errors';
+import { scriptSemanticDiagnostic } from '../../../domain/failure-diagnostic';
 import { validateScriptContent } from '../../../domain/content-validation';
 import type { ScriptResult } from '../../../domain/model';
 import type { ScriptResultBoundary } from '../../../application/ports/result-boundary';
@@ -26,7 +27,8 @@ export function createScriptResultBoundary(): ScriptResultBoundary {
         throw new ScriptBoundaryError('AI_PROVENANCE_MISMATCH');
       try { validateScriptContent(result.content, snapshot.snapshot.setup, snapshot.snapshot); }
       catch (error) {
-        if (error instanceof ScriptValidationError) throw new ScriptBoundaryError('AI_SCRIPT_OUTPUT_INVALID');
+        if (error instanceof ScriptValidationError)
+          throw new ScriptBoundaryError('AI_SCRIPT_OUTPUT_INVALID', scriptSemanticDiagnostic(error.issues));
         throw error;
       }
       const { title, scenes } = result.content;

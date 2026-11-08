@@ -215,21 +215,19 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             aria-label="Tìm kiếm (⌘K)"
             title={!isExpanded ? "Tìm kiếm (⌘K)" : undefined}
             className={cn(
-              "w-full h-8.5 flex items-center rounded-xl text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground transition-colors duration-150 cursor-pointer group px-2",
+              "w-full h-10 flex items-center rounded-lg text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground transition-colors duration-150 cursor-pointer group px-2",
               !isExpanded && "justify-center px-0"
             )}
           >
             <div className="flex items-center justify-center shrink-0 w-7 h-7">
-              <Search className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+              <Search className="h-4.5 w-4.5 text-muted-foreground group-hover:text-foreground" />
             </div>
             {isExpanded && (
               <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-1.5 pr-1">
-                <span className="text-[13px] font-normal text-muted-foreground group-hover:text-foreground truncate">
+                <span className="text-sm font-normal text-muted-foreground group-hover:text-foreground truncate">
                   Tìm kiếm
                 </span>
-                <kbd className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.2 font-mono text-[9px] font-bold text-muted-foreground shadow-2xs">
-                  ⌘K
-                </kbd>
+               
               </div>
             )}
           </button>
@@ -251,7 +249,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
         </nav>
 
         {/* Bottom Toolbar (Magnific style 4-icon row) */}
-        <div className="mt-auto px-2.5 pb-3 pt-2 shrink-0 border-t border-border/50">
+        <div className="mt-auto px-2.5 pb-4 pt-2 shrink-0">
           {isExpanded ? (
             <div className="flex items-center justify-between px-1">
               {/* Tool 1: Plug / API integration with pink dot */}
@@ -262,7 +260,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                 title="Tích hợp & API"
                 aria-label="Tích hợp & API"
               >
-                <Plug className="h-4 w-4" />
+                <Plug className="h-[18px] w-[18px]" />
                 <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-primary" />
               </button>
 
@@ -274,12 +272,12 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                 title="Hướng dẫn sử dụng"
                 aria-label="Hướng dẫn sử dụng"
               >
-                <GraduationCap className="h-4 w-4" />
+                <GraduationCap className="h-[18px] w-[18px]" />
               </button>
 
               {/* Tool 3: Theme Toggle */}
               <ThemeToggle
-                className="h-7.5 w-7.5 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none"
+                className="h-7.5 w-7.5 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none [&>div]:scale-[1.125]"
                 showLabel={false}
               />
 
@@ -292,7 +290,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                     title="Tài khoản & Cài đặt"
                     aria-label="Tài khoản & Cài đặt"
                   >
-                    <MoreHorizontal className="h-4 w-4" />
+                    <MoreHorizontal className="h-[18px] w-[18px]" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
@@ -397,7 +395,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
       title={!isExpanded ? label : undefined}
       className={({ isActive }) =>
         cn(
-          "w-full h-8.5 flex items-center rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group px-2",
+          "w-full h-10 flex items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group px-2",
           isActive
             ? "bg-[#EAEAEA] dark:bg-[#222222] text-foreground font-semibold shadow-2xs"
             : "text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground",
@@ -410,7 +408,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
           <div className="flex items-center justify-center shrink-0 w-7 h-7">
             <Icon
               className={cn(
-                "h-4 w-4 transition-colors stroke-[2]",
+                "h-4.5 w-4.5 transition-colors stroke-[2]",
                 isActive
                   ? "text-foreground"
                   : "text-muted-foreground group-hover:text-foreground"
@@ -422,7 +420,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
             <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-1.5 pr-1 transition-all duration-150">
               <span
                 className={cn(
-                  "text-[13px] tracking-tight truncate",
+                  "text-sm tracking-tight truncate",
                   isActive
                     ? "text-foreground font-semibold"
                     : "font-normal text-muted-foreground group-hover:text-foreground"

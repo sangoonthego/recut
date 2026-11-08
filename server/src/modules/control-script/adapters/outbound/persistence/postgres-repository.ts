@@ -10,6 +10,7 @@ import { creativeSetupRecord } from '../../../../../shared/persistence/postgresC
 import { mapAngles } from '../../../../../shared/persistence/postgresCreativeAngleRepository';
 import { profileDto } from '../../../../../workflows/generate-product-profile/mappers';
 import { ScriptLifecycleError } from '../../../domain/errors';
+import { safeScriptFailureDiagnostic, type ScriptFailureDiagnostic } from '../../../domain/failure-diagnostic';
 import type { ScriptContext, ScriptResult, ScriptScene, ScriptSources } from '../../../domain/model';
 import { toMilliseconds } from '../../../domain/content-validation';
 import { decideConfirm, decideJobChange, decideSave } from '../../../domain/lifecycle';
@@ -54,13 +55,27 @@ async function rejectCorruptInput(tx: Tx, row: JobRow) {
 }
 
 async function failLocked(tx: Tx, job: ScriptJob, runId: string | undefined,
-  code: string, retryable: boolean, latencyMs: number | null) {
+  code: string, retryable: boolean, latencyMs: number | null, diagnostic?: ScriptFailureDiagnostic) {
   const timestamp = new Date();
-  if (runId) await tx.update(aiRuns).set({ status: 'failed', errorCode: code, latencyMs, completedAt: timestamp })
+  const safe = safeScriptFailureDiagnostic(diagnostic);
+  const attemptDiagnostic = safe ? { ...safe, attempt: job.attempt, latencyMs } : undefined;
+  if (runId) await tx.update(aiRuns).set({ status: 'failed', errorCode: code, latencyMs, completedAt: timestamp,
+    ...(attemptDiagnostic ? { config: sql`jsonb_set(coalesce(${aiRuns.config}, '{}'::jsonb),
+      '{diagnostic}', ${JSON.stringify(attemptDiagnostic)}::jsonb, true)` } : {}) })
     .where(and(eq(aiRuns.id, runId), eq(aiRuns.jobId, job.id), eq(aiRuns.status, 'running'),
       sql`(${aiRuns.config}->>'attempt')::int = ${job.attempt}`));
   const final = !retryable || job.attempt >= job.maxAttempts;
+  let delayMs: number | undefined;
+  if (safe?.category === 'provider-busy') delayMs = 2_000;
+  if (safe?.httpStatus === 429) delayMs = (safe.retryAfterSeconds ?? 30) * 1_000;
+  if (safe?.httpStatus === 503) {
+    const backoff = 5_000 * 2 ** (job.attempt - 1) + Math.floor(Math.random() * 1_001);
+    delayMs = Math.max(backoff, (safe.retryAfterSeconds ?? 0) * 1_000);
+  }
+  const retryAt = !final && delayMs !== undefined
+    ? new Date(timestamp.getTime() + delayMs).toISOString() : undefined;
   await tx.update(jobs).set({ status: final ? 'FAILED_FINAL' : 'FAILED_RETRYABLE', stage: null,
+    ...(retryAt ? { payload: sql`jsonb_set(${jobs.payload}, '{retryAt}', to_jsonb(${retryAt}::text))` } : {}),
     errorCode: code, errorMessage: failureMessage, updatedAt: timestamp, completedAt: final ? timestamp : null })
     .where(and(eq(jobs.id, job.id), eq(jobs.status, 'RUNNING'), eq(jobs.attempt, job.attempt)));
 }
@@ -150,12 +165,19 @@ async function insertEditedScenes(tx: Tx, scriptId: string, scenes: ScriptScene[
   })));
 }
 
+function retryDeadline(row: JobRow): string | undefined {
+  const value = row.payload?.retryAt;
+  return row.status === 'FAILED_RETRYABLE' && typeof value === 'string' && Number.isFinite(Date.parse(value))
+    ? value : undefined;
+}
+
 function jobDto(row: JobRow): Dto['Job'] {
+  const retryAt = retryDeadline(row);
   const dto: Dto['Job'] = { id: row.id, projectId: row.projectId, state: row.status as Dto['Job']['state'],
     attempt: row.attempt, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
     ...(row.status === 'RUNNING' ? { stage: 'GENERATING' as const } : {}),
     ...(row.result ? { result: row.result as Dto['Job']['result'] } : {}),
-    ...(row.errorCode ? { error: { code: row.errorCode, message: failureMessage, details: {},
+    ...(row.errorCode ? { error: { code: row.errorCode, message: failureMessage, details: retryAt ? { retryAt } : {},
       requestId: 'job_' + row.id, retryable: row.status === 'FAILED_RETRYABLE' } } : {}) };
   validateContract('Job', dto);
   return dto;
@@ -380,11 +402,12 @@ export class PostgresControlScriptRepository implements ControlScriptRepository 
     });
   }
 
-  async fail(job: ScriptJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number | null) {
+  async fail(job: ScriptJob, runId: string | undefined, code: string, retryable: boolean,
+    latencyMs: number | null, diagnostic?: ScriptFailureDiagnostic) {
     await this.database.transaction(async tx => {
       await lockProject(tx, job.projectId);
       await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for('update');
-      await failLocked(tx, job, runId, code, retryable, latencyMs);
+      await failLocked(tx, job, runId, code, retryable, latencyMs, diagnostic);
     });
   }
 
@@ -424,7 +447,10 @@ export class PostgresControlScriptRepository implements ControlScriptRepository 
         isLatest: operation === 'retry' ? (await latestJob(tx, current.projectId))?.id === current.id : false });
       if (decision === 'unchanged') return jobDto(current);
       const timestamp = new Date();
+      const retryAt = retryDeadline(current);
+      if (decision === 'requeue' && retryAt && Date.parse(retryAt) > timestamp.getTime()) return jobDto(current);
       const [updated] = await tx.update(jobs).set({ status: decision === 'cancel' ? 'CANCELLED' : 'QUEUED',
+        ...(retryAt ? { payload: sql`${jobs.payload} - 'retryAt'` } : {}),
         stage: null, errorCode: null, errorMessage: null, completedAt: decision === 'cancel' ? timestamp : null,
         updatedAt: timestamp }).where(eq(jobs.id, current.id)).returning();
       return jobDto(updated);
