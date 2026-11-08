@@ -65,7 +65,11 @@ class MemoryStore implements ProductMediaStore {
     this.pending.set(asset.id, asset);
   }
 
-  async deletePendingAsset(assetId: string): Promise<void> {
+  async markAssetFailed(assetId: string): Promise<boolean> {
+    return this.pending.has(assetId) && !this.ready.has(assetId);
+  }
+
+  async deleteUnreferencedAsset(assetId: string): Promise<void> {
     if (!this.ready.has(assetId)) this.pending.delete(assetId);
   }
 
@@ -117,11 +121,15 @@ class MemoryStore implements ProductMediaStore {
     if (record) this.media.set(mediaId, { ...record, role });
   }
 
-  async deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void> {
+  async removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void> {
     this.media.delete(mediaId);
     this.pending.delete(assetId);
     this.ready.delete(assetId);
   }
+
+  async lockNextOrphanedAsset(): Promise<undefined> { return undefined; }
+  async deleteOrphanedAsset(): Promise<void> { /* sweeping is covered by PMS-HD / PMD-HD */ }
+  async recordPurgeFailure(): Promise<void> { /* sweeping is covered by PMS-HD / PMD-HD */ }
 }
 
 class FailingTransactionStore extends MemoryStore {

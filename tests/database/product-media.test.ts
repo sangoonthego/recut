@@ -32,7 +32,8 @@ class FaultyStore implements ProductMediaStore {
   listMedia(productId: string) { return this.inner.listMedia(productId); }
   findMediaByIdempotencyKey(productId: string, key: string) { return this.inner.findMediaByIdempotencyKey(productId, key); }
   insertPendingAsset(asset: PendingAssetRecord) { return this.inner.insertPendingAsset(asset); }
-  deletePendingAsset(assetId: string) { return this.inner.deletePendingAsset(assetId); }
+  markAssetFailed(assetId: string) { return this.inner.markAssetFailed(assetId); }
+  deleteUnreferencedAsset(assetId: string) { return this.inner.deleteUnreferencedAsset(assetId); }
   transaction<T>(work: (tx: ProductMediaTransaction) => Promise<T>): Promise<T> {
     if (this.mode === 'before') return Promise.reject(new Error('injected failure before work'));
     if (this.mode === 'after-work') {
@@ -277,9 +278,10 @@ describe('PMD-DB-006 delete ordering', () => {
     await service.delete(OWNER_A, hero.media.id);
     blobs.failDelete = false;
     assert.equal(await count(`select count(*) from product_media where id='${hero.media.id}'`), 0, 'committed row removal');
-    assert.equal(await count(`select count(*) from assets where storage_key='${heroKey}'`), 0, 'asset row removed with the media');
-    assert.equal(await count(`select count(*) from assets where project_id='${projectId}' and id not in (select asset_id from product_media)`), 0,
-      'no unreferenced asset row remains');
+    assert.equal(await count(`select count(*) from assets where storage_key='${heroKey}' and status='deleted'`), 1,
+      'BE-PRODUCT-MEDIA-03: the asset row stays as the durable retry marker until the blob is deleted');
+    assert.equal(await count(`select count(*) from assets where project_id='${projectId}' and status <> 'deleted' and id not in (select asset_id from product_media)`), 0,
+      'no unreferenced asset row remains other than the deleted marker');
     assert.equal(blobs.inner.has(heroKey), true, 'the failed blob is an orphan, not a dangling row');
     assert.equal(blobs.inner.count(), 2, 'orphan hero blob plus the gallery blob that is still referenced');
     assert.equal(await count(`select count(*) from product_media where product_id='${productId}' and role='hero'`), 0,

@@ -51,6 +51,35 @@ export interface ProductMediaLogger {
   warn(event: string, details: Record<string, unknown>): void;
 }
 
+/** A `pending` asset older than this is treated as an abandoned upload by the sweeper. */
+export const DEFAULT_SWEEP_PENDING_THRESHOLD_MS = 15 * 60 * 1000;
+/** Rows processed per sweep. */
+export const DEFAULT_SWEEP_BATCH_LIMIT = 25;
+/** Failed purge attempts after which a row is kept but no longer retried. */
+export const MAX_PURGE_ATTEMPTS = 10;
+
+export interface ProductMediaSweepOptions {
+  readonly pendingThresholdMs?: number;
+  readonly batchLimit?: number;
+  readonly maxPurgeAttempts?: number;
+}
+
+export interface OrphanSweepInput {
+  readonly now?: Date;
+  readonly limit?: number;
+  /** Checked between rows so shutdown never waits for a whole batch. */
+  readonly shouldStop?: () => boolean;
+}
+
+export interface OrphanSweepResult {
+  /** Rows picked up (purged or failed). */
+  readonly examined: number;
+  readonly purged: number;
+  readonly failed: number;
+  /** Rows that reached the attempt limit in this sweep. */
+  readonly gaveUp: number;
+}
+
 export interface ProductMediaServiceOptions {
   readonly now?: () => Date;
   readonly newId?: () => string;
@@ -59,6 +88,8 @@ export interface ProductMediaServiceOptions {
   readonly blobProvider?: string;
   /** Environment prefix for storage keys (`recut/<env>/<projectId>/<mediaId>`). */
   readonly storageEnvironment?: string;
+  /** Sweeper tuning; defaults are the exported constants. */
+  readonly sweep?: ProductMediaSweepOptions;
 }
 
 const noopLogger: ProductMediaLogger = { warn: () => undefined };
@@ -110,6 +141,7 @@ export class ProductMediaService {
   private readonly logger: ProductMediaLogger;
   private readonly blobProvider: string;
   private readonly storageEnvironment: string;
+  private readonly sweepOptions: Required<ProductMediaSweepOptions>;
 
   constructor(
     private readonly store: ProductMediaStore,
@@ -122,6 +154,11 @@ export class ProductMediaService {
     this.logger = options.logger ?? noopLogger;
     this.blobProvider = options.blobProvider ?? 'memory';
     this.storageEnvironment = resolveStorageEnvironment(options.storageEnvironment);
+    this.sweepOptions = {
+      pendingThresholdMs: options.sweep?.pendingThresholdMs ?? DEFAULT_SWEEP_PENDING_THRESHOLD_MS,
+      batchLimit: options.sweep?.batchLimit ?? DEFAULT_SWEEP_BATCH_LIMIT,
+      maxPurgeAttempts: options.sweep?.maxPurgeAttempts ?? MAX_PURGE_ATTEMPTS,
+    };
   }
 
   async getCommercial(ownerUserId: string, projectId: string): Promise<ProductCommercialView> {
@@ -213,10 +250,13 @@ export class ProductMediaService {
     try {
       storedBlob = await this.blobs.put(storageKey, input.bytes, sniffed);
     } catch (error) {
-      await this.compensateUpload(assetId, storageKey, 'blob_put_failed', false);
       if (error instanceof ProductMediaError) {
+        // Definitive rejection (size/type): nothing reached storage, so the pending row can simply go.
+        await this.discardRejectedUpload(assetId);
         throw error;
       }
+      // A timeout or network error may still have stored the bytes: keep a durable failed marker until the blob is gone.
+      await this.discardUploadedAsset(assetId, storageKey, 'blob_put_failed');
       throw new ProductMediaError('STORAGE_UNAVAILABLE', 'Media storage is unavailable.');
     }
 
@@ -252,12 +292,12 @@ export class ProductMediaService {
         } };
       });
     } catch (error) {
-      await this.compensateUpload(assetId, storageKey, 'transaction_failed');
+      await this.discardUploadedAsset(assetId, storageKey, 'transaction_failed');
       throw error;
     }
 
     if (outcome.kind === 'created') return { media: mediaView(outcome.media), replayed: false };
-    await this.compensateUpload(assetId, storageKey, outcome.kind);
+    await this.discardUploadedAsset(assetId, storageKey, outcome.kind);
     if (outcome.kind === 'replay') return { media: mediaView(outcome.media), replayed: true };
     if (outcome.kind === 'conflict') throw conflictError();
     if (outcome.kind === 'limit') {
@@ -300,8 +340,9 @@ export class ProductMediaService {
   }
 
   /**
-   * Ordering: database rows are removed and committed first, then the blob. A blob failure after commit leaves
-   * only an unreferenced blob (logged), never a row that points at a missing blob. No hero promotion.
+   * Ordering: the media row is removed and the asset is marked `deleted` in one committed transaction, then the
+   * blob is deleted, then the asset row. A blob failure after commit leaves the `deleted` asset row as the durable
+   * retry marker for the sweeper (and logs), never a media row that points at a missing blob. No hero promotion.
    */
   async delete(ownerUserId: string, mediaId: string): Promise<void> {
     const media = await this.store.findOwnedMedia(ownerUserId, mediaId);
@@ -310,7 +351,7 @@ export class ProductMediaService {
       if (!await tx.lockProduct(media.productId)) return undefined;
       const current = await tx.lockMedia(mediaId);
       if (!current) return undefined;
-      await tx.deleteMediaWithAsset(mediaId, current.assetId);
+      await tx.removeMediaAndMarkAssetDeleted(mediaId, current.assetId);
       return current;
     });
     if (!removed) throw notFound();
@@ -324,7 +365,74 @@ export class ProductMediaService {
         provider: this.blobProvider,
         retryPending: true,
       });
+      return;
     }
+    try {
+      await this.store.deleteUnreferencedAsset(removed.assetId);
+    } catch {
+      // The marker stays `deleted`; the sweeper removes it (the blob delete is idempotent).
+      this.logger.warn('media_asset_marker_cleanup_failed', { assetId: removed.assetId, reason: 'delete' });
+    }
+  }
+
+  /**
+   * Removes blobs and rows left behind by interrupted uploads and deletes: assets that are `deleted`, `failed`, or
+   * `pending` for longer than the threshold. Each row is processed in its own transaction with the row locked
+   * (`SKIP LOCKED`), so concurrent sweepers never handle the same row. The blob delete is idempotent. A failing
+   * row records `metadata.purge`, and after the attempt limit it is kept and no longer retried. `ready` assets are
+   * never selected. A single bad row never aborts the batch.
+   */
+  async sweepOrphanedBlobs(input: OrphanSweepInput = {}): Promise<OrphanSweepResult> {
+    const now = input.now ?? this.now();
+    const limit = Math.max(1, Math.floor(input.limit ?? this.sweepOptions.batchLimit));
+    const maxAttempts = this.sweepOptions.maxPurgeAttempts;
+    const pendingBefore = new Date(now.getTime() - this.sweepOptions.pendingThresholdMs);
+    const handled = new Set<string>();
+    const result = { examined: 0, purged: 0, failed: 0, gaveUp: 0 };
+
+    while (result.examined < limit && !input.shouldStop?.()) {
+      const handledBefore = handled.size;
+      let outcome: SweepRowOutcome;
+      try {
+        outcome = await this.store.transaction(async (tx): Promise<SweepRowOutcome> => {
+          const row = await tx.lockNextOrphanedAsset({
+            provider: this.blobProvider, pendingBefore, maxAttempts, excludeAssetIds: [...handled],
+          });
+          if (!row) return { kind: 'none' };
+          handled.add(row.assetId);
+          try {
+            await this.blobs.delete(row.storageKey);
+          } catch {
+            const attempts = row.purgeAttempts + 1;
+            await tx.recordPurgeFailure(row.assetId, { attempts, lastAttemptAt: now });
+            return { kind: 'failed', assetId: row.assetId, storageKey: row.storageKey, attempts };
+          }
+          await tx.deleteOrphanedAsset(row.assetId);
+          return { kind: 'purged' };
+        });
+      } catch {
+        result.examined += 1;
+        result.failed += 1;
+        this.logger.warn('media_sweep_row_failed', { provider: this.blobProvider });
+        // Without a locked row there is nothing to skip next time: stop instead of retrying the same failure.
+        if (handled.size === handledBefore) break;
+        continue;
+      }
+      if (outcome.kind === 'none') break;
+      result.examined += 1;
+      if (outcome.kind === 'purged') {
+        result.purged += 1;
+        continue;
+      }
+      result.failed += 1;
+      if (outcome.attempts >= maxAttempts) {
+        result.gaveUp += 1;
+        this.logger.warn('media_blob_purge_gave_up', {
+          assetId: outcome.assetId, storageKey: outcome.storageKey, provider: this.blobProvider, attempts: outcome.attempts,
+        });
+      }
+    }
+    return result;
   }
 
   private async requireProduct(ownerUserId: string, projectId: string): Promise<ProductRecord> {
@@ -333,22 +441,47 @@ export class ProductMediaService {
     return product;
   }
 
-  /** Row first, then blob: if the row cannot be removed the blob is kept so the pending row never dangles. */
-  private async compensateUpload(assetId: string, storageKey: string, reason: string, deleteBlob = true): Promise<void> {
+  /** The blob was definitively not stored: drop the pending row; if that fails the sweeper removes it later. */
+  private async discardRejectedUpload(assetId: string): Promise<void> {
     try {
-      await this.store.deletePendingAsset(assetId);
+      await this.store.deleteUnreferencedAsset(assetId);
+    } catch {
+      this.logger.warn('media_pending_asset_cleanup_failed', { assetId, reason: 'blob_put_rejected' });
+    }
+  }
+
+  /**
+   * The blob may exist but no media row will reference it. Mark the asset `failed` first (a durable marker), then
+   * try to delete the blob, and remove the row only when that delete succeeds; otherwise the sweeper retries.
+   * Nothing happens to a blob whose asset is no longer `pending` (for example because a commit actually succeeded).
+   */
+  private async discardUploadedAsset(assetId: string, storageKey: string, reason: string): Promise<void> {
+    let marked: boolean;
+    try {
+      marked = await this.store.markAssetFailed(assetId);
     } catch {
       this.logger.warn('media_pending_asset_cleanup_failed', { assetId, reason });
       return;
     }
-    if (!deleteBlob) return;
+    if (!marked) return;
     try {
       await this.blobs.delete(storageKey);
     } catch {
       this.logger.warn('media_blob_cleanup_failed', { assetId, storageKey, provider: this.blobProvider, reason });
+      return;
+    }
+    try {
+      await this.store.deleteUnreferencedAsset(assetId);
+    } catch {
+      this.logger.warn('media_pending_asset_cleanup_failed', { assetId, reason });
     }
   }
 }
+
+type SweepRowOutcome =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'purged' }
+  | { readonly kind: 'failed'; readonly assetId: string; readonly storageKey: string; readonly attempts: number };
 
 function conflictError(): ProductMediaError {
   return new ProductMediaError('IDEMPOTENCY_CONFLICT', 'Idempotency-Key was already used for different content.');

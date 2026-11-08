@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import sharp from 'sharp';
 import { buildFastifyApp } from '../server/src/fastify-app';
@@ -18,11 +18,14 @@ import type {
   ProductMediaTransaction,
   ProductRecord,
 } from '../server/src/modules/product-media/application/ports/product-media-store';
+import { ProductMediaError } from '../server/src/modules/product-media/domain/errors';
 import type { ProductMediaRole } from '../server/src/modules/product-media/domain/model';
+import { StatusMemoryStore } from './database/product-media-memory-store';
 import { SharpImageInspector } from '../server/src/modules/product-media/adapters/outbound/image/sharp-image-inspector';
 import {
   CloudinaryMediaBlobStore,
   type CloudinaryClient,
+  type CloudinaryMediaBlobStoreOptions,
   type CloudinaryDestroyOptions,
   type CloudinaryPrivateDownloadOptions,
   type CloudinaryUploadOptions,
@@ -148,7 +151,11 @@ class MemoryStore implements ProductMediaStore {
     this.pending.set(asset.id, asset);
   }
 
-  async deletePendingAsset(assetId: string): Promise<void> {
+  async markAssetFailed(assetId: string): Promise<boolean> {
+    return this.pending.has(assetId) && !this.ready.has(assetId);
+  }
+
+  async deleteUnreferencedAsset(assetId: string): Promise<void> {
     if (!this.ready.has(assetId)) this.pending.delete(assetId);
   }
 
@@ -205,12 +212,16 @@ class MemoryStore implements ProductMediaStore {
     if (record) this.media.set(mediaId, { ...record, role });
   }
 
-  async deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void> {
+  async removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void> {
     this.media.delete(mediaId);
     this.pending.delete(assetId);
     this.ready.delete(assetId);
     this.readyMetadata.delete(assetId);
   }
+
+  async lockNextOrphanedAsset(): Promise<undefined> { return undefined; }
+  async deleteOrphanedAsset(): Promise<void> { /* sweeping is covered by PMS-HD / PMD-HD */ }
+  async recordPurgeFailure(): Promise<void> { /* sweeping is covered by PMS-HD / PMD-HD */ }
 }
 
 function captureLogger(): ProductMediaLogger & { entries: Array<{ event: string; fields?: Record<string, unknown> }> } {
@@ -297,6 +308,7 @@ describe('PMC-AD-001 Cloudinary upload options and public_id naming', () => {
       type: 'authenticated',
       overwrite: false,
       public_id: expectedPublicId,
+      timeout: 30_000,
     });
     assert.equal('eager' in uploadCall.options, false);
     assert.equal('transformation' in uploadCall.options, false);
@@ -376,6 +388,7 @@ describe('PMC-AD-003 Cloudinary idempotent delete', () => {
         resource_type: 'image',
         type: 'authenticated',
         invalidate: true,
+        timeout: 30_000,
       });
     }
   });
@@ -533,6 +546,161 @@ describe('PMC-AD-007 Secret hygiene across upload, read and delete errors', () =
   });
 });
 
+// BE-PRODUCT-MEDIA-03 hardening cases (fake Cloudinary client, fake clock, status-aware in-memory store).
+const SDK_TIMEOUT_ERROR = { message: 'Request Timeout', http_code: 499, name: 'TimeoutError' };
+const SIGNED_URL = 'https://api.cloudinary.test/v1_1/fake-cloud/image/download?public_id=x&signature=sig-abc';
+
+type FetchImpl = NonNullable<CloudinaryMediaBlobStoreOptions['fetchBytes']>;
+
+function hardeningHarness(overrides: Partial<CloudinaryMediaBlobStoreOptions> = {}) {
+  const store = new StatusMemoryStore();
+  const fakeClient = new FakeCloudinaryClient();
+  const clock = { now: new Date('2026-11-08T12:00:00.000Z') };
+  const state: { fetchImpl: FetchImpl } = { fetchImpl: fakeClient.fetchBytes };
+  const blobs = new CloudinaryMediaBlobStore({
+    cloudName: 'fake-cloud',
+    apiKey: 'fake-api-key',
+    apiSecret: FAKE_SECRET,
+    environment: 'dev',
+    client: fakeClient,
+    fetchBytes: (url, init) => state.fetchImpl(url, init),
+    now: () => new Date(clock.now),
+    ...overrides,
+  });
+  const logger = captureLogger();
+  const service = new ProductMediaService(store, blobs, new SharpImageInspector(), {
+    now: () => new Date(clock.now), logger, blobProvider: 'cloudinary', storageEnvironment: 'dev',
+  });
+  return { store, fakeClient, blobs, logger, service, clock, state };
+}
+
+describe('PMC-HD-001 upload timeout', () => {
+  it('maps an SDK request timeout to STORAGE_UNAVAILABLE, passes the configured timeout and leaves a failed row for the sweeper', async () => {
+    const { store, fakeClient, logger, service, clock } = hardeningHarness();
+    const { projectId } = store.seed(OWNER_A);
+    fakeClient.uploadError = SDK_TIMEOUT_ERROR;
+    fakeClient.destroyError = SDK_TIMEOUT_ERROR;
+
+    await assert.rejects(
+      service.upload(OWNER_A, projectId, { idempotencyKey: 'pmc-hd-001', bytes: await tinyPng() }),
+      (error: unknown) => error instanceof ProductMediaError && error.code === 'STORAGE_UNAVAILABLE'
+        && !error.message.includes(FAKE_SECRET),
+    );
+    assert.equal(fakeClient.uploads[0]!.options.timeout, 30_000);
+    assert.equal(fakeClient.destroys[0]!.options.timeout, 30_000, 'the best-effort cleanup is bounded too');
+    assert.deepEqual([...store.assets.values()].map(asset => asset.status), ['failed']);
+    assert.equal(store.mediaRows.size, 0);
+
+    fakeClient.destroyError = undefined;
+    clock.now = new Date(clock.now.getTime() + 60_000);
+    const result = await service.sweepOrphanedBlobs({ now: clock.now });
+    assert.equal(result.purged, 1);
+    assert.equal(store.assets.size, 0);
+    assert.equal(fakeClient.destroys.length, 2, 'the sweeper retried the destroy');
+    assert.equal(JSON.stringify(logger.entries).includes(FAKE_SECRET), false);
+  });
+
+  it('lets callers inject the upload and destroy timeouts', async () => {
+    const { blobs, fakeClient } = hardeningHarness({ uploadTimeoutMs: 1234, destroyTimeoutMs: 4321 });
+    await blobs.put('recut/dev/p/m', await tinyPng(), 'image/png');
+    await blobs.delete('recut/dev/p/m');
+    assert.equal(fakeClient.uploads[0]!.options.timeout, 1234);
+    assert.equal(fakeClient.destroys[0]!.options.timeout, 4321);
+  });
+});
+
+describe('PMC-HD-002 download timeout', () => {
+  it('aborts the signed-URL fetch through an AbortSignal and surfaces a plain error that the service maps to 503', async () => {
+    const { blobs, store, service, state } = hardeningHarness({ downloadTimeoutMs: 20 });
+    const { projectId } = store.seed(OWNER_A);
+    const upload = await service.upload(OWNER_A, projectId, { idempotencyKey: 'pmc-hd-002', bytes: await tinyPng() });
+    let seen: AbortSignal | undefined;
+    state.fetchImpl = (_url, init) => new Promise((_resolve, reject) => {
+      seen = init.signal;
+      // AbortSignal.timeout timers are unref'd, so a referenced timer keeps this standalone test's event loop alive.
+      const keepAlive = setTimeout(() => undefined, 5_000);
+      init.signal.addEventListener('abort', () => {
+        clearTimeout(keepAlive);
+        reject(init.signal.reason);
+      });
+    });
+
+    const key = store.assets.get(store.mediaRows.get(upload.media.id)!.assetId)!.storageKey;
+    await assert.rejects(blobs.get(key, 'image/png'), (error: unknown) => error instanceof Error
+      && /timed out/i.test(error.message) && !error.message.includes('https://') && !error.message.includes('signature=')
+      && !error.message.includes(FAKE_SECRET));
+    assert.ok(seen instanceof AbortSignal);
+    assert.equal(seen.aborted, true, 'the fetch was aborted by the timeout');
+
+    await assert.rejects(service.getContent(OWNER_A, upload.media.id),
+      (error: unknown) => error instanceof ProductMediaError && error.code === 'STORAGE_UNAVAILABLE');
+  });
+
+  it('passes a live (not yet aborted) 15 second signal by default', async () => {
+    const { blobs, store, service, state } = hardeningHarness();
+    const { projectId } = store.seed(OWNER_A);
+    const upload = await service.upload(OWNER_A, projectId, { idempotencyKey: 'pmc-hd-002-default', bytes: await tinyPng() });
+    let signal: AbortSignal | undefined;
+    state.fetchImpl = async (_url, init) => {
+      signal = init.signal;
+      return { status: 200, bytes: Buffer.from('ok') };
+    };
+    await blobs.get(store.assets.get(store.mediaRows.get(upload.media.id)!.assetId)!.storageKey, 'image/png');
+    assert.ok(signal instanceof AbortSignal);
+    assert.equal(signal.aborted, false);
+  });
+});
+
+describe('PMC-HD-003 get() requires the media type', () => {
+  it('throws a programming error without a supported mediaType and derives the format from it otherwise', async () => {
+    const { blobs, fakeClient } = hardeningHarness();
+    const key = 'recut/dev/p/m-format';
+    await blobs.put(key, await tinyPng(), 'image/png');
+
+    await assert.rejects((blobs as unknown as { get(key: string): Promise<Buffer> }).get(key),
+      (error: unknown) => error instanceof Error && /mediaType/.test(error.message));
+    await assert.rejects(blobs.get(key, 'image/gif'), (error: unknown) => error instanceof Error && /mediaType/.test(error.message));
+    assert.equal(fakeClient.downloads.length, 0, 'no signed URL is generated for a programming error');
+
+    await blobs.get(key, 'image/jpeg').catch(() => undefined);
+    await blobs.get(key, 'image/webp').catch(() => undefined);
+    await blobs.get(key, 'image/png');
+    assert.deepEqual(fakeClient.downloads.map(call => call.format), ['jpg', 'webp', 'png']);
+  });
+});
+
+describe('PMC-HD-004 no secrets or URLs on the new paths', () => {
+  it('keeps the API secret, signed URLs and signatures out of thrown errors and logs for timeouts and sweeps', async () => {
+    const { blobs, fakeClient, store, service, logger, state } = hardeningHarness();
+    const leaky = (label: string) => ({
+      error: { message: `${label} timeout calling ${SIGNED_URL}&api_secret=${FAKE_SECRET}`, http_code: 499, name: 'TimeoutError' },
+    });
+    const clean = (error: unknown) => error instanceof Error
+      && !error.message.includes(FAKE_SECRET) && !error.message.includes('https://') && !error.message.includes('signature=')
+      && !error.message.includes('api_secret');
+
+    fakeClient.uploadError = leaky('upload');
+    await assert.rejects(blobs.put('recut/dev/p/m-sec', await tinyPng(), 'image/png'), clean);
+    fakeClient.uploadError = undefined;
+    await blobs.put('recut/dev/p/m-sec', await tinyPng(), 'image/png');
+    state.fetchImpl = async () => { throw new Error(`fetch failed ${SIGNED_URL}&api_secret=${FAKE_SECRET}`); };
+    await assert.rejects(blobs.get('recut/dev/p/m-sec', 'image/png'), clean);
+    fakeClient.destroyError = leaky('destroy');
+    await assert.rejects(blobs.delete('recut/dev/p/m-sec'), clean);
+
+    const asset = store.addAsset({ status: 'deleted', provider: 'cloudinary', createdAt: new Date('2026-11-08T00:00:00.000Z'),
+      storageKey: 'recut/dev/p/m-sweep' });
+    for (let attempt = 0; attempt < 10; attempt++) await service.sweepOrphanedBlobs({ now: new Date('2026-11-08T13:00:00.000Z') });
+    assert.equal(store.assets.get(asset.id)?.status, 'deleted', 'a given-up row is kept');
+    assert.ok(logger.entries.some(entry => entry.event === 'media_blob_purge_gave_up'));
+    const logged = JSON.stringify(logger.entries);
+    for (const forbidden of [FAKE_SECRET, 'https://', 'signature=', 'api_secret']) {
+      assert.equal(logged.includes(forbidden), false, 'logs must not contain ' + forbidden);
+    }
+    assert.equal(JSON.stringify(store.assets.get(asset.id)!.metadata).includes(FAKE_SECRET), false);
+  });
+});
+
 describe('PMC-LIVE-001 Opt-in live Cloudinary smoke test', () => {
   it(
     'uploads a tiny PNG, reads back identical bytes (SHA-256 equal), deletes, and confirms gone',
@@ -567,6 +735,61 @@ describe('PMC-LIVE-001 Opt-in live Cloudinary smoke test', () => {
       await assert.rejects(store.get(key, 'image/png'), MediaBlobNotFoundError);
       // Idempotent second delete
       await store.delete(key);
+    },
+  );
+});
+
+describe('PMC-LIVE-002 Opt-in diagnostic: free-plan size boundary (10 MB decimal vs 10 MiB)', () => {
+  it(
+    'uploads a valid ~10,200,000-byte noise image and reports whether Cloudinary accepted or rejected it',
+    {
+      skip: process.env.RECUT_LIVE_CLOUDINARY !== '1' || process.env.RECUT_LIVE_CLOUDINARY_LARGE !== '1',
+      timeout: 300_000,
+    },
+    async () => {
+      const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+      const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+      const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+      assert.ok(cloudName, 'CLOUDINARY_CLOUD_NAME is required for the live diagnostic');
+      assert.ok(apiKey, 'CLOUDINARY_API_KEY is required for the live diagnostic');
+      assert.ok(apiSecret, 'CLOUDINARY_API_SECRET is required for the live diagnostic');
+
+      // Uncompressed PNG of random pixels: about 10,224,000 bytes, between 10 MB (decimal) and 10 MiB.
+      const width = 1800;
+      const height = 1890;
+      const bytes = await sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
+        .png({ compressionLevel: 0, adaptiveFiltering: false }).toBuffer();
+      assert.ok(bytes.byteLength > 10_000_000 && bytes.byteLength < 10_485_760,
+        'fixture must sit between 10 MB decimal and 10 MiB, got ' + bytes.byteLength);
+      const expectedSha256 = createHash('sha256').update(bytes).digest('hex');
+
+      const environment = process.env.RECUT_ENV?.trim() || 'smoke';
+      const store = new CloudinaryMediaBlobStore({
+        cloudName, apiKey, apiSecret, environment,
+        uploadTimeoutMs: 180_000, destroyTimeoutMs: 60_000, downloadTimeoutMs: 120_000,
+      });
+      const key = `recut/${environment}/${randomUUID()}/${randomUUID()}`;
+      try {
+        let outcome: 'accepted' | 'rejected-as-MEDIA_TOO_LARGE';
+        try {
+          await store.put(key, bytes, 'image/png');
+          outcome = 'accepted';
+        } catch (error) {
+          if (error instanceof ProductMediaError && error.code === 'MEDIA_TOO_LARGE') {
+            outcome = 'rejected-as-MEDIA_TOO_LARGE';
+          } else {
+            throw error;
+          }
+        }
+        console.log(`PMC-LIVE-002 diagnostic: size=${bytes.byteLength} bytes (${(bytes.byteLength / 1_000_000).toFixed(3)} MB decimal, `
+          + `${(bytes.byteLength / 1_048_576).toFixed(3)} MiB) outcome=${outcome}`);
+        if (outcome === 'accepted') {
+          const downloaded = await store.get(key, 'image/png');
+          assert.equal(createHash('sha256').update(downloaded).digest('hex'), expectedSha256, 'SHA-256 round trip');
+        }
+      } finally {
+        await store.delete(key).catch(() => undefined);
+      }
     },
   );
 });

@@ -53,6 +53,30 @@ export interface NewMediaRow {
   readonly createdAt: Date;
 }
 
+/** Selection rules for the orphan sweeper; the adapter applies them in one `FOR UPDATE SKIP LOCKED` query. */
+export interface OrphanCriteria {
+  /** `assets.metadata.provider` of this module's blob store (`cloudinary` or `memory`). */
+  readonly provider: string;
+  /** `pending` assets created before this instant are considered abandoned uploads. */
+  readonly pendingBefore: Date;
+  /** Rows whose `metadata.purge.attempts` reached this value are no longer selected. */
+  readonly maxAttempts: number;
+  /** Assets already handled by this sweep run. */
+  readonly excludeAssetIds: readonly string[];
+}
+
+export interface OrphanedAssetRecord {
+  readonly assetId: string;
+  readonly storageKey: string;
+  readonly status: 'pending' | 'failed' | 'deleted';
+  readonly purgeAttempts: number;
+}
+
+export interface PurgeFailure {
+  readonly attempts: number;
+  readonly lastAttemptAt: Date;
+}
+
 /** Work inside one transaction. Methods that read-then-write assume lockProduct ran first. */
 export interface ProductMediaTransaction {
   /** Serializes commercial, upload and role/delete changes per product (row lock). */
@@ -66,8 +90,20 @@ export interface ProductMediaTransaction {
   insertMedia(row: NewMediaRow): Promise<void>;
   markAssetReady(assetId: string, metadata?: Record<string, unknown>): Promise<void>;
   setMediaRole(mediaId: string, role: ProductMediaRole): Promise<void>;
-  /** Deletes the product_media row before its asset row, so no reference survives the commit. */
-  deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void>;
+  /**
+   * Removes the product_media row and sets the asset status to `deleted` in the same transaction. The asset row
+   * (with its storage_key) is kept as the durable retry marker until the blob is confirmed gone.
+   */
+  removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void>;
+  /**
+   * Selects at most one orphan candidate and locks it (`FOR UPDATE SKIP LOCKED`), so concurrent sweepers never
+   * process the same row. Never returns a `ready` asset or one referenced by product_media.
+   */
+  lockNextOrphanedAsset(criteria: OrphanCriteria): Promise<OrphanedAssetRecord | undefined>;
+  /** Deletes a locked orphan row once its blob is gone. */
+  deleteOrphanedAsset(assetId: string): Promise<void>;
+  /** Persists `metadata.purge = { attempts, lastAttemptAt }` without discarding other metadata. */
+  recordPurgeFailure(assetId: string, failure: PurgeFailure): Promise<void>;
 }
 
 export interface ProductMediaStore {
@@ -77,7 +113,12 @@ export interface ProductMediaStore {
   listMedia(productId: string): Promise<MediaRecord[]>;
   findMediaByIdempotencyKey(productId: string, idempotencyKey: string): Promise<MediaRecord | undefined>;
   insertPendingAsset(asset: PendingAssetRecord): Promise<void>;
-  /** Removes a pending asset that never became ready; a ready asset is never touched. */
-  deletePendingAsset(assetId: string): Promise<void>;
+  /**
+   * Moves a `pending` asset to `failed` (the bytes may have reached storage). Resolves true only when this call
+   * made the transition, so a caller never deletes the blob of an asset that has meanwhile become `ready`.
+   */
+  markAssetFailed(assetId: string): Promise<boolean>;
+  /** Removes a `pending`, `failed` or `deleted` asset that no product_media row references; `ready` is never touched. */
+  deleteUnreferencedAsset(assetId: string): Promise<void>;
   transaction<T>(work: (tx: ProductMediaTransaction) => Promise<T>): Promise<T>;
 }

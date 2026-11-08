@@ -1,8 +1,9 @@
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { assets, productMedia, products, projects } from '../../../../../shared/database/schema';
 import type {
-  MediaAssetStatus, MediaRecord, NewMediaRow, PendingAssetRecord, ProductMediaStore, ProductMediaTransaction, ProductRecord,
+  MediaAssetStatus, MediaRecord, NewMediaRow, OrphanCriteria, OrphanedAssetRecord, PendingAssetRecord, ProductMediaStore,
+  ProductMediaTransaction, ProductRecord, PurgeFailure,
 } from '../../../application/ports/product-media-store';
 import { PRODUCT_MEDIA_ROLES, SUPPORTED_MEDIA_TYPES, type MediaType, type Money, type ProductMediaRole } from '../../../domain/model';
 
@@ -137,10 +138,54 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
     await this.executor.update(productMedia).set({ role }).where(eq(productMedia.id, mediaId));
   }
 
-  async deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void> {
+  async removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void> {
     await this.executor.delete(productMedia).where(eq(productMedia.id, mediaId));
-    await this.executor.delete(assets).where(eq(assets.id, assetId));
+    await this.executor.update(assets).set({ status: 'deleted' }).where(eq(assets.id, assetId));
   }
+
+  async lockNextOrphanedAsset(criteria: OrphanCriteria): Promise<OrphanedAssetRecord | undefined> {
+    const [row] = await this.executor.select({ id: assets.id, storageKey: assets.storageKey, status: assets.status, metadata: assets.metadata })
+      .from(assets)
+      .where(and(
+        eq(assets.assetType, 'image'),
+        eq(assets.storageProvider, 'other'),
+        sql`${assets.metadata}->>'provider' = ${criteria.provider}`,
+        or(
+          eq(assets.status, 'deleted'),
+          eq(assets.status, 'failed'),
+          and(eq(assets.status, 'pending'), lt(assets.createdAt, criteria.pendingBefore)),
+        ),
+        sql`coalesce((${assets.metadata}->'purge'->>'attempts')::int, 0) < ${criteria.maxAttempts}`,
+        sql`not exists (select 1 from ${productMedia} where ${productMedia.assetId} = ${assets.id})`,
+        criteria.excludeAssetIds.length > 0 ? notInArray(assets.id, [...criteria.excludeAssetIds]) : undefined,
+      ))
+      .orderBy(asc(assets.createdAt), asc(assets.id))
+      .limit(1)
+      .for('update', { skipLocked: true });
+    if (!row || (row.status !== 'pending' && row.status !== 'failed' && row.status !== 'deleted')) return undefined;
+    const purge = row.metadata?.purge as { attempts?: unknown } | undefined;
+    const attempts = typeof purge?.attempts === 'number' ? purge.attempts : 0;
+    return { assetId: row.id, storageKey: row.storageKey, status: row.status, purgeAttempts: attempts };
+  }
+
+  async deleteOrphanedAsset(assetId: string): Promise<void> {
+    await this.executor.delete(assets).where(and(eq(assets.id, assetId), unreferencedNonReady(assetId)));
+  }
+
+  async recordPurgeFailure(assetId: string, failure: PurgeFailure): Promise<void> {
+    const purge = JSON.stringify({ attempts: failure.attempts, lastAttemptAt: failure.lastAttemptAt.toISOString() });
+    await this.executor.update(assets).set({
+      metadata: sql`jsonb_set(coalesce(${assets.metadata}, '{}'::jsonb), '{purge}', ${purge}::jsonb, true)`,
+    }).where(eq(assets.id, assetId));
+  }
+}
+
+/** Guard shared by every asset-row removal: never a `ready` asset, never one a product_media row still references. */
+function unreferencedNonReady(assetId: string) {
+  return and(
+    or(eq(assets.status, 'pending'), eq(assets.status, 'failed'), eq(assets.status, 'deleted')),
+    sql`not exists (select 1 from ${productMedia} where ${productMedia.assetId} = ${assetId})`,
+  );
 }
 
 /** PostgreSQL adapter for the product media port. Ownership is enforced through the project join. */
@@ -201,8 +246,14 @@ export class PostgresProductMediaStore implements ProductMediaStore {
     });
   }
 
-  async deletePendingAsset(assetId: string): Promise<void> {
-    await this.database.delete(assets).where(and(eq(assets.id, assetId), eq(assets.status, 'pending')));
+  async markAssetFailed(assetId: string): Promise<boolean> {
+    const updated = await this.database.update(assets).set({ status: 'failed' })
+      .where(and(eq(assets.id, assetId), eq(assets.status, 'pending'))).returning({ id: assets.id });
+    return updated.length > 0;
+  }
+
+  async deleteUnreferencedAsset(assetId: string): Promise<void> {
+    await this.database.delete(assets).where(and(eq(assets.id, assetId), unreferencedNonReady(assetId)));
   }
 
   async transaction<T>(work: (tx: ProductMediaTransaction) => Promise<T>): Promise<T> {

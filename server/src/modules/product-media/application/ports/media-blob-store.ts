@@ -17,7 +17,7 @@ export class MediaBlobNotFoundError extends Error {
 /** Binary storage port. Keys are opaque; metadata and ownership live in the database. */
 export interface MediaBlobStore {
   put(key: string, bytes: Buffer, mediaType: string): Promise<StoredBlob>;
-  get(key: string, mediaType?: string): Promise<Buffer>;
+  get(key: string, mediaType: string): Promise<Buffer>;
   /** Idempotent: deleting an absent key succeeds. */
   delete(key: string): Promise<void>;
 }

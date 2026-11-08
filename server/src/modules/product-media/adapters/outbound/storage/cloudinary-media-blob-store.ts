@@ -8,6 +8,8 @@ export interface CloudinaryUploadOptions {
   readonly type: 'authenticated';
   readonly overwrite: false;
   readonly public_id: string;
+  /** SDK request timeout in milliseconds. */
+  readonly timeout: number;
 }
 
 export interface CloudinaryPrivateDownloadOptions {
@@ -20,6 +22,8 @@ export interface CloudinaryDestroyOptions {
   readonly resource_type: 'image';
   readonly type: 'authenticated';
   readonly invalidate: true;
+  /** SDK request timeout in milliseconds. */
+  readonly timeout: number;
 }
 
 export interface CloudinaryUploadResult {
@@ -42,11 +46,18 @@ export interface CloudinaryMediaBlobStoreOptions {
   readonly environment?: string;
   readonly signedUrlTtlSeconds?: number;
   readonly client?: CloudinaryClient;
-  readonly fetchBytes?: (url: string) => Promise<{ status: number; bytes: Buffer }>;
+  /** The signal aborts the request (and body read) after `downloadTimeoutMs`. */
+  readonly fetchBytes?: (url: string, init: { readonly signal: AbortSignal }) => Promise<{ status: number; bytes: Buffer }>;
   readonly now?: () => Date;
+  readonly uploadTimeoutMs?: number;
+  readonly destroyTimeoutMs?: number;
+  readonly downloadTimeoutMs?: number;
 }
 
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 60;
+export const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+export const DEFAULT_DESTROY_TIMEOUT_MS = 30_000;
+export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 15_000;
 
 function mediaTypeToFormat(mediaType?: string): string | undefined {
   switch (mediaType) {
@@ -80,6 +91,15 @@ function extractHttpCode(error: unknown): number | undefined {
     if (typeof inner.http_code === 'number') return inner.http_code;
   }
   return undefined;
+}
+
+/** SDK timeouts are `{ name: 'TimeoutError', http_code: 499 }`; fetch aborts are `TimeoutError` or `AbortError`. */
+function isTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as Record<string, unknown>;
+  const inner = record.error && typeof record.error === 'object' ? record.error as Record<string, unknown> : undefined;
+  return [record.name, inner?.name].some(name => name === 'TimeoutError' || name === 'AbortError')
+    || extractHttpCode(error) === 499;
 }
 
 function extractErrorMessage(error: unknown): string {
@@ -146,8 +166,8 @@ function createDefaultCloudinaryClient(credentials: {
   };
 }
 
-async function defaultFetchBytes(url: string): Promise<{ status: number; bytes: Buffer }> {
-  const response = await fetch(url);
+async function defaultFetchBytes(url: string, init: { readonly signal: AbortSignal }): Promise<{ status: number; bytes: Buffer }> {
+  const response = await fetch(url, { signal: init.signal });
   const arrayBuffer = await response.arrayBuffer();
   return {
     status: response.status,
@@ -165,9 +185,11 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
   private readonly environment: string;
   private readonly signedUrlTtlSeconds: number;
   private readonly client: CloudinaryClient;
-  private readonly fetchBytes: (url: string) => Promise<{ status: number; bytes: Buffer }>;
+  private readonly fetchBytes: NonNullable<CloudinaryMediaBlobStoreOptions['fetchBytes']>;
   private readonly now: () => Date;
-  private readonly knownFormats = new Map<string, string>();
+  private readonly uploadTimeoutMs: number;
+  private readonly destroyTimeoutMs: number;
+  private readonly downloadTimeoutMs: number;
 
   constructor(options: CloudinaryMediaBlobStoreOptions) {
     this.apiSecret = options.apiSecret;
@@ -181,14 +203,13 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
     });
     this.fetchBytes = options.fetchBytes ?? defaultFetchBytes;
     this.now = options.now ?? (() => new Date());
+    this.uploadTimeoutMs = options.uploadTimeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS;
+    this.destroyTimeoutMs = options.destroyTimeoutMs ?? DEFAULT_DESTROY_TIMEOUT_MS;
+    this.downloadTimeoutMs = options.downloadTimeoutMs ?? DEFAULT_DOWNLOAD_TIMEOUT_MS;
   }
 
   async put(key: string, bytes: Buffer, mediaType: string): Promise<StoredBlob> {
     const publicId = this.resolvePublicId(key);
-    const initialFormat = mediaTypeToFormat(mediaType);
-    if (initialFormat) {
-      this.knownFormats.set(publicId, initialFormat);
-    }
 
     try {
       const result = await this.client.uploadStream(
@@ -197,12 +218,10 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
           type: 'authenticated',
           overwrite: false,
           public_id: publicId,
+          timeout: this.uploadTimeoutMs,
         },
         bytes,
       );
-      if (result.format) {
-        this.knownFormats.set(publicId, result.format);
-      }
       return {
         key,
         sizeBytes: typeof result.bytes === 'number' ? result.bytes : bytes.byteLength,
@@ -211,14 +230,17 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
         ...(typeof result.version === 'number' ? { version: result.version } : {}),
       };
     } catch (error) {
-      this.knownFormats.delete(publicId);
       throw this.mapUploadError(error);
     }
   }
 
-  async get(key: string, mediaType?: string): Promise<Buffer> {
+  async get(key: string, mediaType: string): Promise<Buffer> {
     const publicId = this.resolvePublicId(key);
-    const format = mediaTypeToFormat(mediaType) ?? this.knownFormats.get(publicId) ?? 'png';
+    const format = mediaTypeToFormat(mediaType);
+    if (format === undefined) {
+      // The service always passes the stored mediaType; reaching this is a caller bug, not a storage failure.
+      throw new Error('CloudinaryMediaBlobStore.get requires a supported mediaType (image/png, image/jpeg or image/webp).');
+    }
     const expiresAt = Math.floor(this.now().getTime() / 1000) + this.signedUrlTtlSeconds;
 
     let signedUrl: string;
@@ -233,9 +255,11 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
     }
 
     let response: { status: number; bytes: Buffer };
+    const signal = AbortSignal.timeout(this.downloadTimeoutMs);
     try {
-      response = await this.fetchBytes(signedUrl);
+      response = await this.fetchBytes(signedUrl, { signal });
     } catch (error) {
+      if (signal.aborted || isTimeoutError(error)) throw new Error('Cloudinary private download timed out.');
       throw this.sanitizeError('Cloudinary private download failed', error);
     }
 
@@ -256,17 +280,17 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
         resource_type: 'image',
         type: 'authenticated',
         invalidate: true,
+        timeout: this.destroyTimeoutMs,
       });
     } catch (error) {
       if (extractHttpCode(error) === 404) {
-        this.knownFormats.delete(publicId);
         return;
       }
+      if (isTimeoutError(error)) throw new Error('Cloudinary destroy timed out.');
       throw this.sanitizeError('Cloudinary destroy failed', error);
     }
 
     if (response.result === 'ok' || response.result === 'not found') {
-      this.knownFormats.delete(publicId);
       return;
     }
     throw new Error('Cloudinary destroy did not confirm deletion.');
@@ -294,6 +318,7 @@ export class CloudinaryMediaBlobStore implements MediaBlobStore {
     if (httpCode === 415 || /invalid image|unsupported.*format|corrupt/i.test(rawMessage)) {
       return new ProductMediaError('UNSUPPORTED_MEDIA_TYPE', 'Upload a readable PNG, JPEG or WebP image.');
     }
+    if (isTimeoutError(error)) return new Error('Cloudinary upload timed out.');
     return this.sanitizeError('Cloudinary upload failed', error);
   }
 
