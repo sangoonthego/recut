@@ -17,7 +17,7 @@ test('SWG-006: canonical composition gates local documentation and documentation
     finally { try { await database.close(); } finally { await container.stop(); } }
   });
   await migrateDatabase(database);
-  const env = { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'swagger-fixture-token-1234567890', RECUT_AI_PROVIDER: 'fake', NODE_ENV: 'development' };
+  const env = { AUTH_MODE: 'dev', RECUT_DEV_TOKEN: 'swagger-fixture-token-1234567890', RECUT_AI_PROVIDER: 'fake', RECUT_MEDIA_STORAGE: 'memory', NODE_ENV: 'development' };
   const assembled = await composeApp({ env, database, logger: false });
   apps.push(assembled.app);
   const snapshot = () => database.pool.query('select (select count(*)::int from users) as users, (select count(*)::int from projects) as projects, (select count(*)::int from jobs) as jobs');

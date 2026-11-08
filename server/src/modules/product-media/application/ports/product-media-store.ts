@@ -64,7 +64,7 @@ export interface ProductMediaTransaction {
   /** Locks the media row and returns it with its asset, or undefined when absent. */
   lockMedia(mediaId: string): Promise<MediaRecord | undefined>;
   insertMedia(row: NewMediaRow): Promise<void>;
-  markAssetReady(assetId: string): Promise<void>;
+  markAssetReady(assetId: string, metadata?: Record<string, unknown>): Promise<void>;
   setMediaRole(mediaId: string, role: ProductMediaRole): Promise<void>;
   /** Deletes the product_media row before its asset row, so no reference survives the commit. */
   deleteMediaWithAsset(mediaId: string, assetId: string): Promise<void>;

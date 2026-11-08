@@ -448,22 +448,73 @@ describe('PMS-TC-010 delete ordering and no hero promotion at service level', ()
 describe('PMS-TC-012 storage configuration', () => {
   const database = {} as RecutDatabase;
 
-  it('defaults to memory storage with exactly one startup warning when RECUT_MEDIA_STORAGE is unset', () => {
+  it('accepts memory explicitly without warnings', () => {
     const logger = captureLogger();
-    const composition = composeProductMedia(database, {}, { logger });
+    const composition = composeProductMedia(database, { RECUT_MEDIA_STORAGE: 'memory' }, { logger });
     assert.ok(composition.productMedia instanceof ProductMediaService);
-    assert.deepEqual(logger.events, ['media_storage_default']);
-  });
-
-  it('accepts memory silently', () => {
-    const logger = captureLogger();
-    composeProductMedia(database, { RECUT_MEDIA_STORAGE: 'memory' }, { logger });
     assert.deepEqual(logger.events, []);
   });
 
-  it('fails fast for cloudinary and for unknown values', () => {
-    assert.throws(() => composeProductMedia(database, { RECUT_MEDIA_STORAGE: 'cloudinary' }, { logger: captureLogger() }),
-      /available in BE-PRODUCT-MEDIA-02/);
+  it('defaults to memory only when NODE_ENV is test and RECUT_MEDIA_STORAGE is unset', () => {
+    const logger = captureLogger();
+    const composition = composeProductMedia(database, { NODE_ENV: 'test' }, { logger });
+    assert.ok(composition.productMedia instanceof ProductMediaService);
+    assert.deepEqual(logger.events, []);
+  });
+
+  it('fails fast when RECUT_MEDIA_STORAGE is unset outside NODE_ENV=test', () => {
+    for (const env of [{}, { NODE_ENV: 'development' }, { NODE_ENV: 'production' }]) {
+      assert.throws(() => composeProductMedia(database, env, { logger: captureLogger() }),
+        /RECUT_MEDIA_STORAGE.*memory.*cloudinary/i);
+    }
+  });
+
+  it('fails fast for cloudinary when any credential variable is missing without leaking values', () => {
+    const secret = 'super-secret-cloudinary-key-do-not-print';
+    assert.throws(
+      () => composeProductMedia(database, {
+        RECUT_MEDIA_STORAGE: 'cloudinary',
+        CLOUDINARY_API_KEY: 'key-123',
+        CLOUDINARY_API_SECRET: secret,
+      }, { logger: captureLogger() }),
+      (error: unknown) => error instanceof Error
+        && /CLOUDINARY_CLOUD_NAME/.test(error.message)
+        && !error.message.includes(secret),
+    );
+    assert.throws(
+      () => composeProductMedia(database, {
+        RECUT_MEDIA_STORAGE: 'cloudinary',
+        CLOUDINARY_CLOUD_NAME: 'recut-cloud',
+        CLOUDINARY_API_SECRET: secret,
+      }, { logger: captureLogger() }),
+      (error: unknown) => error instanceof Error
+        && /CLOUDINARY_API_KEY/.test(error.message)
+        && !error.message.includes(secret),
+    );
+    assert.throws(
+      () => composeProductMedia(database, {
+        RECUT_MEDIA_STORAGE: 'cloudinary',
+        CLOUDINARY_CLOUD_NAME: 'recut-cloud',
+        CLOUDINARY_API_KEY: 'key-123',
+      }, { logger: captureLogger() }),
+      (error: unknown) => error instanceof Error
+        && /CLOUDINARY_API_SECRET/.test(error.message),
+    );
+  });
+
+  it('composes Cloudinary storage when RECUT_MEDIA_STORAGE=cloudinary and all credentials are present', () => {
+    const logger = captureLogger();
+    const composition = composeProductMedia(database, {
+      RECUT_MEDIA_STORAGE: 'cloudinary',
+      CLOUDINARY_CLOUD_NAME: 'recut-cloud',
+      CLOUDINARY_API_KEY: 'key-123',
+      CLOUDINARY_API_SECRET: 'secret-456',
+    }, { logger });
+    assert.ok(composition.productMedia instanceof ProductMediaService);
+    assert.deepEqual(logger.events, []);
+  });
+
+  it('fails fast for unknown RECUT_MEDIA_STORAGE values', () => {
     assert.throws(() => composeProductMedia(database, { RECUT_MEDIA_STORAGE: 'disk' }, { logger: captureLogger() }),
       /memory or cloudinary/);
   });

@@ -6,7 +6,7 @@ import {
   assertMediaSize, decideIdempotentUpload, planRoleChange, resolveUploadRole, sanitizeOriginalFilename,
 } from '../../domain/rules';
 import type { ImageInspector } from '../ports/image-inspector';
-import { MediaBlobNotFoundError, type MediaBlobStore } from '../ports/media-blob-store';
+import { MediaBlobNotFoundError, type MediaBlobStore, type StoredBlob } from '../ports/media-blob-store';
 import type { MediaRecord, ProductMediaStore, ProductRecord } from '../ports/product-media-store';
 
 export interface ProductCommercialView {
@@ -45,12 +45,19 @@ export interface ProductMediaServiceOptions {
   readonly now?: () => Date;
   readonly newId?: () => string;
   readonly logger?: ProductMediaLogger;
-  /** Recorded in asset metadata, for example 'memory'. */
+  /** Recorded in asset metadata, for example 'memory' or 'cloudinary'. */
   readonly blobProvider?: string;
+  /** Environment prefix for storage keys (`recut/<env>/<projectId>/<mediaId>`). */
+  readonly storageEnvironment?: string;
 }
 
 const noopLogger: ProductMediaLogger = { warn: () => undefined };
 const KEY_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function resolveStorageEnvironment(value?: string): string {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : 'dev';
+}
 
 function notFound(): ProductMediaError {
   return new ProductMediaError('NOT_FOUND', 'Resource not found.');
@@ -92,6 +99,7 @@ export class ProductMediaService {
   private readonly newId: () => string;
   private readonly logger: ProductMediaLogger;
   private readonly blobProvider: string;
+  private readonly storageEnvironment: string;
 
   constructor(
     private readonly store: ProductMediaStore,
@@ -103,6 +111,7 @@ export class ProductMediaService {
     this.newId = options.newId ?? randomUUID;
     this.logger = options.logger ?? noopLogger;
     this.blobProvider = options.blobProvider ?? 'memory';
+    this.storageEnvironment = resolveStorageEnvironment(options.storageEnvironment);
   }
 
   async getCommercial(ownerUserId: string, projectId: string): Promise<ProductCommercialView> {
@@ -156,7 +165,7 @@ export class ProductMediaService {
 
     const assetId = this.newId();
     const mediaId = this.newId();
-    const storageKey = 'product-media/' + product.id + '/' + assetId;
+    const storageKey = `recut/${this.storageEnvironment}/${product.projectId}/${mediaId}`;
     const createdAt = this.now();
     const originalFilename = sanitizeOriginalFilename(input.originalFilename);
     await this.store.insertPendingAsset({
@@ -164,12 +173,24 @@ export class ProductMediaService {
       mediaType: sniffed, sizeBytes: input.bytes.byteLength, sha256, width: inspected.width, height: inspected.height,
       originalFilename, createdAt,
     });
+    let storedBlob: StoredBlob;
     try {
-      await this.blobs.put(storageKey, input.bytes, sniffed);
-    } catch {
-      await this.compensateUpload(assetId, storageKey, 'blob_put_failed');
+      storedBlob = await this.blobs.put(storageKey, input.bytes, sniffed);
+    } catch (error) {
+      await this.compensateUpload(assetId, storageKey, 'blob_put_failed', false);
+      if (error instanceof ProductMediaError) {
+        throw error;
+      }
       throw new ProductMediaError('STORAGE_UNAVAILABLE', 'Media storage is unavailable.');
     }
+
+    const readyMetadata = this.blobProvider === 'cloudinary'
+      ? {
+          provider: 'cloudinary',
+          publicId: storedBlob.publicId ?? storageKey,
+          ...(storedBlob.version !== undefined ? { version: storedBlob.version } : {}),
+        }
+      : undefined;
 
     let outcome: UploadOutcome;
     try {
@@ -185,7 +206,7 @@ export class ProductMediaService {
         const role = resolveUploadRole(input.role, heroId !== undefined);
         const plan = planRoleChange({ mediaId, nextRole: role, currentHeroMediaId: heroId });
         if (plan.demoteMediaId !== undefined) await tx.setMediaRole(plan.demoteMediaId, 'gallery');
-        await tx.markAssetReady(assetId);
+        await tx.markAssetReady(assetId, readyMetadata);
         await tx.insertMedia({ id: mediaId, productId: product.id, assetId, role, sortOrder: count,
           idempotencyKey: input.idempotencyKey, createdAt });
         return { kind: 'created', media: {
@@ -214,7 +235,7 @@ export class ProductMediaService {
     const media = await this.store.findOwnedMedia(ownerUserId, mediaId);
     if (!media || media.assetStatus !== 'ready') throw notFound();
     try {
-      return { media: mediaView(media), bytes: await this.blobs.get(media.storageKey) };
+      return { media: mediaView(media), bytes: await this.blobs.get(media.storageKey, media.mediaType) };
     } catch (error) {
       if (error instanceof MediaBlobNotFoundError) {
         this.logger.warn('media_blob_missing', { mediaId });
@@ -260,7 +281,13 @@ export class ProductMediaService {
     try {
       await this.blobs.delete(removed.storageKey);
     } catch {
-      this.logger.warn('media_blob_orphaned', { mediaId, storageKey: removed.storageKey });
+      this.logger.warn('media_blob_orphaned', {
+        mediaId,
+        assetId: removed.assetId,
+        storageKey: removed.storageKey,
+        provider: this.blobProvider,
+        retryPending: true,
+      });
     }
   }
 
@@ -271,17 +298,18 @@ export class ProductMediaService {
   }
 
   /** Row first, then blob: if the row cannot be removed the blob is kept so the pending row never dangles. */
-  private async compensateUpload(assetId: string, storageKey: string, reason: string): Promise<void> {
+  private async compensateUpload(assetId: string, storageKey: string, reason: string, deleteBlob = true): Promise<void> {
     try {
       await this.store.deletePendingAsset(assetId);
     } catch {
       this.logger.warn('media_pending_asset_cleanup_failed', { assetId, reason });
       return;
     }
+    if (!deleteBlob) return;
     try {
       await this.blobs.delete(storageKey);
     } catch {
-      this.logger.warn('media_blob_cleanup_failed', { storageKey, reason });
+      this.logger.warn('media_blob_cleanup_failed', { assetId, storageKey, provider: this.blobProvider, reason });
     }
   }
 }

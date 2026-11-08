@@ -52,7 +52,16 @@ inventory unchanged and adds: `products.price_amount` (bigint, 0 to 1,000,000,00
 `product_media_one_hero_per_product_idx` (one `hero` row per product). Image bytes stay outside the database:
 `assets` rows use `storage_provider = 'other'`, `status` pending then ready, and `checksum` holds the SHA-256 of
 the original bytes. The `database/schema/recut-db-v1.{sql,dbml}` logical documents do not yet record these
-columns; that edit belongs to a SHARED/CONTRACT task and is not part of BE-PRODUCT-MEDIA-01.
+columns (mirrored under CONTRACT-PRODUCT-MEDIA-02).
+
+Media blob storage is selected by `RECUT_MEDIA_STORAGE=memory|cloudinary` in `composeProductMedia`:
+- `RECUT_MEDIA_STORAGE=memory` selects `MemoryMediaBlobStore` for local development without Cloudinary and automated test suites.
+- `RECUT_MEDIA_STORAGE=cloudinary` selects `CloudinaryMediaBlobStore` for dev/demo runs and requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` (missing variables fail fast naming the variable without printing secret values).
+- Leaving `RECUT_MEDIA_STORAGE` unset fails fast with instructions to set `memory` or `cloudinary`, except when `NODE_ENV === 'test'`.
+- **Privacy & proxy delivery**: images are private (`resource_type: 'image'`, `type: 'authenticated'`, `overwrite: false`, `public_id = recut/<RECUT_ENV|NODE_ENV|'dev'>/<projectId>/<mediaId>`, no eager transformations). Reads fetch private bytes server-side via a short-lived signed download URL and proxy them through `GET /api/v1/product-media/{id}/content`; signed URLs and `CLOUDINARY_API_SECRET` are never returned to clients or logged. Deleting an image commits DB row removal first and then calls `uploader.destroy` with `invalidate: true` (`"not found"` counts as idempotent success; a post-commit delete failure logs `media_blob_orphaned` with `retryPending: true`).
+- **Persistence & Free Plan**: Cloudinary-backed `assets` rows persist `storage_provider = 'other'`, `storage_key = publicId`, and `metadata = { provider: 'cloudinary', publicId, version? }` without any CHECK-constraint or migration change. Only Cloudinary Free Plan features are used (no paid add-ons or transformations). Official Cloudinary Free Plan documentation specifies a `10 MB` (`10,485,760` bytes = 10 MiB) max single image upload size; any upstream Cloudinary size rejection is mapped to HTTP 413 `MEDIA_TOO_LARGE`.
+- **Opt-in live smoke test**: default and CI runs make zero Cloudinary network calls. To run the opt-in live round-trip smoke test (`PMC-LIVE-001`: upload tiny PNG -> read back & verify SHA-256 -> delete -> confirm gone) locally with valid `.env` credentials:
+  `RECUT_LIVE_CLOUDINARY=1 node --env-file=.env --import tsx --test tests/product-media-cloudinary.test.ts`
 
 ## Neon shared development database
 

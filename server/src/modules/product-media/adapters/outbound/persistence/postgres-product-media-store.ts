@@ -126,8 +126,11 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
     });
   }
 
-  async markAssetReady(assetId: string): Promise<void> {
-    await this.executor.update(assets).set({ status: 'ready' }).where(eq(assets.id, assetId));
+  async markAssetReady(assetId: string, metadata?: Record<string, unknown>): Promise<void> {
+    await this.executor.update(assets).set({
+      status: 'ready',
+      ...(metadata !== undefined ? { metadata } : {}),
+    }).where(eq(assets.id, assetId));
   }
 
   async setMediaRole(mediaId: string, role: ProductMediaRole): Promise<void> {
@@ -170,6 +173,9 @@ export class PostgresProductMediaStore implements ProductMediaStore {
   }
 
   async insertPendingAsset(asset: PendingAssetRecord): Promise<void> {
+    const metadata: Record<string, unknown> = asset.provider === 'cloudinary'
+      ? { provider: 'cloudinary', publicId: asset.storageKey }
+      : { provider: asset.provider, checksumSha256: asset.sha256 };
     await this.database.insert(assets).values({
       id: asset.id,
       projectId: asset.projectId,
@@ -184,7 +190,7 @@ export class PostgresProductMediaStore implements ProductMediaStore {
       height: asset.height,
       checksum: asset.sha256,
       status: 'pending',
-      metadata: { provider: asset.provider, checksumSha256: asset.sha256 },
+      metadata,
       createdAt: asset.createdAt,
     });
   }

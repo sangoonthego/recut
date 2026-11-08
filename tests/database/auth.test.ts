@@ -386,7 +386,7 @@ describe('PostgreSQL Authentication & Provisioning Suite', { concurrency: false 
       RECUT_DEV_TOKEN: devToken,
       SUPABASE_JWT_ISSUER: issuer,
       SUPABASE_JWT_AUDIENCE: audience,
-      AUTH_CLOCK_TOLERANCE_SECONDS: '5',
+      AUTH_CLOCK_TOLERANCE_SECONDS: '5', RECUT_MEDIA_STORAGE: 'memory',
     };
 
     // 1. Run actual production composition - production startup and test call the exact same function

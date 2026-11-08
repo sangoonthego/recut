@@ -7,6 +7,7 @@ import { createDatabaseContext, type DatabaseContext } from '../../server/src/in
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
 import { PostgresFoundationRepository } from '../../server/src/modules/foundation/adapters/outbound/persistence/postgres-repository';
 import { PostgresProductMediaStore } from '../../server/src/modules/product-media/adapters/outbound/persistence/postgres-product-media-store';
+import { CloudinaryMediaBlobStore } from '../../server/src/modules/product-media/adapters/outbound/storage/cloudinary-media-blob-store';
 import { MemoryMediaBlobStore } from '../../server/src/modules/product-media/adapters/outbound/storage/memory-media-blob-store';
 import { SharpImageInspector } from '../../server/src/modules/product-media/adapters/outbound/image/sharp-image-inspector';
 import { ProductMediaService, type MediaBlobStore, type ProductMediaStore, type ProductMediaTransaction, type StoredBlob } from '../../server/src/modules/product-media';
@@ -284,5 +285,80 @@ describe('PMD-DB-006 delete ordering', () => {
     assert.equal(await count(`select count(*) from product_media where product_id='${productId}' and role='hero'`), 0,
       'deleting the hero does not promote a new hero');
     assert.equal((await service.getContent(OWNER_A, gallery.media.id)).media.role, 'gallery');
+  });
+});
+
+describe('PMC-AD-008 Cloudinary PostgreSQL asset persistence', () => {
+  it('persists storage_provider="other", publicId key and metadata {provider:"cloudinary", publicId, version} and removes both on delete', async () => {
+    const store = new PostgresProductMediaStore(database.db);
+    const uploadedBlobs = new Map<string, { bytes: Buffer; format: string; version: number }>();
+    const destroyedPublicIds: string[] = [];
+    const cloudinaryBlobs = new CloudinaryMediaBlobStore({
+      cloudName: 'recut-db-test',
+      apiKey: 'key-db-test',
+      apiSecret: 'secret-db-test',
+      environment: 'test',
+      client: {
+        uploadStream: async (options, bytes) => {
+          uploadedBlobs.set(options.public_id, { bytes: Buffer.from(bytes), format: 'png', version: 1731040000 });
+          return { public_id: options.public_id, bytes: bytes.byteLength, format: 'png', version: 1731040000 };
+        },
+        privateDownloadUrl: (publicId, format) => `https://api.cloudinary.test/v1_1/recut-db-test/image/download?public_id=${encodeURIComponent(publicId)}&format=${format}`,
+        destroy: async (publicId) => {
+          destroyedPublicIds.push(publicId);
+          uploadedBlobs.delete(publicId);
+          return { result: 'ok' };
+        },
+      },
+      fetchBytes: async (url) => {
+        const parsed = new URL(url);
+        const publicId = parsed.searchParams.get('public_id') ?? '';
+        const found = uploadedBlobs.get(publicId);
+        return found ? { status: 200, bytes: found.bytes } : { status: 404, bytes: Buffer.alloc(0) };
+      },
+    });
+    const service = new ProductMediaService(store, cloudinaryBlobs, new SharpImageInspector(), {
+      now: () => new Date('2026-11-08T00:00:00.000Z'),
+      logger: { warn: () => undefined },
+      blobProvider: 'cloudinary',
+      storageEnvironment: 'test',
+    });
+
+    const { projectId } = await seedProject(OWNER_A);
+    const bytes = await pngBytes(6, 4, 200);
+    const upload = await service.upload(OWNER_A, projectId, {
+      idempotencyKey: 'cloudinary-db-persist',
+      bytes,
+      originalFilename: 'serum-bottle.png',
+    });
+
+    const expectedPublicId = `recut/test/${projectId}/${upload.media.id}`;
+    const assetResult = await database.pool.query(
+      'select a.storage_provider, a.storage_key, a.status, a.metadata from assets a join product_media m on m.asset_id = a.id where m.id = $1',
+      [upload.media.id],
+    );
+    assert.equal(assetResult.rowCount, 1);
+    const assetRow = assetResult.rows[0] as {
+      storage_provider: string;
+      storage_key: string;
+      status: string;
+      metadata: Record<string, unknown>;
+    };
+    assert.equal(assetRow.storage_provider, 'other');
+    assert.equal(assetRow.storage_key, expectedPublicId);
+    assert.equal(assetRow.status, 'ready');
+    assert.deepEqual(assetRow.metadata, {
+      provider: 'cloudinary',
+      publicId: expectedPublicId,
+      version: 1731040000,
+    });
+
+    const content = await service.getContent(OWNER_A, upload.media.id);
+    assert.equal(Buffer.compare(content.bytes, bytes), 0);
+
+    await service.delete(OWNER_A, upload.media.id);
+    assert.equal(await count(`select count(*) from product_media where id='${upload.media.id}'`), 0);
+    assert.equal(await count(`select count(*) from assets where storage_key='${expectedPublicId}'`), 0);
+    assert.deepEqual(destroyedPublicIds, [expectedPublicId]);
   });
 });

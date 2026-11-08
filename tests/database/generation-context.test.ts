@@ -21,7 +21,7 @@ let container: StartedPostgreSqlContainer | undefined;
 let database: DatabaseContext;
 let assembled: Awaited<ReturnType<typeof composeApp>>;
 const environment: NodeJS.ProcessEnv = {
-  AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
+  AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', RECUT_MEDIA_STORAGE: 'memory', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
 };
 const verifier = () => new DevIdentityVerifier(new Map(tokens.map((token, i) => [token, owners[i]!])));
 const setupBody = (tone = 'Tự nhiên') => ({
