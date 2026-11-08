@@ -561,12 +561,15 @@ export async function runContracts(mode = 'check') {
   const foundation = JSON.parse(await readFile(new URL('../contracts/schemas/foundation.json', import.meta.url), 'utf8'));
   const generationContextUrl = new URL('../contracts/schemas/generation-context-v1.json', import.meta.url);
   const productMediaUrl = new URL('../contracts/schemas/product-media-v1.json', import.meta.url);
+  const generationContextExportUrl = new URL('../contracts/schemas/generation-context-export-v1.json', import.meta.url);
   validateJsonSchemas(foundation, documents, [
     { url: generationContextUrl.href, document: JSON.parse(await readFile(generationContextUrl, 'utf8')) },
     { url: productMediaUrl.href, document: JSON.parse(await readFile(productMediaUrl, 'utf8')) },
+    { url: generationContextExportUrl.href, document: JSON.parse(await readFile(generationContextExportUrl, 'utf8')) },
   ]);
   console.log('generation-context-v1: validate passed (review candidate; not frozen)');
   console.log('product-media-v1: validate passed (review candidate; not frozen)');
+  console.log('generation-context-export-v1: validate passed (review candidate; not frozen)');
 
   const csUrl = new URL('../contracts/frozen/control-script-v1.json', import.meta.url);
   const csRaw = await readFile(csUrl, 'utf8');

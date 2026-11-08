@@ -242,10 +242,19 @@ test('PMC-TC-007: upload request requires binary file; optional role; multipart 
   assert.ok(uploadOp.requestBody?.content?.['multipart/form-data']?.schema, 'uploadProductMedia must declare multipart/form-data');
 });
 
-test('PMC-TC-008: publicOperationInventory: implemented becomes 28; contractOnly = 5; assertRouteCoverage passes with live routes', () => {
+test('PMC-TC-008: publicOperationInventory: product-media operations are implemented; contractOnly = 5 Control Script + planned registry operations; assertRouteCoverage passes with live routes', () => {
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
-  assert.equal(inventory.implemented.length, 28);
-  assert.equal(inventory.contractOnly.length, 5);
+  // Derived: contract-only = operations still marked contract-only in the contract (Control Script freeze-time
+  // operations plus every planned registry operation); implemented = every other operation.
+  const plannedOperations = deliveryRegistry.entries.filter(e => e.status === 'planned').flatMap(e => e.operations);
+  const markedContractOnly = Object.values(publicDocument.paths).flatMap(item => Object.entries(item)
+    .filter(([method, op]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
+      && op['x-recut-delivery']?.status === 'contract-only'));
+  const totalOperations = Object.values(publicDocument.paths).reduce((count, item) =>
+    count + Object.keys(item).filter(method => ['get', 'post', 'put', 'patch', 'delete'].includes(method)).length, 0);
+  assert.equal(markedContractOnly.length, 5 + plannedOperations.length);
+  assert.equal(inventory.contractOnly.length, markedContractOnly.length);
+  assert.equal(inventory.implemented.length, totalOperations - markedContractOnly.length);
   for (const { method, path } of expectedOperations) {
     assert.ok(inventory.implemented.includes(`${method} ${path}`));
   }
@@ -255,8 +264,10 @@ test('PMC-TC-008: publicOperationInventory: implemented becomes 28; contractOnly
 });
 
 test('PMC-TC-009: delivery registry entry has exact structure, status delivered, empty definitions, and matching digests', () => {
-  assert.equal(deliveryRegistry.entries.length, 1);
-  const entry = deliveryRegistry.entries[0];
+  // Locate by taskId, not by position: other CONTRACT tasks append their own entries.
+  const matching = deliveryRegistry.entries.filter(e => e.taskId === 'CONTRACT-PRODUCT-MEDIA-01');
+  assert.equal(matching.length, 1);
+  const entry = matching[0];
   assert.equal(entry.taskId, 'CONTRACT-PRODUCT-MEDIA-01');
   assert.equal(entry.status, 'delivered');
   assert.equal(entry.operations.length, 7);

@@ -196,6 +196,8 @@ Standalone schema files (`product-media-v1.json`, `generation-context-v1.json`) 
 
 Under `CONTRACT-PRODUCT-MEDIA-01`, seven public operations are registered as planned (`status: "planned"`): `getProductCommercial`, `putProductCommercial`, `listProductMedia`, `uploadProductMedia`, `getProductMediaContent`, `putProductMediaRole`, and `deleteProductMedia`. These declare commercial pricing and product image media wire contracts contract-first, pending later backend delivery.
 
+Under `CONTRACT-GENCTX-EXPORT-01`, the read-only `getGenerationContext` operation is registered as planned with the standalone `generation-context-export-v1.json` schema (it references `generation-context-v1.json` by file). `contractReady` in its report means semantically valid, never that asset bytes were verified.
+
 ## Existing registry and workflow
 
 - `openapi/public.json`: FE ↔ BE HTTP API, OpenAPI 3.1.

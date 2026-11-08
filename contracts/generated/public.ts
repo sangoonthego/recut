@@ -486,6 +486,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/generation-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the assembled GenerationContext with its inspector report
+         * @description Read-only; never mutates project, script, media or job state. The server assembles the GenerationContextV1 document from the selected Angle, approved Control Script and ready product media and runs the frozen inspector. 200 is returned even when report.contractReady is false: read report.issues. contractReady means the context is semantically valid under the frozen schema, never that asset bytes were verified (executionReady is always false). 409 means a prerequisite is missing, stale or inconsistent.
+         */
+        get: operations["getGenerationContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -846,6 +866,31 @@ export interface components {
         ProductMediaRoleRequest: {
             role: components["schemas"]["ProductMediaRole"];
         };
+        GenerationContextExport: {
+            context: components["schemas"]["generation-context-v1"];
+            report: components["schemas"]["GenerationContextReport"];
+        };
+        GenerationContextReport: {
+            /** @description The context validates against the frozen GenerationContextV1 JSON Schema. */
+            schemaValid: boolean;
+            /** @description The context passes the frozen semantic inspector checks. */
+            semanticValid: boolean;
+            /** @description Semantically valid under the frozen schema. Never means asset bytes were verified. */
+            contractReady: boolean;
+            /**
+             * @description Always false: byte-level verification is deferred and not performed by this operation.
+             * @constant
+             */
+            executionReady: false;
+            issues: components["schemas"]["GenerationContextIssue"][];
+            deferredChecks: string[];
+        };
+        GenerationContextIssue: {
+            /** @description Stable inspector issue code. */
+            code: string;
+            /** @description Location of the issue inside the context document; may be empty for document-level issues. */
+            path: string;
+        };
         Id: string;
         ProductEvidence: {
             field: string;
@@ -888,6 +933,121 @@ export interface components {
             kind: "PRODUCT_PROFILE" | "VARIANT_VERSION" | "CREATIVE_ANGLE_SET" | "CONTROL_SCRIPT";
             id: components["schemas"]["Id"];
             version: number;
+        };
+        PackageReference: {
+            /** @constant */
+            kind: "package-relative";
+            /** @description Portable relative path with ASCII segments; no absolute path, URI, backslash, percent encoding, query, fragment or dot traversal. S01 must additionally resolve symlinks within an authorized root. */
+            path: string;
+        };
+        BackendAssetReference: {
+            /** @constant */
+            kind: "backend-asset";
+            assetId: components["schemas"]["Id"];
+        };
+        Sha256: string;
+        /** @description Available source/rights assertions only. Absence grants no permission; no legal or training rights are inferred or verified. */
+        Attribution: {
+            source: string;
+            rightsStatement?: string;
+        };
+        BackendSource: {
+            /** @constant */
+            kind: "backend-approved";
+            /**
+             * @description Caller assertion; an authorized backend must resolve genuine owned/current confirmations. This marker cannot prove authenticity. Deterministic generation may still have simulated:true provenance.
+             * @constant
+             */
+            approvalBasis: "backend-confirmation";
+        };
+        ResearchSource: {
+            /** @constant */
+            kind: "research-fixture";
+            /** @constant */
+            approvalBasis: "fixture-simulation";
+            fixtureId: components["schemas"]["Id"];
+            fixtureVersion: number;
+        };
+        Asset: {
+            id: components["schemas"]["Id"];
+            /** @enum {unknown} */
+            role: "hero" | "gallery" | "demo" | "extra_upload";
+            reference: components["schemas"]["PackageReference"] | components["schemas"]["BackendAssetReference"];
+            mediaType: string;
+            required: boolean;
+            /** @description Expected hash of original asset bytes, never an unspecified database checksum. Required assets without it are not semantically ready. */
+            sha256?: components["schemas"]["Sha256"];
+            attribution?: components["schemas"]["Attribution"];
+        };
+        /**
+         * GenerationContextV1
+         * @description Provider-independent pinned input for future TypeScript Local Processing under ai/src/. Identity is projectId + approvedScript.id/version/revision + approvedScript.context. Validation is not business authorization, database freshness, clinical proof or media-byte verification. Review candidate; not frozen.
+         */
+        "generation-context-v1": {
+            /** @constant */
+            schemaVersion: "generation-context-v1";
+            source: components["schemas"]["BackendSource"] | components["schemas"]["ResearchSource"];
+            /**
+             * Format: date-time
+             * @description Snapshot creation time, never an approval timestamp.
+             */
+            pinnedAt: string;
+            projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            profile: components["schemas"]["ProductProfile"];
+            setup: components["schemas"]["CreativeSetup"];
+            selectedAngle: components["schemas"]["CreativeAngle"];
+            /** @description The approved version/revision including user edits, not a reconstruction from original provider output. Its canonical status and confirmation are checked semantically. */
+            approvedScript: components["schemas"]["ControlScript"];
+            /** @description Semantic readiness requires exactly one required hero image and SHA-256 for every required asset. Declarations do not prove resolution, decoding or byte integrity. */
+            assets: components["schemas"]["Asset"][];
+            $defs: {
+                BackendSource: {
+                    /** @constant */
+                    kind: "backend-approved";
+                    /**
+                     * @description Caller assertion; an authorized backend must resolve genuine owned/current confirmations. This marker cannot prove authenticity. Deterministic generation may still have simulated:true provenance.
+                     * @constant
+                     */
+                    approvalBasis: "backend-confirmation";
+                };
+                ResearchSource: {
+                    /** @constant */
+                    kind: "research-fixture";
+                    /** @constant */
+                    approvalBasis: "fixture-simulation";
+                    fixtureId: components["schemas"]["Id"];
+                    fixtureVersion: number;
+                };
+                Sha256: string;
+                PackageReference: {
+                    /** @constant */
+                    kind: "package-relative";
+                    /** @description Portable relative path with ASCII segments; no absolute path, URI, backslash, percent encoding, query, fragment or dot traversal. S01 must additionally resolve symlinks within an authorized root. */
+                    path: string;
+                };
+                BackendAssetReference: {
+                    /** @constant */
+                    kind: "backend-asset";
+                    assetId: components["schemas"]["Id"];
+                };
+                /** @description Available source/rights assertions only. Absence grants no permission; no legal or training rights are inferred or verified. */
+                Attribution: {
+                    source: string;
+                    rightsStatement?: string;
+                };
+                Asset: {
+                    id: components["schemas"]["Id"];
+                    /** @enum {unknown} */
+                    role: "hero" | "gallery" | "demo" | "extra_upload";
+                    reference: components["schemas"]["PackageReference"] | components["schemas"]["BackendAssetReference"];
+                    mediaType: string;
+                    required: boolean;
+                    /** @description Expected hash of original asset bytes, never an unspecified database checksum. Required assets without it are not semantically ready. */
+                    sha256?: components["schemas"]["Sha256"];
+                    attribution?: components["schemas"]["Attribution"];
+                };
+            };
         };
     };
     responses: {
@@ -2345,6 +2505,64 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGenerationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assembled GenerationContext with inspector report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationContextExport"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Prerequisite missing, stale or inconsistent */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

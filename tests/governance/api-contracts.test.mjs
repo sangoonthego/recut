@@ -26,6 +26,10 @@ const standaloneSchemas = [
     url: new URL('../../contracts/schemas/product-media-v1.json', import.meta.url).href,
     document: JSON.parse(read('contracts/schemas/product-media-v1.json')),
   },
+  {
+    url: new URL('../../contracts/schemas/generation-context-export-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/generation-context-export-v1.json')),
+  },
 ];
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {
@@ -105,9 +109,23 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
   const inventory = publicOperationInventory(documents[0].document, freeze);
   const plannedSet = new Set(inventory.contractOnly);
   assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
-  assert.equal(inventory.implemented.length, 28);
-  assert.equal(inventory.contractOnly.length, 5);
-  assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), operations(documents[0].document));
+  // Derived from the contract and registry, not hardcoded: contract-only = Control Script freeze-time operations
+  // (tagged "Control Script", still marked contract-only) plus every planned registry operation.
+  const publicDoc = documents[0].document;
+  const registry = JSON.parse(read('contracts/delivery-registry.json'));
+  const plannedOps = registry.entries.filter(entry => entry.status === 'planned')
+    .flatMap(entry => entry.operations.map(op => `${op.method} ${op.path}`));
+  const controlScriptOps = Object.entries(publicDoc.paths).flatMap(([path, item]) => Object.entries(item)
+    .filter(([method, op]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
+      && op.tags?.includes('Control Script') && op['x-recut-delivery']?.status === 'contract-only')
+    .map(([method]) => `${method.toUpperCase()} ${path}`));
+  const allOps = operations(publicDoc);
+  const expectedContractOnly = [...new Set([...controlScriptOps, ...plannedOps])].sort();
+  assert.equal(controlScriptOps.length, 5, 'five Control Script freeze-time operations stay contract-only');
+  assert.deepEqual([...inventory.contractOnly].sort(), expectedContractOnly);
+  assert.equal(inventory.contractOnly.length, controlScriptOps.length + plannedOps.length);
+  assert.equal(inventory.implemented.length, allOps.length - expectedContractOnly.length);
+  assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), allOps);
 });
 
 test('actual Fastify registration/auth covers implemented routes and never skips an old route', () => {

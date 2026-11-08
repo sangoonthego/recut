@@ -61,6 +61,27 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "CONTRACT-GENCTX-EXPORT-01",
+      "status": "planned",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/generation-context",
+          "operationId": "getGenerationContext",
+          "digest": "e9103199ece829fc0c656b91779da70ce7c9da1d4f54915c184e180be0b60ad4"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "GenerationContextExport": "69d2ed862ac4700c63e36efa8cdf516760e1d2bc6bb93d47674aea7e9c2d186e",
+          "GenerationContextReport": "7c20fbba8272ef90543b97e59ac656fcc087a2625283fb56c18b6e02f13a7514",
+          "GenerationContextIssue": "3fe96f053431d83e7300ab9cf0c669cfee25a924c2579edf175a6a5fa63f7e60"
+        },
+        "internal": {}
+      }
     }
   ]
 }

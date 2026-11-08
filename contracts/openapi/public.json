@@ -2078,6 +2078,91 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/generation-context": {
+      "get": {
+        "operationId": "getGenerationContext",
+        "summary": "Export the assembled GenerationContext with its inspector report",
+        "description": "Read-only; never mutates project, script, media or job state. The server assembles the GenerationContextV1 document from the selected Angle, approved Control Script and ready product media and runs the frozen inspector. 200 is returned even when report.contractReady is false: read report.issues. contractReady means the context is semantically valid under the frozen schema, never that asset bytes were verified (executionReady is always false). 409 means a prerequisite is missing, stale or inconsistent.",
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-GENCTX-EXPORT-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assembled GenerationContext with inspector report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/generation-context-export-v1.json#/$defs/GenerationContextExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Prerequisite missing, stale or inconsistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "ANGLE_NOT_SELECTED",
+              "SCRIPT_NOT_APPROVED",
+              "SCRIPT_CONTEXT_STALE",
+              "UPSTREAM_INCONSISTENT"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2249,6 +2334,15 @@
       },
       "ProductMediaRoleRequest": {
         "$ref": "../schemas/product-media-v1.json#/$defs/ProductMediaRoleRequest"
+      },
+      "GenerationContextExport": {
+        "$ref": "../schemas/generation-context-export-v1.json#/$defs/GenerationContextExport"
+      },
+      "GenerationContextReport": {
+        "$ref": "../schemas/generation-context-export-v1.json#/$defs/GenerationContextReport"
+      },
+      "GenerationContextIssue": {
+        "$ref": "../schemas/generation-context-export-v1.json#/$defs/GenerationContextIssue"
       }
     }
   }
