@@ -12,7 +12,7 @@ function editName(value: string) {
   return input;
 }
 
-it.each(['FAILED_RETRYABLE', 'SUCCEEDED'] as const)('accepted new Job reference suppresses old %s actions until revalidation matches', async state => {
+it.each(['FAILED_RETRYABLE', 'FAILED_FINAL', 'SUCCEEDED'] as const)('accepted new Job reference suppresses old %s actions until revalidation matches', async state => {
   const previous = productState();
   const { requests } = mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({
     ...previous, product: { ...previous.product, updatedAt: '2026-10-14T00:00:00.000Z' }, job: jobState(state),
@@ -20,6 +20,7 @@ it.each(['FAILED_RETRYABLE', 'SUCCEEDED'] as const)('accepted new Job reference 
   mountApp('/app/projects/project-1/product?profileJob=new-accepted-job');
   const check = await screen.findByRole('button', { name: 'Kiểm tra phiên bản mới' });
   expect(screen.queryByRole('button', { name: 'Thử lại cùng công việc' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Phân tích lại sản phẩm đã lưu' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Phân tích sản phẩm đã lưu' })).not.toBeInTheDocument();
   expect(screen.queryByTestId('profile-job-state')).not.toBeInTheDocument();
   fireEvent.click(check);
@@ -77,6 +78,24 @@ it('a saved Product without any current Profile Job offers real analysis rather 
   await screen.findByRole('button', { name: 'Phân tích sản phẩm đã lưu' });
   expect(screen.getByTestId('profile-recovery-state').querySelector('.animate-spin')).toBeNull();
   expect(requests.every(r => r.method === 'GET')).toBe(true);
+});
+
+it('a final failed Profile can start one new Job on the saved Product without creating another Project', async () => {
+  let job = jobState('FAILED_FINAL');
+  const { requests } = mockPublicTransport(r => {
+    if (r.path.endsWith('/product-profile')) return jsonResponse({ product: productState().product, job });
+    if (r.method === 'POST' && r.path.endsWith('/product-profile-jobs')) {
+      job = { ...jobState('QUEUED'), id: 'replacement-job' };
+      return jsonResponse({ jobId: job.id, statusUrl: `/api/v1/jobs/${job.id}`, simulated: true }, 202);
+    }
+  });
+  mountApp('/app/projects/project-1/product');
+  await screen.findByTestId('profile-job-state');
+  fireEvent.click(screen.getByRole('button', { name: 'Phân tích lại sản phẩm đã lưu' }));
+  await waitFor(() => expect(window.location.search).toContain('profileJob=replacement-job'));
+  expect(requests.filter(r => r.method === 'POST' && r.path.endsWith('/product-profile-jobs'))).toHaveLength(1);
+  expect(requests.filter(r => r.method === 'POST' && r.path === '/api/v1/projects')).toHaveLength(0);
+  expect(requests.filter(r => r.method === 'PUT' || r.method === 'PATCH')).toHaveLength(0);
 });
 
 it('dirty draft survives newer Profile version until explicit discard/rehydration', async () => {

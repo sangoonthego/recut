@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { angleState, productState, setupState, type RequestRecord } from '../frontend/baseline-fixtures';
+import { angleState, productState, scriptState, setupState, type RequestRecord } from '../frontend/baseline-fixtures';
 
 type TransportMode = 'normal' | 'loading' | 'error' | 'empty';
 async function isolate(page: Page) {
@@ -16,7 +16,7 @@ async function isolate(page: Page) {
       writes.push({ path: url.pathname, method: request.method(), body: request.postDataJSON(), headers: new Headers(request.headers()) });
       return route.fulfill({ status: 409, json: { code: 'BASELINE_WRITE_REJECTED', message: 'Read-only mocked baseline', details: {}, requestId: 'baseline-request', retryable: false } });
     }
-    const match = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles)$/);
+    const match = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles|control-script)$/);
     if (!match) { unhandled.push(url.pathname); return route.fulfill({ status: 503, json: { code: 'UNEXPECTED_REQUEST', message: 'Missing fixture', details: {}, requestId: 'baseline-request', retryable: false } }); }
     if (mode === 'loading') {
       // Bounded transport delay lets us capture loading without dangling teardown promises.
@@ -24,7 +24,8 @@ async function isolate(page: Page) {
     }
     if (mode === 'error') return route.fulfill({ status: 503, json: { code: 'SERVER_UNAVAILABLE', message: 'Private raw SQL parser detail', details: {}, retryable: true, requestId: 'baseline-request' } });
     const [, id, resource] = match;
-    const body = resource === 'product-profile' ? productState(id) : resource === 'creative-setup' ? setupState(id) : angleState(id);
+    const body = resource === 'product-profile' ? productState(id) : resource === 'creative-setup' ? setupState(id)
+      : resource === 'control-script' ? scriptState(id, 'empty') : angleState(id);
     if (mode === 'empty' && resource === 'creative-setup') return route.fulfill({ json: { projectId: id, creativeAngleReady: false } });
     return route.fulfill({ json: body });
   });
@@ -77,8 +78,8 @@ test('V01 CURRENT_BEHAVIOR five-stage workflow, shell and rendered visual captur
     await capture(page, info, '02-collapsed-sidebar');
     await page.getByRole('button', { name: 'Mở rộng thanh điều hướng' }).click();
   }
-  const link = page.getByPlaceholder(/https:\/\/www.tiktok.com/); await link.focus();
-  await expect(link).toBeFocused(); await capture(page, info, '03-keyboard-focus');
+  const name = page.getByTestId('product-name'); await name.focus();
+  await expect(name).toBeFocused(); await capture(page, info, '03-keyboard-focus');
   await page.getByTestId('product-manual-mode').hover(); await capture(page, info, '04-hover');
   await page.getByTestId('product-manual-mode').click(); await page.getByTestId('product-prefill').click();
   await expect(page.getByTestId('product-submit')).toBeVisible(); await capture(page, info, '05-manual-form');
@@ -89,7 +90,7 @@ test('V01 CURRENT_BEHAVIOR five-stage workflow, shell and rendered visual captur
   await page.goto('/app/projects/project-1/angles');
   await expect(page.getByTestId('angle-heading')).toBeVisible(); await capture(page, info, '08-angle-api');
   await page.goto('/app/projects/project-1/script');
-  await expect(page.getByTestId('generation-unavailable')).toBeVisible(); await capture(page, info, '09-real-script-unavailable');
+  await expect(page.getByTestId('control-script-heading')).toBeVisible(); await capture(page, info, '09-real-script-entry');
   await page.goto('/app/projects/demo/script');
   await expect(page.getByRole('button', { name: 'Xem storyboard chi tiết' })).toBeVisible(); await capture(page, info, '09-script');
   await page.getByRole('button', { name: 'Xem storyboard chi tiết' }).click();

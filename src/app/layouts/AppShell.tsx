@@ -41,6 +41,7 @@ export function AppShell() {
   );
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-canvas p-1 sm:p-[5px] flex gap-[5px]">
@@ -60,9 +61,9 @@ export function AppShell() {
       </Sheet>
 
       {/* Panel 2: Right Main Content Panel (Floating Island with distinct background) */}
-      <div className="flex min-w-0 h-full flex-1 flex-col rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative">
+      <div className="flex min-w-0 flex-1 flex-col rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative lg:mt-[2px] lg:mr-[4px] lg:mb-[3px]">
         {/* Desktop Top Header Bar (Magnific style) */}
-        <RightPanelHeader />
+        <RightPanelHeader isScrolled={headerScrolled} />
 
         {/* Mobile Top Header Bar */}
         <div className="flex h-12 items-center justify-between px-3 border-b border-border/60 bg-white dark:bg-[#141414] lg:hidden shrink-0">
@@ -81,7 +82,10 @@ export function AppShell() {
         </div>
 
         {/* Main Scrollable Workspace */}
-        <main className="relative flex-1 overflow-y-auto bg-transparent scrollbar-thin">
+        <main
+          className="relative flex-1 overflow-y-auto bg-transparent workspace-scrollbar"
+          onScroll={(event) => setHeaderScrolled(event.currentTarget.scrollTop > 8)}
+        >
           {showStepper && !workflow && projectMode !== 'Generation' && (
             <div className="mx-auto max-w-[1140px] px-4 pt-3 md:px-6 lg:px-10">
               <div className="hidden md:block">

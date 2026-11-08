@@ -35,6 +35,13 @@ const mvpSourcePaths = [
   predecessorManifestPath, cancellationManifestPath, 'contracts/frozen/auth-contract-v2.json',
   'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json', 'contracts/fixtures/control-script-v1.json',
 ];
+// PROJECT-LIST-CONTRACT-01: human-approved additive public GET, pinned outside its manifest.
+const projectListManifestPath = 'contracts/frozen/project-list-v1.json';
+const reviewedProjectListDigest = 'a3adf25f98e1f3f96875d87486ae29378d1bd392c5e2a95a7c82fe0e6c6b92a7';
+const projectListSourcePaths = [
+  'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json',
+  'contracts/frozen/auth-contract-v2.json', mvpManifestPath,
+];
 const methods = ['get', 'post', 'put', 'patch', 'delete'];
 const requireContract = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -94,6 +101,44 @@ export function validateMvpSuccessor(predecessor, cancellation, successor, sourc
   return successor.activation;
 }
 
+export function validateProjectListSuccessor(document, successor, predecessor, sources) {
+  requireContract(successor?.taskId === 'PROJECT-LIST-CONTRACT-01' && successor.status === 'FROZEN'
+    && successor.revision === 'project-list-v1'
+    && successor.activation?.scope === 'ADDITIVE_OWNER_PROJECT_LIST_WIRE',
+  'Invalid project-list successor registration');
+  requireContract(contractDigest(successor) === reviewedProjectListDigest,
+    'Unreviewed project-list manifest drift');
+  requireContract(successor.predecessor?.manifestPath === mvpManifestPath
+    && successor.predecessor.digest === contractDigest(predecessor),
+  'Project-list predecessor drift');
+  const rawSources = sources ?? Object.fromEntries(projectListSourcePaths.map(p => [p, readCanonicalSource(p)]));
+  requireContract(JSON.stringify(Object.keys(successor.activation.unchangedSources).sort())
+    === JSON.stringify([...projectListSourcePaths].sort()), 'Project-list source inventory drift');
+  for (const path of projectListSourcePaths) {
+    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
+    catch (error) { throw new Error('Project-list source drift: ' + path, { cause: error }); }
+  }
+  const operations = successor.activation.addedPublicOperations;
+  requireContract(operations.length === 1 && operations[0].method === 'GET'
+    && operations[0].path === '/api/v1/projects' && operations[0].operationId === 'listProjects',
+  'Project-list operation inventory drift');
+  const operation = document.paths['/api/v1/projects']?.get;
+  requireContract(operation?.operationId === 'listProjects'
+    && operation['x-recut-delivery']?.taskId === successor.taskId
+    && operation['x-recut-delivery']?.schemaVersion === successor.revision
+    && operation['x-recut-delivery']?.status === 'contract-only'
+    && contractDigest(operation) === operations[0].digest,
+  'Project-list operation drift');
+  const expectedComponents = ['ProjectListItem', 'ProjectListPage'];
+  requireContract(JSON.stringify(Object.keys(successor.activation.addedPublicComponents).sort())
+    === JSON.stringify(expectedComponents.sort()), 'Project-list component inventory drift');
+  for (const name of expectedComponents) requireContract(
+    document.components.schemas[name]
+      && contractDigest(document.components.schemas[name]) === successor.activation.addedPublicComponents[name],
+    'Project-list component drift: ' + name);
+  return successor.activation;
+}
+
 // Effective digest of each changed public operation: the latest frozen successor wins.
 function effectiveOperationDigests(...activations) {
   const digests = new Map();
@@ -122,23 +167,33 @@ export function publicOperationInventory(document, manifest, operationDigests) {
   const effective = operationDigests ?? canonicalOperationDigests(manifest);
   const implemented = [], contractOnly = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
+  const projectList = JSON.parse(readCanonicalSource(projectListManifestPath));
+  requireContract(contractDigest(projectList) === reviewedProjectListDigest,
+    'Unreviewed project-list manifest drift');
+  const plannedProjectList = new Map(projectList.activation.addedPublicOperations
+    .map(o => [o.method + ' ' + o.path, o]));
   for (const [path, item] of Object.entries(document.paths)) {
     for (const method of Object.keys(item).filter(m => methods.includes(m))) {
       const operation = item[method], key = method.toUpperCase() + ' ' + path;
       requireContract(!ids.has(operation.operationId), 'Duplicate operationId: ' + operation.operationId);
       ids.add(operation.operationId);
       const delivery = operation['x-recut-delivery'], expected = planned.get(key);
-      if (delivery || expected) {
-        requireContract(expected && expected.operationId === operation.operationId
+      const projectExpected = plannedProjectList.get(key);
+      if (delivery || expected || projectExpected) {
+        requireContract((expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
-          && delivery?.status === 'contract-only'
-          && (effective.get(key) ?? expected.digest) === contractDigest(operation),
+          && (effective.get(key) ?? expected.digest) === contractDigest(operation))
+          || (projectExpected && projectExpected.operationId === operation.operationId
+            && delivery?.taskId === projectList.taskId && delivery?.schemaVersion === projectList.revision
+            && projectExpected.digest === contractDigest(operation)),
         'Unreviewed contract-only operation: ' + key);
+        requireContract(delivery?.status === 'contract-only', 'Unreviewed contract-only status: ' + key);
         contractOnly.push(key);
       } else implemented.push(key);
     }
   }
-  requireContract(contractOnly.length === planned.size, 'Missing reviewed Control Script operation');
+  requireContract(contractOnly.length === planned.size + plannedProjectList.size,
+    'Missing reviewed contract-only operation');
   return { implemented: implemented.sort(), contractOnly: contractOnly.sort() };
 }
 
@@ -204,19 +259,23 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   const cancellationObject = cancellationManifest === undefined
     ? JSON.parse(readCanonicalSource(cancellationManifestPath)) : cancellationManifest;
   const cancellation = validateCancellationSuccessor(manifest, cancellationObject, cancellationSources);
-  const mvp = validateMvpSuccessor(manifest, cancellationObject,
-    mvpManifest === undefined ? JSON.parse(readCanonicalSource(mvpManifestPath)) : mvpManifest, mvpSources);
+  const mvpObject = mvpManifest === undefined ? JSON.parse(readCanonicalSource(mvpManifestPath)) : mvpManifest;
+  const mvp = validateMvpSuccessor(manifest, cancellationObject, mvpObject, mvpSources);
+  const projectList = validateProjectListSuccessor(publicDocument,
+    JSON.parse(readCanonicalSource(projectListManifestPath)), mvpObject);
   const operationDigests = effectiveOperationDigests(cancellation, mvp);
   for (const [name, digest] of Object.entries(cancellation.addedPublicComponents)) requireContract(
     publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === digest,
     'Frozen cancellation component drift: ' + name);
   assertInventory(Object.keys(publicDocument.components.schemas),
-    [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents)], 'public components');
+    [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents),
+      ...Object.keys(projectList.addedPublicComponents)], 'public components');
   assertInventory(Object.keys(internalDocument.components.schemas), Object.keys(manifest.internalComponents), 'internal components');
   assertInventory(Object.keys(foundation.$defs),
     new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions)]), 'foundation definitions');
   for (const [document, operations] of [
-    [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations]],
+    [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations,
+      ...projectList.addedPublicOperations.map(({ method, path, operationId, digest }) => ({ method, path, operationId, digest }))]],
     [internalDocument, [...manifest.baseline.internalOperations, ...manifest.internalOperations]],
   ]) {
     for (const entry of operations) {

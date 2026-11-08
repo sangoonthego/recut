@@ -20,7 +20,7 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
   const active = useRef<AbortController>();
   const contextRef = useRef(context); contextRef.current = context;
   const mounted = useRef(false);
-  const intent = useRef<{ key: string; nonce: string; input: Input; created?: Created }>();
+  const intent = useRef<{ key: string; nonce: string; input: Input; projectId?: string; created?: Created }>();
   const busy = useRef(false);
   const confirmedCallback = useRef(onConfirmed); confirmedCallback.current = onConfirmed;
   const projectCallback = useRef(onProject); projectCallback.current = onProject;
@@ -35,7 +35,10 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
     const originalContext = context;
     if (input) {
       const key = JSON.stringify(input);
-      if (intent.current?.key !== key) intent.current = { key, nonce: crypto.randomUUID(), input };
+      if (intent.current?.key !== key || status === 'failed' || status === 'cancelled') {
+        intent.current = { key, nonce: crypto.randomUUID(), input,
+          projectId: intent.current?.projectId ?? intent.current?.created?.project.id };
+      }
     }
     const current = intent.current;
     if (!current) return;
@@ -54,7 +57,8 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
       if (!current.created) {
         show('submitting', 'Đang lưu thông tin sản phẩm…');
         const created = await create.mutateAsync({ input: current.input, nonce: current.nonce, signal: controller.signal,
-          ...(originalContext !== 'new' && originalContext !== 'demo' ? { projectId: originalContext } : {}),
+          ...(current.projectId ? { projectId: current.projectId }
+            : originalContext !== 'new' && originalContext !== 'demo' ? { projectId: originalContext } : {}),
           onProject: (id) => { assertCurrent(); projectCallback.current?.(id); } });
         assertCurrent(); current.created = created;
       }

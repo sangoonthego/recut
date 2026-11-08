@@ -1,0 +1,36 @@
+{
+  "taskId": "PROJECT-LIST-CONTRACT-01",
+  "revision": "project-list-v1",
+  "status": "FROZEN",
+  "authority": "Human approval on 2026-11-01 of the exact owner-scoped GET /api/v1/projects candidate in tasks/PROJECT-LIST-CONTRACT-01.md, including fixed 20-item cursor pages and artifact-derived resumeStep.",
+  "predecessor": {
+    "manifestPath": "contracts/frozen/control-script-mvp-v1.2.json",
+    "digest": "e18a453f4a37af7596fd81a63b9971d0e003b7a98783be79a1cd2d123e3da63b"
+  },
+  "activation": {
+    "scope": "ADDITIVE_OWNER_PROJECT_LIST_WIRE",
+    "approvedOn": "2026-11-01",
+    "addedPublicOperations": [
+      {
+        "method": "GET",
+        "path": "/api/v1/projects",
+        "operationId": "listProjects",
+        "digest": "84d4192187298ded780eafcdf5a9c01e5bd6c1828a04aa331a599c946046dbac"
+      }
+    ],
+    "addedPublicComponents": {
+      "ProjectListItem": "e07d2cc5a8b1a8b2f05f42563a53988f90ae68e99a17d84b37abee400f3b3673",
+      "ProjectListPage": "b1c73b8e948a019c64dd0f765133990e582d8918b27425c85b068dd20e7fdbcc"
+    },
+    "unchangedSources": {
+      "contracts/schemas/foundation.json": "e103d8043517763b74d9a3e58eab04ba36bd8b028710c3311206d54624d23ed5",
+      "contracts/openapi/internal-ai.json": "52e97a93b72554d154fd928fdf662e3e5de3f7b6a8f22c1769a62f9c13eefe04",
+      "contracts/frozen/auth-contract-v2.json": "8d8a9a4963d0e9b9d86b3b7214d136c001e6fb37b227684a49512680bf716e09",
+      "contracts/frozen/control-script-mvp-v1.2.json": "59088ff05c2a0debe7ba5d9c35ad2313b6497a80dcf3024f6eb38c06dcc5e130"
+    },
+    "runtimeImplemented": false,
+    "frontendImplemented": false,
+    "databaseSchemaChanged": false,
+    "compatibility": "Additive owner-scoped GET method and two public components; existing POST /projects, all prior operations, Auth/Script semantics, internal AI and foundation definitions remain unchanged. Contract-only delivery metadata is freeze-time status, not a runtime claim."
+  }
+}

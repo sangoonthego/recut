@@ -1,13 +1,22 @@
-import { act, fireEvent, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import Ajv from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import foundation from '../../contracts/schemas/foundation.json';
 import { productInputFromDraft } from '@/features/product/api/product-input';
 import { validateProductDraft, secureSourceUrl } from '@/features/product/model/product-draft';
 import { mockPublicTransport, mountApp, resetBaseline, visit } from './baseline-harness';
+import { jsonResponse } from './baseline-fixtures';
 
 afterEach(resetBaseline);
+afterEach(() => vi.unstubAllEnvs());
+it.each(['demo', 'new'])('opens %s in manual entry with link import hidden', project => {
+  mockPublicTransport(); mountApp('/app/projects/' + project + '/product');
+  expect(screen.getByTestId('product-name')).toBeVisible();
+  expect(screen.queryByTitle('Nhập sản phẩm từ liên kết')).not.toBeInTheDocument();
+  expect(screen.queryByText('Nhập từ liên kết')).not.toBeInTheDocument();
+  expect(screen.queryByText('Dùng liên kết thay thế')).not.toBeInTheDocument();
+});
 const draft = { name: 'User Product', brand: 'User', category: '', description: 'User facts', targetAudience: '', benefits: [], ingredients: [], claims: [] };
 const ajv = new Ajv(); addFormats(ajv);
 const publicInputValid = ajv.compile(foundation.$defs.ProductInput);
@@ -34,6 +43,7 @@ it.each([['benefits', 24, 500], ['ingredients', 48, 300], ['claims', 24, 500]] a
 });
 it.each(['http://example.org', 'https://', 'ftp://example.org', 'HTTPS://example.org/p', 'https:example.org/p', 'https:/example.org/p', 'https://example.org/a b', 'https://example.org/%zz', 'https://example.org/' + 'a'.repeat(2048)])('invalid source %s rejected', value => expect(secureSourceUrl(value)).toBe(false));
 it.each(['HTTPS://example.org/p', 'https:example.org/p', 'https:/example.org/p'])('actual real input rejects non-literal secure prefix %s before transport', value => {
+  vi.stubEnv('VITE_PRODUCT_LINK_IMPORT', 'true');
   const { requests } = mockPublicTransport(); mountApp('/app/projects/new/product');
   fireEvent.change(screen.getByPlaceholderText(/https:\/\/www.tiktok.com/), { target: { value } });
   fireEvent.click(screen.getByTitle('Nhập sản phẩm từ liên kết'));
@@ -41,6 +51,7 @@ it.each(['HTTPS://example.org/p', 'https:example.org/p', 'https:/example.org/p']
   expect(requests.filter(r => r.method !== 'GET')).toEqual([]);
 });
 it('real how-it-works copy does not promise crawling or saved media', () => {
+  vi.stubEnv('VITE_PRODUCT_LINK_IMPORT', 'true');
   mockPublicTransport(); mountApp('/app/projects/new/product');
   fireEvent.click(screen.getByRole('button', { name: 'Cách hoạt động?' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('chưa có thu thập trang');
@@ -78,4 +89,55 @@ it('direct demo prefill → real Link discards draft and modal state without bac
   expect(screen.queryByText('Ceramide NP')).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(requests.filter(r => r.method !== 'GET')).toEqual([]);
+});
+
+it('real project deliberately uses official CeraVe facts and source through Product API', async () => {
+  const { requests } = mockPublicTransport(request => {
+    if (request.method === 'POST' && request.path === '/api/v1/projects') {
+      return jsonResponse({ id: 'project-cerave', name: 'CeraVe Kem dưỡng ẩm toàn thân', createdAt: '2026-10-23T00:00:00.000Z' }, 201);
+    }
+    if (request.method === 'PUT' && request.path === '/api/v1/projects/project-cerave/product') {
+      return jsonResponse({ id: 'product-cerave', projectId: 'project-cerave', ...(request.body as object) });
+    }
+    if (request.method === 'POST' && request.path === '/api/v1/products/product-cerave/product-profile-jobs') {
+      return jsonResponse({ jobId: 'job-cerave' }, 202);
+    }
+    if (request.method === 'GET' && request.path === '/api/v1/jobs/job-cerave') {
+      return jsonResponse({ id: 'job-cerave', projectId: 'project-cerave', state: 'RUNNING' });
+    }
+    return undefined;
+  });
+  mountApp('/app/projects/new/product');
+  fireEvent.click(screen.getByTestId('product-manual-mode'));
+  expect(screen.getByTestId('product-name')).toHaveValue('');
+  fireEvent.click(screen.getByTestId('product-verified-prefill'));
+  expect(screen.getByTestId('product-name')).toHaveValue('CeraVe Kem dưỡng ẩm toàn thân');
+  expect(screen.getByTestId('product-brand')).toHaveValue('CeraVe');
+  expect(screen.getByRole('link', { name: 'Trang chính thức CeraVe Việt Nam' }))
+    .toHaveAttribute('href', 'https://www.cerave.com.vn/cham-soc-da/duong-am/kem-duong-am');
+  expect(requests.filter(request => request.method !== 'GET')).toEqual([]);
+  fireEvent.click(screen.getByTestId('product-submit'));
+  await waitFor(() => expect(requests.some(request => request.method === 'PUT'
+    && request.path === '/api/v1/projects/project-cerave/product')).toBe(true));
+  const submitted = requests.find(request => request.method === 'PUT')?.body;
+  expect(submitted).toEqual({
+    name: 'CeraVe Kem dưỡng ẩm toàn thân', brand: 'CeraVe', category: 'Skincare', productType: 'Kem dưỡng ẩm',
+    targetAudience: 'Người có da khô đến rất khô; dùng cho mặt và cơ thể',
+    description: 'Kem dưỡng ẩm cho mặt và cơ thể, phù hợp với da khô đến rất khô. Công thức có ba ceramide thiết yếu và hyaluronic acid giúp cấp ẩm, duy trì hàng rào độ ẩm tự nhiên của da.',
+    benefits: ['Cấp ẩm cho da khô đến rất khô', 'Giúp duy trì hàng rào độ ẩm tự nhiên của da'],
+    ingredients: ['Ceramide NP', 'Ceramide AP', 'Ceramide EOP', 'Sodium Hyaluronate'],
+    claims: ['Không có chất tạo mùi', 'Không gây mụn'],
+    sourceUrl: 'https://www.cerave.com.vn/cham-soc-da/duong-am/kem-duong-am',
+  });
+});
+
+it('resetting the verified example also removes its source reference', () => {
+  const { requests } = mockPublicTransport();
+  mountApp('/app/projects/new/product');
+  fireEvent.click(screen.getByTestId('product-manual-mode'));
+  fireEvent.click(screen.getByTestId('product-verified-prefill'));
+  fireEvent.click(screen.getByRole('button', { name: 'Đặt lại form sản phẩm' }));
+  expect(screen.getByTestId('product-name')).toHaveValue('');
+  expect(screen.queryByRole('link', { name: 'Trang chính thức CeraVe Việt Nam' })).not.toBeInTheDocument();
+  expect(requests.filter(request => request.method !== 'GET')).toEqual([]);
 });

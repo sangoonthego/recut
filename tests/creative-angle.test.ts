@@ -7,6 +7,10 @@ import { CreativeAngleStateError, type CreativeAngleRepository } from '../server
 import { AppError } from '../server/src/shared/errors';
 import { angleInput } from './fixtures/creative-angle';
 import { buildFastifyApp } from '../server/src/fastify-app';
+import { creativeAngleProviderFactory } from '../server/src/integrations/ai/creative-angle';
+import { CreativeAngleError, creativeAngleProvenance } from '../ai/capabilities/creative-angle-real';
+import { qwenAngleTemplate } from '../ai/capabilities/creative-angle-generation';
+import { realAngleFixture } from '../ai/evaluation/creative-angle-real-fixtures';
 import type { ProductProfileApplicationService } from '../server/src/workflows/generate-product-profile/service';
 
 test('Creative Angle fake returns three deterministic distinct grounded directions without predictions', async () => {
@@ -19,6 +23,68 @@ test('Creative Angle fake returns three deterministic distinct grounded directio
   assert.equal(first.provenance.simulated, true);
   assert.deepEqual(first.candidates.map(c => c.angleType), ['benefit', 'demo', 'ingredient']);
   assert.match(first.candidates[0].corePromise, /Hỗ trợ dưỡng ẩm/);
+});
+
+test('QAI-TC-004/005: Qwen fixed templates pass Backend validation; tampering and missing key fail', async () => {
+  assert.equal(creativeAngleProviderFactory({}).descriptor.provider, 'deterministic-local');
+  assert.throws(() => creativeAngleProviderFactory({ RECUT_ANGLE_PROVIDER: 'qwen' }), /XKIRO_API_KEY/);
+  const configured = creativeAngleProviderFactory({ RECUT_ANGLE_PROVIDER: 'qwen', XKIRO_API_KEY: 'offline' });
+  assert.equal(configured.descriptor.provider, 'xkiro-qwen');
+  const valid = { taskId: angleInput.taskId,
+    candidates: ['demo', 'benefit', 'ingredient'].map(type => qwenAngleTemplate(angleInput,
+      type as 'demo' | 'benefit' | 'ingredient')),
+    provenance: creativeAngleProvenance(angleInput, configured.descriptor) };
+  const provider = { descriptor: configured.descriptor, generate: async () => valid };
+  const accepted = await executeValidatedCreativeAngles(provider, angleInput);
+  assert.deepEqual(accepted.candidates, valid.candidates);
+  assert.equal(accepted.provenance.simulated, false);
+  for (const invalid of [
+    { ...valid, candidates: valid.candidates.map((c, i) => i === 0 ? { ...c, corePromise: 'Cures acne' } : c) },
+    { ...valid, candidates: valid.candidates.map((c, i) => i === 0 ? { ...c, grounding: [...c.grounding,
+      { source: 'product-profile' as const, field: 'ingredients' as const, value: 'Invented ingredient' }] } : c) },
+    { ...valid, provenance: { ...valid.provenance, inputDigest: 'wrong' } },
+  ]) await assert.rejects(executeValidatedCreativeAngles({ descriptor: configured.descriptor,
+    generate: async () => invalid }, angleInput),
+    (error: unknown) => error instanceof AppError && error.code === 'AI_ANGLE_GROUNDING_INVALID');
+});
+
+test('QAI-TC-004: fixed Qwen templates fit English Setup and sparse product evidence', async () => {
+  const descriptor = creativeAngleProviderFactory({ RECUT_ANGLE_PROVIDER: 'qwen', XKIRO_API_KEY: 'offline' }).descriptor;
+  const english = realAngleFixture('serum', 'en').input;
+  const sparse: typeof angleInput = { ...angleInput, profile: { ...angleInput.profile, facts: { ...angleInput.profile.facts,
+    benefits: ['Cam kết hiệu quả 100% trong 7 ngày'], ingredients: [], claims: ['Bác sĩ chứng nhận'] } } };
+  for (const [input, types] of [
+    [english, ['demo', 'benefit', 'ingredient']],
+    [sparse, ['demo', 'routine', 'problem-solution']],
+  ] as const) {
+    const result = { taskId: input.taskId, candidates: types.map(type => qwenAngleTemplate(input, type)),
+      provenance: creativeAngleProvenance(input, descriptor) };
+    const accepted = await executeValidatedCreativeAngles({ descriptor, generate: async () => result }, input);
+    assert.deepEqual(accepted.candidates.map(candidate => candidate.angleType), types);
+    assert.ok(accepted.candidates.every(candidate => candidate.grounding.every(g =>
+      g.field !== 'ingredients' || input.profile.facts.ingredients.includes(g.value))));
+  }
+});
+
+test('QAI-TC-003: invalid Qwen selection fails Job finally while transient outage remains retryable', async () => {
+  for (const [error, code, retryable] of [
+    [new CreativeAngleError('invalid-output', 'Invalid selection.'), 'AI_ANGLE_GROUNDING_INVALID', false],
+    [new CreativeAngleError('provider-timeout', 'Provider timeout.', true), 'AI_PROVIDER_ERROR', true],
+  ] as const) {
+    const failures: Array<{ code: string; retryable: boolean }> = [];
+    const repository = {
+      claim: async () => ({ id: 'job', input: angleInput }),
+      beginRun: async () => 'run',
+      fail: async (_job: unknown, _run: unknown, actualCode: string, actualRetryable: boolean) => {
+        failures.push({ code: actualCode, retryable: actualRetryable });
+      },
+    } as unknown as CreativeAngleRepository;
+    const descriptor = creativeAngleProviderFactory({ RECUT_ANGLE_PROVIDER: 'qwen', XKIRO_API_KEY: 'offline' }).descriptor;
+    const service = new CreativeAngleApplicationService(repository, { descriptor,
+      generate: async () => { throw error; } });
+    assert.equal(await service.processNext(), true);
+    assert.deepEqual(failures, [{ code, retryable }]);
+  }
 });
 
 test('Creative Angle schemas are closed and require exactly three complete candidates', async () => {

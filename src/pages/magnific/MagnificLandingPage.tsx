@@ -1,4 +1,5 @@
 import React from 'react';
+import { LandingLanguageProvider } from '@/features/landing-language';
 import { MagnificNav } from '@/components/magnific/MagnificNav';
 import { MagnificHero } from '@/components/magnific/MagnificHero';
 import { MagnificOnePlace } from '@/components/magnific/MagnificOnePlace';
@@ -19,6 +20,7 @@ export function MagnificLandingPage() {
   }, []);
 
   return (
+    <LandingLanguageProvider>
     <div className="min-h-screen bg-black text-white antialiased selection:bg-[#FE2C55] selection:text-white font-sans overflow-x-hidden">
       {/* 00 & 01. Sticky Announcement Banner & Navigation Header */}
       <MagnificNav />
@@ -62,6 +64,7 @@ export function MagnificLandingPage() {
       {/* 17. Pre-Footer "Be Magnific" CTA & Global Multi-Column Directory Footer */}
       <MagnificFooter />
     </div>
+    </LandingLanguageProvider>
   );
 }
 

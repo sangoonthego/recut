@@ -418,6 +418,39 @@
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
   }
+
+  /* Main workspace: compact thumb without native arrow buttons. */
+  .workspace-scrollbar {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .workspace-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(140, 140, 140, 0.45) transparent;
+    }
+    .dark .workspace-scrollbar {
+      scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+    }
+  }
+  .workspace-scrollbar::-webkit-scrollbar {
+    width: 5px;
+  }
+  .workspace-scrollbar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .workspace-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .workspace-scrollbar::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgba(140, 140, 140, 0.45);
+  }
+  .dark .workspace-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+  }
 }
 
 html.theme-switching *,

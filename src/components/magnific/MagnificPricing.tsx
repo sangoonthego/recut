@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import { Check, HelpCircle, ChevronDown, Sparkles, ArrowRight, Zap } from 'lucide-react';
 
@@ -112,6 +113,7 @@ const FAQS_DATA = [
 ];
 
 export function MagnificPricing() {
+  const { translate } = useLandingLanguage();
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [planType, setPlanType] = useState<'individual' | 'teams'>('individual');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
@@ -127,14 +129,10 @@ export function MagnificPricing() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-4">
             <Zap className="w-3.5 h-3.5 text-[#FE2C55]" />
-            <span>Transparent Pricing</span>
+            <span>{translate("Transparent Pricing")}</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-[48px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
-            Plans that cover your needs
-          </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#57534E] leading-relaxed">
-            Choose the plan that fits your creative volume. Upgrade, downgrade, or cancel at any time.
-          </p>
+          <h2 className="text-3xl sm:text-4xl lg:text-[48px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">{translate("Plans that cover your needs")}</h2>
+          <p className="mt-4 text-base sm:text-lg text-[#57534E] leading-relaxed">{translate("Choose the plan that fits your creative volume. Upgrade, downgrade, or cancel at any time.")}</p>
 
           {/* Controls: Individual/Teams & Billing Cycle */}
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -145,17 +143,13 @@ export function MagnificPricing() {
                 onClick={() => setPlanType('individual')}
                 className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${planType === 'individual' ? 'bg-white text-black shadow-sm' : 'text-[#57534E] hover:text-black'
                   }`}
-              >
-                Individual
-              </button>
+              >{translate("Individual")}</button>
               <button
                 type="button"
                 onClick={() => setPlanType('teams')}
                 className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${planType === 'teams' ? 'bg-white text-black shadow-sm' : 'text-[#57534E] hover:text-black'
                   }`}
-              >
-                Teams & Studios
-              </button>
+              >{translate("Teams & Studios")}</button>
             </div>
 
             {/* Cadence Toggle */}
@@ -165,19 +159,15 @@ export function MagnificPricing() {
                 onClick={() => setBillingCycle('monthly')}
                 className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${billingCycle === 'monthly' ? 'bg-white text-black shadow-sm' : 'text-[#57534E] hover:text-black'
                   }`}
-              >
-                Monthly
-              </button>
+              >{translate("Monthly")}</button>
               <button
                 type="button"
                 onClick={() => setBillingCycle('annual')}
                 className={`px-5 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${billingCycle === 'annual' ? 'bg-white text-black shadow-sm' : 'text-[#57534E] hover:text-black'
                   }`}
               >
-                <span>Annual</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FE2C55] text-white">
-                  SAVE 25%
-                </span>
+                <span>{translate("Annual")}</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FE2C55] text-white">{translate("SAVE 25%")}</span>
               </button>
             </div>
           </div>
@@ -201,30 +191,28 @@ export function MagnificPricing() {
                 {/* Popular Badge */}
                 {tier.badge && (
                   <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#FE2C55] text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
-                    {tier.badge}
+                    {translate(tier.badge)}
                   </div>
                 )}
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-2xl font-bold tracking-tight">{tier.name}</h3>
+                    <h3 className="text-2xl font-bold tracking-tight">{translate(tier.name)}</h3>
                     {tier.isPopular && <Sparkles className="w-5 h-5 text-[#FE2C55]" />}
                   </div>
 
                   <p className={`text-xs sm:text-sm mb-6 ${tier.isPopular ? 'text-zinc-400' : 'text-[#57534E]'}`}>
-                    {tier.description}
+                    {translate(tier.description)}
                   </p>
 
                   {/* Price Row */}
                   <div className="flex items-baseline gap-1 mb-2">
                     <span className="text-4xl sm:text-5xl font-black tracking-tight">${finalPrice}</span>
-                    <span className={`text-sm ${tier.isPopular ? 'text-zinc-400' : 'text-[#78716C]'}`}>
-                      / month
-                    </span>
+                    <span className={`text-sm ${tier.isPopular ? 'text-zinc-400' : 'text-[#78716C]'}`}>{translate("/ month")}</span>
                   </div>
                   <div className={`text-xs mb-6 ${tier.isPopular ? 'text-zinc-400' : 'text-[#78716C]'}`}>
-                    {billingCycle === 'annual' ? 'Billed annually' : 'Billed monthly'}
-                    {planType === 'teams' && ' · 3 Seats Included'}
+                    {translate(billingCycle === 'annual' ? 'Billed annually' : 'Billed monthly')}
+                    {translate(planType === 'teams' && ' · 3 Seats Included')}
                   </div>
 
                   {/* Monthly Credits Pill */}
@@ -232,7 +220,7 @@ export function MagnificPricing() {
                     className={`py-2 px-3.5 rounded-xl text-xs font-semibold mb-6 text-center ${tier.isPopular ? 'bg-white/10 text-white' : 'bg-black/5 text-[#1C1917]'
                       }`}
                   >
-                    {tier.credits}
+                    {translate(tier.credits)}
                   </div>
 
                   {/* Feature Checklist */}
@@ -244,7 +232,7 @@ export function MagnificPricing() {
                             }`}
                         />
                         <span className={tier.isPopular ? 'text-zinc-300' : 'text-[#57534E]'}>
-                          {feature}
+                          {translate(feature)}
                         </span>
                       </li>
                     ))}
@@ -259,7 +247,7 @@ export function MagnificPricing() {
                       : 'bg-black hover:bg-black/90 text-white shadow-md'
                     }`}
                 >
-                  <span>{tier.ctaText}</span>
+                  <span>{translate(tier.ctaText)}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -272,11 +260,9 @@ export function MagnificPricing() {
           <div className="text-center mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/5 text-xs font-semibold text-[#1C1917] mb-3">
               <HelpCircle className="w-3.5 h-3.5 text-[#FE2C55]" />
-              <span>Frequently Asked Questions</span>
+              <span>{translate("Frequently Asked Questions")}</span>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight">
-              Answers to your top questions
-            </h3>
+            <h3 className="text-2xl sm:text-3xl font-bold text-[#1C1917] tracking-tight">{translate("Answers to your top questions")}</h3>
           </div>
 
           <div className="space-y-3 sm:space-y-4">
@@ -304,7 +290,7 @@ export function MagnificPricing() {
                         isOpen ? 'text-[#FE2C55]' : 'text-[#1C1917] group-hover:text-[#FE2C55]'
                       }`}
                     >
-                      {faq.q}
+                      {translate(faq.q)}
                     </span>
                     <div
                       className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ease-out ${
@@ -331,7 +317,7 @@ export function MagnificPricing() {
                           isOpen ? 'translate-y-0' : '-translate-y-1'
                         }`}
                       >
-                        {faq.a}
+                        {translate(faq.a)}
                       </div>
                     </div>
                   </div>

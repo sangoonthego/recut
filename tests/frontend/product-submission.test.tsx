@@ -5,6 +5,7 @@ import { jobState, jsonResponse, productState } from './baseline-fixtures';
 import { mockPublicTransport, mountApp, resetBaseline } from './baseline-harness';
 
 afterEach(resetBaseline);
+afterEach(() => vi.unstubAllEnvs());
 const advance = async (milliseconds = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); }); };
 function submissionTransport(options: { state?: ReturnType<typeof jobState>['state']; failConfirm?: boolean; failProduct?: boolean } = {}) {
   let confirmed = false;
@@ -39,6 +40,7 @@ async function manualSubmit() {
   await advance();
 }
 async function linkSubmit(sourceUrl: string) {
+  vi.stubEnv('VITE_PRODUCT_LINK_IMPORT', 'true');
   mountApp('/app/projects/new/product');
   fireEvent.change(screen.getByPlaceholderText(/https:\/\/www.tiktok.com/), { target: { value: sourceUrl } });
   fireEvent.click(screen.getByTitle('Nhập sản phẩm từ liên kết'));
@@ -47,6 +49,38 @@ async function linkSubmit(sourceUrl: string) {
   await advance();
 }
 describe('Actual Product handlers → publicClient → mocked transport', () => {
+  it('PSR-002 final failure can generate a new Job in the same Project with a new key', async () => {
+    vi.useFakeTimers();
+    let jobs = 0;
+    let approved = false;
+    const { requests } = mockPublicTransport(r => {
+      if (r.path === '/api/v1/projects' && r.method === 'POST') return jsonResponse({ id: 'created-1', name: 'New', createdAt: '2026-10-01T00:00:00.000Z' }, 201);
+      if (r.path === '/api/v1/projects/created-1' && r.method === 'GET') return jsonResponse({ id: 'created-1', name: 'New', createdAt: '2026-10-01T00:00:00.000Z' });
+      if (r.path.endsWith('/product') && r.method === 'PUT') return jsonResponse(productState('created-1').product);
+      if (r.path.endsWith('/product-profile-jobs')) {
+        jobs++;
+        return jsonResponse({ jobId: `job-${jobs}`, statusUrl: `/api/v1/jobs/job-${jobs}`, simulated: true }, 202);
+      }
+      if (r.path === '/api/v1/jobs/job-1') return jsonResponse({ ...jobState('FAILED_FINAL', 'created-1'), id: 'job-1', error: { code: 'AI_OUTPUT_MALFORMED', message: 'private', details: {}, requestId: 'mock', retryable: false } });
+      if (r.path === '/api/v1/jobs/job-2') return jsonResponse({ ...jobState('SUCCEEDED', 'created-1'), id: 'job-2' });
+      if (r.path.endsWith('/product-profile')) return jsonResponse({ ...productState('created-1', approved), job: { ...jobState('SUCCEEDED', 'created-1'), id: 'job-2' } });
+      if (r.path.endsWith('/confirm')) { approved = true; return jsonResponse(productState('created-1').profile); }
+    });
+    await manualSubmit(); await advance(500);
+    const status = screen.getByTestId('product-submission-status');
+    expect(status).toHaveTextContent('Chưa thể phân tích sản phẩm');
+    expect(status.closest('form')).toBe(screen.getByTestId('product-submit').closest('form'));
+    expect(window.location.pathname).toBe('/app/projects/new/product');
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lại Hồ sơ sản phẩm' }));
+    await advance(1500);
+    expect(requests.filter(r => r.path === '/api/v1/projects' && r.method === 'POST')).toHaveLength(1);
+    const generations = requests.filter(r => r.path.endsWith('/product-profile-jobs'));
+    expect(generations).toHaveLength(2);
+    expect(generations[0].headers.get('Idempotency-Key')).not.toBe(generations[1].headers.get('Idempotency-Key'));
+    expect(requests.some(r => r.path.endsWith('/retry'))).toBe(false);
+    expect(approved).toBe(true);
+    expect(window.location.pathname).toBe('/app/projects/created-1/creative-settings');
+  });
   it('P02 VERIFIED_PASS manual exact public payload, deliberate unsupported price/image omission and one confirmation', async () => {
     vi.useFakeTimers(); const { requests } = submissionTransport(); await manualSubmit();
     expect(requests.find(r => r.method === 'PUT')?.body).toEqual({ name: 'User Serum', brand: 'User Brand',
@@ -62,6 +96,7 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
       benefits: [], ingredients: [], claims: [] });
   });
   it.each(['', 'ftp://example.org/product'])('P04 VERIFIED_PASS invalid source %s stays inline without creating project', source => {
+    vi.stubEnv('VITE_PRODUCT_LINK_IMPORT', 'true');
     const { requests } = submissionTransport(); mountApp('/app/projects/new/product');
     fireEvent.change(screen.getByPlaceholderText(/https:\/\/www.tiktok.com/), { target: { value: source } });
     fireEvent.click(screen.getByTitle('Nhập sản phẩm từ liên kết'));
@@ -69,6 +104,7 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
     expect(requests.filter(r => r.method !== 'GET')).toEqual([]);
   });
   it('P04 DESIRED_ACCEPTANCE FE-DEFECT-008 HTTP never opens extraction or dispatches', () => {
+    vi.stubEnv('VITE_PRODUCT_LINK_IMPORT', 'true');
     const { requests } = submissionTransport(); mountApp('/app/projects/new/product');
     fireEvent.change(screen.getByPlaceholderText(/https:\/\/www.tiktok.com/), { target: { value: 'http://example.org/product' } });
     fireEvent.click(screen.getByTitle('Nhập sản phẩm từ liên kết'));

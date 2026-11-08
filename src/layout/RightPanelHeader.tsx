@@ -18,9 +18,10 @@ import {
 
 interface RightPanelHeaderProps {
   className?: string;
+  isScrolled?: boolean;
 }
 
-export function RightPanelHeader({ className }: RightPanelHeaderProps) {
+export function RightPanelHeader({ className, isScrolled = false }: RightPanelHeaderProps) {
   const navigate = useNavigate();
   const [bannerVisible, setBannerVisible] = useState(true);
   const [pricingOpen, setPricingOpen] = useState(false);
@@ -30,28 +31,28 @@ export function RightPanelHeader({ className }: RightPanelHeaderProps) {
     <>
       <header
         className={cn(
-          'hidden lg:flex h-13 shrink-0 items-center justify-between px-5 py-2.5 bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border-b border-border/50 select-none z-10',
+          'relative hidden lg:flex h-16 shrink-0 items-center justify-between px-5 bg-transparent select-none z-10',
           className
         )}
       >
         {/* Left / Center: Announcement Banner (Magnific style) */}
-        <div className="flex items-center gap-3 min-w-0">
-          {bannerVisible && (
-            <div className="flex items-center gap-2 rounded-full py-0.5 pr-2 transition-all">
-              <span className="flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary tracking-wide uppercase">
+        <div className="flex items-center gap-3 min-w-0 xl:absolute xl:left-1/2 xl:max-w-[calc(100%-620px)] xl:-translate-x-1/2 2xl:max-w-[calc(100%-700px)]">
+          {bannerVisible && !isScrolled && (
+            <div className="flex h-10 min-w-0 max-w-full items-center gap-2 rounded-xl bg-surface-raised px-3 whitespace-nowrap">
+              <span className="flex shrink-0 items-center gap-1 rounded-sm bg-primary/10 px-2 py-1 text-[11px] leading-4 font-bold text-primary tracking-wide uppercase">
                 <Sparkles className="h-3 w-3" />
                 25% OFF
               </span>
-              <span className="text-xs font-semibold text-foreground truncate">
+              <span className="shrink-0 text-sm leading-5 font-semibold text-foreground truncate">
                 Tiết kiệm với gói hàng năm
               </span>
-              <span className="text-xs text-muted-foreground hidden xl:inline truncate">
+              <span className="min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground hidden 2xl:inline" title="Tín dụng có giá trị trong 1 năm — không đặt lại hàng tháng.">
                 Tín dụng có giá trị trong 1 năm — không đặt lại hàng tháng.
               </span>
               <button
                 type="button"
                 onClick={() => setPricingOpen(true)}
-                className="ml-1 rounded-full bg-foreground text-background px-2.5 py-0.5 text-[11px] font-bold shadow-2xs hover:opacity-85 active:scale-95 transition-all cursor-pointer"
+                className="ml-1 flex h-7 shrink-0 items-center rounded-md bg-foreground text-background px-3 text-xs font-bold shadow-2xs hover:opacity-85 active:scale-95 transition-all cursor-pointer"
               >
                 Xem giá
               </button>
@@ -59,7 +60,7 @@ export function RightPanelHeader({ className }: RightPanelHeaderProps) {
                 type="button"
                 onClick={() => setBannerVisible(false)}
                 aria-label="Đóng thông báo"
-                className="ml-1 text-muted-foreground/60 hover:text-foreground transition-colors cursor-pointer p-0.5 rounded-full hover:bg-surface-raised"
+                className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -68,7 +69,7 @@ export function RightPanelHeader({ className }: RightPanelHeaderProps) {
         </div>
 
         {/* Right Actions: Pricing Link, + Mời, Settings, Message, Avatar */}
-        <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+        <div className="relative z-10 flex items-center gap-2.5 shrink-0 ml-auto">
           {/* Bảng giá (Pink text button) */}
           <button
             type="button"
