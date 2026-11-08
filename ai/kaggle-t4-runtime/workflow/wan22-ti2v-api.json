@@ -1,0 +1,141 @@
+{
+  "3": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "48",
+        0
+      ],
+      "seed": 42,
+      "steps": 20,
+      "cfg": 5,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "55",
+        0
+      ],
+      "denoise": 1
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "38",
+        0
+      ],
+      "text": "Subject: A single source-referenced Beauty/Skincare product: \"IMAGE MD restoring power-C serum\". Preserve its identity.\nVisual identity: productName: IMAGE MD restoring power-C serum; bottleColor: amber; capColor: black; labelColor: blue-purple; branding: IMAGE MD; bottleShape: cylindrical\nScene: Product-only research hero view. Preserve any background stated by the approved visual direction; when unspecified, use an uncluttered neutral research set without adding narrative claims. No people, application, efficacy transformation or promotional copy.\nComposition: product-focused; Retain the complete grounded product silhouette, cap and label inside the frame; follow the approved visual direction.; Preserve complete product proportions, cap, label and foreground silhouette.\nMotion: One gentle camera push-in; no competing pull-out, orbit or lateral camera movement. Keep the product static and rigid; no product spin, shape change or cap movement.\nLighting: Soft even illumination that preserves grounded colours, label contrast and product shape; do not relight into a different identity.\nConstraints: Do not recolor the bottle or label. Do not replace packaging, branding or product proportions. Do not invent brand marks or label wording. Do not duplicate the bottle or introduce unrequested product objects. Do not deform the cap, dropper, bottle silhouette or label. Do not make existing label text unreadable or hallucinate replacement text. Do not add competing camera motion or product rotation. Do not depict clinical effects, before/after results or efficacy transformations. Do not add unapproved ingredient, benefit, offer or performance claims. Do not synthesize narration or captions; retain them for later composition. Do not promote source-extracted ingredient, benefit, formula, clinical, targeting or performance assertions into creative truth. Exact formulation correspondence is unresolved; do not infer concentrations, complete INCI or product-version equivalence. Reference and mask are bound inputs; model-specific conditioning and a separate negative channel require S06 verification.\nEvaluation expectations: Evaluate this product-only research probe independently; do not treat it as a changed approved Script. Compare product, cap, label/logo, silhouette and colours against the bound source/reference/mask. Check shot adherence, intended motion, temporal stability, artifacts and claim compliance after inference; no runtime outcome is asserted."
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "38",
+        0
+      ],
+      "text": "Do not recolor the bottle or label.\nDo not replace packaging, branding or product proportions.\nDo not invent brand marks or label wording.\nDo not duplicate the bottle or introduce unrequested product objects.\nDo not deform the cap, dropper, bottle silhouette or label.\nDo not make existing label text unreadable or hallucinate replacement text.\nDo not add competing camera motion or product rotation.\nDo not depict clinical effects, before/after results or efficacy transformations.\nDo not add unapproved ingredient, benefit, offer or performance claims.\nDo not synthesize narration or captions; retain them for later composition.\nDo not promote source-extracted ingredient, benefit, formula, clinical, targeting or performance assertions into creative truth.\nExact formulation correspondence is unresolved; do not infer concentrations, complete INCI or product-version equivalence.\nReference and mask are bound inputs; model-specific conditioning and a separate negative channel require S06 verification."
+    }
+  },
+  "8": {
+    "class_type": "VAEDecodeTiled",
+    "inputs": {
+      "samples": [
+        "3",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "tile_size": 256,
+      "overlap": 64,
+      "temporal_size": 32,
+      "temporal_overlap": 8
+    }
+  },
+  "37": {
+    "class_type": "UnetLoaderGGUF",
+    "inputs": {
+      "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+    }
+  },
+  "38": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "cpu"
+    }
+  },
+  "39": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan2.2_vae.safetensors"
+    }
+  },
+  "48": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "37",
+        0
+      ],
+      "shift": 8
+    }
+  },
+  "55": {
+    "class_type": "Wan22ImageToVideoLatent",
+    "inputs": {
+      "vae": [
+        "39",
+        0
+      ],
+      "width": 448,
+      "height": 768,
+      "length": 49,
+      "batch_size": 1,
+      "start_image": [
+        "56",
+        0
+      ]
+    }
+  },
+  "56": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "recut-model-input.png"
+    }
+  },
+  "57": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "8",
+        0
+      ],
+      "fps": 24
+    }
+  },
+  "58": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "57",
+        0
+      ],
+      "filename_prefix": "recut/research-hero-01",
+      "format": "mp4",
+      "codec": "h264"
+    }
+  }
+}
