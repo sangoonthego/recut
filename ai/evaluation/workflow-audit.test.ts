@@ -39,9 +39,9 @@ function graphCandidate(): WorkflowCandidate {
     sha256: '5'.repeat(64), architecture: value.architecture, precision: 'bf16', tensors: { 'unit.weight': [4, 4] } };
   value.resources.targetVramGiB = 24;
   const nodeDefinitions: NonNullable<WorkflowGraphEvidence['nodeDefinitions']> = {};
-  for (const [name, inputs, outputs] of [['UnitModel', ['ckpt_name'], ['MODEL']], ['UnitImage', ['image'], ['IMAGE']],
-    ['UnitConditioning', ['image'], ['CONDITIONING']], ['UnitSampler', ['model', 'conditioning'], ['IMAGE']],
-    ['UnitOutput', ['images'], []]] as const) nodeDefinitions[name] = { input: { required: Object.fromEntries(inputs.map(key => [key, ['UNIT_TYPE']])) }, output: [...outputs] };
+  for (const [name, inputs, outputs] of [['UnitModel', { ckpt_name: ['STRING'] }, ['MODEL']], ['UnitImage', { image: ['STRING'] }, ['IMAGE']],
+    ['UnitConditioning', { image: ['IMAGE'] }, ['CONDITIONING']], ['UnitSampler', { model: ['MODEL'], conditioning: ['CONDITIONING'] }, ['IMAGE']],
+    ['UnitOutput', { images: ['IMAGE'] }, []]] as const) nodeDefinitions[name] = { input: { required: inputs }, output: [...outputs] };
   value.graph = { api: {
     '1': { class_type: 'UnitModel', inputs: { ckpt_name: value.checkpoint.path } },
     '2': { class_type: 'UnitImage', inputs: { image: value.configuration.referencePath } },
@@ -54,7 +54,8 @@ function graphCandidate(): WorkflowCandidate {
   value.graph.controlBindings = {};
   for (const key of ['width', 'height', 'fps', 'frameCount', 'seed', 'sampler', 'scheduler', 'steps'] as const) {
     api(value)['4'].inputs[key] = value.configuration[key];
-    nodeDefinitions.UnitSampler.input.required![key] = ['UNIT_TYPE'];
+    nodeDefinitions.UnitSampler.input.required![key] = key === 'sampler' ? [['unipc', 'dpm++']]
+      : key === 'scheduler' ? [['flow-matching']] : ['INT', { min: 0, max: 4096 }];
     value.graph.controlBindings[key] = { node: '4', input: key };
   }
   return value;
@@ -164,9 +165,22 @@ test('S06-N15 unknown or mismatched graph controls cannot receive static workflo
 });
 test('S06-P05 static save paths may include intermediate decode nodes without invented node semantics', () => {
   const value = graphCandidate(); api(value)['6'] = { class_type: 'UnitDecode', inputs: { samples: ['4', 0] } };
-  value.graph!.nodeDefinitions!.UnitDecode = { input: { required: { samples: ['UNIT_TYPE'] } }, output: ['IMAGE'] };
+  value.graph!.nodeDefinitions!.UnitDecode = { input: { required: { samples: ['IMAGE'] } }, output: ['IMAGE'] };
   api(value)['5'].inputs.images = ['6', 0];
   assert.equal(inspect(value).staticWorkflowStatus, 'STATIC_WORKFLOW_VALIDATED');
+});
+test('S06-N16 inspected connection data types and primitive/enum/range widgets cannot be ignored', () => {
+  const wrongType = graphCandidate(); wrongType.graph!.nodeDefinitions!.UnitImage.output = ['MODEL'];
+  assert.ok(codes(wrongType).includes('S06_CONNECTION_TYPE_MISMATCH'));
+  assert.equal(inspect(wrongType).staticWorkflowStatus, 'BLOCKED');
+  for (const [name, value] of [['steps', '50'], ['seed', 99999], ['sampler', 'invented']] as const) {
+    const malformed = graphCandidate(); api(malformed)['4'].inputs[name] = value;
+    assert.ok(codes(malformed).includes('S06_NODE_VALUE_INVALID'));
+  }
+  const enumMetadata = graphCandidate(); enumMetadata.graph!.nodeDefinitions!.UnitSampler.input.required!.sampler = [['euler']];
+  assert.ok(codes(enumMetadata).includes('S06_NODE_VALUE_INVALID'));
+  const unknown = graphCandidate(); unknown.graph!.nodeDefinitions!.UnitImage.output = ['*'];
+  assert.equal(inspect(unknown).staticWorkflowStatus, 'TODO VERIFY');
 });
 test('S06-P03 model adaptations are separate, contained, grayscale-evaluation-only and provenance-labelled', () => {
   const value = candidate(), actual = inspect(value);

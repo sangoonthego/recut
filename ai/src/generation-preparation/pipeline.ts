@@ -18,7 +18,7 @@ export async function runGenerationPreparation(input: GenerationPreparationInput
   if (validateWorkflowAudit(workflow, { prompts, assets: shots.assets }).length) throw new PreparationError('PREP_S06_INVALID');
   const result = await buildExperimentPackage({ input, contextBytes: input.contextBytes, evidenceBytes: input.evidenceBytes,
     shots, prompts, workflow, probeId: input.probeId ?? 'research-hero-01' });
-  const verification = verifyExperimentPackage(result.files);
+  const verification = await verifyExperimentPackage(result.files);
   if (!verification.valid) throw new PreparationError('PREP_S07_INVALID');
   return { ...result, shots, prompts, workflow, verification, technicalStatus: 'PASS' as const,
     creativeReadiness: input.foundation.creativeReadiness, productionExportReady: false as const };

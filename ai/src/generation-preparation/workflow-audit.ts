@@ -159,6 +159,33 @@ function inspectGraph(candidate: WorkflowCandidate, issues: Diagnostic[]): Workf
       if (Object.keys(inputs).some(name => !Object.hasOwn(allowed, name))
         || Object.keys(definition.input.required ?? {}).some(name => !Object.hasOwn(inputs, name)))
         issues.push(issue('S06_NODE_INPUT_INVALID', `Node ${id} does not match supplied object_info input names.`));
+      for (const [name, value] of Object.entries(inputs)) {
+        const specification = allowed[name];
+        const type = Array.isArray(specification) ? specification[0] : undefined;
+        const options = Array.isArray(specification) && record(specification[1]) ? specification[1] : {};
+        if (Array.isArray(value)) {
+          if (value.length !== 2 || !text(value[0]) || !integer(value[1], 0)) continue;
+          const upstream = nodes[value[0]];
+          const outputType = record(upstream) && text(upstream.class_type) ? graph.nodeDefinitions?.[upstream.class_type]?.output[value[1]] : undefined;
+          if (!text(type) || type === '*' || !text(outputType) || outputType === '*') {
+            definitionsComplete = false; issues.push(issue('S06_NODE_TYPE_UNVERIFIED', `Connection type for ${id}.${name} is unavailable or wildcard.`, 'warning'));
+          } else if (type !== outputType) issues.push(issue('S06_CONNECTION_TYPE_MISMATCH', `Connection ${id}.${name} expects ${type}, received ${outputType}.`));
+        } else {
+          let valid: boolean | undefined;
+          if (Array.isArray(type)) valid = type.includes(value);
+          else if (type === 'INT') valid = Number.isSafeInteger(value);
+          else if (type === 'FLOAT') valid = typeof value === 'number' && Number.isFinite(value);
+          else if (type === 'STRING') valid = typeof value === 'string';
+          else if (type === 'BOOLEAN') valid = typeof value === 'boolean';
+          if (valid === true && typeof value === 'number') {
+            if (typeof options.min === 'number' && value < options.min || typeof options.max === 'number' && value > options.max) valid = false;
+          }
+          if (valid === false) issues.push(issue('S06_NODE_VALUE_INVALID', `Widget value ${id}.${name} violates inspected primitive/enum/range metadata.`));
+          else if (valid === undefined) {
+            definitionsComplete = false; issues.push(issue('S06_NODE_TYPE_UNVERIFIED', `Literal input semantics for ${id}.${name} are not established.`, 'warning'));
+          }
+        }
+      }
     }
     const dependencies: string[] = [];
     for (const value of Object.values(node.inputs)) if (Array.isArray(value)) {
@@ -213,7 +240,7 @@ function inspectGraph(candidate: WorkflowCandidate, issues: Diagnostic[]): Workf
         issues.push(issue('S06_GRAPH_CONTROL_MISMATCH', `Graph ${key} differs from the proposed configuration or is disconnected.`));
     }
   }
-  return issues.slice(errorsBefore).some(item => !['S06_NODE_DEFINITION_MISSING', 'S06_GRAPH_CONTROLS_UNVERIFIED'].includes(item.code))
+  return issues.slice(errorsBefore).some(item => !['S06_NODE_DEFINITION_MISSING', 'S06_GRAPH_CONTROLS_UNVERIFIED', 'S06_NODE_TYPE_UNVERIFIED'].includes(item.code))
     ? 'BLOCKED' : definitionsComplete ? 'STATIC_WORKFLOW_VALIDATED' : 'TODO VERIFY';
 }
 
@@ -272,7 +299,7 @@ function inspectCandidate(candidate: WorkflowCandidate): WorkflowCandidateAudit 
   const malformed = issues.some(item => ['S06_FRAME_CONFIG_INVALID', 'S06_RESOLUTION_INVALID', 'S06_CONDITIONING_INVALID',
     'S06_MODEL_MEDIA_INVALID', 'S06_CHECKPOINT_IDENTITY_MISMATCH', 'S06_RUNTIME_CLAIM_FORBIDDEN', 'S06_GRAPH_INVALID',
     'S06_DANGLING_CONNECTION', 'S06_NODE_INPUT_INVALID', 'S06_GRAPH_CYCLE', 'S06_LOADER_MISMATCH', 'S06_GRAPH_CONTROL_MISMATCH',
-    'S06_LORA_INCOMPATIBLE', 'S06_CUSTOM_NODE_MISSING', 'S06_SAMPLER_UNSUPPORTED'].includes(item.code));
+    'S06_LORA_INCOMPATIBLE', 'S06_CUSTOM_NODE_MISSING', 'S06_SAMPLER_UNSUPPORTED', 'S06_CONNECTION_TYPE_MISMATCH', 'S06_NODE_VALUE_INVALID'].includes(item.code));
   const metadata = candidate.evidence.some(item => item.classification === 'VERIFIED' && item.kind === 'official-metadata'
     && text(item.url) && text(item.revision));
   return structuredClone({ ...candidate, metadataStatus: metadata ? 'METADATA_VALIDATED' : 'TODO VERIFY', staticWorkflowStatus,

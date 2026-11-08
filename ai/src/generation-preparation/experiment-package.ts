@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { sha256, validateGenerationContext } from '../local-foundation/context';
+import { groundProduct } from '../local-foundation/product-grounding';
 import type { Diagnostic, LocalFoundationResult, ProductResearchEvidence } from '../local-foundation/types';
 import { planShots, validateShotManifest } from './shot-planning';
 import { compilePrompts, validatePromptManifest } from './prompt-compiler';
@@ -139,17 +140,24 @@ export async function buildExperimentPackage(input: PackageBuildInput): Promise<
     absentArtifacts: ['workflow/workflow-api.json', 'model checkpoints', 'LoRA weights', 'GPU outputs', 'execution manifest and runtime logs'],
     tools: { node: process.versions.node, sharp: sharp.versions.sharp, vips: sharp.versions.vips, implementation: 'recut-generation-preparation-v1' } };
   putJson('package-manifest.json', manifest);
-  const verification = verifyExperimentPackage(files);
+  const verification = await verifyExperimentPackage(files);
   required(verification.valid, verification.issues[0]?.code ?? 'PREP_PACKAGE_INVALID');
   return { files, manifest };
 }
 
 /** Verification is filesystem-independent, rejects extra/missing files and revalidates stage semantics. */
-export function verifyExperimentPackage(files: PackageFiles): PackageVerification {
+export async function verifyExperimentPackage(files: PackageFiles): Promise<PackageVerification> {
   const issues: Diagnostic[] = [];
   try {
+    required(Object.keys(files).length <= 128 && Object.values(files).every(bytes => bytes instanceof Uint8Array && bytes.byteLength <= 32 * 1024 * 1024)
+      && Object.values(files).reduce((sum, bytes) => sum + bytes.byteLength, 0) <= 64 * 1024 * 1024, 'PREP_PACKAGE_SIZE_INVALID');
+    // Own a byte snapshot before awaiting decoders, so concurrent caller edits cannot cross the hash check.
+    files = Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Uint8Array.from(bytes)]));
     const read = <T,>(path: string): T => { required(files[path], 'PREP_PACKAGE_FILE_MISSING'); return JSON.parse(Buffer.from(files[path]).toString('utf8')) as T; };
     const manifest = read<ExperimentPackageManifest>('package-manifest.json');
+    required(JSON.stringify(Object.keys(manifest).sort()) === JSON.stringify(['format', 'stage', 'experimentId', 'identityKind', 'context',
+      'frozenContract', 'contextDigestBasis', 'files', 'inputHashes', 'configuration', 'readiness', 'gpuHandoff', 'issues',
+      'executionReady', 'runtimeTested', 'productionExportReady', 'rights', 'absentArtifacts', 'tools'].sort()), 'PREP_PACKAGE_FORMAT_INVALID');
     required(manifest.format === 'recut-experiment-package-v1' && manifest.stage === 'S07' && manifest.identityKind === 'research-package-only', 'PREP_PACKAGE_FORMAT_INVALID');
     required(manifest.readiness === 'LOCAL_PACKAGE_VALID' && manifest.executionReady === false && manifest.runtimeTested === false && manifest.productionExportReady === false,
       'PREP_FALSE_READINESS');
@@ -183,6 +191,15 @@ export function verifyExperimentPackage(files: PackageFiles): PackageVerificatio
       grounding: read('context/product-grounding.json'), technicalStatus: 'PASS', creativeReadiness: shots.readiness, productionExportReady: false };
     const input = { validated, foundation };
     issues.push(...validateShotManifest(shots, input), ...validatePromptManifest(prompts, { input, shots }), ...validateWorkflowAudit(workflow, { prompts, assets: shots.assets }));
+    required(jsonHash(manifest.configuration) === jsonHash({ probeId: manifest.configuration.probeId,
+      candidateId: workflow.recommendedCandidateId, scope: 'offline-preparation' })
+      && shots.researchProbes.some(row => row.id === manifest.configuration.probeId), 'PREP_PACKAGE_CONFIG_MISMATCH');
+    required(jsonHash(manifest.issues) === jsonHash([...shots.issues, ...prompts.issues, ...workflow.issues]), 'PREP_PACKAGE_ISSUES_MISMATCH');
+    const evidence = read<ProductResearchEvidence>('context/evidence.json');
+    try {
+      required(jsonHash(groundProduct({ validated, intake, prepared: foundation.prepared, evidence,
+        observations: foundation.grounding.observations })) === jsonHash(foundation.grounding), 'PREP_GROUNDING_REPLAY_MISMATCH');
+    } catch { throw new PreparationError('PREP_GROUNDING_REPLAY_MISMATCH'); }
     required(manifest.gpuHandoff === workflow.gpuHandoff, 'PREP_FALSE_READINESS');
     const config = read<{ status: string; externalUploadApproved: boolean; gpuExecutionValidated: boolean; modelInput: string; configuration: unknown }>('workflow/inference-config.json');
     required(config.status === 'PROPOSED_NOT_EXECUTABLE' && config.externalUploadApproved === false && config.gpuExecutionValidated === false && files[config.modelInput], 'PREP_INFERENCE_CONFIG_INVALID');
@@ -195,6 +212,12 @@ export function verifyExperimentPackage(files: PackageFiles): PackageVerificatio
         required(files[asset.reference.path] && sha256(files[asset.reference.path]) === asset.sha256, 'PREP_DECLARED_ASSET_MISMATCH');
     }
     const modelWidth = candidate?.configuration.width ?? metadata.width, modelHeight = candidate?.configuration.height ?? metadata.height;
+    // Full bounded decode proves that hash-consistent PNG headers do not hide truncated media.
+    for (const bytes of [...intake.assets.map(asset => asset.bytes), foundation.prepared.referencePng,
+      foundation.prepared.maskPng, files['assets/model-input.png'], files['assets/model-mask.png']]) {
+      try { await sharp(bytes, { limitInputPixels: 16 * 1024 * 1024, failOn: 'warning' }).raw().toBuffer(); }
+      catch { throw new PreparationError('PREP_MEDIA_DECODE_INVALID'); }
+    }
     for (const [path, colourType] of [['assets/model-input.png', 2], ['assets/model-mask.png', 0]] as const) {
       const bytes = Buffer.from(files[path]);
       required(bytes.length > 33 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
@@ -214,6 +237,12 @@ export function verifyExperimentPackage(files: PackageFiles): PackageVerificatio
       && adaptation.transform.paddingY === (modelHeight - Math.round(metadata.height * scale)) / 2
       && adaptation.transform.rgbCompositeBackground === '#f2f2f2' && adaptation.transform.maskPadding === '#000000'
       && adaptation.transform.kernel === 'lanczos3', 'PREP_ADAPTATION_INVALID');
+    const expectedImage = await sharp(foundation.prepared.referencePng).flatten({ background: '#f2f2f2' }).toColourspace('srgb')
+      .resize(modelWidth, modelHeight, { fit: 'contain', background: '#f2f2f2', kernel: 'lanczos3' }).removeAlpha().png().toBuffer();
+    const expectedMask = await sharp(foundation.prepared.maskPng).toColourspace('b-w')
+      .resize(modelWidth, modelHeight, { fit: 'contain', background: '#000000', kernel: 'lanczos3' }).png().toBuffer();
+    required(sha256(expectedImage) === sha256(files['assets/model-input.png']) && sha256(expectedMask) === sha256(files['assets/model-mask.png']),
+      'PREP_MEDIA_TRANSFORM_MISMATCH');
     required(jsonHash(read('evaluation/quality-rubric.json')) === jsonHash(qualityRubric(shots, prompts, manifest.configuration.probeId)), 'PREP_RUBRIC_INVALID');
     const hashes = { context: sha256(contextBytes), evidence: sha256(files['context/evidence.json']), source: foundation.prepared.sourceSha256,
       reference: foundation.prepared.imageSha256, mask: foundation.prepared.maskSha256, modelInput: sha256(files['assets/model-input.png']), shots: jsonHash(shots), prompts: jsonHash(prompts), workflow: jsonHash(workflow) };

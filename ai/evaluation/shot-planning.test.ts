@@ -132,6 +132,16 @@ test('S04-P15 verified alpha-WebP source media is retained without a source-PNG 
   rebind(input); const manifest = planShots(input);
   assert.equal(manifest.assets.source.path, 'assets/product-source.webp'); assert.equal(manifest.assets.source.mediaType, 'image/webp');
 });
+test('S04-P16 explicit movement prohibitions preserve supported constrained camera directions', async () => {
+  for (const [direction, camera] of [
+    ['Static camera; no orbit or product rotation.', 'static'],
+    ['Gentle push-in without orbit, spin or product rotation.', 'gentle-push-in'],
+    ['Slow lateral movement; no camera tilt.', 'limited-lateral'],
+  ]) {
+    const input = await scenario(); input.validated.context.approvedScript.content.scenes[0].cameraDirection = direction;
+    rebind(input); assert.equal(planShots(input).canonicalShots[0].motion.camera, camera);
+  }
+});
 
 test('S04-N01 dropped, reordered or remapped scenes fail derived validation', async () => {
   const input = await scenario();
@@ -218,10 +228,21 @@ test('S04-N16 unknown metadata cannot smuggle a GPU or approval attestation into
   issue(shot, input, 'S04_MANIFEST_CONTENT_CHANGED');
 });
 test('S04-N17 retained observations must bind source/prepared bytes and substantiate MATCH comparisons', async () => {
+  const missing = await scenario(); Reflect.deleteProperty(missing.foundation.grounding, 'observations');
+  reject(missing, 'S04_GROUNDING_OBSERVATION_MISMATCH');
   const hash = await scenario(); hash.foundation.grounding.observations.source[0].source.assetSha256 = '0'.repeat(64);
   reject(hash, 'S04_GROUNDING_OBSERVATION_MISMATCH');
   const comparison = await scenario();
   const row = comparison.foundation.grounding.comparisons.find(item => item.attribute === 'bottleColor')!;
   row.expected = row.sourceValue = row.preparedValue = 'an invented colour';
   reject(comparison, 'S04_GROUNDING_OBSERVATION_MISMATCH');
+});
+test('S04-N18 recognized camera wording cannot hide an unsupported later movement', async () => {
+  for (const direction of ['Static camera, then rapid full orbit around the bottle',
+    'Static camera while the bottle spins', 'Gentle push-in followed by a rapid zoom out',
+    'Slow lateral camera movement with a camera tilt', 'Static camera and handheld shake',
+    'Static camera, no orbit, then the bottle spins']) {
+    const input = await scenario(); input.validated.context.approvedScript.content.scenes[0].cameraDirection = direction;
+    rebind(input); reject(input, 'S04_CAMERA_REVIEW_REQUIRED');
+  }
 });
