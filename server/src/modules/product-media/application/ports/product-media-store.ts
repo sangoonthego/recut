@@ -72,6 +72,7 @@ export interface ProductMediaTransaction {
 
 export interface ProductMediaStore {
   findOwnedProduct(ownerUserId: string, projectId: string): Promise<ProductRecord | undefined>;
+  hasOwnedProject?(ownerUserId: string, projectId: string): Promise<boolean>;
   findOwnedMedia(ownerUserId: string, mediaId: string): Promise<MediaRecord | undefined>;
   listMedia(productId: string): Promise<MediaRecord[]>;
   findMediaByIdempotencyKey(productId: string, idempotencyKey: string): Promise<MediaRecord | undefined>;

@@ -30,6 +30,16 @@ export interface ProductMediaView {
   readonly createdAt: Date;
 }
 
+export interface ProductMediaGenerationImage {
+  readonly assetId: string;
+  readonly role: ProductMediaRole;
+  readonly mediaType: MediaType;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+  readonly sortOrder: number;
+  readonly createdAt: Date;
+}
+
 export interface ProductMediaUploadInput {
   readonly idempotencyKey: string;
   readonly bytes: Buffer;
@@ -135,6 +145,32 @@ export class ProductMediaService {
   async listMedia(ownerUserId: string, projectId: string): Promise<ProductMediaView[]> {
     const product = await this.requireProduct(ownerUserId, projectId);
     return (await this.store.listMedia(product.id)).map(mediaView);
+  }
+
+  /**
+   * Narrow owner-scoped read for GenerationContext assembly: returns only ready product media with the
+   * asset's primary key (`assets.id`) and validated original-byte SHA-256.
+   */
+  async listGenerationImages(ownerUserId: string, projectId: string): Promise<ProductMediaGenerationImage[]> {
+    const product = await this.store.findOwnedProduct(ownerUserId, projectId);
+    if (!product) {
+      if (this.store.hasOwnedProject && await this.store.hasOwnedProject(ownerUserId, projectId)) {
+        return [];
+      }
+      throw notFound();
+    }
+    const records = await this.store.listMedia(product.id);
+    return records
+      .filter(record => record.assetStatus === 'ready')
+      .map(record => ({
+        assetId: record.assetId,
+        role: record.role,
+        mediaType: record.mediaType,
+        sha256: record.sha256,
+        sizeBytes: record.sizeBytes,
+        sortOrder: record.sortOrder,
+        createdAt: record.createdAt,
+      }));
   }
 
   /**

@@ -154,6 +154,12 @@ export class PostgresProductMediaStore implements ProductMediaStore {
     return row ? toProduct(row.product) : undefined;
   }
 
+  async hasOwnedProject(ownerUserId: string, projectId: string): Promise<boolean> {
+    const [row] = await this.database.select({ id: projects.id }).from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).limit(1);
+    return row !== undefined;
+  }
+
   async findOwnedMedia(ownerUserId: string, mediaId: string): Promise<MediaRecord | undefined> {
     const [row] = await selectMediaRows(this.database)
       .innerJoin(products, eq(products.id, productMedia.productId))

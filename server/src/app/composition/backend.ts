@@ -14,8 +14,8 @@ import type { ControlScriptProvider } from '../../../../ai/capabilities/control-
 import { GeminiControlScriptProvider } from '../../../../ai/providers/control-script-gemini';
 import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
   createFakeScriptProvider, wrapControlScriptProvider, hasActiveScriptWork, type ScriptProvider } from '../../modules/control-script';
-import type { GenerationContextService } from '../../modules/generation-context';
-import { createGenerationContextService } from './generation-context';
+import type { GenerationContextService, ProductImageSource } from '../../modules/generation-context';
+import { createGenerationContextService, type GenerationImageReader } from './generation-context';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -31,6 +31,12 @@ export interface BackendComposition {
 /** In-process, read-only GenerationContextV1 assembly; no public route is registered for it. */
 export interface GenerationContextComposition {
   generationContext: GenerationContextService;
+}
+
+export interface ComposeBackendOptions {
+  readonly controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
+  readonly images?: ProductImageSource;
+  readonly productMedia?: GenerationImageReader;
 }
 
 export function createFoundationRepository(database: RecutDatabase): PostgresFoundationRepository {
@@ -56,7 +62,7 @@ export function composeBackend(
   database: RecutDatabase,
   foundation: FoundationRepository,
   env: NodeJS.ProcessEnv = process.env,
-  options: { controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number } } = {},
+  options: ComposeBackendOptions = {},
 ): BackendComposition & GenerationContextComposition {
   const productProfile = new ProductProfileApplicationService(foundation,
     new PostgresProductProfileRepository(database, hasActiveScriptWork), productIntelligenceProvider(env));
@@ -69,7 +75,10 @@ export function composeBackend(
     scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 });
   return {
     services: { productProfile, creativeSetup, creativeAngle, controlScript },
-    generationContext: createGenerationContextService({ creativeAngle, controlScript }),
+    generationContext: createGenerationContextService(
+      { creativeAngle, controlScript },
+      { images: options.images, productMedia: options.productMedia },
+    ),
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },

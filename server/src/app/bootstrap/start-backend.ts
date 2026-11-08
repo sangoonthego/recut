@@ -60,12 +60,15 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     if (authConfig.mode === 'dev' && !await foundation.findUser(authConfig.ownerId)) {
       await foundation.createUser({ id: authConfig.ownerId, email: 'local-developer@recut.invalid', fullName: 'Local ReCut Developer' });
     }
-    const composition = composeBackend(database.db, foundation, env, { controlScript: options.controlScript });
+    const productMedia = composeProductMedia(database.db, env);
+    const composition = composeBackend(database.db, foundation, env, {
+      controlScript: options.controlScript,
+      productMedia: productMedia.productMedia,
+    });
     const verifier = options.verifier ?? (authConfig.mode === 'supabase'
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
-    const productMedia = composeProductMedia(database.db, env);
     app = buildFastifyApp({ ...composition.services, productMedia: productMedia.productMedia },
       { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
       { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
@@ -74,6 +77,8 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       service: composition.services.productProfile,
       creativeSetupService: composition.services.creativeSetup,
       creativeAngleService: composition.services.creativeAngle,
+      productMediaService: productMedia.productMedia,
+      generationContext: composition.generationContext,
     };
   } catch (error) {
     if (!options.database) {

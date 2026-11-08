@@ -1,6 +1,7 @@
 export { ProductMediaService, mediaView } from './application/use-cases/product-media-service';
 export type {
   ProductCommercialView,
+  ProductMediaGenerationImage,
   ProductMediaLogger,
   ProductMediaServiceOptions,
   ProductMediaUploadInput,

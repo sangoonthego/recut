@@ -43,6 +43,10 @@ class MemoryStore implements ProductMediaStore {
     return [...this.products.values()].find(product => product.projectId === projectId);
   }
 
+  async hasOwnedProject(owner: string, projectId: string): Promise<boolean> {
+    return this.owners.get(projectId) === owner;
+  }
+
   async findOwnedMedia(owner: string, mediaId: string): Promise<MediaRecord | undefined> {
     const record = this.media.get(mediaId);
     return record && this.owners.get(record.projectId) === owner ? record : undefined;
@@ -517,5 +521,76 @@ describe('PMS-TC-012 storage configuration', () => {
   it('fails fast for unknown RECUT_MEDIA_STORAGE values', () => {
     assert.throws(() => composeProductMedia(database, { RECUT_MEDIA_STORAGE: 'disk' }, { logger: captureLogger() }),
       /memory or cloudinary/);
+  });
+});
+
+describe('PMS-GC-001 listGenerationImages for GenerationContext assembly', () => {
+  it('returns only ready assets with assetId, role, mediaType, original-byte sha256, sizeBytes, sortOrder and createdAt; excludes pending/failed/deleted; enforces ownership', async () => {
+    const { store, service } = harness();
+    const { png, jpeg, webp } = await fixtures();
+    const { projectId, productId } = store.seed(OWNER_A);
+
+    assert.deepEqual(await service.listGenerationImages(OWNER_A, projectId), []);
+    const projectWithoutProduct = randomUUID();
+    store.owners.set(projectWithoutProduct, OWNER_A);
+    assert.deepEqual(await service.listGenerationImages(OWNER_A, projectWithoutProduct), []);
+    await expectCode(service.listGenerationImages(OWNER_B, projectWithoutProduct), 'NOT_FOUND');
+
+    const first = await service.upload(OWNER_A, projectId, { idempotencyKey: 'gen-hero', bytes: png });
+    const second = await service.upload(OWNER_A, projectId, { idempotencyKey: 'gen-gallery', bytes: jpeg });
+    const third = await service.upload(OWNER_A, projectId, { idempotencyKey: 'gen-to-delete', bytes: webp });
+    await service.delete(OWNER_A, third.media.id);
+
+    // Inject non-ready media records (pending, failed, deleted) to verify status filtering.
+    for (const status of ['pending', 'failed', 'deleted'] as const) {
+      const id = randomUUID();
+      store.media.set(id, {
+        id,
+        projectId,
+        productId,
+        assetId: `asset-${status}`,
+        role: 'gallery',
+        sortOrder: 99,
+        idempotencyKey: `key-${status}`,
+        mediaType: 'image/png',
+        sizeBytes: png.byteLength,
+        sha256: sha256Hex(png),
+        width: 4,
+        height: 3,
+        originalFilename: `${status}.png`,
+        assetStatus: status,
+        storageKey: `recut/dev/${projectId}/${id}`,
+        createdAt: new Date('2026-11-08T00:00:00.000Z'),
+      });
+    }
+
+    const images = await service.listGenerationImages(OWNER_A, projectId);
+    assert.equal(images.length, 2);
+    const storedHero = store.media.get(first.media.id)!;
+    const storedGallery = store.media.get(second.media.id)!;
+    assert.deepEqual(images, [
+      {
+        assetId: storedHero.assetId,
+        role: 'hero',
+        mediaType: 'image/png',
+        sha256: sha256Hex(png),
+        sizeBytes: png.byteLength,
+        sortOrder: 0,
+        createdAt: storedHero.createdAt,
+      },
+      {
+        assetId: storedGallery.assetId,
+        role: 'gallery',
+        mediaType: 'image/jpeg',
+        sha256: sha256Hex(jpeg),
+        sizeBytes: jpeg.byteLength,
+        sortOrder: 1,
+        createdAt: storedGallery.createdAt,
+      },
+    ]);
+    assert.notEqual(images[0].assetId, first.media.id, 'assetId must be the assets.id column, not product_media.id');
+
+    await expectCode(service.listGenerationImages(OWNER_B, projectId), 'NOT_FOUND');
+    await expectCode(service.listGenerationImages(OWNER_A, randomUUID()), 'NOT_FOUND');
   });
 });

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import sharp from 'sharp';
 import { composeApp } from '../../server/src/app/bootstrap/start-backend';
 import { createDatabaseContext, type DatabaseContext } from '../../server/src/infrastructure/database/client';
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
@@ -11,8 +12,8 @@ import { GenerationContextNotReadyError } from '../../server/src/modules/generat
 import { validateContract } from '../../contracts/runtime';
 import type { components } from '../../contracts/generated/public';
 
-// BE-GENCTX-01 Test Contract rev 1 (DB level): the assembler against real persisted, approved
-// Profile -> Setup -> Angle -> Script data on an owned PostgreSQL 18 container. Fake providers only.
+// BE-GENCTX-01 / BE-GENCTX-02 Test Contract (DB level): the assembler against real persisted, approved
+// Profile -> Setup -> Angle -> Script data + ProductMedia on an owned PostgreSQL 18 container. Fake providers only.
 type Public = components['schemas'];
 const owners = ['00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c2'] as const;
 const tokens = ['gc-db-owner-a-token-0000000001', 'gc-db-owner-b-token-0000000002'] as const;
@@ -30,6 +31,10 @@ const setupBody = (tone = 'Tự nhiên') => ({
   claimSafetyConstraints: ['Không thêm tuyên bố lâm sàng hay cam kết hiệu quả'],
 });
 const PRODUCT_NAME = 'GC Secret Cream';
+
+async function pngBytes(width: number, height: number, red: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: { r: red, g: 50, b: 100 } } }).png().toBuffer();
+}
 
 /** Same upstream chain the Script suite uses, through the existing services and the fake providers. */
 async function readyProject(owner: string = owners[0]) {
@@ -72,6 +77,9 @@ async function tableCounts(projectId: string) {
   const result = await database.pool.query(
     'select jsonb_build_object('
     + "'project',(select to_jsonb(p) from projects p where p.id=$1),"
+    + "'product',(select to_jsonb(pr) from products pr where pr.project_id=$1),"
+    + "'assets',(select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]'::jsonb) from assets a where a.project_id=$1),"
+    + "'productMedia',(select coalesce(jsonb_agg(to_jsonb(pm) order by pm.id), '[]'::jsonb) from product_media pm join products pr on pr.id=pm.product_id where pr.project_id=$1),"
     + "'jobs',(select count(*) from jobs where project_id=$1),"
     + "'runs',(select count(*) from ai_runs where project_id=$1),"
     + "'scripts',(select count(*) from scripts where project_id=$1),"
@@ -83,7 +91,7 @@ async function tableCounts(projectId: string) {
   return result.rows[0]!.snapshot as Record<string, unknown>;
 }
 
-describe('BE-GENCTX-01: GenerationContextV1 assembly on owned PostgreSQL', { concurrency: false }, () => {
+describe('BE-GENCTX-01 / BE-GENCTX-02: GenerationContextV1 assembly on owned PostgreSQL', { concurrency: false }, () => {
   before(async () => {
     try {
       process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -159,6 +167,148 @@ describe('BE-GENCTX-01: GenerationContextV1 assembly on owned PostgreSQL', { con
     const before = await tableCounts(ready.project.id);
     await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
     await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    assert.deepEqual(await tableCounts(ready.project.id), before);
+  });
+
+  it('GC-BE-017: full approved pipeline + real upload through ProductMediaService produces contractReady true with matching sha256 and assets.id', async () => {
+    const emptyProject = await assembled.service.createProject(owners[0], randomUUID(), { name: 'GC Empty Project' });
+    assert.deepEqual(await assembled.productMediaService.listGenerationImages(owners[0], emptyProject.id), []);
+
+    const ready = await readyProject();
+    assert.deepEqual(await assembled.productMediaService.listGenerationImages(owners[0], ready.project.id), []);
+    await approveScript(ready.project.id);
+    const heroBytes = await pngBytes(8, 8, 220);
+    const expectedSha = createHash('sha256').update(heroBytes).digest('hex');
+    const uploaded = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-017-hero',
+      bytes: heroBytes,
+      originalFilename: 'hero-serum.png',
+    });
+    assert.equal(uploaded.media.role, 'hero');
+
+    const assetRowResult = await database.pool.query(
+      'select a.id from assets a join product_media pm on pm.asset_id = a.id where pm.id = $1',
+      [uploaded.media.id],
+    );
+    const realAssetId = assetRowResult.rows[0]!.id as string;
+
+    const { context, report } = await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    assert.doesNotThrow(() => validateContract('GenerationContextV1', context));
+    assert.equal(report.schemaValid, true);
+    assert.equal(report.semanticValid, true);
+    assert.equal(report.contractReady, true);
+    assert.equal(report.executionReady, false);
+    assert.deepEqual(report.issues, []);
+    assert.ok(report.deferredChecks.includes('backend-asset-resolver'));
+
+    const assets = context.assets as Array<Record<string, unknown>>;
+    assert.equal(assets.length, 1);
+    assert.deepEqual(assets[0], {
+      id: realAssetId,
+      role: 'hero',
+      reference: { kind: 'backend-asset', assetId: realAssetId },
+      mediaType: 'image/png',
+      required: true,
+      sha256: expectedSha,
+    });
+  });
+
+  it('GC-BE-018: deleting the hero returns contractReady false with GC_ASSET_NOT_READY while keeping remaining gallery media', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const heroUpload = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-018-hero',
+      bytes: await pngBytes(6, 6, 100),
+    });
+    const galleryUpload = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-018-gallery',
+      bytes: await pngBytes(5, 5, 150),
+    });
+
+    await assembled.productMediaService.delete(owners[0], heroUpload.media.id);
+
+    const { context, report } = await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    assert.equal(report.schemaValid, true);
+    assert.equal(report.contractReady, false);
+    assert.deepEqual(report.issues, [{ code: 'GC_ASSET_NOT_READY', path: '/assets' }]);
+    const assets = context.assets as Array<Record<string, unknown>>;
+    assert.equal(assets.length, 1);
+    assert.equal(assets[0]!.role, 'gallery');
+    assert.equal(assets[0]!.required, false);
+    assert.equal(assets[0]!.sha256, galleryUpload.media.sha256);
+  });
+
+  it('GC-BE-019: swapping hero to another image keeps exactly one required hero first in assets', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const firstBytes = await pngBytes(4, 4, 50);
+    const secondBytes = await pngBytes(7, 7, 180);
+    const firstUpload = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-019-first',
+      bytes: firstBytes,
+    });
+    const secondUpload = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-019-second',
+      bytes: secondBytes,
+    });
+
+    await assembled.productMediaService.setRole(owners[0], secondUpload.media.id, 'hero');
+
+    const { context, report } = await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    assert.equal(report.schemaValid, true);
+    assert.equal(report.contractReady, true);
+    assert.deepEqual(report.issues, []);
+    const assets = context.assets as Array<Record<string, unknown>>;
+    assert.equal(assets.length, 2);
+    assert.equal(assets[0]!.role, 'hero');
+    assert.equal(assets[0]!.required, true);
+    assert.equal(assets[0]!.sha256, createHash('sha256').update(secondBytes).digest('hex'));
+    assert.equal(assets[1]!.role, 'gallery');
+    assert.equal(assets[1]!.required, false);
+    assert.equal(assets[1]!.sha256, createHash('sha256').update(firstBytes).digest('hex'));
+    assert.notEqual(firstUpload.media.id, secondUpload.media.id);
+  });
+
+  it('GC-BE-020: another owner still cannot assemble when product media exists (same NOT_FOUND, no leak of media)', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const heroBytes = await pngBytes(6, 6, 210);
+    const heroSha = createHash('sha256').update(heroBytes).digest('hex');
+    const uploaded = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-020-hero',
+      bytes: heroBytes,
+    });
+
+    await assert.rejects(assembled.composition.generationContext.assemble(owners[1], ready.project.id), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error instanceof GenerationContextNotReadyError, false);
+      const serialized = JSON.stringify(error) + ' ' + error.message;
+      assert.ok(!serialized.includes(PRODUCT_NAME));
+      assert.ok(!serialized.includes(ready.project.id));
+      assert.ok(!serialized.includes(uploaded.media.id));
+      assert.ok(!serialized.includes(heroSha));
+      assert.match(String((error as { code?: unknown }).code ?? error.message), /NOT_FOUND|not found/i);
+      return true;
+    });
+  });
+
+  it('GC-BE-021: assembly with persisted product media remains strictly read-only across assets, product_media and pipeline tables', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-021-hero',
+      bytes: await pngBytes(6, 6, 90),
+    });
+    await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gc-be-021-gallery',
+      bytes: await pngBytes(4, 6, 130),
+    });
+
+    const before = await tableCounts(ready.project.id);
+    const first = await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    const second = await assembled.composition.generationContext.assemble(owners[0], ready.project.id);
+    assert.equal(first.report.contractReady, true);
+    assert.equal(second.report.contractReady, true);
     assert.deepEqual(await tableCounts(ready.project.id), before);
   });
 });
