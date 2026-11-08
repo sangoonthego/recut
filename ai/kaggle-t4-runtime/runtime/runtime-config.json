@@ -1,0 +1,142 @@
+{
+  "profile": "wan22-gguf-t4-v1",
+  "probeId": "research-hero-01",
+  "models": {
+    "diffusion": {
+      "repoId": "QuantStack/Wan2.2-TI2V-5B-GGUF",
+      "revision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+      "path": "Wan2.2-TI2V-5B-Q4_K_M.gguf",
+      "bytes": 3433116000,
+      "sha256": "95b19697b7f98e65b0a543640e9ca7b4dfec32e2a6e3731e8e10708be52655e2"
+    },
+    "text_encoder": {
+      "repoId": "Comfy-Org/Wan-2.2",
+      "revision": "ee6f4a40737a995bf5818954cfce6d59443b0f04",
+      "path": "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "bytes": 6735906897,
+      "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"
+    },
+    "vae": {
+      "repoId": "Comfy-Org/Wan-2.2",
+      "revision": "ee6f4a40737a995bf5818954cfce6d59443b0f04",
+      "path": "split_files/vae/wan2.2_vae.safetensors",
+      "bytes": 1409400960,
+      "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"
+    }
+  },
+  "sources": {
+    "comfyui": {
+      "url": "https://github.com/comfyanonymous/ComfyUI.git",
+      "revision": "72212fef660bcd7d9702fa52011d089c027a64d8",
+      "tag": "v0.3.59",
+      "license": "GPL-3.0"
+    },
+    "gguf": {
+      "url": "https://github.com/city96/ComfyUI-GGUF.git",
+      "revision": "be2a08330d7ec232d684e50ab938870d7529471e",
+      "license": "Apache-2.0"
+    },
+    "template": {
+      "url": "https://github.com/Comfy-Org/workflow_templates/blob/8f712b99e950a22cd60a04a73683c4fd370a6996/templates/video_wan2_2_5B_ti2v.json",
+      "revision": "8f712b99e950a22cd60a04a73683c4fd370a6996",
+      "sha256": "c6852ae659ffeeac5bce8b385c52db33b07f07062d83081caefe575f272e4b8b"
+    }
+  },
+  "environment": {
+    "python": "3.12.11",
+    "uv": "0.8.22",
+    "cuda": "12.6",
+    "packages": {
+      "torch": "2.8.0+cu126",
+      "torchvision": "0.23.0+cu126",
+      "torchaudio": "2.8.0+cu126",
+      "torchsde": "0.2.6",
+      "numpy": "2.2.6",
+      "einops": "0.8.1",
+      "transformers": "4.56.2",
+      "tokenizers": "0.22.0",
+      "huggingface-hub": "0.34.4",
+      "sentencepiece": "0.2.1",
+      "safetensors": "0.6.2",
+      "aiohttp": "3.12.15",
+      "yarl": "1.20.1",
+      "PyYAML": "6.0.2",
+      "Pillow": "11.3.0",
+      "scipy": "1.16.2",
+      "tqdm": "4.67.1",
+      "psutil": "7.1.0",
+      "alembic": "1.16.5",
+      "SQLAlchemy": "2.0.43",
+      "av": "15.1.0",
+      "kornia": "0.8.1",
+      "spandrel": "0.4.1",
+      "soundfile": "0.13.1",
+      "pydantic": "2.11.9",
+      "pydantic-settings": "2.10.1",
+      "gguf": "0.17.1",
+      "protobuf": "6.32.1",
+      "comfyui-frontend-package": "1.25.11",
+      "comfyui-workflow-templates": "0.1.78",
+      "comfyui-embedded-docs": "0.2.6"
+    },
+    "requirementsLockSha256": "f48a7042d37176fa3cc4f1c5b6cbc2ffaa80e615c872663b13a95f42eddd1f51",
+    "lockTarget": "x86_64-manylinux_2_28-cpython-3.12.11",
+    "lockResolver": "uv0.11.1 metadata-only; no local installation",
+    "lockPackages": 79
+  },
+  "stages": {
+    "A": {
+      "width": 448,
+      "height": 768,
+      "frames": 49,
+      "fps": 24,
+      "steps": 20,
+      "cfg": 5,
+      "shift": 8,
+      "seed": 42,
+      "sampler": "uni_pc",
+      "scheduler": "simple"
+    },
+    "B": {
+      "width": 448,
+      "height": 768,
+      "frames": 81,
+      "fps": 24,
+      "steps": 20,
+      "cfg": 5,
+      "shift": 8,
+      "seed": 42,
+      "sampler": "uni_pc",
+      "scheduler": "simple"
+    }
+  },
+  "resources": {
+    "minGpuTotalGiB": 14,
+    "minGpuFreeGiB": 12,
+    "minRamAvailableGiB": 12,
+    "reserveVramGiB": 1.5,
+    "singleGpu": true
+  },
+  "provenance": {
+    "auditedOn": "2026-11-04",
+    "gpuLoadingTested": false,
+    "gpuInferenceTested": false,
+    "weightsIncluded": false,
+    "modelLicense": "Apache-2.0",
+    "memory": "No measured fit. Q4 diffusion size excludes encoder/VAE/working memory. CPU UMT5 scaled-FP8 uses regular CLIPLoader cast fallback, not native FP8 matmul; CPU VAE/tiled decode. StageA and StageB need real T4 measurement.",
+    "adaptation": "Original 704x1280 model reference and P0-E proposal remain unchanged. Comfy first-frame latent node resizes with bilinear center handling to 448x768. Original2.5s scene is unchanged; StageA49/24 encoded seconds and StageB81/24 are separate technical experiments, not creative interventions.",
+    "workflowChanges": [
+      "Official node37 replaced with pinned UnetLoaderGGUF",
+      "LoadImage enabled and source serum image injected",
+      "CLIPLoader device cpu; VAE CPU and tiled decode",
+      "Official sampler20steps/cfg5/uni_pc/simple/shift8 retained; seed42",
+      "Real source prompt replaces example prompt; FPS24 and H264/MP4 explicit"
+    ],
+    "environmentLimitations": "All79 resolved Linux CPython3.12 package versions/hashes are in requirements.lock, generated metadata-only with existing uv0.11.1. Bootstrap uv0.8.22 syncs with require-hashes/no-build and records actual installed distributions. Actual driver/CUDA/device operations/live node registry and fit remain Kaggle gates.",
+    "modelCard": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/blob/57437632ddd08bdcbd1508c866aa22e126ed51d2/README.md",
+      "sha256": "e8c98b661183ec9689294c5ee1e0a28edad4089b3af52f9e749705bf16972e1a"
+    },
+    "deviceMapping": "CUDA_DEVICE_ORDER=PCI_BUS_ID, CUDA_VISIBLE_DEVICES=0. Actual CUDA UUID must equal nvidia-smi physical GPU0 UUID before model loading; metrics are bound to that UUID."
+  }
+}

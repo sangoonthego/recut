@@ -27,7 +27,7 @@ function rehash(files: PackageFiles) {
 }
 test('S07-P01 complete package carries exact input bytes and independent hash domains', async () => {
   const { files, manifest } = await built;
-  assert.equal(verifyExperimentPackage(files).valid, true);
+  assert.equal((await verifyExperimentPackage(files)).valid, true);
   assert.equal(manifest.frozenContract.semanticDigest.length, 64);
   assert.equal(manifest.inputHashes.context, sha256(files['context/generation-context.json']));
   assert.notEqual(manifest.inputHashes.context, manifest.frozenContract.semanticDigest);
@@ -70,45 +70,45 @@ test('S07-P07 rubric has no invented scores and requires future observed video',
 });
 test('S07-N01 corrupt binary bytes invalidate exact-byte checksum', async () => {
   const files = cloneFiles((await built).files); files['assets/model-input.png'][20] ^= 1;
-  assert.equal(verifyExperimentPackage(files).valid, false);
+  assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N02 missing required file fails closed', async () => {
   const files = cloneFiles((await built).files); delete files['context/generation-context.json'];
-  assert.equal(verifyExperimentPackage(files).valid, false);
+  assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N03 additional unmanifested file is rejected', async () => {
-  const files = cloneFiles((await built).files); files['extra.json'] = jsonBytes({}); assert.equal(verifyExperimentPackage(files).valid, false);
+  const files = cloneFiles((await built).files); files['extra.json'] = jsonBytes({}); assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N04 traversal and Windows path aliases are rejected', () => {
   for (const path of ['../a', '/tmp/a', 'C:/a', 'assets/../a', 'assets/a%2fb', 'assets/NUL.png', 'assets/a.', 'assets\\a']) assert.equal(portablePath(path), false, path);
 });
 test('S07-N05 rehashed absolute path leakage is still rejected', async () => {
   const files = cloneFiles((await built).files); files['workflow/media-adaptation.json'] = jsonBytes({ leaked: 'C:/Users/developer/image.png' }); rehash(files);
-  assert.ok(verifyExperimentPackage(files).issues.some(row => row.code === 'PREP_ABSOLUTE_PATH_LEAK'));
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_ABSOLUTE_PATH_LEAK'));
 });
 test('S07-N06 rehashed credentials are still rejected', async () => {
   const files = cloneFiles((await built).files); files['workflow/media-adaptation.json'] = jsonBytes({ apiKey: 'test-only-placeholder' }); rehash(files);
-  assert.ok(verifyExperimentPackage(files).issues.some(row => row.code === 'PREP_SECRET_DETECTED'));
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_SECRET_DETECTED'));
 });
 test('S07-N07 manifest cannot grant external-upload or GPU authority', async () => {
   const files = cloneFiles((await built).files), manifest = JSON.parse(Buffer.from(files['package-manifest.json']).toString());
   manifest.rights.externalUploadApproved = true; files['package-manifest.json'] = jsonBytes(manifest);
-  assert.ok(verifyExperimentPackage(files).issues.some(row => row.code === 'PREP_RIGHTS_PROMOTION'));
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_RIGHTS_PROMOTION'));
 });
 test('S07-N08 rehashed model configuration substitutions fail against audited proposal', async () => {
   const files = cloneFiles((await built).files), config = JSON.parse(Buffer.from(files['workflow/inference-config.json']).toString());
   config.configuration.seed = 999; files['workflow/inference-config.json'] = jsonBytes(config); rehash(files);
-  assert.equal(verifyExperimentPackage(files).valid, false);
+  assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N09 rehashed timeline retiming is rejected beyond checksums', async () => {
   const files = cloneFiles((await built).files), shots = JSON.parse(Buffer.from(files['planning/shot-manifest.json']).toString());
   shots.canonicalShots[0].endSeconds = 5; files['planning/shot-manifest.json'] = jsonBytes(shots); rehash(files);
-  assert.equal(verifyExperimentPackage(files).valid, false);
+  assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N10 rehashed rubric scores cannot turn missing GPU evidence into a pass', async () => {
   const files = cloneFiles((await built).files), rubric = JSON.parse(Buffer.from(files['evaluation/quality-rubric.json']).toString());
   rubric.videoScores = { fidelity: 100 }; files['evaluation/quality-rubric.json'] = jsonBytes(rubric); rehash(files);
-  assert.equal(verifyExperimentPackage(files).valid, false);
+  assert.equal((await verifyExperimentPackage(files)).valid, false);
 });
 test('S07-N11 mismatched raw context bytes are rejected before packaging', async () => {
   const input = await packageScenario(); input.contextBytes = jsonBytes({ ...input.input.validated.context, pinnedAt: '2026-10-27T12:00:00Z' });
@@ -116,4 +116,43 @@ test('S07-N11 mismatched raw context bytes are rejected before packaging', async
 });
 test('S07-N12 unknown probe cannot produce a package', async () => {
   const input = await packageScenario(); input.probeId = 'missing-probe'; await assert.rejects(buildExperimentPackage(input));
+});
+test('S07-N13 independent review: rehashed probe/prompt/timing/reference substitutions fail semantic replay', async () => {
+  for (const change of [{ promptId: 'absent-prompt' }, { researchSamplingSpanSeconds: 99 }, { modelInput: 'assets/prepared-reference.png' }, { probeId: 'unknown-probe' }]) {
+    const files = cloneFiles((await built).files), config = JSON.parse(Buffer.from(files['workflow/inference-config.json']).toString());
+    Object.assign(config, change); files['workflow/inference-config.json'] = jsonBytes(config); rehash(files);
+    assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_INFERENCE_CONFIG_INVALID'));
+  }
+});
+test('S07-N14 independent review: rehashed sidecar mismatch fails S03 replay', async () => {
+  const files = cloneFiles((await built).files), evidence = JSON.parse(Buffer.from(files['context/evidence.json']).toString());
+  evidence.contextSha256 = 'a'.repeat(64); files['context/evidence.json'] = jsonBytes(evidence);
+  const manifest = JSON.parse(Buffer.from(files['package-manifest.json']).toString());
+  manifest.inputHashes.evidence = sha256(files['context/evidence.json']); files['package-manifest.json'] = jsonBytes(manifest); rehash(files);
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_GROUNDING_REPLAY_MISMATCH'));
+});
+test('S07-N15 independent review: rehashed truncated PNG with intact header fails full decode', async () => {
+  const files = cloneFiles((await built).files); files['assets/model-input.png'] = files['assets/model-input.png'].slice(0, 34);
+  const adaptation = JSON.parse(Buffer.from(files['workflow/media-adaptation.json']).toString());
+  adaptation.output.sha256 = sha256(files['assets/model-input.png']); files['workflow/media-adaptation.json'] = jsonBytes(adaptation);
+  const manifest = JSON.parse(Buffer.from(files['package-manifest.json']).toString());
+  manifest.inputHashes.modelInput = sha256(files['assets/model-input.png']); files['package-manifest.json'] = jsonBytes(manifest); rehash(files);
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_MEDIA_DECODE_INVALID'));
+});
+test('S07-N16 valid but unrelated model image cannot replace the declared derived transform', async () => {
+  const files = cloneFiles((await built).files), sharp = (await import('sharp')).default;
+  files['assets/model-input.png'] = await sharp({ create: { width: 704, height: 1280, channels: 3, background: '#000000' } }).png().toBuffer();
+  const adaptation = JSON.parse(Buffer.from(files['workflow/media-adaptation.json']).toString());
+  adaptation.output.sha256 = sha256(files['assets/model-input.png']); files['workflow/media-adaptation.json'] = jsonBytes(adaptation);
+  const manifest = JSON.parse(Buffer.from(files['package-manifest.json']).toString());
+  manifest.inputHashes.modelInput = sha256(files['assets/model-input.png']); files['package-manifest.json'] = jsonBytes(manifest); rehash(files);
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_MEDIA_TRANSFORM_MISMATCH'));
+});
+test('S07-N17 independent review: package header cannot advertise a different candidate or erase issues', async () => {
+  const files = cloneFiles((await built).files), manifest = JSON.parse(Buffer.from(files['package-manifest.json']).toString());
+  manifest.configuration.candidateId = 'different-model'; files['package-manifest.json'] = jsonBytes(manifest);
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_PACKAGE_CONFIG_MISMATCH'));
+  manifest.configuration.candidateId = (await built).manifest.configuration.candidateId; manifest.issues = [];
+  files['package-manifest.json'] = jsonBytes(manifest);
+  assert.ok((await verifyExperimentPackage(files)).issues.some(row => row.code === 'PREP_PACKAGE_ISSUES_MISMATCH'));
 });

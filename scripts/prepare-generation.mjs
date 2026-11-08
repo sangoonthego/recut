@@ -53,7 +53,7 @@ export async function prepareGeneration(options = { fixture: 'serum-enriched-v2'
     if (!within(outputDirectory, target)) throw new PreparationError('PREP_PACKAGE_PATH_INVALID');
     mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, bytes, { flag: 'wx' });
   }
-  const verification = verifyExperimentPackage(readPackageDirectory(outputDirectory));
+  const verification = await verifyExperimentPackage(readPackageDirectory(outputDirectory));
   if (!verification.valid) throw new PreparationError('PREP_PACKAGE_DISK_VERIFY_FAILED');
   return { outputDirectory, localPackage: verification.readiness, gpuHandoff: verification.gpuHandoff,
     packageId: prepared.manifest.experimentId };

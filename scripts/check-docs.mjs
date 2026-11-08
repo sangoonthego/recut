@@ -41,11 +41,19 @@ const reviewedClosures = {
   'RECUT-GOLDEN-V2-ENRICHMENT': 'ee78158b99026e16582a95d4fa5f27b00ae8ac20132913aac73725207f3f5a9e',
   'RECUT-P0-D-LOCAL-FOUNDATION': '61e49546820a4171ed15101ec5aa46e88cf94bcb869887d728ae5869b2a9ea25',
   'GOV-P0-D-BOUNDARY-01': 'efabcc944aa98bc277427872ed9924f669dd5683568c5015072952acd3785d5b',
+  'RECUT-P0-E-GENERATION-PREPARATION': 'd22ee51cf8e7b21fca523eed9183b38c09643b842dcca1d40aed49266f7794c2',
+  'GOV-P0-E-CLOSE-01': 'f5a8fb1f815a447ec0666cf09858fe2176a731c42e986eafb9bcf0dda36dc4e6',
+  'RECUT-P0-F-KAGGLE-BUNDLE-01': 'c2707a28a7bc013dccb0fc6f20917bafde2198a7a493cdf9469363b6da0c132a',
+  'GOV-P0-F-CLOSE-01': '20f93628c08f8fb52846a7aba38560af1d7a801e514813f879c8507af042af4c',
 };
 // Explicit human GOV-P0-C-VERIFY-CLOSE-01 approval: only this complete reviewed pair.
 const p0cClosurePair = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
 // Explicit three-task lifecycle review under GOV-P0-D-BOUNDARY-01; no general DONE grant.
 const p0dClosureTriple = ['RECUT-GOLDEN-V2-ENRICHMENT', 'RECUT-P0-D-LOCAL-FOUNDATION', 'GOV-P0-D-BOUNDARY-01'];
+// Explicit human GOV-P0-E-CLOSE-01 review; exact retained pair only.
+const p0eClosurePair = ['RECUT-P0-E-GENERATION-PREPARATION', 'GOV-P0-E-CLOSE-01'];
+// Explicit human GOV-P0-F-CLOSE-01 review; only this complete local-handoff pair.
+const p0fClosurePair = ['RECUT-P0-F-KAGGLE-BUNDLE-01', 'GOV-P0-F-CLOSE-01'];
 function matchesReviewedClosure(root, id) {
   const path = resolve(root, `tasks/${id}.md`);
   if (!Object.hasOwn(reviewedClosures, id) || !existsSync(path) || !lstatSync(path).isFile()) return false;
@@ -55,6 +63,8 @@ function matchesReviewedClosure(root, id) {
     && createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex') === reviewedClosures[id];
 }
 function hasReviewedClosure(root, task) {
+  if (p0fClosurePair.includes(task.task_id)) return p0fClosurePair.every(id => matchesReviewedClosure(root, id));
+  if (p0eClosurePair.includes(task.task_id)) return p0eClosurePair.every(id => matchesReviewedClosure(root, id));
   if (p0dClosureTriple.includes(task.task_id)) return p0dClosureTriple.every(id => matchesReviewedClosure(root, id));
   if (p0cClosurePair.includes(task.task_id)) return p0cClosurePair.every(id => matchesReviewedClosure(root, id));
   return matchesReviewedClosure(root, task.task_id)
