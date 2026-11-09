@@ -2159,6 +2159,128 @@
           }
         }
       }
+    },
+    "/api/v1/assets/{assetId}/content": {
+      "get": {
+        "operationId": "getAssetContent",
+        "summary": "Resolve an asset by id and return its original bytes",
+        "description": "Read-only; never mutates asset, media or project state. Resolves a backend-asset reference of GenerationContextV1 (assets[].assetId) to the original uploaded bytes, scoped to the authenticated owner. Only ready image assets are served. The X-Content-SHA256 header equals the sha256 recorded in GenerationContext, so a caller can verify the bytes locally. No storage provider, public id or URL is ever exposed.",
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-ASSET-CONTENT-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Original asset bytes",
+            "headers": {
+              "X-Content-SHA256": {
+                "description": "Lowercase hex SHA-256 of the original bytes, equal to the sha256 in GenerationContext.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "ETag": {
+                "description": "Strong validator derived from the SHA-256 of the original bytes.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Always private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Not found. A missing asset, an asset not owned by the caller, an asset that is not ready, a deleted asset and a not-an-image asset are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "description": "Stored bytes no longer match the recorded SHA-256; the bytes are never sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-additional-error-codes": [
+              "ASSET_INTEGRITY_FAILED"
+            ]
+          },
+          "default": {
+            "description": "Standard error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

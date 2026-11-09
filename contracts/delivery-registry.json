@@ -82,6 +82,23 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "CONTRACT-ASSET-CONTENT-01",
+      "status": "planned",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/assets/{assetId}/content",
+          "operationId": "getAssetContent",
+          "digest": "03b7ffc2a54f5f18633a9c633fa52241460fda9cbd4e751b24cdc2ac8a36de7e"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {},
+        "internal": {}
+      }
     }
   ]
 }

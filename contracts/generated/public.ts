@@ -506,6 +506,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an asset by id and return its original bytes
+         * @description Read-only; never mutates asset, media or project state. Resolves a backend-asset reference of GenerationContextV1 (assets[].assetId) to the original uploaded bytes, scoped to the authenticated owner. Only ready image assets are served. The X-Content-SHA256 header equals the sha256 recorded in GenerationContext, so a caller can verify the bytes locally. No storage provider, public id or URL is ever exposed.
+         */
+        get: operations["getAssetContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2563,6 +2583,74 @@ export interface operations {
             };
             /** @description Prerequisite missing, stale or inconsistent */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original asset bytes */
+            200: {
+                headers: {
+                    /** @description Lowercase hex SHA-256 of the original bytes, equal to the sha256 in GenerationContext. */
+                    "X-Content-SHA256"?: string;
+                    /** @description Strong validator derived from the SHA-256 of the original bytes. */
+                    ETag?: string;
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    /** @description Always nosniff. */
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. A missing asset, an asset not owned by the caller, an asset that is not ready, a deleted asset and a not-an-image asset are indistinguishable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stored bytes no longer match the recorded SHA-256; the bytes are never sent. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
