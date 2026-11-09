@@ -242,7 +242,7 @@ test('PMC-TC-007: upload request requires binary file; optional role; multipart 
   assert.ok(uploadOp.requestBody?.content?.['multipart/form-data']?.schema, 'uploadProductMedia must declare multipart/form-data');
 });
 
-test('PMC-TC-008: publicOperationInventory: product-media operations are implemented; contractOnly = 5 Control Script + planned registry operations; assertRouteCoverage passes with live routes', () => {
+test('PMC-TC-008: publicOperationInventory: product-media operations are implemented; contractOnly = frozen freeze-time operations + planned registry operations; assertRouteCoverage passes with live routes', () => {
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
   // Derived: contract-only = operations still marked contract-only in the contract (Control Script freeze-time
   // operations plus every planned registry operation); implemented = every other operation.
@@ -252,7 +252,9 @@ test('PMC-TC-008: publicOperationInventory: product-media operations are impleme
       && op['x-recut-delivery']?.status === 'contract-only'));
   const totalOperations = Object.values(publicDocument.paths).reduce((count, item) =>
     count + Object.keys(item).filter(method => ['get', 'post', 'put', 'patch', 'delete'].includes(method)).length, 0);
-  assert.equal(markedContractOnly.length, 5 + plannedOperations.length);
+  // Frozen freeze-time labels: five Control Script operations plus the project-list freeze (GET /api/v1/projects).
+  const FROZEN_CONTRACT_ONLY = 6;
+  assert.equal(markedContractOnly.length, FROZEN_CONTRACT_ONLY + plannedOperations.length);
   assert.equal(inventory.contractOnly.length, markedContractOnly.length);
   assert.equal(inventory.implemented.length, totalOperations - markedContractOnly.length);
   for (const { method, path } of expectedOperations) {

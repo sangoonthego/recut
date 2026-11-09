@@ -45,6 +45,10 @@ const baselinePublicDoc = makeBaselinePublicDocument();
 
 const emptyRegistry = Object.freeze({ entries: Object.freeze([]) });
 
+// Frozen contract-only labels that need no registry entry: the five Control Script operations plus the
+// project-list freeze (GET /api/v1/projects). Planned registry operations are counted on top of this.
+const frozenContractOnly = 6;
+
 // Fixed 26-route baseline fixture (21 baseline implemented + 5 Control Script routes) for hermetic route-coverage tests
 const baselineServerRoutes = Object.freeze([
   'GET /api/v1/health',
@@ -132,7 +136,7 @@ function makeDeliveredOperation(operationId = 'getProductMediaState') {
 
 // --- CONTRACT-REGISTRY-01 cases (updated with status: 'planned' | 'delivered') ---
 
-test('REG-TC-001: empty registry => inventory identical (21/5) and all existing governance checks pass unchanged', () => {
+test('REG-TC-001: empty registry => inventory identical (21 implemented / frozen contract-only) and all existing governance checks pass unchanged', () => {
   assert.ok(Array.isArray(deliveryRegistry.entries));
   assert.deepEqual(
     [...baselineServerRoutes].sort(),
@@ -145,7 +149,7 @@ test('REG-TC-001: empty registry => inventory identical (21/5) and all existing 
   const explicitEmptyInventory = publicOperationInventory(baselinePublicDoc, manifest, undefined, { entries: [] });
   assert.deepEqual(explicitEmptyInventory, defaultInventory);
   assert.equal(defaultInventory.implemented.length, 21);
-  assert.equal(defaultInventory.contractOnly.length, 5);
+  assert.equal(defaultInventory.contractOnly.length, frozenContractOnly);
   assertRouteCoverage(baselineServerRoutes, baselinePublicDoc, manifest, undefined, emptyRegistry);
   assert.throws(
     () => assertRouteCoverage(
@@ -194,7 +198,7 @@ test('REG-TC-002: planned operation with matching digest => contract-only, no ro
 
   const inventory = publicOperationInventory(doc, manifest, undefined, registry);
   assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 6);
+  assert.equal(inventory.contractOnly.length, frozenContractOnly + 1);
   assert.ok(inventory.contractOnly.includes(`GET ${path}`));
   assert.doesNotThrow(() => assertRouteCoverage(baselineServerRoutes, doc, manifest, undefined, registry));
   assert.doesNotThrow(() => assertRouteCoverage([...baselineServerRoutes, `GET ${path}`], doc, manifest, undefined, registry));
@@ -348,7 +352,7 @@ test('REG-TC-008: delivered operation whose route lives in a module routes.ts =>
     const scannedRoutes = scanServerRoutes(tempRoot, parseFastifyRoutes);
     const inventory = publicOperationInventory(doc, manifest, undefined, registry);
     assert.equal(inventory.implemented.length, 22);
-    assert.equal(inventory.contractOnly.length, 5);
+    assert.equal(inventory.contractOnly.length, frozenContractOnly);
     assert.doesNotThrow(() => assertRouteCoverage(scannedRoutes, doc, manifest, undefined, registry));
   });
 });
@@ -391,7 +395,7 @@ test('REG2-TC-002: registered planned operation added to public paths => freeze 
   ));
   const inventory = publicOperationInventory(pub, manifest, undefined, registry);
   assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 6);
+  assert.equal(inventory.contractOnly.length, frozenContractOnly + 1);
   assert.ok(inventory.contractOnly.includes(`GET ${path}`));
 });
 
@@ -755,7 +759,7 @@ test('REG2-TC-008: delivered operation counts as implemented; missing route => M
 
   const inventory = publicOperationInventory(pub, manifest, undefined, registry);
   assert.equal(inventory.implemented.length, 22);
-  assert.equal(inventory.contractOnly.length, 5);
+  assert.equal(inventory.contractOnly.length, frozenContractOnly);
   assert.ok(inventory.implemented.includes(`GET ${path}`));
 
   assert.throws(
@@ -899,6 +903,6 @@ test('REG2-TC-010: end-to-end registry with one operation, one definition and on
   ));
   const inventory = publicOperationInventory(pub, manifest, undefined, registry);
   assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 6);
+  assert.equal(inventory.contractOnly.length, frozenContractOnly + 1);
   assert.ok(inventory.contractOnly.includes(`GET ${path}`));
 });

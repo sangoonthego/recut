@@ -131,13 +131,13 @@ test('ACC-TC-006: inventory counts are derived; planned needs no route, delivere
     .filter(method => METHODS.includes(method)).map(method => `${method.toUpperCase()} ${path}`));
   const plannedKeys = deliveryRegistry.entries.filter(e => e.status === 'planned')
     .flatMap(e => e.operations.map(op => `${op.method} ${op.path}`));
-  const controlScript = allOperations.filter(key => {
+  const markedContractOnly = allOperations.filter(key => {
     const [method, path] = key.split(' ');
-    return publicDocument.paths[path][method.toLowerCase()].tags?.includes('Control Script');
+    return publicDocument.paths[path][method.toLowerCase()]['x-recut-delivery']?.status === 'contract-only';
   });
   const routes = scanServerRoutes(root, parseFastifyRoutes);
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
-  assert.equal(inventory.contractOnly.length, new Set([...controlScript, ...plannedKeys]).size);
+  assert.equal(inventory.contractOnly.length, new Set([...markedContractOnly, ...plannedKeys]).size);
   assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length);
   assert.doesNotThrow(() => assertRouteCoverage(routes, publicDocument, manifest, undefined, deliveryRegistry));
 

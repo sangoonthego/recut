@@ -211,14 +211,14 @@ test('GCE-TC-006: delivered route is required by coverage; planned semantics hol
     () => assertRouteCoverage(routes.filter(route => route !== operationKey), publicDocument, manifest, undefined, deliveryRegistry),
     /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/generation-context/,
   );
-  // Derived counts: contract-only = Control Script freeze-time operations + still-planned registry operations.
+  // Derived counts: contract-only = operations still marked contract-only (frozen freeze-time operations + still-planned registry operations).
   const planned = deliveryRegistry.entries.filter(e => e.status === 'planned')
     .flatMap(e => e.operations.map(op => `${op.method} ${op.path}`));
-  const controlScript = allOperations.filter(key => {
+  const markedContractOnly = allOperations.filter(key => {
     const [method, path] = key.split(' ');
-    return publicDocument.paths[path][method.toLowerCase()].tags?.includes('Control Script');
+    return publicDocument.paths[path][method.toLowerCase()]['x-recut-delivery']?.status === 'contract-only';
   });
-  assert.equal(inventory.contractOnly.length, new Set([...controlScript, ...planned]).size);
+  assert.equal(inventory.contractOnly.length, new Set([...markedContractOnly, ...planned]).size);
   assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length);
   for (const key of inventory.implemented) assert.ok(routes.includes(key), `Missing implemented route: ${key}`);
 
