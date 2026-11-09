@@ -1001,9 +1001,12 @@ test('ADM-C01: ten admin operations have the approved identity, auth, errors, DT
 });
 
 test('ADM-C02: all 26 pre-admin operations retain their exact audited semantic digests', () => {
+  // Operations added after the admin freeze (project list, product media, GenerationContext export, asset content)
+  // live next to the 26 baseline operations, so the audited set is the admin manifest baseline.
+  const baselineKeys = new Set(adminManifest().baseline.publicOperations.map(o => o.method + ' ' + o.path));
   const old = Object.entries(publicDocument.paths).flatMap(([path, item]) => Object.entries(item)
     .filter(([method]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
-      && path !== '/api/v1/me' && !path.startsWith('/api/v1/admin/'))
+      && baselineKeys.has(method.toUpperCase() + ' ' + path))
     .map(([method, op]) => ({ method: method.toUpperCase(), path, operationId: op.operationId, digest: contractDigest(op) })));
   assert.equal(old.length, 26);
   assert.equal(contractDigest(old), '56b244588be9337b512773d20ad83d84462c42cd064333eefaf3326b41c65cc7');
@@ -1063,17 +1066,21 @@ test('ADM-C05: mutation enums/reason bounds and nullable measurement groups enfo
 
 test('ADM-C06: inventory binds exactly ten adminPlanned operations and the BE route-delivery gate', () => {
   const m = adminManifest();
-  const inv = publicOperationInventory(publicDocument, manifest, undefined, m);
-  assert.equal(inv.implemented.length,21); assert.equal(inv.contractOnly.length,5);
+  const inv = publicOperationInventory(publicDocument, manifest, undefined, undefined, m);
+  // Derived: contract-only = operations still marked contract-only (Control Script and project-list freezes plus any planned registry operation).
+  const operationKeys = Object.entries(publicDocument.paths).flatMap(([path,item]) => Object.keys(item).filter(method => ['get','post','put','patch','delete'].includes(method)).map(method => method.toUpperCase()+' '+path));
+  const marked = operationKeys.filter(key => { const [method,path] = key.split(' '); return publicDocument.paths[path][method.toLowerCase()]['x-recut-delivery']?.status === 'contract-only'; });
+  assert.equal(inv.contractOnly.length, marked.length);
   assert.deepEqual(inv.adminPlanned, adminExpectedOperations.map(([method,path]) => method+' '+path).sort());
-  assert.equal(inv.implemented.length+inv.contractOnly.length+inv.adminPlanned.length,36);
+  assert.equal(inv.implemented.length+inv.contractOnly.length+inv.adminPlanned.length, operationKeys.length);
+  assert.equal(inv.adminPlanned.length, 10);
   assert.deepEqual(m.routeEnforcement, {testFile:'tests/admin-route-delivery.test.ts',createdBy:'ADMIN-BE-01',completedBy:'ADMIN-BE-10'});
   for(const [method,path,id,,deliveredBy] of adminExpectedOperations) {
     const entry=m.publicOperations.find(e=>e.method===method&&e.path===path);
     assert.equal(entry.operationId,id);assert.equal(entry.deliveredBy,deliveredBy);
     assert.equal(entry.digest,contractDigest(adminOperation(publicDocument,method,path)));
   }
-  assertRouteCoverage(inv.implemented,publicDocument,manifest,undefined,m);
+  assertRouteCoverage(inv.implemented,publicDocument,manifest,undefined,undefined,m);
 });
 
 test('ADM-C07: unpinned, drifted, annotated or missing admin operations fail closed; other routes stay required', () => {
@@ -1087,15 +1094,15 @@ test('ADM-C07: unpinned, drifted, annotated or missing admin operations fail clo
     d=>{delete d.paths['/api/v1/me'];},
   ];
   for(const mutate of mutations){const d=clone(publicDocument);mutate(d);
-    assert.throws(()=>publicOperationInventory(d,manifest,undefined,m),/admin|reviewed|digest|operation/i);}
+    assert.throws(()=>publicOperationInventory(d,manifest,undefined,undefined,m),/admin|reviewed|digest|operation/i);}
   for(const path of ['/api/v1/me','/api/v1/admin/users']) {
     const unpinned=clone(m);unpinned.publicOperations=unpinned.publicOperations.filter(e=>e.path!==path);
-    assert.throws(()=>publicOperationInventory(publicDocument,manifest,undefined,unpinned),/admin|pin|digest|registration/i);
+    assert.throws(()=>publicOperationInventory(publicDocument,manifest,undefined,undefined,unpinned),/admin|pin|digest|registration/i);
   }
   const extra=clone(publicDocument);extra.paths['/api/v1/new-standard']={get:{operationId:'newStandard',responses:{}}};
-  const inv=publicOperationInventory(extra,manifest,undefined,m);
+  const inv=publicOperationInventory(extra,manifest,undefined,undefined,m);
   assert.ok(inv.implemented.includes('GET /api/v1/new-standard'));
-  assert.throws(()=>assertRouteCoverage(inv.implemented.filter(k=>k!=='GET /api/v1/new-standard'),extra,manifest,undefined,m),/Missing implemented route/);
+  assert.throws(()=>assertRouteCoverage(inv.implemented.filter(k=>k!=='GET /api/v1/new-standard'),extra,manifest,undefined,undefined,m),/Missing implemented route/);
 });
 
 test('ADM-C09: REVIEW has no approval; FROZEN requires matching explicit pin/approval and detects wire/schema tampering', () => {

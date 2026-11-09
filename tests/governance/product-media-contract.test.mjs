@@ -256,7 +256,7 @@ test('PMC-TC-008: publicOperationInventory: product-media operations are impleme
   const FROZEN_CONTRACT_ONLY = 6;
   assert.equal(markedContractOnly.length, FROZEN_CONTRACT_ONLY + plannedOperations.length);
   assert.equal(inventory.contractOnly.length, markedContractOnly.length);
-  assert.equal(inventory.implemented.length, totalOperations - markedContractOnly.length);
+  assert.equal(inventory.implemented.length, totalOperations - markedContractOnly.length - inventory.adminPlanned.length);
   for (const { method, path } of expectedOperations) {
     assert.ok(inventory.implemented.includes(`${method} ${path}`));
   }

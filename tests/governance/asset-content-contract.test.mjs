@@ -138,7 +138,7 @@ test('ACC-TC-006: inventory counts are derived; planned needs no route, delivere
   const routes = scanServerRoutes(root, parseFastifyRoutes);
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
   assert.equal(inventory.contractOnly.length, new Set([...markedContractOnly, ...plannedKeys]).size);
-  assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length);
+  assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length - inventory.adminPlanned.length);
   assert.doesNotThrow(() => assertRouteCoverage(routes, publicDocument, manifest, undefined, deliveryRegistry));
 
   const [entry] = entries();

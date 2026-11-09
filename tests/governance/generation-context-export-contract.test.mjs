@@ -219,7 +219,7 @@ test('GCE-TC-006: delivered route is required by coverage; planned semantics hol
     return publicDocument.paths[path][method.toLowerCase()]['x-recut-delivery']?.status === 'contract-only';
   });
   assert.equal(inventory.contractOnly.length, new Set([...markedContractOnly, ...planned]).size);
-  assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length);
+  assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length - inventory.adminPlanned.length);
   for (const key of inventory.implemented) assert.ok(routes.includes(key), `Missing implemented route: ${key}`);
 
   // b. Planned semantics preserved on clones: marker restored and registry entry set back to planned.
