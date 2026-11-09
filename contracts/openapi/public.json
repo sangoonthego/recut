@@ -2084,10 +2084,6 @@
         "operationId": "getGenerationContext",
         "summary": "Export the assembled GenerationContext with its inspector report",
         "description": "Read-only; never mutates project, script, media or job state. The server assembles the GenerationContextV1 document from the selected Angle, approved Control Script and ready product media and runs the frozen inspector. 200 is returned even when report.contractReady is false: read report.issues. contractReady means the context is semantically valid under the frozen schema, never that asset bytes were verified (executionReady is always false). 409 means a prerequisite is missing, stale or inconsistent.",
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-GENCTX-EXPORT-01",
-          "status": "contract-only"
-        },
         "parameters": [
           {
             "name": "projectId",

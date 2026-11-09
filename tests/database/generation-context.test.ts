@@ -311,4 +311,169 @@ describe('BE-GENCTX-01 / BE-GENCTX-02: GenerationContextV1 assembly on owned Pos
     assert.equal(second.report.contractReady, true);
     assert.deepEqual(await tableCounts(ready.project.id), before);
   });
+
+  it('GCX-BE-009: GET /api/v1/projects/:projectId/generation-context after full approved pipeline + real upload returns 200, contractReady true, matching sha256, and contract-valid body with no storage details', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const heroBytes = await pngBytes(8, 8, 220);
+    const expectedSha = createHash('sha256').update(heroBytes).digest('hex');
+    const uploaded = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gcx-be-009-hero',
+      bytes: heroBytes,
+      originalFilename: 'hero-serum.png',
+    });
+    const assetRowResult = await database.pool.query(
+      'select a.id from assets a join product_media pm on pm.asset_id = a.id where pm.id = $1',
+      [uploaded.media.id],
+    );
+    const realAssetId = assetRowResult.rows[0]!.id as string;
+
+    const response = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.equal(response.headers['x-content-type-options'], 'nosniff');
+
+    const body = response.json() as {
+      context: Record<string, unknown>;
+      report: { schemaValid: boolean; semanticValid: boolean; contractReady: boolean; executionReady: boolean; issues: unknown[]; deferredChecks: string[] };
+    };
+    validateContract('GenerationContextExport', body);
+    validateContract('GenerationContextV1', body.context);
+    assert.equal(body.report.schemaValid, true);
+    assert.equal(body.report.semanticValid, true);
+    assert.equal(body.report.contractReady, true);
+    assert.equal(body.report.executionReady, false);
+    assert.deepEqual(body.report.issues, []);
+
+    const assets = body.context.assets as Array<Record<string, unknown>>;
+    assert.equal(assets.length, 1);
+    assert.deepEqual(assets[0], {
+      id: realAssetId,
+      role: 'hero',
+      reference: { kind: 'backend-asset', assetId: realAssetId },
+      mediaType: 'image/png',
+      required: true,
+      sha256: expectedSha,
+    });
+
+    const serialized = JSON.stringify(body);
+    for (const forbidden of ['recut/', 'storage_key', 'publicId', 'cloudinary']) {
+      assert.equal(serialized.toLowerCase().includes(forbidden.toLowerCase()), false, `must not leak ${forbidden}`);
+    }
+  });
+
+  it('GCX-BE-010: GET /api/v1/projects/:projectId/generation-context without a hero returns 200 with contractReady false and GC_ASSET_NOT_READY', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+
+    const response = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.equal(response.headers['x-content-type-options'], 'nosniff');
+
+    const body = response.json() as {
+      context: Record<string, unknown>;
+      report: { schemaValid: boolean; semanticValid: boolean; contractReady: boolean; executionReady: boolean; issues: Array<{ code: string; path: string }> };
+    };
+    validateContract('GenerationContextExport', body);
+    assert.equal(body.report.schemaValid, true);
+    assert.equal(body.report.semanticValid, false);
+    assert.equal(body.report.contractReady, false);
+    assert.equal(body.report.executionReady, false);
+    assert.deepEqual(body.report.issues, [{ code: 'GC_ASSET_NOT_READY', path: '/assets' }]);
+    assert.deepEqual(body.context.assets, []);
+  });
+
+  it('GCX-BE-011: GET /api/v1/projects/:projectId/generation-context without an approved script returns 409 SCRIPT_NOT_APPROVED', async () => {
+    const ready = await readyProject();
+    const response = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    assert.equal(response.statusCode, 409, response.body);
+    const body = response.json() as { code: string };
+    validateContract('Error', body);
+    assert.equal(body.code, 'SCRIPT_NOT_APPROVED');
+  });
+
+  it('GCX-BE-012: GET /api/v1/projects/:projectId/generation-context after re-confirming Setup returns 409 SCRIPT_NOT_APPROVED', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const setups = assembled.creativeSetupService!;
+    await setups.confirmSetup(owners[0], (await setups.saveSetup(owners[0], ready.project.id, setupBody('Changed ' + randomUUID()))).id);
+
+    const response = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    assert.equal(response.statusCode, 409, response.body);
+    const body = response.json() as { code: string };
+    validateContract('Error', body);
+    assert.equal(body.code, 'SCRIPT_NOT_APPROVED');
+  });
+
+  it('GCX-BE-013: GET /api/v1/projects/:projectId/generation-context by another owner returns 404 NOT_FOUND with no leak', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    const heroBytes = await pngBytes(6, 6, 210);
+    const heroSha = createHash('sha256').update(heroBytes).digest('hex');
+    const uploaded = await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gcx-be-013-hero',
+      bytes: heroBytes,
+    });
+
+    const response = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: { authorization: 'Bearer ' + tokens[1] },
+    });
+    assert.equal(response.statusCode, 404, response.body);
+    const body = response.json() as { code: string };
+    validateContract('Error', body);
+    assert.equal(body.code, 'NOT_FOUND');
+    assert.equal(response.body.includes(PRODUCT_NAME), false);
+    assert.equal(response.body.includes(ready.project.id), false);
+    assert.equal(response.body.includes(uploaded.media.id), false);
+    assert.equal(response.body.includes(heroSha), false);
+  });
+
+  it('GCX-BE-014: repeated GET /api/v1/projects/:projectId/generation-context calls leave all rows byte-identical', async () => {
+    const ready = await readyProject();
+    await approveScript(ready.project.id);
+    await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gcx-be-014-hero',
+      bytes: await pngBytes(6, 6, 90),
+    });
+    await assembled.productMediaService.upload(owners[0], ready.project.id, {
+      idempotencyKey: 'gcx-be-014-gallery',
+      bytes: await pngBytes(4, 6, 130),
+    });
+
+    const before = await tableCounts(ready.project.id);
+    const first = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    const second = await assembled.app.inject({
+      method: 'GET',
+      url: '/api/v1/projects/' + ready.project.id + '/generation-context',
+      headers: auth,
+    });
+    assert.equal(first.statusCode, 200, first.body);
+    assert.equal(second.statusCode, 200, second.body);
+    assert.equal((first.json() as { report: { contractReady: boolean } }).report.contractReady, true);
+    assert.equal((second.json() as { report: { contractReady: boolean } }).report.contractReady, true);
+    assert.deepEqual(await tableCounts(ready.project.id), before);
+  });
 });

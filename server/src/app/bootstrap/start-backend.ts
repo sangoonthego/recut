@@ -70,7 +70,11 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
-    app = buildFastifyApp({ ...composition.services, productMedia: productMedia.productMedia },
+    app = buildFastifyApp({
+      ...composition.services,
+      productMedia: productMedia.productMedia,
+      generationContext: composition.generationContext,
+    },
       { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
       { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
     return {

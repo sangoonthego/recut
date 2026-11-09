@@ -5,6 +5,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { registerProductMediaRoutes, type ProductMediaService } from './modules/product-media';
+import { registerGenerationContextRoutes, type GenerationContextService } from './modules/generation-context';
 import { AppError } from './shared/errors';
 
 function assertEmptyConfirmationBody(body: unknown): void {
@@ -23,6 +24,7 @@ export interface FastifyAppServices {
   creativeAngle?: CreativeAngleApplicationService;
   controlScript?: ControlScriptService;
   productMedia?: ProductMediaService;
+  generationContext?: GenerationContextService;
 }
 
 export function buildFastifyApp(
@@ -44,6 +46,8 @@ export function buildFastifyApp(
   if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
   const productMediaService = 'productMedia' in serviceOrServices ? serviceOrServices.productMedia : undefined;
   if (productMediaService) registerProductMediaRoutes(app, productMediaService);
+  const generationContextService = 'generationContext' in serviceOrServices ? serviceOrServices.generationContext : undefined;
+  if (generationContextService) registerGenerationContextRoutes(app, generationContextService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

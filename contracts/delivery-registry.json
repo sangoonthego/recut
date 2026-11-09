@@ -64,13 +64,13 @@
     },
     {
       "taskId": "CONTRACT-GENCTX-EXPORT-01",
-      "status": "planned",
+      "status": "delivered",
       "operations": [
         {
           "method": "GET",
           "path": "/api/v1/projects/{projectId}/generation-context",
           "operationId": "getGenerationContext",
-          "digest": "e9103199ece829fc0c656b91779da70ce7c9da1d4f54915c184e180be0b60ad4"
+          "digest": "505ddcd841d77453b4070511b7e4797db255d83d69513495e9079bef5b352d5e"
         }
       ],
       "definitions": {},

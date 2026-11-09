@@ -166,12 +166,12 @@ test('GCE-TC-004: getGenerationContext has the exact method/path/operationId, in
   }
 });
 
-test('GCE-TC-005: planned marker present; registry entry digests match; planned operation counts as contract-only', () => {
-  assert.deepEqual(operation()['x-recut-delivery'], { taskId: TASK_ID, status: 'contract-only' });
+test('GCE-TC-005: delivered state: marker absent; registry entry delivered with the marker-free digest; component digests match', () => {
+  assert.equal(operation()['x-recut-delivery'], undefined, 'delivered operation carries no delivery marker');
   const entries = deliveryRegistry.entries.filter(entry => entry.taskId === TASK_ID);
   assert.equal(entries.length, 1);
   const [entry] = entries;
-  assert.equal(entry.status, 'planned');
+  assert.equal(entry.status, 'delivered');
   assert.deepEqual(entry.operations, [{
     method: 'GET', path: OP_PATH, operationId: 'getGenerationContext', digest: contractDigest(operation()),
   }]);
@@ -183,28 +183,37 @@ test('GCE-TC-005: planned marker present; registry entry digests match; planned 
   }
   assert.equal(internalDocument.components.schemas.GenerationContextExport, undefined);
 
-  // No planned operation anywhere in the registry may lack its marker.
-  for (const planned of deliveryRegistry.entries.filter(e => e.status === 'planned')) {
-    for (const op of planned.operations) {
+  // Every still-planned registry operation must keep its marker; delivered ones must not carry one.
+  for (const registered of deliveryRegistry.entries) {
+    for (const op of registered.operations) {
       const live = publicDocument.paths[op.path]?.[op.method.toLowerCase()];
-      assert.deepEqual(live?.['x-recut-delivery'], { taskId: planned.taskId, status: 'contract-only' }, op.operationId);
+      assert.deepEqual(live?.['x-recut-delivery'],
+        registered.status === 'planned' ? { taskId: registered.taskId, status: 'contract-only' } : undefined, op.operationId);
     }
   }
   const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
-  assert.ok(inventory.contractOnly.includes(`GET ${OP_PATH}`));
-  assert.ok(!inventory.implemented.includes(`GET ${OP_PATH}`));
+  assert.ok(inventory.implemented.includes(`GET ${OP_PATH}`));
+  assert.ok(!inventory.contractOnly.includes(`GET ${OP_PATH}`));
 });
 
-test('GCE-TC-006: planned operation needs no route; route coverage passes and every implemented operation has a live route', () => {
-  const routes = scanServerRoutes(root, parseFastifyRoutes);
-  assert.doesNotThrow(() => assertRouteCoverage(routes, publicDocument, manifest, undefined, deliveryRegistry));
-  assert.ok(!routes.includes(`GET ${OP_PATH}`), 'no route may exist yet for the planned operation');
-  const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
+test('GCE-TC-006: delivered route is required by coverage; planned semantics hold hermetically with and without a route', () => {
+  const operationKey = `GET ${OP_PATH}`;
   const allOperations = Object.entries(publicDocument.paths).flatMap(([path, item]) => Object.keys(item)
     .filter(method => METHODS.includes(method)).map(method => `${method.toUpperCase()} ${path}`));
+
+  // a. Delivered state with the real contract, registry and scanned routes.
+  const routes = scanServerRoutes(root, parseFastifyRoutes);
+  assert.doesNotThrow(() => assertRouteCoverage(routes, publicDocument, manifest, undefined, deliveryRegistry));
+  const inventory = publicOperationInventory(publicDocument, manifest, undefined, deliveryRegistry);
+  assert.ok(inventory.implemented.includes(operationKey));
+  assert.ok(routes.includes(operationKey), 'the delivered operation must have a live route');
+  assert.throws(
+    () => assertRouteCoverage(routes.filter(route => route !== operationKey), publicDocument, manifest, undefined, deliveryRegistry),
+    /Missing implemented route: GET \/api\/v1\/projects\/\{projectId\}\/generation-context/,
+  );
+  // Derived counts: contract-only = Control Script freeze-time operations + still-planned registry operations.
   const planned = deliveryRegistry.entries.filter(e => e.status === 'planned')
     .flatMap(e => e.operations.map(op => `${op.method} ${op.path}`));
-  // Derived: every operation that is neither planned in the registry nor a Control Script freeze-time operation is implemented.
   const controlScript = allOperations.filter(key => {
     const [method, path] = key.split(' ');
     return publicDocument.paths[path][method.toLowerCase()].tags?.includes('Control Script');
@@ -212,6 +221,22 @@ test('GCE-TC-006: planned operation needs no route; route coverage passes and ev
   assert.equal(inventory.contractOnly.length, new Set([...controlScript, ...planned]).size);
   assert.equal(inventory.implemented.length, allOperations.length - inventory.contractOnly.length);
   for (const key of inventory.implemented) assert.ok(routes.includes(key), `Missing implemented route: ${key}`);
+
+  // b. Planned semantics preserved on clones: marker restored and registry entry set back to planned.
+  const plannedDocument = clone(publicDocument);
+  plannedDocument.paths[OP_PATH].get['x-recut-delivery'] = { taskId: TASK_ID, status: 'contract-only' };
+  const plannedRegistry = clone(deliveryRegistry);
+  const plannedEntry = plannedRegistry.entries.find(entry => entry.taskId === TASK_ID);
+  plannedEntry.status = 'planned';
+  plannedEntry.operations[0].digest = contractDigest(plannedDocument.paths[OP_PATH].get);
+  const plannedInventory = publicOperationInventory(plannedDocument, manifest, undefined, plannedRegistry);
+  assert.ok(plannedInventory.contractOnly.includes(operationKey));
+  assert.ok(!plannedInventory.implemented.includes(operationKey));
+  assert.equal(plannedInventory.contractOnly.length, inventory.contractOnly.length + 1);
+  assert.doesNotThrow(() => assertRouteCoverage(routes, plannedDocument, manifest, undefined, plannedRegistry),
+    'planned operation may have a route');
+  assert.doesNotThrow(() => assertRouteCoverage(routes.filter(route => route !== operationKey),
+    plannedDocument, manifest, undefined, plannedRegistry), 'planned operation needs no route');
 });
 
 test('GCE-TC-007: foundation.json, generation-context-v1.json and contracts/frozen/** are byte-identical to HEAD', () => {

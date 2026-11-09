@@ -6,3 +6,4 @@ export type { ProductImageSource } from './application/ports/product-image-sourc
 export type { GenerationContextReport, GenerationContextValidator } from './application/ports/context-validator';
 export { GenerationContextService } from './application/use-cases/generation-context-service';
 export type { GenerationContextResult, GenerationContextServiceOptions } from './application/use-cases/generation-context-service';
+export { registerGenerationContextRoutes } from './adapters/inbound/http/routes';
