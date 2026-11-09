@@ -1,0 +1,33 @@
+# Kaggle isolated CPython3.12 only; never install into repository or notebook host.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.8.0+cu126
+torchvision==0.23.0+cu126
+torchaudio==2.8.0+cu126
+torchsde==0.2.6
+numpy==2.2.6
+einops==0.8.1
+transformers==4.56.2
+tokenizers==0.22.0
+huggingface-hub==0.34.4
+sentencepiece==0.2.1
+safetensors==0.6.2
+aiohttp==3.12.15
+yarl==1.20.1
+PyYAML==6.0.2
+Pillow==11.3.0
+scipy==1.16.2
+tqdm==4.67.1
+psutil==7.1.0
+alembic==1.16.5
+SQLAlchemy==2.0.43
+av==15.1.0
+kornia==0.8.1
+spandrel==0.4.1
+soundfile==0.13.1
+pydantic==2.11.9
+pydantic-settings==2.10.1
+gguf==0.17.1
+protobuf==6.32.1
+comfyui-frontend-package==1.25.11
+comfyui-workflow-templates==0.1.78
+comfyui-embedded-docs==0.2.6

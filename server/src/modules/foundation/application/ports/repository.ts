@@ -1,11 +1,29 @@
 import type { JsonObject, JobStatus, JobStatusChanges, CreateUserInput, CreateProjectInput, CreateProductInput, AppendProductProfileInput, CreateJobInput, CreateAiRunInput, ReplayResult } from '../../domain/records';
 
+export interface OwnedProjectListRow {
+  id: string;
+  title: string;
+  createdAt: Date;
+  updatedAt: Date;
+  cursorAt: string;
+  hasApprovedProfile: boolean;
+  hasApprovedSetup: boolean;
+  hasCurrentAngle: boolean;
+  hasCurrentScript: boolean;
+}
+
+export interface ProjectListCursor {
+  updatedAt: string;
+  id: string;
+}
+
 export interface FoundationRepository {
   withTransaction<T>(work: (repository: FoundationRepository) => Promise<T>): Promise<T>;
   createUser(input: CreateUserInput): Promise<unknown>;
   findUser(userId: string): Promise<unknown | undefined>;
   createProject(input: CreateProjectInput): Promise<ReplayResult<unknown>>;
   findOwnedProject(projectId: string, ownerUserId: string): Promise<unknown | undefined>;
+  listOwnedProjects(ownerUserId: string, query: string | null, cursor?: ProjectListCursor): Promise<OwnedProjectListRow[]>;
   updateProjectWorkflow(projectId: string, status: string, currentStage: string): Promise<unknown | undefined>;
   createProduct(input: CreateProductInput): Promise<ReplayResult<unknown>>;
   getProductByProject(projectId: string): Promise<unknown | undefined>;

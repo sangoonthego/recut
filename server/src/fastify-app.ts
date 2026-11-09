@@ -6,6 +6,8 @@ import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from 
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { registerProductMediaRoutes, type ProductMediaService } from './modules/product-media';
 import { registerGenerationContextRoutes, type GenerationContextService } from './modules/generation-context';
+import type { ListProjectsUseCase } from './modules/foundation/application/use-cases/list-projects';
+import { registerProjectListRoutes } from './modules/foundation/adapters/inbound/http/project-list-routes';
 import { AppError } from './shared/errors';
 
 function assertEmptyConfirmationBody(body: unknown): void {
@@ -20,6 +22,7 @@ export type { AuthConfig, AuthOptions, UserProvisioner } from './app/server/http
 
 export interface FastifyAppServices {
   productProfile: ProductProfileApplicationService;
+  projectList?: ListProjectsUseCase;
   creativeSetup?: CreativeSetupApplicationService;
   creativeAngle?: CreativeAngleApplicationService;
   controlScript?: ControlScriptService;
@@ -38,6 +41,7 @@ export function buildFastifyApp(
   const creativeSetupService = 'creativeSetup' in serviceOrServices ? serviceOrServices.creativeSetup : creativeSetupParam;
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
   const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
+  const projectListService = 'projectList' in serviceOrServices ? serviceOrServices.projectList : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
     controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
       : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
@@ -48,6 +52,7 @@ export function buildFastifyApp(
   if (productMediaService) registerProductMediaRoutes(app, productMediaService);
   const generationContextService = 'generationContext' in serviceOrServices ? serviceOrServices.generationContext : undefined;
   if (generationContextService) registerGenerationContextRoutes(app, generationContextService);
+  if (projectListService) registerProjectListRoutes(app, projectListService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

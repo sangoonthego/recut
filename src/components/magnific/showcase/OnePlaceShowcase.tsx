@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { CreativeSuiteScene } from './CreativeSuiteScene';
 import { DesktopScene } from './DesktopScene';
@@ -54,6 +55,7 @@ export function OnePlaceShowcase({
   initialTab = 'creative-suite',
   onTabChange,
 }: OnePlaceShowcaseProps) {
+  const { translate, language } = useLandingLanguage();
   const [activeTab, setActiveTab] = useState<ShowcaseCategory>(initialTab);
   const [renderedTab, setRenderedTab] = useState<ShowcaseCategory>(initialTab);
   const [animState, setAnimState] = useState<'idle' | 'exit' | 'enter'>('idle');
@@ -105,7 +107,7 @@ export function OnePlaceShowcase({
 
   useLayoutEffect(() => {
     updateIndicator();
-  }, [updateIndicator]);
+  }, [updateIndicator, language]);
 
   useEffect(() => {
     window.addEventListener('resize', updateIndicator);
@@ -199,14 +201,10 @@ export function OnePlaceShowcase({
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12 text-center">
         {/* Section Heading: 44px bold on desktop, 32px on mobile */}
-        <h2 className="text-[32px] sm:text-[38px] lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">
-          One place to create anything
-        </h2>
+        <h2 className="text-[32px] sm:text-[38px] lg:text-[44px] font-bold text-[#1C1917] tracking-tight leading-[1.15]">{translate("One place to create anything")}</h2>
 
         {/* Section Subtitle */}
-        <p className="mt-3 sm:mt-4 text-base sm:text-lg lg:text-[18px] text-[#57534E] font-normal leading-relaxed max-w-2xl mx-auto">
-          Pick your starting point. Every tool, every model, every format.
-        </p>
+        <p className="mt-3 sm:mt-4 text-base sm:text-lg lg:text-[18px] text-[#57534E] font-normal leading-relaxed max-w-2xl mx-auto">{translate("Pick your starting point. Every tool, every model, every format.")}</p>
 
         {/* Category Selector Pill Bar */}
         <div className="mt-8 sm:mt-10 flex justify-center w-full">
@@ -237,6 +235,8 @@ export function OnePlaceShowcase({
                       else tabRefs.current.delete(tab.id);
                     }}
                     type="button"
+                    aria-label={`${translate(tab.label)}${tab.isNew ? ` ${translate('New')}` : ''}`}
+                    aria-pressed={isActive}
                     onClick={() => handleSelectTab(tab.id)}
                     className={`relative z-10 inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full text-sm font-medium transition-colors duration-200 cursor-pointer ${
                       isActive
@@ -244,7 +244,7 @@ export function OnePlaceShowcase({
                         : 'text-[#18181B] hover:text-black hover:bg-stone-50/60'
                     }`}
                   >
-                    <span>{tab.label}</span>
+                    <span>{translate(tab.label)}</span>
                     {tab.isNew && (
                       <span
                         className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors duration-200 ${
@@ -252,9 +252,7 @@ export function OnePlaceShowcase({
                             ? 'bg-white/20 text-white'
                             : 'bg-[#FCE7F3] text-[#DB2777]'
                         }`}
-                      >
-                        New
-                      </span>
+                      >{translate("New")}</span>
                     )}
                   </button>
                 );

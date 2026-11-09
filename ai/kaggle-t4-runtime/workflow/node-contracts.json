@@ -1,0 +1,365 @@
+{
+  "format": "recut-comfy-source-contract-v1",
+  "limitation": "Conservative subset derived from pinned source; live installed /object_info validation is mandatory before submit. This is not a live node-registry dump.",
+  "template": {
+    "url": "https://github.com/Comfy-Org/workflow_templates/blob/8f712b99e950a22cd60a04a73683c4fd370a6996/templates/video_wan2_2_5B_ti2v.json",
+    "revision": "8f712b99e950a22cd60a04a73683c4fd370a6996",
+    "sha256": "c6852ae659ffeeac5bce8b385c52db33b07f07062d83081caefe575f272e4b8b"
+  },
+  "evidence": [
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/nodes.py",
+      "sha256": "207cba7144e572dfe02e7584680ef18f9978f77bfce8705afd653053921a1e5b"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy_extras/nodes_wan.py",
+      "sha256": "13b0d5d2c5fc99b132a9beeae963a46e9dd33e8caa0ee56e253b9896f4cc09eb"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy_extras/nodes_video.py",
+      "sha256": "a5b7a20b14fe278c9d09302b579afa0ef2c9f427e10e5af11f91387712e2e820"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy_extras/nodes_model_advanced.py",
+      "sha256": "b76ffbdc3abbca23f6ddb951b07088749f2b088c71618f03993bac0dd9249005"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy/cli_args.py",
+      "sha256": "403f75fad8c9ffd0cd6e28531e5bafc5c4024eef868b232f6f95ca40e1ebbb20"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy/ops.py",
+      "sha256": "ac2239cbed584622d77fb42bf0065b34807285f2ef3e22096735e2f1995f9754"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy/text_encoders/wan.py",
+      "sha256": "d103885a0b9fb1742118c4d955de4298ad06abb9be94af64fcf4d0f38acaa9a0"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy/samplers.py",
+      "sha256": "91dd6387f365c77e55176278a4a4ed5309e6a34bc9956b56e7e1b962cfdc2810"
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/blob/72212fef660bcd7d9702fa52011d089c027a64d8/comfy_api/latest/_util/video_types.py",
+      "sha256": "72e120fb3f33cda82c1242c0b081bac5100f71996549b255391e9b8ec9c8edb3"
+    },
+    {
+      "url": "https://github.com/city96/ComfyUI-GGUF/blob/be2a08330d7ec232d684e50ab938870d7529471e/nodes.py",
+      "sha256": "afb24f3fa2a59e3af9e2169c8ac97bdbcc3e22486661e5a521103907da1e5619"
+    },
+    {
+      "url": "https://github.com/city96/ComfyUI-GGUF/blob/be2a08330d7ec232d684e50ab938870d7529471e/loader.py",
+      "sha256": "8258d0fabf01502c6a4c07c7ca8c1a39b5819165230026473686b222f789ae4d"
+    }
+  ],
+  "nodes": {
+    "UnetLoaderGGUF": {
+      "input": {
+        "required": {
+          "unet_name": [
+            [
+              "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+            ]
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "CLIPLoader": {
+      "input": {
+        "required": {
+          "clip_name": [
+            [
+              "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+            ]
+          ],
+          "type": [
+            [
+              "wan"
+            ]
+          ]
+        },
+        "optional": {
+          "device": [
+            [
+              "default",
+              "cpu"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "CLIP"
+      ]
+    },
+    "VAELoader": {
+      "input": {
+        "required": {
+          "vae_name": [
+            [
+              "wan2.2_vae.safetensors"
+            ]
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "VAE"
+      ]
+    },
+    "LoadImage": {
+      "input": {
+        "required": {
+          "image": [
+            [
+              "recut-model-input.png"
+            ]
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "IMAGE",
+        "MASK"
+      ]
+    },
+    "CLIPTextEncode": {
+      "input": {
+        "required": {
+          "text": [
+            "STRING"
+          ],
+          "clip": [
+            "CLIP"
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "CONDITIONING"
+      ]
+    },
+    "ModelSamplingSD3": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "shift": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100
+            }
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "Wan22ImageToVideoLatent": {
+      "input": {
+        "required": {
+          "vae": [
+            "VAE"
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 16384
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096
+            }
+          ]
+        },
+        "optional": {
+          "start_image": [
+            "IMAGE"
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "KSampler": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "seed": [
+            "INT",
+            {
+              "min": 0,
+              "max": 18446744073709552000
+            }
+          ],
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 10000
+            }
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100
+            }
+          ],
+          "sampler_name": [
+            [
+              "uni_pc"
+            ]
+          ],
+          "scheduler": [
+            [
+              "simple"
+            ]
+          ],
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "latent_image": [
+            "LATENT"
+          ],
+          "denoise": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1
+            }
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "VAEDecodeTiled": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ],
+          "vae": [
+            "VAE"
+          ],
+          "tile_size": [
+            "INT",
+            {
+              "min": 64,
+              "max": 4096
+            }
+          ],
+          "overlap": [
+            "INT",
+            {
+              "min": 0,
+              "max": 4096
+            }
+          ],
+          "temporal_size": [
+            "INT",
+            {
+              "min": 8,
+              "max": 4096
+            }
+          ],
+          "temporal_overlap": [
+            "INT",
+            {
+              "min": 4,
+              "max": 4096
+            }
+          ]
+        },
+        "optional": {}
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "CreateVideo": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "fps": [
+            "FLOAT",
+            {
+              "min": 1,
+              "max": 120
+            }
+          ]
+        },
+        "optional": {
+          "audio": [
+            "AUDIO"
+          ]
+        }
+      },
+      "output": [
+        "VIDEO"
+      ]
+    },
+    "SaveVideo": {
+      "input": {
+        "required": {
+          "video": [
+            "VIDEO"
+          ],
+          "filename_prefix": [
+            "STRING"
+          ],
+          "format": [
+            [
+              "auto",
+              "mp4"
+            ]
+          ],
+          "codec": [
+            [
+              "auto",
+              "h264"
+            ]
+          ]
+        },
+        "optional": {}
+      },
+      "output": []
+    }
+  }
+}

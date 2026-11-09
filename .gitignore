@@ -43,3 +43,7 @@ playwright-report/
 *.png
 !ai/evaluation/fixtures/generation-context-v1/serum-minimal/assets/product-hero.png
 !ai/evaluation/fixtures/generation-context-v1/serum-enriched-v2/assets/product-hero.png
+# Reproducible persistent delivery artifacts; retained on disk, never source authority.
+ai/export/
+!ai/kaggle-runtime/runtime/requirements.txt
+!ai/kaggle-t4-runtime/runtime/requirements.txt

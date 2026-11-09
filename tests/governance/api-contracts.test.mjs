@@ -7,12 +7,15 @@ import { fileURLToPath } from 'node:url';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import ts from 'typescript';
 import { assertGeneratedCurrent, validateJsonSchemas, publicOperationInventory, assertRouteCoverage, scanServerRoutes } from '../../scripts/contracts.mjs';
+import * as contractTools from '../../scripts/contracts.mjs';
 import { analyzeSources } from '../../scripts/check-boundaries.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = path => readFileSync(resolve(root, path), 'utf8');
 const foundation = JSON.parse(read('contracts/schemas/foundation.json'));
 const freeze = JSON.parse(read('contracts/frozen/control-script-v1.json'));
+const projectListFreeze = JSON.parse(read('contracts/frozen/project-list-v1.json'));
+const mvpFreeze = JSON.parse(read('contracts/frozen/control-script-mvp-v1.2.json'));
 const documents = ['public', 'internal-ai'].map(name => ({
   url: new URL(`../../contracts/openapi/${name}.json`, import.meta.url).href,
   document: JSON.parse(read(`contracts/openapi/${name}.json`)),
@@ -34,6 +37,28 @@ const standaloneSchemas = [
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {
   validateJsonSchemas(foundation, documents, standaloneSchemas);
+});
+
+test('PL-CG-001: exact project-list successor accepts only the reviewed additive wire', () => {
+  assert.equal(typeof contractTools.validateProjectListSuccessor, 'function');
+  assert.doesNotThrow(() => contractTools.validateProjectListSuccessor(documents[0].document,
+    projectListFreeze, mvpFreeze));
+  const changed = structuredClone(documents[0].document);
+  changed.paths['/api/v1/projects'].get.responses['200'].description = 'forged';
+  assert.throws(() => contractTools.validateProjectListSuccessor(changed, projectListFreeze, mvpFreeze),
+    /project-list.*drift|operation drift/i);
+});
+
+test('PL-CG-002: changed, forged or missing project-list manifest is rejected', () => {
+  assert.equal(typeof contractTools.validateProjectListSuccessor, 'function');
+  const forged = structuredClone(projectListFreeze);
+  forged.activation.addedPublicOperations[0].digest = '0'.repeat(64);
+  assert.throws(() => contractTools.validateProjectListSuccessor(documents[0].document, forged, mvpFreeze),
+    /manifest|drift/i);
+  const removed = structuredClone(documents[0].document);
+  delete removed.components.schemas.ProjectListPage;
+  assert.throws(() => contractTools.validateProjectListSuccessor(removed, projectListFreeze, mvpFreeze),
+    /component|drift/i);
 });
 
 test('invalid OpenAPI structure is rejected independently of type generation', async () => {
@@ -109,21 +134,26 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
   const inventory = publicOperationInventory(documents[0].document, freeze);
   const plannedSet = new Set(inventory.contractOnly);
   assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
-  // Derived from the contract and registry, not hardcoded: contract-only = Control Script freeze-time operations
-  // (tagged "Control Script", still marked contract-only) plus every planned registry operation.
+  // Derived from the contract and registry, not hardcoded: contract-only = the frozen freeze-time operations
+  // (five Control Script operations plus the project-list freeze, still marked contract-only) plus every planned
+  // registry operation.
   const publicDoc = documents[0].document;
   const registry = JSON.parse(read('contracts/delivery-registry.json'));
   const plannedOps = registry.entries.filter(entry => entry.status === 'planned')
     .flatMap(entry => entry.operations.map(op => `${op.method} ${op.path}`));
-  const controlScriptOps = Object.entries(publicDoc.paths).flatMap(([path, item]) => Object.entries(item)
+  const markedOps = Object.entries(publicDoc.paths).flatMap(([path, item]) => Object.entries(item)
     .filter(([method, op]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
-      && op.tags?.includes('Control Script') && op['x-recut-delivery']?.status === 'contract-only')
-    .map(([method]) => `${method.toUpperCase()} ${path}`));
+      && op['x-recut-delivery']?.status === 'contract-only')
+    .map(([method, op]) => ({ key: `${method.toUpperCase()} ${path}`, tags: op.tags ?? [] })));
+  const controlScriptOps = markedOps.filter(op => op.tags.includes('Control Script')).map(op => op.key);
   const allOps = operations(publicDoc);
-  const expectedContractOnly = [...new Set([...controlScriptOps, ...plannedOps])].sort();
+  const expectedContractOnly = [...new Set(markedOps.map(op => op.key))].sort();
   assert.equal(controlScriptOps.length, 5, 'five Control Script freeze-time operations stay contract-only');
+  assert.ok(inventory.contractOnly.includes('GET /api/v1/projects'), 'project-list freeze stays contract-only');
+  assert.deepEqual(plannedOps.filter(key => !expectedContractOnly.includes(key)), [],
+    'every planned registry operation carries its contract-only marker');
   assert.deepEqual([...inventory.contractOnly].sort(), expectedContractOnly);
-  assert.equal(inventory.contractOnly.length, controlScriptOps.length + plannedOps.length);
+  assert.equal(inventory.contractOnly.length, controlScriptOps.length + 1 + plannedOps.length);
   assert.equal(inventory.implemented.length, allOps.length - expectedContractOnly.length);
   assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), allOps);
 });

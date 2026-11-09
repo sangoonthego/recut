@@ -11,6 +11,7 @@ import { ProductStagePage, ProductStageRedirect } from '@/features/product';
 import { CreativeSettingsPage } from '@/features/creative-setup';
 import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
 import { CreativeAnglePage } from '@/features/creative-angle';
+import { ControlScriptPage } from '@/features/control-script';
 import { GenerationUnavailablePage } from '@/features/generation-workflow';
 import { ScriptPage } from '@/pages/ScriptPage';
 import { VariantsPage } from '@/pages/VariantsPage';
@@ -161,7 +162,7 @@ export function AppRouter() {
           <Route path="projects/demo/angles" element={<RouteGuard><ContentAnglesPage /></RouteGuard>} />
           <Route path="projects/:projectId/angles" element={<CreativeAnglePage />} />
           <Route path="projects/demo/script" element={<RouteGuard><ScriptPage /></RouteGuard>} />
-          <Route path="projects/:projectId/script" element={<GenerationUnavailablePage />} />
+          <Route path="projects/:projectId/script" element={<ControlScriptPage />} />
           <Route path="projects/demo/variants" element={<RouteGuard><VariantsPage /></RouteGuard>} />
           <Route path="projects/:projectId/variants" element={<GenerationUnavailablePage />} />
           <Route path="projects/demo/decompose" element={<RouteGuard><DecomposePage /></RouteGuard>} />

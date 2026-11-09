@@ -41,6 +41,36 @@ export function angleBatchState(id = 'project-1', ready = false, generationId = 
   return { ...context, candidates, controlScriptReady: ready, job: { id: generationId, projectId: id, state: 'SUCCEEDED',
     attempt: 1, result: { kind: 'CREATIVE_ANGLE_SET', id: candidates[0].id, version: batch }, createdAt: timestamp, updatedAt: timestamp } };
 }
+export function scriptState(id = 'project-1', phase: 'empty' | 'draft' | 'approved' = 'draft'):
+  components['schemas']['ControlScriptState'] {
+  const selected = angleBatchState(id, true).candidates[1];
+  const context = { profileId: `profile-${id}`, profileVersion: 1, setupId: `setup-${id}`, setupVersion: 1,
+    angleId: selected.id, angleBatch: selected.batch, angleGenerationId: selected.generationId,
+    contextDigest: 'a'.repeat(64) };
+  const script: components['schemas']['ControlScript'] = {
+    id: `script-${id}`, projectId: id, version: 1, revision: 1, status: phase === 'approved' ? 'approved' : 'draft',
+    context, jobId: `script-job-${id}`, provenance, userEdited: false, createdAt: timestamp, updatedAt: timestamp,
+    ...(phase === 'approved' ? { confirmedAt: timestamp } : {}),
+    content: { title: `Kịch bản ${id}`, language: 'vi', durationSeconds: 15, cta: `CTA ${id}`, scenes: [
+      { id: `scene-${id}-1`, order: 0, startSeconds: 0, endSeconds: 5, functionalRole: 'HOOK', voiceOver: '',
+        onScreenText: `Product ${id}`, visualDirection: 'Cận cảnh bao bì sản phẩm', productDirection: { visible: true, action: 'Giữ sản phẩm trong khung hình' },
+        isCTA: false, evidence: [{ source: 'product-profile', field: '/facts/name', value: `Product ${id}` }] },
+      { id: `scene-${id}-2`, order: 1, startSeconds: 5, endSeconds: 10, functionalRole: 'DEMO', voiceOver: '',
+        onScreenText: '', visualDirection: 'Quan sát sản phẩm', productDirection: { visible: true, action: 'Quay bao bì' },
+        isCTA: false, evidence: [] },
+      { id: `scene-${id}-3`, order: 2, startSeconds: 10, endSeconds: 15, functionalRole: 'CTA', voiceOver: '',
+        onScreenText: `CTA ${id}`, visualDirection: 'Giữ sản phẩm và thông điệp kết thúc',
+        productDirection: { visible: true, action: 'Giữ sản phẩm trong khung hình' }, isCTA: true,
+        evidence: [{ source: 'creative-setup', field: '/cta', value: `CTA ${id}` }] },
+    ] },
+  };
+  return { projectId: id, currentContext: context, contextCurrent: phase !== 'empty',
+    controlledVariantsReady: phase === 'approved',
+    ...(phase !== 'empty' ? { script, job: { id: script.jobId, projectId: id, state: 'SUCCEEDED', attempt: 1,
+      result: { kind: 'CONTROL_SCRIPT', id: script.id, version: script.version }, createdAt: timestamp, updatedAt: timestamp } } : {}),
+    ...(phase === 'approved' ? { approvedScript: { ...script, status: 'approved' as const } } : {}),
+  };
+}
 export function jobState(state: components['schemas']['JobState'], id = 'project-1'): components['schemas']['Job'] {
   return { id: `job-${id}`, projectId: id, state, attempt: 1, createdAt: timestamp, updatedAt: timestamp,
     ...(state === 'RUNNING' ? { stage: 'ANALYZING' as const } : {}),

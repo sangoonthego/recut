@@ -2,13 +2,15 @@ import { ScriptBoundaryError, ScriptIdempotencyKeyError, ScriptLifecycleError } 
 import type { ControlScriptRepository } from '../ports/repository';
 import type { ScriptProvider } from '../ports/provider';
 import { ScriptProviderFailure } from '../ports/provider';
+import { safeScriptFailureDiagnostic, type ScriptFailureDiagnostic } from '../../domain/failure-diagnostic';
 import type { ScriptResultBoundary } from '../ports/result-boundary';
+import { dispatchProvider, type ProviderRoute } from '../../../../shared/kernel/provider-route';
 
 export class ControlScriptService {
   private working = false;
   constructor(private readonly repository: ControlScriptRepository,
     private readonly provider: ScriptProvider, private readonly boundary: ScriptResultBoundary,
-    private readonly options: { timeoutMs: number }) {}
+    private readonly options: { timeoutMs: number }, private readonly route?: ProviderRoute<ScriptProvider>) {}
 
   validateGenerationKey(key: string) {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(key))
@@ -53,30 +55,52 @@ export class ControlScriptService {
       const { job, snapshot } = claimed;
       if (!snapshot) return true;
       let runId: string | undefined;
+      let responseMetadata: ReturnType<NonNullable<ScriptProvider['diagnosticFor']>>;
       let startedAt = performance.now();
+      let activeProvider = this.provider;
+      const expiresAt = startedAt + this.options.timeoutMs;
       const timeout = new Error('Control Script attempt timed out.');
       try {
-        runId = await this.repository.beginRun(job, snapshot, this.provider.descriptor, this.options.timeoutMs);
-        if (!runId) return true;
-        startedAt = performance.now();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let raw: unknown;
-        try {
-          const deadline = new Promise<never>((_resolve, reject) => {
-            timer = setTimeout(() => reject(timeout), this.options.timeoutMs);
-          });
-          raw = await Promise.race([this.provider.generate(snapshot.snapshot), deadline]);
-        } finally { clearTimeout(timer); }
-        const result = this.boundary.parseResult(raw, { snapshot, descriptor: this.provider.descriptor });
+        const result = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+          activeProvider = provider;
+          runId = undefined;
+          runId = await this.repository.beginRun(job, snapshot, provider.descriptor, this.options.timeoutMs);
+          if (!runId) return undefined;
+          started(runId);
+          startedAt = performance.now();
+          const remaining = this.route ? expiresAt - startedAt : this.options.timeoutMs;
+          if (remaining <= 0) throw timeout;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const deadline = new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(() => reject(timeout), remaining);
+            });
+            const raw = await Promise.race([provider.generate(snapshot.snapshot), deadline]);
+            responseMetadata = provider.diagnosticFor?.(raw);
+            return this.boundary.parseResult(raw, { snapshot, descriptor: provider.descriptor });
+          } finally { clearTimeout(timer); }
+        });
+        if (!result || !runId) return true;
         await this.repository.complete(job, runId, result, Math.round(performance.now() - startedAt));
       } catch (error) {
         const code = error instanceof ScriptBoundaryError || error instanceof ScriptProviderFailure ? error.code
           : error === timeout ? 'AI_PROVIDER_ERROR' : 'INTERNAL_ERROR';
         const retryable = error instanceof ScriptBoundaryError ? false
           : error instanceof ScriptProviderFailure ? error.retryable : true;
+        const directDiagnostic = error instanceof ScriptBoundaryError || error instanceof ScriptProviderFailure
+          ? error.diagnostic : undefined;
+        const inferred = error === timeout ? { category: 'timeout' }
+          : directDiagnostic ? { ...responseMetadata, ...directDiagnostic }
+            : error instanceof ScriptBoundaryError && error.code === 'AI_SCHEMA_INVALID'
+              ? { category: 'schema-invalid', ...responseMetadata }
+              : error instanceof ScriptBoundaryError && error.code === 'AI_SCRIPT_OUTPUT_INVALID'
+                ? { category: 'semantic-invalid', ...responseMetadata }
+                : undefined;
+        const diagnostic: ScriptFailureDiagnostic | undefined = ['xkiro-qwen', 'groq'].includes(activeProvider.descriptor.provider)
+          ? safeScriptFailureDiagnostic(inferred) : undefined;
         try {
           await this.repository.fail(job, runId, code, retryable,
-            error === timeout ? null : Math.round(performance.now() - startedAt));
+            error === timeout ? null : Math.round(performance.now() - startedAt), diagnostic);
         } catch { /* Recovery closes interrupted work when failure recording is itself unavailable. */ }
       }
       return true;

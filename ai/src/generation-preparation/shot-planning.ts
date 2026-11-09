@@ -91,16 +91,18 @@ function checkInput(raw: ShotPlanningInput) {
       && ['info', 'warning'].includes(item.severity)), 'S04_GROUNDING_LINEAGE_MISMATCH');
     if (grounding.readiness === 'READY') requireInput(grounding.unknowns.length === 0
       && grounding.unsupportedClaims.length === 0 && grounding.formulaVersionStatus === 'VERIFIED', 'S04_GROUNDING_LINEAGE_MISMATCH');
-    if (grounding.observations) {
-      requireInput(object(grounding.observations) && Array.isArray(grounding.observations.source)
-        && Array.isArray(grounding.observations.prepared), 'S04_GROUNDING_OBSERVATION_MISMATCH');
-      for (const obs of grounding.observations.source) {
-        requireInput(object(obs) && object(obs.source) && obs.source.assetSha256 === hero.sha256,
-          'S04_GROUNDING_OBSERVATION_MISMATCH');
-      }
-      for (const obs of grounding.observations.prepared) {
-        requireInput(object(obs) && object(obs.source) && obs.source.assetSha256 === prepared.imageSha256,
-          'S04_GROUNDING_OBSERVATION_MISMATCH');
+    requireInput(object(grounding.observations) && Array.isArray(grounding.observations.source)
+      && Array.isArray(grounding.observations.prepared), 'S04_GROUNDING_OBSERVATION_MISMATCH');
+    for (const stage of ['source', 'prepared'] as const) {
+      const observationIds = new Set<ProductAttribute>();
+      for (const observation of grounding.observations[stage]) {
+        requireInput(object(observation) && ATTRIBUTES.includes(observation.attribute)
+          && !observationIds.has(observation.attribute) && (observation.value === null || text(observation.value))
+          && object(observation.source) && text(observation.source.id)
+          && ['fixture-annotation', 'manual-review', 'model-observation'].includes(observation.source.kind)
+          && observation.source.assetSha256 === (stage === 'source' ? hero.sha256 : prepared.imageSha256),
+        'S04_GROUNDING_OBSERVATION_MISMATCH');
+        observationIds.add(observation.attribute);
       }
     }
     const comparisonIds = new Set<ProductAttribute>();
@@ -114,10 +116,11 @@ function checkInput(raw: ShotPlanningInput) {
       if (row.status === 'MATCH' && (row.attribute === 'productName' || row.attribute === 'branding'))
         requireInput(normalize(row.expected!) === normalize(row.attribute === 'productName'
           ? validated.context.profile.facts.name : validated.context.profile.facts.brand), 'S04_GROUNDING_COMPARISON_INVALID');
-      if (row.status === 'MATCH' && grounding.observations) {
+      if (row.status === 'MATCH') {
         const sourceObs = grounding.observations.source.find(obs => obs.attribute === row.attribute);
         const preparedObs = grounding.observations.prepared.find(obs => obs.attribute === row.attribute);
-        requireInput(sourceObs && preparedObs
+        requireInput(sourceObs && preparedObs && row.evidenceRefs.includes(sourceObs.source.id)
+          && row.evidenceRefs.includes(preparedObs.source.id)
           && normalize(sourceObs.value ?? '') === normalize(row.sourceValue ?? '')
           && normalize(preparedObs.value ?? '') === normalize(row.preparedValue ?? ''),
         'S04_GROUNDING_OBSERVATION_MISMATCH');
@@ -141,6 +144,13 @@ function motionFor(scene: CanonicalScene): MotionPlan {
   let camera: MotionPlan['camera'] = scene.functionalRole === 'PRODUCT_REVEAL' && scene.productDirection.visible ? 'gentle-push-in' : 'static';
   if (scene.cameraDirection) {
     const source = scene.cameraDirection;
+    // Strip only explicit prohibitions of individual movements, never the remainder
+    // of a clause: "no orbit, then spin" must still expose the spin instruction.
+    const movement = '(?:(?:camera|product|bottle)\\s+)?(?:orbit(?:ing)?|spin(?:s|ning)?|rotat(?:e|es|ing|ion)|zoom(?:ing)?(?:\\s+(?:in|out))?|pull[- ]?out|pan(?:ning)?|tilt(?:ing)?|shake|shaking|handheld|crane|dolly|truck(?:ing)?|roll(?:ing)?|arc|revolv(?:e|ing)|circl(?:e|es|ing))';
+    const affirmative = source.replace(new RegExp('\\b(?:no|without|avoid|never|do not)\\s+' + movement
+      + '(?:\\s*(?:,|or|and)\\s*' + movement + ')*', 'gi'), '');
+    if (new RegExp('\\b' + movement + '\\b|\\b(?:fast|rapid|quick|nhanh)\\b|xoay|lắc', 'i').test(affirmative))
+      throw new PreparationError('S04_CAMERA_REVIEW_REQUIRED');
     const stationary = /\bstatic\b|locked[- ]?off|stationary camera|cố định|tĩnh/i.test(source);
     const push = /push[- ]?in|tiến (?:nhẹ|vào|gần)/i.test(source);
     const lateral = /lateral|sideways|ngang/i.test(source);

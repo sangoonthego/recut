@@ -54,8 +54,14 @@ function similar(a: string, b: string, name: string): boolean {
 const prohibited = /clinical\w*|lâm sàng|dermatolog\w*|bác sĩ|certif\w*|chứng nhận|\bFDA\b|\bISO\s*\d|\bcure\w*\b|\btreat(?:s|ment)?\b|\bheal\w*\b|điều trị|chữa|trị mụn|\b(?:eliminate|erase|reduce|clear)\w*\s+(?:acne|wrinkles)|(?:giảm|xóa|hết)\s+(?:mụn|nếp nhăn)|guarantee\w*|cam kết|đảm bảo|before.?after|trước.?sau|\b(?:CTR|CVR|ROAS|viral|winner)\b|will (?:increase|improve|outperform)|sẽ (?:tăng|cải thiện)|\bdiscount\b|giảm giá|\b(?:USD|VND)\b|[$€£]|\d+\s*đồng/i;
 const ingredientTerms = [/niacinamide/gi, /retinol/gi, /vitamin\s*c/gi, /ceramide(?:\s+np)?/gi,
   /hyaluronic\s*acid/gi, /salicylic\s*acid/gi, /zinc\s*oxide/gi];
-const benefitTerms = [/hydrat\w*|moisturi\w*|dưỡng ẩm/gi, /brighten\w*|làm sáng/gi,
+const benefitTerms = [/hydrat\w*|moisturi\w*|(?:cấp|dưỡng) ẩm/gi, /brighten\w*|làm sáng/gi,
   /lightweight|light texture|mỏng nhẹ|kết cấu nhẹ/gi, /absorb\w*|thấm nhanh/gi];
+
+export const AUTHORED_ANGLE_PROMPT_VERSION = 'creative-angle-rationale-v4';
+export function usesAuthoredAngleReasons(descriptor: Pick<CreativeAngleResult['provenance'], 'provider' | 'promptVersion'>) {
+  return descriptor.provider === 'groq' || descriptor.provider === 'xkiro-qwen'
+    && [AUTHORED_ANGLE_PROMPT_VERSION, 'creative-angle-groq-rationale-v3'].includes(descriptor.promptVersion);
+}
 
 /** Cheap AI candidate guards. BE still owns semantic acceptance, ownership and persistence. */
 export function evaluateCreativeAngleQuality(input: CreativeAngleInput, result: CreativeAngleResult): CreativeAngleQualityIssue[] {
@@ -113,13 +119,16 @@ export function evaluateCreativeAngleQuality(input: CreativeAngleInput, result: 
       if (!c.grounding.some(g => g.source === 'product-profile' && normalize(g.value).includes(normalize(match[0])))) add('claim-safety', i, 'grounding');
     }
     // Detect common unsupported benefit assertions; do not infer efficacy from the category.
-    const promise = `${c.corePromise} ${c.productRole}`.split(facts.name).join('');
+    const authoredReason = usesAuthoredAngleReasons(result.provenance) ? c.whyFits : '';
+    const promise = `${c.corePromise} ${c.productRole} ${authoredReason}`.split(facts.name).join('');
     for (const pattern of benefitTerms) {
       if ([...promise.matchAll(pattern)].length && !c.grounding.some(g => g.source === 'product-profile'
         && g.field === 'benefits' && [...g.value.matchAll(pattern)].length)) add('claim-safety', i, 'corePromise');
     }
     for (let j = 0; j < i; j++) {
       const previous = result.candidates[j];
+      if (authoredReason && similar(normalize(c.whyFits).replace(normalize(c.title), ''),
+        normalize(previous.whyFits).replace(normalize(previous.title), ''), facts.name)) add('diversity', i, 'whyFits');
       if (normalize(c.title) === normalize(previous.title) || similar(c.hookDirection, previous.hookDirection, facts.name)
         || similar(`${c.targetProblem} ${c.hookDirection}`, `${previous.targetProblem} ${previous.hookDirection}`, facts.name)) add('diversity', i, 'hookDirection');
     }

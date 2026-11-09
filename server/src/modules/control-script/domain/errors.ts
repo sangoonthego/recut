@@ -1,3 +1,5 @@
+import type { ScriptFailureDiagnostic } from './failure-diagnostic';
+
 export class ScriptValidationError extends Error {
   readonly issues: readonly { path: string; reason: string }[];
   constructor(issues: readonly { path: string; reason: string }[]) {
@@ -9,7 +11,8 @@ export class ScriptValidationError extends Error {
 
 export class ScriptBoundaryError extends Error {
   constructor(readonly code: 'AI_SCHEMA_INVALID' | 'AI_IDENTITY_MISMATCH'
-    | 'AI_PROVENANCE_MISMATCH' | 'AI_SCRIPT_OUTPUT_INVALID') {
+    | 'AI_PROVENANCE_MISMATCH' | 'AI_SCRIPT_OUTPUT_INVALID',
+    readonly diagnostic?: ScriptFailureDiagnostic) {
     super('Control Script provider output was rejected.');
     this.name = 'ScriptBoundaryError';
   }

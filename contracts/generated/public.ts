@@ -23,7 +23,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description List only the authenticated owner's projects, newest update first. Fixed page size 20; resumeStep is derived from current approved artifacts rather than navigation or project status. */
+        get: operations["listProjects"];
         put?: never;
         post: operations["createProject"];
         delete?: never;
@@ -544,6 +545,20 @@ export interface components {
             name: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        ProjectListItem: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {unknown} */
+            resumeStep: "product" | "creative-setup" | "creative-angle" | "control-script";
+        };
+        ProjectListPage: {
+            items: components["schemas"]["ProjectListItem"][];
+            nextCursor: string | null;
         };
         CreateProjectRequest: {
             name: string;
@@ -1107,6 +1122,40 @@ export interface operations {
                 };
             };
             /** @description Standard error; never HTTP 200 for failure */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /** @description Trimmed case-insensitive substring of the project title. Accents match as stored. */
+                q?: string;
+                /** @description Opaque keyset cursor bound to the same normalized q; malformed or mismatched cursors return HTTP 422. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned project page; an empty result has items=[] and nextCursor=null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListPage"];
+                };
+            };
+            /** @description Standard safe error; invalid q/cursor returns HTTP 422. */
             default: {
                 headers: {
                     [name: string]: unknown;

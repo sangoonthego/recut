@@ -59,7 +59,7 @@ test('Creative Angle UI: five-step flow must persist ONE explicit choice and rec
   }
   await testInfo.attach('angle-viewport-evidence', { body: JSON.stringify(viewportEvidence, null, 2), contentType: 'application/json' });
   await page.getByRole('button', { name: 'Tiếp tục đến Kịch bản', exact: true }).click();
-  await expect(page.getByTestId('generation-unavailable')).toBeVisible();
+  await expect(page.getByTestId('control-script-heading')).toBeVisible();
   await page.reload();
   const persisted = await readPublic<Dto['CreativeAngleState']>(page, statePath);
   await testInfo.attach('angle-ui-backend-evidence', { body: JSON.stringify({ confirmations, state: persisted }, null, 2), contentType: 'application/json' });

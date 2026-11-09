@@ -39,7 +39,7 @@ test('SWG-001: registered local documentation HTML and assets load without authe
   assert.equal(head.statusCode, 200);
 });
 
-test('SWG-002: served OpenAPI resolves local schemas and labels every contract-only operation', async t => {
+test('SWG-002: served OpenAPI resolves local schemas, preserves frozen delivery metadata and labels every contract-only operation', async t => {
   const before = readFileSync(specPath);
   const app = appFor();
   t.after(() => app.close());
@@ -56,8 +56,9 @@ test('SWG-002: served OpenAPI resolves local schemas and labels every contract-o
   const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as RegistryFile;
   const planned = registry.entries.filter(entry => entry.status === 'planned').flatMap(entry => entry.operations);
   const delivered = registry.entries.filter(entry => entry.status === 'delivered').flatMap(entry => entry.operations);
-  // The five Control Script freeze-time operations stay contract-only; they have no planned registry entry.
-  const controlScriptContractOnly = 5;
+  // Frozen contract-only labels with no registry entry: the five Control Script operations and the project-list
+  // freeze (GET /api/v1/projects). Registry operations are added on top while they are planned.
+  const frozenContractOnly = 6;
   let operations = 0;
   let contractOnly = 0;
   for (const item of Object.values(document.paths) as Record<string, Record<string, unknown>>[]) {
@@ -71,7 +72,10 @@ test('SWG-002: served OpenAPI resolves local schemas and labels every contract-o
     }
   }
   assert.equal(operations, sourceOperations);
-  assert.equal(contractOnly, controlScriptContractOnly + planned.length);
+  assert.equal(document.paths['/api/v1/projects'].get.operationId, 'listProjects');
+  assert.equal(document.paths['/api/v1/projects'].get['x-recut-delivery'].taskId, 'PROJECT-LIST-CONTRACT-01');
+  // These are freeze-time metadata, not a claim about current runtime implementation.
+  assert.equal(contractOnly, frozenContractOnly + planned.length);
   for (const { method, path } of planned) {
     const operation = document.paths[path]?.[method.toLowerCase()] as Record<string, unknown> | undefined;
     assert.ok(operation, `planned ${method} ${path} is served`);

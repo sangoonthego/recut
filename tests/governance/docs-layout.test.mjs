@@ -514,3 +514,73 @@ test('case IDs, mandatory routed safeguards and source-grounded backend acceptan
   const ai = read('.agents/skills/ai-pipeline/SKILL.md');
   for (const phrase of ['claim safety', 'input digest', 'timestamp', 'MOCK VERIFIED', 'paid providers', 'no business DB']) assert.ok(ai.toLowerCase().includes(phrase.toLowerCase()), phrase);
 });
+
+for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const ids = ['RECUT-P0-E-GENERATION-PREPARATION', 'GOV-P0-E-CLOSE-01'];
+  const completed = id => read(`tasks/${id}.md`).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE').replaceAll('\n', newline);
+  test(`GOV-P0E-LC01 ${style}: exact reviewed pair accepts DONE; future IDs and DRAFT fail closed`, () => fixture(({ root, put }) => {
+    for (const id of ids) put(`tasks/${id}.md`, completed(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ['RECUT-P0-E-GENERATION-PREPARATION-02', 'GOV-P0-E-CLOSE-02']) {
+      put(`tasks/${id}.md`, taskExample(id, 'DONE'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+      unlinkSync(resolve(root, `tasks/${id}.md`));
+    }
+    for (const id of ids) {
+      put(`tasks/${id}.md`, completed(id).replace('status: DONE', 'status: DRAFT'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${id}.md`)));
+      put(`tasks/${id}.md`, completed(id));
+    }
+  }));
+  test(`GOV-P0E-LC02 ${style}: altered evidence/scope and incomplete counterpart invalidate closure`, () => fixture(({ root, put }) => {
+    for (const id of ids) put(`tasks/${id}.md`, completed(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ids) {
+      const path = `tasks/${id}.md`, original = completed(id), other = ids.find(candidate => candidate !== id);
+      for (const changed of [original + newline + 'Unreviewed closure claim.' + newline,
+        original.replace('contract_mutation: false', 'contract_mutation: true'),
+        original.replace('status: DONE', 'status: ACTIVE')]) {
+        assert.notEqual(changed, original); put(path, changed);
+        assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${other}.md`)));
+      }
+      unlinkSync(resolve(root, path));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${other}.md`)));
+      put(path, original); assert.deepEqual(checkDocumentation(root).failures, []);
+    }
+  }));
+}
+
+for (const [style, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  const ids = ['RECUT-P0-F-KAGGLE-BUNDLE-01', 'GOV-P0-F-CLOSE-01'];
+  const completed = id => read(`tasks/${id}.md`).replaceAll('\r\n', '\n').replace(/^status: \w+/m, 'status: DONE').replaceAll('\n', newline);
+  test(`GOV-P0F-LC01 ${style}: exact reviewed pair accepts DONE; future IDs and DRAFT fail closed`, () => fixture(({ root, put }) => {
+    for (const id of ids) put(`tasks/${id}.md`, completed(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ['RECUT-P0-F-KAGGLE-BUNDLE-02', 'GOV-P0-F-CLOSE-02']) {
+      put(`tasks/${id}.md`, taskExample(id, 'DONE'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`lifecycle review: tasks/${id}.md`)));
+      unlinkSync(resolve(root, `tasks/${id}.md`));
+    }
+    for (const id of ids) {
+      put(`tasks/${id}.md`, completed(id).replace('status: DONE', 'status: DRAFT'));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${id}.md`)));
+      put(`tasks/${id}.md`, completed(id));
+    }
+  }));
+  test(`GOV-P0F-LC02 ${style}: altered evidence/scope and incomplete counterpart invalidate closure`, () => fixture(({ root, put }) => {
+    for (const id of ids) put(`tasks/${id}.md`, completed(id));
+    assert.deepEqual(checkDocumentation(root).failures, []);
+    for (const id of ids) {
+      const path = `tasks/${id}.md`, original = completed(id), other = ids.find(candidate => candidate !== id);
+      for (const changed of [original + newline + 'Unreviewed closure claim.' + newline,
+        original.replace('contract_mutation: false', 'contract_mutation: true'),
+        original.replace('status: DONE', 'status: ACTIVE')]) {
+        assert.notEqual(changed, original); put(path, changed);
+        assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${other}.md`)));
+      }
+      unlinkSync(resolve(root, path));
+      assert.ok(checkDocumentation(root).failures.some(error => error.includes(`tasks/${other}.md`)));
+      put(path, original); assert.deepEqual(checkDocumentation(root).failures, []);
+    }
+  }));
+}

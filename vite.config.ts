@@ -1,6 +1,7 @@
 import path from 'path';
 import { randomUUID } from 'node:crypto';
 import react from '@vitejs/plugin-react';
+import { reactSourceLocator } from 'vite-plugin-react-source-locator';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 
 export function createApiProxyOptions(devToken: string | undefined, authMode?: string): ProxyOptions {
@@ -38,7 +39,7 @@ export default defineConfig(({ mode }) => {
   const devToken = process.env.RECUT_DEV_TOKEN ?? env.RECUT_DEV_TOKEN;
   const authMode = process.env.VITE_AUTH_MODE ?? env.VITE_AUTH_MODE;
   return ({
-  plugins: [react()],
+  plugins: [reactSourceLocator({ includeComponents: true }), react()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

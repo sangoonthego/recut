@@ -1,3 +1,4 @@
+import { useLandingLanguage } from '@/features/landing-language';
 import React, { useState } from 'react';
 import {
   Sparkles,
@@ -50,6 +51,7 @@ const TOOLS = [
 ];
 
 export function PluginsScene() {
+  const { translate } = useLandingLanguage();
   const [activePlugin, setActivePlugin] = useState('figma');
 
   return (
@@ -57,15 +59,13 @@ export function PluginsScene() {
       {/* Left Column: Headings & Plugin Ecosystem List */}
       <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-between h-full py-1 lg:py-2">
         <div>
-          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">
-            ReCut, where you already create.
-          </h3>
+          <h3 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-white tracking-tight leading-[1.2]">{translate("ReCut, where you already create.")}</h3>
 
           <a
             href="#plugins-learn"
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-zinc-200 transition-colors group"
           >
-            <span>Learn more</span>
+            <span>{translate("Learn more")}</span>
             <span className="text-[#FE2C55] transition-transform group-hover:translate-x-1">
               →
             </span>
@@ -97,7 +97,7 @@ export function PluginsScene() {
                       isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
                     }`}
                   >
-                    {item.label}
+                    {translate(item.label)}
                   </span>
                 </div>
 
@@ -107,7 +107,7 @@ export function PluginsScene() {
                       type="button"
                       className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs font-medium transition-all"
                     >
-                      <span>More info</span>
+                      <span>{translate("More info")}</span>
                       <ArrowUpRight className="w-3 h-3" />
                     </button>
                     <div className="w-12 h-[2px] bg-white/70 mt-3.5" />
@@ -125,7 +125,7 @@ export function PluginsScene() {
         <div className="relative w-full h-full rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-zinc-950">
           <img
             src="/images/inspiration/botanical-set.jpg"
-            alt="Skincare Creative Studio Set"
+            alt={translate("Skincare Creative Studio Set")}
             className="w-full h-full object-cover object-center filter brightness-[0.88] contrast-[1.05]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30 pointer-events-none" />
@@ -139,7 +139,7 @@ export function PluginsScene() {
               <span className="font-bold text-sm text-white tracking-tight">ReCut</span>
               <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 text-[10px] text-zinc-300">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                <span>Workspace</span>
+                <span>{translate("Workspace")}</span>
                 <ChevronDown className="w-2.5 h-2.5 text-zinc-400" />
               </div>
             </div>
@@ -148,7 +148,7 @@ export function PluginsScene() {
             <div className="w-6 h-6 rounded-full overflow-hidden border border-[#FE2C55]/80 shadow-sm">
               <img
                 src="/images/hero/hero-skincare-model.jpg"
-                alt="User Profile"
+                alt={translate("User Profile")}
                 className="w-full h-full object-cover"
               />
             </div>
@@ -156,15 +156,9 @@ export function PluginsScene() {
 
           {/* Plugin Tabs */}
           <div className="flex items-center gap-1.5 mt-3 mb-3 text-xs">
-            <span className="px-3 py-1 rounded-full bg-white/15 text-white font-medium">
-              Tools
-            </span>
-            <span className="px-3 py-1 rounded-full text-zinc-400 hover:text-white font-medium cursor-pointer">
-              Feed
-            </span>
-            <span className="px-3 py-1 rounded-full text-zinc-400 hover:text-white font-medium cursor-pointer">
-              Stock
-            </span>
+            <span className="px-3 py-1 rounded-full bg-white/15 text-white font-medium">{translate("Tools")}</span>
+            <span className="px-3 py-1 rounded-full text-zinc-400 hover:text-white font-medium cursor-pointer">{translate("Feed")}</span>
+            <span className="px-3 py-1 rounded-full text-zinc-400 hover:text-white font-medium cursor-pointer">{translate("Stock")}</span>
           </div>
 
           {/* Tool List Items */}
@@ -179,10 +173,10 @@ export function PluginsScene() {
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-zinc-200 group-hover:text-white">
-                    {t.title}
+                    {translate(t.title)}
                   </div>
                   <div className="text-[10px] text-zinc-400 leading-tight">
-                    {t.desc}
+                    {translate(t.desc)}
                   </div>
                 </div>
               </div>

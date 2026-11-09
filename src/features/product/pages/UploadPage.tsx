@@ -93,6 +93,8 @@ const claimSuggestions = [
   'Đã kiểm nghiệm da liễu cho da nhạy cảm',
 ];
 
+const verifiedProductSource = 'https://www.cerave.com.vn/cham-soc-da/duong-am/kem-duong-am';
+
 export function UploadPage() {
   const navigate = useNavigate();
   const { projectId = 'demo' } = useParams();
@@ -102,7 +104,8 @@ export function UploadPage() {
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
 
   // Mode Selection: 'link' (Nhập từ liên kết) vs 'manual' (Nhập thủ công)
-  const [inputMode, setInputMode] = useState<'link' | 'manual'>('link');
+  const linkImportEnabled = import.meta.env.VITE_PRODUCT_LINK_IMPORT === 'true';
+  const [inputMode, setInputMode] = useState<'link' | 'manual'>(linkImportEnabled ? 'link' : 'manual');
 
   // Mode A: Link Import States
   const [url, setUrl] = useState('');
@@ -283,8 +286,29 @@ export function UploadPage() {
     toast.success('Đã điền dữ liệu mẫu sản phẩm');
   };
 
+  const handlePrefillVerifiedProduct = () => {
+    setManualForm({
+      name: 'CeraVe Kem dưỡng ẩm toàn thân',
+      brand: 'CeraVe',
+      category: 'Kem dưỡng ẩm',
+      family: 'Skincare',
+      price: '',
+      targetAudience: 'Người có da khô đến rất khô; dùng cho mặt và cơ thể',
+      description: 'Kem dưỡng ẩm cho mặt và cơ thể, phù hợp với da khô đến rất khô. Công thức có ba ceramide thiết yếu và hyaluronic acid giúp cấp ẩm, duy trì hàng rào độ ẩm tự nhiên của da.',
+      benefits: ['Cấp ẩm cho da khô đến rất khô', 'Giúp duy trì hàng rào độ ẩm tự nhiên của da'],
+      ingredients: ['Ceramide NP', 'Ceramide AP', 'Ceramide EOP', 'Sodium Hyaluronate'],
+      claims: ['Không có chất tạo mùi', 'Không gây mụn'],
+      selectedImage: '',
+      customImageUrl: '',
+    });
+    setUrl(verifiedProductSource);
+    setValidationErrors({});
+    toast.success('Đã điền thông tin từ trang chính thức CeraVe. Vui lòng kiểm tra trước khi lưu.');
+  };
+
   // Reset manual form
   const handleResetManualForm = () => {
+    if (url === verifiedProductSource) setUrl('');
     setManualForm({
       name: '',
       brand: '',
@@ -321,22 +345,6 @@ export function UploadPage() {
 
   return (
     <div className="relative min-w-0 w-full bg-transparent min-h-full pb-16 overflow-hidden">
-      {submission.status !== 'idle' && submission.status !== 'succeeded' ? (
-        <div data-testid="product-submission-status" role="status" aria-live="polite"
-          className="mx-auto mt-6 max-w-3xl rounded-2xl border border-border bg-card p-5">
-          <p className="text-sm text-foreground">{submission.message}</p>
-          {!submission.isPending && !['failed', 'cancelled'].includes(submission.status) ? (
-            <Button variant="outline" className="mt-3" onClick={() => { void submission.resume(); }}>
-              {submission.status === 'waiting' ? 'Kiểm tra tiến trình' : 'Thử lại cùng công việc'}
-            </Button>
-          ) : null}
-          {submission.projectId && !submission.isPending ? (
-            <Button variant="ghost" className="mt-3" onClick={() => navigate(`/app/projects/${submission.projectId}/product?review=legacy`)}>
-              Xem Hồ sơ sản phẩm
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {/* Decorative Brand Typography matching Image 3 */}
       <div className="pointer-events-none absolute top-4 right-6 lg:right-10 select-none hidden sm:block text-right">
         <div className="text-[9px] font-bold tracking-[0.3em] text-muted-foreground/75 uppercase leading-relaxed font-mono">
@@ -376,14 +384,14 @@ export function UploadPage() {
               Thông tin sản phẩm
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
-              Hãy chọn cách bạn muốn bắt đầu. Cả hai cách đều dẫn đến cùng một <strong>Hồ sơ sản phẩm</strong> chuẩn xác.
+              Nhập thông tin bên dưới để tạo hồ sơ sản phẩm.
             </p>
             {demo ? <Link data-testid="product-real-mode" to="/app/projects/new/product" className="mt-3 inline-block text-sm font-semibold text-primary underline">Dùng sản phẩm của bạn — tạo dự án thực</Link>
-              : <p className="mt-3 text-xs text-muted-foreground">Liên kết chỉ là nguồn tham chiếu; chưa có thu thập trang, ảnh hay review. Facts và claims do bạn cung cấp, chưa được xác minh.</p>}
+              : null}
           </div>
 
           {/* Dual First-Class Input Mode Selector Cards */}
-          <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 mb-8">
+          {linkImportEnabled && <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 mb-8">
 
             {/* Option A: Nhập từ liên kết */}
             <button
@@ -475,7 +483,7 @@ export function UploadPage() {
                 Tự nhập thông tin, bảng thành phần và hình ảnh để kiểm soát dữ liệu chính xác theo ý bạn.
               </p>
             </button>
-          </div>
+          </div>}
 
           {/* ======================================================== */}
           {/* MODE A: IMPORT FROM LINK WORKFLOW                       */}
@@ -712,14 +720,14 @@ export function UploadPage() {
             <div className="w-full animate-in fade-in-50 duration-200">
               <form onSubmit={handleManualSubmit} className="space-y-6">
                 {!demo && <div role="status" className="rounded-2xl border border-border bg-card p-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {url ? `Source URL: ${url}` : 'Nhập facts của sản phẩm. Lợi ích, thành phần và claims có thể để trống.'}
+                  {url === verifiedProductSource ? <>Nguồn thông tin: <a href={verifiedProductSource} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Trang chính thức CeraVe Việt Nam</a>. Kiểm tra thông tin trước khi lưu; ReCut không tự xác minh nội dung trang.</> : url ? `Source URL: ${url}` : 'Nhập facts của sản phẩm. Lợi ích, thành phần và claims có thể để trống.'}
                   {Object.entries(validationErrors).map(([field, message]) => <p role="alert" key={field}>{message}</p>)}
                 </div>}
 
                 {/* Form Top Banner */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-2xl bg-card border border-border shadow-xs">
                   <div>
-                    <h3 className="text-sm font-bold text-ink flex items-center gap-1.5">
+                    <h3 data-testid={linkImportEnabled ? undefined : 'product-manual-mode'} className="text-sm font-bold text-ink flex items-center gap-1.5">
                       <Sparkles className="h-4 w-4 text-primary" />
                       Nhập thông tin sản phẩm trực tiếp
                     </h3>
@@ -728,6 +736,16 @@ export function UploadPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    {!demo && <Button
+                      type="button"
+                      data-testid="product-verified-prefill"
+                      variant="outline"
+                      size="sm"
+                      onClick={handlePrefillVerifiedProduct}
+                      className="h-auto min-h-8 whitespace-normal text-xs font-semibold rounded-lg px-3.5"
+                    >
+                      Điền CeraVe từ nguồn hãng
+                    </Button>}
                     {demo && <Button
                       type="button"
                       data-testid="product-prefill"
@@ -741,6 +759,7 @@ export function UploadPage() {
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label="Đặt lại form sản phẩm"
                       onClick={handleResetManualForm}
                       className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-ink hover:bg-surface-subtle"
                     >
@@ -1194,22 +1213,38 @@ export function UploadPage() {
                   )}
                 </div>
 
+                {submission.status !== 'idle' && submission.status !== 'succeeded' ? (
+                  <div data-testid="product-submission-status" role="status" aria-live="polite"
+                    className="rounded-2xl border border-border bg-card p-5">
+                    <p className="text-sm text-foreground">{submission.message}</p>
+                    {!submission.isPending && !['failed', 'cancelled'].includes(submission.status) ? (
+                      <Button type="button" variant="outline" className="mt-3" onClick={() => { void submission.resume(); }}>
+                        {submission.status === 'waiting' ? 'Kiểm tra tiến trình' : 'Thử lại cùng công việc'}
+                      </Button>
+                    ) : null}
+                    {submission.projectId && !submission.isPending ? (
+                      <Button type="button" variant="ghost" className="mt-3" onClick={() => navigate(`/app/projects/${submission.projectId}/product?review=legacy`)}>
+                        Xem Hồ sơ sản phẩm
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {/* Primary Form Submission Actions */}
                 <div className="flex flex-col lg:flex-row lg:flex-wrap items-center justify-between gap-4 pt-4 border-t border-border">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>Dữ liệu sẽ được lưu và chuyển ngay sang bước Thiết lập creative</span>
+                    <span>Chuyển sang Thiết lập creative sau khi Hồ sơ sản phẩm được tạo và xác nhận</span>
                   </div>
 
                   <div className="flex min-w-0 flex-col items-center gap-3 w-full sm:w-auto sm:flex-row">
-                    <Button
+                    {linkImportEnabled && <Button
                       type="button"
                       variant="outline"
                       onClick={() => setInputMode('link')}
                       className="w-full sm:w-auto sm:flex-none h-11 rounded-xl text-xs font-semibold text-ink"
                     >
                       Dùng liên kết thay thế
-                    </Button>
+                    </Button>}
                     <Button
                       type="submit"
                       data-testid="product-submit"
@@ -1219,11 +1254,11 @@ export function UploadPage() {
                       {submission.isPending ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                          <span>Đang lưu thông tin…</span>
+                          <span>{submission.status === 'submitting' ? 'Đang lưu thông tin…' : 'Đang tạo Hồ sơ sản phẩm…'}</span>
                         </>
                       ) : (
                         <>
-                          <span>Tiếp tục sang Thiết lập creative</span>
+                          <span>{submission.status === 'failed' || submission.status === 'cancelled' ? 'Tạo lại Hồ sơ sản phẩm' : 'Tiếp tục sang Thiết lập creative'}</span>
                           <ArrowRight className="h-4 w-4 ml-1.5" />
                         </>
                       )}
