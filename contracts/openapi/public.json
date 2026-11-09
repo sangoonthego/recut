@@ -2165,10 +2165,6 @@
         "operationId": "getAssetContent",
         "summary": "Resolve an asset by id and return its original bytes",
         "description": "Read-only; never mutates asset, media or project state. Resolves a backend-asset reference of GenerationContextV1 (assets[].assetId) to the original uploaded bytes, scoped to the authenticated owner. Only ready image assets are served. The X-Content-SHA256 header equals the sha256 recorded in GenerationContext, so a caller can verify the bytes locally. No storage provider, public id or URL is ever exposed.",
-        "x-recut-delivery": {
-          "taskId": "CONTRACT-ASSET-CONTENT-01",
-          "status": "contract-only"
-        },
         "parameters": [
           {
             "name": "assetId",

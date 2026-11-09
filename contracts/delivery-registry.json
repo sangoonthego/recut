@@ -85,13 +85,13 @@
     },
     {
       "taskId": "CONTRACT-ASSET-CONTENT-01",
-      "status": "planned",
+      "status": "delivered",
       "operations": [
         {
           "method": "GET",
           "path": "/api/v1/assets/{assetId}/content",
           "operationId": "getAssetContent",
-          "digest": "03b7ffc2a54f5f18633a9c633fa52241460fda9cbd4e751b24cdc2ac8a36de7e"
+          "digest": "fa94f247464c9ee9305f576d9b947aea0bbcfa4ba819bcbe966d38e43241208c"
         }
       ],
       "definitions": {},

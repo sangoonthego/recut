@@ -198,7 +198,7 @@ Under `CONTRACT-PRODUCT-MEDIA-01`, seven public operations are registered as pla
 
 Under `CONTRACT-GENCTX-EXPORT-01`, the read-only `getGenerationContext` operation is registered as planned with the standalone `generation-context-export-v1.json` schema (it references `generation-context-v1.json` by file). `contractReady` in its report means semantically valid, never that asset bytes were verified.
 
-Under `CONTRACT-ASSET-CONTENT-01`, the read-only `getAssetContent` operation (`GET /api/v1/assets/{assetId}/content`) is registered as planned with no new schema: it resolves a `GenerationContextV1` backend-asset reference to the owner's original image bytes and documents the `X-Content-SHA256` header (equal to the context `sha256`), `404 NOT_FOUND` for every unavailable case and `500 ASSET_INTEGRITY_FAILED` when stored bytes no longer match.
+Under `CONTRACT-ASSET-CONTENT-01`, the read-only `getAssetContent` operation (`GET /api/v1/assets/{assetId}/content`) is registered as planned with no new schema: it resolves a `GenerationContextV1` backend-asset reference to the owner's original image bytes and documents the `X-Content-SHA256` header (equal to the context `sha256`), `404 NOT_FOUND` for every unavailable case and `500 ASSET_INTEGRITY_FAILED` when stored bytes no longer match. `CONTRACT-ASSET-CONTENT-02` marks it delivered once `BE-ASSET-CONTENT-01` serves the route.
 
 ## Existing registry and workflow
 
