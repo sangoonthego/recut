@@ -52,6 +52,11 @@ class MemoryStore implements ProductMediaStore {
     return record && this.owners.get(record.projectId) === owner ? record : undefined;
   }
 
+  async findOwnedMediaByAsset(owner: string, assetId: string): Promise<MediaRecord | undefined> {
+    const record = [...this.media.values()].find(item => item.assetId === assetId);
+    return record && this.owners.get(record.projectId) === owner ? record : undefined;
+  }
+
   async listMedia(productId: string): Promise<MediaRecord[]> {
     return [...this.media.values()].filter(record => record.productId === productId)
       .sort((left, right) => left.sortOrder - right.sortOrder || left.createdAt.getTime() - right.createdAt.getTime());

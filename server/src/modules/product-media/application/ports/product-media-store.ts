@@ -110,6 +110,11 @@ export interface ProductMediaStore {
   findOwnedProduct(ownerUserId: string, projectId: string): Promise<ProductRecord | undefined>;
   hasOwnedProject?(ownerUserId: string, projectId: string): Promise<boolean>;
   findOwnedMedia(ownerUserId: string, mediaId: string): Promise<MediaRecord | undefined>;
+  /**
+   * Owner-scoped lookup of a product image by `assets.id` through assets -> product_media -> products -> projects.
+   * Only image assets that a product_media row references are returned, whatever their status.
+   */
+  findOwnedMediaByAsset(ownerUserId: string, assetId: string): Promise<MediaRecord | undefined>;
   listMedia(productId: string): Promise<MediaRecord[]>;
   findMediaByIdempotencyKey(productId: string, idempotencyKey: string): Promise<MediaRecord | undefined>;
   insertPendingAsset(asset: PendingAssetRecord): Promise<void>;

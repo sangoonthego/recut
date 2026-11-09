@@ -213,6 +213,15 @@ export class PostgresProductMediaStore implements ProductMediaStore {
     return row ? toMedia(row) : undefined;
   }
 
+  async findOwnedMediaByAsset(ownerUserId: string, assetId: string): Promise<MediaRecord | undefined> {
+    const [row] = await selectMediaRows(this.database)
+      .innerJoin(products, eq(products.id, productMedia.productId))
+      .innerJoin(projects, eq(projects.id, products.projectId))
+      .where(and(eq(productMedia.assetId, assetId), eq(assets.assetType, 'image'), eq(projects.ownerUserId, ownerUserId)))
+      .limit(1);
+    return row ? toMedia(row) : undefined;
+  }
+
   async listMedia(productId: string): Promise<MediaRecord[]> {
     const rows = await selectMediaRows(this.database).where(eq(productMedia.productId, productId))
       .orderBy(asc(productMedia.sortOrder), asc(productMedia.createdAt));

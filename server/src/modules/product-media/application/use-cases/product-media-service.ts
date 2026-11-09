@@ -321,6 +321,31 @@ export class ProductMediaService {
     }
   }
 
+  /**
+   * Resolves a product image by `assets.id` and returns its original bytes after verifying them against the recorded
+   * SHA-256 and size. Every unavailable case (missing, not owned, not ready, not a product image, blob gone) is
+   * NOT_FOUND; a mismatch throws INTEGRITY_FAILED and the bytes are never returned.
+   */
+  async getAssetContent(ownerUserId: string, assetId: string): Promise<{ media: ProductMediaView; bytes: Buffer }> {
+    const media = await this.store.findOwnedMediaByAsset(ownerUserId, assetId);
+    if (!media || media.assetStatus !== 'ready') throw notFound();
+    let bytes: Buffer;
+    try {
+      bytes = await this.blobs.get(media.storageKey, media.mediaType);
+    } catch (error) {
+      if (error instanceof MediaBlobNotFoundError) {
+        this.logger.warn('media_blob_missing', { mediaId: media.id });
+        throw notFound();
+      }
+      throw new ProductMediaError('STORAGE_UNAVAILABLE', 'Media storage is unavailable.');
+    }
+    if (bytes.byteLength !== media.sizeBytes || sha256Hex(bytes) !== media.sha256) {
+      this.logger.warn('media_integrity_mismatch', { assetId });
+      throw new ProductMediaError('INTEGRITY_FAILED', 'Stored asset failed integrity verification.');
+    }
+    return { media: mediaView(media), bytes };
+  }
+
   async setRole(ownerUserId: string, mediaId: string, role: ProductMediaRole): Promise<ProductMediaView> {
     if (!isProductMediaRole(role)) throw new ProductMediaError('VALIDATION_ERROR', 'Role must be hero, gallery, demo or extra_upload.');
     const media = await this.store.findOwnedMedia(ownerUserId, mediaId);

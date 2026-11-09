@@ -6,7 +6,8 @@ export type ProductMediaErrorCode =
   | 'IDEMPOTENCY_CONFLICT'
   | 'MEDIA_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
-  | 'STORAGE_UNAVAILABLE';
+  | 'STORAGE_UNAVAILABLE'
+  | 'INTEGRITY_FAILED';
 
 /** Domain/application failure. HTTP status mapping lives in the inbound adapter. */
 export class ProductMediaError extends Error {

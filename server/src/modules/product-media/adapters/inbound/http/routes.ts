@@ -31,6 +31,7 @@ function toAppError(error: ProductMediaError): AppError {
     case 'MEDIA_TOO_LARGE': return new AppError(413, 'MEDIA_TOO_LARGE', error.message, error.details);
     case 'UNSUPPORTED_MEDIA_TYPE': return new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', error.message, error.details);
     case 'STORAGE_UNAVAILABLE': return new AppError(503, 'STORAGE_UNAVAILABLE', error.message, {}, true);
+    case 'INTEGRITY_FAILED': return new AppError(500, 'ASSET_INTEGRITY_FAILED', 'Asset content failed integrity verification.');
   }
 }
 
@@ -176,6 +177,16 @@ export function registerProductMediaRoutes(app: FastifyInstance, service: Produc
       const { media, bytes } = await command(() => service.getContent(request.ownerUserId, resourceId(request.params.mediaId)));
       reply.header('Cache-Control', 'private, no-store');
       reply.header('X-Content-Type-Options', 'nosniff');
+      return reply.code(200).type(media.mediaType).send(bytes);
+    });
+
+    app.get<{ Params: { assetId: string } }>('/api/v1/assets/:assetId/content', async (request, reply) => {
+      const { media, bytes } = await command(() => service.getAssetContent(request.ownerUserId, resourceId(request.params.assetId)));
+      reply.header('Cache-Control', 'private, no-store');
+      reply.header('X-Content-Type-Options', 'nosniff');
+      reply.header('X-Content-SHA256', media.sha256);
+      reply.header('ETag', `"sha256-${media.sha256}"`);
+      reply.header('Content-Length', bytes.byteLength);
       return reply.code(200).type(media.mediaType).send(bytes);
     });
 

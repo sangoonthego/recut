@@ -104,6 +104,13 @@ export class StatusMemoryStore implements ProductMediaStore {
     return this.owners.get(record.projectId) === owner ? record : undefined;
   }
 
+  async findOwnedMediaByAsset(owner: string, assetId: string): Promise<MediaRecord | undefined> {
+    const row = [...this.mediaRows.values()].find(item => item.assetId === assetId);
+    if (!row || this.assets.get(row.assetId)?.assetType !== 'image') return undefined;
+    const record = this.record(row);
+    return this.owners.get(record.projectId) === owner ? record : undefined;
+  }
+
   async listMedia(productId: string): Promise<MediaRecord[]> {
     return [...this.mediaRows.values()].filter(row => row.productId === productId).map(row => this.record(row))
       .sort((left, right) => left.sortOrder - right.sortOrder || left.createdAt.getTime() - right.createdAt.getTime());

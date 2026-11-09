@@ -29,6 +29,7 @@ class FaultyStore implements ProductMediaStore {
   constructor(private readonly inner: PostgresProductMediaStore) {}
   findOwnedProduct(owner: string, projectId: string) { return this.inner.findOwnedProduct(owner, projectId); }
   findOwnedMedia(owner: string, mediaId: string) { return this.inner.findOwnedMedia(owner, mediaId); }
+  findOwnedMediaByAsset(owner: string, assetId: string) { return this.inner.findOwnedMediaByAsset(owner, assetId); }
   listMedia(productId: string) { return this.inner.listMedia(productId); }
   findMediaByIdempotencyKey(productId: string, key: string) { return this.inner.findMediaByIdempotencyKey(productId, key); }
   insertPendingAsset(asset: PendingAssetRecord) { return this.inner.insertPendingAsset(asset); }
