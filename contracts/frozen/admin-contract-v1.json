@@ -1,0 +1,441 @@
+{
+  "taskId": "ADMIN-CONTRACT-01",
+  "schemaVersion": "admin-contract-v1",
+  "revision": "admin-contract-v1-r1",
+  "status": "FROZEN",
+  "scope": "ADMIN_P0_PUBLIC_WIRE",
+  "authority": "Owner explicitly started ADMIN-CONTRACT-01 and approved schema placement/inventory design on 2026-10-27; M1 candidate only, no revision/digest freeze approval.",
+  "semanticSource": "tasks/ADMIN-PLAN-01.md",
+  "compatibility": "Additive Auth v2 successor. Existing 26 public operations, frozen manifests, foundation schemas and internal AI contracts remain unchanged. No runtime admin route is delivered by this CONTRACT task.",
+  "digestAlgorithm": "SHA-256 of UTF-8 JSON with recursively sorted object keys; array order preserved. semanticDigest hashes this manifest excluding status, approval and semanticDigest.",
+  "predecessor": {
+    "manifestPath": "contracts/frozen/auth-contract-v2.json",
+    "taskId": "AUTH-CONTRACT-REPAIR-04",
+    "schemaVersion": "auth-contract-v2",
+    "sha256": "8d8a9a4963d0e9b9d86b3b7214d136c001e6fb37b227684a49512680bf716e09"
+  },
+  "authorization": {
+    "roleSource": "Current database user row on every request; never JWT role claims",
+    "activeAdminPredicate": "role = 'admin' AND coalesce(status, 'active') = 'active'",
+    "nullRole": "marketer",
+    "nullStatus": "active",
+    "assignableRoles": [
+      "marketer",
+      "admin"
+    ],
+    "reviewerAssignment": {
+      "status": 422,
+      "code": "VALIDATION_ERROR"
+    },
+    "adminGuard": {
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    "disabledActor": {
+      "status": 401,
+      "code": "UNAUTHORIZED"
+    },
+    "actorRecheck": {
+      "boundary": "Inside the write transaction, after the common transaction advisory lock and before target row locks",
+      "disabled": {
+        "status": 401,
+        "code": "UNAUTHORIZED"
+      },
+      "demoted": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    "mutationOrder": [
+      "Shared transaction advisory lock before all user row locks",
+      "Re-read actor: active admin required",
+      "Lock target row FOR UPDATE",
+      "Target existence: 404",
+      "Self-modification: 409 SELF_MODIFICATION_FORBIDDEN",
+      "Unchanged value: 409 ROLE_UNCHANGED or STATUS_UNCHANGED",
+      "Defensive active-admin count: 409 LAST_ADMIN_PROTECTED",
+      "Update account and append exactly one audit row in the same transaction"
+    ],
+    "lastAdminProtection": "D13 defensive use-case invariant; the ordinary API cannot reach it after a distinct active admin actor passes recheck and self-modification is forbidden.",
+    "bootstrap": "grant-first-admin is allowed only when no active admin exists; target must exist and be active; uses the same advisory lock and atomic system audit, never unlocks the target.",
+    "requestEffect": "Role/status changes apply on the next request without a new token; no immediate JWT revocation is introduced."
+  },
+  "privacy": {
+    "scope": "Metadata and aggregate statistics only",
+    "forbiddenFields": [
+      "payload",
+      "result",
+      "errorMessage",
+      "inputSnapshot",
+      "outputSnapshot",
+      "costMetadata"
+    ],
+    "otherUserJobRetryCancel": false,
+    "costTokenStorageStatistics": false
+  },
+  "httpErrors": [
+    {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "meaning": "Caller is not an active admin (D11); includes actor demotion detected after transaction lock."
+    },
+    {
+      "status": 409,
+      "code": "SELF_MODIFICATION_FORBIDDEN",
+      "meaning": "Admin attempts to disable self or change own role."
+    },
+    {
+      "status": 409,
+      "code": "LAST_ADMIN_PROTECTED",
+      "meaning": "Defensive invariant preserving at least one active admin (D13)."
+    },
+    {
+      "status": 409,
+      "code": "ROLE_UNCHANGED",
+      "meaning": "Requested role equals the current normalized role."
+    },
+    {
+      "status": 409,
+      "code": "STATUS_UNCHANGED",
+      "meaning": "Requested status equals the current normalized status."
+    }
+  ],
+  "statistics": {
+    "interval": "[from, to)",
+    "timestampFormat": "ISO-8601 UTC",
+    "dailyTimezone": "Asia/Ho_Chi_Minh",
+    "emptyMeasurement": null,
+    "measurement": {
+      "required": [
+        "p50",
+        "p95",
+        "sampleCount"
+      ],
+      "p50": "number >= 0",
+      "p95": "number >= 0",
+      "sampleCount": "integer >= 1",
+      "nullableMembers": false
+    },
+    "waitMs": "started_at - created_at, attempt = 1 only, started_at >= created_at; retries excluded.",
+    "runMs": "completed_at - started_at of the last attempt, SUCCEEDED/FAILED_FINAL only, completed_at >= started_at.",
+    "successRate": "SUCCEEDED / (SUCCEEDED + FAILED_FINAL); denominator zero => null.",
+    "retryRate": "attempt > 1 / attempt >= 1; denominator zero => null.",
+    "stuck": "RUNNING with started_at older than 15 minutes; independent of range.",
+    "failureRate": "failed / (succeeded + failed); running and null status excluded and counted separately as running/unknownStatus; denominator zero => null.",
+    "provenance": {
+      "simulated": "config.simulated = true",
+      "real": "config.simulated = false",
+      "unknown": "missing or null config.simulated; never classified as real"
+    },
+    "nullAiDimensions": "capability/provider/model/status remain nullable; null grouping dimensions are retained.",
+    "latencyMs": "latency_ms non-null values only; sampleCount excludes null latency.",
+    "jobs_failed": "FAILED_FINAL by completed_at day; exclude missing completed_at.",
+    "lastActivityAt": "max(jobs.created_at) across projects owned by user; not last login."
+  },
+  "postSpecOwnerDecisions": {
+    "approvedOn": "2026-10-27",
+    "measurement": "The whole group is nullable; its three members are required and non-null when present.",
+    "userSort": {
+      "values": [
+        "createdAt_desc",
+        "createdAt_asc",
+        "email_asc",
+        "lastActivityAt_desc"
+      ],
+      "default": "createdAt_desc",
+      "secondary": "id",
+      "lastActivityAtNulls": "last",
+      "invalid": {
+        "status": 422,
+        "code": "VALIDATION_ERROR"
+      },
+      "source": "Explicit owner addition after ADMIN-PLAN-01 in chat on 2026-10-27"
+    }
+  },
+  "routeEnforcement": {
+    "testFile": "tests/admin-route-delivery.test.ts",
+    "createdBy": "ADMIN-BE-01",
+    "completedBy": "ADMIN-BE-10"
+  },
+  "publicOperations": [
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "operationId": "getMe",
+      "digest": "398faa6361c258645b2858e835fe854f999941ed184513330d6e49b4ee19eb65",
+      "deliveredBy": "ADMIN-BE-02"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/stats/overview",
+      "operationId": "getAdminOverview",
+      "digest": "193ebe85475176b3ae24da153363e0fb8bc3218bda9f2090e3be3705869d43a9",
+      "deliveredBy": "ADMIN-BE-09"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/stats/timeseries",
+      "operationId": "getAdminTimeseries",
+      "digest": "f7c8265eb294f6eedeb2f8aa8eb0bbd936b410af4ba23655402bcdf194c4006f",
+      "deliveredBy": "ADMIN-BE-07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/users",
+      "operationId": "listAdminUsers",
+      "digest": "1682a5fcad15b9c65ad8e4b02ea8fa2d837c667cad9ce5c88c10c3027ade4479",
+      "deliveredBy": "ADMIN-BE-04"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/users/{userId}",
+      "operationId": "getAdminUser",
+      "digest": "c8c489fd3a371805b2b07fc8bb68d97ab30d7d2718969c71b97ab2020c0349ea",
+      "deliveredBy": "ADMIN-BE-04"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/users/{userId}/status",
+      "operationId": "updateAdminUserStatus",
+      "digest": "01d8ebafbc3d164ef85203e893019837ec19c6c71c471ea469ec8696e822d98e",
+      "deliveredBy": "ADMIN-BE-05"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/users/{userId}/role",
+      "operationId": "updateAdminUserRole",
+      "digest": "bfb29bfd8020e128e7179fcb59fa27c51963ed5ff3eeec1067fdda909f12c479",
+      "deliveredBy": "ADMIN-BE-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/jobs",
+      "operationId": "listAdminJobs",
+      "digest": "f1a25f6e772ce1b5ef1a63bf0fac4b71b86764e859b3807edc5cd00f33dd7e2a",
+      "deliveredBy": "ADMIN-BE-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/ai-runs",
+      "operationId": "listAdminAiRuns",
+      "digest": "c392cf5c86afcb825e8194c6c8da60cde2205fe8d20ba6f848518ea73bae9bc3",
+      "deliveredBy": "ADMIN-BE-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit-log",
+      "operationId": "listAdminAuditLog",
+      "digest": "5b6499a11ffa03940d66437e36220e7add7e8d0e91cac9c0006ff34cc46cea71",
+      "deliveredBy": "ADMIN-BE-03"
+    }
+  ],
+  "definitions": {
+    "Me": "40574cb58e876d53e4d9411e363d39e67eb696bd521c2398a24e02e5cdeee696",
+    "AdminUserRow": "6ecf41adb253b8eee7bd1b8ce5e91c7cac98019e7d7ec7335f6a47f06c88a217",
+    "AdminUserDetail": "c53349a76e76c779e938d046787b96cb9c69ee62a93d192649312a98cba40dbb",
+    "StatusChange": "8af637173dd245d6b8231013af653547f2f337d041b2ba75bfb8f3762f4e4dc1",
+    "RoleChange": "bed9b1084d85debddf65a7e73a446d8d59a338b0564bffc3c8d1a4f238938847",
+    "AdminJobRow": "0910461e2b87be7675e9b7c495aefce862a984fa223f97f638c34ecde9be87bb",
+    "AdminAiRunRow": "7da58a74524690f15b382c7daa7083941f0c01a7dfdf363f3d17de44bf8f6a62",
+    "AuditEntry": "8ec300573cef9339431f933a525a3ebb08cb192d4f70d634f96b81c4f79c7db0",
+    "AdminOverview": "f5d3fdc5c3c83d27c3cfde5b7c756540d35beaaf640373a518713767b635b861",
+    "AdminTimeseries": "cbb8f418e3463f6c052ded13c2444e33699bda86d65ff798b5ac45064baf581c",
+    "AdminUserPage": "897a912ad3d9592707750a835933b3412f040ed45f1e62237c7f0a5563637563",
+    "AdminJobPage": "70b0c7d5e9af237946901c556e16fe880f424f4373aa863fa6149a55af1c2030",
+    "AdminAiRunPage": "71132d4bf194bdda68b19ba9dfd38fbb7b28a6bfdf3a26278a2632a84ee8a2c8",
+    "AdminAuditLogPage": "7fbfa67770d5043595e1e770e2cb4fbf53c8e8f3fd2b792b7bcb5e9434b75579"
+  },
+  "publicComponents": {
+    "Me": "8570552f36798ef23a16d0f1c5ab2ef618719a152f85c1ce2e2264ffdf882143",
+    "AdminUserRow": "d4d025c3daebbd3d884dfae32aff52c92063a36a9e0bcacf9663c237c2510d39",
+    "AdminUserDetail": "03a2f211d1f86c6519fc9c29c4f4308d3a0cc07796b4326cae43823e5125c31c",
+    "StatusChange": "204746140aff46d5f729e24104f789f483f2ff0b1048d64666c53a5ec942ac6e",
+    "RoleChange": "a263499d40ae2b778772d28e4772b2c3e09855379e0dab84833d054ba1c615a5",
+    "AdminJobRow": "b63fa4f5d582ffb470f8715af2fd9693474e7aefaba38266becb315e505d9e82",
+    "AdminAiRunRow": "b37f480da75901ae01c55a367cb46c04dbafa7c6a2f2101ca8106480ecdbe4c0",
+    "AuditEntry": "bda9eda6c104e32bbeed80ab9efbf08cda7d31b97576b61b9e65a1220593e354",
+    "AdminOverview": "764c6ef9bcaaf384e44af5d1dee37c640b2b4d1a3776289d975f724ea4c795f5",
+    "AdminTimeseries": "ebd7cb459e6fbf272a6a08c09db9247ac04d882b10499fa827505df3a7f19e63",
+    "AdminUserPage": "dceb9285b028f83f9f59d62592bbcacc81a51ecf46e4e3767b56fbdcab6752cf",
+    "AdminJobPage": "914aa9e45025ce678f59d2980b2305f17d09771d9a0a7cf5bff084998d203d05",
+    "AdminAiRunPage": "572a4dfdba5a14343113c4c67806ce738d472ad9aac5ff0ae6b1a68a92e19451",
+    "AdminAuditLogPage": "5b1027b2cffaa96106518b0967739254cbf5f65aa1977ab15723c4bfbf5c2c6f"
+  },
+  "baseline": {
+    "publicOperations": [
+      {
+        "method": "GET",
+        "path": "/api/v1/health",
+        "operationId": "health",
+        "digest": "da6938a56e0d9d19748485b96aa0437bb520cb4b77e3488c8947bf9e15b33c25"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects",
+        "operationId": "createProject",
+        "digest": "f79e7e9d38980952fb53773b1f24b491c0b1d206fcdc33d2b13dfe83783b3ca0"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}",
+        "operationId": "getProject",
+        "digest": "07dd24f387c7da2b389f57ed5bae61b378bc91a8fb5f64bcf3cf3be63e5743e4"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/projects/{projectId}/product",
+        "operationId": "putProduct",
+        "digest": "8e6c4d670051479e7d49067d3fad4170a9b35a96ed1b6103f2eca7d5bbf88c15"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/product",
+        "operationId": "getProduct",
+        "digest": "6a906ced3d1a06f52cf374d6f0c64c101afca507f61c4c3e0627f59ab3f21a89"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/products/{productId}",
+        "operationId": "updateProduct",
+        "digest": "208a130c7a4d5797d84b2dbcc8a3b8a60336902e600985fc1901de32a960be36"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/products/{productId}/product-profile-jobs",
+        "operationId": "generateProductProfile",
+        "digest": "9e6c7cb90893e268254c9ae87f846622d6466a4682155280ef2407dcdfb6259c"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/product-profile",
+        "operationId": "getProductProfileState",
+        "digest": "5a93fd52f037bec21a1d910356d5bb2fb54006cd160fa5a4f345619027e3ea2f"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/product-profile-jobs",
+        "operationId": "analyzeProductCompatibility",
+        "digest": "ad73ea81b650e0569ad43d7530157de244aa1a6676c87206fd6b6d8b6128d2ff"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/product-profiles/{profileId}",
+        "operationId": "getProductProfile",
+        "digest": "63d2c36df681112803514371dc21e4b55ab1e3c93a242f2d28cb07b1d2bba6da"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/product-profiles/{profileId}/confirm",
+        "operationId": "confirmProductProfile",
+        "digest": "058d1b851f49c5f903db860b02d81d0ae1d65283cef7bd8bd343e72eb0b43a23"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/creative-setup",
+        "operationId": "getCreativeSetupState",
+        "digest": "c40ae165f60b215fb305e516764f80cfc0dd626cfbccb31a52195dc5a159e306"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/projects/{projectId}/creative-setup",
+        "operationId": "saveCreativeSetup",
+        "digest": "ef4625156692f462b36a5c3670e7b741f34e3341a302c4eed43edc9f3640b371"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/creative-setups/{setupId}",
+        "operationId": "getCreativeSetup",
+        "digest": "08fa80a7ff318ebff8bbb86e7952c60952c06a15801463cf4458508f2335de68"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-setups/{setupId}/confirm",
+        "operationId": "confirmCreativeSetup",
+        "digest": "93b05c520b07368ce29f89b9b5cf0199b1076feb0ec158ec37a76fa894f89f9e"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/jobs/{jobId}",
+        "operationId": "getJob",
+        "digest": "1536dd030a1f65a4843bb1b166836163f5e2e7163b5cd80168a058d54f817425"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/jobs/{jobId}/retry",
+        "operationId": "retryJob",
+        "digest": "ea37c87d278e4951797a260cee94bc33560f611bed31b4f34fc8d25296f6b2b9"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/creative-angles",
+        "operationId": "getCreativeAngleState",
+        "digest": "9593c6b04f6ee7874e98a62bbb1f5429e167288d4e421c3209cb33bae99ec0a0"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/creative-angles/generate",
+        "operationId": "generateCreativeAngles",
+        "digest": "c0bab300f027776e0a9331ebb054ffe7daa5da22f89b2bfa338bf14a67ea3e2d"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/creative-angles/{angleId}/confirm",
+        "operationId": "confirmCreativeAngle",
+        "digest": "793537bae663c5c089cf5e3953e77b675a925187251e30712f777e3f8243949e"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/jobs/{jobId}/cancel",
+        "operationId": "cancelJob",
+        "digest": "ba1609056eccaf064f793ac027541b7bb4b7ced64384b9220f32306e41aa2e1a"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{projectId}/control-script",
+        "operationId": "getControlScriptState",
+        "digest": "56b5366d973d8f760f35db398d4c457927d965fc505ecc8df5340a059d5dde8c"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{projectId}/control-scripts/generate",
+        "operationId": "generateControlScript",
+        "digest": "ccfc9495022e6aa35eede675e053487df752fc5d7d657713cabf42160885f197"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/control-scripts/{scriptId}",
+        "operationId": "getControlScript",
+        "digest": "3f78486f2390f756f6375000d87c2fdfbad4117ae970091ec05d8a93f1399beb"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/control-scripts/{scriptId}",
+        "operationId": "saveControlScript",
+        "digest": "e269bf14e5c1920423027ee427cf39572c70507dc52a2f347ee4d55a4751bbcc"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/control-scripts/{scriptId}/confirm",
+        "operationId": "confirmControlScript",
+        "digest": "74d7b218e61b83bbba4e8e0a5c9e7f04d30bfcb831cad5cd0b58cd8aeec410f6"
+      }
+    ],
+    "unchangedSources": {
+      "contracts/frozen/auth-contract-v1.json": "44092cb1beddae66644a2bcc6934a07be3bab0d31af8b1b7b358cedb54faaf33",
+      "contracts/frozen/auth-contract-v2.json": "8d8a9a4963d0e9b9d86b3b7214d136c001e6fb37b227684a49512680bf716e09",
+      "contracts/frozen/control-script-v1.json": "44c39500de49fac7944f7888c1fe7c3595c726d0afe7d40e6e36dd3e52e347b5",
+      "contracts/frozen/control-script-cancellation-v1.1.json": "3a5d2d40e87e758c3a28734046f278beec5ddb775b51fe13885f4296c3db53a9",
+      "contracts/frozen/control-script-mvp-v1.2.json": "59088ff05c2a0debe7ba5d9c35ad2313b6497a80dcf3024f6eb38c06dcc5e130",
+      "contracts/schemas/foundation.json": "e103d8043517763b74d9a3e58eab04ba36bd8b028710c3311206d54624d23ed5",
+      "contracts/openapi/internal-ai.json": "52e97a93b72554d154fd928fdf662e3e5de3f7b6a8f22c1769a62f9c13eefe04",
+      "contracts/generated/internal-ai.ts": "d203d91f4c0bca87ba9195cb45b3ec2ce7dacd68097f93216411522ae06d3531"
+    }
+  },
+  "semanticDigest": "1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d",
+  "schemaDigest": "a6c8726643c892c90df1178300aae3a03bf31f5596a44675b687f05253a096cb",
+  "approval": {
+    "revision": "admin-contract-v1-r1",
+    "semanticDigest": "1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d",
+    "approvedAt": "2026-10-27T16:40:33.641Z"
+  }
+}

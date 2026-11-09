@@ -9,6 +9,7 @@ import { registerGenerationContextRoutes, type GenerationContextService } from '
 import type { ListProjectsUseCase } from './modules/foundation/application/use-cases/list-projects';
 import { registerProjectListRoutes } from './modules/foundation/adapters/inbound/http/project-list-routes';
 import { AppError } from './shared/errors';
+import { registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, registerAdminJobsRoutes, registerAdminAiRunsRoutes, type AdminFeatureServices } from './modules/admin';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -28,6 +29,7 @@ export interface FastifyAppServices {
   controlScript?: ControlScriptService;
   productMedia?: ProductMediaService;
   generationContext?: GenerationContextService;
+  admin?: AdminFeatureServices;
 }
 
 export function buildFastifyApp(
@@ -42,6 +44,7 @@ export function buildFastifyApp(
   const creativeAngleService = 'creativeAngle' in serviceOrServices ? serviceOrServices.creativeAngle : undefined;
   const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
   const projectListService = 'projectList' in serviceOrServices ? serviceOrServices.projectList : undefined;
+  const adminServices = 'admin' in serviceOrServices ? serviceOrServices.admin : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
     controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
       : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
@@ -53,6 +56,16 @@ export function buildFastifyApp(
   const generationContextService = 'generationContext' in serviceOrServices ? serviceOrServices.generationContext : undefined;
   if (generationContextService) registerGenerationContextRoutes(app, generationContextService);
   if (projectListService) registerProjectListRoutes(app, projectListService);
+  if (adminServices) registerAdminRoutes(app, { identity: adminServices.identity, routes: async scoped => {
+    if (adminServices.audit) registerAdminAuditRoutes(scoped, adminServices.audit);
+    if (adminServices.users) registerAdminUsersRoutes(scoped, adminServices.users);
+    if (adminServices.userWrites) registerAdminUsersWriteRoutes(scoped, adminServices.userWrites);
+    if (adminServices.stats) registerAdminStatsRoutes(scoped, adminServices.stats);
+    if (adminServices.overview) registerAdminOverviewRoutes(scoped, adminServices.overview);
+    if (adminServices.jobs) registerAdminJobsRoutes(scoped, adminServices.jobs);
+    if (adminServices.aiRuns) registerAdminAiRunsRoutes(scoped, adminServices.aiRuns);
+    if (adminServices.routes) await scoped.register(adminServices.routes);
+  } });
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

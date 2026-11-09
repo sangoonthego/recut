@@ -87,6 +87,16 @@ test('SWG-002: served OpenAPI resolves local schemas, preserves frozen delivery 
     assert.notEqual((operation?.['x-recut-delivery'] as { status?: string } | undefined)?.status, 'contract-only', `${method} ${path}`);
     assert.doesNotMatch(String(operation?.summary ?? ''), /NOT IMPLEMENTED/, `${method} ${path}`);
   }
+  // ADM-T66: the frozen admin manifest owns its operations; they are served and never carry a contract-only label.
+  const adminManifest = JSON.parse(readFileSync(new URL('../contracts/frozen/admin-contract-v1.json', import.meta.url), 'utf8')) as {
+    publicOperations: { method: string; path: string }[];
+  };
+  assert.equal(adminManifest.publicOperations.length, 10);
+  for (const { method, path } of adminManifest.publicOperations) {
+    const operation = document.paths[path]?.[method.toLowerCase()] as Record<string, unknown> | undefined;
+    assert.ok(operation, `admin ${method} ${path} is served`);
+    assert.equal(operation['x-recut-delivery'], undefined, `${method} ${path}`);
+  }
   function checkRefs(value: unknown) {
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {

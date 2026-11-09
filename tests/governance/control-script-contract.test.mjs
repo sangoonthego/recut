@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { contractDigest, validateControlScriptFreeze, validateSuccessorFreeze, publicOperationInventory, assertRouteCoverage } from '../../scripts/contracts.mjs';
+import * as contractTools from '../../scripts/contracts.mjs';
 
 function runIsolatedCli(options = {}) {
   const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -25,6 +26,8 @@ function runIsolatedCli(options = {}) {
     copyFileSync(join(root, 'contracts/frozen/control-script-cancellation-v1.1.json'), join(tempDir, 'contracts/frozen/control-script-cancellation-v1.1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-mvp-v1.2.json'), join(tempDir, 'contracts/frozen/control-script-mvp-v1.2.json'));
     copyFileSync(join(root, 'contracts/frozen/project-list-v1.json'), join(tempDir, 'contracts/frozen/project-list-v1.json'));
+    copyFileSync(join(root, 'contracts/frozen/admin-contract-v1.json'), join(tempDir, 'contracts/frozen/admin-contract-v1.json'));
+    copyFileSync(join(root, 'contracts/schemas/admin.json'), join(tempDir, 'contracts/schemas/admin.json'));
 
     // The isolated verifier copy changes only dependency locations; its guard/generator stays exact.
     const verifier = readFileSync(join(root, 'scripts/contracts.mjs'), 'utf8')
@@ -89,6 +92,8 @@ function runIsolatedCli(options = {}) {
     for (const [option, relative] of [
       ['cancellationManifest', 'contracts/frozen/control-script-cancellation-v1.1.json'],
       ['mvpManifest', 'contracts/frozen/control-script-mvp-v1.2.json'],
+      ['adminManifest', 'contracts/frozen/admin-contract-v1.json'],
+      ['adminSchema', 'contracts/schemas/admin.json'],
       ['fixtureContent', 'contracts/fixtures/control-script-v1.json'],
       ['publicGeneratedContent', 'contracts/generated/public.ts'],
       ['internalGeneratedContent', 'contracts/generated/internal-ai.ts'],
@@ -930,4 +935,219 @@ test('CS-MVP-CG-007: contract-only inventory honors only the pinned v1.2 save di
   const bad = clone(publicDocument);
   bad.paths['/api/v1/control-scripts/{scriptId}'].put.summary = 'unreviewed';
   assert.throws(() => publicOperationInventory(bad, manifest), /Unreviewed contract-only/);
+});
+
+// ADMIN-CONTRACT-01: literal endpoint/DTO oracles come from ADMIN-PLAN-01 and the
+// owner's 2026-10-27 clarification, not from the candidate manifest.
+const adminExpectedOperations = [
+  ['GET', '/api/v1/me', 'getMe', 'Me', 'ADMIN-BE-02'],
+  ['GET', '/api/v1/admin/stats/overview', 'getAdminOverview', 'AdminOverview', 'ADMIN-BE-09'],
+  ['GET', '/api/v1/admin/stats/timeseries', 'getAdminTimeseries', 'AdminTimeseries', 'ADMIN-BE-07'],
+  ['GET', '/api/v1/admin/users', 'listAdminUsers', 'AdminUserPage', 'ADMIN-BE-04'],
+  ['GET', '/api/v1/admin/users/{userId}', 'getAdminUser', 'AdminUserDetail', 'ADMIN-BE-04'],
+  ['PATCH', '/api/v1/admin/users/{userId}/status', 'updateAdminUserStatus', 'AdminUserRow', 'ADMIN-BE-05'],
+  ['PATCH', '/api/v1/admin/users/{userId}/role', 'updateAdminUserRole', 'AdminUserRow', 'ADMIN-BE-05'],
+  ['GET', '/api/v1/admin/jobs', 'listAdminJobs', 'AdminJobPage', 'ADMIN-BE-10'],
+  ['GET', '/api/v1/admin/ai-runs', 'listAdminAiRuns', 'AdminAiRunPage', 'ADMIN-BE-10'],
+  ['GET', '/api/v1/admin/audit-log', 'listAdminAuditLog', 'AdminAuditLogPage', 'ADMIN-BE-03'],
+];
+function readAdmin(path) {
+  const url = new URL('../../' + path, import.meta.url);
+  // Missing deliverables are explicit behavioral REDs, not module-import/setup failures.
+  let raw;
+  try { raw = readFileSync(url, 'utf8'); } catch (e) {
+    assert.fail('Missing approved admin deliverable: ' + path + ' (' + e.code + ')');
+  }
+  return JSON.parse(raw);
+}
+const adminSchema = () => readAdmin('contracts/schemas/admin.json');
+const adminManifest = () => readAdmin('contracts/frozen/admin-contract-v1.json');
+const adminOperation = (doc, method, path) => doc.paths[path]?.[method.toLowerCase()];
+
+test('ADM-C01: ten admin operations have the approved identity, auth, errors, DTOs and query parameters', () => {
+  for (const [method, path, id, dto] of adminExpectedOperations) {
+    const op = adminOperation(publicDocument, method, path);
+    assert.ok(op, 'Missing operation: ' + method + ' ' + path);
+    assert.equal(op.operationId, id);
+    assert.deepEqual(op.security, [{ bearerAuth: [] }]);
+    assert.deepEqual(op.tags, [path === '/api/v1/me' ? 'Account' : 'Admin']);
+    assert.equal(op['x-recut-delivery'], undefined);
+    assert.deepEqual(op.responses['200'].content['application/json'].schema,
+      { $ref: '../schemas/admin.json#/$defs/' + dto });
+    const errors = ['401', '422', '500', ...(path === '/api/v1/me' ? [] : ['403']),
+      ...(path.includes('{userId}') ? ['404'] : []), ...(method === 'PATCH' ? ['409'] : [])];
+    assert.deepEqual(Object.keys(op.responses).sort(), ['200', ...errors].sort());
+    for (const code of errors) assert.equal(op.responses[code].content['application/json'].schema.$ref,
+      '../schemas/foundation.json#/$defs/Error');
+  }
+  const params = path => Object.fromEntries(publicDocument.paths[path].get.parameters.map(p => [p.name, p]));
+  const users = params('/api/v1/admin/users');
+  assert.deepEqual(Object.keys(users).sort(), ['q', 'role', 'status', 'sort', 'page', 'pageSize'].sort());
+  assert.deepEqual(users.sort.schema.enum, ['createdAt_desc', 'createdAt_asc', 'email_asc', 'lastActivityAt_desc']);
+  assert.equal(users.sort.schema.default, 'createdAt_desc');
+  assert.match(users.sort.description, /id/);
+  assert.match(users.sort.description, /NULL.*last/i);
+  for (const path of ['/api/v1/admin/users', '/api/v1/admin/jobs', '/api/v1/admin/ai-runs', '/api/v1/admin/audit-log']) {
+    const p = params(path);
+    assert.equal(p.page.schema.minimum, 1);
+    assert.equal(p.pageSize.schema.default, 20);
+    assert.equal(p.pageSize.schema.maximum, 100);
+  }
+  const tsParams = params('/api/v1/admin/stats/timeseries');
+  assert.deepEqual(tsParams.metric.schema.enum, ['users_created', 'projects_created', 'jobs_created', 'jobs_failed']);
+  assert.deepEqual(tsParams.range.schema.enum, ['24h', '7d', '30d']);
+  assert.equal(tsParams.metric.required, true);
+  assert.equal(tsParams.range.required, true);
+});
+
+test('ADM-C02: all 26 pre-admin operations retain their exact audited semantic digests', () => {
+  const old = Object.entries(publicDocument.paths).flatMap(([path, item]) => Object.entries(item)
+    .filter(([method]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
+      && path !== '/api/v1/me' && !path.startsWith('/api/v1/admin/'))
+    .map(([method, op]) => ({ method: method.toUpperCase(), path, operationId: op.operationId, digest: contractDigest(op) })));
+  assert.equal(old.length, 26);
+  assert.equal(contractDigest(old), '56b244588be9337b512773d20ad83d84462c42cd064333eefaf3326b41c65cc7');
+});
+
+test('ADM-C03: metadata DTOs are closed and cannot declare private payload/provider snapshot fields', () => {
+  const defs = adminSchema().$defs;
+  const expected = {
+    AdminJobRow: ['id','projectId','ownerUserId','jobType','status','stage','attempt','maxAttempts','errorCode','createdAt','startedAt','completedAt'],
+    AdminAiRunRow: ['id','projectId','jobId','capability','provider','model','promptVersion','status','provenance','latencyMs','errorCode','createdAt','completedAt'],
+  };
+  for (const [name, fields] of Object.entries(expected)) {
+    assert.deepEqual(Object.keys(defs[name].properties).sort(), fields.sort());
+    assert.equal(defs[name].additionalProperties, false);
+    for (const key of ['payload','result','errorMessage','inputSnapshot','outputSnapshot','costMetadata',
+      'error_message','input_snapshot','output_snapshot','cost_metadata']) assert.equal(defs[name].properties[key], undefined);
+  }
+});
+
+test('ADM-C04: admin successor pins Auth v2 and every existing frozen manifest remains byte-preserved', () => {
+  const m = adminManifest();
+  assert.deepEqual(m.predecessor, {
+    manifestPath: 'contracts/frozen/auth-contract-v2.json', taskId: 'AUTH-CONTRACT-REPAIR-04',
+    schemaVersion: 'auth-contract-v2', sha256: '8d8a9a4963d0e9b9d86b3b7214d136c001e6fb37b227684a49512680bf716e09',
+  });
+  const pins = {
+    'auth-contract-v1.json': '44092cb1beddae66644a2bcc6934a07be3bab0d31af8b1b7b358cedb54faaf33',
+    'auth-contract-v2.json': '8d8a9a4963d0e9b9d86b3b7214d136c001e6fb37b227684a49512680bf716e09',
+    'control-script-v1.json': '44c39500de49fac7944f7888c1fe7c3595c726d0afe7d40e6e36dd3e52e347b5',
+    'control-script-cancellation-v1.1.json': '3a5d2d40e87e758c3a28734046f278beec5ddb775b51fe13885f4296c3db53a9',
+    'control-script-mvp-v1.2.json': '59088ff05c2a0debe7ba5d9c35ad2313b6497a80dcf3024f6eb38c06dcc5e130',
+  };
+  for (const [name, sha] of Object.entries(pins)) contractTools.verifyPredecessorSha(
+    readFileSync(new URL('../../contracts/frozen/' + name, import.meta.url), 'utf8'), sha);
+});
+
+test('ADM-C05: mutation enums/reason bounds and nullable measurement groups enforce the owner-approved wire', () => {
+  const defs = adminSchema().$defs;
+  assert.deepEqual(defs.StatusChange.properties.status.enum, ['active', 'disabled']);
+  assert.deepEqual(defs.RoleChange.properties.role.enum, ['marketer', 'admin']);
+  for (const name of ['StatusChange','RoleChange']) {
+    assert.equal(defs[name].properties.reason.minLength, 10);
+    assert.equal(defs[name].properties.reason.maxLength, 500);
+  }
+  const schemas = JSON.stringify(defs.AdminOverview);
+  assert.match(schemas, /sampleCount/);
+  const v = new Ajv2020({allErrors:true,strict:false}); addFormats(v);
+  v.addSchema(foundation, 'https://recut.test/contracts/schemas/foundation.json');
+  v.addSchema(adminSchema(), 'https://recut.test/contracts/schemas/admin.json');
+  const group = defs.AdminOverview.properties.jobs.properties.byType.items.properties.waitMs;
+  const valid = v.compile(group);
+  for (const data of [null,{p50:0,p95:1,sampleCount:1}]) assert.equal(valid(data),true);
+  for (const data of [{p50:null,p95:1,sampleCount:1},{p50:0,p95:-1,sampleCount:1},
+    {p50:0,p95:1,sampleCount:null},{p50:0,p95:1,sampleCount:0},{p50:0,p95:1,sampleCount:1.5},
+    {p50:0,p95:1},{p50:0,p95:1,sampleCount:1,extra:true}]) assert.equal(valid(data),false,JSON.stringify(data));
+});
+
+test('ADM-C06: inventory binds exactly ten adminPlanned operations and the BE route-delivery gate', () => {
+  const m = adminManifest();
+  const inv = publicOperationInventory(publicDocument, manifest, undefined, m);
+  assert.equal(inv.implemented.length,21); assert.equal(inv.contractOnly.length,5);
+  assert.deepEqual(inv.adminPlanned, adminExpectedOperations.map(([method,path]) => method+' '+path).sort());
+  assert.equal(inv.implemented.length+inv.contractOnly.length+inv.adminPlanned.length,36);
+  assert.deepEqual(m.routeEnforcement, {testFile:'tests/admin-route-delivery.test.ts',createdBy:'ADMIN-BE-01',completedBy:'ADMIN-BE-10'});
+  for(const [method,path,id,,deliveredBy] of adminExpectedOperations) {
+    const entry=m.publicOperations.find(e=>e.method===method&&e.path===path);
+    assert.equal(entry.operationId,id);assert.equal(entry.deliveredBy,deliveredBy);
+    assert.equal(entry.digest,contractDigest(adminOperation(publicDocument,method,path)));
+  }
+  assertRouteCoverage(inv.implemented,publicDocument,manifest,undefined,m);
+});
+
+test('ADM-C07: unpinned, drifted, annotated or missing admin operations fail closed; other routes stay required', () => {
+  const m = adminManifest();
+  const mutations = [
+    d=>{d.paths['/api/v1/admin/unreviewed']={get:{operationId:'unreviewedAdmin',responses:{}}};},
+    d=>{d.paths['/api/v1/me'].post={operationId:'unreviewedMe',responses:{}};},
+    d=>{d.paths['/api/v1/me'].get.summary='drifted';},
+    d=>{d.paths['/api/v1/me'].get.operationId='renamedMe';},
+    d=>{d.paths['/api/v1/me'].get['x-recut-delivery']={status:'contract-only'};},
+    d=>{delete d.paths['/api/v1/me'];},
+  ];
+  for(const mutate of mutations){const d=clone(publicDocument);mutate(d);
+    assert.throws(()=>publicOperationInventory(d,manifest,undefined,m),/admin|reviewed|digest|operation/i);}
+  for(const path of ['/api/v1/me','/api/v1/admin/users']) {
+    const unpinned=clone(m);unpinned.publicOperations=unpinned.publicOperations.filter(e=>e.path!==path);
+    assert.throws(()=>publicOperationInventory(publicDocument,manifest,undefined,unpinned),/admin|pin|digest|registration/i);
+  }
+  const extra=clone(publicDocument);extra.paths['/api/v1/new-standard']={get:{operationId:'newStandard',responses:{}}};
+  const inv=publicOperationInventory(extra,manifest,undefined,m);
+  assert.ok(inv.implemented.includes('GET /api/v1/new-standard'));
+  assert.throws(()=>assertRouteCoverage(inv.implemented.filter(k=>k!=='GET /api/v1/new-standard'),extra,manifest,undefined,m),/Missing implemented route/);
+});
+
+test('ADM-C09: REVIEW has no approval; FROZEN requires matching explicit pin/approval and detects wire/schema tampering', () => {
+  const m=adminManifest(),schema=adminSchema();
+  assert.equal(typeof contractTools.validateAdminContract,'function','Missing admin lifecycle verifier');
+  assert.equal(typeof contractTools.adminSemanticDigest,'function','Missing admin semantic digest');
+  // Exact owner approval in chat, 2026-10-27. REVIEW is now a lifecycle fixture;
+  // the canonical source and the independently recorded test pin must be FROZEN.
+  const approvedPin={status:'FROZEN',revision:'admin-contract-v1-r1',
+    semanticDigest:'1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d'};
+  assert.deepEqual({status:m.status,revision:m.revision,semanticDigest:m.semanticDigest},approvedPin);
+  assert.equal(m.approval.revision,approvedPin.revision);
+  assert.equal(m.approval.semanticDigest,approvedPin.semanticDigest);
+  assert.ok(Number.isFinite(Date.parse(m.approval.approvedAt)));
+  assert.equal(m.semanticDigest,contractTools.adminSemanticDigest(m));
+  contractTools.validateAdminContract(publicDocument,schema,m);
+  const review={...clone(m),status:'REVIEW'};delete review.approval;
+  const reviewPin={...approvedPin,status:'REVIEW'};
+  contractTools.validateAdminContract(publicDocument,schema,review,undefined,reviewPin);
+  const wrongReview={...clone(review),approval:m.approval};
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,wrongReview,undefined,reviewPin),/REVIEW|approval/i);
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,review),/pin|status/i);
+  const frozen=clone(m);delete frozen.approval;
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,frozen,undefined,approvedPin),/approval/i);
+  frozen.approval=clone(m.approval);
+  contractTools.validateAdminContract(publicDocument,schema,frozen,undefined,approvedPin);
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,frozen,undefined,reviewPin),/pin|review|status/i);
+  for(const delta of [{revision:'wrong'},{semanticDigest:'0'.repeat(64)},{approvedAt:'invalid'}]) {
+    const bad=clone(frozen);Object.assign(bad.approval,delta);
+    assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,bad,undefined,approvedPin),/approval/i);
+  }
+  const changedOp=clone(publicDocument);changedOp.paths['/api/v1/me'].get.description='after freeze';
+  assert.throws(()=>contractTools.validateAdminContract(changedOp,schema,frozen,undefined,approvedPin),/operation|digest|drift/i);
+  const changedSchema=clone(schema);changedSchema.$defs.Me.properties.id={type:'number'};
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,changedSchema,frozen,undefined,approvedPin),/definition|digest|drift/i);
+  const changedRoot=clone(schema);changedRoot.$id='https://example.invalid/admin.json';
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,changedRoot,frozen,undefined,approvedPin),/schema.*drift/i);
+  const forged=clone(frozen);forged.authorization.activeAdminPredicate='true';forged.semanticDigest=contractTools.adminSemanticDigest(forged);
+  forged.approval.semanticDigest=forged.semanticDigest;
+  assert.throws(()=>contractTools.validateAdminContract(publicDocument,schema,forged,undefined,approvedPin),/pin|digest/i);
+});
+
+test('ADM-C09 CLI: missing registration, unapproved metadata, downgrade and wire/definition tampering fail in real validate/check commands', () => {
+  assertCliRejected({adminManifest:null},/ENOENT|admin/i);
+  const m=adminManifest();
+  const wrongApproval={...clone(m),approval:{...m.approval,revision:'unapproved'}};
+  assertCliRejected({adminManifest:wrongApproval},/FROZEN approval/);
+  assertCliRejected({adminManifest:{...m,approval:null}},/FROZEN approval/);
+  const downgrade={...clone(m),status:'REVIEW'};delete downgrade.approval;
+  assertCliRejected({adminManifest:downgrade},/Admin external.*pin/);
+  const changedOp=clone(publicDocument);changedOp.paths['/api/v1/me'].get.description='wire tamper';
+  assertCliRejected({publicOpenapi:changedOp},/admin operation|operation drift/i);
+  const changedDef=adminSchema();changedDef.$defs.Me.properties.role.enum.push('superadmin');
+  assertCliRejected({adminSchema:changedDef},/Admin definition.*drift/);
 });

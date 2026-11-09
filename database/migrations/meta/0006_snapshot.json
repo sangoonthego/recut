@@ -1,9 +1,163 @@
 {
-  "id": "69bc6a2c-1f93-4bbf-aa8f-56abfa265346",
+  "id": "ad6842e0-d290-47e8-bc97-2f2068eac033",
   "prevId": "aa320d0d-c1f2-40b1-b5ae-8fee5d79fa01",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.admin_audit_log": {
+      "name": "admin_audit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_kind": {
+          "name": "actor_kind",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_user_id": {
+          "name": "target_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "admin_audit_log_created_at_idx": {
+          "name": "admin_audit_log_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "admin_audit_log_target_created_idx": {
+          "name": "admin_audit_log_target_created_idx",
+          "columns": [
+            {
+              "expression": "target_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "admin_audit_log_actor_user_id_users_id_fk": {
+          "name": "admin_audit_log_actor_user_id_users_id_fk",
+          "tableFrom": "admin_audit_log",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "admin_audit_log_target_user_id_users_id_fk": {
+          "name": "admin_audit_log_target_user_id_users_id_fk",
+          "tableFrom": "admin_audit_log",
+          "tableTo": "users",
+          "columnsFrom": [
+            "target_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "admin_audit_log_actor_kind_check": {
+          "name": "admin_audit_log_actor_kind_check",
+          "value": "\"admin_audit_log\".\"actor_kind\" IN ('user', 'system')"
+        },
+        "admin_audit_log_action_check": {
+          "name": "admin_audit_log_action_check",
+          "value": "\"admin_audit_log\".\"action\" IN ('user.status_changed', 'user.role_changed')"
+        },
+        "admin_audit_log_reason_check": {
+          "name": "admin_audit_log_reason_check",
+          "value": "char_length(\"admin_audit_log\".\"reason\") BETWEEN 10 AND 500"
+        },
+        "admin_audit_log_actor_identity_check": {
+          "name": "admin_audit_log_actor_identity_check",
+          "value": "(\"admin_audit_log\".\"actor_kind\" = 'user') = (\"admin_audit_log\".\"actor_user_id\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.ai_runs": {
       "name": "ai_runs",
       "schema": "",
@@ -1838,12 +1992,6 @@
           "notNull": false,
           "default": 0
         },
-        "idempotency_key": {
-          "name": "idempotency_key",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1851,24 +1999,7 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "product_media_one_hero_per_product_idx": {
-          "name": "product_media_one_hero_per_product_idx",
-          "columns": [
-            {
-              "expression": "product_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"product_media\".\"role\" = 'hero'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "product_media_product_id_products_id_fk": {
           "name": "product_media_product_id_products_id_fk",
@@ -1906,14 +2037,6 @@
             "product_id",
             "asset_id"
           ]
-        },
-        "product_media_product_idempotency_unique": {
-          "name": "product_media_product_idempotency_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "product_id",
-            "idempotency_key"
-          ]
         }
       },
       "policies": {},
@@ -1925,10 +2048,6 @@
         "product_media_sort_order_check": {
           "name": "product_media_sort_order_check",
           "value": "\"product_media\".\"sort_order\" IS NULL OR \"product_media\".\"sort_order\" >= 0"
-        },
-        "product_media_idempotency_key_check": {
-          "name": "product_media_idempotency_key_check",
-          "value": "\"product_media\".\"idempotency_key\" IS NULL OR \"product_media\".\"idempotency_key\" ~ '^[a-zA-Z0-9_-]{1,128}$'"
         }
       },
       "isRLSEnabled": false
@@ -2261,18 +2380,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "price_amount": {
-          "name": "price_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_currency": {
-          "name": "price_currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2313,20 +2420,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "products_price_pair_check": {
-          "name": "products_price_pair_check",
-          "value": "(\"products\".\"price_amount\" IS NULL) = (\"products\".\"price_currency\" IS NULL)"
-        },
-        "products_price_amount_check": {
-          "name": "products_price_amount_check",
-          "value": "\"products\".\"price_amount\" IS NULL OR (\"products\".\"price_amount\" >= 0 AND \"products\".\"price_amount\" <= 1000000000000)"
-        },
-        "products_price_currency_check": {
-          "name": "products_price_currency_check",
-          "value": "\"products\".\"price_currency\" IS NULL OR \"products\".\"price_currency\" ~ '^[A-Z]{3}$'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.projects": {

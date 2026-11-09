@@ -27,6 +27,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `frozen/project-list-v1.json` | BE + FE | Additive owner-scoped `GET /api/v1/projects`, fixed 20-item cursor pages, name search and artifact-derived `resumeStep`; two inline public components. Human-approved 2026-11-01 under PROJECT-LIST-CONTRACT-01. FROZEN wire only; contract-only delivery tag does not prove Backend/FE implementation. Existing Auth/Script/foundation/internal sources remain pinned. |
 | `frozen/auth-contract-v1.json` | BE + FE | Historical frozen Auth successor and C2 public Bearer/error activation; immutable |
 | `frozen/auth-contract-v2.json` | BE + FE | Active frozen Auth security constraints, successor to v1; immutable |
+| `schemas/admin.json` / `frozen/admin-contract-v1.json` | BE + FE | ADMIN-CONTRACT-01 M2 FROZEN (`admin-contract-v1-r1`), owner approved the exact revision/semanticDigest on 2026-10-27; additive Auth v2 successor with 10 operations and 14 DTOs. Consumers must cite the frozen revision/digest from the task report; runtime delivery remains BE-owned. |
 
 Auth v2 was approved in [AUTH-CONTRACT-REPAIR-04](../tasks/AUTH-CONTRACT-REPAIR-04.md)
 after [AUTH-CONTRACT-01](../tasks/AUTH-CONTRACT-01.md) and
@@ -218,6 +219,44 @@ Requirement → schema/spec → validation → generated types → BE → AI if 
 FE → tests → documentation. Removing/renaming fields, changing meaning, making inputs
 required or changing lifecycle semantics requires an explicit compatibility/version plan.
 Do not update snapshots to hide unexplained drift.
+
+### Admin P0 FROZEN — ADMIN-CONTRACT-01
+
+[Admin manifest](frozen/admin-contract-v1.json) is **FROZEN** at `admin-contract-v1-r1`, sourced from
+[ADMIN-PLAN-01](../tasks/ADMIN-PLAN-01.md). It adds `GET /api/v1/me` and nine `/api/v1/admin/*`
+operations without changing the 26 existing operation digests or any historical frozen source.
+DTOs live in [admin.json](schemas/admin.json), are mapped through public OpenAPI `$ref`s and are
+validated by the existing `validateContract` boundary, with no coercion or field stripping.
+
+Role is read from the database on each request, never from JWT role claims. NULL role means
+`marketer`; NULL status means `active`. The single active-admin predicate is
+`role = 'admin' AND coalesce(status, 'active') = 'active'`. Admin operations require that predicate;
+disabled actors receive 401, other non-admin actors 403. Writes take the common transaction
+advisory lock before user row locks and re-read the actor inside the transaction: disabled is 401,
+demoted is 403. No self-disable/own-role change, unchanged assignment or private project content
+access is introduced. `LAST_ADMIN_PROTECTED` is the D13 defensive use-case invariant.
+
+Owner clarification/addition after the spec, 2026-10-27: measurement groups
+`waitMs`/`runMs`/`latencyMs` are wholly nullable; when present, `p50`/`p95` are numbers >= 0 and
+`sampleCount` is an integer >= 1, all required and non-null. User sorting accepts
+`createdAt_desc` (default), `createdAt_asc`, `email_asc`, `lastActivityAt_desc`, always with `id`
+as a secondary criterion and NULL last activity last; other sort values return 422.
+
+Inventory is **21 implemented + 5 contractOnly + 10 adminPlanned = 36**. Only exact manifest-bound
+admin operations are exempt from the literal count in `fastify-app.ts`; they have no
+`x-recut-delivery` annotation. Runtime delivery is enforced by the BE-owned
+`tests/admin-route-delivery.test.ts`: ADMIN-BE-01 creates it, each delivering task records its
+operations, and ADMIN-BE-10 makes all ten mandatory with `COMPLETE = true`. This CONTRACT task
+neither creates that test nor claims route delivery. `tests/backend-swagger.test.ts` still expects
+26 operations until ADMIN-BE-01 updates that BE-owned assertion.
+
+The owner approved the exact revision and semantic digest on 2026-10-27:
+`1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d`.
+The manifest's authority text preserves its M1 history; its `approval` records the later M2 decision.
+REVIEW forbids `approval`; FROZEN requires matching external lifecycle pin and
+`approval { revision, semanticDigest, approvedAt }`. The semantic digest covers the manifest
+excluding only `status`, `approval`, `semanticDigest`; whole-schema, operation, definition and component digests
+bind the source. Consumer tasks must cite this frozen revision/digest; freeze is not runtime delivery.
 
 Validation combines OpenAPI structure/ref checks with eager Ajv compilation of every shared definition
 and OpenAPI component/inline schema root. Generation remains derived; check compares normalized-newline
@@ -696,8 +735,12 @@ the implementation boundaries; safe HTTP details are `{}`, while internal detail
 |---|---|---|
 | 400 | INVALID_JSON, IDEMPOTENCY_KEY_REQUIRED | Transport parser / required key |
 | 401 | UNAUTHORIZED | Invalid/expired Bearer token or disabled account |
+| 403 | FORBIDDEN | Admin P0 FROZEN: caller is not an active admin, including actor demotion after the transaction lock |
 | 404 | NOT_FOUND | Owned-resource absence (also cross-owner) |
 | 409 | IDENTITY_COLLISION | Verified new subject conflicts with another user's email |
+| 409 | SELF_MODIFICATION_FORBIDDEN | Admin P0 FROZEN: self-disable or own-role change |
+| 409 | LAST_ADMIN_PROTECTED | Admin P0 FROZEN: defensive active-admin invariant (D13) |
+| 409 | ROLE_UNCHANGED / STATUS_UNCHANGED | Admin P0 FROZEN: requested normalized value is unchanged |
 | 503 | SERVICE_UNAVAILABLE | Trusted JWKS/provider temporarily unavailable |
 | 409 | IDEMPOTENCY_CONFLICT | Command replay payload conflict |
 | 409 | PROFILE_NOT_CONFIRMED, SETUP_NOT_CONFIRMABLE, CREATIVE_SETUP_NOT_CONFIRMED | Setup / Angle prerequisite or version state |
