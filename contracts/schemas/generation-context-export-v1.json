@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GenerationContextExportV1",
+  "description": "Read-only export of an assembled GenerationContextV1 document with the server-side inspector report. Review candidate; not frozen.",
+  "$comment": "Resolve generation-context-v1.json relative to this canonical schema. contractReady means the context is semantically valid under the frozen schema, never that asset bytes were verified; executionReady is always false in this version.",
+  "$defs": {
+    "GenerationContextIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable inspector issue code."
+        },
+        "path": {
+          "type": "string",
+          "description": "Location of the issue inside the context document; may be empty for document-level issues."
+        }
+      },
+      "required": ["code", "path"]
+    },
+    "GenerationContextReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaValid": {
+          "type": "boolean",
+          "description": "The context validates against the frozen GenerationContextV1 JSON Schema."
+        },
+        "semanticValid": {
+          "type": "boolean",
+          "description": "The context passes the frozen semantic inspector checks."
+        },
+        "contractReady": {
+          "type": "boolean",
+          "description": "Semantically valid under the frozen schema. Never means asset bytes were verified."
+        },
+        "executionReady": {
+          "const": false,
+          "description": "Always false: byte-level verification is deferred and not performed by this operation."
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GenerationContextIssue"
+          }
+        },
+        "deferredChecks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "schemaValid",
+        "semanticValid",
+        "contractReady",
+        "executionReady",
+        "issues",
+        "deferredChecks"
+      ]
+    },
+    "GenerationContextExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "generation-context-v1.json"
+        },
+        "report": {
+          "$ref": "#/$defs/GenerationContextReport"
+        }
+      },
+      "required": ["context", "report"]
+    }
+  }
+}

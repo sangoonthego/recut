@@ -46,6 +46,7 @@ test('BA-TC-001: importing canonical factories with invalid runtime environment 
   for (const path of ['app/bootstrap/start-backend', 'app/composition/backend', 'app/server/http']) {
     assert.ok(existsSync(new URL('../server/src/' + path + '.ts', import.meta.url)), path);
   }
+  // Hang guard only: this import graph took up to 55 s when several suites shared the machine.
   const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     process.env.RECUT_DEV_TOKEN = '';
@@ -58,7 +59,7 @@ test('BA-TC-001: importing canonical factories with invalid runtime environment 
     await import('./server/src/app/server/http.ts');
     assert.deepEqual([process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')], signals);
     console.log('side-effect-free imports PASS');
-  `], { encoding: 'utf8', timeout: 15_000 });
+  `], { encoding: 'utf8', timeout: 120_000 });
   assert.match(output, /side-effect-free imports PASS/);
 });
 

@@ -2,6 +2,7 @@ import { sql, type InferInsertModel, type InferSelectModel } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  char,
   check,
   customType,
   foreignKey,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -37,6 +39,26 @@ export const users = pgTable('users', {
 }, (table) => [
   check('users_role_check', sql`${table.role} IS NULL OR ${table.role} IN ('marketer', 'reviewer', 'admin')`),
   check('users_status_check', sql`${table.status} IS NULL OR ${table.status} IN ('active', 'disabled')`),
+]);
+
+export const adminAuditLog = pgTable('admin_audit_log', {
+  id: uuid('id').primaryKey(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  actorKind: varchar('actor_kind', { length: 16 }).notNull(),
+  action: varchar('action', { length: 64 }).notNull(),
+  targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  before: jsonb('before').notNull(),
+  after: jsonb('after').notNull(),
+  reason: text('reason').notNull(),
+  requestId: varchar('request_id', { length: 128 }),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  check('admin_audit_log_actor_kind_check', sql`${table.actorKind} IN ('user', 'system')`),
+  check('admin_audit_log_action_check', sql`${table.action} IN ('user.status_changed', 'user.role_changed')`),
+  check('admin_audit_log_reason_check', sql`char_length(${table.reason}) BETWEEN 10 AND 500`),
+  check('admin_audit_log_actor_identity_check', sql`(${table.actorKind} = 'user') = (${table.actorUserId} IS NOT NULL)`),
+  index('admin_audit_log_created_at_idx').on(table.createdAt),
+  index('admin_audit_log_target_created_idx').on(table.targetUserId, table.createdAt),
 ]);
 
 export const projects = pgTable('projects', {
@@ -141,9 +163,15 @@ export const products = pgTable('products', {
   name: varchar('name', { length: 255 }),
   brand: varchar('brand', { length: 255 }),
   category: varchar('category', { length: 64 }),
+  priceAmount: bigint('price_amount', { mode: 'number' }),
+  priceCurrency: char('price_currency', { length: 3 }),
   createdAt: timestampUtc('created_at').notNull(),
   updatedAt: timestampUtc('updated_at').notNull(),
-});
+}, (table) => [
+  check('products_price_pair_check', sql`(${table.priceAmount} IS NULL) = (${table.priceCurrency} IS NULL)`),
+  check('products_price_amount_check', sql`${table.priceAmount} IS NULL OR (${table.priceAmount} >= 0 AND ${table.priceAmount} <= 1000000000000)`),
+  check('products_price_currency_check', sql`${table.priceCurrency} IS NULL OR ${table.priceCurrency} ~ '^[A-Z]{3}$'`),
+]);
 
 export const productSources = pgTable('product_sources', {
   id: uuid('id').primaryKey(),
@@ -165,11 +193,16 @@ export const productMedia = pgTable('product_media', {
   assetId: uuid('asset_id').notNull().references(() => assets.id, { onDelete: 'restrict' }),
   role: varchar('role', { length: 32 }),
   sortOrder: integer('sort_order').default(0),
+  idempotencyKey: varchar('idempotency_key', { length: 128 }),
   createdAt: timestampUtc('created_at').notNull(),
 }, (table) => [
   unique('product_media_product_asset_unique').on(table.productId, table.assetId),
+  unique('product_media_product_idempotency_unique').on(table.productId, table.idempotencyKey),
+  // At most one hero per product: the partial unique index is the database backstop for the hero transaction.
+  uniqueIndex('product_media_one_hero_per_product_idx').on(table.productId).where(sql`${table.role} = 'hero'`),
   check('product_media_role_check', sql`${table.role} IS NULL OR ${table.role} IN ('hero', 'gallery', 'demo', 'extra_upload')`),
   check('product_media_sort_order_check', sql`${table.sortOrder} IS NULL OR ${table.sortOrder} >= 0`),
+  check('product_media_idempotency_key_check', sql`${table.idempotencyKey} IS NULL OR ${table.idempotencyKey} ~ '^[a-zA-Z0-9_-]{1,128}$'`),
 ]);
 
 export const productProfileVersions = pgTable('product_profile_versions', {

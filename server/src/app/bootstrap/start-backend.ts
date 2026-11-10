@@ -6,6 +6,8 @@ import { runtimeConfig, type RuntimeConfig } from '../../infrastructure/config/r
 import { intervalScheduler, startDispatcher, type IntervalScheduler } from '../../infrastructure/queue/dispatcher';
 import type { FoundationRepository } from '../../modules/foundation';
 import { composeBackend, createFoundationRepository, type BackendComposition } from '../composition/backend';
+import { composeProductMedia } from '../composition/product-media';
+import { startProductMediaSweeper, type ProductMediaSweepTarget, type ProductMediaSweeperOptions } from './product-media-sweeper';
 import type { IdentityVerifier } from '../../modules/auth/domain/identityVerifier';
 import { DevIdentityVerifier } from '../../modules/auth/infrastructure/adapters/devIdentityVerifier';
 import { SupabaseJwtVerifier } from '../../modules/auth/infrastructure/adapters/supabaseJwtVerifier';
@@ -59,12 +61,20 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     if (authConfig.mode === 'dev' && !await foundation.findUser(authConfig.ownerId)) {
       await foundation.createUser({ id: authConfig.ownerId, email: 'local-developer@recut.invalid', fullName: 'Local ReCut Developer' });
     }
-    const composition = composeBackend(database.db, foundation, env, { controlScript: options.controlScript });
+    const productMedia = composeProductMedia(database.db, env);
+    const composition = composeBackend(database.db, foundation, env, {
+      controlScript: options.controlScript,
+      productMedia: productMedia.productMedia,
+    });
     const verifier = options.verifier ?? (authConfig.mode === 'supabase'
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
-    app = buildFastifyApp(composition.services,
+    app = buildFastifyApp({
+      ...composition.services,
+      productMedia: productMedia.productMedia,
+      generationContext: composition.generationContext,
+    },
       { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
       { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
     return {
@@ -72,6 +82,8 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       service: composition.services.productProfile,
       creativeSetupService: composition.services.creativeSetup,
       creativeAngleService: composition.services.creativeAngle,
+      productMediaService: productMedia.productMedia,
+      generationContext: composition.generationContext,
     };
   } catch (error) {
     if (!options.database) {
@@ -84,7 +96,12 @@ export async function composeApp(options: ComposeAppOptions = {}) {
 }
 
 /** Explicit startup only: main calls this, never the injectable HTTP factory. */
-export async function startBackend(options: { env?: NodeJS.ProcessEnv; dependencies?: BootstrapDependencies } = {}) {
+export async function startBackend(options: {
+  env?: NodeJS.ProcessEnv;
+  dependencies?: BootstrapDependencies;
+  /** Timing seams for the orphan-blob sweeper (production path only). */
+  productMediaSweeper?: Partial<Omit<ProductMediaSweeperOptions, 'onError'>>;
+} = {}) {
   const env = options.env ?? process.env;
   const dependencies = options.dependencies ?? defaultDependencies;
   let reportPoolError: DatabasePoolErrorHandler = error => {
@@ -93,6 +110,8 @@ export async function startBackend(options: { env?: NodeJS.ProcessEnv; dependenc
   let database: Pick<DatabaseContext, 'db' | 'check' | 'close'> | undefined;
   let app: RuntimeServer | undefined;
   let dispatcher: ReturnType<typeof startDispatcher> | undefined;
+  let mediaSweeper: { stop(): void } | undefined;
+  let mediaSweepTarget: ProductMediaSweepTarget | undefined;
   let closing: Promise<void> | undefined;
   let signalsAttached = false;
   const signalClose = () => { void close().catch(error => app?.log.error({ err: error, event: 'shutdown_failed' }, 'Backend shutdown failed')); };
@@ -103,6 +122,7 @@ export async function startBackend(options: { env?: NodeJS.ProcessEnv; dependenc
         dependencies.signals.off('SIGTERM', signalClose);
         signalsAttached = false;
       }
+      mediaSweeper?.stop();
       const drain = dispatcher?.stop();
       try { await app?.close(); }
       finally {
@@ -138,6 +158,7 @@ export async function startBackend(options: { env?: NodeJS.ProcessEnv; dependenc
       database = assembled.database;
       composition = assembled.composition;
       app = assembled.app;
+      mediaSweepTarget = assembled.productMediaService;
     }
     const server = app;
     reportPoolError = error => server.log.error({ err: error, event: 'postgres_pool_error' }, 'unexpected PostgreSQL pool failure');
@@ -145,6 +166,13 @@ export async function startBackend(options: { env?: NodeJS.ProcessEnv; dependenc
     dispatcher = startDispatcher(composition.workers.map(worker => ({ jobType: worker.jobType, run: () => worker.processNext() })),
       (error, jobType) => server.log.error({ err: error, jobType, event: 'worker_iteration_failed' }, 'Generation worker iteration failed'), dependencies.schedule);
     await app.listen({ port: config.port, host: '127.0.0.1' });
+    if (mediaSweepTarget) {
+      // Started only after the listener is up, never awaited: a slow or failing sweep cannot block start or shutdown.
+      mediaSweeper = startProductMediaSweeper(mediaSweepTarget, {
+        ...options.productMediaSweeper,
+        onError: error => server.log.error({ err: error, event: 'product_media_sweep_failed' }, 'Product media orphan sweep failed'),
+      });
+    }
     dependencies.signals.on('SIGINT', signalClose);
     dependencies.signals.on('SIGTERM', signalClose);
     signalsAttached = true;

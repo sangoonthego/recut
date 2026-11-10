@@ -11,6 +11,32 @@ Table users {
   updated_at timestamptz [not null]
 }
 
+// Admin P0 audit metadata (ADMIN-PLAN-01 DB-01).
+// DB-02: BEFORE UPDATE OR DELETE (row-level) and BEFORE TRUNCATE (statement-level)
+// are physical migration requirements, not part of the logical schema.
+Table admin_audit_log {
+  id uuid [pk]
+  actor_user_id uuid
+  actor_kind varchar(16) [not null]
+  action varchar(64) [not null]
+  target_user_id uuid
+  before jsonb [not null]
+  after jsonb [not null]
+  reason text [not null]
+  request_id varchar(128)
+  created_at timestamptz [not null]
+  checks {
+    `actor_kind IN ('user', 'system')`
+    `action IN ('user.status_changed', 'user.role_changed')`
+    `char_length(reason) BETWEEN 10 AND 500`
+    `(actor_kind = 'user') = (actor_user_id IS NOT NULL)`
+  }
+  indexes {
+    created_at [name: 'admin_audit_log_created_at_idx']
+    (target_user_id, created_at) [name: 'admin_audit_log_target_created_idx']
+  }
+}
+
 Table projects {
   id uuid [pk]
   owner_user_id uuid [not null]
@@ -91,6 +117,8 @@ Table products {
   name varchar(255)
   brand varchar(255)
   category varchar(64)
+  price_amount bigint [note: 'check products_price_pair_check: (price_amount IS NULL) = (price_currency IS NULL); check products_price_amount_check: price_amount IS NULL OR (price_amount >= 0 AND price_amount <= 1000000000000)']
+  price_currency char(3) [note: 'check products_price_pair_check: (price_amount IS NULL) = (price_currency IS NULL); check products_price_currency_check: price_currency IS NULL OR price_currency ~ ^[A-Z]{3}$']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
 }
@@ -112,8 +140,13 @@ Table product_media {
   asset_id uuid [not null]
   role varchar(32)
   sort_order integer [default: 0]
+  idempotency_key varchar(128) [note: 'check product_media_idempotency_key_check: idempotency_key IS NULL OR idempotency_key ~ ^[a-zA-Z0-9_-]{1,128}$']
   created_at timestamptz [not null]
-  indexes { (product_id, asset_id) [unique] }
+  indexes {
+    (product_id, asset_id) [unique]
+    (product_id, idempotency_key) [unique, name: 'product_media_product_idempotency_unique']
+    product_id [unique, name: 'product_media_one_hero_per_product_idx', note: "WHERE role = 'hero'"]
+  }
 }
 
 Table product_profile_versions {
@@ -350,6 +383,9 @@ Table exports {
   created_by uuid
   created_at timestamptz [not null]
 }
+
+Ref: admin_audit_log.actor_user_id > users.id [delete: restrict]
+Ref: admin_audit_log.target_user_id > users.id [delete: restrict]
 
 Ref: projects.owner_user_id > users.id [delete: restrict]
 Ref: assets.project_id > projects.id [delete: restrict]

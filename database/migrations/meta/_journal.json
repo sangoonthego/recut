@@ -2,11 +2,61 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    { "idx": 0, "version": "7", "when": 1790568255000, "tag": "0000_001_foundation", "breakpoints": true },
-    { "idx": 1, "version": "7", "when": 1790568255001, "tag": "0001_002_product", "breakpoints": true },
-    { "idx": 2, "version": "7", "when": 1790568255002, "tag": "0002_003_creative", "breakpoints": true },
-    { "idx": 3, "version": "7", "when": 1790568255003, "tag": "0003_004_pattern_reasoning", "breakpoints": true },
-    { "idx": 4, "version": "7", "when": 1790568255004, "tag": "0004_005_controlled_variant", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1790568255005, "tag": "0005_006_export", "breakpoints": true }
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790568255000,
+      "tag": "0000_001_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790568255001,
+      "tag": "0001_002_product",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790568255002,
+      "tag": "0002_003_creative",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790568255003,
+      "tag": "0003_004_pattern_reasoning",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790568255004,
+      "tag": "0004_005_controlled_variant",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790568255005,
+      "tag": "0005_006_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793171569046,
+      "tag": "0006_007_admin_audit_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794236780018,
+      "tag": "0007_product_media",
+      "breakpoints": true
+    }
   ]
 }

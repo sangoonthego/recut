@@ -1,0 +1,104 @@
+{
+  "entries": [
+    {
+      "taskId": "CONTRACT-PRODUCT-MEDIA-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/product-commercial",
+          "operationId": "getProductCommercial",
+          "digest": "fff182e8127025b817d32ded96f4a46c1525435d0b721bfdfa32933c5a136588"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/projects/{projectId}/product-commercial",
+          "operationId": "putProductCommercial",
+          "digest": "15d1eeb76f3dce6a42099bc1bfffbc647ae93e43aef439744962a3bdc567c000"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/product-media",
+          "operationId": "listProductMedia",
+          "digest": "c336444c809af997d88995473c9cd627b6c64e24b44e42671325ed914850df4f"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/{projectId}/product-media",
+          "operationId": "uploadProductMedia",
+          "digest": "57d601ecd8e0cd559d855ec9425925480462bb97dafd10ea8c87a13745ebb12a"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/product-media/{mediaId}/content",
+          "operationId": "getProductMediaContent",
+          "digest": "dbcc2f0977cfd3d927dfcfd7627524e7bbb0a71668f3f85e85d6234c25d723f6"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/product-media/{mediaId}/role",
+          "operationId": "putProductMediaRole",
+          "digest": "e8035cff8217c88d378e4c7ddd9a1fcc548dea21ae6e625fb81acd9dbc69a2f4"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/product-media/{mediaId}",
+          "operationId": "deleteProductMedia",
+          "digest": "2d5cd7ef53248a15cfec524b415a64fee167963966a6a5f660f53f13eb04ee88"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "Money": "27252a1526cafdbbef6c462b63afc697370a0a40f5997c418df322d7b7b2498b",
+          "ProductCommercial": "7e4f7b70c4fa62c8ff28588b8e9630f4748fd0d7c472ef36823968cb6969f5cb",
+          "ProductCommercialInput": "7279fe552b10bd6cd9246ca88153095d6130b30cffc6b6a114d9f8ef9ec4b8bb",
+          "ProductMediaRole": "2da39baa0c25a8c861e58b6419cc1bd2cfad95b101282c1b584b570acc2731c9",
+          "ProductMedia": "cf5e5858ec75652eb40eedf086e7a355277975ee57b9332256eb50913a1d1f25",
+          "ProductMediaList": "dc41605579af1dfb3b336ae83cf8e08b3d77ea43f6de191b5f89fe19cb9701d8",
+          "ProductMediaUploadRequest": "ee9033ac0e8b5d6751f49eb81ba9ed27742e87dcc82c09f0b55a4215f3ed58bf",
+          "ProductMediaRoleRequest": "6b946d68d37cf04f109dcdc739431f8e7fe72cb074f4682f6b6ba2e86b001660"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "CONTRACT-GENCTX-EXPORT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{projectId}/generation-context",
+          "operationId": "getGenerationContext",
+          "digest": "505ddcd841d77453b4070511b7e4797db255d83d69513495e9079bef5b352d5e"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "GenerationContextExport": "69d2ed862ac4700c63e36efa8cdf516760e1d2bc6bb93d47674aea7e9c2d186e",
+          "GenerationContextReport": "7c20fbba8272ef90543b97e59ac656fcc087a2625283fb56c18b6e02f13a7514",
+          "GenerationContextIssue": "3fe96f053431d83e7300ab9cf0c669cfee25a924c2579edf175a6a5fa63f7e60"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "CONTRACT-ASSET-CONTENT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/assets/{assetId}/content",
+          "operationId": "getAssetContent",
+          "digest": "fa94f247464c9ee9305f576d9b947aea0bbcfa4ba819bcbe966d38e43241208c"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {},
+        "internal": {}
+      }
+    }
+  ]
+}

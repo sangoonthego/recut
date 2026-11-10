@@ -400,6 +400,333 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/product-commercial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get product commercial pricing */
+        get: operations["getProductCommercial"];
+        /** Update product commercial pricing */
+        put: operations["putProductCommercial"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/product-media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List product media assets */
+        get: operations["listProductMedia"];
+        put?: never;
+        /** Upload product media image */
+        post: operations["uploadProductMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-media/{mediaId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get product media raw binary content */
+        get: operations["getProductMediaContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-media/{mediaId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update product media role */
+        put: operations["putProductMediaRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete product media asset */
+        delete: operations["deleteProductMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/generation-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the assembled GenerationContext with its inspector report
+         * @description Read-only; never mutates project, script, media or job state. The server assembles the GenerationContextV1 document from the selected Angle, approved Control Script and ready product media and runs the frozen inspector. 200 is returned even when report.contractReady is false: read report.issues. contractReady means the context is semantically valid under the frozen schema, never that asset bytes were verified (executionReady is always false). 409 means a prerequisite is missing, stale or inconsistent.
+         */
+        get: operations["getGenerationContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an asset by id and return its original bytes
+         * @description Read-only; never mutates asset, media or project state. Resolves a backend-asset reference of GenerationContextV1 (assets[].assetId) to the original uploaded bytes, scoped to the authenticated owner. Only ready image assets are served. The X-Content-SHA256 header equals the sha256 recorded in GenerationContext, so a caller can verify the bytes locally. No storage provider, public id or URL is ever exposed.
+         */
+        get: operations["getAssetContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the authenticated account with normalized DB role/status
+         * @description Roles come from DB, not JWT; NULL role is marketer and NULL status is active.
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stats/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Admin P0 aggregate statistics
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stats/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read daily statistics in Asia/Ho_Chi_Minh
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["getAdminTimeseries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List account metadata
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["listAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read account metadata and aggregate activity
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["getAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Disable or enable another account with an audit reason
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        patch: operations["updateAdminUserStatus"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change another account role between marketer and admin
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        patch: operations["updateAdminUserRole"];
+        trace?: never;
+    };
+    "/api/v1/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List job metadata without payload or result
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["listAdminJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI run metadata without provider IO
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["listAdminAiRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read admin audit metadata
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Writes acquire a shared transaction advisory lock before user row locks and re-read the actor: disabled is 401, demoted is 403. Metadata and aggregates only; no other-user project content.
+         */
+        get: operations["listAdminAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -727,6 +1054,304 @@ export interface components {
         ConfirmWithControlScriptCancellationRequest: {
             controlScriptCancellationConsent?: components["schemas"]["ControlScriptCancellationConsent"];
         };
+        Money: {
+            /** @description Smallest currency unit, e.g. cents/xu/raw integer. */
+            amount: number;
+            /** @description ISO 4217 uppercase 3-letter currency code, e.g. VND, USD, EUR. */
+            currency: string;
+        };
+        ProductCommercial: {
+            projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            price?: components["schemas"]["Money"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductCommercialInput: {
+            price?: components["schemas"]["Money"];
+        };
+        /** @enum {string} */
+        ProductMediaRole: "hero" | "gallery" | "demo" | "extra_upload";
+        ProductMedia: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            role: components["schemas"]["ProductMediaRole"];
+            /** @enum {string} */
+            mediaType: "image/png" | "image/jpeg" | "image/webp";
+            sizeBytes: number;
+            sha256: string;
+            width: number;
+            height: number;
+            originalFilename?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProductMediaList: {
+            items: components["schemas"]["ProductMedia"][];
+        };
+        ProductMediaUploadRequest: {
+            /**
+             * Format: binary
+             * @description Raw image file binary data.
+             */
+            file: string;
+            role?: components["schemas"]["ProductMediaRole"];
+        };
+        ProductMediaRoleRequest: {
+            role: components["schemas"]["ProductMediaRole"];
+        };
+        GenerationContextExport: {
+            context: components["schemas"]["generation-context-v1"];
+            report: components["schemas"]["GenerationContextReport"];
+        };
+        GenerationContextReport: {
+            /** @description The context validates against the frozen GenerationContextV1 JSON Schema. */
+            schemaValid: boolean;
+            /** @description The context passes the frozen semantic inspector checks. */
+            semanticValid: boolean;
+            /** @description Semantically valid under the frozen schema. Never means asset bytes were verified. */
+            contractReady: boolean;
+            /**
+             * @description Always false: byte-level verification is deferred and not performed by this operation.
+             * @constant
+             */
+            executionReady: false;
+            issues: components["schemas"]["GenerationContextIssue"][];
+            deferredChecks: string[];
+        };
+        GenerationContextIssue: {
+            /** @description Stable inspector issue code. */
+            code: string;
+            /** @description Location of the issue inside the context document; may be empty for document-level issues. */
+            path: string;
+        };
+        Me: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            fullName: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "marketer" | "reviewer" | "admin";
+            /** @enum {string} */
+            status: "active" | "disabled";
+        };
+        AdminUserRow: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            fullName: string | null;
+            /** @enum {string} */
+            role: "marketer" | "reviewer" | "admin";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            /** Format: date-time */
+            createdAt: string;
+            lastActivityAt: string | null;
+            projectCount: number;
+        };
+        AdminUserDetail: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            fullName: string | null;
+            /** @enum {string} */
+            role: "marketer" | "reviewer" | "admin";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            /** Format: date-time */
+            createdAt: string;
+            lastActivityAt: string | null;
+            projectCount: number;
+            projectsByStatus: {
+                [key: string]: number;
+            };
+            jobs: {
+                total: number;
+                failed: number;
+            };
+            aiRuns: {
+                total: number;
+                failed: number;
+            };
+        };
+        StatusChange: {
+            /** @enum {string} */
+            status: "active" | "disabled";
+            reason: string;
+        };
+        RoleChange: {
+            /** @enum {string} */
+            role: "marketer" | "admin";
+            reason: string;
+        };
+        AdminJobRow: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            ownerUserId: components["schemas"]["Id"];
+            /** @enum {string} */
+            jobType: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT";
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCELLED";
+            stage: string | null;
+            attempt: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            startedAt: string | null;
+            completedAt: string | null;
+        };
+        AdminAiRunRow: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            jobId: components["schemas"]["Id"] | null;
+            capability: string | null;
+            provider: string | null;
+            model: string | null;
+            promptVersion: string | null;
+            status: ("running" | "succeeded" | "failed") | null;
+            /** @enum {string} */
+            provenance: "simulated" | "real" | "unknown";
+            latencyMs: number | null;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            completedAt: string | null;
+        };
+        AuditEntry: {
+            id: components["schemas"]["Id"];
+            actorId: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            actorKind: "user" | "system";
+            /** @enum {string} */
+            action: "user.status_changed" | "user.role_changed";
+            targetUserId: components["schemas"]["Id"] | null;
+            before: {
+                /** @enum {string} */
+                role?: "marketer" | "reviewer" | "admin";
+                /** @enum {string} */
+                status?: "active" | "disabled";
+            };
+            after: {
+                /** @enum {string} */
+                role?: "marketer" | "reviewer" | "admin";
+                /** @enum {string} */
+                status?: "active" | "disabled";
+            };
+            reason: string;
+            requestId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminOverview: {
+            /** @enum {string} */
+            range: "24h" | "7d" | "30d";
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            generatedAt: string;
+            users: {
+                total: number;
+                newInRange: number;
+                disabled: number;
+                activeInRange: number;
+                byRole: {
+                    [key: string]: number;
+                };
+            };
+            projects: {
+                total: number;
+                newInRange: number;
+                byStatus: {
+                    [key: string]: number;
+                };
+            };
+            jobs: {
+                byType: {
+                    /** @enum {string} */
+                    jobType: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT";
+                    byStatus: {
+                        [key: string]: number;
+                    };
+                    successRate: number | null;
+                    waitMs: {
+                        p50: number;
+                        p95: number;
+                        sampleCount: number;
+                    } | null;
+                    runMs: {
+                        p50: number;
+                        p95: number;
+                        sampleCount: number;
+                    } | null;
+                }[];
+                queued: number;
+                running: number;
+                stuck: number;
+                topErrorCodes: {
+                    code: string;
+                    count: number;
+                }[];
+                retryRate: number | null;
+            };
+            aiRuns: {
+                capability: string | null;
+                provider: string | null;
+                model: string | null;
+                /** @enum {string} */
+                provenance: "simulated" | "real" | "unknown";
+                count: number;
+                succeeded: number;
+                failed: number;
+                running: number;
+                unknownStatus: number;
+                failureRate: number | null;
+                latencyMs: {
+                    p50: number;
+                    p95: number;
+                    sampleCount: number;
+                } | null;
+            }[];
+        };
+        AdminTimeseries: {
+            /** @enum {string} */
+            metric: "users_created" | "projects_created" | "jobs_created" | "jobs_failed";
+            /** @enum {string} */
+            range: "24h" | "7d" | "30d";
+            points: {
+                /** Format: date */
+                date: string;
+                value: number;
+            }[];
+        };
+        AdminUserPage: {
+            items: components["schemas"]["AdminUserRow"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        AdminJobPage: {
+            items: components["schemas"]["AdminJobRow"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        AdminAiRunPage: {
+            items: components["schemas"]["AdminAiRunRow"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        AdminAuditLogPage: {
+            items: components["schemas"]["AuditEntry"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
         Id: string;
         ProductEvidence: {
             field: string;
@@ -769,6 +1394,121 @@ export interface components {
             kind: "PRODUCT_PROFILE" | "VARIANT_VERSION" | "CREATIVE_ANGLE_SET" | "CONTROL_SCRIPT";
             id: components["schemas"]["Id"];
             version: number;
+        };
+        PackageReference: {
+            /** @constant */
+            kind: "package-relative";
+            /** @description Portable relative path with ASCII segments; no absolute path, URI, backslash, percent encoding, query, fragment or dot traversal. S01 must additionally resolve symlinks within an authorized root. */
+            path: string;
+        };
+        BackendAssetReference: {
+            /** @constant */
+            kind: "backend-asset";
+            assetId: components["schemas"]["Id"];
+        };
+        Sha256: string;
+        /** @description Available source/rights assertions only. Absence grants no permission; no legal or training rights are inferred or verified. */
+        Attribution: {
+            source: string;
+            rightsStatement?: string;
+        };
+        BackendSource: {
+            /** @constant */
+            kind: "backend-approved";
+            /**
+             * @description Caller assertion; an authorized backend must resolve genuine owned/current confirmations. This marker cannot prove authenticity. Deterministic generation may still have simulated:true provenance.
+             * @constant
+             */
+            approvalBasis: "backend-confirmation";
+        };
+        ResearchSource: {
+            /** @constant */
+            kind: "research-fixture";
+            /** @constant */
+            approvalBasis: "fixture-simulation";
+            fixtureId: components["schemas"]["Id"];
+            fixtureVersion: number;
+        };
+        Asset: {
+            id: components["schemas"]["Id"];
+            /** @enum {unknown} */
+            role: "hero" | "gallery" | "demo" | "extra_upload";
+            reference: components["schemas"]["PackageReference"] | components["schemas"]["BackendAssetReference"];
+            mediaType: string;
+            required: boolean;
+            /** @description Expected hash of original asset bytes, never an unspecified database checksum. Required assets without it are not semantically ready. */
+            sha256?: components["schemas"]["Sha256"];
+            attribution?: components["schemas"]["Attribution"];
+        };
+        /**
+         * GenerationContextV1
+         * @description Provider-independent pinned input for future TypeScript Local Processing under ai/src/. Identity is projectId + approvedScript.id/version/revision + approvedScript.context. Validation is not business authorization, database freshness, clinical proof or media-byte verification. Review candidate; not frozen.
+         */
+        "generation-context-v1": {
+            /** @constant */
+            schemaVersion: "generation-context-v1";
+            source: components["schemas"]["BackendSource"] | components["schemas"]["ResearchSource"];
+            /**
+             * Format: date-time
+             * @description Snapshot creation time, never an approval timestamp.
+             */
+            pinnedAt: string;
+            projectId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            profile: components["schemas"]["ProductProfile"];
+            setup: components["schemas"]["CreativeSetup"];
+            selectedAngle: components["schemas"]["CreativeAngle"];
+            /** @description The approved version/revision including user edits, not a reconstruction from original provider output. Its canonical status and confirmation are checked semantically. */
+            approvedScript: components["schemas"]["ControlScript"];
+            /** @description Semantic readiness requires exactly one required hero image and SHA-256 for every required asset. Declarations do not prove resolution, decoding or byte integrity. */
+            assets: components["schemas"]["Asset"][];
+            $defs: {
+                BackendSource: {
+                    /** @constant */
+                    kind: "backend-approved";
+                    /**
+                     * @description Caller assertion; an authorized backend must resolve genuine owned/current confirmations. This marker cannot prove authenticity. Deterministic generation may still have simulated:true provenance.
+                     * @constant
+                     */
+                    approvalBasis: "backend-confirmation";
+                };
+                ResearchSource: {
+                    /** @constant */
+                    kind: "research-fixture";
+                    /** @constant */
+                    approvalBasis: "fixture-simulation";
+                    fixtureId: components["schemas"]["Id"];
+                    fixtureVersion: number;
+                };
+                Sha256: string;
+                PackageReference: {
+                    /** @constant */
+                    kind: "package-relative";
+                    /** @description Portable relative path with ASCII segments; no absolute path, URI, backslash, percent encoding, query, fragment or dot traversal. S01 must additionally resolve symlinks within an authorized root. */
+                    path: string;
+                };
+                BackendAssetReference: {
+                    /** @constant */
+                    kind: "backend-asset";
+                    assetId: components["schemas"]["Id"];
+                };
+                /** @description Available source/rights assertions only. Absence grants no permission; no legal or training rights are inferred or verified. */
+                Attribution: {
+                    source: string;
+                    rightsStatement?: string;
+                };
+                Asset: {
+                    id: components["schemas"]["Id"];
+                    /** @enum {unknown} */
+                    role: "hero" | "gallery" | "demo" | "extra_upload";
+                    reference: components["schemas"]["PackageReference"] | components["schemas"]["BackendAssetReference"];
+                    mediaType: string;
+                    required: boolean;
+                    /** @description Expected hash of original asset bytes, never an unspecified database checksum. Required assets without it are not semantically ready. */
+                    sha256?: components["schemas"]["Sha256"];
+                    attribution?: components["schemas"]["Attribution"];
+                };
+            };
         };
     };
     responses: {
@@ -1947,6 +2687,1102 @@ export interface operations {
                 };
             };
             /** @description Unexpected failure; diagnostics logged, not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProductCommercial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product commercial pricing details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductCommercial"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putProductCommercial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCommercialInput"];
+            };
+        };
+        responses: {
+            /** @description Updated product commercial pricing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductCommercial"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProductMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of product media assets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaList"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadProductMedia: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProductMediaUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Product media uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMedia"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict - media limit reached or idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProductMediaContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Raw media bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putProductMediaRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductMediaRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated product media role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMedia"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProductMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media deleted successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGenerationContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assembled GenerationContext with inspector report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationContextExport"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Prerequisite missing, stale or inconsistent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original asset bytes */
+            200: {
+                headers: {
+                    /** @description Lowercase hex SHA-256 of the original bytes, equal to the sha256 in GenerationContext. */
+                    "X-Content-SHA256"?: string;
+                    /** @description Strong validator derived from the SHA-256 of the original bytes. */
+                    ETag?: string;
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    /** @description Always nosniff. */
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Missing/invalid Bearer identity */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. A missing asset, an asset not owned by the caller, an asset that is not ready, a deleted asset and a not-an-image asset are indistinguishable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stored bytes no longer match the recorded SHA-256; the bytes are never sent. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Standard error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the authenticated account with normalized DB role/status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminOverview: {
+        parameters: {
+            query: {
+                /** @description Statistics interval [from, to); daily buckets use Asia/Ho_Chi_Minh. */
+                range: "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read Admin P0 aggregate statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminTimeseries: {
+        parameters: {
+            query: {
+                metric: "users_created" | "projects_created" | "jobs_created" | "jobs_failed";
+                /** @description Statistics interval [from, to); daily buckets use Asia/Ho_Chi_Minh. */
+                range: "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read daily statistics in Asia/Ho_Chi_Minh */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTimeseries"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminUsers: {
+        parameters: {
+            query?: {
+                q?: string;
+                role?: "marketer" | "reviewer" | "admin";
+                status?: "active" | "disabled";
+                /** @description Always use id as a secondary criterion; lastActivityAt NULL values sort last. Unknown sort values return 422. Owner-approved addition after ADMIN-PLAN-01, 2026-10-27. */
+                sort?: "createdAt_desc" | "createdAt_asc" | "email_asc" | "lastActivityAt_desc";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List account metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read account metadata and aggregate activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target account does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAdminUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChange"];
+            };
+        };
+        responses: {
+            /** @description Disable or enable another account with an audit reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRow"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target account does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Self-modification, unchanged value or defensive last-admin protection */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAdminUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description Change another account role between marketer and admin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRow"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target account does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Self-modification, unchanged value or defensive last-admin protection */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminJobs: {
+        parameters: {
+            query?: {
+                type?: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT";
+                status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCELLED";
+                userId?: components["schemas"]["Id"];
+                from?: string;
+                to?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List job metadata without payload or result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminJobPage"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminAiRuns: {
+        parameters: {
+            query?: {
+                capability?: string;
+                provider?: string;
+                status?: "running" | "succeeded" | "failed";
+                from?: string;
+                to?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List AI run metadata without provider IO */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAiRunPage"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminAuditLog: {
+        parameters: {
+            query?: {
+                actorId?: components["schemas"]["Id"];
+                targetUserId?: components["schemas"]["Id"];
+                action?: "user.status_changed" | "user.role_changed";
+                from?: string;
+                to?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read admin audit metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAuditLogPage"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid parameters or body; assigning reviewer is unsupported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics are not exposed */
             500: {
                 headers: {
                     [name: string]: unknown;

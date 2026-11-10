@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import ts from 'typescript';
-import { assertGeneratedCurrent, validateJsonSchemas, publicOperationInventory, assertRouteCoverage } from '../../scripts/contracts.mjs';
+import { assertGeneratedCurrent, validateJsonSchemas, publicOperationInventory, assertRouteCoverage, scanServerRoutes } from '../../scripts/contracts.mjs';
 import * as contractTools from '../../scripts/contracts.mjs';
 import { analyzeSources } from '../../scripts/check-boundaries.mjs';
 
@@ -20,9 +20,23 @@ const documents = ['public', 'internal-ai'].map(name => ({
   url: new URL(`../../contracts/openapi/${name}.json`, import.meta.url).href,
   document: JSON.parse(read(`contracts/openapi/${name}.json`)),
 }));
+const standaloneSchemas = [
+  {
+    url: new URL('../../contracts/schemas/generation-context-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/generation-context-v1.json')),
+  },
+  {
+    url: new URL('../../contracts/schemas/product-media-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/product-media-v1.json')),
+  },
+  {
+    url: new URL('../../contracts/schemas/generation-context-export-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/generation-context-export-v1.json')),
+  },
+];
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {
-  validateJsonSchemas(foundation, documents);
+  validateJsonSchemas(foundation, documents, standaloneSchemas);
 });
 
 test('PL-CG-001: exact project-list successor accepts only the reviewed additive wire', () => {
@@ -81,7 +95,7 @@ test('examples are data, not an alternative schema source', () => {
   withExample[0].document.paths['/api/v1/projects'].post.requestBody.content['application/json'].example = {
     schema: 'not a JSON Schema Object',
   };
-  validateJsonSchemas(foundation, withExample);
+  validateJsonSchemas(foundation, withExample, standaloneSchemas);
 });
 
 test('generated drift rejects stale public and internal output but permits newline normalization', () => {
@@ -98,8 +112,8 @@ function operations(document) {
     .map(method => `${method.toUpperCase()} ${path}`)).sort();
 }
 
-test('Fastify inventory covers implemented public operations; only digest-bound contract-only routes may be absent', () => {
-  const source = ts.createSourceFile('routes.ts', read('server/src/fastify-app.ts'), ts.ScriptTarget.Latest, true);
+function parseFastifyRoutes(text, file = 'routes.ts') {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const routes = [];
   const visit = node => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
@@ -111,13 +125,38 @@ test('Fastify inventory covers implemented public operations; only digest-bound 
     ts.forEachChild(node, visit);
   };
   visit(source);
+  return routes;
+}
+
+test('Fastify inventory covers implemented public operations; only digest-bound contract-only routes may be absent', () => {
+  const routes = scanServerRoutes(root, parseFastifyRoutes);
   assertRouteCoverage(routes, documents[0].document, freeze);
   const inventory = publicOperationInventory(documents[0].document, freeze);
-  assert.deepEqual(routes.sort(), inventory.implemented);
-  assert.equal(inventory.implemented.length, 21);
-  assert.equal(inventory.contractOnly.length, 6);
-  assert.ok(inventory.contractOnly.includes('GET /api/v1/projects'));
-  assert.deepEqual([...inventory.implemented, ...inventory.contractOnly].sort(), operations(documents[0].document));
+  const plannedSet = new Set([...inventory.contractOnly, ...inventory.adminPlanned]);
+  assert.deepEqual(routes.filter(route => !plannedSet.has(route)).sort(), inventory.implemented);
+  // Derived from the contract and registry, not hardcoded: contract-only = the frozen freeze-time operations
+  // (five Control Script operations plus the project-list freeze, still marked contract-only) plus every planned
+  // registry operation.
+  const publicDoc = documents[0].document;
+  const registry = JSON.parse(read('contracts/delivery-registry.json'));
+  const plannedOps = registry.entries.filter(entry => entry.status === 'planned')
+    .flatMap(entry => entry.operations.map(op => `${op.method} ${op.path}`));
+  const markedOps = Object.entries(publicDoc.paths).flatMap(([path, item]) => Object.entries(item)
+    .filter(([method, op]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)
+      && op['x-recut-delivery']?.status === 'contract-only')
+    .map(([method, op]) => ({ key: `${method.toUpperCase()} ${path}`, tags: op.tags ?? [] })));
+  const controlScriptOps = markedOps.filter(op => op.tags.includes('Control Script')).map(op => op.key);
+  const allOps = operations(publicDoc);
+  const expectedContractOnly = [...new Set(markedOps.map(op => op.key))].sort();
+  assert.equal(controlScriptOps.length, 5, 'five Control Script freeze-time operations stay contract-only');
+  assert.ok(inventory.contractOnly.includes('GET /api/v1/projects'), 'project-list freeze stays contract-only');
+  assert.deepEqual(plannedOps.filter(key => !expectedContractOnly.includes(key)), [],
+    'every planned registry operation carries its contract-only marker');
+  assert.deepEqual([...inventory.contractOnly].sort(), expectedContractOnly);
+  assert.equal(inventory.contractOnly.length, controlScriptOps.length + 1 + plannedOps.length);
+  assert.equal(inventory.adminPlanned.length, 10, 'ten reviewed admin operations are pinned by the admin manifest');
+  assert.equal(inventory.implemented.length, allOps.length - expectedContractOnly.length - inventory.adminPlanned.length);
+  assert.deepEqual([...inventory.implemented, ...inventory.contractOnly, ...inventory.adminPlanned].sort(), allOps);
 });
 
 test('actual Fastify registration/auth covers implemented routes and never skips an old route', () => {
@@ -129,8 +168,9 @@ test('actual Fastify registration/auth covers implemented routes and never skips
     import { publicOperationInventory } from './scripts/contracts.mjs';
     const document = JSON.parse(readFileSync('contracts/openapi/public.json', 'utf8'));
     const freeze = JSON.parse(readFileSync('contracts/frozen/control-script-v1.json', 'utf8'));
-    const planned = new Set(publicOperationInventory(document, freeze).contractOnly);
-    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {} }, new Map(), false);
+    const inventory = publicOperationInventory(document, freeze);
+    const planned = new Set([...inventory.contractOnly, ...inventory.adminPlanned]);
+    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, generationContext: {} }, new Map(), false);
     try {
       await app.ready();
       for (const [path, item] of Object.entries(document.paths)) {
@@ -180,4 +220,71 @@ test('target domain cannot reverse authority by importing generated public DTOs'
   assert.match(analyzeSources({
     'server/src/modules/probe/domain/entity.ts': "import type { components } from '../../../../../contracts/generated/public';",
   }).join('\n'), /BE domain/);
+});
+
+test('ADM-C08: every admin DTO validates through the real runtime without coercion, stripping or old-name regressions', () => {
+  assert.ok(existsSync(resolve(root,'contracts/schemas/admin.json')), 'Missing admin runtime DTO schema');
+  const output = execFileSync(process.execPath, ['--import','tsx','--input-type=module','-e',String.raw`
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    import {validateContract,ContractViolation} from './contracts/runtime.ts';
+    const schema=JSON.parse(readFileSync('contracts/schemas/admin.json','utf8'));
+    const foundation=JSON.parse(readFileSync('contracts/schemas/foundation.json','utf8'));
+    assert.deepEqual(Object.keys(schema.$defs).filter(k=>k in foundation.$defs),[]);
+    const at='2026-10-27T00:00:00Z';
+    const row={id:'user-1',email:'a@example.com',fullName:null,role:'admin',status:'active',createdAt:at,lastActivityAt:null,projectCount:0};
+    const ai={id:'run-1',projectId:'project-1',jobId:null,capability:null,provider:null,model:null,promptVersion:null,status:null,
+      provenance:'unknown',latencyMs:null,errorCode:null,createdAt:at,completedAt:null};
+    const job={id:'job-1',projectId:'project-1',ownerUserId:'user-1',jobType:'PRODUCT_PROFILE',status:'QUEUED',stage:null,
+      attempt:0,maxAttempts:3,errorCode:null,createdAt:at,startedAt:null,completedAt:null};
+    const audit={id:'audit-1',actorId:null,actorKind:'system',action:'user.role_changed',targetUserId:'user-1',
+      before:{role:'marketer'},after:{role:'admin'},reason:'Approved first admin',requestId:null,createdAt:at};
+    const overview={range:'7d',from:at,to:at,generatedAt:at,
+      users:{total:1,newInRange:1,disabled:0,activeInRange:0,byRole:{admin:1}},
+      projects:{total:0,newInRange:0,byStatus:{}},
+      jobs:{byType:[{jobType:'PRODUCT_PROFILE',byStatus:{QUEUED:1},successRate:null,waitMs:null,runMs:null}],queued:1,running:0,stuck:0,topErrorCodes:[],retryRate:null},
+      aiRuns:[{capability:null,provider:null,model:null,provenance:'unknown',count:1,succeeded:0,failed:0,running:0,unknownStatus:1,failureRate:null,latencyMs:null}]};
+    const page=items=>({items,page:1,pageSize:20,total:items.length});
+    const fixtures={Me:{id:'user-1',email:'a@example.com',fullName:null,avatarUrl:null,role:'reviewer',status:'active'},
+      AdminUserRow:row,AdminUserDetail:{...row,projectsByStatus:{},jobs:{total:0,failed:0},aiRuns:{total:0,failed:0}},
+      StatusChange:{status:'disabled',reason:'Approved account restriction'},RoleChange:{role:'admin',reason:'Approved admin access'},
+      AdminJobRow:job,AdminAiRunRow:ai,AuditEntry:audit,AdminOverview:overview,
+      AdminTimeseries:{metric:'jobs_failed',range:'24h',points:[{date:'2026-10-27',value:0}]},
+      AdminUserPage:page([row]),AdminJobPage:page([job]),AdminAiRunPage:page([ai]),AdminAuditLogPage:page([audit])};
+    assert.deepEqual(Object.keys(schema.$defs).sort(),Object.keys(fixtures).sort());
+    const reject=(name,data)=>{const copy=structuredClone(data);assert.throws(()=>validateContract(name,data),ContractViolation,name);assert.deepEqual(data,copy);};
+    for(const [name,data] of Object.entries(fixtures)) {
+      const before=structuredClone(data);validateContract(name,data);assert.deepEqual(data,before);
+      reject(name,{...data,unexpected:true});reject(name,null);reject(name,[]);
+      for(const key of schema.$defs[name].required) {const bad=structuredClone(data);delete bad[key];reject(name,bad);}
+    }
+    validateContract('Id','old-id');reject('Id',4);
+    validateContract('Error',{code:'VALIDATION_ERROR',message:'Invalid input',details:{},requestId:'request-1'});
+    for(const size of [10,500]) validateContract('RoleChange',{role:'marketer',reason:'a'.repeat(size)});
+    for(const size of [9,501]) reject('RoleChange',{role:'admin',reason:'a'.repeat(size)});
+    reject('RoleChange',{role:'reviewer',reason:'Approved admin access'});
+    reject('StatusChange',{status:'suspended',reason:'Approved account restriction'});
+    reject('AdminUserPage',{...page([]),page:'1'});reject('AdminUserPage',{...page([]),pageSize:101});
+    for(const field of ['capability','provider','model','status']) reject('AdminAiRunRow',{...ai,[field]:42});
+    for(const group of ['waitMs','runMs']) {
+      const good=structuredClone(overview);good.jobs.byType[0][group]={p50:0,p95:12.5,sampleCount:1};validateContract('AdminOverview',good);
+      for(const bad of [{p50:null,p95:1,sampleCount:1},{p50:0,p95:1,sampleCount:null},{p50:0,p95:1,sampleCount:0},{p50:0,p95:-1,sampleCount:1}]) {
+        const value=structuredClone(overview);value.jobs.byType[0][group]=bad;reject('AdminOverview',value);
+      }
+    }
+    const latency=structuredClone(overview);latency.aiRuns[0].latencyMs={p50:0,p95:1,sampleCount:1};validateContract('AdminOverview',latency);
+    latency.aiRuns[0].latencyMs.sampleCount=null;reject('AdminOverview',latency);
+    console.log('14 admin DTOs and legacy runtime PASS');
+  `], {cwd:root,encoding:'utf8',timeout:30000});
+  assert.match(output,/14 admin DTOs and legacy runtime PASS/);
+});
+
+test('ADM-C08 schema registration: unused invalid admin definitions, unresolved refs and name collisions fail eagerly', () => {
+  const admin=JSON.parse(read('contracts/schemas/admin.json'));
+  const invalid=structuredClone(admin);invalid.$defs.UnusedInvalid={type:'invalid-json-type'};
+  assert.throws(()=>validateJsonSchemas(foundation,documents,invalid),/schema is invalid/);
+  const missing=structuredClone(admin);missing.$defs.UnusedRef={$ref:'#/$defs/Absent'};
+  assert.throws(()=>validateJsonSchemas(foundation,documents,missing),/resolve reference/);
+  const duplicate=structuredClone(admin);duplicate.$defs.Id={type:'string'};
+  assert.throws(()=>validateJsonSchemas(foundation,documents,duplicate),/Duplicate admin\/foundation/);
 });

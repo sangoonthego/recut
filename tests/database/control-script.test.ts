@@ -26,7 +26,7 @@ let container: StartedPostgreSqlContainer | undefined;
 let database: DatabaseContext;
 let assembled: Awaited<ReturnType<typeof composeApp>>;
 const environment: NodeJS.ProcessEnv = {
-  AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
+  AUTH_MODE: 'dev', RECUT_DEV_TOKEN: tokens[0], RECUT_AI_PROVIDER: 'fake', RECUT_MEDIA_STORAGE: 'memory', NODE_ENV: 'test', SWAGGER_ENABLED: 'false',
 };
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 // PostgreSQL JSONB does not keep key order on read, so the stored snapshot is re-presented with
@@ -234,9 +234,9 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     await database.pool.query('truncate projects cascade');
   });
 
-  it('CONTROL: PostgreSQL 18/pgvector, six migrations, two owners and a real upstream chain', async () => {
+  it('CONTROL: PostgreSQL 18/pgvector, eight migrations (six accepted, admin 0006 and 0007_product_media), two owners and a real upstream chain', async () => {
     assert.match((await database.pool.query('select version()')).rows[0].version, /PostgreSQL 18/);
-    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 6);
+    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 8);
     await readyProject(); await readyProject(owners[1]);
   });
   it('ROUTE-002: records each actual model on the same Job through Profile, Angle and Script failover', async t => {

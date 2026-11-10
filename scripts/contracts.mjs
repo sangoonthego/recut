@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -42,6 +42,14 @@ const projectListSourcePaths = [
   'contracts/schemas/foundation.json', 'contracts/openapi/internal-ai.json',
   'contracts/frozen/auth-contract-v2.json', mvpManifestPath,
 ];
+const adminManifestPath = 'contracts/frozen/admin-contract-v1.json';
+const adminSchemaPath = 'contracts/schemas/admin.json';
+// M2: explicit owner approval in chat, 2026-10-27, for this exact revision/digest.
+// The external pin and matching FROZEN approval metadata are both required.
+const adminManifestPin = {
+  status: 'FROZEN', revision: 'admin-contract-v1-r1',
+  semanticDigest: '1b4e6023292a4d04218cd9a9f37263e83f17e3b9c0e2bc69c4e13671cbb6469d',
+};
 const methods = ['get', 'post', 'put', 'patch', 'delete'];
 const requireContract = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -159,27 +167,233 @@ function assertInventory(actual, expected, name) {
     'Frozen inventory drift: ' + name);
 }
 
+const deliveryRegistryPath = 'contracts/delivery-registry.json';
+
+function canonicalDeliveryRegistry() {
+  try {
+    return JSON.parse(readCanonicalSource(deliveryRegistryPath));
+  } catch (error) {
+    if (error.code === 'ENOENT') return { entries: [] };
+    throw error;
+  }
+}
+
+function normalizeDeliveryRegistry(registry, scriptManifest, extraForbiddenPublicComponents = []) {
+  const entries = Array.isArray(registry) ? registry : (registry?.entries ?? []);
+  requireContract(Array.isArray(entries), 'Invalid delivery registry');
+  const operations = new Map();
+  const operationIds = new Set();
+  const definitions = new Map();
+  const publicComponents = new Map();
+  const internalComponents = new Map();
+
+  const baselinePublicOps = scriptManifest.baseline?.publicOperations ?? [];
+  const scriptPublicOps = scriptManifest.publicOperations ?? [];
+  const baselineInternalOps = scriptManifest.baseline?.internalOperations ?? [];
+  const scriptInternalOps = scriptManifest.internalOperations ?? [];
+
+  const forbiddenOpKeys = new Set(
+    [...baselinePublicOps, ...scriptPublicOps, ...baselineInternalOps, ...scriptInternalOps]
+      .map(o => o.method.toUpperCase() + ' ' + o.path),
+  );
+  const forbiddenOpIds = new Set(
+    [...baselinePublicOps, ...scriptPublicOps, ...baselineInternalOps, ...scriptInternalOps]
+      .map(o => o.operationId),
+  );
+  const forbiddenDefs = new Set([
+    ...Object.keys(scriptManifest.baseline?.definitions ?? {}),
+    ...Object.keys(scriptManifest.definitions ?? {}),
+  ]);
+  const forbiddenPubComps = new Set([
+    ...Object.keys(scriptManifest.publicComponents ?? {}),
+    ...extraForbiddenPublicComponents,
+  ]);
+  const forbiddenIntlComps = new Set(Object.keys(scriptManifest.internalComponents ?? {}));
+
+  for (const entry of entries) {
+    requireContract(entry && typeof entry.taskId === 'string' && entry.taskId.trim().length > 0
+      && entry.taskId !== scriptManifest.taskId
+      && ['planned', 'delivered'].includes(entry.status)
+      && (entry.operations === undefined || Array.isArray(entry.operations)),
+    'Invalid delivery registry entry');
+    for (const op of entry.operations ?? []) {
+      requireContract(op && typeof op.method === 'string' && typeof op.path === 'string'
+        && typeof op.operationId === 'string' && typeof op.digest === 'string',
+      'Invalid delivery registry operation');
+      const key = op.method.toUpperCase() + ' ' + op.path;
+      requireContract(!forbiddenOpKeys.has(key) && !forbiddenOpIds.has(op.operationId),
+        'Invalid delivery registry collision: ' + key);
+      requireContract(!operations.has(key), 'Duplicate delivery registry operation: ' + key);
+      requireContract(!operationIds.has(op.operationId), 'Duplicate operationId: ' + op.operationId);
+      operationIds.add(op.operationId);
+      operations.set(key, {
+        taskId: entry.taskId,
+        status: entry.status,
+        method: op.method.toUpperCase(),
+        path: op.path,
+        operationId: op.operationId,
+        digest: op.digest,
+      });
+    }
+
+    const entryDefs = entry.definitions ?? {};
+    requireContract(entryDefs && typeof entryDefs === 'object' && !Array.isArray(entryDefs),
+      'Invalid delivery registry definitions');
+    for (const [name, digest] of Object.entries(entryDefs)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry definition digest: ' + name);
+      requireContract(!forbiddenDefs.has(name), 'Invalid delivery registry definition collision: ' + name);
+      requireContract(!definitions.has(name), 'Duplicate delivery registry definition: ' + name);
+      definitions.set(name, digest);
+    }
+
+    const entryComps = entry.components ?? {};
+    requireContract(entryComps && typeof entryComps === 'object' && !Array.isArray(entryComps),
+      'Invalid delivery registry components');
+    for (const scopeKey of Object.keys(entryComps)) {
+      requireContract(scopeKey === 'public' || scopeKey === 'internal',
+        'Invalid delivery registry component scope: ' + scopeKey);
+    }
+    const pubComps = entryComps.public ?? {};
+    requireContract(pubComps && typeof pubComps === 'object' && !Array.isArray(pubComps),
+      'Invalid delivery registry public components');
+    for (const [name, digest] of Object.entries(pubComps)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry component digest: ' + name);
+      requireContract(!forbiddenPubComps.has(name), 'Invalid delivery registry component collision: ' + name);
+      requireContract(!publicComponents.has(name), 'Duplicate delivery registry public component: ' + name);
+      publicComponents.set(name, digest);
+    }
+    const intlComps = entryComps.internal ?? {};
+    requireContract(intlComps && typeof intlComps === 'object' && !Array.isArray(intlComps),
+      'Invalid delivery registry internal components');
+    for (const [name, digest] of Object.entries(intlComps)) {
+      requireContract(typeof digest === 'string' && digest.length > 0,
+        'Invalid delivery registry component digest: ' + name);
+      requireContract(!forbiddenIntlComps.has(name), 'Invalid delivery registry component collision: ' + name);
+      requireContract(!internalComponents.has(name), 'Duplicate delivery registry internal component: ' + name);
+      internalComponents.set(name, digest);
+    }
+  }
+  return { operations, definitions, publicComponents, internalComponents };
+}
+
+export function adminSemanticDigest(manifest) {
+  const { status, approval, semanticDigest, ...semantics } = manifest;
+  return contractDigest(semantics);
+}
+
+function validateAdminRegistration(manifest, pin = adminManifestPin) {
+  requireContract(manifest?.taskId === 'ADMIN-CONTRACT-01' && manifest.schemaVersion === 'admin-contract-v1'
+    && manifest.scope === 'ADMIN_P0_PUBLIC_WIRE', 'Invalid admin successor registration');
+  requireContract(['REVIEW', 'FROZEN'].includes(manifest.status), 'Invalid admin manifest status');
+  requireContract(manifest.semanticDigest === adminSemanticDigest(manifest), 'Admin semantic digest drift');
+  requireContract(pin && manifest.revision === pin.revision && manifest.semanticDigest === pin.semanticDigest
+    && manifest.status === pin.status, 'Admin external revision/digest/status pin mismatch');
+  if (manifest.status === 'REVIEW') {
+    requireContract(!Object.hasOwn(manifest, 'approval'), 'Admin REVIEW must not have approval');
+  } else {
+    requireContract(manifest.approval?.revision === manifest.revision
+      && manifest.approval?.semanticDigest === manifest.semanticDigest
+      && typeof manifest.approval.approvedAt === 'string'
+      && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(manifest.approval.approvedAt)
+      && Number.isFinite(Date.parse(manifest.approval.approvedAt)), 'Invalid admin FROZEN approval');
+  }
+  requireContract(contractDigest(manifest.routeEnforcement) === contractDigest({
+    testFile: 'tests/admin-route-delivery.test.ts', createdBy: 'ADMIN-BE-01', completedBy: 'ADMIN-BE-10',
+  }), 'Admin route enforcement registration drift');
+  requireContract(Array.isArray(manifest.publicOperations) && manifest.publicOperations.length === 10,
+    'Admin registration must pin exactly ten operations');
+  const keys = manifest.publicOperations.map(o => o.method + ' ' + o.path);
+  requireContract(new Set(keys).size === 10, 'Duplicate admin operation registration');
+}
+
+/** Additive Admin wire verification; old Auth/Control Script pins remain authoritative. */
+export function validateAdminContract(document, admin, manifest, predecessorRaw, pin) {
+  validateAdminRegistration(manifest, pin);
+  const predecessor = manifest.predecessor;
+  requireContract(predecessor?.manifestPath === 'contracts/frozen/auth-contract-v2.json'
+    && predecessor.taskId === 'AUTH-CONTRACT-REPAIR-04' && predecessor.schemaVersion === 'auth-contract-v2',
+  'Admin predecessor registration drift');
+  const raw = predecessorRaw ?? readCanonicalSource(predecessor.manifestPath);
+  verifyPredecessorSha(raw, predecessor.sha256);
+  const auth = JSON.parse(raw);
+  requireContract(auth.status === 'FROZEN' && auth.taskId === predecessor.taskId
+    && auth.schemaVersion === predecessor.schemaVersion, 'Admin predecessor must be frozen Auth v2');
+  for (const [path, sha] of Object.entries(manifest.baseline.unchangedSources)) {
+    try { verifyPredecessorSha(readCanonicalSource(path), sha); }
+    catch (error) { throw new Error('Admin baseline source drift: ' + path, { cause: error }); }
+  }
+  requireContract(manifest.baseline.publicOperations.length === 26, 'Admin baseline must preserve 26 operations');
+  for (const entry of [...manifest.baseline.publicOperations, ...manifest.publicOperations]) {
+    const op = document.paths[entry.path]?.[entry.method.toLowerCase()];
+    requireContract(op?.operationId === entry.operationId && contractDigest(op) === entry.digest,
+      'Frozen/baseline operation drift: ' + entry.method + ' ' + entry.path);
+  }
+  for (const entry of manifest.publicOperations) {
+    const op = document.paths[entry.path][entry.method.toLowerCase()];
+    requireContract(!Object.hasOwn(op, 'x-recut-delivery'), 'Admin operation cannot use x-recut-delivery: ' + entry.path);
+    requireContract(contractDigest(op.security) === contractDigest([{bearerAuth: []}]),
+      'Admin operation requires bearerAuth: ' + entry.path);
+    const errors = ['401', '422', '500', ...(entry.path === '/api/v1/me' ? [] : ['403']),
+      ...(entry.path.includes('{userId}') ? ['404'] : []), ...(entry.method === 'PATCH' ? ['409'] : [])];
+    for (const code of errors) requireContract(op.responses[code]?.content?.['application/json']?.schema?.$ref
+      === '../schemas/foundation.json#/$defs/Error', 'Admin Error response drift: ' + entry.path + ' ' + code);
+  }
+  assertInventory(Object.keys(admin.$defs), Object.keys(manifest.definitions), 'admin definitions');
+  assertInventory(Object.keys(manifest.publicComponents), Object.keys(manifest.definitions), 'admin components');
+  const foundation = JSON.parse(readCanonicalSource('contracts/schemas/foundation.json'));
+  for (const [name, digest] of Object.entries(manifest.definitions)) {
+    requireContract(!Object.hasOwn(foundation.$defs, name), 'Duplicate admin/foundation definition: ' + name);
+    requireContract(contractDigest(admin.$defs[name]) === digest, 'Admin definition digest drift: ' + name);
+    requireContract(document.components.schemas[name]?.$ref === '../schemas/admin.json#/$defs/' + name
+      && contractDigest(document.components.schemas[name]) === manifest.publicComponents[name],
+    'Admin component mapping drift: ' + name);
+  }
+  requireContract(contractDigest(admin) === manifest.schemaDigest, 'Admin schema root digest drift');
+  for (const name of ['AdminJobRow', 'AdminAiRunRow']) {
+    requireContract(admin.$defs[name].additionalProperties === false, 'Admin metadata DTO must be closed: ' + name);
+    for (const key of manifest.privacy.forbiddenFields) requireContract(!Object.hasOwn(admin.$defs[name].properties, key),
+      'Forbidden admin metadata field: ' + name + '.' + key);
+  }
+}
+
 // Freeze-time delivery metadata is not runtime implementation evidence. Only these reviewed
 // operations may be absent; old routes can never acquire an exemption through a new annotation.
-export function publicOperationInventory(document, manifest, operationDigests) {
+export function publicOperationInventory(document, manifest, operationDigests, registry,
+  adminManifest = JSON.parse(readCanonicalSource(adminManifestPath))) {
   requireContract(manifest.taskId === 'CS-CONTRACT-01' && ['REVIEW', 'FROZEN'].includes(manifest.status),
     'Invalid Control Script freeze manifest');
   const effective = operationDigests ?? canonicalOperationDigests(manifest);
-  const implemented = [], contractOnly = [], ids = new Set();
+  validateAdminRegistration(adminManifest);
+  const implemented = [], contractOnly = [], adminPlanned = [], ids = new Set();
   const planned = new Map(manifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
+  const { operations: registryOps } = normalizeDeliveryRegistry(registry ?? canonicalDeliveryRegistry(), manifest);
   const projectList = JSON.parse(readCanonicalSource(projectListManifestPath));
   requireContract(contractDigest(projectList) === reviewedProjectListDigest,
     'Unreviewed project-list manifest drift');
   const plannedProjectList = new Map(projectList.activation.addedPublicOperations
     .map(o => [o.method + ' ' + o.path, o]));
+  let seenReviewedPlanned = 0;
+  const seenRegistryKeys = new Set();
+  const adminOperations = new Map(adminManifest.publicOperations.map(o => [o.method + ' ' + o.path, o]));
   for (const [path, item] of Object.entries(document.paths)) {
     for (const method of Object.keys(item).filter(m => methods.includes(m))) {
       const operation = item[method], key = method.toUpperCase() + ' ' + path;
       requireContract(!ids.has(operation.operationId), 'Duplicate operationId: ' + operation.operationId);
       ids.add(operation.operationId);
+      const adminExpected = adminOperations.get(key);
+      if (adminExpected || path === '/api/v1/me' || path.startsWith('/api/v1/admin/')) {
+        requireContract(adminExpected && adminExpected.operationId === operation.operationId
+          && adminExpected.digest === contractDigest(operation) && !Object.hasOwn(operation, 'x-recut-delivery'),
+        'Unreviewed admin operation/digest: ' + key);
+        adminPlanned.push(key);
+        continue;
+      }
       const delivery = operation['x-recut-delivery'], expected = planned.get(key);
+      const regExpected = registryOps.get(key);
       const projectExpected = plannedProjectList.get(key);
-      if (delivery || expected || projectExpected) {
+      if (expected || projectExpected || delivery?.taskId === manifest.taskId || delivery?.taskId === projectList.taskId) {
         requireContract((expected && expected.operationId === operation.operationId
           && delivery?.taskId === manifest.taskId && delivery?.schemaVersion === manifest.schemaVersion
           && (effective.get(key) ?? expected.digest) === contractDigest(operation))
@@ -189,24 +403,63 @@ export function publicOperationInventory(document, manifest, operationDigests) {
         'Unreviewed contract-only operation: ' + key);
         requireContract(delivery?.status === 'contract-only', 'Unreviewed contract-only status: ' + key);
         contractOnly.push(key);
+        seenReviewedPlanned++;
+      } else if (delivery || regExpected) {
+        if (regExpected?.status === 'delivered') {
+          requireContract(!delivery && regExpected.operationId === operation.operationId
+            && regExpected.digest === contractDigest(operation),
+          'Unreviewed contract-only operation: ' + key);
+          implemented.push(key);
+          seenRegistryKeys.add(key);
+        } else {
+          requireContract(regExpected && regExpected.status === 'planned'
+            && regExpected.operationId === operation.operationId
+            && delivery?.taskId === regExpected.taskId
+            && delivery?.status === 'contract-only'
+            && regExpected.digest === contractDigest(operation),
+          'Unreviewed contract-only operation: ' + key);
+          contractOnly.push(key);
+          seenRegistryKeys.add(key);
+        }
       } else implemented.push(key);
     }
   }
-  requireContract(contractOnly.length === planned.size + plannedProjectList.size,
+  for (const key of registryOps.keys()) {
+    requireContract(seenRegistryKeys.has(key), 'Unreviewed contract-only operation: ' + key);
+  }
+  // Reviewed Control Script and project-list operations only; delivery-registry operations are counted separately.
+  requireContract(seenReviewedPlanned === planned.size + plannedProjectList.size,
     'Missing reviewed contract-only operation');
-  return { implemented: implemented.sort(), contractOnly: contractOnly.sort() };
+  requireContract(adminPlanned.length === adminOperations.size, 'Missing reviewed admin operation');
+  return { implemented: implemented.sort(), contractOnly: contractOnly.sort(), adminPlanned: adminPlanned.sort() };
 }
 
-export function assertRouteCoverage(routes, document, manifest, operationDigests) {
-  const inventory = publicOperationInventory(document, manifest, operationDigests);
+export function assertRouteCoverage(routes, document, manifest, operationDigests, registry,
+  adminManifest = JSON.parse(readCanonicalSource(adminManifestPath))) {
+  const inventory = publicOperationInventory(document, manifest, operationDigests, registry, adminManifest);
   const registered = new Set(routes);
   for (const key of inventory.implemented) requireContract(registered.has(key), 'Missing implemented route: ' + key);
-  const all = new Set([...inventory.implemented, ...inventory.contractOnly]);
+  const all = new Set([...inventory.implemented, ...inventory.contractOnly, ...inventory.adminPlanned]);
   for (const key of registered) requireContract(all.has(key), 'Uncontracted route: ' + key);
 }
 
+export function scanServerRoutes(rootDir, parseRoutes) {
+  const files = ['server/src/fastify-app.ts'];
+  for (const entry of readdirSync(resolve(rootDir, 'server/src/modules'), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const candidate = `server/src/modules/${entry.name}/adapters/inbound/http/routes.ts`;
+    try {
+      readFileSync(resolve(rootDir, candidate), 'utf8');
+      files.push(candidate);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  return files.flatMap(file => parseRoutes(readFileSync(resolve(rootDir, file), 'utf8'), file));
+}
+
 export function validateControlScriptFreeze(foundation, publicDocument, internalDocument, manifest, successorManifest,
-  cancellationManifest, cancellationSources, mvpManifest, mvpSources) {
+  cancellationManifest, cancellationSources, mvpManifest, mvpSources, registry) {
   const checkDefinitions = definitions => {
     for (const [name, hash] of Object.entries(definitions)) {
       requireContract(foundation.$defs[name] && contractDigest(foundation.$defs[name]) === hash,
@@ -267,15 +520,34 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   for (const [name, digest] of Object.entries(cancellation.addedPublicComponents)) requireContract(
     publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === digest,
     'Frozen cancellation component drift: ' + name);
+  const adminManifest = JSON.parse(readCanonicalSource(adminManifestPath));
+  validateAdminRegistration(adminManifest);
+
+  const reg = normalizeDeliveryRegistry(
+    registry ?? canonicalDeliveryRegistry(),
+    manifest,
+    Object.keys(cancellation.addedPublicComponents),
+  );
+  checkDefinitions(Object.fromEntries(reg.definitions));
+  for (const [name, hash] of reg.publicComponents) requireContract(
+    publicDocument.components.schemas[name] && contractDigest(publicDocument.components.schemas[name]) === hash,
+    'Frozen component mapping drift: ' + name);
+  for (const [name, hash] of reg.internalComponents) requireContract(
+    internalDocument.components.schemas[name] && contractDigest(internalDocument.components.schemas[name]) === hash,
+    'Frozen component mapping drift: ' + name);
+
   assertInventory(Object.keys(publicDocument.components.schemas),
     [...Object.keys(manifest.publicComponents), ...Object.keys(cancellation.addedPublicComponents),
-      ...Object.keys(projectList.addedPublicComponents)], 'public components');
-  assertInventory(Object.keys(internalDocument.components.schemas), Object.keys(manifest.internalComponents), 'internal components');
+      ...Object.keys(projectList.addedPublicComponents), ...Object.keys(adminManifest.publicComponents),
+      ...reg.publicComponents.keys()], 'public components');
+  assertInventory(Object.keys(internalDocument.components.schemas),
+    [...Object.keys(manifest.internalComponents), ...reg.internalComponents.keys()], 'internal components');
   assertInventory(Object.keys(foundation.$defs),
-    new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions)]), 'foundation definitions');
+    new Set([...Object.keys(manifest.baseline.definitions), ...Object.keys(manifest.definitions), ...reg.definitions.keys()]), 'foundation definitions');
   for (const [document, operations] of [
     [publicDocument, [...manifest.baseline.publicOperations, ...manifest.publicOperations,
-      ...projectList.addedPublicOperations.map(({ method, path, operationId, digest }) => ({ method, path, operationId, digest }))]],
+      ...projectList.addedPublicOperations.map(({ method, path, operationId, digest }) => ({ method, path, operationId, digest })),
+      ...reg.operations.values()]],
     [internalDocument, [...manifest.baseline.internalOperations, ...manifest.internalOperations]],
   ]) {
     for (const entry of operations) {
@@ -288,7 +560,8 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
     const keys = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.keys(item).filter(m => [...methods, 'head', 'options', 'trace'].includes(m))
         .map(m => m.toUpperCase() + ' ' + path));
-    assertInventory(keys, operations.map(entry => entry.method + ' ' + entry.path), 'operations');
+    const adminKeys = document === publicDocument ? adminManifest.publicOperations.map(o => o.method + ' ' + o.path) : [];
+    assertInventory(keys, [...operations.map(entry => entry.method + ' ' + entry.path), ...adminKeys], 'operations');
   }
   requireContract(JSON.stringify(foundation.$defs.ArtifactRef.properties.kind.enum)
     === JSON.stringify([...manifest.baseline.artifactRefKinds, 'CONTROL_SCRIPT']),
@@ -296,7 +569,8 @@ export function validateControlScriptFreeze(foundation, publicDocument, internal
   const oldRef = structuredClone(foundation.$defs.ArtifactRef);
   oldRef.properties.kind.enum = manifest.baseline.artifactRefKinds;
   requireContract(contractDigest(oldRef) === manifest.baseline.artifactRefDigest, 'Existing ArtifactRef shape drift');
-  publicOperationInventory(publicDocument, manifest, operationDigests);
+  publicOperationInventory(publicDocument, manifest, operationDigests, registry, adminManifest);
+  validateAdminContract(publicDocument, JSON.parse(readCanonicalSource(adminSchemaPath)), adminManifest);
 }
 
 export function verifyPredecessorSha(rawContent, expectedSha) {
@@ -408,13 +682,24 @@ export function validateSuccessorFreeze(predecessorManifest, successorManifest, 
 }
 
 /** Structural OpenAPI validation alone does not validate every unused 3.1 Schema Object. */
-export function validateJsonSchemas(foundation, documents, standaloneSchemas = []) {
+export function validateJsonSchemas(foundation, documents, admin = JSON.parse(readCanonicalSource(adminSchemaPath)), standaloneSchemas = []) {
+  // Keep the Admin schema argument and develop's standalone-schema array callers.
+  if (Array.isArray(admin)) {
+    standaloneSchemas = admin;
+    admin = JSON.parse(readCanonicalSource(adminSchemaPath));
+  }
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
   const foundationUrl = new URL('../contracts/schemas/foundation.json', import.meta.url).href;
   ajv.addSchema(foundation, foundationUrl);
   for (const name of Object.keys(foundation.$defs)) {
     ajv.getSchema(`${foundationUrl}#/$defs/${pointerToken(name)}`);
+  }
+  const adminUrl = new URL('../' + adminSchemaPath, import.meta.url).href;
+  ajv.addSchema(admin, adminUrl);
+  for (const name of Object.keys(admin.$defs)) {
+    requireContract(!Object.hasOwn(foundation.$defs, name), 'Duplicate admin/foundation definition: ' + name);
+    ajv.getSchema(`${adminUrl}#/$defs/${pointerToken(name)}`);
   }
   for (const { url, document } of documents) ajv.addSchema(document, url);
   for (const { url, document } of standaloneSchemas) ajv.addSchema(document, url);
@@ -453,9 +738,16 @@ export async function runContracts(mode = 'check') {
   }
   const foundation = JSON.parse(await readFile(new URL('../contracts/schemas/foundation.json', import.meta.url), 'utf8'));
   const generationContextUrl = new URL('../contracts/schemas/generation-context-v1.json', import.meta.url);
-  validateJsonSchemas(foundation, documents, [{ url: generationContextUrl.href,
-    document: JSON.parse(await readFile(generationContextUrl, 'utf8')) }]);
+  const productMediaUrl = new URL('../contracts/schemas/product-media-v1.json', import.meta.url);
+  const generationContextExportUrl = new URL('../contracts/schemas/generation-context-export-v1.json', import.meta.url);
+  validateJsonSchemas(foundation, documents, [
+    { url: generationContextUrl.href, document: JSON.parse(await readFile(generationContextUrl, 'utf8')) },
+    { url: productMediaUrl.href, document: JSON.parse(await readFile(productMediaUrl, 'utf8')) },
+    { url: generationContextExportUrl.href, document: JSON.parse(await readFile(generationContextExportUrl, 'utf8')) },
+  ]);
   console.log('generation-context-v1: validate passed (review candidate; not frozen)');
+  console.log('product-media-v1: validate passed (review candidate; not frozen)');
+  console.log('generation-context-export-v1: validate passed (review candidate; not frozen)');
 
   const csUrl = new URL('../contracts/frozen/control-script-v1.json', import.meta.url);
   const csRaw = await readFile(csUrl, 'utf8');

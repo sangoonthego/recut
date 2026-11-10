@@ -1,6 +1,6 @@
 # ReCut Database V1
 
-ReCut now has an executable PostgreSQL 18 physical foundation for the 23-table Beauty/Skincare
+ReCut now has an executable PostgreSQL 18 physical foundation for the 24-table Beauty/Skincare
 Generation and Optimizer domain. PostgreSQL stores business state, metadata, provenance, and
 lineage; media binaries remain outside the database.
 
@@ -17,8 +17,13 @@ applied. Generate forward-only SQL, then review it manually.
 
 Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
 These are deployment inputs, not disposable build caches. A fresh clone cannot run the
-Drizzle migrator without the journal. The latest `0005_snapshot.json` is the generated
-baseline for the approved 23-table model, so future generation does not recreate those tables.
+Drizzle migrator without the journal. The latest `0006_snapshot.json` is the generated
+baseline for the approved 24-table model, so future generation does not recreate those tables.
+
+ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
+audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.
+The six legacy journal entries and snapshots remain unchanged; applying this migration to
+Neon shared-dev was a separate ADMIN-DB-APPLY-01 operation, not implied by repository validation.
 
 The original metadata directory was excluded by `.gitignore` and never committed. The restored
 six-entry journal uses the SQL introduction commit's timestamp with monotonic offsets; it does
@@ -39,18 +44,44 @@ approved metadata; do not reset a populated database or regenerate its historica
 | Pattern/reasoning | `patterns`, `pattern_embeddings`, `pattern_retrievals`, `intervention_candidates`, `evidence_items` | 5 |
 | Controlled variants | `experiments`, `variants`, `variant_validations`, `renders` | 4 |
 | Export | `exports` | 1 |
-| **Total** |  | **23** |
+| Administration | `admin_audit_log` | 1 |
+| **Total** |  | **24** |
 
 Drizzle's migration ledger lives in its own `drizzle` schema and is not a business table.
+
+## Product price and media columns
+
+Forward migration `0006_product_media` (journal entry and `0006_snapshot.json`) keeps the 23-table
+inventory unchanged and adds: `products.price_amount` (bigint, 0 to 1,000,000,000,000 smallest unit) and
+`products.price_currency` (char(3), uppercase ISO code), with a pair check so both are set or both are null;
+`product_media.idempotency_key` (unique per product, format-checked); and the partial unique index
+`product_media_one_hero_per_product_idx` (one `hero` row per product). Image bytes stay outside the database:
+`assets` rows use `storage_provider = 'other'`, `status` pending then ready, and `checksum` holds the SHA-256 of
+the original bytes. The `database/schema/recut-db-v1.{sql,dbml}` logical documents do not yet record these
+columns (mirrored under CONTRACT-PRODUCT-MEDIA-02).
+
+Media blob storage is selected by `RECUT_MEDIA_STORAGE=memory|cloudinary` in `composeProductMedia`:
+- `RECUT_MEDIA_STORAGE=memory` selects `MemoryMediaBlobStore` for local development without Cloudinary and automated test suites.
+- `RECUT_MEDIA_STORAGE=cloudinary` selects `CloudinaryMediaBlobStore` for dev/demo runs and requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` (missing variables fail fast naming the variable without printing secret values).
+- Leaving `RECUT_MEDIA_STORAGE` unset fails fast with instructions to set `memory` or `cloudinary`, except when `NODE_ENV === 'test'`.
+- **Privacy & proxy delivery**: images are private (`resource_type: 'image'`, `type: 'authenticated'`, `overwrite: false`, `public_id = recut/<RECUT_ENV|NODE_ENV|'dev'>/<projectId>/<mediaId>`, no eager transformations). Reads fetch private bytes server-side via a short-lived signed download URL and proxy them through `GET /api/v1/product-media/{id}/content`; signed URLs and `CLOUDINARY_API_SECRET` are never returned to clients or logged. Deleting an image removes the `product_media` row and sets the asset to `status = 'deleted'` in one transaction (the row and its `storage_key` are kept), then calls `uploader.destroy` with `invalidate: true` (`"not found"` counts as idempotent success) and finally removes the asset row; a post-commit delete failure keeps the `deleted` row as the durable retry marker and logs `media_blob_orphaned` with `retryPending: true`. Calls are bounded by explicit timeouts (30 s upload and destroy through the SDK `timeout` option, 15 s for the signed-URL download through `AbortSignal.timeout`); a timeout surfaces as HTTP 503 `STORAGE_UNAVAILABLE`.
+- **Persistence & Free Plan**: Cloudinary-backed `assets` rows persist `storage_provider = 'other'`, `storage_key = publicId`, and `metadata = { provider: 'cloudinary', publicId, version? }` without any CHECK-constraint or migration change. Only Cloudinary Free Plan features are used (no paid add-ons or transformations). Cloudinary's official plan comparison (https://cloudinary.com/pricing/compare-plans) lists the Free plan "Max image file size" as `10 MB`; no official page found states whether that is 10,000,000 or 10,485,760 bytes (unverified; `PMC-LIVE-002` below measures it). The contract limit stays 10 MiB and any upstream Cloudinary size rejection is mapped to HTTP 413 `MEDIA_TOO_LARGE`.
+- **Orphan cleanup and sweeper**: an upload whose blob write fails with anything other than a definitive size/type rejection (for example a timeout), or whose database commit fails, marks the asset `failed`, tries to delete the blob and removes the row only when that delete succeeds. `ProductMediaService.sweepOrphanedBlobs` (no new table or column; state lives in `assets.status` and `assets.metadata`) selects, one row per transaction with `FOR UPDATE SKIP LOCKED`, assets that are `deleted`, `failed`, or `pending` for more than 15 minutes, limited to `asset_type = 'image'`, `storage_provider = 'other'`, `metadata.provider` equal to the active blob provider and no `product_media` reference. It deletes the blob (idempotent) and then the row; a failure records `metadata.purge = { attempts, lastAttemptAt }`, and after 10 attempts it logs `media_blob_purge_gave_up` once and keeps the row without retrying. `ready` assets are never touched. `startBackend` runs it 30 s after start and then every 10 minutes (unref'd timers, batch of 25, failures logged, never blocking start or shutdown); `composeApp` starts no timer.
+- **Opt-in live smoke test**: default and CI runs make zero Cloudinary network calls. To run the opt-in live round-trip smoke test (`PMC-LIVE-001`: upload tiny PNG -> read back & verify SHA-256 -> delete -> confirm gone) locally with valid `.env` credentials:
+  `RECUT_LIVE_CLOUDINARY=1 node --env-file=.env --import tsx --test tests/product-media-cloudinary.test.ts`
+- **Opt-in free-plan size diagnostic** (`PMC-LIVE-002`, owner-run, needs both flags): uploads a valid uncompressed noise PNG of about 10,224,000 bytes (between 10 MB decimal and 10 MiB) through the adapter, prints one line `PMC-LIVE-002 diagnostic: size=... outcome=accepted` (and verifies the SHA-256 round trip) or `outcome=rejected-as-MEDIA_TOO_LARGE`, and always deletes what it uploaded. Both outcomes pass; the printed line is the evidence.
+  `RECUT_LIVE_CLOUDINARY=1 RECUT_LIVE_CLOUDINARY_LARGE=1 node --env-file=.env --import tsx --test tests/product-media-cloudinary.test.ts`
 
 ## Neon shared development database
 
 [NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;
 [NEON-DB-01](README.md#neon-shared-development-database) initialized project `tiny-pond-22967474`, branch `shared-dev`
 (`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
-verified. All six accepted migrations and their exact ledger hashes/order match the repository.
-Independent read-only verification matches 23 business tables, 275 columns, 23 primary keys,
-52 RESTRICT foreign keys, nine uniques, 46 checks and 18 explicit indexes (50 including key indexes).
+verified. ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log` on 2026-10-31, so all seven accepted
+migrations and their exact ledger hashes/order match the repository; the first six ledger rows are unchanged.
+Independent read-only verification matches 24 business tables, 285 columns, 24 primary keys,
+54 RESTRICT foreign keys, nine uniques, 50 checks and both append-only triggers, enabled.
+Existing row counts are unchanged and `admin_audit_log` is empty.
 No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
 This is shared-development schema readiness, not staging/production or complete application E2E.
 
@@ -61,6 +92,22 @@ Credentials were not printed or persisted. Normal migration tooling reads whiche
 is loaded; it does **not** independently validate Neon branch identity or serialize external runners.
 Do not run `db:migrate` blindly against the active shared target. Future migration/data work needs
 its own approved task, direct target verification, preflight and recovery review; never use push/reset.
+
+### After pulling code that contains migration 0006
+
+1. Run `npm install`. Do not use `npm ci`: the lockfile is currently out of sync. Do not commit a lockfile change this produces.
+2. Keep your `.env`; do not copy `.env.example` over it. It needs `AUTH_MODE=dev` and a `RECUT_DEV_TOKEN` of at least 24 characters.
+3. On Neon shared-dev, do not migrate: 0006 is already applied. Run `npm run db:inspect` and expect 24 tables.
+4. On a local Compose database, run `npm run db:up`, `npm run db:migrate`, then `npm run db:inspect`.
+
+| What you see | Meaning | What to do |
+|---|---|---|
+| `Public table inventory mismatch`, Expected lacks `admin_audit_log` | Your code predates 0006 | Pull |
+| `Public table inventory mismatch`, Expected has `admin_audit_log`, found lacks it | That database has not applied 0006 | Local: run `db:migrate`. Neon: tell the repo owner |
+| `Migration history is ahead of or inconsistent with this checkout` | Your code is older than the database | Pull |
+| `relation "admin_audit_log" does not exist` | The database in use has not applied 0006 | As above |
+| 403 from an admin API | The account is not an admin. This is correct; the repo owner grants admin separately | Nothing |
+| `truncate users` or deleting an audit row is rejected | By design: `admin_audit_log` is append-only, and users with audit rows cannot be deleted | Do not bypass it |
 
 `npm run db:inspect` is read-only and loads `.env`; its table/version output is not a replacement
 for relational/ledger validation. Never run ordinary E2E or mutation-capable checks on shared-dev.
@@ -101,7 +148,7 @@ npm run db:logs        Follow PostgreSQL logs
 npm run db:generate    Generate a reviewed forward migration from Drizzle schema changes
 npm run db:check       Validate the migration journal
 npm run db:migrate     Apply pending migrations
-npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 23-table inventory
+npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 24-table inventory
 npm run db:test        Run isolated Testcontainers integration tests
 ```
 

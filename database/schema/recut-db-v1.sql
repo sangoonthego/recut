@@ -11,6 +11,23 @@ CREATE TABLE "users" (
   "updated_at" timestamptz NOT NULL
 );
 
+-- Admin P0 audit metadata (ADMIN-PLAN-01 DB-01).
+-- DB-02: BEFORE UPDATE OR DELETE (row-level) and BEFORE TRUNCATE (statement-level)
+-- are physical migration requirements, not part of the logical schema.
+CREATE TABLE "admin_audit_log" (
+  "id" uuid PRIMARY KEY,
+  "actor_user_id" uuid,
+  "actor_kind" varchar(16) NOT NULL CHECK ("actor_kind" IN ('user', 'system')),
+  "action" varchar(64) NOT NULL CHECK ("action" IN ('user.status_changed', 'user.role_changed')),
+  "target_user_id" uuid,
+  "before" jsonb NOT NULL,
+  "after" jsonb NOT NULL,
+  "reason" text NOT NULL CHECK (char_length("reason") BETWEEN 10 AND 500),
+  "request_id" varchar(128),
+  "created_at" timestamptz NOT NULL,
+  CHECK (("actor_kind" = 'user') = ("actor_user_id" IS NOT NULL))
+);
+
 CREATE TABLE "projects" (
   "id" uuid PRIMARY KEY,
   "owner_user_id" uuid NOT NULL,
@@ -89,8 +106,13 @@ CREATE TABLE "products" (
   "name" varchar(255),
   "brand" varchar(255),
   "category" varchar(64),
+  "price_amount" bigint,
+  "price_currency" char(3),
   "created_at" timestamptz NOT NULL,
-  "updated_at" timestamptz NOT NULL
+  "updated_at" timestamptz NOT NULL,
+  CONSTRAINT "products_price_pair_check" CHECK (("price_amount" IS NULL) = ("price_currency" IS NULL)),
+  CONSTRAINT "products_price_amount_check" CHECK ("price_amount" IS NULL OR ("price_amount" >= 0 AND "price_amount" <= 1000000000000)),
+  CONSTRAINT "products_price_currency_check" CHECK ("price_currency" IS NULL OR "price_currency" ~ '^[A-Z]{3}$')
 );
 
 CREATE TABLE "product_sources" (
@@ -110,7 +132,10 @@ CREATE TABLE "product_media" (
   "asset_id" uuid NOT NULL,
   "role" varchar(32),
   "sort_order" integer DEFAULT 0,
-  "created_at" timestamptz NOT NULL
+  "idempotency_key" varchar(128),
+  "created_at" timestamptz NOT NULL,
+  CONSTRAINT "product_media_product_idempotency_unique" UNIQUE ("product_id", "idempotency_key"),
+  CONSTRAINT "product_media_idempotency_key_check" CHECK ("idempotency_key" IS NULL OR "idempotency_key" ~ '^[a-zA-Z0-9_-]{1,128}$')
 );
 
 CREATE TABLE "product_profile_versions" (
@@ -346,6 +371,8 @@ CREATE TABLE "exports" (
 
 CREATE UNIQUE INDEX ON "product_media" ("product_id", "asset_id");
 
+CREATE UNIQUE INDEX "product_media_one_hero_per_product_idx" ON "product_media" USING btree ("product_id") WHERE "product_media"."role" = 'hero';
+
 CREATE UNIQUE INDEX ON "projects" ("owner_user_id", "idempotency_key");
 
 CREATE UNIQUE INDEX ON "jobs" ("project_id", "job_type", "idempotency_key");
@@ -357,6 +384,10 @@ CREATE UNIQUE INDEX ON "creative_setup_versions" ("project_id", "version_no");
 CREATE UNIQUE INDEX ON "script_scenes" ("script_id", "sort_order");
 
 CREATE UNIQUE INDEX ON "variants" ("experiment_id", "label", "version_no");
+
+CREATE INDEX "admin_audit_log_created_at_idx" ON "admin_audit_log" ("created_at");
+
+CREATE INDEX "admin_audit_log_target_created_idx" ON "admin_audit_log" ("target_user_id", "created_at");
 
 COMMENT ON TABLE "users" IS 'User account.';
 
@@ -499,6 +530,10 @@ COMMENT ON COLUMN "exports"."kind" IS 'creative_pack | experiment_pack';
 COMMENT ON COLUMN "exports"."metadata" IS 'Hypothesis, intervention, changed variable, locked variables, variant IDs, etc.';
 
 COMMENT ON COLUMN "exports"."status" IS 'preparing | ready | failed | expired';
+
+ALTER TABLE "admin_audit_log" ADD FOREIGN KEY ("actor_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "admin_audit_log" ADD FOREIGN KEY ("target_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT;
 
 ALTER TABLE "projects" ADD FOREIGN KEY ("owner_user_id") REFERENCES "users" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 

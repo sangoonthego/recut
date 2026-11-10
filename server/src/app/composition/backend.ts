@@ -1,4 +1,7 @@
 import type { RecutDatabase } from '../../infrastructure/database/client';
+import { AdminIdentityService, AdminAuditService, PostgresAdminAuditRepository, AdminUsersService, PostgresAdminUserReader,
+  ChangeUserStatus, ChangeUserRole, PostgresAdminUserWriter, AdminStatsService, PostgresAdminStatsReader, GetOverview,
+  PostgresAdminOpsReader, AdminJobsService, AdminAiRunsService } from '../../modules/admin';
 import type { FoundationRepository } from '../../modules/foundation';
 import { ListProjectsUseCase } from '../../modules/foundation/application/use-cases/list-projects';
 import { PostgresFoundationRepository } from '../../modules/foundation/adapters/outbound/persistence/postgres-repository';
@@ -20,6 +23,8 @@ import { GeminiControlScriptProvider } from '../../../../ai/providers/control-sc
 import { QwenControlScriptProvider } from '../../../../ai/providers/control-script-qwen';
 import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
   createFakeScriptProvider, wrapControlScriptProvider, hasActiveScriptWork, type ScriptProvider } from '../../modules/control-script';
+import type { GenerationContextService, ProductImageSource } from '../../modules/generation-context';
+import { createGenerationContextService, type GenerationImageReader } from './generation-context';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -30,6 +35,17 @@ export interface BackgroundWorker {
 export interface BackendComposition {
   services: FastifyAppServices;
   workers: readonly BackgroundWorker[];
+}
+
+/** In-process, read-only GenerationContextV1 assembly; no public route is registered for it. */
+export interface GenerationContextComposition {
+  generationContext: GenerationContextService;
+}
+
+export interface ComposeBackendOptions {
+  readonly controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
+  readonly images?: ProductImageSource;
+  readonly productMedia?: GenerationImageReader;
 }
 
 export function createFoundationRepository(database: RecutDatabase): PostgresFoundationRepository {
@@ -65,8 +81,8 @@ export function composeBackend(
   database: RecutDatabase,
   foundation: FoundationRepository,
   env: NodeJS.ProcessEnv = process.env,
-  options: { controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number } } = {},
-): BackendComposition {
+  options: ComposeBackendOptions = {},
+): BackendComposition & GenerationContextComposition {
   const close = (runId: string, latencyMs: number) => closeUnavailableRun(database, runId, latencyMs);
   const products = env.RECUT_AI_PROVIDER?.trim().toLowerCase() === 'auto'
     ? modelRouteConfigs('product', env).map(config => new QwenProductIntelligenceProvider(config)) : [];
@@ -85,8 +101,22 @@ export function composeBackend(
   const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
     scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
     scripts.length ? { backups: scripts.slice(1), close } : undefined);
+  const userWriter = new PostgresAdminUserWriter(database), auditRepository = new PostgresAdminAuditRepository(database);
+  const userReader = new PostgresAdminUserReader(database);
+  const statsReader = new PostgresAdminStatsReader(database);
+  const opsReader = new PostgresAdminOpsReader(database);
   return {
-    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript },
+    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, admin: {
+      identity: new AdminIdentityService(), audit: new AdminAuditService(auditRepository),
+      users: new AdminUsersService(userReader),
+      userWrites: { status: new ChangeUserStatus(userWriter, auditRepository, userReader), role: new ChangeUserRole(userWriter, auditRepository, userReader) },
+      stats: new AdminStatsService(statsReader), overview: new GetOverview(statsReader),
+      jobs: new AdminJobsService(opsReader), aiRuns: new AdminAiRunsService(opsReader),
+    } },
+    generationContext: createGenerationContextService(
+      { creativeAngle, controlScript },
+      { images: options.images, productMedia: options.productMedia },
+    ),
     workers: [
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },
