@@ -3,7 +3,7 @@ task_id: AIK-BE-01
 task_type: BE
 owner: BE
 feature: AI provider key encryption (AES-256-GCM), CredentialStore port and transactional Postgres adapter with append-only key events
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/AIK-BE-01.md
   - server/src/modules/ai-credentials/**
@@ -345,3 +345,23 @@ và kho key, chưa được nối vào runtime.
   làm khi viết task. Thêm AIK-B01–B04 (validate đầu vào, không rò key, nội dung DB, thứ tự và FK) bổ sung cho
   AIK-T01–T04, T15, T16, T19. `removeKey` khi không có dòng không ghi event, vì CHECK của DB cấm `key.removed` thiếu
   `last4_before`.
+- 2026-11-16: người dùng ra lệnh `bắt đầu AIK-BE-01`; chuyển `status: ACTIVE` trên nhánh `feat/change_apikey_AI`, `HEAD 97c1d332d97bfe1f82f45ad25ed70cf4c7bafccb`.
+  - **Start gate:** `tasks/AIK-DB-01.md` có dòng `ACCEPTED 2026-11-16 084ce80`; `git status --short` chỉ có ` M CLAUDE.md` (pre-existing, SHA-256 `fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7`); Docker Engine chạy (`28.4.0`). Không đọc/sửa `CLAUDE.md` hay `.env`. Đã chụp scope snapshot sạch tại `scope/AIK-BE-01/baseline-20261116.json` (exit 0).
+  - **Kiểm lại B1–B8 & xếp layer (`backend/SKILL.md`, `app-architecture.md#placement-and-imports`):**
+    - B1–B7 xác nhận khớp source (`modules/admin/index.ts`, `governance-lock.ts`, `postgres-user-writer.ts`, `schema.ts`, `0008_ai_provider_keys.sql`, `package.json`, `ai-provider-keys.test.ts`).
+    - Xếp layer module `server/src/modules/ai-credentials/`:
+      - `domain/`: `provider-id.ts`, `api-key.ts`, `errors.ts` (thuần TS, không import `node:crypto`/Drizzle/Fastify/DTO sinh).
+      - `application/`: `ports/credential-cipher.ts`, `ports/credential-store.ts`, `credential-service.ts` (chỉ phụ thuộc `domain/` và `ports/`).
+      - `adapters/outbound/`: `crypto/master-key.ts`, `crypto/aes-gcm-cipher.ts`, `persistence/postgres-credential-store.ts`.
+      - `index.ts`: export tường minh, không `export *`, không side-effect kết nối.
+  - **Baseline Validation Commands trên clean HEAD (`97c1d33`):** `npm.cmd run lint` exit 0 (0 errors, 32 warnings), `boundaries:check` exit 0, `backend-architecture.test.ts` exit 0 (12/12), `contracts:validate` exit 0, `contracts:check` exit 0, `task:check --validate` exit 0, `git diff --check` exit 0; lỗi nền B8: `typecheck` exit 2 (thiếu `vite-plugin-react-source-locator`), `npm.cmd test` exit 1 (490 tests: 487 pass, 1 fail `tests/error-handling.test.ts`, 2 skipped), `docs:check` exit 1 (23 lỗi tại FE-LANDING-LANGUAGE-01, GROQ-DEMO-01, TOOL-UI-INSPECT-01, `src/features/landing-language/README.md`), `task:check` mặc định exit 1 (`CLAUDE.md`).
+- 2026-11-16, **Test-first baseline (khóa kỳ vọng trước khi viết module):**
+  - `tests/ai-credentials.test.ts` (SHA-256 `be7de2eeeb8b1531797647d30523ecee1b235e515aee4655e56979c807df788d`): `npx.cmd --no-install tsx --test tests/ai-credentials.test.ts` → `EXIT_CODE=1`, 6/6 RED (`AIK-T01`, `AIK-T02`, `AIK-T03`, `AIK-T04`, `AIK-B01`, `AIK-B02` — `Missing module server/src/modules/ai-credentials/index.ts`).
+  - `tests/database/ai-credentials-store.test.ts` (SHA-256 `b1e079591028c70b88ae7fef3e946dd6c4b8fa580cb4ce7070b04f7389199dfc`): `npx.cmd --no-install tsx --test tests/database/ai-credentials-store.test.ts` → `EXIT_CODE=1`, 6/6 RED (`AIK-T15`, `AIK-T16`, `AIK-T19`, `AIK-T03 (DB)`, `AIK-B03`, `AIK-B04` — `Missing module server/src/modules/ai-credentials/index.ts`, Testcontainers PostgreSQL 18 đã khởi tạo và migrate sạch). Kỳ vọng đã khóa.
+- 2026-11-16, **Triển khai module `server/src/modules/ai-credentials/`:**
+  - `domain/`: `errors.ts` (`CredentialConfigError`, `CredentialDecryptError`, `InvalidCredentialInputError`), `provider-id.ts` (`AI_PROVIDER_IDS`, `isAiProviderId`, `providerIndexOf`), `api-key.ts` (`validateProviderId`, `validateApiKey`, `last4Of`, `validateReason`, `validateActorUserId`).
+  - `application/`: `ports/credential-cipher.ts`, `ports/credential-store.ts`, `credential-service.ts` (`CredentialService`: `setKey`, `removeKey`, `readKey`).
+  - `adapters/outbound/`: `crypto/master-key.ts` (`loadCredentialMasterKey` thuần, không đọc `process.env`), `crypto/aes-gcm-cipher.ts` (`AesGcmCredentialCipher` với `KEY_VERSION = 1`, `iv` 12 byte ngẫu nhiên, `authTag` 16 byte, AAD UTF-8 `${provider}:${keyVersion}`, catch lỗi crypto không gắn `cause`), `persistence/postgres-credential-store.ts` (`PostgresCredentialStore`: `get`, `list` theo thứ tự `AI_PROVIDER_IDS`, `set`/`remove` trong `read committed` transaction giữ khóa `pg_advisory_xact_lock(AI_CREDENTIAL_LOCK_NAMESPACE::int4, providerIndexOf(provider)::int4)` với `AI_CREDENTIAL_LOCK_NAMESPACE = 0x52414b59` ASCII `"RAKY"`, `toSafePersistenceError` gỡ `DrizzleQueryError` để tránh in `params:` chứa byte mã hóa trong message và giữ `code`/`message` Postgres).
+  - `index.ts`: export tường minh toàn bộ surface, không `export *`, không side-effect kết nối.
+  - Sửa kỹ thuật phi ngữ nghĩa trong `tests/database/ai-credentials-store.test.ts` (không đổi kỳ vọng): (1) ở `AIK-B03`, lọc `seenEventIds` trước khi gọi `setKey` để kiểm `last4_after` của event mới sinh giữa bảng events append-only; (2) ở `AIK-T15`, sao chép `Buffer.from(...)` cho snapshot rollback thay vì `structuredClone` (Node biến `Buffer` thành `Uint8Array`). SHA-256 cuối: `tests/ai-credentials.test.ts` giữ nguyên `be7de2eeeb8b1531797647d30523ecee1b235e515aee4655e56979c807df788d`; `tests/database/ai-credentials-store.test.ts` `74bf2647f27c251fcd25495dc68d6113c97df0427f7a094a43cd5fa2223d4337`.
+  - Giữ `status: ACTIVE`, chưa nối vào composition/route/provider, chờ người dùng chấp nhận kèm commit.
