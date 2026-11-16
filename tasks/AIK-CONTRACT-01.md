@@ -415,3 +415,4 @@ digest 4 operation và 5 component.
   `admin-route-delivery` 19/19, `git diff --check` đều PASS; digest 4 operation và 5 component không đổi.
   Lỗi có sẵn đã chứng minh trên `HEAD` sạch: `docs-layout.test.mjs` 34 fail, `typecheck` exit 2; `npm test`
   toàn bộ 485 PASS, 1 fail (`error-handling.test.ts`, thiếu package `vite-plugin-react-source-locator`).
+- ACCEPTED 2026-11-16 a6fa3cd (người dùng duyệt trong chat: "Sửa rồi duyệt").
