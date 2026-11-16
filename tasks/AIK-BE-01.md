@@ -341,6 +341,8 @@ và kho key, chưa được nối vào runtime.
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-16 f0910dc (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại: unit 6/6, `db:test`
+  pass (ADM-T23 fail một lần do container chậm, chạy lại pass), `boundaries:check`, lint, tsc foundation, `task:check --validate`.
 - 2026-11-16: viết task từ AI-KEYS-PLAN-01 sau khi AIK-DB-01 `ACCEPTED` (084ce80); `READY`, chưa chạy. Audit B1–B8
   làm khi viết task. Thêm AIK-B01–B04 (validate đầu vào, không rò key, nội dung DB, thứ tự và FK) bổ sung cho
   AIK-T01–T04, T15, T16, T19. `removeKey` khi không có dòng không ghi event, vì CHECK của DB cấm `key.removed` thiếu
