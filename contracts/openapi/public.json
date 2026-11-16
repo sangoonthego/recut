@@ -3558,6 +3558,459 @@
           }
         }
       }
+    },
+    "/api/v1/admin/ai-providers": {
+      "get": {
+        "operationId": "listAdminAiProviders",
+        "summary": "List status and health of the four AI providers",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Returns storeEnabled (whether a valid RECUT_CREDENTIAL_KEY is configured) and exactly four providers in fixed order: xkiro, groq, openai, gemini. Never returns full API keys; only last4 is exposed.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "AIK-CONTRACT-01",
+          "status": "contract-only"
+        },
+        "responses": {
+          "200": {
+            "description": "AI provider status list without full API keys",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics and secrets are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider}/key": {
+      "put": {
+        "operationId": "putAdminAiProviderKey",
+        "summary": "Set or replace the encrypted DB API key for an AI provider",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Stores an encrypted API key for the provider, overwriting any prior DB key. When verify is true (default), probes the upstream provider before persisting: rejected keys return 422 AI_KEY_REJECTED without saving, and probe unavailability returns 503 AI_KEY_VERIFY_UNAVAILABLE without saving. Jobs starting after save use the new key; running jobs retain their acquired key. Never returns the full API key.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "AIK-CONTRACT-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated provider status without full API key",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid provider/body or provider rejected the supplied key during verification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_KEY_REJECTED"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics and secrets are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store disabled or key verification upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_KEY_VERIFY_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminAiProviderKey",
+        "summary": "Delete the stored DB API key for an AI provider and fall back to env",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Removes the provider's DB key so resolution falls back to .env if present. Idempotent: if no DB key exists, returns 200 with current status and records no event. Never returns the full API key.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "AIK-CONTRACT-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current provider status after deletion without full API key",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid provider path parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics and secrets are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store disabled because RECUT_CREDENTIAL_KEY is missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider}/test": {
+      "post": {
+        "operationId": "testAdminAiProviderKey",
+        "summary": "Probe an AI provider API key without storing it",
+        "description": "Requires role = admin AND coalesce(status, active) = active from DB on every request. Probes a supplied apiKey without saving it, or when given {}, probes the active key (DB or .env); if no active key is configured, returns 409 AI_PROVIDER_NOT_CONFIGURED. Upstream auth rejection, quota exhaustion, and upstream unavailability are returned in the 200 result payload rather than HTTP error status. Subject to per-admin rate limiting (429 RATE_LIMITED). May consume a minimal upstream request. Never returns the full API key.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "AIK-CONTRACT-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyTestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Provider key probe result without full API key",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing/invalid Bearer identity or disabled actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Actor is not an active admin according to current DB state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "description": "No active API key configured in DB or env when testing active key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "AI_PROVIDER_NOT_CONFIGURED"
+            ]
+          },
+          "422": {
+            "description": "Invalid provider parameter or request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "429": {
+            "description": "Per-admin test rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure; diagnostics and secrets are not exposed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3805,6 +4258,21 @@
       },
       "AdminAuditLogPage": {
         "$ref": "../schemas/admin.json#/$defs/AdminAuditLogPage"
+      },
+      "AiProviderList": {
+        "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderList"
+      },
+      "AiProviderStatus": {
+        "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderStatus"
+      },
+      "AiProviderKeyInput": {
+        "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyInput"
+      },
+      "AiProviderKeyTestInput": {
+        "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyTestInput"
+      },
+      "AiProviderKeyTestResult": {
+        "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyTestResult"
       }
     }
   }

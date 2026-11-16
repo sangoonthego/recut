@@ -727,6 +727,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List status and health of the four AI providers
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Returns storeEnabled (whether a valid RECUT_CREDENTIAL_KEY is configured) and exactly four providers in fixed order: xkiro, groq, openai, gemini. Never returns full API keys; only last4 is exposed.
+         */
+        get: operations["listAdminAiProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the encrypted DB API key for an AI provider
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Stores an encrypted API key for the provider, overwriting any prior DB key. When verify is true (default), probes the upstream provider before persisting: rejected keys return 422 AI_KEY_REJECTED without saving, and probe unavailability returns 503 AI_KEY_VERIFY_UNAVAILABLE without saving. Jobs starting after save use the new key; running jobs retain their acquired key. Never returns the full API key.
+         */
+        put: operations["putAdminAiProviderKey"];
+        post?: never;
+        /**
+         * Delete the stored DB API key for an AI provider and fall back to env
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Removes the provider's DB key so resolution falls back to .env if present. Idempotent: if no DB key exists, returns 200 with current status and records no event. Never returns the full API key.
+         */
+        delete: operations["deleteAdminAiProviderKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe an AI provider API key without storing it
+         * @description Requires role = admin AND coalesce(status, active) = active from DB on every request. Probes a supplied apiKey without saving it, or when given {}, probes the active key (DB or .env); if no active key is configured, returns 409 AI_PROVIDER_NOT_CONFIGURED. Upstream auth rejection, quota exhaustion, and upstream unavailability are returned in the 200 result payload rather than HTTP error status. Subject to per-admin rate limiting (429 RATE_LIMITED). May consume a minimal upstream request. Never returns the full API key.
+         */
+        post: operations["testAdminAiProviderKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1352,6 +1416,46 @@ export interface components {
             pageSize: number;
             total: number;
         };
+        AiProviderList: {
+            storeEnabled: boolean;
+            providers: components["schemas"]["AiProviderStatus"][];
+        };
+        /** @description Public status of a single AI provider. Cross-field backend invariants: configured is true iff source != none; last4 is null iff source == none; updatedAt and updatedBy are non-null only when source == db. */
+        AiProviderStatus: {
+            provider: components["schemas"]["AiProviderId"];
+            label: string;
+            /** @description True when source is db or env; false when source is none. */
+            configured: boolean;
+            source: components["schemas"]["AiProviderKeySource"];
+            /** @description Last 4 printable ASCII characters of the active key, or null when source is none. */
+            last4: string | null;
+            /**
+             * Format: date-time
+             * @description Timestamp of the latest DB key update; non-null only when source is db.
+             */
+            updatedAt: string | null;
+            /** @description Admin user id of the latest DB key update; non-null only when source is db. */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description Latest observed health snapshot, or null if the provider has not been called. */
+            health: components["schemas"]["AiProviderHealth"] | null;
+            usedBy: components["schemas"]["AiProviderStep"][];
+        };
+        AiProviderKeyInput: {
+            apiKey: string;
+            /** @default true */
+            verify: boolean;
+            reason?: string;
+        };
+        AiProviderKeyTestInput: {
+            apiKey?: string;
+        };
+        AiProviderKeyTestResult: {
+            provider: components["schemas"]["AiProviderId"];
+            /** @enum {string} */
+            result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable";
+            /** Format: date-time */
+            testedAt: string;
+        };
         Id: string;
         ProductEvidence: {
             field: string;
@@ -1510,6 +1614,22 @@ export interface components {
                 };
             };
         };
+        /** @enum {string} */
+        AiProviderId: "xkiro" | "groq" | "openai" | "gemini";
+        /** @enum {string} */
+        AiProviderKeySource: "db" | "env" | "none";
+        /** @enum {string} */
+        AiProviderHealthState: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "not_configured";
+        AiProviderHealth: {
+            state: components["schemas"]["AiProviderHealthState"];
+            /** Format: date-time */
+            lastOkAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCategory: components["schemas"]["AiProviderHealthState"] | null;
+        };
+        /** @enum {string} */
+        AiProviderStep: "product_profile" | "creative_angle" | "control_script";
     };
     responses: {
         /** @description Standard safe error envelope */
@@ -3783,6 +3903,279 @@ export interface operations {
                 };
             };
             /** @description Unexpected failure; diagnostics are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminAiProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI provider status list without full API keys */
+            200: {
+                headers: {
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderList"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics and secrets are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putAdminAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["schemas"]["AiProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Updated provider status without full API key */
+            200: {
+                headers: {
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderStatus"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid provider/body or provider rejected the supplied key during verification */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics and secrets are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store disabled or key verification upstream unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAdminAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["schemas"]["AiProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current provider status after deletion without full API key */
+            200: {
+                headers: {
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderStatus"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid provider path parameter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics and secrets are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store disabled because RECUT_CREDENTIAL_KEY is missing or invalid */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testAdminAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["schemas"]["AiProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderKeyTestInput"];
+            };
+        };
+        responses: {
+            /** @description Provider key probe result without full API key */
+            200: {
+                headers: {
+                    /** @description Always private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderKeyTestResult"];
+                };
+            };
+            /** @description Missing/invalid Bearer identity or disabled actor */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active admin according to current DB state */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No active API key configured in DB or env when testing active key */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid provider parameter or request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Per-admin test rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure; diagnostics and secrets are not exposed */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -33,6 +33,10 @@ const standaloneSchemas = [
     url: new URL('../../contracts/schemas/generation-context-export-v1.json', import.meta.url).href,
     document: JSON.parse(read('contracts/schemas/generation-context-export-v1.json')),
   },
+  {
+    url: new URL('../../contracts/schemas/ai-provider-keys-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/ai-provider-keys-v1.json')),
+  },
 ];
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {

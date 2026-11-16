@@ -383,7 +383,9 @@ export function publicOperationInventory(document, manifest, operationDigests, r
       requireContract(!ids.has(operation.operationId), 'Duplicate operationId: ' + operation.operationId);
       ids.add(operation.operationId);
       const adminExpected = adminOperations.get(key);
-      if (adminExpected || path === '/api/v1/me' || path.startsWith('/api/v1/admin/')) {
+      const regExpected = registryOps.get(key);
+      if (adminExpected || path === '/api/v1/me' || (!regExpected && path.startsWith('/api/v1/admin/'))) {
+        requireContract(!regExpected, 'Admin operation cannot also be in delivery registry: ' + key);
         requireContract(adminExpected && adminExpected.operationId === operation.operationId
           && adminExpected.digest === contractDigest(operation) && !Object.hasOwn(operation, 'x-recut-delivery'),
         'Unreviewed admin operation/digest: ' + key);
@@ -391,7 +393,6 @@ export function publicOperationInventory(document, manifest, operationDigests, r
         continue;
       }
       const delivery = operation['x-recut-delivery'], expected = planned.get(key);
-      const regExpected = registryOps.get(key);
       const projectExpected = plannedProjectList.get(key);
       if (expected || projectExpected || delivery?.taskId === manifest.taskId || delivery?.taskId === projectList.taskId) {
         requireContract((expected && expected.operationId === operation.operationId
@@ -740,14 +741,17 @@ export async function runContracts(mode = 'check') {
   const generationContextUrl = new URL('../contracts/schemas/generation-context-v1.json', import.meta.url);
   const productMediaUrl = new URL('../contracts/schemas/product-media-v1.json', import.meta.url);
   const generationContextExportUrl = new URL('../contracts/schemas/generation-context-export-v1.json', import.meta.url);
+  const aiProviderKeysUrl = new URL('../contracts/schemas/ai-provider-keys-v1.json', import.meta.url);
   validateJsonSchemas(foundation, documents, [
     { url: generationContextUrl.href, document: JSON.parse(await readFile(generationContextUrl, 'utf8')) },
     { url: productMediaUrl.href, document: JSON.parse(await readFile(productMediaUrl, 'utf8')) },
     { url: generationContextExportUrl.href, document: JSON.parse(await readFile(generationContextExportUrl, 'utf8')) },
+    { url: aiProviderKeysUrl.href, document: JSON.parse(await readFile(aiProviderKeysUrl, 'utf8')) },
   ]);
   console.log('generation-context-v1: validate passed (review candidate; not frozen)');
   console.log('product-media-v1: validate passed (review candidate; not frozen)');
   console.log('generation-context-export-v1: validate passed (review candidate; not frozen)');
+  console.log('ai-provider-keys-v1: validate passed (review candidate; not frozen)');
 
   const csUrl = new URL('../contracts/frozen/control-script-v1.json', import.meta.url);
   const csRaw = await readFile(csUrl, 'utf8');

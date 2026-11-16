@@ -3,7 +3,7 @@ task_id: AIK-CONTRACT-01
 task_type: CONTRACT
 owner: SHARED
 feature: Public admin API contract for managing AI provider API keys (four planned operations, standalone schema, delivery registry entry)
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/AIK-CONTRACT-01.md
   - contracts/openapi/public.json
@@ -11,6 +11,7 @@ allowed_paths:
   - contracts/delivery-registry.json
   - contracts/runtime.ts
   - contracts/README.md
+  - contracts/generated/public.ts
   - scripts/contracts.mjs
   - tests/governance/ai-provider-keys-contract.test.mjs
   - tests/governance/api-contracts.test.mjs
@@ -240,8 +241,7 @@ components: { public: { <5 component ở trên>: digest }, internal: {} }
 
 ## Test Contract
 
-Status: **DRAFT cho tới khi người dùng nói "bắt đầu AIK-CONTRACT-01"**; sau đó agent viết test trước, chạy
-baseline, khóa, rồi mới sửa contract.
+Status: **ACTIVE** (người dùng xác nhận "commit và bắt đầu AIK-CONTRACT-01" ngày 2026-11-16, HEAD `47ea446`); viết test trước, chạy baseline, khóa, rồi mới sửa contract.
 
 File test duy nhất: `tests/governance/ai-provider-keys-contract.test.mjs` (chạy bằng `node --test`, nằm trong
 `npm run test:governance`). Mỗi test có tên bắt đầu bằng Case ID. Không gọi mạng, không cần DB.
@@ -368,3 +368,50 @@ digest 4 operation và 5 component.
   ngoài manifest admin trước nhánh registry; thêm C6b, C6c, yêu cầu sửa hàm (vẫn fail closed cho path lạ) và
   case AIK-C16; (2) `$defs` là 10 định nghĩa, không phải 9; (3) thêm
   `generation-context-export-contract.test.mjs` (`GCE-TC-001`) vào `allowed_paths` và C8.
+- 2026-11-16, bắt đầu thực thi (`HEAD 47ea446`): chuyển `status: ACTIVE`. Dirty baseline (`git status --short`):
+  chỉ `M CLAUDE.md` (pre-existing, `sha256: fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7`).
+  SHA-256 trước khi sửa: `contracts/openapi/public.json` `649046d31676d222589d583724301a8ca11c4c1bc48a2cac5a4ee9924cd1bc37`,
+  `contracts/delivery-registry.json` `4f25f1ab7fb889b6c32d30da2c7ee7f594cd7ad46d07767424004c9e4842635e`,
+  `contracts/runtime.ts` `1aa5eff7a3905908ea324fa4e371c652d8ee98773db42ed9a48599fdddc9fd1e`,
+  `contracts/README.md` `5a2bd2380c6695da8e0e7848fce876c1ee8f4e96351184540593a7af69f929f6`,
+  `contracts/generated/public.ts` `597f7bb4f587c26ed57f5677587e45672d49d9d4e34dc91b2ce6305b689db7b8`,
+  `scripts/contracts.mjs` `06fc4bd8a8cb372dde5e64ddf89de5889491b121e9459d73e1a27e93fc55ee5e`,
+  `tests/governance/api-contracts.test.mjs` `f0774274390953a61cb2f9fd9b43ff89ab26ab3646f060b5ee139819ed8b0bc4`,
+  `tests/governance/control-script-contract.test.mjs` `6c7b3e39c35b734662dd4b1707edde8ef2339bd5ace3271795f7564a587c029f`,
+  `tests/governance/generation-context-export-contract.test.mjs` `8b2335d75368939d4b9c4716ee122c74a2e43c7c947bafcec34094a7ed9adff6`.
+- 2026-11-16, baseline test-first (`tests/governance/ai-provider-keys-contract.test.mjs`, SHA-256 `993fa3038d1ba980220cfdb76484fa883f0a336978b59a387ce2acbb188c029a`):
+  lệnh `node --test tests/governance/ai-provider-keys-contract.test.mjs` thoát với `EXIT_CODE=1`: 15 RED
+  (`AIK-C01`–`AIK-C14`, `AIK-C16` do chưa có schema/operation/nhánh registry cho `/api/v1/admin/*`), 1 GREEN (`AIK-C15`).
+  Khóa test contract trước khi sửa contract và tooling.
+- 2026-11-16, sửa helper `resolveRef` trong `AIK-C07` (không đổi kỳ vọng hay ngữ nghĩa): thêm nhánh nhận
+  `$ref` tương đối cùng thư mục `foundation.json#/$defs/...` (như `updatedBy` trong `ai-provider-keys-v1.json`)
+  bên cạnh `../schemas/foundation.json#/$defs/...`.
+- 2026-11-16, đồng bộ metadata (`AUTO_RESOLVE`): thêm `contracts/generated/public.ts` vào `allowed_paths`
+  (cùng với `generated_paths`, theo mẫu `ADMIN-CONTRACT-01` / `PROJECT-LIST-CONTRACT-01`) để `check-task-scope.mjs`
+  nhận đúng đường dẫn sinh tự động.
+- 2026-11-16, hoàn tất triển khai contract & tooling (chờ người dùng duyệt revision cuối):
+  `ai-provider-keys-contract.test.mjs` (SHA-256 cuối `0e5993e15b9b9d879ef9f6a84bb5dcadd499047b111b59019c654def36dc2773`)
+  16/16 PASS (`AIK-C01`–`AIK-C16`); 6 suite governance contract & registry 119/119 PASS; `contracts:validate`,
+  `contracts:generate`, `contracts:check`, `boundaries:check`, `task:check --validate`, `git diff --check` PASS;
+  `backend-swagger` 5/5, `admin-route-delivery` 14/14, `auth-config` 3/3 PASS; lỗi có sẵn ở repo (`vite-plugin-react-source-locator`
+  trong `typecheck` và `error-handling.test.ts`; `GROQ-DEMO-01`/23 lỗi cũ trong `docs:check` và `docs-layout.test.mjs`;
+  `CLAUDE.md` trong `task:check`) không thuộc phạm vi task này. Digest 4 operation (`planned`):
+  `listAdminAiProviders` `2b6002bc5fe88f3845815a2af5b4e4bf9e3e50242f650d102ad49bef9ddef6a4`,
+  `putAdminAiProviderKey` `5e5b23125dae73cbe10cb3cccb34c29512318224dc4127d93cb419df10b34a1b`,
+  `deleteAdminAiProviderKey` `84ad1aabce7fbbb36597373b9365b3a91e9d858d052426a90d70814a3d310b5f`,
+  `testAdminAiProviderKey` `30b2c23860fafadacc081a46ab3e55eea66fb126b32c2b98b20eaf6951698902`;
+  5 component public: `AiProviderList` `720f803cb13d9969e54f8cebab42fed3adb85835163d5699322d5b42adec671d`,
+  `AiProviderStatus` `1d3a8bf4fd24fcc9e6efb68c809ff3f9400159ec1837db75b8687b3380cb9a4e`,
+  `AiProviderKeyInput` `9a5e7881b45feb95fb37378608387405095181608c5955846dec8b39f2546fb9`,
+  `AiProviderKeyTestInput` `ab62c843b8a060950a7fcd588484988c9a4abf3d8d652de2f15dfbea7b2c27c2`,
+  `AiProviderKeyTestResult` `ac4f684b6722a6e36b07c1b6ee1000c80aa0fafedea72a345bb1f100b550e2e7`.
+- 2026-11-16, sửa sau review độc lập: điều kiện nhánh admin trong `publicOperationInventory` cho phép một entry
+  registry nhận `/api/v1/me`, trái với yêu cầu (b) ở mục Tooling. Thêm assertion vào AIK-C16 (registry không được
+  nhận operation mới trên `/api/v1/me`); chạy thấy RED (`Missing expected exception`), sửa điều kiện thành
+  `adminExpected || path === '/api/v1/me' || (!regExpected && path.startsWith('/api/v1/admin/'))`, chạy lại
+  16/16 PASS. Đây là bổ sung kiểm tra cho yêu cầu đã có trong spec, không đổi kỳ vọng cũ. SHA-256 file test mới
+  `92558907aed0160524876fcf914909887d0d704f8accb2c0c4fe6a70a555db19`. Kiểm lại: `contracts:validate`,
+  `contracts:check`, `boundaries:check`, 7 suite contract/registry 166/166, `backend-swagger` +
+  `admin-route-delivery` 19/19, `git diff --check` đều PASS; digest 4 operation và 5 component không đổi.
+  Lỗi có sẵn đã chứng minh trên `HEAD` sạch: `docs-layout.test.mjs` 34 fail, `typecheck` exit 2; `npm test`
+  toàn bộ 485 PASS, 1 fail (`error-handling.test.ts`, thiếu package `vite-plugin-react-source-locator`).
