@@ -334,9 +334,9 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | # | Task (đề xuất) | Owner | Việc chính | Phụ thuộc |
 |---|---|---|---|---|
 | 1 | [`AIK-CONTRACT-01`](AIK-CONTRACT-01.md) (đã viết, `READY`) | CONTRACT | 4 operation planned trong `public.json`, schema riêng `ai-provider-keys-v1.json`, entry registry, sinh lại type | Duyệt spec này |
-| 1b | [`AIK-CONTRACT-02`](AIK-CONTRACT-02.md) (đã viết, `READY`) | CONTRACT | Thêm ba bảng vào thiết kế DB logic `database/schema/recut-db-v1.sql` và `.dbml`, kèm test governance (mẫu `ADMIN-CONTRACT-02`) | Duyệt spec này |
-| 2 | `AIK-DB-01` | DB/BE | Migration `0008`, `schema.ts`, `scripts/db/inspect.ts`, `database/README.md`, test DB và kiểm kê | 1 và 1b |
-| 3 | `AIK-BE-01` | BE | Module mã hóa, `CredentialStore` và adapter Postgres, event append-only. Test AIK-T01–T04, T15–T17, T19 | 2 |
+| 1b | [`AIK-CONTRACT-02`](AIK-CONTRACT-02.md) (`FROZEN`) | CONTRACT | Thêm ba bảng vào thiết kế DB logic `database/schema/recut-db-v1.sql` và `.dbml`, kèm test governance (mẫu `ADMIN-CONTRACT-02`) | Duyệt spec này |
+| 2 | [`AIK-DB-01`](AIK-DB-01.md) (đã viết, `READY`) | DB/BE | Migration `0008`, `schema.ts`, `scripts/db/inspect.ts`, `database/README.md`, test DB và kiểm kê | 1 và 1b |
+| 3 | `AIK-BE-01` | BE | Module mã hóa, `CredentialStore` và adapter Postgres, event append-only. Test AIK-T01–T04, T15, T16, T19 (T17 chuyển sang `AIK-DB-01`) | 2 |
 | 4 | `AIK-BE-02` | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
 | 5 | `AIK-BE-03` | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
 | 6 | `AIK-DB-APPLY-01` | DB/BE | Áp migration `0008` lên Neon shared-dev sau khi mọi test local PASS; kiểm tra lại bằng `db:inspect`; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
@@ -415,3 +415,9 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-16, viết `AIK-CONTRACT-01` (`READY`): dùng cơ chế planned của delivery registry thay manifest đóng
   băng; `provider` sai là `422`; `DELETE` không body, idempotent. Thêm `AIK-CONTRACT-02` cho thiết kế DB logic
   (mẫu `ADMIN-CONTRACT-02`). Còn 8 task.
+- 2026-11-16, `AIK-CONTRACT-02` `FROZEN` (cùng `ADMIN-CONTRACT-02` freeze lại sau unfreeze D-S5 cho `ADM-C13`–`C15`):
+  thiết kế DB logic có 27 bảng, SHA SQL `be365773…`, DBML `4dc1f73c…`, `admin-audit-schema.test.mjs` `d5597f3d…`
+  (đủ SHA trong task). Câu về ba bảng AIK trong `database/README.md` chuyển sang `AIK-DB-01`; migration `0008` chưa tạo.
+- 2026-11-16, viết `AIK-DB-01` (`READY`): migration `0008_ai_provider_keys`, kiểu `bytea` bằng `customType`, trigger
+  chỉ trên bảng events; case AIK-M01–M09, AIK-T17 (chuyển từ `AIK-BE-01`), AIK-T21. AIK-M09 chạy trên Compose local và
+  là điều kiện trước `AIK-DB-APPLY-01`.
