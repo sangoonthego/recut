@@ -302,6 +302,10 @@ trigger append-only trên `ai_provider_credential_events`, chưa áp lên Neon.
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-16 084ce80 (người dùng duyệt trong chat: "Chấp nhận, commit"). Mọi Case ID PASS: AIK-M01–M08,
+  AIK-T17, AIK-T21 trên Testcontainers (`db:test` 191/191, `migration-artifacts` 11/11, kiểm lại độc lập) và AIK-M09
+  trên Compose local. SHA `0008_ai_provider_keys.sql` (LF) `6fe829f4785dfee1fabc893d770d6995c650cd664c8bee297876d7a34b4a8e5e`.
+  Task giữ `ACTIVE`, không đổi `DONE`. `0007`/`0008` đã có trên Neon child branch do sự cố (xem entry sự cố).
 - 2026-11-16: viết task từ AI-KEYS-PLAN-01 sau khi AIK-CONTRACT-02 `FROZEN`; `READY`, chưa chạy. Audit A1–A9 làm khi
   viết task. Chuyển AIK-T17 (trigger events) từ `AIK-BE-01` sang task này vì trigger nằm trong migration `0008`.
   Thêm AIK-M09 (Compose local) để giữ đúng quy tắc "Docker local trước, Neon sau" ngoài Testcontainers.
