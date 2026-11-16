@@ -1,6 +1,6 @@
 # ReCut Database V1
 
-ReCut now has an executable PostgreSQL 18 physical foundation for the 24-table Beauty/Skincare
+ReCut now has an executable PostgreSQL 18 physical foundation for the 27-table Beauty/Skincare
 Generation and Optimizer domain. PostgreSQL stores business state, metadata, provenance, and
 lineage; media binaries remain outside the database.
 
@@ -9,6 +9,11 @@ lineage; media binaries remain outside the database.
 1. `schema/recut-db-v1.dbml` and `schema/recut-db-v1.sql` document the approved logical model.
 2. `server/src/shared/database/schema.ts` is the desired Drizzle physical model.
 3. `migrations/` is the ordered, immutable deployment ledger.
+
+Under `AIK-CONTRACT-02`, the logical model includes the three AI provider key tables
+(`ai_provider_credentials`, `ai_provider_credential_events`, `ai_provider_health`), physically
+implemented by forward migration `0008_ai_provider_keys` (with append-only triggers on
+`ai_provider_credential_events`).
 
 Never use `drizzle-kit push` for deployment and never rewrite a migration that may have been
 applied. Generate forward-only SQL, then review it manually.
@@ -93,6 +98,16 @@ is loaded; it does **not** independently validate Neon branch identity or serial
 Do not run `db:migrate` blindly against the active shared target. Future migration/data work needs
 its own approved task, direct target verification, preflight and recovery review; never use push/reset.
 
+### After pulling code that contains migration 0008
+
+1. On a local Compose database, start PostgreSQL with `npm run db:up`, set an explicit loopback
+   `DATABASE_URL` (`127.0.0.1` or `localhost`) for the command, run `npm run db:migrate`, then
+   verify 27 tables with `npm run db:inspect`.
+2. On Neon shared-dev, **do not** migrate until `AIK-DB-APPLY-01`: `npm run db:inspect` on Neon
+   is expected to report a 27-table inventory mismatch until `0008` is applied.
+3. By design, `UPDATE`, `DELETE`, and `TRUNCATE` on `ai_provider_credential_events` are rejected
+   by database triggers (`ai_provider_credential_events is append-only`).
+
 ### After pulling code that contains migration 0006
 
 1. Run `npm install`. Do not use `npm ci`: the lockfile is currently out of sync. Do not commit a lockfile change this produces.
@@ -148,7 +163,7 @@ npm run db:logs        Follow PostgreSQL logs
 npm run db:generate    Generate a reviewed forward migration from Drizzle schema changes
 npm run db:check       Validate the migration journal
 npm run db:migrate     Apply pending migrations
-npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 24-table inventory
+npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 27-table inventory
 npm run db:test        Run isolated Testcontainers integration tests
 ```
 

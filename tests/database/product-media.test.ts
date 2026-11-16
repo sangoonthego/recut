@@ -121,7 +121,7 @@ describe('PMD-DB-001 migration 0006 and constraints', () => {
     const hero = await database.pool.query(`select indexdef from pg_indexes where indexname='product_media_one_hero_per_product_idx'`);
     assert.match(hero.rows[0].indexdef, /UNIQUE INDEX.*\(product_id\).*WHERE .*hero/);
     assert.equal(await count(`select count(*) from pg_constraint where conname='product_media_product_idempotency_unique'`), 1);
-    assert.equal(await count(`select count(*) from drizzle.__drizzle_migrations`), 8);
+    assert.equal(await count(`select count(*) from drizzle.__drizzle_migrations`), 9);
   });
 
   it('rejects negative amounts, lowercase currency, half-set prices and malformed idempotency keys at the database', async () => {

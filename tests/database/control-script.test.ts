@@ -234,9 +234,9 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
     await database.pool.query('truncate projects cascade');
   });
 
-  it('CONTROL: PostgreSQL 18/pgvector, eight migrations (six accepted, admin 0006 and 0007_product_media), two owners and a real upstream chain', async () => {
+  it('CONTROL: PostgreSQL 18/pgvector, nine migrations (six accepted, admin 0006, 0007_product_media and 0008_ai_provider_keys), two owners and a real upstream chain', async () => {
     assert.match((await database.pool.query('select version()')).rows[0].version, /PostgreSQL 18/);
-    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 8);
+    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 9);
     await readyProject(); await readyProject(owners[1]);
   });
   it('ROUTE-002: records each actual model on the same Job through Profile, Angle and Script failover', async t => {

@@ -83,15 +83,16 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     await container?.stop();
   });
 
-  it('ADM-T65: applies exactly 24 approved business tables and eight migrations to PostgreSQL 18', async () => {
+  it('ADM-T65 / AIK-T21: applies exactly 27 approved business tables and nine migrations to PostgreSQL 18', async () => {
     const version = await context.pool.query<{ version: string }>('select version()');
     assert.match(version.rows[0]!.version, /PostgreSQL 18/);
     const tables = await context.pool.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'",
     );
-    assert.equal(tables.rowCount, 24);
+    assert.equal(tables.rowCount, 27);
     assert.deepEqual(tables.rows.map(row => row.table_name).sort(), [
-      'admin_audit_log', 'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
+      'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
+      'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
       'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
       'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
       'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
@@ -99,9 +100,9 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     const extension = await context.pool.query("select 1 from pg_extension where extname='vector'");
     assert.equal(extension.rowCount, 1);
     const migrations = await context.pool.query('select count(*)::int as count from drizzle.__drizzle_migrations');
-    assert.equal(migrations.rows[0].count, 8);
+    assert.equal(migrations.rows[0].count, 9);
     const packaged = readMigrationFiles({ migrationsFolder: 'database/migrations' });
-    assert.equal(packaged.length, 8);
+    assert.equal(packaged.length, 9);
     const applied = await context.pool.query('select hash from drizzle.__drizzle_migrations order by id');
     assert.deepEqual(applied.rows.map(row => row.hash), packaged.map(migration => migration.hash));
   });

@@ -51,13 +51,13 @@ describe('Admin audit log — owned PostgreSQL and production database factory',
   });
   after(async () => { try { await runtime?.close(); } finally { await container?.stop(); } });
 
-  it('ADM-D01: a fresh PostgreSQL 18 database applies exactly eight migrations and the audit table', async () => {
+  it('ADM-D01: a fresh PostgreSQL 18 database applies exactly nine migrations and the audit table', async () => {
     assert.match((await runtime.pool.query('select version() as version')).rows[0].version, /PostgreSQL 18/);
     await requireAudit();
-    assert.equal((await runtime.pool.query("select count(*)::int n from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")).rows[0].n, 24);
-    assert.equal((await runtime.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 8);
+    assert.equal((await runtime.pool.query("select count(*)::int n from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")).rows[0].n, 27);
+    assert.equal((await runtime.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 9);
     await migrateDatabase(runtime);
-    assert.equal((await runtime.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 8);
+    assert.equal((await runtime.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 9);
   });
 
   it('ADM-D01: upgrading a real 0005 database preserves its applied prefix and existing user', async () => {
@@ -80,7 +80,7 @@ describe('Admin audit log — owned PostgreSQL and production database factory',
       await migrateDatabase(upgrade);
       await requireAudit(upgrade);
       const rows = (await upgrade.pool.query('select hash,created_at from drizzle.__drizzle_migrations order by id')).rows;
-      assert.equal(rows.length, 8);
+      assert.equal(rows.length, 9);
       assert.deepEqual(rows.slice(0, 6), oldRows);
       assert.equal((await upgrade.pool.query('select id from users where id=$1', [oldUser])).rowCount, 1);
     } finally {
