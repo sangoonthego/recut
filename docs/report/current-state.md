@@ -102,8 +102,7 @@ All six Drizzle snapshots 0000–0005 are retained. DB-SNAPSHOT-REPAIR-01 change
 All six SQL migrations, the journal, snapshots 0000–0004, approved schema files and database
 configuration remain byte-identical to the pre-repair inventory. BE-PRODUCT-MEDIA-01 adds the forward
 migration `0006_product_media` with its journal entry and `0006_snapshot.json`; it is not applied to
-shared-dev and is verified only on an owned PostgreSQL 18 container. The `database/schema` logical documents (`recut-db-v1.dbml` and `recut-db-v1.sql`)
-mirror `0006_product_media` under CONTRACT-PRODUCT-MEDIA-02. No database connection or
+shared-dev and is verified only on an owned PostgreSQL 18 container. The `database/schema` logical documents (`recut-db-v1.dbml` and `recut-db-v1.sql`) mirror `0006_product_media` under CONTRACT-PRODUCT-MEDIA-02 and now document 27 logical tables including the three AI provider key/health tables (`ai_provider_credentials`, `ai_provider_credential_events`, `ai_provider_health`) added under AIK-CONTRACT-02 (`FROZEN`; physical migration `0008` not yet created, owned by `AIK-DB-01`); `ADMIN-CONTRACT-02` was unfrozen for `ADM-C13`–`C15` only and re-frozen with it. No database connection or
 migration execution was performed. Exact package versions come from package-lock, not historical prose.
 
 ## Current validation gates

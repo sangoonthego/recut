@@ -37,6 +37,71 @@ Table admin_audit_log {
   }
 }
 
+// AI provider credential & health metadata (AI-KEYS-PLAN-01 / AIK-CONTRACT-02).
+// Encrypted keys only (AES-256-GCM, AAD = provider + key_version; master key RECUT_CREDENTIAL_KEY in env, never in DB).
+// ai_provider_credential_events append-only enforcement: BEFORE UPDATE OR DELETE (row-level) and
+// BEFORE TRUNCATE (statement-level) triggers are physical migration requirements, not part of the logical schema.
+Table ai_provider_credentials {
+  provider varchar(32) [pk]
+  ciphertext bytea [not null]
+  iv bytea [not null]
+  auth_tag bytea [not null]
+  key_version integer [not null]
+  last4 varchar(4) [not null]
+  revision integer [not null]
+  updated_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  checks {
+    `provider IN ('xkiro', 'groq', 'openai', 'gemini')`
+    `octet_length(ciphertext) > 0`
+    `octet_length(iv) = 12`
+    `octet_length(auth_tag) = 16`
+    `key_version >= 1`
+    `char_length(last4) = 4`
+    `revision >= 1`
+  }
+}
+
+Table ai_provider_credential_events {
+  id uuid [pk]
+  provider varchar(32) [not null]
+  action varchar(24) [not null]
+  actor_user_id uuid [not null]
+  last4_before varchar(4)
+  last4_after varchar(4)
+  verified boolean [not null]
+  reason text
+  created_at timestamptz [not null]
+  checks {
+    `provider IN ('xkiro', 'groq', 'openai', 'gemini')`
+    `action IN ('key.set', 'key.removed')`
+    `last4_before IS NULL OR char_length(last4_before) = 4`
+    `last4_after IS NULL OR char_length(last4_after) = 4`
+    `reason IS NULL OR char_length(reason) BETWEEN 1 AND 500`
+    `(action = 'key.set') = (last4_after IS NOT NULL)`
+    `action <> 'key.removed' OR last4_before IS NOT NULL`
+  }
+  indexes {
+    (provider, created_at) [name: 'ai_provider_credential_events_provider_created_idx']
+  }
+}
+
+Table ai_provider_health {
+  provider varchar(32) [pk]
+  state varchar(24) [not null]
+  last_ok_at timestamptz
+  last_error_at timestamptz
+  last_error_category varchar(32)
+  updated_at timestamptz [not null]
+  checks {
+    `provider IN ('xkiro', 'groq', 'openai', 'gemini')`
+    `state IN ('ok', 'auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')`
+    `last_error_category IS NULL OR last_error_category IN ('auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')`
+    `(last_error_at IS NULL) = (last_error_category IS NULL)`
+  }
+}
+
 Table projects {
   id uuid [pk]
   owner_user_id uuid [not null]
@@ -386,6 +451,9 @@ Table exports {
 
 Ref: admin_audit_log.actor_user_id > users.id [delete: restrict]
 Ref: admin_audit_log.target_user_id > users.id [delete: restrict]
+
+Ref: ai_provider_credentials.updated_by > users.id [delete: restrict]
+Ref: ai_provider_credential_events.actor_user_id > users.id [delete: restrict]
 
 Ref: projects.owner_user_id > users.id [delete: restrict]
 Ref: assets.project_id > projects.id [delete: restrict]

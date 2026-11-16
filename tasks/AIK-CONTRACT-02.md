@@ -3,7 +3,7 @@ task_id: AIK-CONTRACT-02
 task_type: CONTRACT
 owner: SHARED
 feature: Logical DB design for admin-managed AI provider keys (ai_provider_credentials, ai_provider_credential_events, ai_provider_health)
-status: READY
+status: FROZEN
 allowed_paths:
   - tasks/AIK-CONTRACT-02.md
   - database/schema/recut-db-v1.sql
@@ -12,7 +12,6 @@ allowed_paths:
   - tests/governance/admin-audit-schema.test.mjs
   - tasks/ADMIN-CONTRACT-02.md
   - tasks/AI-KEYS-PLAN-01.md
-  - database/README.md
   - docs/report/current-state.md
 protected_paths:
   - contracts/**
@@ -208,7 +207,7 @@ Sau baseline không được nới kỳ vọng; sai so với spec thì ghi lý d
 
 ## Out of Scope
 
-Migration `0008`, Drizzle `schema.ts`, `scripts/db/**`, `tests/database/**`, phần **vật lý** của `database/README.md`
+Migration `0008`, Drizzle `schema.ts`, `scripts/db/**`, `tests/database/**`, toàn bộ `database/README.md`
 (thuộc `AIK-DB-01`);
 mọi thay đổi `contracts/**`; trigger hay function thật; chạy DB local hoặc Neon; `docs/assets/recut-db-v1.svg`
 (ghi TODO cho task có quyền).
@@ -220,8 +219,8 @@ Theo frontmatter, với giới hạn nội dung:
 - `admin-audit-schema.test.mjs`: chỉ `ADM-C13` (tách hàm, đổi danh sách, đổi tên) và thêm `ADM-C14`, `ADM-C15`.
 - `tasks/ADMIN-CONTRACT-02.md`: chỉ thêm mục unfreeze/freeze lại vào Active teamwork summary và đổi `status`.
 - `tasks/AI-KEYS-PLAN-01.md`: chỉ thêm một dòng vào Active teamwork summary và trạng thái dòng 1b.
-- `database/README.md`: chỉ phần mô tả **logic** (câu nói hai file logic ghi lại những gì): thêm rằng thiết kế logic
-  có ba bảng AIK theo AIK-CONTRACT-02, còn migration `0008` chưa có. Không đổi hướng dẫn vật lý hay số bảng vật lý.
+- `database/README.md`: **không** thuộc task này (`database/**` là owner BE, task CONTRACT không được sửa; xem
+  entry M2). Câu về ba bảng AIK trong thiết kế logic giao cho `AIK-DB-01`.
 - `docs/report/current-state.md`: chỉ sửa tại chỗ câu về `database/schema` logic (đoạn quanh dòng 105) và, nếu có,
   dòng trạng thái contract; ghi: 27 bảng logic, ba bảng AIK mới chưa có migration, ADMIN-CONTRACT-02 đã unfreeze và
   freeze lại cho `ADM-C13`. Không viết changelog, không đánh dấu gate chưa chạy là xong, không sửa đoạn khác.
@@ -242,7 +241,7 @@ Theo frontmatter; luôn thắng. Giữ nguyên `CLAUDE.md` (sửa dở từ trư
    `Ref` của `admin_audit_log`.
 6. Chạy test mới, rồi `admin-audit-schema.test.mjs`; sửa `ADM-C13` theo D-S5 (chỉ khi người dùng đã đồng ý).
 7. Lặp tới khi mọi case GREEN, chạy Validation Commands.
-8. Cập nhật tài liệu theo giới hạn ở mục Allowed Paths (`database/README.md`, `current-state.md`, summary của
+8. Cập nhật tài liệu theo giới hạn ở mục Allowed Paths (`current-state.md`, summary của
    `AI-KEYS-PLAN-01.md`).
 9. **M1:** báo SHA-256 của `.sql`, `.dbml` và `admin-audit-schema.test.mjs`; giữ cả AIK-CONTRACT-02 và
    ADMIN-CONTRACT-02 ở `ACTIVE`, dừng chờ duyệt.
@@ -298,3 +297,40 @@ của `AIK-DB-01`, hai SHA FROZEN.
 - 2026-11-16: người dùng duyệt D-S5 theo hướng unfreeze có kiểm soát `ADM-C13`, thêm test (`ADM-C14`, `ADM-C15`),
   freeze lại ở M2 và cập nhật tài liệu về lần unfreeze. Mở `allowed_paths` cho `ADMIN-CONTRACT-02.md`,
   `AI-KEYS-PLAN-01.md`, `database/README.md`, `docs/report/current-state.md` với giới hạn nội dung cụ thể.
+- 2026-11-16, bắt đầu thực thi (`HEAD 3d615a0`): chuyển `status: ACTIVE`. Dirty baseline (`git status --short`):
+  chỉ `M CLAUDE.md` (pre-existing, SHA-256 `fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7`).
+  SHA-256 trước khi sửa các file trong `allowed_paths`:
+  `tasks/AIK-CONTRACT-02.md` `abbb6d823156e28bb290866dae14ab44ed984abac2134002c25b9c24db89cfe5`,
+  `database/schema/recut-db-v1.sql` `b814e9bf89d0fe6e4db4894d99aceb1260ca5f43e552ba4e2a90fb98b56602d4` (LF tại `a432d74`: `36f7c03187521fda3e9798dd9cfe4ee9136c5e0352d56fd8007096c16b753726`),
+  `database/schema/recut-db-v1.dbml` `8ffca37e4481338dc2f1b0e74e6f6045a4497f78bf6099c21b5f44ef2de48f17` (LF tại `a432d74`: `98fa5ded643b25e073c8737bf77c389241e66fe429f0ba21c92d398a31e190a1`),
+  `tests/governance/admin-audit-schema.test.mjs` `4c867cc6eafc0e4e78fac2a7165a21145698ab182655f80b53d802ccdfcd2764`,
+  `tasks/ADMIN-CONTRACT-02.md` `22da69b838b33e33a0e2f41689ef65f6a214683b099da5217c0ab9c387b002ed`,
+  `tasks/AI-KEYS-PLAN-01.md` `2717f306233addb37aa779ff7f8ee8b9dc96242db3cd0466396d0dbec22a5e01`,
+  `database/README.md` `5a54336bfddacf9ee14378c0ef0adb69e262b5c6c10bc26414223abc0c4486c4`,
+  `docs/report/current-state.md` `fa124fcd9f3ef8eae281843f33f1a68e4038c39e881e5cf8f6abef443b9f9459`.
+- 2026-11-16, baseline test-first (`tests/governance/ai-provider-keys-schema.test.mjs`, SHA-256 `28606b92c322c0d2b71820bd0e6bcb5aa9724b1a15e7fdf490c0b89179a95df1`):
+  `node --test tests/governance/ai-provider-keys-schema.test.mjs` → `EXIT_CODE=1`: 9 RED (`AIK-D01`–`AIK-D08`, `AIK-D10`
+  do chưa có 3 bảng mới; 24 !== 27), 1 GREEN (`AIK-D09`). Đã unfreeze có kiểm soát `ADMIN-CONTRACT-02` (`FROZEN` →
+  `ACTIVE`, ghi nguyên văn câu duyệt và SHA `admin-audit-schema.test.mjs` `4c867cc6eafc0e4e78fac2a7165a21145698ab182655f80b53d802ccdfcd2764`). Khóa kỳ vọng `AIK-D01`–`D10`.
+- 2026-11-16, sửa lỗi regex parser/stripper trong `ai-provider-keys-schema.test.mjs` (không đổi kỳ vọng hay ngữ
+  nghĩa): mở `[a-z_]+` → `[a-z0-9_]+` để khớp tên cột có số (`last4`, `last4_before`, `last4_after`), và sửa
+  stripper `AIK-D09` cắt kèm dòng trống phân tách của các câu lệnh mới để đối chiếu chính xác byte với `a432d74`.
+  `AIK-D01`–`D10` đạt 10/10 PASS. Sau đó xác nhận `ADM-C13` RED đúng lý do thêm 3 bảng AIK.
+- 2026-11-16, hoàn tất mốc M1 (giữ `AIK-CONTRACT-02` và `ADMIN-CONTRACT-02` ở `ACTIVE`, chưa tự freeze):
+  viết `ADM-C14`–`C15` (RED trước khi sửa `ADM-C13`), sửa `ADM-C13` theo D-S5 (`assertLogicalTables`, 23 bảng cũ
+  + `admin_audit_log` + 3 bảng AIK = 27), cập nhật giới hạn tài liệu (`database/README.md`,
+  `docs/report/current-state.md`, `tasks/AI-KEYS-PLAN-01.md`). Ba SHA-256 mốc M1 chờ duyệt:
+  SQL `be3657731686f6552e86eee06039d452381bd1e2832d41c22cc3d3ec1fa79211`,
+  DBML `4dc1f73c98c2ae2ca35ab1d20d7f5127f1448de1015dc6677bdc0caa5ffc2783`,
+  `tests/governance/admin-audit-schema.test.mjs` `d5597f3d6d6a401a6aca4da996ba25288d3a7827a06a9152c4f19581f82c56c0`.
+  (`tests/governance/ai-provider-keys-schema.test.mjs` SHA-256 cuối `73a7aec9808c7e51cb64fcb8f5e4f73d6cd9c744c1092d46439c3c7c600d3a3b`).
+- 2026-11-16, review M1 của chủ repo: `task:check` báo `database/README.md` là owner `BE`, task CONTRACT không được
+  sửa (lỗi spec: path này không nên có trong `allowed_paths`). Hoàn lại `database/README.md` về `HEAD` (không còn
+  thay đổi), bỏ khỏi `allowed_paths`; câu về ba bảng AIK trong README giao cho `AIK-DB-01`. Ba file SHA M1 không đổi.
+- 2026-11-16, **M2 FROZEN**. Chủ repo duyệt trong chat: *"Bỏ README, duyệt M2"*. Ba SHA-256 được duyệt, giữ nguyên
+  từ M1: SQL `be3657731686f6552e86eee06039d452381bd1e2832d41c22cc3d3ec1fa79211`,
+  DBML `4dc1f73c98c2ae2ca35ab1d20d7f5127f1448de1015dc6677bdc0caa5ffc2783`,
+  `tests/governance/admin-audit-schema.test.mjs` `d5597f3d6d6a401a6aca4da996ba25288d3a7827a06a9152c4f19581f82c56c0`
+  (kèm `tests/governance/ai-provider-keys-schema.test.mjs` `73a7aec9808c7e51cb64fcb8f5e4f73d6cd9c744c1092d46439c3c7c600d3a3b`).
+  `ADMIN-CONTRACT-02` freeze lại cùng lúc. `AIK-DB-01` phải trích đúng các SHA này; đổi bất kỳ file nào trong số đó
+  cần task CONTRACT mới.
