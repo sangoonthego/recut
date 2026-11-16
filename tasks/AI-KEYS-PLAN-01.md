@@ -334,7 +334,7 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | # | Task (đề xuất) | Owner | Việc chính | Phụ thuộc |
 |---|---|---|---|---|
 | 1 | [`AIK-CONTRACT-01`](AIK-CONTRACT-01.md) (đã viết, `READY`) | CONTRACT | 4 operation planned trong `public.json`, schema riêng `ai-provider-keys-v1.json`, entry registry, sinh lại type | Duyệt spec này |
-| 1b | `AIK-CONTRACT-02` | CONTRACT | Thêm ba bảng vào thiết kế DB logic `database/schema/recut-db-v1.sql` và `.dbml`, kèm test governance (mẫu `ADMIN-CONTRACT-02`) | Duyệt spec này |
+| 1b | [`AIK-CONTRACT-02`](AIK-CONTRACT-02.md) (đã viết, `READY`) | CONTRACT | Thêm ba bảng vào thiết kế DB logic `database/schema/recut-db-v1.sql` và `.dbml`, kèm test governance (mẫu `ADMIN-CONTRACT-02`) | Duyệt spec này |
 | 2 | `AIK-DB-01` | DB/BE | Migration `0008`, `schema.ts`, `scripts/db/inspect.ts`, `database/README.md`, test DB và kiểm kê | 1 và 1b |
 | 3 | `AIK-BE-01` | BE | Module mã hóa, `CredentialStore` và adapter Postgres, event append-only. Test AIK-T01–T04, T15–T17, T19 | 2 |
 | 4 | `AIK-BE-02` | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
