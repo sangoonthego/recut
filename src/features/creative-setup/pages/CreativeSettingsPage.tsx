@@ -26,6 +26,7 @@ import { supportReference, toUserFacingError } from '@/api/errors';
 import { PublicApiError } from '@/api/client';
 import { setupStateMatchesProject } from '../api/setup-readiness';
 import { useSetupEditor } from '../queries/use-setup-editor';
+import { SETUP_NOTES_MAX_LENGTH } from '../api/creative-setup';
 
 // Platform icons
 function TikTokIcon({ className }: { className?: string }) {
@@ -73,7 +74,7 @@ export function CreativeSettingsPage() {
 }
 
 function CreativeSettingsWorkspace() {
-  const { navigate, projectId, isServerSetup, setupState, saveSetup, confirmSetup, model, isDirty, newCreativeConstraint, setNewCreativeConstraint, newClaimConstraint, setNewClaimConstraint, handleUpdateSetting, handleAddCreativeConstraint, handleRemoveCreativeConstraint, handleAddClaimConstraint, handleRemoveClaimConstraint, handleSaveDraft, handleContinue } = useSetupEditor();
+  const { navigate, projectId, isServerSetup, setupState, saveSetup, confirmSetup, model, isDirty, fieldErrors, isInvalid, newCreativeConstraint, setNewCreativeConstraint, newClaimConstraint, setNewClaimConstraint, handleUpdateSetting, handleAddCreativeConstraint, handleRemoveCreativeConstraint, handleAddClaimConstraint, handleRemoveClaimConstraint, handleSaveDraft, handleContinue } = useSetupEditor();
 
   // Prerequisite check error state
   if (isServerSetup && (setupState.isError || setupState.data && !setupStateMatchesProject(setupState.data, projectId))) {
@@ -143,7 +144,7 @@ function CreativeSettingsWorkspace() {
 
   const isApproved = model.status === 'approved' && !isDirty;
   const currentVersion = model.version ?? 1;
-  const isAngleReady = !isDirty && Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
+  const isAngleReady = !isDirty && !isInvalid && Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
 
   return (
     <div className="min-h-screen bg-transparent pb-16">
@@ -266,11 +267,18 @@ function CreativeSettingsWorkspace() {
                     {/* Thời lượng video */}
                     <div>
                       <div className="flex items-center gap-1.5 mb-2.5">
-                        <label className="text-xs font-bold text-foreground">Thời lượng video</label>
+                        <label id="setup-duration-label" className="text-xs font-bold text-foreground">Thời lượng video</label>
                         <Info className="h-3.5 w-3.5 text-text-secondary/60" />
+                        {isServerSetup && (
+                          <button type="button" data-testid="setup-duration-clear" aria-label="Bỏ chọn thời lượng"
+                            disabled={!model.duration} onClick={() => handleUpdateSetting('duration', '')}
+                            className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
+                        )}
                       </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[...DURATION_OPTIONS, ...(DURATION_OPTIONS.includes(model.duration as CreativeSetupWorkspaceModel['duration']) ? [] : [model.duration])].map((dur) => {
+                      <div role="group" data-testid="setup-duration-group" aria-labelledby="setup-duration-label"
+                        aria-invalid={Boolean(fieldErrors.duration)} aria-describedby={fieldErrors.duration ? 'setup-duration-error' : undefined}
+                        className={cn('grid grid-cols-3 gap-2', fieldErrors.duration && 'rounded-xl ring-1 ring-destructive')}>
+                        {[...DURATION_OPTIONS, ...(!model.duration || DURATION_OPTIONS.includes(model.duration) ? [] : [model.duration])].map((dur) => {
                           const isSelected = model.duration === dur;
                           return (
                             <button
@@ -296,6 +304,7 @@ function CreativeSettingsWorkspace() {
                           );
                         })}
                       </div>
+                      {fieldErrors.duration && <p id="setup-duration-error" data-testid="setup-duration-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.duration}</p>}
                     </div>
                   </div>
                 </div>
@@ -315,6 +324,7 @@ function CreativeSettingsWorkspace() {
                           <button
                             key={fmt}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => handleUpdateSetting('format', fmt)}
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
@@ -338,16 +348,24 @@ function CreativeSettingsWorkspace() {
                   {/* Mục tiêu */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-2.5">
-                      <label className="text-xs font-bold text-foreground">Mục tiêu</label>
+                      <label id="setup-objective-label" className="text-xs font-bold text-foreground">Mục tiêu</label>
                       <Info className="h-3.5 w-3.5 text-text-secondary/60" />
+                      {isServerSetup && (
+                        <button type="button" data-testid="setup-objective-clear" aria-label="Bỏ chọn mục tiêu"
+                          disabled={!model.objective} onClick={() => handleUpdateSetting('objective', '')}
+                          className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
+                      )}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div role="group" data-testid="setup-objective-group" aria-labelledby="setup-objective-label"
+                      aria-invalid={Boolean(fieldErrors.objective)} aria-describedby={fieldErrors.objective ? 'setup-objective-error' : undefined}
+                      className={cn('grid grid-cols-3 gap-2', fieldErrors.objective && 'rounded-xl ring-1 ring-destructive')}>
                       {OBJECTIVE_OPTIONS.map((obj) => {
                         const isSelected = model.objective === obj;
                         return (
                           <button
                             key={obj}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => handleUpdateSetting('objective', obj)}
                             className={cn(
                               'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
@@ -366,19 +384,28 @@ function CreativeSettingsWorkspace() {
                         );
                       })}
                     </div>
+                    {fieldErrors.objective && <p id="setup-objective-error" data-testid="setup-objective-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.objective}</p>}
                   </div>
                 </div>
 
                 {/* 3. Nền tảng */}
                 <div className="pt-1">
                   <div className="flex items-center gap-1.5 mb-2.5">
-                    <label className="text-xs font-bold text-foreground">Nền tảng</label>
+                    <label id="setup-platform-label" className="text-xs font-bold text-foreground">Nền tảng</label>
                     <Info className="h-3.5 w-3.5 text-text-secondary/60" />
+                    {isServerSetup && (
+                      <button type="button" data-testid="setup-platform-clear" aria-label="Bỏ chọn nền tảng"
+                        disabled={!model.platform} onClick={() => handleUpdateSetting('platform', '')}
+                        className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div role="group" data-testid="setup-platform-group" aria-labelledby="setup-platform-label"
+                    aria-invalid={Boolean(fieldErrors.platform)} aria-describedby={fieldErrors.platform ? 'setup-platform-error' : undefined}
+                    className={cn('grid grid-cols-1 sm:grid-cols-3 gap-2.5', fieldErrors.platform && 'rounded-xl ring-1 ring-destructive')}>
                     {/* TikTok */}
                     <button
                       type="button"
+                      aria-pressed={model.platform === 'TikTok'}
                       onClick={() => handleUpdateSetting('platform', 'TikTok')}
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
@@ -399,6 +426,7 @@ function CreativeSettingsWorkspace() {
                     {/* Meta Reels */}
                     <button
                       type="button"
+                      aria-pressed={model.platform === 'Meta Reels'}
                       onClick={() => handleUpdateSetting('platform', 'Meta Reels')}
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
@@ -419,6 +447,7 @@ function CreativeSettingsWorkspace() {
                     {/* YouTube Shorts */}
                     <button
                       type="button"
+                      aria-pressed={model.platform === 'YouTube Shorts'}
                       onClick={() => handleUpdateSetting('platform', 'YouTube Shorts')}
                       className={cn(
                         'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
@@ -436,6 +465,7 @@ function CreativeSettingsWorkspace() {
                       )}
                     </button>
                   </div>
+                  {fieldErrors.platform && <p id="setup-platform-error" data-testid="setup-platform-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.platform}</p>}
                 </div>
 
                 {/* 4. Call to Action (CTA) */}
@@ -544,16 +574,21 @@ function CreativeSettingsWorkspace() {
                 {/* 7. Ghi chú & Yêu cầu riêng */}
                 <div className="pt-2 border-t border-border/80">
                   <div className="flex items-center gap-1.5 mb-2">
-                    <label className="text-xs font-bold text-foreground">Ghi chú & Yêu cầu định hướng</label>
+                    <label htmlFor="setup-notes-input" className="text-xs font-bold text-foreground">Ghi chú & Yêu cầu định hướng</label>
                     <Info className="h-3.5 w-3.5 text-text-secondary/60" />
                   </div>
                   <Textarea
+                    id="setup-notes-input"
                     data-testid="setup-notes-input"
+                    aria-invalid={Boolean(fieldErrors.notes)}
+                    aria-describedby={fieldErrors.notes ? 'setup-notes-count setup-notes-error' : 'setup-notes-count'}
                     value={model.notes ?? ''}
                     onChange={(e) => handleUpdateSetting('notes', e.target.value)}
                     placeholder="Ví dụ: Tập trung vào hiệu quả cấp ẩm mùa hanh khô, nhấn mạnh chất kem thẩm thấu nhanh..."
-                    className="min-h-[72px] rounded-xl text-xs resize-none"
+                    className={cn('min-h-[72px] rounded-xl text-xs resize-none', fieldErrors.notes && 'border-destructive focus-visible:ring-destructive')}
                   />
+                  <p id="setup-notes-count" className="mt-2 text-xs text-text-secondary">{[...(model.notes ?? '')].length.toLocaleString('vi-VN')} / {SETUP_NOTES_MAX_LENGTH.toLocaleString('vi-VN')} ký tự</p>
+                  {fieldErrors.notes && <p id="setup-notes-error" data-testid="setup-notes-error" role="alert" className="mt-1 text-xs text-destructive">{fieldErrors.notes}</p>}
                 </div>
 
               </div>
@@ -582,7 +617,7 @@ function CreativeSettingsWorkspace() {
                   data-testid="setup-save-draft"
                   variant="outline"
                   onClick={handleSaveDraft}
-                  disabled={saveSetup.isPending || confirmSetup.isPending || (model.status === 'approved' && !isDirty)}
+                  disabled={isInvalid || saveSetup.isPending || confirmSetup.isPending || (model.status === 'approved' && !isDirty)}
                   className="h-10 gap-2 rounded-xl border-border bg-surface px-4 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-interactive cursor-pointer"
                 >
                   {saveSetup.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -595,7 +630,7 @@ function CreativeSettingsWorkspace() {
 
             <Button
               data-testid="setup-continue"
-              disabled={saveSetup.isPending || confirmSetup.isPending}
+              disabled={isInvalid || saveSetup.isPending || confirmSetup.isPending}
               onClick={handleContinue}
               className="h-auto min-h-11 gap-2 whitespace-normal rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm cursor-pointer"
             >

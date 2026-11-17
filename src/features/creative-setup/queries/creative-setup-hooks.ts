@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { components } from '../../../../contracts/generated/public';
 import { publicClient } from '@/api/client';
+import { creativeAngleKeys } from '@/features/creative-angle';
 
 type Dto = components['schemas'];
 
@@ -38,6 +39,10 @@ export function useConfirmCreativeSetup(projectId: string) {
       publicClient('post', '/api/v1/creative-setups/{setupId}/confirm', {
         params: { setupId },
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: creativeSetupKeys.state(projectId) }),
+    onSuccess: () => Promise.all([
+      // Drop stale readiness before navigation. The next server response supplies history.
+      queryClient.resetQueries({ queryKey: creativeAngleKeys.state(projectId), exact: true }),
+      queryClient.invalidateQueries({ queryKey: creativeSetupKeys.state(projectId) }),
+    ]),
   });
 }

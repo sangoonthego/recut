@@ -1,6 +1,6 @@
 export interface CreativeSetupWorkspaceModel  {
-  platform: 'TikTok' | 'Meta Reels' | 'YouTube Shorts';
-  objective: 'Chuyển đổi' | 'Nhận biết' | 'Click';
+  platform: 'TikTok' | 'Meta Reels' | 'YouTube Shorts' | '';
+  objective: 'Chuyển đổi' | 'Nhận biết' | 'Click' | '';
   format: '9:16' | '1:1' | '16:9';
   language: string;
   duration: string;

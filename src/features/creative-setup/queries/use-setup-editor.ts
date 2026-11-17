@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import type { CreativeSettings } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
 import { useCreativeSetupState, useSaveCreativeSetup, useConfirmCreativeSetup } from './creative-setup-hooks';
-import { creativeSetupWorkspaceView, creativeSetupInputFromView } from '../api/creative-setup';
+import { creativeSetupWorkspaceView, creativeSetupInputFromView, creativeSetupFieldErrors } from '../api/creative-setup';
 import type { CreativeSetupWorkspaceModel } from '../model/setup-draft';
 import { supportReference, toUserFacingError } from '@/api/errors';
 import { PublicApiError } from '@/api/client';
@@ -48,6 +48,8 @@ export function useSetupEditor() {
     notes: '',
   }));
   const [isDirty, setIsDirty] = useState(false);
+  const fieldErrors = creativeSetupFieldErrors(model);
+  const isInvalid = Object.keys(fieldErrors).length > 0;
   const isDirtyRef = useRef(false);
   const editRevisionRef = useRef(0);
   const advancingRef = useRef(false);
@@ -116,7 +118,7 @@ export function useSetupEditor() {
 
   // Save Draft Handler
   const handleSaveDraft = async () => {
-    if (savingRef.current || advancingRef.current) return;
+    if (isInvalid || savingRef.current || advancingRef.current) return;
     if (isServerSetup) {
       savingRef.current = true;
       try {
@@ -136,7 +138,10 @@ export function useSetupEditor() {
           isDirtyRef.current = false;
           setIsDirty(false);
         }
-        toast.success(`Đã lưu thiết lập creative (Phiên bản ${saved.version} - Bản nháp).`);
+        toast.success(`Đã lưu thiết lập creative (Phiên bản ${saved.version} - Bản nháp).`, {
+          id: `creative-setup-save-${projectId}`,
+          description: saved.cta,
+        });
       } catch (error) {
         if (!alive.current) return;
         const userError = toUserFacingError(error, 'save-creative-setup');
@@ -192,7 +197,7 @@ export function useSetupEditor() {
 
   // Continue to Next Step (Creative Angle)
   const handleContinue = async () => {
-    if (advancingRef.current || savingRef.current || saveSetup.isPending || confirmSetup.isPending) return;
+    if (isInvalid || advancingRef.current || savingRef.current || saveSetup.isPending || confirmSetup.isPending) return;
     advancingRef.current = true;
     try {
       if (isServerSetup) {
@@ -224,5 +229,5 @@ export function useSetupEditor() {
   };
 
 
-  return { navigate, projectId, isServerSetup, setupState, saveSetup, confirmSetup, model, isDirty, newCreativeConstraint, setNewCreativeConstraint, newClaimConstraint, setNewClaimConstraint, handleUpdateSetting, handleAddCreativeConstraint, handleRemoveCreativeConstraint, handleAddClaimConstraint, handleRemoveClaimConstraint, handleSaveDraft, handleContinue };
+  return { navigate, projectId, isServerSetup, setupState, saveSetup, confirmSetup, model, isDirty, fieldErrors, isInvalid, newCreativeConstraint, setNewCreativeConstraint, newClaimConstraint, setNewClaimConstraint, handleUpdateSetting, handleAddCreativeConstraint, handleRemoveCreativeConstraint, handleAddClaimConstraint, handleRemoveClaimConstraint, handleSaveDraft, handleContinue };
 }
