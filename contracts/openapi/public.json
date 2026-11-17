@@ -3572,10 +3572,6 @@
             "bearerAuth": []
           }
         ],
-        "x-recut-delivery": {
-          "taskId": "AIK-CONTRACT-01",
-          "status": "contract-only"
-        },
         "responses": {
           "200": {
             "description": "AI provider status list without full API keys",
@@ -3650,10 +3646,6 @@
             "bearerAuth": []
           }
         ],
-        "x-recut-delivery": {
-          "taskId": "AIK-CONTRACT-01",
-          "status": "contract-only"
-        },
         "parameters": [
           {
             "name": "provider",
@@ -3774,10 +3766,6 @@
             "bearerAuth": []
           }
         ],
-        "x-recut-delivery": {
-          "taskId": "AIK-CONTRACT-01",
-          "status": "contract-only"
-        },
         "parameters": [
           {
             "name": "provider",
@@ -3888,10 +3876,6 @@
             "bearerAuth": []
           }
         ],
-        "x-recut-delivery": {
-          "taskId": "AIK-CONTRACT-01",
-          "status": "contract-only"
-        },
         "parameters": [
           {
             "name": "provider",

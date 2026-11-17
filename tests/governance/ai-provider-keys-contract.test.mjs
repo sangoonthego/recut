@@ -457,14 +457,14 @@ test('AIK-C10: AiProviderKeyTestInput accepts {} and valid apiKey; AiProviderKey
   }), false);
 });
 
-test('AIK-C11: delivery-registry entry is planned, digest-bound, and public operations carry contract-only marker', () => {
+test('AIK-C11: delivery-registry entry is lifecycle-consistent, digest-bound, and marker matches status', () => {
   const doc = loadPublic();
   const registry = readJson('contracts/delivery-registry.json');
   const matches = (registry.entries ?? []).filter(entry => entry.taskId === TASK_ID);
   assert.equal(matches.length, 1, 'Expected exactly one registry entry for AIK-CONTRACT-01');
   const entry = matches[0];
 
-  assert.equal(entry.status, 'planned');
+  assert.ok(['planned', 'delivered'].includes(entry.status), `Unexpected entry status: ${entry.status}`);
   assert.deepEqual(entry.definitions, {});
   assert.deepEqual(entry.components?.internal, {});
   assert.deepEqual(Object.keys(entry.components?.public ?? {}).sort(), [...EXPECTED_COMPONENTS].sort());
@@ -483,22 +483,38 @@ test('AIK-C11: delivery-registry entry is planned, digest-bound, and public oper
     assert.equal(regOp.operationId, spec.operationId);
     const liveOp = doc.paths[spec.path]?.[spec.method.toLowerCase()];
     assert.ok(liveOp, `Missing live operation ${spec.method} ${spec.path}`);
-    assert.deepEqual(liveOp['x-recut-delivery'], { taskId: TASK_ID, status: 'contract-only' });
+    if (entry.status === 'planned') {
+      assert.deepEqual(liveOp['x-recut-delivery'], { taskId: TASK_ID, status: 'contract-only' });
+    } else {
+      assert.equal(liveOp['x-recut-delivery'], undefined, `Delivered operation must carry no marker: ${spec.method} ${spec.path}`);
+    }
     assert.equal(regOp.digest, contractDigest(liveOp), `Operation digest mismatch: ${spec.method} ${spec.path}`);
   }
 });
 
-test('AIK-C12: inventory classifies the four operations as contractOnly; delivered simulation requires live routes', () => {
+test('AIK-C12: inventory classification matches registry status (planned vs delivered) and delivered requires live routes', () => {
   const doc = loadPublic();
   const manifest = readJson('contracts/frozen/control-script-v1.json');
   const registry = readJson('contracts/delivery-registry.json');
   const routes = scanServerRoutes(root, parseFastifyRoutes);
+  const entry = (registry.entries ?? []).find(e => e.taskId === TASK_ID);
+  assert.ok(entry, 'Missing AIK-CONTRACT-01 registry entry');
+  assert.ok(['planned', 'delivered'].includes(entry.status), `Unexpected entry status: ${entry.status}`);
 
   const inventory = publicOperationInventory(doc, manifest, undefined, registry);
-  for (const spec of EXPECTED_OPS) {
-    const key = `${spec.method} ${spec.path}`;
-    assert.ok(inventory.contractOnly.includes(key), `${key} must be in contractOnly`);
-    assert.ok(!inventory.implemented.includes(key), `${key} must not be in implemented`);
+  if (entry.status === 'planned') {
+    for (const spec of EXPECTED_OPS) {
+      const key = `${spec.method} ${spec.path}`;
+      assert.ok(inventory.contractOnly.includes(key), `${key} must be in contractOnly`);
+      assert.ok(!inventory.implemented.includes(key), `${key} must not be in implemented`);
+    }
+  } else {
+    for (const spec of EXPECTED_OPS) {
+      const key = `${spec.method} ${spec.path}`;
+      assert.ok(inventory.implemented.includes(key), `${key} must be in implemented`);
+      assert.ok(!inventory.contractOnly.includes(key), `${key} must not be in contractOnly`);
+      assert.ok(routes.includes(key), `${key} must have a scanned server route`);
+    }
   }
   assert.doesNotThrow(() => assertRouteCoverage(routes, doc, manifest, undefined, registry));
 
@@ -677,7 +693,7 @@ test('AIK-C16: publicOperationInventory allows registry-registered /api/v1/admin
   );
 });
 
-test('AIK-C15: frozen schemas, internal-ai.json, contracts/frozen/** and existing public operation digests are unchanged from HEAD', () => {
+test('AIK-C15: frozen schemas, internal-ai.json, contracts/frozen/** and existing public operation digests (ignoring AIK delivery marker) are unchanged from HEAD', () => {
   const guarded = [
     'contracts/schemas/foundation.json',
     'contracts/schemas/admin.json',
@@ -701,14 +717,23 @@ test('AIK-C15: frozen schemas, internal-ai.json, contracts/frozen/** and existin
     execFileSync('git', ['-C', root, 'show', 'HEAD:contracts/openapi/public.json'], { encoding: 'utf8', maxBuffer: 1 << 26 }),
   );
   const livePublic = loadPublic();
+  const aikKeys = new Set(EXPECTED_OPS.map(spec => `${spec.method} ${spec.path}`));
+  const withoutDeliveryMarker = op => {
+    const copy = clone(op);
+    delete copy['x-recut-delivery'];
+    return copy;
+  };
   for (const [path, item] of Object.entries(headPublic.paths)) {
     for (const method of Object.keys(item).filter(m => HTTP_METHODS.includes(m))) {
       const liveOp = livePublic.paths[path]?.[method];
       assert.ok(liveOp, `Removed existing operation ${method.toUpperCase()} ${path}`);
+      const key = `${method.toUpperCase()} ${path}`;
+      const actualDigest = aikKeys.has(key) ? contractDigest(withoutDeliveryMarker(liveOp)) : contractDigest(liveOp);
+      const expectedDigest = aikKeys.has(key) ? contractDigest(withoutDeliveryMarker(item[method])) : contractDigest(item[method]);
       assert.equal(
-        contractDigest(liveOp),
-        contractDigest(item[method]),
-        `Existing operation digest changed: ${method.toUpperCase()} ${path}`,
+        actualDigest,
+        expectedDigest,
+        `Existing operation digest changed: ${key}`,
       );
     }
   }

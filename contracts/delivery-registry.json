@@ -102,31 +102,31 @@
     },
     {
       "taskId": "AIK-CONTRACT-01",
-      "status": "planned",
+      "status": "delivered",
       "operations": [
         {
           "method": "GET",
           "path": "/api/v1/admin/ai-providers",
           "operationId": "listAdminAiProviders",
-          "digest": "2b6002bc5fe88f3845815a2af5b4e4bf9e3e50242f650d102ad49bef9ddef6a4"
+          "digest": "faf5fb7c56437a738989663942d8e6058300e62268a0be71a400c4dced1163d5"
         },
         {
           "method": "PUT",
           "path": "/api/v1/admin/ai-providers/{provider}/key",
           "operationId": "putAdminAiProviderKey",
-          "digest": "5e5b23125dae73cbe10cb3cccb34c29512318224dc4127d93cb419df10b34a1b"
+          "digest": "9b103dd8716b9b35c765dce3c6b00c6b09027140a053e61f7283d89c253c0931"
         },
         {
           "method": "DELETE",
           "path": "/api/v1/admin/ai-providers/{provider}/key",
           "operationId": "deleteAdminAiProviderKey",
-          "digest": "84ad1aabce7fbbb36597373b9365b3a91e9d858d052426a90d70814a3d310b5f"
+          "digest": "bfceaca3688a5a283b2945d31f0a724c693d993ef1f8ab48499ebbe3b453fb27"
         },
         {
           "method": "POST",
           "path": "/api/v1/admin/ai-providers/{provider}/test",
           "operationId": "testAdminAiProviderKey",
-          "digest": "30b2c23860fafadacc081a46ab3e55eea66fb126b32c2b98b20eaf6951698902"
+          "digest": "14e6cdf1f51277fddad3ea82327e8da835c7c415aabd4e1685783dcee43daa1d"
         }
       ],
       "definitions": {},
