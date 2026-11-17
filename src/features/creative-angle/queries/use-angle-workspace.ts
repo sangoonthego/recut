@@ -4,6 +4,7 @@ import { useCreativeAngleState, useGenerateCreativeAngles, useConfirmCreativeAng
 import { PublicApiError } from '@/api/client';
 import type { UserErrorContext } from '@/api/errors';
 import { angleBatchCurrent, angleContextOwned, confirmedAngle, sameAngleContext, sameAngleIdentity, sameSelectedAngle } from '../api/angle-readiness';
+import { sameJsonSnapshot } from '../model/snapshot-equality';
 
 export function useAngleWorkspace(projectId: string) {
   const navigate = useNavigate();
@@ -21,6 +22,7 @@ export function useAngleWorkspace(projectId: string) {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const data = angleContextOwned(state.data, projectId) ? state.data : undefined;
+  const [regeneration, setRegeneration] = useState<typeof data>();
   const loadError = state.data && !data ? new PublicApiError({ code: 'BAD_RESPONSE' }) : state.error;
   const referenceMismatch = Boolean(acceptedJob && data?.job?.id !== acceptedJob);
   const pending = Boolean(referenceMismatch || generate.isPending || ['QUEUED', 'RUNNING'].includes(data?.job?.state ?? ''));
@@ -39,12 +41,21 @@ export function useAngleWorkspace(projectId: string) {
     if (!angleContextOwned(latest.data, projectId)) throw new PublicApiError({ code: 'BAD_RESPONSE' });
     return latest.data!;
   };
-  const runGeneration = async () => {
+  const runGeneration = async (expected?: NonNullable<typeof data>) => {
     if (busy.current || pending || !data || data.job?.state === 'FAILED_RETRYABLE') return;
     busy.current = true; setOperationError(undefined); setErrorContext('generate-creative-angles');
     try {
       const before = await fresh();
       if (!alive.current) return;
+      if (expected && (!sameAngleContext(before, expected) || before.contextCurrent !== expected.contextCurrent
+        || before.job?.id !== expected.job?.id || before.job?.state !== expected.job?.state
+        || !sameJsonSnapshot(before.job?.result, expected.job?.result)
+        || before.candidates.length !== expected.candidates.length
+        || !expected.candidates.every((angle, index) => sameAngleIdentity(before.candidates[index], angle)
+          && before.candidates[index].status === angle.status)
+        || angleBatchCurrent(expected, projectId) && !angleBatchCurrent(before, projectId))) {
+        throw new PublicApiError({ code: 'ANGLE_NOT_CONFIRMABLE' });
+      }
       if (acceptedJob && before.job?.id !== acceptedJob || before.job && ['QUEUED', 'RUNNING', 'FAILED_RETRYABLE'].includes(before.job.state)) return;
       const context = `${before.profile.id}/${before.profile.version}/${before.setup.id}/${before.setup.version}`;
       if (generationKey.current?.context !== context) generationKey.current = { context, key: crypto.randomUUID() };
@@ -55,6 +66,17 @@ export function useAngleWorkspace(projectId: string) {
       setSearch(previous => { const next = new URLSearchParams(previous); next.set('angleJob', accepted.jobId); return next; }, { replace: true });
     } catch (error) { if (alive.current) setOperationError(error); }
     finally { if (alive.current) busy.current = false; }
+  };
+  const requestGeneration = () => {
+    if (busy.current || pending || mutationsPending || !data || data.job?.state === 'FAILED_RETRYABLE') return;
+    if (data.candidates.length) setRegeneration(data);
+    else void runGeneration();
+  };
+  const confirmRegeneration = () => {
+    if (!regeneration) return;
+    const expected = regeneration;
+    setRegeneration(undefined);
+    void runGeneration(expected);
   };
   const advance = async () => {
     if (busy.current || !data || !selectedId || (!canConfirm && !canContinue)) return;
@@ -101,6 +123,7 @@ export function useAngleWorkspace(projectId: string) {
     finally { if (alive.current) busy.current = false; }
   };
   return { state, data, loadError, generate, confirm, jobAction, selection, setSelection, pending, confirmed, selectedId,
-    canConfirm, canContinue, selectionLocked, referenceMismatch, runGeneration, advance, runJobAction,
+    canConfirm, canContinue, selectionLocked, referenceMismatch, requestGeneration, regeneration, confirmRegeneration,
+    cancelRegeneration: () => setRegeneration(undefined), advance, runJobAction,
     mutationError: operationError, mutationContext: errorContext };
 }

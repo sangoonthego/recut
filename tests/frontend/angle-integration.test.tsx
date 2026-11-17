@@ -108,6 +108,7 @@ it('duplicate generation intent is serialized, ambiguous retry reuses key, delib
   await waitFor(() => expect(window.location.search).toContain('angleJob=batch-2'));
   await waitFor(() => expect(screen.getByTestId('angle-generate')).toBeEnabled());
   fireEvent.click(screen.getByTestId('angle-generate'));
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo lại 3 hướng', exact: true }));
   await waitFor(() => expect(window.location.search).toContain('angleJob=batch-3'));
   const writes = requests.filter(r => r.path.endsWith('/generate'));
   expect(writes).toHaveLength(3);
