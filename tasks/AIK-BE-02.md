@@ -387,6 +387,9 @@ env), luật khởi động D6, bảng sức khỏe được ghi; `RECUT_CREDENT
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-17 797e3a5 (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại: unit và hồi quy 76/76,
+  `db:test` 203/203 (gồm AIK-T07, T08, T10, T11 (DB), B07, B08), `backend-architecture` 12/12, `boundaries:check`, lint,
+  `task:check --validate`. Ghi chú không chặn: ở chế độ `auto`, key `xkiro` giải mã lỗi làm cả job fail dù `groq` có key.
 - 2026-11-16: viết task từ AI-KEYS-PLAN-01 sau khi AIK-BE-01 `ACCEPTED` (f0910dc); `READY`, chưa chạy. Audit R1–R12
   làm khi viết task. Đóng TODO VERIFY của kế hoạch: T2 (phân loại sức khỏe ở tầng `fetch`, không sửa `ai/`), T3 (mã lỗi
   Job là chuỗi tự do, đã ghi ở `contracts/README.md`), T4 (test khởi động hiện có đều chạy với kho tắt nên giữ nguyên).

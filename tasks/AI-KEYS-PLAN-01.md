@@ -337,7 +337,7 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | 1b | [`AIK-CONTRACT-02`](AIK-CONTRACT-02.md) (`FROZEN`) | CONTRACT | Thêm ba bảng vào thiết kế DB logic `database/schema/recut-db-v1.sql` và `.dbml`, kèm test governance (mẫu `ADMIN-CONTRACT-02`) | Duyệt spec này |
 | 2 | [`AIK-DB-01`](AIK-DB-01.md) (`ACCEPTED` 084ce80) | DB/BE | Migration `0008`, `schema.ts`, `scripts/db/inspect.ts`, `database/README.md`, test DB và kiểm kê | 1 và 1b |
 | 3 | [`AIK-BE-01`](AIK-BE-01.md) (`ACCEPTED` f0910dc) | BE | Module mã hóa, `CredentialStore` và adapter Postgres, event append-only. Test AIK-T01–T04, T15, T16, T19 (T17 chuyển sang `AIK-DB-01`) | 2 |
-| 4 | [`AIK-BE-02`](AIK-BE-02.md) (đã viết, `READY`) | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
+| 4 | [`AIK-BE-02`](AIK-BE-02.md) (`ACCEPTED` 797e3a5) | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
 | 5 | `AIK-BE-03` | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
 | 6 | `AIK-DB-APPLY-01` | DB/BE | `0007`/`0008` đã bị áp nhầm lên Neon child branch (sự cố ghi ở `AIK-DB-01`): xác minh chỉ đọc lịch sử migration và hash, `db:inspect` 27 bảng, xác nhận nhánh nào khác (shared-dev) còn cần áp; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
 | 7 | `AIK-GOV-CLOSE-01` | GOVERNANCE_POLICY | Rà lifecycle, cập nhật tài liệu thật sự cần, gỡ task tạm (xem Document retention) | 6 |
@@ -432,3 +432,5 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-16, viết `AIK-BE-02` (`READY`): resolver DB rồi env có cache và single-flight, `ProviderSource` cho ba
   service (vẫn nhận instance như cũ), route `auto` theo job, sức khỏe ghi qua `fetch` bọc, luật D6. Đóng TODO VERIFY
   T2–T4. Thêm E1–E6 (kho tắt đi đúng đường code cũ; giải mã lỗi thì fail kín, không rơi về env) và AIK-B05–B08.
+- 2026-11-17, `AIK-BE-02` `ACCEPTED` (797e3a5): key AI lấy theo từng job, 12 case PASS trên Testcontainers, test hồi quy
+  không sửa. Còn `AIK-BE-03`, `AIK-DB-APPLY-01`, `AIK-GOV-CLOSE-01`.
