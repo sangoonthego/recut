@@ -126,16 +126,24 @@ test('transient retry budget is bounded and a second repository owner is rejecte
   assert.throws(() => service.retry('alice', accepted.jobId), /cannot be retried/);
   assert.equal(f.repository.read().profiles.length, 0);
 });
-test('controlled plans enforce one change, full locks, lineage, idempotence and append-only regeneration', async () => {
+test('CV-02/03/04/08/09/10/11/12 controlled plans enforce single change, identity, locks and append-only lineage', async () => {
   const request = variantInput();
   const experiment: ExperimentControl = { id: request.experimentId, ownerId: 'alice', approvedScriptVersionId: 'script-v1',
     specification: { experimentId: request.experimentId, control: request.control, intervention: request.intervention, lockedVariables: request.lockedVariables } };
+  const approvedSnapshot = structuredClone(experiment);
   const output = await planControlledVariant(request);
+  validateContract('VariantPlanResult', output);
+  assert.deepEqual(output.attributes, { hook: 'alternative', offer: 'fixed', format: '9:16' });
   const first = acceptVariantPlan(experiment, 'alice', request, output, []);
   assert.equal(first.version, 1);
+  assert.equal(first.plan.controlScriptVersionId, 'script-v1');
+  assert.equal(first.interventionId, request.intervention.id);
   assert.equal(acceptVariantPlan(experiment, 'alice', request, output, [first]).id, first.id);
   assert.throws(() => acceptVariantPlan(experiment, 'bob', request, output, []), /not found/);
-  assert.throws(() => acceptVariantPlan(experiment, 'alice', request, { ...output, attributes: { ...output.attributes, offer: 'changed' } }, []), /locked/);
+  for (const lock of request.lockedVariables) {
+    assert.throws(() => acceptVariantPlan(experiment, 'alice', request,
+      { ...output, attributes: { ...output.attributes, [lock]: 'changed' } }, []), /locked/);
+  }
   assert.throws(() => assertControlledInput({ ...request, lockedVariables: ['offer'] }), /exactly one/);
   assert.throws(() => assertControlledInput({ ...request, targetValue: 'original' }), /exactly one/);
   const regenerated = { ...request, taskId: 'job-2', targetValue: 'another-hook' };
@@ -146,6 +154,11 @@ test('controlled plans enforce one change, full locks, lineage, idempotence and 
   assert.equal(first.plan.attributes.hook, 'alternative');
   const different = { ...request, intervention: { ...request.intervention, id: 'int-2' } };
   assert.throws(() => acceptVariantPlan(experiment, 'alice', different, output, [first]), /new experiment/);
+  const staleBaseline = { ...request, control: { ...request.control, scriptVersionId: 'script-v2' } };
+  assert.throws(() => acceptVariantPlan(experiment, 'alice', staleBaseline, output, [first]), /new experiment/);
+  const foreignPlan = { ...output, experimentId: 'other-experiment' };
+  assert.throws(() => acceptVariantPlan(experiment, 'alice', request, foreignPlan, [first]), /lineage/);
+  assert.deepEqual(experiment, approvedSnapshot);
 });
 
 test('HTTP startup, generated client, errors, authorization and async response contract', async t => {

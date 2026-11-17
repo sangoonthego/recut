@@ -23,6 +23,8 @@ import { databaseConfig } from '../../server/src/infrastructure/database/config'
 import { intervalScheduler } from '../../server/src/infrastructure/queue/dispatcher';
 import { setTimeout as pollDelay } from 'node:timers/promises';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
+import type { components } from '../../contracts/generated/public';
+import { validateContract } from '../../contracts/runtime';
 
 // The suite owns and explicitly stops its container in `after`; avoid a privileged Docker-socket reaper dependency.
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
@@ -32,6 +34,7 @@ const id = (suffix: number) => `00000000-0000-4000-8000-${String(suffix).padStar
 let container: StartedPostgreSqlContainer;
 let context: DatabaseContext;
 let repository: PostgresFoundationRepository;
+type Dto = components['schemas'];
 
 async function createOwnerProject(offset: number) {
   const userId = id(offset);
@@ -71,9 +74,15 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
   before(async () => {
     container = await new PostgreSqlContainer('pgvector/pgvector:0.8.6-pg18-bookworm')
       .withDatabase('recut_test').withUsername('recut_test').withPassword('recut-test-password').start();
+    const target = new URL(container.getConnectionUri());
+    assert.ok(['localhost', '127.0.0.1'].includes(target.hostname));
+    assert.equal(target.pathname, '/recut_test');
+    assert.ok(Number(target.port) > 1024 && !['5432', '54322'].includes(target.port));
     context = createDatabaseContext({
-      connectionString: container.getConnectionUri(), poolMax: 4, idleTimeoutMs: 5_000, statementTimeoutMs: 10_000,
+      connectionString: target.href, poolMax: 4, idleTimeoutMs: 5_000, statementTimeoutMs: 10_000,
     });
+    const identity = await context.pool.query<{ name: string }>('select current_database() name');
+    assert.equal(identity.rows[0]?.name, 'recut_test');
     await migrateDatabase(context);
     repository = new PostgresFoundationRepository(context.db);
   });
@@ -313,6 +322,180 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.deepEqual(counts.rows[0], { profiles: 0, failed_runs: 1 });
   });
 
+  const manualProduct: Dto['ProductInput'] = {
+    name: 'Serum dưỡng ẩm', brand: 'QA Beauty', category: 'Skincare', description: 'Thông tin từ người dùng',
+  };
+
+  it('PI-02/04/10 invalid and foreign Product writes preserve boundary-value Unicode data', async t => {
+    const { userId, projectId } = await createOwnerProject(700);
+    const { userId: otherUser } = await createOwnerProject(710);
+    const service = new ProductProfileApplicationService(repository, new PostgresProductProfileRepository(context.db), new FakeProductIntelligenceProvider());
+    const app = buildFastifyApp(service, new Map([['product-owner', userId], ['product-other', otherUser]]), false);
+    t.after(() => app.close());
+    const headers = { authorization: 'Bearer product-owner' };
+    const foreign = { authorization: 'Bearer product-other' };
+    const url = `/api/v1/projects/${projectId}/product`;
+    const payload = { ...manualProduct, name: 'đ🧴' + '🧴'.repeat(198), description: 'ắ🧴' + '🧴'.repeat(9998) };
+    assert.equal([...payload.name].length, 200);
+    assert.equal([...payload.description].length, 10000);
+    const saved = await app.inject({ method: 'PUT', url, headers, payload });
+    assert.equal(saved.statusCode, 200);
+    const product = saved.json<Dto['Product']>();
+    assert.equal(product.name, payload.name);
+    assert.equal(product.description, payload.description);
+    const reject = async (input: object) => {
+      const response = await app.inject({ method: 'PUT', url, headers, payload: input });
+      assert.equal(response.statusCode, 422);
+      assert.equal(response.json().code, 'VALIDATION_ERROR');
+      validateContract('Error', response.json());
+    };
+    for (const key of ['name', 'brand', 'category', 'description'] as const) {
+      const missing: Partial<Dto['ProductInput']> = { ...manualProduct };
+      delete missing[key];
+      await reject(missing);
+      await reject({ ...manualProduct, [key]: '' });
+      await reject({ ...manualProduct, [key]: 123 });
+    }
+    await reject({ ...payload, name: payload.name + 'x' });
+    await reject({ ...payload, description: payload.description + 'x' });
+    for (const response of await Promise.all([
+      app.inject({ url, headers: foreign }),
+      app.inject({ method: 'PUT', url, headers: foreign, payload: manualProduct }),
+      app.inject({ method: 'PATCH', url: `/api/v1/products/${product.id}`, headers: foreign, payload: { name: 'Foreign' } }),
+    ])) {
+      assert.equal(response.statusCode, 404);
+      validateContract('Error', response.json());
+      assert.equal(response.body.includes(product.id), false);
+    }
+    assert.equal((await app.inject({ url })).statusCode, 401);
+    assert.deepEqual((await app.inject({ url, headers })).json(), product);
+    const rows = await context.pool.query('select id from products where project_id=$1', [projectId]);
+    assert.deepEqual(rows.rows, [{ id: product.id }]);
+  });
+
+  for (const offset of [720, 722, 724]) {
+    it(`PI-09 overlapping identical first Product PUTs and Profile replay on fresh project ${offset}`, async t => {
+      const { userId, projectId } = await createOwnerProject(offset);
+      const service = new ProductProfileApplicationService(repository, new PostgresProductProfileRepository(context.db), new FakeProductIntelligenceProvider());
+      const app = buildFastifyApp(service, new Map([['product-owner', userId]]), false);
+      t.after(() => app.close());
+      const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+      const headers = { authorization: 'Bearer product-owner', 'content-type': 'application/json' };
+      const url = new URL(`/api/v1/projects/${projectId}/product`, origin);
+      const payload = { ...manualProduct, productType: 'Serum', benefits: ['Dưỡng ẩm'] };
+      const put = () => fetch(url, { method: 'PUT', headers, body: JSON.stringify(payload) });
+      const holder = await context.pool.connect();
+      let writes: Promise<Response[]> | undefined;
+      let blockedWrites = 0;
+      try {
+        // Hold inserts while allowing reads, then verify both requests reached the barrier.
+        await holder.query('begin');
+        const { rows: [barrier] } = await holder.query<{ pid: number }>('select pg_backend_pid() pid');
+        await holder.query('lock table products in share mode');
+        writes = Promise.all([put(), put()]);
+        const deadline = performance.now() + 5_000;
+        while (performance.now() < deadline) {
+          const { rows: [waiting] } = await context.pool.query<{ n: number }>(
+            `select count(*)::int n from pg_stat_activity where datname=current_database()
+             and wait_event_type='Lock' and $1 = any(pg_blocking_pids(pid))`, [barrier.pid],
+          );
+          blockedWrites = waiting.n;
+          if (blockedWrites === 2) break;
+          await pollDelay(20);
+        }
+      } finally {
+        try { await holder.query('rollback'); } finally { holder.release(); }
+      }
+      assert.ok(writes);
+      const responses = await writes;
+      assert.equal(blockedWrites, 2, 'both Product PUTs must overlap at the database write barrier');
+      const bodies = await Promise.all(responses.map(response => response.json()));
+      const putResults = responses.map((response, index) => [response.status, bodies[index].code ?? 'OK']);
+
+      const saved = await fetch(url, { headers });
+      assert.equal(saved.status, 200);
+      const product: Dto['Product'] = await saved.json();
+      validateContract('Product', product);
+      const { id: productId, projectId: savedProjectId, createdAt, updatedAt, ...savedInput } = product;
+      assert.equal(savedProjectId, projectId);
+      assert.ok(Date.parse(createdAt) <= Date.parse(updatedAt));
+      assert.deepEqual(savedInput, { ...payload, ingredients: [], claims: [] });
+
+      const generate = () => fetch(new URL(`/api/v1/products/${productId}/product-profile-jobs`, origin), {
+        method: 'POST', headers: { ...headers, 'idempotency-key': 'pi-09-profile' }, body: '{}',
+      });
+      const jobs = await Promise.all([generate(), generate()]);
+      assert.deepEqual(jobs.map(response => response.status), [202, 202]);
+      const [firstJob, secondJob] = await Promise.all(jobs.map(response => response.json()));
+      assert.equal(firstJob.jobId, secondJob.jobId);
+      assert.equal(await service.processNext(), true);
+      const { rows: [counts] } = await context.pool.query(
+        `select (select count(*)::int from products where project_id=$1) products,
+          (select count(*)::int from product_sources where product_id=$2) sources,
+          (select count(*)::int from jobs where project_id=$1) jobs,
+          (select count(*)::int from product_profile_versions where product_id=$2) profiles`, [projectId, productId],
+      );
+      const { rows: sources } = await context.pool.query(
+        'select created_by, raw_payload from product_sources where product_id=$1', [productId],
+      );
+      t.diagnostic(JSON.stringify({ projectId, blockedWrites, putResults, productId, jobId: firstJob.jobId, counts }));
+      assert.deepEqual(counts, { products: 1, sources: 1, jobs: 1, profiles: 1 });
+      assert.deepEqual(sources, [{ created_by: userId, raw_payload: payload }]);
+      assert.deepEqual(putResults, [[200, 'OK'], [200, 'OK']]);
+      for (const body of bodies) {
+        validateContract('Product', body);
+        assert.deepEqual(body, { ...product, updatedAt: body.updatedAt });
+      }
+    });
+  }
+
+  it('PI-14 same-Job retry preserves an approved Profile and commits one new version', async t => {
+    const { userId, projectId } = await createOwnerProject(730);
+    const fake = new FakeProductIntelligenceProvider();
+    const failure = new FakeProductIntelligenceProvider('provider-error');
+    let failNext = false;
+    const service = new ProductProfileApplicationService(repository, new PostgresProductProfileRepository(context.db), {
+      descriptor: fake.descriptor,
+      analyze(input) {
+        if (!failNext) return fake.analyze(input);
+        failNext = false;
+        return failure.analyze(input);
+      },
+    });
+    const app = buildFastifyApp(service, new Map([['product-owner', userId]]), false);
+    t.after(() => app.close());
+    const product = await service.putProduct(userId, projectId, manualProduct);
+    await service.startGeneration(userId, product.id, 'approved-pi-14', {});
+    assert.equal(await service.processNext(), true);
+    const original = (await service.getState(userId, projectId)).profile!;
+    const approved = await service.confirmProfile(userId, original.id);
+    const job = await service.startGeneration(userId, product.id, 'retry-pi-14', {});
+    failNext = true;
+    assert.equal(await service.processNext(), true);
+    const headers = { authorization: 'Bearer product-owner' };
+    const failed = (await app.inject({ url: job.statusUrl, headers })).json<Dto['Job']>();
+    assert.equal(failed.state, 'FAILED_RETRYABLE');
+    assert.equal(failed.error?.retryable, true);
+    assert.doesNotMatch(JSON.stringify(failed), /Simulated provider failure/);
+    assert.deepEqual(await service.getProfile(userId, approved.id), approved);
+    const versions = async () => (await context.pool.query(
+      'select id, status from product_profile_versions where product_id=$1 order by version_no', [product.id],
+    )).rows;
+    assert.deepEqual(await versions(), [{ id: approved.id, status: 'approved' }]);
+    const retry = await app.inject({ method: 'POST', url: job.statusUrl + '/retry', headers });
+    assert.equal(retry.statusCode, 200);
+    assert.equal(retry.json().id, job.jobId);
+    assert.equal(await service.processNext(), true);
+    const done = (await app.inject({ url: job.statusUrl, headers })).json<Dto['Job']>();
+    assert.equal(done.state, 'SUCCEEDED');
+    assert.equal(done.attempt, 2);
+    assert.equal(done.result?.version, 2);
+    assert.deepEqual(await service.getProfile(userId, approved.id), approved);
+    assert.deepEqual(await versions(), [{ id: approved.id, status: 'approved' }, { id: done.result?.id, status: 'draft' }]);
+    const runs = await context.pool.query('select status from ai_runs where job_id=$1 order by created_at', [job.jobId]);
+    assert.deepEqual(runs.rows, [{ status: 'failed' }, { status: 'succeeded' }]);
+  });
+
   it('validates declared vector dimensions and creates no premature ANN index', async () => {
     const patternId = id(180);
     await context.pool.query('insert into patterns (id, summary, created_at) values ($1,$2,now())', [patternId, 'Skincare hook']);
@@ -471,7 +654,57 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     return { userId, projectId, repo, provider, angles, profiles, setups, setupInput, product };
   }
 
-  it('Creative Angle HTTP/DB enforces prerequisites and ownership, persists three, confirms ONE, restores via fresh repository', async () => {
+  it('CS-03/04/06/08 Setup validates required fields and boundaries, denies foreign writes and preserves approval', async t => {
+    const owner = await angleFixture(740);
+    const other = await angleFixture(750);
+    const app = buildFastifyApp({ productProfile: owner.profiles, creativeSetup: owner.setups },
+      new Map([['setup-owner', owner.userId], ['setup-other', other.userId]]), false);
+    t.after(() => app.close());
+    const url = `/api/v1/projects/${owner.projectId}/creative-setup`;
+    const headers = { authorization: 'Bearer setup-owner' };
+    const foreign = { authorization: 'Bearer setup-other' };
+    const before = (await app.inject({ url, headers })).json<Dto['CreativeSetupState']>();
+    const otherBefore = await other.setups.getState(other.userId, other.projectId);
+    const invalid: object[] = [
+      { ...owner.setupInput, platform: 'Unsupported' }, { ...owner.setupInput, objective: 'Unsupported' },
+      { ...owner.setupInput, aspectRatio: '2:1' }, { ...owner.setupInput, durationSeconds: 4 },
+      { ...owner.setupInput, durationSeconds: 301 }, { ...owner.setupInput, notes: 'x'.repeat(2001) },
+      { ...owner.setupInput, unknown: "'); DROP TABLE creative_setup_versions; --" },
+    ];
+    for (const key of ['platform', 'objective', 'durationSeconds', 'aspectRatio', 'language', 'tone'] as const) {
+      const missing: Partial<CreativeSetupInputRecord> = { ...owner.setupInput };
+      delete missing[key];
+      invalid.push(missing);
+    }
+    for (const payload of invalid) {
+      const response = await app.inject({ method: 'PUT', url, headers, payload });
+      assert.equal(response.statusCode, 422);
+      assert.equal(response.json().code, 'VALIDATION_ERROR');
+      validateContract('Error', response.json());
+      assert.doesNotMatch(response.body, /DROP TABLE|node_modules|SELECT \*/);
+    }
+    const denied = await app.inject({ method: 'PUT', url, headers: foreign, payload: {
+      ...owner.setupInput, notes: '<script>alert(1)</script>',
+    } });
+    assert.equal(denied.statusCode, 404);
+    validateContract('Error', denied.json());
+    assert.doesNotMatch(denied.body, /alert\(1\)|node_modules/);
+    assert.equal((await app.inject({ url, headers: foreign })).statusCode, 404);
+    assert.deepEqual((await app.inject({ url, headers })).json(), before);
+    const notes = "'; SELECT 1; --".padEnd(2000, 'x');
+    const edited = await app.inject({ method: 'PUT', url, headers, payload: { ...owner.setupInput, notes } });
+    assert.equal(edited.statusCode, 200);
+    const draft = edited.json<Dto['CreativeSetup']>();
+    assert.equal(draft.notes, notes);
+    assert.notEqual(draft.id, before.setup?.id);
+    assert.equal(draft.version, (before.setup?.version ?? 0) + 1);
+    assert.equal(draft.status, 'draft');
+    assert.deepEqual((await app.inject({ url, headers })).json<Dto['CreativeSetupState']>().setup, draft);
+    assert.deepEqual(await owner.setups.getSetup(owner.userId, before.setup!.id), before.setup);
+    assert.deepEqual(await other.setups.getState(other.userId, other.projectId), otherBefore);
+  });
+
+  it('CA-02/04/09/14 Creative Angle HTTP/DB validates prerequisites, ownership, schema and ONE selection', async () => {
     const f = await angleFixture(500);
     const app = buildFastifyApp({ productProfile: f.profiles, creativeSetup: f.setups, creativeAngle: f.angles },
       new Map([['angle-owner', f.userId], ['other-owner', id(400)]]), false);
@@ -480,6 +713,18 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       const { userId, projectId } = await createOwnerProject(510);
       await assert.rejects(f.angles.generate(userId, projectId, 'no-profile', {}), (e: unknown) => e instanceof AppError && e.code === 'PROFILE_NOT_CONFIRMED');
       const path = `/api/v1/projects/${f.projectId}/creative-angles`;
+      const draft = await f.setups.saveSetup(f.userId, f.projectId, { ...f.setupInput, tone: 'Draft tone' });
+      const rejected = await app.inject({ method: 'POST', url: path + '/generate',
+        headers: { ...headers, 'idempotency-key': 'draft-setup' }, payload: {} });
+      assert.equal(rejected.statusCode, 409);
+      assert.equal(rejected.json().code, 'CREATIVE_SETUP_NOT_CONFIRMED');
+      const malformed = await app.inject({ method: 'POST', url: path + '/generate',
+        headers: { ...headers, 'idempotency-key': 'malformed' }, payload: { unexpected: true } });
+      assert.equal(malformed.statusCode, 422);
+      const rejectedJobs = await context.pool.query("select id from jobs where project_id=$1 and job_type='CREATIVE_ANGLE'", [f.projectId]);
+      assert.equal(rejectedJobs.rowCount, 0);
+      await f.setups.confirmSetup(f.userId, draft.id);
+      assert.equal((await app.inject({ method: 'GET', url: path })).statusCode, 401);
       assert.equal((await app.inject({ method: 'GET', url: path, headers: { authorization: 'Bearer other-owner' } })).statusCode, 404);
       const accepted = await app.inject({ method: 'POST', url: path + '/generate', headers: { ...headers, 'idempotency-key': 'first' }, payload: {} });
       assert.equal(accepted.statusCode, 202);
@@ -487,6 +732,7 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       assert.equal((await app.inject({ method: 'GET', url: `/api/v1/jobs/${jobId}`, headers })).json().state, 'QUEUED');
       await f.angles.processNext();
       const state = (await app.inject({ method: 'GET', url: path, headers })).json();
+      validateContract('CreativeAngleState', state);
       assert.equal(state.candidates.length, 3);
       assert.equal(state.controlScriptReady, false);
       assert.equal(state.setup.platform, 'Meta Reels'); // Confirmed values override default TikTok/9:16/15s.
@@ -496,6 +742,10 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
         a.profileId === state.profile.id && a.setupId === state.setup.id && a.generationId === jobId));
       const chosenId = state.candidates[1].id;
       assert.equal((await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers: { authorization: 'Bearer other-owner' } })).statusCode, 404);
+      const multi = await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers,
+        payload: { angleIds: [state.candidates[0].id, chosenId] } });
+      assert.equal(multi.statusCode, 422);
+      assert.deepEqual((await app.inject({ url: path, headers })).json(), state);
       const confirmed = await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers });
       assert.equal(confirmed.json().status, 'selected');
       assert.equal((await app.inject({ method: 'POST', url: `/api/v1/creative-angles/${chosenId}/confirm`, headers })).json().confirmedAt, confirmed.json().confirmedAt);
@@ -515,7 +765,7 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     } finally { await app.close(); }
   });
 
-  it('Creative Angle serializes duplicate generation, competing confirmations and regeneration while preserving confirmed history', async () => {
+  it('CA-08/09/12 Creative Angle serializes duplicate generation, competing confirmations and regeneration', async () => {
     const f = await angleFixture(520);
     const requests = await Promise.all([f.angles.generate(f.userId, f.projectId, 'double-a', {}), f.angles.generate(f.userId, f.projectId, 'double-a', {})]);
     assert.equal(requests[0].jobId, requests[1].jobId);
@@ -523,6 +773,11 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal((await f.angles.generate(f.userId, f.projectId, 'double-a', {})).jobId, requests[0].jobId);
     await f.angles.processNext();
     const first = await f.angles.getState(f.userId, f.projectId);
+    const created = await context.pool.query(
+      `select (select count(*)::int from jobs where project_id=$1 and job_type='CREATIVE_ANGLE') jobs,
+        (select count(*)::int from creative_angles where project_id=$1) candidates`, [f.projectId],
+    );
+    assert.deepEqual(created.rows[0], { jobs: 1, candidates: 3 });
     const results = await Promise.allSettled([f.angles.confirm(f.userId, first.candidates[0].id), f.angles.confirm(f.userId, first.candidates[1].id)]);
     assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
     const old = (await f.angles.getState(f.userId, f.projectId)).candidates.find(a => a.status === 'selected')!;
@@ -573,7 +828,7 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal((await f.angles.getState(f.userId, f.projectId)).controlScriptReady, false);
   });
 
-  it('Creative Angle invalid output fails finally and atomically creates no candidates', async () => {
+  it('CA-04 Creative Angle invalid output fails finally and atomically creates no candidates', async () => {
     const f = await angleFixture(560, 'invalid-output');
     const accepted = await f.angles.generate(f.userId, f.projectId, 'invalid', {});
     await f.angles.processNext();
@@ -581,12 +836,13 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     assert.equal(state.job?.state, 'FAILED_FINAL');
     assert.equal(state.job?.error?.code, 'AI_SCHEMA_INVALID');
     assert.equal(state.candidates.length, 0);
+    assert.equal((await context.pool.query('select id from creative_angles where project_id=$1', [f.projectId])).rowCount, 0);
     const runs = await context.pool.query('select status, error_code, output_snapshot from ai_runs where job_id=$1', [accepted.jobId]);
     assert.equal(runs.rows[0].status, 'failed');
     assert.equal(runs.rows[0].output_snapshot, null);
   });
 
-  it('Creative Angle worker interruption/retry reuses identity, bounds attempts, finishes failed AI runs and supports cancellation', async () => {
+  it('CA-03 Creative Angle interruption and retry reuse identity and failed attempts never publish candidates', async () => {
     const f = await angleFixture(580);
     const accepted = await f.angles.generate(f.userId, f.projectId, 'interrupted', {});
     const job = (await f.repo.claim())!;
@@ -606,6 +862,10 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
       const state = await failed.getJob(f.userId, errorJob.jobId);
       assert.equal(state.attempt, attempt);
       assert.equal(state.state, attempt === 3 ? 'FAILED_FINAL' : 'FAILED_RETRYABLE');
+      const artifacts = await context.pool.query(
+        'select a.id from creative_angles a join ai_runs r on r.id=a.ai_run_id where r.job_id=$1', [errorJob.jobId],
+      );
+      assert.equal(artifacts.rowCount, 0);
       if (attempt < 3) await failed.retryJob(f.userId, errorJob.jobId);
     }
     await assert.rejects(failed.retryJob(f.userId, errorJob.jobId), (e: unknown) => e instanceof AppError && e.code === 'JOB_NOT_RETRYABLE');

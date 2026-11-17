@@ -135,22 +135,22 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   async putProduct(projectId: string, ownerUserId: string, input: PublicDto['ProductInput']) {
     if (!await ownedProject(this.database, projectId, ownerUserId)) return undefined;
     return this.database.transaction(async (transaction) => {
-      const [existing] = await transaction.select().from(products).where(eq(products.projectId, projectId)).limit(1);
-      const timestamp = now();
-      const [row] = existing
-        ? await transaction.update(products).set({ name: input.name, brand: input.brand, category: input.category, updatedAt: timestamp })
-          .where(eq(products.id, existing.id)).returning()
-        : await transaction.insert(products).values({ id: randomUUID(), projectId, name: input.name, brand: input.brand,
-          category: input.category, createdAt: timestamp, updatedAt: timestamp }).returning();
+      const createdAt = sql`statement_timestamp()`;
+      const fields = { name: input.name, brand: input.brand, category: input.category };
+      const [row] = await transaction.insert(products)
+        .values({ id: randomUUID(), projectId, ...fields, createdAt, updatedAt: createdAt })
+        .onConflictDoUpdate({ target: products.projectId, set: { ...fields, updatedAt: sql`clock_timestamp()` } })
+        .returning();
+      // The upsert holds the Product lock, so source history follows the serialized writes.
       const latest = await this.latestSource(transaction, row.id);
       if (!latest || canonical(latest.rawPayload) !== canonical(input)) {
         await transaction.insert(productSources).values({
           id: randomUUID(), productId: row.id, sourceType: input.sourceUrl ? 'url' : 'manual',
           sourceUrl: input.sourceUrl, rawPayload: input as Record<string, unknown>, scrapeStatus: 'provided',
-          createdBy: ownerUserId, createdAt: timestamp,
+          createdBy: ownerUserId, createdAt: sql`clock_timestamp()`,
         });
       }
-      await transaction.update(projects).set({ status: 'PRODUCT_READY', currentStage: '1', updatedAt: timestamp })
+      await transaction.update(projects).set({ status: 'PRODUCT_READY', currentStage: '1', updatedAt: row.updatedAt })
         .where(eq(projects.id, projectId));
       return productRecord(row, input);
     });
