@@ -339,7 +339,7 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | 2 | [`AIK-DB-01`](AIK-DB-01.md) (`ACCEPTED` 084ce80) | DB/BE | Migration `0008`, `schema.ts`, `scripts/db/inspect.ts`, `database/README.md`, test DB và kiểm kê | 1 và 1b |
 | 3 | [`AIK-BE-01`](AIK-BE-01.md) (`ACCEPTED` f0910dc) | BE | Module mã hóa, `CredentialStore` và adapter Postgres, event append-only. Test AIK-T01–T04, T15, T16, T19 (T17 chuyển sang `AIK-DB-01`) | 2 |
 | 4 | [`AIK-BE-02`](AIK-BE-02.md) (`ACCEPTED` 797e3a5) | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
-| 5 | [`AIK-BE-03`](AIK-BE-03.md) (đã viết, `READY`) | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
+| 5 | [`AIK-BE-03`](AIK-BE-03.md) (`ACCEPTED` 544327a) | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
 | 5b | `AIK-CONTRACT-03` | CONTRACT | Chuyển 4 operation của AIK-CONTRACT-01 sang `delivered` (bỏ marker `contract-only`, đổi registry, tính lại digest), bỏ nhãn `NOT IMPLEMENTED` trong Swagger | 5 |
 | 6 | `AIK-DB-APPLY-01` | DB/BE | `0007`/`0008` đã bị áp nhầm lên Neon child branch (sự cố ghi ở `AIK-DB-01`): xác minh chỉ đọc lịch sử migration và hash, `db:inspect` 27 bảng, xác nhận nhánh nào khác (shared-dev) còn cần áp; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
 | 7 | `AIK-GOV-CLOSE-01` | GOVERNANCE_POLICY | Rà lifecycle, cập nhật tài liệu thật sự cần, gỡ task tạm (xem Document retention) | 6 |
@@ -439,3 +439,5 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-17, viết `AIK-BE-03` (`READY`): 4 route admin khai báo đường dẫn đầy đủ trong `routes.ts` để công cụ contract
   thấy, probe bằng endpoint liệt kê model, giới hạn 5 / 60 s cho `POST /test`, luồng đầu cuối AIK-I01. Thêm dòng 5b
   `AIK-CONTRACT-03` (chuyển sang `delivered`), vì AIK-CONTRACT-01 giao việc đó cho "một task CONTRACT sau" mà kế hoạch chưa có.
+- 2026-11-17, `AIK-BE-03` `ACCEPTED` (544327a): 4 route admin chạy sau guard admin, 14 case PASS; contract vẫn `planned`.
+  Còn `AIK-CONTRACT-03`, `AIK-DB-APPLY-01`, `AIK-GOV-CLOSE-01`; TODO VERIFY T1 (`/models` của xkiro) còn mở.

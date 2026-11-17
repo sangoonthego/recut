@@ -356,6 +356,10 @@ contract vẫn `planned` tới `AIK-CONTRACT-03`.
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-17 544327a (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại: `db:test` 213/213, unit và
+  hồi quy 21/21, governance contract 49/49, `backend-architecture` 12/12, `boundaries:check`, `contracts:validate`/`check`,
+  lint; `npm test` và `test:governance` chỉ còn lỗi nền (1 và 34, cả 34 ở `docs-layout.test.mjs`). Còn mở: TODO VERIFY
+  endpoint `/models` của xkiro với dịch vụ thật.
 - 2026-11-17: viết task từ AI-KEYS-PLAN-01 và AIK-CONTRACT-01 sau khi AIK-BE-02 `ACCEPTED` (797e3a5); `READY`, chưa chạy.
   Audit H1–H11 làm khi viết task. Thêm F1–F9: route khai báo đường dẫn đầy đủ trong `routes.ts` để công cụ contract thấy
   (H3), guard admin tiêm từ `fastify-app.ts`, probe bằng endpoint liệt kê model, `PUT` lưu khi probe `ok` hoặc
