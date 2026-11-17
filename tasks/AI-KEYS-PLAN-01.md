@@ -341,7 +341,7 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | 4 | [`AIK-BE-02`](AIK-BE-02.md) (`ACCEPTED` 797e3a5) | BE | `ProviderKeyResolver`, `ProviderSource`, sửa ba service và `dispatchProvider`, route `auto` tính theo job, ghi sức khỏe, luật khởi động (D6). Test AIK-T05–T11 | 3 |
 | 5 | [`AIK-BE-03`](AIK-BE-03.md) (`ACCEPTED` 544327a) | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
 | 5b | [`AIK-CONTRACT-03`](AIK-CONTRACT-03.md) (`ACCEPTED` b370141) | CONTRACT | Chuyển 4 operation của AIK-CONTRACT-01 sang `delivered` (bỏ marker `contract-only`, đổi registry, tính lại digest), bỏ nhãn `NOT IMPLEMENTED` trong Swagger | 5 |
-| 6 | `AIK-DB-APPLY-01` | DB/BE | `0007`/`0008` đã bị áp nhầm lên Neon child branch (sự cố ghi ở `AIK-DB-01`): xác minh chỉ đọc lịch sử migration và hash, `db:inspect` 27 bảng, xác nhận nhánh nào khác (shared-dev) còn cần áp; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
+| 6 | [`AIK-DB-APPLY-01`](AIK-DB-APPLY-01.md) (đã viết, `READY`) | DB/BE | `0007`/`0008` đã bị áp nhầm lên Neon child branch (sự cố ghi ở `AIK-DB-01`): xác minh chỉ đọc lịch sử migration và hash, `db:inspect` 27 bảng, xác nhận nhánh nào khác (shared-dev) còn cần áp; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
 | 7 | `AIK-GOV-CLOSE-01` | GOVERNANCE_POLICY | Rà lifecycle, cập nhật tài liệu thật sự cần, gỡ task tạm (xem Document retention) | 6 |
 | — | `AIK-FE-01` (**hoãn**) | FE | Mục "AI providers" trong khu admin, test AIK-F01–F04. Chỉ làm khi có yêu cầu mới; phụ thuộc 5 và `ADMIN-FE-01` hoặc tuyến tối thiểu đã duyệt | 5 |
 
@@ -446,3 +446,6 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-18, `AIK-CONTRACT-03` `ACCEPTED` (b370141): 4 operation `delivered`, registry không còn entry `planned`. Mở phạm vi
   một dòng ở `api-contracts.test.mjs:177` (`aiProviders: {}`, tiền lệ `a2a5090`) vì spec bỏ sót test này. Còn `AIK-DB-APPLY-01`,
   `AIK-GOV-CLOSE-01`.
+- 2026-11-18, viết `AIK-DB-APPLY-01` (`READY`, chỉ đọc): ADMIN-DB-APPLY-01 ghi endpoint `ep-noisy-snow-b36io6e9` thuộc
+  `shared-dev`, trái với `current-state.md` (branch con). Bước đầu là xác định danh tính có thẩm quyền; nếu là shared-dev thì
+  `0007`/`0008` đã ở trên DB dùng chung từ 2026-11-16 và cần báo nhóm. Áp lên shared-dev (nếu đích là branch con) là task riêng.
