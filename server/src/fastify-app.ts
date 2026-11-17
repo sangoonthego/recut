@@ -9,7 +9,8 @@ import { registerGenerationContextRoutes, type GenerationContextService } from '
 import type { ListProjectsUseCase } from './modules/foundation/application/use-cases/list-projects';
 import { registerProjectListRoutes } from './modules/foundation/adapters/inbound/http/project-list-routes';
 import { AppError } from './shared/errors';
-import { registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, registerAdminJobsRoutes, registerAdminAiRunsRoutes, type AdminFeatureServices } from './modules/admin';
+import { isActiveAdmin, registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, registerAdminJobsRoutes, registerAdminAiRunsRoutes, type AdminFeatureServices } from './modules/admin';
+import { registerAiProviderAdminRoutes, type AiProviderAdminService } from './modules/ai-credentials';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -30,6 +31,7 @@ export interface FastifyAppServices {
   productMedia?: ProductMediaService;
   generationContext?: GenerationContextService;
   admin?: AdminFeatureServices;
+  aiProviders?: AiProviderAdminService;
 }
 
 export function buildFastifyApp(
@@ -45,6 +47,7 @@ export function buildFastifyApp(
   const controlScriptService = 'controlScript' in serviceOrServices ? serviceOrServices.controlScript : undefined;
   const projectListService = 'projectList' in serviceOrServices ? serviceOrServices.projectList : undefined;
   const adminServices = 'admin' in serviceOrServices ? serviceOrServices.admin : undefined;
+  const aiProvidersService = 'aiProviders' in serviceOrServices ? serviceOrServices.aiProviders : undefined;
   const jobService = async (ownerId: string, jobId: string) =>
     controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
       : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
@@ -66,6 +69,7 @@ export function buildFastifyApp(
     if (adminServices.aiRuns) registerAdminAiRunsRoutes(scoped, adminServices.aiRuns);
     if (adminServices.routes) await scoped.register(adminServices.routes);
   } });
+  if (aiProvidersService) registerAiProviderAdminRoutes(app, { service: aiProvidersService, isAdmin: isActiveAdmin });
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

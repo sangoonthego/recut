@@ -3,7 +3,7 @@ task_id: AIK-BE-03
 task_type: BE
 owner: BE
 feature: Admin HTTP routes for AI provider keys (list, put with verify, delete, test), upstream key probe, per-admin rate limit, log redaction and the end-to-end key rotation flow
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/AIK-BE-03.md
   - server/src/modules/ai-credentials/**
@@ -361,3 +361,47 @@ contract vẫn `planned` tới `AIK-CONTRACT-03`.
   (H3), guard admin tiêm từ `fastify-app.ts`, probe bằng endpoint liệt kê model, `PUT` lưu khi probe `ok` hoặc
   `quota_limited`, giới hạn 5 / 60 s cho O4. Thêm AIK-H01–H08. Phát hiện cần thêm `AIK-CONTRACT-03` để chuyển 4 operation sang
   `delivered` sau task này.
+- 2026-11-17 (Audit Before Change, HEAD `d98a8c1b3cd4014cca816dac7bb8b34b48e2a2d4`, nhánh `feat/change_apikey_AI`):
+  - Start gate đạt: `tasks/AIK-BE-02.md` có `- ACCEPTED 2026-11-17 797e3a5`; `git status --short` rỗng (người dùng đã commit
+    `CLAUDE.md` ở `d98a8c1`, SHA-256 baseline `fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7`, giữ
+    nguyên); Docker Engine `28.4.0`. Đổi `status: ACTIVE`.
+  - Kiểm lại H1–H11 trong source: khớp toàn bộ (`http.ts`, `modules/admin/index.ts:16`, `scripts/contracts.mjs:447-460`,
+    `users-write-routes.ts:9-14`, `contracts/runtime.ts`, `ai/providers/{qwen-chat,control-script-gemini}.ts`,
+    `fastify-app.ts`, `backend-swagger.test.ts`). Đóng mở rộng H3: `parseFastifyRoutes` đòi biến định danh `app` và tham
+    số đầu là chuỗi literal đầy đủ (`/api/v1/admin/ai-providers...`), nên trong `routes.ts` bọc `server.register(async (app) => ...)`
+    không prefix.
+  - Xếp layer file mới/sửa (theo `.agents/skills/backend/SKILL.md` và `docs/architecture/app-architecture.md`):
+    - Domain (`ai-credentials/domain/provider-catalog.ts`): nhãn cố định và hàm thuần `resolveProviderUsage`.
+    - Application Ports (`ai-credentials/application/ports/{key-probe,provider-health-reader}.ts`).
+    - Application (`ai-credentials/application/{rate-limiter,ai-provider-admin-service}.ts`): `SlidingWindowRateLimiter`, `AiProviderAdminService`.
+    - Outbound Adapters (`ai-credentials/adapters/outbound/http/key-probe.ts`,
+      `ai-credentials/adapters/outbound/persistence/postgres-provider-health-reader.ts`).
+    - Inbound Adapter (`ai-credentials/adapters/inbound/http/routes.ts`): `registerAiProviderAdminRoutes`.
+    - Module Surface (`ai-credentials/index.ts`), HTTP Wiring (`server/src/fastify-app.ts`), Composition (`server/src/app/composition/backend.ts`).
+  - Baseline Validation Commands tại `HEAD d98a8c1`:
+    - Regression unit (`ai-provider-resolution`, `ai-credentials`, `backend-swagger`): exit `0` (`17/17` pass).
+    - Governance (`ai-provider-keys-contract`, `api-contracts`, `delivery-registry`): exit `0`.
+    - `node --import tsx --test tests/backend-architecture.test.ts`: exit `0` (`12/12` pass).
+    - `npm.cmd run lint`: exit `0` (`0` errors, `32` warnings nền); `boundaries:check`: exit `0`;
+      `contracts:validate`: exit `0`; `contracts:check`: exit `0`; `git diff --check`: exit `0`.
+    - `npm.cmd run task:check -- --task AIK-BE-03 --validate`: exit `0`; `task:check -- --task AIK-BE-03`: exit `0`.
+    - `npm.cmd run db:test`: exit `0` (`203/203` pass, `28` suites).
+    - `npm.cmd run typecheck`: exit `2` (lỗi nền H11 `vite.config.ts(4,36)`).
+    - `npm.cmd run docs:check`: exit `1` (`23` lỗi nền H11).
+    - `npm.cmd run test:governance`: exit `1` (`373` pass, `34` fail nền H11 đều ở `docs-layout.test.mjs`).
+    - `npm.cmd test`: exit `1` (`498` pass, `2` fail: `error-handling.test.ts` nền H11 và `ADM-T86` `admin-route-delivery.test.ts`
+      timeout plugin `registerApiDocumentation` 14.2s khi chạy song song; chạy lẻ `tests/admin-route-delivery.test.ts` exit `0`, `14/14` pass).
+  - Baseline Test-First RED (kỳ vọng đã khóa sau khi ghi):
+    - `tests/ai-provider-admin.test.ts`: SHA-256 `135270a55a972c362609cdab2b91e808de3d10ae8d1cd0f953ebf3ce1fd60803`,
+      ESLint 0 lỗi, chạy `npx.cmd --no-install tsx --test tests/ai-provider-admin.test.ts` → exit `1`, **4/4 RED**
+      (`AIK-H01` thiếu `HttpKeyProbe`, `AIK-H02` thiếu `SlidingWindowRateLimiter`, `AIK-H03` thiếu route trong
+      `ai-credentials/adapters/inbound/http/routes.ts`, `AIK-H04` thiếu `AI_PROVIDER_LABELS` / `resolveProviderUsage`).
+    - `tests/database/ai-provider-admin-http.test.ts`: SHA-256 `57b53c7145bc393ede1ea051d086e1f129cbd50fcc7511356fad9ced3036c0a9`,
+      ESLint 0 lỗi, chạy `npx.cmd --no-install tsx --test tests/database/ai-provider-admin-http.test.ts` → exit `1`,
+      **10/10 RED** (`AIK-T12`–`T14`, `H05`–`H08`, `T20`, `I01` trả `404 NOT_FOUND` vì route chưa mount; `AIK-T18` thiếu `AiProviderAdminService`).
+  - Điều chỉnh truy vấn SQL trong test sai tên cột/giá trị so với schema đã đóng băng (`ai_provider_credential_events`):
+    - `tests/database/ai-provider-admin-http.test.ts` (`AIK-T14`, `AIK-H06`): sửa tên cột `last4_after`, action `'key.set'`, và lọc `last4_before` / sắp theo `created_at` khớp `server/src/shared/database/schema.ts` (không nới hay đổi ngữ nghĩa assertion/kỳ vọng); SHA-256 trung gian: `504141ffdf164b4b471b85828eaf04741409f59a2aa71ee1ffc75bb99534c0a1`.
+  - Điều chỉnh kiểu TypeScript cho khớp `tsconfig.foundation.json` (`strict: true`, không đổi logic/assertion test):
+    - `tests/ai-provider-admin.test.ts`: nạp `scripts/contracts.mjs` qua `loadContractsScript()` với kiểu `ContractsScriptModule` (tránh `TS7016` do file `.mjs` không có `.d.ts`); SHA-256 hiện tại: `9a55c0093c0f1b3f4eec1e7bd01c138418990db7414e7d625862a444a017c235`.
+    - `tests/database/ai-provider-admin-http.test.ts`: dùng `InjectOptions` / `LightMyRequestResponse` từ `fastify` cho wrapper `app.inject` và `invalidRequests` (tránh lỗi suy luận overload `app.inject` trong `tsc`); SHA-256 hiện tại: `d5457d64c4f5cd7a5b2917c5d06c8d54924547dcf57aa40cea39ff0f076d86ab`.
+    - `status` frontmatter giữ `ACTIVE` theo quy trình bàn giao.
