@@ -252,6 +252,10 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report), kèm:
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-18 b370141 (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại: AIK-C/D 20/20,
+  `api-contracts` + `delivery-registry` + `asset-content-contract` 40/40 (một lần timeout 15 s do `tsx` khởi động lạnh, chạy lại
+  pass hai lần), `backend-swagger` + `ai-provider-admin` 9/9, `contracts:validate`/`check`, `boundaries:check`; `test:governance`
+  và `npm test` chỉ còn lỗi nền (34 ở `docs-layout.test.mjs` và 1).
 - 2026-11-17, **gỡ HARD_STOP theo quyết định người dùng** ("Đồng ý mở phạm vi"): agent dừng đúng vì
   `api-contracts.test.mjs:166` báo `Missing implemented route: /api/v1/admin/ai-providers` sau khi 4 operation thành
   `delivered`; nguyên nhân là service giả ở dòng 177 không truyền `aiProviders` nên `fastify-app.ts` không đăng ký route AIK.
