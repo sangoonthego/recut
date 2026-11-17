@@ -23,6 +23,19 @@ import { GeminiControlScriptProvider } from '../../../../ai/providers/control-sc
 import { QwenControlScriptProvider } from '../../../../ai/providers/control-script-qwen';
 import { ControlScriptService, PostgresControlScriptRepository, createScriptResultBoundary,
   createFakeScriptProvider, wrapControlScriptProvider, hasActiveScriptWork, type ScriptProvider } from '../../modules/control-script';
+import {
+  AesGcmCredentialCipher,
+  CredentialService,
+  PostgresCredentialStore,
+  PostgresProviderHealthRecorder,
+  ProviderKeyResolver,
+  loadCredentialMasterKey,
+} from '../../modules/ai-credentials';
+import {
+  createAngleProviderSource,
+  createProductProviderSource,
+  createScriptProviderSource,
+} from '../../integrations/ai/provider-sources';
 import type { GenerationContextService, ProductImageSource } from '../../modules/generation-context';
 import { createGenerationContextService, type GenerationImageReader } from './generation-context';
 
@@ -35,6 +48,10 @@ export interface BackgroundWorker {
 export interface BackendComposition {
   services: FastifyAppServices;
   workers: readonly BackgroundWorker[];
+  readonly aiCredentials?: {
+    readonly service: CredentialService;
+    readonly resolver: ProviderKeyResolver;
+  };
 }
 
 /** In-process, read-only GenerationContextV1 assembly; no public route is registered for it. */
@@ -46,6 +63,10 @@ export interface ComposeBackendOptions {
   readonly controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
   readonly images?: ProductImageSource;
   readonly productMedia?: GenerationImageReader;
+  readonly aiProviders?: {
+    readonly fetch?: typeof globalThis.fetch;
+    readonly ttlMs?: number;
+  };
 }
 
 export function createFoundationRepository(database: RecutDatabase): PostgresFoundationRepository {
@@ -83,24 +104,79 @@ export function composeBackend(
   env: NodeJS.ProcessEnv = process.env,
   options: ComposeBackendOptions = {},
 ): BackendComposition & GenerationContextComposition {
+  const masterKey = loadCredentialMasterKey(env.RECUT_CREDENTIAL_KEY);
   const close = (runId: string, latencyMs: number) => closeUnavailableRun(database, runId, latencyMs);
-  const products = env.RECUT_AI_PROVIDER?.trim().toLowerCase() === 'auto'
-    ? modelRouteConfigs('product', env).map(config => new QwenProductIntelligenceProvider(config)) : [];
-  const angles = env.RECUT_ANGLE_PROVIDER?.trim().toLowerCase() === 'auto'
-    ? modelRouteConfigs('angle', env).map(config => new QwenCreativeAngleProvider(config)) : [];
-  const scripts = !options.controlScript?.provider && env.RECUT_SCRIPT_PROVIDER?.trim().toLowerCase() === 'auto'
-    ? modelRouteConfigs('script', env).map(config => wrapControlScriptProvider(new QwenControlScriptProvider(config))) : [];
-  const productProfile = new ProductProfileApplicationService(foundation,
-    new PostgresProductProfileRepository(database, hasActiveScriptWork), products[0] ?? productIntelligenceProvider(env),
-    products.length ? { backups: products.slice(1), close } : undefined);
+
+  let aiCredentials: BackendComposition['aiCredentials'];
+  let productProfile: ProductProfileApplicationService;
+  let creativeAngle: CreativeAngleApplicationService;
+  let controlScript: ControlScriptService;
+
+  if (!masterKey) {
+    // E1: preserve the exact legacy static startup path and touch zero AIK tables when the key store is disabled.
+    const products = env.RECUT_AI_PROVIDER?.trim().toLowerCase() === 'auto'
+      ? modelRouteConfigs('product', env).map(config => new QwenProductIntelligenceProvider(config)) : [];
+    const angles = env.RECUT_ANGLE_PROVIDER?.trim().toLowerCase() === 'auto'
+      ? modelRouteConfigs('angle', env).map(config => new QwenCreativeAngleProvider(config)) : [];
+    const scripts = !options.controlScript?.provider && env.RECUT_SCRIPT_PROVIDER?.trim().toLowerCase() === 'auto'
+      ? modelRouteConfigs('script', env).map(config => wrapControlScriptProvider(new QwenControlScriptProvider(config))) : [];
+    productProfile = new ProductProfileApplicationService(foundation,
+      new PostgresProductProfileRepository(database, hasActiveScriptWork), products[0] ?? productIntelligenceProvider(env),
+      products.length ? { backups: products.slice(1), close } : undefined);
+    creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
+      angles[0] ?? creativeAngleProviderFactory(env), angles.length ? { backups: angles.slice(1), close } : undefined);
+    const scriptProvider = options.controlScript?.provider
+      ? wrapControlScriptProvider(options.controlScript.provider) : scripts[0] ?? environmentScriptProvider(env);
+    controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
+      scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
+      scripts.length ? { backups: scripts.slice(1), close } : undefined);
+  } else {
+    const credentialService = new CredentialService(
+      new AesGcmCredentialCipher(masterKey),
+      new PostgresCredentialStore(database),
+    );
+    const resolver = new ProviderKeyResolver({
+      readStored: provider => credentialService.readKey(provider),
+      envKeys: {
+        xkiro: env.XKIRO_API_KEY,
+        groq: env.GROQ_API_KEY,
+        openai: env.OPENAI_API_KEY,
+        gemini: env.GEMINI_API_KEY,
+      },
+      ttlMs: options.aiProviders?.ttlMs,
+    });
+    const healthRecorder = new PostgresProviderHealthRecorder(database);
+    const sourceDeps = { resolver, healthRecorder, fetch: options.aiProviders?.fetch };
+    const productSource = createProductProviderSource(env, sourceDeps);
+    const angleSource = createAngleProviderSource(env, sourceDeps);
+    const scriptSource = options.controlScript?.provider
+      ? wrapControlScriptProvider(options.controlScript.provider)
+      : createScriptProviderSource(env, sourceDeps);
+    productProfile = new ProductProfileApplicationService(
+      foundation,
+      new PostgresProductProfileRepository(database, hasActiveScriptWork),
+      productSource,
+      undefined,
+      { close },
+    );
+    creativeAngle = new CreativeAngleApplicationService(
+      new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
+      angleSource,
+      undefined,
+      { close },
+    );
+    controlScript = new ControlScriptService(
+      new PostgresControlScriptRepository(database),
+      scriptSource,
+      createScriptResultBoundary(),
+      { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
+      undefined,
+      { close },
+    );
+    aiCredentials = { service: credentialService, resolver };
+  }
+
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
-  const creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
-    angles[0] ?? creativeAngleProviderFactory(env), angles.length ? { backups: angles.slice(1), close } : undefined);
-  const scriptProvider = options.controlScript?.provider
-    ? wrapControlScriptProvider(options.controlScript.provider) : scripts[0] ?? environmentScriptProvider(env);
-  const controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
-    scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
-    scripts.length ? { backups: scripts.slice(1), close } : undefined);
   const userWriter = new PostgresAdminUserWriter(database), auditRepository = new PostgresAdminAuditRepository(database);
   const userReader = new PostgresAdminUserReader(database);
   const statsReader = new PostgresAdminStatsReader(database);
@@ -113,6 +189,7 @@ export function composeBackend(
       stats: new AdminStatsService(statsReader), overview: new GetOverview(statsReader),
       jobs: new AdminJobsService(opsReader), aiRuns: new AdminAiRunsService(opsReader),
     } },
+    ...(aiCredentials ? { aiCredentials } : {}),
     generationContext: createGenerationContextService(
       { creativeAngle, controlScript },
       { images: options.images, productMedia: options.productMedia },

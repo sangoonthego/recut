@@ -9,6 +9,12 @@ import { ProductProfileConfirmationError, ProductProfileJobStateError } from '..
 import { AppError } from '../../shared/errors';
 import { dispatchProvider, type ProviderRoute } from '../../shared/kernel/provider-route';
 import {
+  fixedProviderSource,
+  isProviderSource,
+  isProviderUnavailableCredentialError,
+  type ProviderSource,
+} from '../../shared/kernel/provider-source';
+import {
   executeValidatedProductIntelligence,
   ProductIntelligenceConfigurationError,
   ProductIntelligenceOutputError,
@@ -65,13 +71,19 @@ function assertEvidenceBackedFacts(input: AiDto['ProductIntelligenceInput'], out
 
 export class ProductProfileApplicationService {
   private working = false;
+  private readonly source: ProviderSource<ProductIntelligenceProvider>;
+  private readonly closeRoute?: (runId: string, latencyMs: number) => Promise<void>;
 
   constructor(
     private readonly foundation: FoundationRepository,
     private readonly profiles: ProductProfileRepository,
-    private readonly provider: ProductIntelligenceProvider,
+    private readonly provider: ProductIntelligenceProvider | ProviderSource<ProductIntelligenceProvider>,
     private readonly route?: ProviderRoute<ProductIntelligenceProvider>,
-  ) {}
+    routeOptions?: { readonly close?: (runId: string, latencyMs: number) => Promise<void> },
+  ) {
+    this.source = isProviderSource(provider) ? provider : fixedProviderSource(provider, route?.backups);
+    this.closeRoute = route?.close ?? routeOptions?.close;
+  }
 
   async createProject(ownerUserId: string, key: string, request: PublicDto['CreateProjectRequest']) {
     validateContract('CreateProjectRequest', request);
@@ -127,7 +139,7 @@ export class ProductProfileApplicationService {
       const accepted: PublicDto['JobAccepted'] = {
         jobId: value.id,
         statusUrl: `/api/v1/jobs/${value.id}`,
-        simulated: this.provider.descriptor.simulated,
+        simulated: this.source.simulated,
       };
       return accepted;
     } catch (error) {
@@ -221,7 +233,11 @@ export class ProductProfileApplicationService {
       let runId: string | undefined;
       let startedAt = performance.now();
       try {
-        const { output, descriptor } = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+        const selection = await this.source.acquire();
+        const route: ProviderRoute<ProductIntelligenceProvider> | undefined = selection.routed
+          ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
+          : undefined;
+        const { output, descriptor } = await dispatchProvider(selection.primary, route, async (provider, started) => {
           runId = undefined;
           const run = await this.profiles.createProductIntelligenceRun(job, input, provider.descriptor);
           runId = run.id;
@@ -235,13 +251,24 @@ export class ProductProfileApplicationService {
           [product.name, product.brand, product.category],
         )) throw new AppError(422, 'AI_IDENTITY_MISMATCH', 'Product Intelligence output does not match the Product.');
         assertEvidenceBackedFacts(input, output);
-        if (output.provenance.provider !== descriptor.provider || (this.route && output.provenance.modelVersion !== descriptor.modelVersion)
+        if (output.provenance.provider !== descriptor.provider || (selection.routed && output.provenance.modelVersion !== descriptor.modelVersion)
           || output.provenance.simulated !== descriptor.simulated) {
           throw new AppError(422, 'AI_PROVENANCE_MISMATCH', 'Provider provenance does not match the configured adapter.');
         }
         await this.profiles.completeProductProfile({ jobId: job.id, aiRunId: runId, output,
           latencyMs: Math.max(0, Math.round(performance.now() - startedAt)) });
       } catch (error) {
+        if (isProviderUnavailableCredentialError(error)) {
+          await this.profiles.failProductProfileJob(
+            job,
+            undefined,
+            'AI_PROVIDER_NOT_CONFIGURED',
+            'AI provider credentials are not configured.',
+            true,
+            Math.max(0, Math.round(performance.now() - startedAt)),
+          );
+          return true;
+        }
         const final = error instanceof ContractViolation || error instanceof AppError
           || error instanceof ProductIntelligenceOutputError || error instanceof ProductIntelligenceConfigurationError;
         const code = error instanceof ContractViolation ? 'AI_SCHEMA_INVALID'

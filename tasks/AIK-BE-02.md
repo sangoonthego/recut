@@ -3,7 +3,7 @@ task_id: AIK-BE-02
 task_type: BE
 owner: BE
 feature: Per-job AI provider key resolution (DB then env), provider sources for Product Profile, Creative Angle and Control Script, per-job auto routes, provider health recording and the D6 startup rule
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/AIK-BE-02.md
   - server/src/modules/ai-credentials/**
@@ -391,3 +391,53 @@ env), luật khởi động D6, bảng sức khỏe được ghi; `RECUT_CREDENT
   làm khi viết task. Đóng TODO VERIFY của kế hoạch: T2 (phân loại sức khỏe ở tầng `fetch`, không sửa `ai/`), T3 (mã lỗi
   Job là chuỗi tự do, đã ghi ở `contracts/README.md`), T4 (test khởi động hiện có đều chạy với kho tắt nên giữ nguyên).
   Thêm E1–E6 và AIK-B05–B08.
+- 2026-11-17 (Audit Before Change, HEAD `41484db5fb202e1828fe6aa8a2ef54377a094bfc`, nhánh `feat/change_apikey_AI`):
+  - Start gate đạt: `tasks/AIK-BE-01.md` có `- ACCEPTED 2026-11-16 f0910dc`; `git status --short` chỉ có ` M CLAUDE.md`
+    (SHA-256 `fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7`, giữ nguyên); Docker Engine `28.4.0`.
+  - Đã chụp snapshot phạm vi sạch tại `scope/AIK-BE-02/baseline-20261116.json` (exit `0`). Đổi `status: ACTIVE`.
+  - Kiểm tra lại R1–R12 trên source: mọi đường dẫn/hành vi R1–R11 khớp. Bổ sung audit khi đọc test hồi quy:
+    `tests/backend-architecture.test.ts:81-82`, `tests/backend-control-script-provider.test.ts:25-26` và
+    `tests/backend-qwen-script-provider.test.ts:54` đọc `service.provider.descriptor` khi kho key tắt (E1); vì vậy
+    ba service giữ nguyên trường `this.provider` theo đúng đối số truyền vào và dùng `this.source` (`ProviderSource<T>`)
+    nội bộ, bảo toàn tương thích 100% khi nhận instance provider.
+  - Xếp layer file mới/sửa (theo `.agents/skills/backend/SKILL.md` và `docs/architecture/app-architecture.md`):
+    - Domain (`ai-credentials/domain/provider-health.ts`): phân loại thuần trạng thái HTTP/lỗi fetch.
+    - Application Ports (`ai-credentials/application/ports/provider-health-recorder.ts`): interface `ProviderHealthRecorder`.
+    - Application (`ai-credentials/application/provider-key-resolver.ts`): `ProviderKeyResolver`.
+    - Outbound Adapters (`ai-credentials/adapters/outbound/http/observed-fetch.ts`,
+      `ai-credentials/adapters/outbound/persistence/postgres-provider-health-recorder.ts`): `createObservedFetch`, `PostgresProviderHealthRecorder`.
+    - Module Public Surface (`ai-credentials/index.ts`): export tường minh các symbol mới.
+    - Shared Kernel (`server/src/shared/kernel/provider-source.ts`): thuần type + helper không import ngoài kernel.
+    - Integration (`server/src/integrations/ai/{openai-product-intelligence.ts,model-route.ts,provider-sources.ts}`).
+    - Application Services (`generate-product-profile/service.ts`, `creative-angle/service.ts`, `control-script-service.ts`).
+    - Composition (`server/src/app/composition/backend.ts`).
+  - Baseline Validation Commands (trước khi sửa/thêm test):
+    - 8 file test hồi quy unit (`qwen-product-profile`, `creative-angle`, `backend-control-script-provider`,
+      `backend-qwen-script-provider`, `groq-demo`, `job-regression`, `product-profile`, `ai-credentials`): exit `0` (`70/70` pass).
+    - `node --import tsx --test tests/backend-architecture.test.ts`: exit `0` (`12/12` pass).
+    - `npm.cmd run db:test`: exit `0` (`197/197` pass, 27 suites).
+    - `npm.cmd test`: exit `1` (`493` pass, `1` fail nền R12 ở `tests/error-handling.test.ts`, `2` skip Cloudinary).
+    - `npm.cmd run typecheck` & `tsc --noEmit -p tsconfig.foundation.json`: exit `2` (chỉ lỗi nền R12 `vite.config.ts(4,36)`).
+    - `npm.cmd run lint`: exit `0` (`0` errors, `32` warnings nền); `boundaries:check`: exit `0`;
+      `contracts:validate`: exit `0`; `contracts:check`: exit `0`; `git diff --check`: exit `0`;
+      `docs:check`: exit `1` (`23` lỗi nền R12); `task:check --validate`: exit `0`; `task:check`: exit `1` (chỉ `CLAUDE.md`).
+  - Baseline Test-First RED (kỳ vọng đã khóa sau khi ghi):
+    - `tests/ai-provider-resolution.test.ts`: SHA-256 `017198e9f180c215ee427f888c4ceeb8e93ab816d0efea9c2873a9bf999c425b`,
+      chạy `npx.cmd --no-install tsx --test tests/ai-provider-resolution.test.ts` → exit `1`, **6/6 RED**
+      (`AIK-T05`, `AIK-T06`, `AIK-B06` thiếu `ProviderKeyResolver`; `AIK-T11` thiếu `createObservedFetch`;
+      `AIK-T09` `composeBackend` vẫn đòi `XKIRO_API_KEY`; `AIK-B05` thiếu `shared/kernel/provider-source.ts`).
+    - `tests/database/ai-provider-runtime.test.ts`: SHA-256 `1798ce00fdeb9b9754c1ea68bece7bc8bedb73988c385d89e3b0da216330a30f`,
+      chạy `npx.cmd --no-install tsx --test tests/database/ai-provider-runtime.test.ts` → exit `1`, **5/6 RED**
+      (`AIK-T07`, `AIK-T08`, `AIK-T10` fail startup thiếu key khi `RECUT_CREDENTIAL_KEY` bật; `AIK-T11 (DB)` thiếu
+      `PostgresProviderHealthRecorder`; `AIK-B08` nhận `FAILED_FINAL`/`AI_PROVIDER_CONFIGURATION` thay vì
+      `FAILED_RETRYABLE`/`AI_PROVIDER_NOT_CONFIGURED`) và **1/6 PASS** (`AIK-B07` kiểm bất biến E1 kho tắt).
+  - Triển khai & chỉnh test sau khóa kỳ vọng:
+    - Sửa nhỏ ở `tests/database/ai-provider-runtime.test.ts` (`1798ce00fdeb9b9754c1ea68bece7bc8bedb73988c385d89e3b0da216330a30f`
+      → `55889526750b756ad934a2a1615973029386692feb04691e9f67af0e23abaf49`): đổi `let composition!` sang
+      `const runtimeRef` + `const composition` trong `AIK-T07` để hết lỗi ESLint `prefer-const`; giữ nguyên toàn bộ kỳ vọng.
+    - `tests/ai-provider-resolution.test.ts` giữ nguyên SHA-256 `017198e9f180c215ee427f888c4ceeb8e93ab816d0efea9c2873a9bf999c425b`.
+    - Phát hiện biên lục giác: `control-script-service.ts` thuộc `application/` nên không được import trực tiếp từ
+      `modules/ai-credentials` (`boundaries:check`). Đã đặt `isProviderUnavailableCredentialError` tại
+      `shared/kernel/provider-source.ts` để cả ba service xử lý đồng nhất `ProviderNotConfiguredError` và `CredentialDecryptError`
+      thành `FAILED_RETRYABLE` / `AI_PROVIDER_NOT_CONFIGURED` mà không vi phạm ranh giới module.
+    - Trạng thái giữ nguyên `ACTIVE`, chờ kiểm chứng toàn phần trước khi dừng báo cáo.

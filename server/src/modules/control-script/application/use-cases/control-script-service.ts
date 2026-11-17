@@ -5,12 +5,29 @@ import { ScriptProviderFailure } from '../ports/provider';
 import { safeScriptFailureDiagnostic, type ScriptFailureDiagnostic } from '../../domain/failure-diagnostic';
 import type { ScriptResultBoundary } from '../ports/result-boundary';
 import { dispatchProvider, type ProviderRoute } from '../../../../shared/kernel/provider-route';
+import {
+  fixedProviderSource,
+  isProviderSource,
+  isProviderUnavailableCredentialError,
+  type ProviderSource,
+} from '../../../../shared/kernel/provider-source';
 
 export class ControlScriptService {
   private working = false;
-  constructor(private readonly repository: ControlScriptRepository,
-    private readonly provider: ScriptProvider, private readonly boundary: ScriptResultBoundary,
-    private readonly options: { timeoutMs: number }, private readonly route?: ProviderRoute<ScriptProvider>) {}
+  private readonly source: ProviderSource<ScriptProvider>;
+  private readonly closeRoute?: (runId: string, latencyMs: number) => Promise<void>;
+
+  constructor(
+    private readonly repository: ControlScriptRepository,
+    private readonly provider: ScriptProvider | ProviderSource<ScriptProvider>,
+    private readonly boundary: ScriptResultBoundary,
+    private readonly options: { timeoutMs: number },
+    private readonly route?: ProviderRoute<ScriptProvider>,
+    routeOptions?: { readonly close?: (runId: string, latencyMs: number) => Promise<void> },
+  ) {
+    this.source = isProviderSource(provider) ? provider : fixedProviderSource(provider, route?.backups);
+    this.closeRoute = route?.close ?? routeOptions?.close;
+  }
 
   validateGenerationKey(key: string) {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(key))
@@ -20,7 +37,7 @@ export class ControlScriptService {
   async generate(ownerId: string, projectId: string, key: string) {
     this.validateGenerationKey(key);
     const { jobId } = await this.repository.accept(projectId, ownerId, key);
-    return { jobId, statusUrl: '/api/v1/jobs/' + jobId, simulated: this.provider.descriptor.simulated };
+    return { jobId, statusUrl: '/api/v1/jobs/' + jobId, simulated: this.source.simulated };
   }
   getState(ownerId: string, projectId: string) {
     return this.repository.getState(projectId, ownerId);
@@ -57,18 +74,22 @@ export class ControlScriptService {
       let runId: string | undefined;
       let responseMetadata: ReturnType<NonNullable<ScriptProvider['diagnosticFor']>>;
       let startedAt = performance.now();
-      let activeProvider = this.provider;
+      let activeProvider: ScriptProvider | undefined;
       const expiresAt = startedAt + this.options.timeoutMs;
       const timeout = new Error('Control Script attempt timed out.');
       try {
-        const result = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+        const selection = await this.source.acquire();
+        const route: ProviderRoute<ScriptProvider> | undefined = selection.routed
+          ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
+          : undefined;
+        const result = await dispatchProvider(selection.primary, route, async (provider, started) => {
           activeProvider = provider;
           runId = undefined;
           runId = await this.repository.beginRun(job, snapshot, provider.descriptor, this.options.timeoutMs);
           if (!runId) return undefined;
           started(runId);
           startedAt = performance.now();
-          const remaining = this.route ? expiresAt - startedAt : this.options.timeoutMs;
+          const remaining = selection.routed ? expiresAt - startedAt : this.options.timeoutMs;
           if (remaining <= 0) throw timeout;
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
@@ -83,10 +104,13 @@ export class ControlScriptService {
         if (!result || !runId) return true;
         await this.repository.complete(job, runId, result, Math.round(performance.now() - startedAt));
       } catch (error) {
-        const code = error instanceof ScriptBoundaryError || error instanceof ScriptProviderFailure ? error.code
-          : error === timeout ? 'AI_PROVIDER_ERROR' : 'INTERNAL_ERROR';
-        const retryable = error instanceof ScriptBoundaryError ? false
-          : error instanceof ScriptProviderFailure ? error.retryable : true;
+        const credentialUnavailable = isProviderUnavailableCredentialError(error);
+        const code = credentialUnavailable ? 'AI_PROVIDER_NOT_CONFIGURED'
+          : error instanceof ScriptBoundaryError || error instanceof ScriptProviderFailure ? error.code
+            : error === timeout ? 'AI_PROVIDER_ERROR' : 'INTERNAL_ERROR';
+        const retryable = credentialUnavailable ? true
+          : error instanceof ScriptBoundaryError ? false
+            : error instanceof ScriptProviderFailure ? error.retryable : true;
         const directDiagnostic = error instanceof ScriptBoundaryError || error instanceof ScriptProviderFailure
           ? error.diagnostic : undefined;
         const inferred = error === timeout ? { category: 'timeout' }
@@ -96,7 +120,8 @@ export class ControlScriptService {
               : error instanceof ScriptBoundaryError && error.code === 'AI_SCRIPT_OUTPUT_INVALID'
                 ? { category: 'semantic-invalid', ...responseMetadata }
                 : undefined;
-        const diagnostic: ScriptFailureDiagnostic | undefined = ['xkiro-qwen', 'groq'].includes(activeProvider.descriptor.provider)
+        const diagnostic: ScriptFailureDiagnostic | undefined = activeProvider
+          && ['xkiro-qwen', 'groq'].includes(activeProvider.descriptor.provider)
           ? safeScriptFailureDiagnostic(inferred) : undefined;
         try {
           await this.repository.fail(job, runId, code, retryable,
