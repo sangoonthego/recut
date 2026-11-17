@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg18-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${RECUT_CS13_DB_PASSWORD:?task-owned password required}
+      POSTGRES_DB: recut_cs13_test
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql:size=512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d recut_cs13_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 45
