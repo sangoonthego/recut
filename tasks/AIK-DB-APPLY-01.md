@@ -251,6 +251,11 @@ hash, `xmin` dòng 8–9), kết quả so snapshot, trigger, số dòng, phiên 
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-18 b0e1d7d (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại độc lập bằng kết nối chỉ đọc riêng
+  (chặn host, `transaction_read_only = on`): `neon.branch_id = br-sweet-boat-b3p9u3p9` (shared-dev), 9 dòng sổ cái khớp hash,
+  27 bảng, ba bảng AIK rỗng, hai trigger events bật; `db:inspect` 27 bảng. Bản thông báo nhóm do phiên chính soạn trong chat (agent
+  không đưa nội dung); chủ repo tự gửi. NEON_ENDPOINT_BRANCH=SHARED_DEV, NEON_WRITES_PERFORMED=NO, SHARED_DEV_NEEDS_APPLY=NO,
+  TEAM_NOTICE_REQUIRED=YES.
 - 2026-11-18: viết task theo dòng 6 của AI-KEYS-PLAN-01 sau khi AIK-CONTRACT-03 `ACCEPTED` (b370141); `READY`, chưa chạy, chưa chạm
   Neon. Khi viết phát hiện mâu thuẫn: ADMIN-DB-APPLY-01 ghi endpoint `ep-noisy-snow-b36io6e9` thuộc `shared-dev`
   (`br-sweet-boat-b3p9u3p9`), còn `current-state.md` gọi đích của `.env` là branch con. Vì vậy xác định danh tính có thẩm quyền là
