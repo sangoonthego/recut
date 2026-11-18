@@ -104,6 +104,7 @@ it('secondary regeneration clears tentative selection and renders the new backen
   expect(screen.getByTestId('angle-confirm')).toBeEnabled();
   expect(screen.getByTestId('angle-generate')).toHaveTextContent('Tạo lại 3 hướng');
   fireEvent.click(screen.getByTestId('angle-generate'));
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo lại 3 hướng', exact: true }));
   await waitFor(() => expect(screen.getAllByTestId('angle-card')[0]).toHaveAttribute('data-angle-id', 'angle-0-new'));
   expect(screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true')).toHaveLength(0);
   expect(screen.getByTestId('angle-confirm')).toBeDisabled();

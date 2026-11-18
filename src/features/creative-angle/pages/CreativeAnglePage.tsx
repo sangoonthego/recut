@@ -2,6 +2,8 @@ import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, Eye, FlaskConical, Info, Lightbulb, Loader2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { useAngleWorkspace } from '../queries/use-angle-workspace';
 import { supportReference, toUserFacingError, type UserErrorContext } from '@/api/errors';
@@ -21,8 +23,10 @@ export function CreativeAnglePage() {
 
 export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
   const { state, data, loadError, confirm, jobAction, setSelection, pending, confirmed, selectedId,
-    canConfirm, canContinue, selectionLocked, referenceMismatch, mutationError, mutationContext, runGeneration, advance, runJobAction } = useAngleWorkspace(projectId);
+    canConfirm, canContinue, selectionLocked, referenceMismatch, mutationError, mutationContext,
+    requestGeneration, regeneration, confirmRegeneration, cancelRegeneration, advance, runJobAction } = useAngleWorkspace(projectId);
   const radios = useRef<Array<HTMLButtonElement | null>>([]);
+  const generateButton = useRef<HTMLButtonElement>(null);
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 pb-12 text-foreground sm:px-6 lg:px-10">
     {state.isPending && <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Đang tải dữ liệu đã lưu…</p>}
@@ -122,7 +126,13 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
                 return <div key={i} className="flex items-start gap-3"><Symbol aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-foreground" /><div className="min-w-0"><dt className="font-medium">{label as string}</dt><dd className="mt-1 break-words text-text-secondary">{value as string}</dd></div></div>;
               })}
             </dl>
-            <p className="mt-5 flex min-h-5 items-center gap-2 text-xs font-medium" aria-live="polite">{angle.status === 'selected' ? <><CheckCircle2 aria-hidden="true" className="h-4 w-4" />Đã xác nhận</> : selected ? 'Đang chọn · chưa xác nhận' : null}</p>
+            <p className="mt-5 flex min-h-5 items-center gap-2 text-xs font-medium" aria-live="polite">
+              {confirmed?.id === angle.id
+                ? <><CheckCircle2 aria-hidden="true" className="h-4 w-4" />Đã xác nhận</>
+                : angle.status === 'selected'
+                  ? 'Lựa chọn đã lưu · chỉ để tham khảo'
+                  : selected ? 'Đang chọn · chưa xác nhận' : null}
+            </p>
             <details className="relative z-20 mt-4 border-t border-border pt-4 text-xs leading-relaxed">
               <summary className="w-fit cursor-pointer rounded-sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Vì sao hướng này phù hợp?</summary>
               <dl className="mt-3 space-y-3">{[['Hướng bằng chứng', c.proofDirection], ['Động lực cảm xúc', c.emotionalDriver], ['Vì sao phù hợp', c.whyFits], ['Cơ sở tin tưởng', c.reasonToBelieve]].map(([label, value]) => <div key={label}><dt className="font-medium">{label}</dt><dd className="mt-1 break-words text-text-secondary">{value}</dd></div>)}</dl>
@@ -134,7 +144,7 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Button data-testid="angle-generate" variant="outline" disabled={pending || confirm.isPending || jobAction.isPending || data.job?.state === 'FAILED_RETRYABLE'} onClick={runGeneration} className="h-auto min-h-11 gap-2 rounded-xl px-5 py-3">
+        <Button ref={generateButton} data-testid="angle-generate" variant="outline" disabled={pending || confirm.isPending || jobAction.isPending || data.job?.state === 'FAILED_RETRYABLE'} onClick={requestGeneration} className="h-auto min-h-11 gap-2 rounded-xl px-5 py-3">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
           {pending ? 'Đang tạo…' : data.candidates.length ? 'Tạo lại 3 hướng' : 'Tạo 3 hướng sáng tạo'}
         </Button>
@@ -143,6 +153,18 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
           {confirmed ? 'Tiếp tục đến Script & Storyboard' : 'Xác nhận hướng đã chọn & tiếp tục'}<ArrowRight className="h-4 w-4 shrink-0" />
         </Button>
       </div>
+      <AlertDialog open={Boolean(regeneration)} onOpenChange={open => { if (!open) cancelRegeneration(); }}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] rounded-xl" onCloseAutoFocus={event => { event.preventDefault(); generateButton.current?.focus(); }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tạo lại 3 hướng sáng tạo?</AlertDialogTitle>
+            <AlertDialogDescription>Bộ đề xuất mới sẽ xóa lựa chọn hiện tại. Lịch sử các hướng đã xác nhận vẫn được lưu.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRegeneration}>Tạo lại 3 hướng</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
         <p role="status">{pending ? 'Đang xử lý và lưu các hướng. Bạn có thể tải lại trang để khôi phục tiến trình.' : confirmed ? 'Hướng đã xác nhận được lưu theo phiên bản; chưa tạo kịch bản.' : 'Chọn thẻ chỉ là xem xét. Quyết định được lưu khi bạn xác nhận.'}</p>
         {confirmed && <p data-testid="control-script-ready" className="font-medium text-foreground">Hướng sáng tạo đã xác nhận · Sẵn sàng cho bước tiếp theo</p>}

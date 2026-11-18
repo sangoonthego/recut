@@ -3,6 +3,23 @@ import type { CreativeSetupWorkspaceModel } from '../model/setup-draft';
 import { PublicApiError } from '../../../api/client';
 export type { CreativeSetupWorkspaceModel } from '../model/setup-draft';
 
+export const SETUP_NOTES_MAX_LENGTH = 2000;
+type SetupFieldErrors = Partial<Record<'platform' | 'objective' | 'duration' | 'notes', string>>;
+
+export function creativeSetupFieldErrors(model: CreativeSetupWorkspaceModel): SetupFieldErrors {
+  const errors: SetupFieldErrors = {};
+  if (!model.platform) errors.platform = 'Vui lòng chọn nền tảng.';
+  if (!model.objective) errors.objective = 'Vui lòng chọn mục tiêu.';
+  const seconds = parseDurationSeconds(model.duration);
+  if (!Number.isInteger(seconds) || seconds < 5 || seconds > 300) {
+    errors.duration = 'Vui lòng chọn thời lượng từ 5 đến 300 giây.';
+  }
+  if ([...(model.notes ?? '')].length > SETUP_NOTES_MAX_LENGTH) {
+    errors.notes = 'Ghi chú không được vượt quá 2.000 ký tự.';
+  }
+  return errors;
+}
+
 export function parseDurationSeconds(duration: string | number): number {
   if (typeof duration === 'number') return duration;
   const match = /^(\d+)s?$/.exec(duration);
@@ -60,7 +77,8 @@ export function creativeSetupInputFromView(
   model: CreativeSetupWorkspaceModel,
 ): components['schemas']['CreativeSetupInput'] {
   const seconds = parseDurationSeconds(model.duration);
-  if (!Number.isInteger(seconds) || seconds < 5 || seconds > 300 || [...model.tone].length < 1 || [...model.tone].length > 64) {
+  if (!model.platform || !model.objective || Object.keys(creativeSetupFieldErrors(model)).length > 0
+    || [...model.tone].length < 1 || [...model.tone].length > 64) {
     throw new PublicApiError({ code: 'VALIDATION_ERROR' });
   }
   return {

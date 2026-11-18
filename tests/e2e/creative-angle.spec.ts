@@ -1,78 +1,68 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-import { assertFiveVisibleStages, readPublic, submitProductAndVerifyProfile, type Dto } from './product-flow';
+import { createHash, randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { enterApprovedAngle, generateAndReadAngles, readPublic, type Dto } from './product-flow';
+import { captureWorkflowQA } from './workflow-visual-qa';
 
-async function enterCreativeAngle(page: Page) {
-  const product = await submitProductAndVerifyProfile(page);
-  await page.getByTestId('setup-cta-input').fill('Tìm hiểu sản phẩm đã cung cấp');
-  await page.getByTestId('setup-continue').click();
-  await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]+\/angles$/);
-  await expect(page.getByRole('heading', { name: 'Chọn góc nội dung', exact: true })).toBeVisible();
-  await assertFiveVisibleStages(page, 'Creative Angle');
-  const statePath = `/api/v1/projects/${product.projectId}/creative-angles`;
-  const context = await readPublic<Dto['CreativeAngleState']>(page, statePath);
-  expect(context.profile).toEqual(product.profile);
-  expect(context.setup.status).toBe('approved');
-  expect(context.setup.cta).toBe('Tìm hiểu sản phẩm đã cung cấp');
-  expect(context.setup.platform).toBe('TikTok');
-  expect(context.setup.aspectRatio).toBe('9:16');
-  // contextCurrent describes a generated batch, not just approved prerequisites.
-  expect(context.job).toBeUndefined();
-  expect(context.candidates).toEqual([]);
-  expect(context.contextCurrent).toBe(false);
-  expect(context.controlScriptReady).toBe(false);
-  return { ...product, statePath, context };
-}
-
-test('Creative Angle UI: five-step flow must persist ONE explicit choice and recover readiness after reload', async ({ page }, testInfo) => {
+test('CA-01/09/15 E2E-05/08 three real candidates, ONE selection and matching Script context', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  const { statePath } = await enterCreativeAngle(page);
+  const { projectId, statePath, context } = await enterApprovedAngle(page);
   const stepper = page.getByRole('navigation', { name: 'Quy trình tạo creative' });
   await expect(stepper.getByRole('button', { name: /Script & Storyboard/ })).toBeDisabled();
   await expect(stepper.getByRole('button', { name: /Biến thể/ })).toBeDisabled();
-  // Approved four-card presentation does not replace three-candidate backend semantics.
-  for (const title of ['Proof-first Demo', 'Benefit-first Hook', 'Problem → Solution', 'Review-led UGC']) {
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  }
-  let confirmations = 0;
+  const generated = await generateAndReadAngles(page, statePath);
+  const third = generated.candidates[2];
+  await expect(page.getByTestId('angle-confirm')).toBeDisabled();
+  const confirmationPaths: string[] = [];
   page.on('request', request => {
-    if (request.method() === 'POST' && /\/creative-angles\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)) confirmations++;
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && /\/creative-angles\/[^/]+\/confirm$/.test(path)) confirmationPaths.push(path);
   });
-  await page.getByRole('heading', { name: 'Benefit-first Hook', exact: true }).click();
-  expect(confirmations).toBe(0);
-  expect((await readPublic<Dto['CreativeAngleState']>(page, statePath)).controlScriptReady).toBe(false);
-  const viewportEvidence = [];
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => document.documentElement.classList.toggle('dark', value === 'dark'), theme);
-    for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-      await page.setViewportSize(viewport);
-      await page.getByRole('main').evaluate(element => { element.scrollTop = 0; });
-      await page.screenshot({ path: testInfo.outputPath(`creative-angle-${theme}-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-      const documentWidth = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: innerWidth }));
-      const mainWidth = await page.getByRole('main').evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth }));
-      viewportEvidence.push({ theme, ...viewport, documentWidth, mainWidth });
-      // Accumulate QA failures without hiding them or preventing backend diagnostics below.
-      expect.soft(documentWidth.scroll, `${theme} ${viewport.width}px document overflow`).toBeLessThanOrEqual(documentWidth.client);
-      expect.soft(mainWidth.scroll, `${theme} ${viewport.width}px main overflow`).toBeLessThanOrEqual(mainWidth.client);
-    }
-  }
-  await testInfo.attach('angle-viewport-evidence', { body: JSON.stringify(viewportEvidence, null, 2), contentType: 'application/json' });
-  await page.getByRole('button', { name: 'Tiếp tục đến Kịch bản', exact: true }).click();
-  await expect(page.getByTestId('control-script-heading')).toBeVisible();
+  await page.getByRole('radio').nth(2).click();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+  expect(confirmationPaths).toEqual([]);
+  await page.getByTestId('angle-confirm').click();
+  await expect(page).toHaveURL(/\/script$/);
+  await expect(page.getByTestId('script-generate')).toBeEnabled();
+  expect(confirmationPaths).toEqual(['/api/v1/creative-angles/' + third.id + '/confirm']);
+  const scriptPath = `/api/v1/projects/${projectId}/control-script`;
+  const lineage = {
+    profileId: context.profile.id, profileVersion: context.profile.version,
+    setupId: context.setup.id, setupVersion: context.setup.version,
+    angleId: third.id, angleBatch: third.batch, angleGenerationId: third.generationId,
+  };
+  const contextDigest = createHash('sha256').update(JSON.stringify(['control-script-v1', projectId,
+    lineage.profileId, lineage.profileVersion, lineage.setupId, lineage.setupVersion,
+    lineage.angleId, lineage.angleBatch, lineage.angleGenerationId])).digest('hex');
+  const approvedContext = { ...lineage, contextDigest };
+  expect((await readPublic<Dto['ControlScriptState']>(page, scriptPath)).currentContext).toEqual(approvedContext);
+  await page.getByTestId('script-generate').click();
+  await expect(page.getByTestId('script-title')).toBeVisible();
+  const script = await readPublic<Dto['ControlScriptState']>(page, scriptPath);
+  expect(script).toMatchObject({ contextCurrent: true, currentContext: approvedContext,
+    script: { context: approvedContext, status: 'draft', version: 1, provenance: { simulated: true } },
+    job: { state: 'SUCCEEDED', result: { kind: 'CONTROL_SCRIPT', id: script.script?.id, version: 1 } } });
+  await stepper.getByRole('button', { name: /Creative Angle/ }).click();
+  await expect(page.getByRole('radio').nth(2)).toHaveAttribute('aria-checked', 'true');
   await page.reload();
-  const persisted = await readPublic<Dto['CreativeAngleState']>(page, statePath);
-  await testInfo.attach('angle-ui-backend-evidence', { body: JSON.stringify({ confirmations, state: persisted }, null, 2), contentType: 'application/json' });
+  await expect(page.getByRole('radio').nth(2)).toHaveAttribute('aria-checked', 'true');
+  const restored = await readPublic<Dto['CreativeAngleState']>(page, statePath);
+  const selected = restored.candidates.filter(angle => angle.status === 'selected');
+  expect(selected).toHaveLength(1);
+  expect(selected[0]).toMatchObject({ id: third.id, generationId: generated.job?.id });
+  expect(selected[0].confirmedAt).toBeTruthy();
+  expect(restored.job?.id).toBe(generated.job?.id);
+  expect(restored.controlScriptReady).toBe(true);
   expect(errors).toEqual([]);
-  // Do not substitute local selected-card styling for authoritative persistence.
-  expect(persisted.candidates.filter(angle => angle.status === 'selected'), 'UI continuation must persist exactly ONE selected backend Angle').toHaveLength(1);
-  expect(confirmations, 'Explicit UI continuation must call the existing confirmation API once').toBe(1);
-  expect(persisted.candidates.find(angle => angle.status === 'selected')?.confirmedAt).toBeTruthy();
-  expect(persisted.controlScriptReady).toBe(true);
+  await info.attach('owned-script-context', { body: JSON.stringify({ context: script.currentContext,
+    persistedContext: script.script?.context, scriptId: script.script?.id, version: script.script?.version,
+    job: script.job?.result }), contentType: 'application/json' });
+  await captureWorkflowQA(page, info, 'creative-angle', 'angle-confirm');
 });
 
-test('Creative Angle public API regression (not UI integration): generation, regeneration, ONE confirmation and hard-reload persistence', async ({ page }) => {
-  const { projectId, statePath, context } = await enterCreativeAngle(page);
+
+test('CA-11/12 Angle #2 survives a fresh browser context and regeneration clears the current selection', async ({ page, browser }, info) => {
+  const { projectId, statePath, context } = await enterApprovedAngle(page);
   const generate = async () => {
     const response = await page.request.post(`/api/v1/projects/${projectId}/creative-angles/generate`, { data: {}, headers: { 'Idempotency-Key': `e2e-angle-${randomUUID()}` } });
     expect(response.status()).toBe(202);
@@ -94,16 +84,10 @@ test('Creative Angle public API regression (not UI integration): generation, reg
   const first = await generate();
   await page.reload();
   expect((await readPublic<Dto['CreativeAngleState']>(page, statePath)).candidates).toEqual(first.candidates);
-  const second = await generate();
-  expect(second.candidates[0].generationId).not.toBe(first.candidates[0].generationId);
-  expect(second.candidates[0].batch).toBe(first.candidates[0].batch + 1);
-  expect(second.candidates.map(angle => angle.id).some(id => first.candidates.some(angle => angle.id === id))).toBe(false);
-  await page.reload();
-  expect((await readPublic<Dto['CreativeAngleState']>(page, statePath)).candidates).toEqual(second.candidates);
-  const confirmation = await page.request.post(`/api/v1/creative-angles/${second.candidates[1].id}/confirm`);
+  const confirmation = await page.request.post(`/api/v1/creative-angles/${first.candidates[1].id}/confirm`);
   expect(confirmation.status()).toBe(200);
   const confirmed = await confirmation.json() as Dto['CreativeAngle'];
-  expect(confirmed.id).toBe(second.candidates[1].id);
+  expect(confirmed.id).toBe(first.candidates[1].id);
   expect(confirmed.status).toBe('selected');
   expect(confirmed.confirmedAt).toBeTruthy();
   await page.reload();
@@ -111,4 +95,26 @@ test('Creative Angle public API regression (not UI integration): generation, reg
   expect(persisted.candidates.filter(angle => angle.status === 'selected')).toEqual([confirmed]);
   expect(persisted.controlScriptReady).toBe(true);
   expect(persisted.contextCurrent).toBe(true);
+  const fresh = await browser.newContext({ baseURL: info.project.use.baseURL });
+  try {
+    const restoredPage = await fresh.newPage();
+    const generationRequests: string[] = [];
+    restoredPage.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/creative-angles/generate'))
+        generationRequests.push(request.url());
+    });
+    await restoredPage.goto(`/app/projects/${projectId}/angles`);
+    await expect(restoredPage.getByRole('radio').nth(1)).toHaveAttribute('aria-checked', 'true');
+    expect(await readPublic<Dto['CreativeAngleState']>(restoredPage, statePath)).toEqual(persisted);
+    expect(generationRequests).toEqual([]);
+  } finally {
+    await fresh.close();
+  }
+  const second = await generate();
+  expect(second.candidates[0].generationId).not.toBe(first.candidates[0].generationId);
+  expect(second.candidates[0].batch).toBe(first.candidates[0].batch + 1);
+  expect(second.candidates.map(angle => angle.id).some(id => first.candidates.some(angle => angle.id === id))).toBe(false);
+  expect(second.history).toContainEqual(confirmed);
+  await page.reload();
+  expect((await readPublic<Dto['CreativeAngleState']>(page, statePath)).candidates).toEqual(second.candidates);
 });
