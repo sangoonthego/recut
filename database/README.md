@@ -22,8 +22,8 @@ applied. Generate forward-only SQL, then review it manually.
 
 Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
 These are deployment inputs, not disposable build caches. A fresh clone cannot run the
-Drizzle migrator without the journal. The latest `0006_snapshot.json` is the generated
-baseline for the approved 24-table model, so future generation does not recreate those tables.
+Drizzle migrator without the journal. The latest `0008_snapshot.json` is the generated
+baseline for the approved 27-table model, so future generation does not recreate those tables.
 
 ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
 audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.

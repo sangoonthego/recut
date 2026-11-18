@@ -3,7 +3,7 @@ task_id: AIK-GOV-CLOSE-01
 task_type: INTEGRATION
 owner: GOV
 feature: Close the admin-managed AI provider key feature - update living SOT facts (current-state, database README, env example, CLAUDE adapter) and record the lifecycle decision for the AIK task set
-status: READY
+status: ACTIVE
 allowed_paths:
   - tasks/AIK-GOV-CLOSE-01.md
   - tasks/AI-KEYS-PLAN-01.md
@@ -248,3 +248,34 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report), kèm diff ngắn từng 
   làm khi viết task. Quyết định: giữ cả bộ task AIK ở `ACTIVE` (checker từ chối `DONE` chưa qua lifecycle review), không sửa
   `server/README.md` (đang đúng giới hạn khoảng 800 token), loại task `INTEGRATION`/`GOV` vì `database/README.md` thuộc BE và `.env.example`
   thuộc TOOLING.
+- 2026-11-18 (Start gate & Audit Before Change, nhánh `feat/change_apikey_AI`, `HEAD 9b8e0f9`):
+  - Start gate đạt: `tasks/AIK-DB-APPLY-01.md` có `- ACCEPTED 2026-11-18 b0e1d7d`; `git status --short` rỗng; người dùng lệnh
+    `bắt đầu AIK-GOV-CLOSE-01`. Đổi frontmatter `status: READY` → `ACTIVE`.
+  - SHA-256 trên đĩa của 6 file trong `allowed_paths` trước khi sửa:
+    - `tasks/AIK-GOV-CLOSE-01.md`: `d606288479dd1e975be43904de37f30be0c3475ba151846d14f1c3917e8d7fb4`
+    - `tasks/AI-KEYS-PLAN-01.md`: `000551cff4e8b408be07bbb7b8d66c8ae7d8337dd33211e7398fc78c32f68889`
+    - `docs/report/current-state.md`: `508fa600453b02a6ff24d3faa848e4775b808836673ffda208d182eda4c48050`
+    - `database/README.md`: `006486a7c14d26d9c2aa374252c4da0fbdf3f88bb059b352c64352d457b08bbd`
+    - `.env.example`: `6e5194b34269c8f8dc9d8af58ecf7a1bbb14da595318cc43f823a6aeb46df767`
+    - `CLAUDE.md`: `fcc0d792a2c24ce2ccef4c67c60586bbd7b870957c63ac68443bd7d0fd65f8a7` (`i/lf w/lf`)
+  - Kiểm lại G1–G9 trên repo:
+    - G1–G4 (`docs/report/current-state.md`): dòng 98 gọi đích `.env` là "user-created child branch" với 6+1 migration và 23 bảng; dòng 104–105 ghi `0006_product_media` chưa áp lên `shared-dev` và "`0008` not yet created"; các dòng lịch sử 22, 24, 83, 117 vẫn gọi đích là "isolated/separate Neon child branch" (giữ nguyên, chỉ thêm câu G3); chưa có mục về tính năng key AI (`AIK`/`ai-credentials`).
+    - G5 (`database/README.md`, `database/migrations/meta/`): dòng 25–26 vẫn ghi `0006_snapshot.json` và 24 bảng; trên đĩa có 9 migration SQL (`0000`–`0008`), `_journal.json` có 9 entry, snapshot mới nhất là `0008_snapshot.json` với `Object.keys(s.tables).length = 27`.
+    - G6 (`.env.example`): chưa có `XKIRO_API_KEY`, `GROQ_API_KEY`, `RECUT_CREDENTIAL_KEY`.
+    - G7 (`CLAUDE.md`, `server/src/modules`): `CLAUDE.md:56,59` ghi 23 bảng, 6 migration và chỉ `foundation`/`control-script` theo layout đích; thực tế 27 bảng, 9 migration, và 6 module có đủ `domain/`, `application/`, `adapters/` là `admin`, `ai-credentials`, `control-script`, `foundation`, `generation-context`, `product-media` (`auth` có `domain/ infrastructure`; `creative-angle`, `creative-setup`, `experiment`, `job`, `product`, `product-profile` phẳng).
+    - G8 (`docs/architecture/app-architecture.md:108-148`): khớp ownership (`docs/**` DOCS, `database/**` BE, `.env.example` TOOLING, `CLAUDE.md`/`tasks/**` GOV).
+    - Ghi nhận đối chiếu số lượng task AIK trong repo (`git log` + `tasks/AI*`): tổng 10 file (`AI-KEYS-PLAN-01.md` tại `47ea446`, 8 task từ `AIK-CONTRACT-01` đến `AIK-DB-APPLY-01` gồm 7 dòng `ACCEPTED` + 1 `FROZEN` commit `03e2dd3` của `AIK-CONTRACT-02`, và `AIK-GOV-CLOSE-01.md` tại `9b8e0f9`).
+  - Baseline Validation Commands (sau khi đổi `status: ACTIVE` trên `AIK-GOV-CLOSE-01.md`):
+    - `npm.cmd run docs:check`: exit `1` (`24` dòng output gồm header `Documentation FAIL:` + `23` lỗi nền G9 ở `src/features/landing-language/README.md`, `tasks/FE-LANDING-LANGUAGE-01.md`, `tasks/GROQ-DEMO-01.md`, `tasks/TOOL-UI-INSPECT-01.md`).
+    - `npm.cmd run test:governance`: exit `1` (`411` tests: `377` pass, `34` fail — tất cả `34/34` fail nằm trong `tests/governance/docs-layout.test.mjs`, không timeout).
+    - `npm.cmd run task:check -- --task AIK-GOV-CLOSE-01 --validate`: exit `0`.
+    - `npm.cmd run task:check -- --task AIK-GOV-CLOSE-01`: exit `0` (`1` changed path: `tasks/AIK-GOV-CLOSE-01.md`).
+    - `git diff --check`: exit `0`.
+- 2026-11-18 (Triển khai Scope 1 → 5 và đối chiếu AIK-G01–G08):
+  - Thực hiện tuần tự Scope 1 → 5, chạy `npm.cmd run docs:check` sau mỗi file (đều thoát `1` với đúng `23` lỗi / `24` dòng nền G9, không phát sinh lỗi mới):
+    1. `docs/report/current-state.md`: thêm gạch đầu dòng tính năng key AI vào `## Verified implemented capabilities` (liên kết `../../tasks/AI-KEYS-PLAN-01.md`, không khẳng định gọi thật hay giao diện admin); thay dòng 98 bằng sự thật G1 (`shared-dev` `br-sweet-boat-b3p9u3p9`, `ep-noisy-snow-b36io6e9`, 9 migration, 27 bảng, `0007`/`0008` áp ngoài quy trình ngày 2026-11-16, không rollback, 3 bảng AIK rỗng) kèm câu G3 về các bản ghi lịch sử "isolated/separate Neon child branch"; cập nhật đoạn dòng 100–107 đúng G2 (`0007_product_media` và `0008_ai_provider_keys` đã có trên `shared-dev`, `0008` do `AIK-DB-01` `084ce80` tạo); thêm mục `8.` ở `## Next work` (thông báo nhóm `shared-dev`, TODO VERIFY T1 `/models` của xkiro, `AIK-FE-01` hoãn, lifecycle review tùy chọn). Không sửa dòng nào khác.
+    2. `database/README.md`: chỉ sửa dòng 25–26 sang `0008_snapshot.json` và mô hình 27 bảng, giữ nguyên phần còn lại.
+    3. `.env.example`: chỉ chèn đúng khối chú thích ở Scope 3 (`XKIRO_API_KEY`, `GROQ_API_KEY`, `RECUT_CREDENTIAL_KEY`) sau khối provider AI hiện có, không giá trị.
+    4. `CLAUDE.md`: chỉ sửa dòng 56 (6 module `admin`, `ai-credentials`, `control-script`, `foundation`, `generation-context`, `product-media` có `domain/ application/ adapters/`, giữ nguyên phần legacy) và dòng 59 (`27 tables`, `nine accepted, immutable SQL migrations`).
+    5. `tasks/AI-KEYS-PLAN-01.md`: cập nhật dòng 7 bảng Delivery plan sang `ACTIVE` và thêm `### Nhật ký đóng tính năng` vào `## Active teamwork summary` (liệt kê đầy đủ commit và trạng thái thực tế của 8 task từ `AIK-CONTRACT-01` đến `AIK-DB-APPLY-01` — gồm 7 `ACCEPTED` và `AIK-CONTRACT-02` `FROZEN` tại `03e2dd3` — cùng `AIK-GOV-CLOSE-01`, quyết định vòng đời giữ `ACTIVE`/`FROZEN`, các việc còn mở); giữ `status: ACTIVE`.
+  - Đối chiếu AIK-G01–G08: tất cả `PASS` (chi tiết báo cáo cuối). Không sửa file nào ngoài 6 `allowed_paths`; 8 file `tasks/AIK-*.md` trong `protected_paths` giữ nguyên hoàn toàn (`AIK-CONTRACT-02` `FROZEN`, 7 file khác `ACTIVE` kèm dòng `ACCEPTED`); chưa đổi `status` của `AIK-GOV-CLOSE-01.md` khỏi `ACTIVE`. Chạy lại đầy đủ Validation Commands sau lần sửa cuối này.

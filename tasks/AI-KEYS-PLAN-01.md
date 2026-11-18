@@ -342,7 +342,7 @@ Mọi task dưới đây **chưa tạo**. Mỗi task chỉ được tạo thành
 | 5 | [`AIK-BE-03`](AIK-BE-03.md) (`ACCEPTED` 544327a) | BE | Route admin, validate, redact log, giới hạn tần suất, verify key. Test AIK-T12–T14, T18, T20 và luồng HTTP + DB đầu cuối AIK-I01 (DB cục bộ, upstream giả) | 4 |
 | 5b | [`AIK-CONTRACT-03`](AIK-CONTRACT-03.md) (`ACCEPTED` b370141) | CONTRACT | Chuyển 4 operation của AIK-CONTRACT-01 sang `delivered` (bỏ marker `contract-only`, đổi registry, tính lại digest), bỏ nhãn `NOT IMPLEMENTED` trong Swagger | 5 |
 | 6 | [`AIK-DB-APPLY-01`](AIK-DB-APPLY-01.md) (`ACCEPTED` b0e1d7d) | DB/BE | `0007`/`0008` đã bị áp nhầm lên Neon child branch (sự cố ghi ở `AIK-DB-01`): xác minh chỉ đọc lịch sử migration và hash, `db:inspect` 27 bảng, xác nhận nhánh nào khác (shared-dev) còn cần áp; không chạy test hay worker trên Neon | 5 và người dùng xác nhận đích Neon |
-| 7 | [`AIK-GOV-CLOSE-01`](AIK-GOV-CLOSE-01.md) (đã viết, `READY`) | GOVERNANCE_POLICY | Rà lifecycle, cập nhật tài liệu thật sự cần, gỡ task tạm (xem Document retention) | 6 |
+| 7 | [`AIK-GOV-CLOSE-01`](AIK-GOV-CLOSE-01.md) (`ACTIVE`) | GOVERNANCE_POLICY | Rà lifecycle, cập nhật tài liệu sống, chốt vòng đời (xem Document retention) | 6 |
 | — | `AIK-FE-01` (**hoãn**) | FE | Mục "AI providers" trong khu admin, test AIK-F01–F04. Chỉ làm khi có yêu cầu mới; phụ thuộc 5 và `ADMIN-FE-01` hoặc tuyến tối thiểu đã duyệt | 5 |
 
 Trong lúc chưa có giao diện, admin gọi API qua Swagger UI hoặc HTTP client với bearer token của tài khoản admin.
@@ -455,3 +455,19 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-18, viết `AIK-GOV-CLOSE-01` (`READY`, `INTEGRATION`/`GOV`): cập nhật `current-state.md`, `database/README.md`,
   `.env.example`, `CLAUDE.md` và plan. Giữ cả bộ task AIK ở `ACTIVE` (checker từ chối `DONE` chưa qua lifecycle review); không sửa
   `server/README.md` vì đang đúng giới hạn độ dài.
+
+### Nhật ký đóng tính năng (AIK-GOV-CLOSE-01, 2026-11-18)
+
+- **Các task và commit đã chốt trước khi đóng** (thực tế trong repo từ `AIK-CONTRACT-01` đến `AIK-DB-APPLY-01` gồm 8 task — 7 dòng `ACCEPTED` và 1 task `FROZEN` tại commit `03e2dd3`; cộng `AI-KEYS-PLAN-01` đầu vào `47ea446` và `AIK-GOV-CLOSE-01` `9b8e0f9` là 10 file `tasks/AI*.md`):
+  - [`AIK-CONTRACT-01`](AIK-CONTRACT-01.md): `ACCEPTED 2026-11-16 a6fa3cd` (ghi nhận tại `a432d74`) — 4 operation `planned`, schema `ai-provider-keys-v1.json`, entry `delivery-registry.json`, case `AIK-C01`–`C16`.
+  - [`AIK-CONTRACT-02`](AIK-CONTRACT-02.md): `FROZEN` (2026-11-16 M2 duyệt trong chat, commit `03e2dd3`; giữ `FROZEN`, không có dòng `ACCEPTED`) — 3 bảng AIK trong `recut-db-v1.sql`/`.dbml` (27 bảng logic), unfreeze/freeze lại `ADMIN-CONTRACT-02` cho `ADM-C13`–`C15`, case `AIK-D01`–`D10`.
+  - [`AIK-DB-01`](AIK-DB-01.md): `ACCEPTED 2026-11-16 084ce80` (ghi nhận tại `6f28f12`) — migration `0008_ai_provider_keys`, `schema.ts`, trigger append-only trên `ai_provider_credential_events`, 27 bảng / 9 migration, case `AIK-M01`–`M09`, `T17`, `T21`.
+  - [`AIK-BE-01`](AIK-BE-01.md): `ACCEPTED 2026-11-16 f0910dc` (ghi nhận tại `ba7d2f0`) — module `ai-credentials` (AES-256-GCM, `loadCredentialMasterKey`, `PostgresCredentialStore`, `CredentialService`), case `AIK-T01`–`T04`, `T15`, `T16`, `T19`, `B01`–`B04`.
+  - [`AIK-BE-02`](AIK-BE-02.md): `ACCEPTED 2026-11-17 797e3a5` (ghi nhận tại `0ed8c1a`) — `ProviderKeyResolver`, `ProviderSource<T>`, route `auto` theo job, ghi `ai_provider_health`, luật khởi động D6, case `AIK-T05`–`T11`, `B05`–`B08`.
+  - [`AIK-BE-03`](AIK-BE-03.md): `ACCEPTED 2026-11-17 544327a` (ghi nhận tại `4861f52`) — 4 route admin `/api/v1/admin/ai-providers…`, `HttpKeyProbe` (`/models`), `SlidingWindowRateLimiter`, redact log, case `AIK-T12`–`T14`, `T18`, `T20`, `H01`–`H08`, `I01`.
+  - [`AIK-CONTRACT-03`](AIK-CONTRACT-03.md): `ACCEPTED 2026-11-18 b370141` (ghi nhận tại `a2c51cd`) — bỏ marker `x-recut-delivery`, chuyển entry `AIK-CONTRACT-01` sang `delivered` với digest mới, case `AIK-D01`–`D04`.
+  - [`AIK-DB-APPLY-01`](AIK-DB-APPLY-01.md): `ACCEPTED 2026-11-18 b0e1d7d` (ghi nhận tại `5f4b067`) — xác minh chỉ đọc có thẩm quyền rằng `.env` trỏ Neon `shared-dev` (`br-sweet-boat-b3p9u3p9`, `ep-noisy-snow-b36io6e9`), đã có `0007`/`0008` từ 2026-11-16 (`xmin 35841`), 9 migration, 27 bảng, 3 bảng AIK rỗng.
+  - [`AIK-GOV-CLOSE-01`](AIK-GOV-CLOSE-01.md): `ACTIVE` (đang thực thi tại `HEAD 9b8e0f9`, cập nhật tài liệu sống và nhật ký đóng).
+- **Quyết định vòng đời:** giữ toàn bộ bộ file (`AI-KEYS-PLAN-01.md` và các task `AIK-*` ở `status: ACTIVE` kèm dòng `ACCEPTED`; riêng `AIK-CONTRACT-02` giữ `status: FROZEN`), **không** đổi sang `DONE` và **không** xóa file nào. Lý do: `scripts/check-docs.mjs` từ chối `DONE` nếu ID chưa qua lifecycle review (`reviewedDoneTasks`/`reviewedClosures`), từ chối xóa task `READY`/`ACTIVE`/`PARTIAL`/`BLOCKED`/`FROZEN` đang có trong `HEAD`, và `AIK-CONTRACT-02` là nguồn `FROZEN` của thiết kế DB logic.
+- **Việc còn mở:** (1) chủ repo gửi thông báo nhóm về Neon `shared-dev` (`0007`/`0008` đã có từ 2026-11-16, nếu chưa gửi); (2) TODO VERIFY T1 — xác minh endpoint `/models` của xkiro với nhà cung cấp thật (cần ủy quyền gọi thật riêng); (3) `AIK-FE-01` (giao diện admin, case `AIK-F01`–`F04`) tiếp tục hoãn; (4) lifecycle review riêng cho bộ task AIK (đề xuất `AIK-LIFECYCLE-REVIEW-01`) là tùy chọn.
+- **Trạng thái kế hoạch:** giữ `status: ACTIVE`.
