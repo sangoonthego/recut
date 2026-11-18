@@ -244,6 +244,10 @@ Theo [mẫu báo cáo chuẩn](README.md#final-report), kèm diff ngắn từng 
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-18 3c93c50 (người dùng duyệt trong chat: "Chấp nhận, commit"). Kiểm lại: đúng 6 file; 16 commit trích dẫn đều
+  tồn tại; `.env.example` không có dòng gán giá trị; danh sách module khớp `ls`; `docs:check` chỉ 23 lỗi nền; `test:governance` 34 fail
+  ở `docs-layout.test.mjs` cộng một lần timeout 15 s ở `api-contracts.test.mjs` (chạy lại pass trong 4,4 s). Ghi chú: mã case AIK-D01–D04
+  của AIK-CONTRACT-03 trùng tiền tố với AIK-D01–D10 của AIK-CONTRACT-02 (lỗi đặt tên khi viết task, không sửa ở đây).
 - 2026-11-18: viết task theo dòng 7 của AI-KEYS-PLAN-01 sau khi AIK-DB-APPLY-01 `ACCEPTED` (b0e1d7d); `READY`, chưa chạy. Audit G1–G9
   làm khi viết task. Quyết định: giữ cả bộ task AIK ở `ACTIVE` (checker từ chối `DONE` chưa qua lifecycle review), không sửa
   `server/README.md` (đang đúng giới hạn khoảng 800 token), loại task `INTEGRATION`/`GOV` vì `database/README.md` thuộc BE và `.env.example`
