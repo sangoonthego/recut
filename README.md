@@ -17,8 +17,8 @@ guaranteed uplift.
   explicit workflows, and an in-process Product Profile dispatcher.
 - `contracts/`: canonical OpenAPI 3.1 and JSON Schema 2020-12, Ajv runtime validation and
   generated TypeScript types.
-- `database/`: executable 24-table PostgreSQL 18 + pgvector physical model through Drizzle,
-  `node-postgres`, and seven reviewed migrations. pg-boss remains deferred.
+- `database/`: executable 27-table PostgreSQL 18 + pgvector physical model through Drizzle,
+  `node-postgres`, and nine reviewed migrations. pg-boss remains deferred.
 - `ai/`: deterministic TypeScript capabilities plus an optional OpenAI adapter behind the same
   provider boundary. Node owns orchestration; future local
   ML/video work uses Python 3.12, PyTorch, Diffusers and PEFT behind an internal boundary.

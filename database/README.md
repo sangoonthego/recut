@@ -81,12 +81,21 @@ Media blob storage is selected by `RECUT_MEDIA_STORAGE=memory|cloudinary` in `co
 
 [NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;
 [NEON-DB-01](README.md#neon-shared-development-database) initialized project `tiny-pond-22967474`, branch `shared-dev`
-(`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
-verified. ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log` on 2026-10-31, so all seven accepted
-migrations and their exact ledger hashes/order match the repository; the first six ledger rows are unchanged.
-Independent read-only verification matches 24 business tables, 285 columns, 24 primary keys,
-54 RESTRICT foreign keys, nine uniques, 50 checks and both append-only triggers, enabled.
-Existing row counts are unchanged and `admin_audit_log` is empty.
+(`br-sweet-boat-b3p9u3p9`, endpoint `ep-noisy-snow-b36io6e9`), database `neondb`. PostgreSQL 18.7 and
+installed pgvector 0.8.6 are verified. Earlier, ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log`
+on 2026-10-31 (`xmin 27651`, leaving `0000`–`0005` ledger rows intact at `xmin 6147`). On 2026-11-16,
+`0007_product_media` and `0008_ai_provider_keys` were applied to `shared-dev` out-of-process in one
+transaction (`xmin 35841`); because both migrations are additive-only and the branch was kept without
+rollback, AIK-DB-APPLY-01 performed an independent read-only verification on 2026-11-18 confirming
+all nine migrations and their exact ledger hashes/order match the repository. Independent read-only
+verification matches 27 business tables, 313 columns, 27 primary keys, 56 RESTRICT foreign keys, ten
+uniques, 72 checks, 22 explicit indexes (including partial unique
+`product_media_one_hero_per_product_idx`), and both the `admin_audit_log` and
+`ai_provider_credential_events` append-only triggers, enabled.
+Existing row counts (`users=1`, `projects=2`, `products=2`, `product_sources=2`,
+`product_profile_versions=2`, `creative_setup_versions=2`, `jobs=2`, `ai_runs=2`) are intact, and
+`admin_audit_log`, `ai_provider_credentials`, `ai_provider_credential_events`, and `ai_provider_health`
+are empty (`0` rows).
 No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
 This is shared-development schema readiness, not staging/production or complete application E2E.
 
@@ -103,8 +112,10 @@ its own approved task, direct target verification, preflight and recovery review
 1. On a local Compose database, start PostgreSQL with `npm run db:up`, set an explicit loopback
    `DATABASE_URL` (`127.0.0.1` or `localhost`) for the command, run `npm run db:migrate`, then
    verify 27 tables with `npm run db:inspect`.
-2. On Neon shared-dev, **do not** migrate until `AIK-DB-APPLY-01`: `npm run db:inspect` on Neon
-   is expected to report a 27-table inventory mismatch until `0008` is applied.
+2. On Neon `shared-dev` (`br-sweet-boat-b3p9u3p9`, `ep-noisy-snow-b36io6e9`), migrations `0007` and
+   `0008` are already applied (verified read-only on 2026-11-18 under `AIK-DB-APPLY-01`), so no
+   migration step is needed and `npm run db:inspect` expects 27 tables; still **never** run
+   `npm run db:migrate` when `DATABASE_URL` points to Neon.
 3. By design, `UPDATE`, `DELETE`, and `TRUNCATE` on `ai_provider_credential_events` are rejected
    by database triggers (`ai_provider_credential_events is append-only`).
 
