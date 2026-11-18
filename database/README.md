@@ -92,11 +92,18 @@ verification matches 27 business tables, 313 columns, 27 primary keys, 56 RESTRI
 uniques, 72 checks, 22 explicit indexes (including partial unique
 `product_media_one_hero_per_product_idx`), and both the `admin_audit_log` and
 `ai_provider_credential_events` append-only triggers, enabled.
-Existing row counts (`users=1`, `projects=2`, `products=2`, `product_sources=2`,
-`product_profile_versions=2`, `creative_setup_versions=2`, `jobs=2`, `ai_runs=2`) are intact, and
+At that schema verification, existing row counts (`users=1`, `projects=2`, `products=2`, `product_sources=2`,
+`product_profile_versions=2`, `creative_setup_versions=2`, `jobs=2`, `ai_runs=2`) were intact and
 `admin_audit_log`, `ai_provider_credentials`, `ai_provider_credential_events`, and `ai_provider_health`
-are empty (`0` rows).
-No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
+were empty (`0` rows); no PUBLIC business-table grants were added and no production SQL was executed.
+Subsequently on 2026-11-18 under `AIK-SEED-01`, manual-testing sample data was seeded on `shared-dev`
+through application write paths without altering existing rows: dev owner `00000000-0000-4000-8000-000000000001`
+was promoted to `admin`, three sample users (`seed-aik-*@placeholder.recut.invalid`, one `disabled`),
+two `[SEED]` projects/products, two sample `PRODUCT_PROFILE` jobs (one `fake` `SUCCEEDED`, one `qwen`
+`FAILED_RETRYABLE` `AI_PROVIDER_NOT_CONFIGURED`), and three `openai` key-history events (`verify: false`,
+`0` active keys remaining in `ai_provider_credentials`) were added. The `admin_audit_log` rows (`2`)
+and `ai_provider_credential_events` rows (`3`), along with their referenced users, are permanent on
+`shared-dev` due to append-only triggers and `RESTRICT` foreign keys.
 This is shared-development schema readiness, not staging/production or complete application E2E.
 
 The application `.env` keeps its pooled `DATABASE_URL` with `sslmode=verify-full`; its pool/timeouts
