@@ -15,6 +15,7 @@ allowed_paths:
   - tasks/AIK-CONTRACT-03.md
   - tasks/AIK-DB-APPLY-01.md
   - tasks/AIK-GOV-CLOSE-01.md
+  - tasks/AIK-SEED-01.md
 protected_paths:
   - src/**
   - server/**
@@ -474,3 +475,6 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-18, `AIK-GOV-CLOSE-01` `ACCEPTED` (3c93c50): tài liệu sống đã cập nhật, tính năng đóng. Sửa nhãn loại task ở dòng 7
   (`GOVERNANCE_POLICY` → `INTEGRATION/GOV`, khớp frontmatter). Việc còn mở giữ nguyên như mục trên; thêm: test đăng ký Fastify trong
   `api-contracts.test.mjs` timeout 15 s ngẫu nhiên khi `tsx` khởi động lạnh (ba lần trong tính năng), cần task tooling riêng nếu muốn sửa.
+- 2026-11-18, viết `AIK-SEED-01` (`READY`, ngoài 7 dòng của Delivery plan): theo yêu cầu chủ repo, seed dữ liệu mẫu lên Neon
+  shared-dev qua đường ghi của ứng dụng (admin đầu tiên, 3 user mẫu, 2 project `[SEED]`, 2 job, lịch sử key giả `openai` không còn
+  key hoạt động). Ngoại lệ có chủ đích với quy tắc cấm ghi để test trên shared-dev; preflight chỉ đọc rồi chờ xác nhận ghi riêng.
