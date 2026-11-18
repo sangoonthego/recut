@@ -267,6 +267,12 @@ AIK-S01–S12 và hai phần thông báo nhóm. Kết thúc bằng các cờ: `A
 
 ## Active teamwork summary
 
+- ACCEPTED 2026-11-18 297fd2f (người dùng duyệt trong chat: "Chấp nhận, commit"). Reviewer kiểm lại bằng truy vấn chỉ đọc riêng trên
+  `br-sweet-boat-b3p9u3p9`: 4 user đúng UUID/role/status; 2 dòng audit (S1 `system` role marketer→admin, S3 `user.status_changed`);
+  2 project `[SEED]`; job fake `SUCCEEDED` + 1 `ai_run`, job nokey `FAILED_RETRYABLE` `AI_PROVIDER_NOT_CONFIGURED` không `ai_run`;
+  `ai_provider_credentials=0`, 3 event `openai` `verified=false`, không chuỗi `sk-` nào; dòng có sẵn giữ nguyên `updated_at`. Ngoài spec
+  nhưng đúng hành vi ứng dụng: 1 dòng `ai_provider_health` `xkiro` `not_configured` (do S6, dòng sửa được); `key.removed` có
+  `reason = null` vì `removeKey` luôn truyền `null`. Thông báo nhóm phần 2 do chủ repo gửi.
 - 2026-11-18: viết task theo yêu cầu chủ repo ("thêm dữ liệu mẫu vào DB neon để có thể test") và ba lựa chọn trong chat: ghi thẳng
   shared-dev, phạm vi route key AI + luồng job + trang admin khác, key giả `verify=false`. `READY`, chưa chạy, chưa chạm Neon.
   Thiết kế: chỉ dùng đường ghi của ứng dụng; preflight chỉ đọc rồi dừng chờ xác nhận ghi riêng; `env` tự dựng và `fetch` chặn mạng để

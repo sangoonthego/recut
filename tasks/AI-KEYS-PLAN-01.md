@@ -478,3 +478,5 @@ FOLLOW-UP TASKS và CURRENT-STATE UPDATED (NO: task chỉ ghi tài liệu).
 - 2026-11-18, viết `AIK-SEED-01` (`READY`, ngoài 7 dòng của Delivery plan): theo yêu cầu chủ repo, seed dữ liệu mẫu lên Neon
   shared-dev qua đường ghi của ứng dụng (admin đầu tiên, 3 user mẫu, 2 project `[SEED]`, 2 job, lịch sử key giả `openai` không còn
   key hoạt động). Ngoại lệ có chủ đích với quy tắc cấm ghi để test trên shared-dev; preflight chỉ đọc rồi chờ xác nhận ghi riêng.
+- 2026-11-18, `AIK-SEED-01` `ACCEPTED` (297fd2f): shared-dev có dữ liệu mẫu (dev owner là admin, 3 user `seed-aik-*`, 2 project
+  `[SEED]`, 2 job mẫu, 3 event key giả `openai`, 0 key hoạt động); spec sửa trước khi ghi (UUID cho S2, bỏ đổi role ở S3).
