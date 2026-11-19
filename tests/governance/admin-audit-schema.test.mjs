@@ -182,11 +182,75 @@ test('ADM-C12: audit references use RESTRICT and both indexes have the approved 
   assert.deepEqual(dbmlIndexes, expectedIndexes);
 });
 
-test('ADM-C13: independent HEAD oracle retains the same 23 old table names and adds only admin_audit_log', () => {
-  for (const [source, pattern] of [[sql, /^CREATE TABLE "([a-z_]+)"/gm], [dbml, /^Table ([a-z_]+) \{/gm]]) {
+const aikTables = [
+  'ai_provider_credentials',
+  'ai_provider_credential_events',
+  'ai_provider_health',
+];
+
+function assertLogicalTables(sqlSource, dbmlSource) {
+  for (const [source, pattern] of [[sqlSource, /^CREATE TABLE "([a-z_]+)"/gm], [dbmlSource, /^Table ([a-z_]+) \{/gm]]) {
     const names = [...source.matchAll(pattern)].map(match => match[1]);
-    assert.deepEqual(names.filter(name => name !== 'admin_audit_log'), oldTables);
-    assert.equal(names.length, oldTables.length + 1, 'Only the approved audit table is added');
+    assert.deepEqual(
+      names.filter(name => name !== 'admin_audit_log' && !aikTables.includes(name)),
+      oldTables,
+      'Unapproved table or altered 23-table oracle order',
+    );
+    assert.equal(
+      names.length,
+      oldTables.length + 1 + aikTables.length,
+      'Only the approved audit and AIK-CONTRACT-02 tables may be added (total 27)',
+    );
     assert.equal(names.filter(name => name === 'admin_audit_log').length, 1);
+    for (const aikTable of aikTables) {
+      assert.equal(names.filter(name => name === aikTable).length, 1, `Missing or duplicated AIK table: ${aikTable}`);
+    }
   }
+}
+
+test('ADM-C13: independent HEAD oracle retains the same 23 old table names and adds only admin_audit_log and the three AIK-CONTRACT-02 tables', () => {
+  assertLogicalTables(sql, dbml);
+});
+
+test('ADM-C14: an unapproved table in a cloned SQL or DBML schema is rejected', () => {
+  assert.equal(typeof assertLogicalTables, 'function', 'assertLogicalTables helper must exist');
+  assert.throws(
+    () => assertLogicalTables(sql + '\nCREATE TABLE "unapproved_table" ("id" uuid PRIMARY KEY);', dbml),
+    /unapproved|oracle|total|table/i,
+  );
+  assert.throws(
+    () => assertLogicalTables(sql, dbml + '\nTable unapproved_table {\n  id uuid [pk]\n}'),
+    /unapproved|oracle|total|table/i,
+  );
+});
+
+test('ADM-C15: missing an AIK table, duplicating admin_audit_log or reordering old tables in a clone is rejected', () => {
+  assert.equal(typeof assertLogicalTables, 'function', 'assertLogicalTables helper must exist');
+  assert.throws(
+    () => assertLogicalTables(sql.replace('CREATE TABLE "ai_provider_health"', 'CREATE TABLE "dropped_health"'), dbml),
+    assert.AssertionError,
+  );
+  assert.throws(
+    () => assertLogicalTables(sql, dbml.replace('Table ai_provider_health {', 'Table dropped_health {')),
+    assert.AssertionError,
+  );
+  assert.throws(
+    () => assertLogicalTables(sql + '\nCREATE TABLE "admin_audit_log" ("id" uuid PRIMARY KEY);', dbml),
+    assert.AssertionError,
+  );
+  assert.throws(
+    () => assertLogicalTables(sql, dbml + '\nTable admin_audit_log {\n  id uuid [pk]\n}'),
+    assert.AssertionError,
+  );
+  // Swap two old tables ('exports' and 'renders') in SQL and DBML
+  const swappedSql = sql
+    .replace('CREATE TABLE "renders"', 'CREATE TABLE "tmp_swap"')
+    .replace('CREATE TABLE "exports"', 'CREATE TABLE "renders"')
+    .replace('CREATE TABLE "tmp_swap"', 'CREATE TABLE "exports"');
+  const swappedDbml = dbml
+    .replace('Table renders {', 'Table tmp_swap {')
+    .replace('Table exports {', 'Table renders {')
+    .replace('Table tmp_swap {', 'Table exports {');
+  assert.throws(() => assertLogicalTables(swappedSql, dbml), assert.AssertionError);
+  assert.throws(() => assertLogicalTables(sql, swappedDbml), assert.AssertionError);
 });

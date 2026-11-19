@@ -3,11 +3,27 @@ import { CreativeAngleStateError, type AngleDto, type CreativeAngleRepository } 
 import { executeValidatedCreativeAngles, type CreativeAngleProvider } from '../../integrations/ai/creative-angle';
 import { AppError } from '../../shared/errors';
 import { dispatchProvider, type ProviderRoute } from '../../shared/kernel/provider-route';
+import {
+  fixedProviderSource,
+  isProviderSource,
+  isProviderUnavailableCredentialError,
+  type ProviderSource,
+} from '../../shared/kernel/provider-source';
 
 export class CreativeAngleApplicationService {
   private working = false;
-  constructor(private readonly repository: CreativeAngleRepository, private readonly provider: CreativeAngleProvider,
-    private readonly route?: ProviderRoute<CreativeAngleProvider>) {}
+  private readonly source: ProviderSource<CreativeAngleProvider>;
+  private readonly closeRoute?: (runId: string, latencyMs: number) => Promise<void>;
+
+  constructor(
+    private readonly repository: CreativeAngleRepository,
+    private readonly provider: CreativeAngleProvider | ProviderSource<CreativeAngleProvider>,
+    private readonly route?: ProviderRoute<CreativeAngleProvider>,
+    options?: { readonly close?: (runId: string, latencyMs: number) => Promise<void> },
+  ) {
+    this.source = isProviderSource(provider) ? provider : fixedProviderSource(provider, route?.backups);
+    this.closeRoute = route?.close ?? options?.close;
+  }
 
   private async command<T>(operation: () => Promise<T>): Promise<T> {
     try { return await operation(); }
@@ -25,7 +41,7 @@ export class CreativeAngleApplicationService {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(key)) throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Supply a valid Idempotency-Key.');
     const job = await this.command(() => this.repository.start(projectId, ownerId, key));
     return { jobId: job.snapshot.id, statusUrl: `/api/v1/jobs/${job.snapshot.id}`,
-      simulated: this.provider.descriptor.simulated } satisfies AngleDto['JobAccepted'];
+      simulated: this.source.simulated } satisfies AngleDto['JobAccepted'];
   }
   confirm(ownerId: string, angleId: string) {
     return this.command(() => this.repository.confirm(angleId, ownerId));
@@ -54,7 +70,11 @@ export class CreativeAngleApplicationService {
       let runId: string | undefined;
       let startedAt = performance.now();
       try {
-        const output = await dispatchProvider(this.provider, this.route, async (provider, started) => {
+        const selection = await this.source.acquire();
+        const route: ProviderRoute<CreativeAngleProvider> | undefined = selection.routed
+          ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
+          : undefined;
+        const output = await dispatchProvider(selection.primary, route, async (provider, started) => {
           runId = undefined;
           runId = await this.repository.beginRun(job, provider.descriptor);
           started(runId);
@@ -64,6 +84,10 @@ export class CreativeAngleApplicationService {
         if (!runId) throw new Error('Missing Creative Angle run.');
         await this.repository.complete(job, runId, output, Math.round(performance.now() - startedAt));
       } catch (error) {
+        if (isProviderUnavailableCredentialError(error)) {
+          await this.repository.fail(job, undefined, 'AI_PROVIDER_NOT_CONFIGURED', true, Math.round(performance.now() - startedAt));
+          return true;
+        }
         const final = error instanceof ContractViolation || error instanceof AppError || error instanceof CreativeAngleStateError;
         const code = error instanceof ContractViolation ? 'AI_SCHEMA_INVALID'
           : error instanceof AppError || error instanceof CreativeAngleStateError ? error.code : 'AI_PROVIDER_ERROR';

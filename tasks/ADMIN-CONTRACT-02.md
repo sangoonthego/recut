@@ -128,6 +128,17 @@ Trường `CURRENT-STATE UPDATED` ghi `NO` kèm lý do "chuyển cho ADMIN-GOV-C
 
 ## Active teamwork summary
 
+- 2026-11-16 — **Freeze lại sau unfreeze có kiểm soát cho AIK-CONTRACT-02** (M2): chủ repo duyệt trong chat
+  *"Bỏ README, duyệt M2"*. SHA-256 được duyệt: SQL `be3657731686f6552e86eee06039d452381bd1e2832d41c22cc3d3ec1fa79211`,
+  DBML `4dc1f73c98c2ae2ca35ab1d20d7f5127f1448de1015dc6677bdc0caa5ffc2783`, `tests/governance/admin-audit-schema.test.mjs`
+  `d5597f3d6d6a401a6aca4da996ba25288d3a7827a06a9152c4f19581f82c56c0` (thay SHA cũ `4c867cc6…`). Thay đổi duy nhất:
+  `ADM-C13` qua `assertLogicalTables` (23 bảng cũ đúng thứ tự + `admin_audit_log` + 3 bảng AIK = 27) và thêm
+  `ADM-C14`–`C15`; `ADM-C10`–`C12` giữ nguyên. Validation: `node --test tests/governance/admin-audit-schema.test.mjs`
+  exit 0 (9/9). Trạng thái quay lại `FROZEN`.
+- 2026-11-16 — **Unfreeze có kiểm soát cho AIK-CONTRACT-02** (D-S5):
+  - Câu duyệt nguyên văn của chủ repo (2026-11-16): *"ADM-C13 có thể unfreeze chỉnh sửa, thêm testcase để phù hợp với DB mới, sau đó freeze lại và đừng quên cập nhật các tài liệu liên quan về lần unfreeze này."*
+  - SHA-256 hiện tại của `tests/governance/admin-audit-schema.test.mjs` trước sửa: `4c867cc6eafc0e4e78fac2a7165a21145698ab182655f80b53d802ccdfcd2764`.
+  - Phạm vi được mở: chỉ sửa `ADM-C13` (tách hàm kiểm tra danh sách bảng: 23 bảng cũ đúng thứ tự + `admin_audit_log` một lần + 3 bảng AIK-CONTRACT-02, tổng 27) và thêm `ADM-C14`–`C15` trong `tests/governance/admin-audit-schema.test.mjs`; giữ nguyên `ADM-C10`–`C12` và toàn bộ nội dung khác của task này. Sẽ freeze lại ở M2 sau khi chủ repo duyệt đủ ba SHA (SQL, DBML, `admin-audit-schema.test.mjs`).
 - 2026-10-28 — M2 FROZEN hoàn tất sau validation mới. Hai revision/digest byte được chủ repo duyệt và giữ nguyên từ M1: SQL `4b377c6db126ae4a2519671eb0b34c3ad35991057afe5ca4af9f2aae1acc2e10`, DBML `93967ba7233b29ecd838bc65633854768e5f8367fa833781754cd8c93d302243`. Task FROZEN cùng hai SHA là handoff cho task tiêu thụ, không có manifest riêng. SQL, DBML, governance test khớp hash M1; mọi protected/pre-existing hash giữ nguyên. Cả hai source vẫn 24 bảng logical, 23 bảng cũ nguyên byte; không tạo bảng vật lý hoặc trigger.
   - VALIDATION M2: node --test tests/governance/admin-audit-schema.test.mjs exit 0 (7/7, ADM-C10–C13); npm.cmd run test:governance ngoài sandbox với OS TEMP Windows ổn định exit 0 (247/247, 0 fail/cancel/skip/TODO). docs:check, task:check -- --task ADMIN-CONTRACT-02 --validate, git diff --check exit 0. M2 --baseline scope/ADMIN-CONTRACT-02/m2-20261028.json exit 0, đúng 1 path task record; original --baseline scope/ADMIN-CONTRACT-02/baseline-20261028.json exit 0, đúng 4 path toàn task. Default task:check exit 1 chỉ do CLAUDE.md và tasks/ADMIN-BE-01.md pre-existing, hash giữ nguyên. Docs warning 92 Markdown/budget 32, excess 60. TDD/oracle/guard repair tại M1 là evidence lịch sử; M2 chỉ rerun, không đổi expectation.
   - FILES / LIMITS / FOLLOW-UP: M2 chỉ tasks/ADMIN-CONTRACT-02.md; toàn task đúng 4 allowed paths, không supporting/protected/out-of-scope mutation. Không DB/local/Neon/migration/Drizzle/dependency, public-contract mutation, stage/commit/push/đổi nhánh/HEAD. Không còn blocker CONTRACT-02; ADMIN-DB-01 phải trích đúng hai SHA FROZEN và đáp ứng start gate riêng, không tự chạy task sau. TODO docs/assets/recut-db-v1.svg chưa được tạo lại, giao task có quyền.

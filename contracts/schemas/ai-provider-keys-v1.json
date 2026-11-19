@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiProviderKeysV1",
+  "description": "Shared contract schemas for admin-managed AI provider API keys and provider health status. Review candidate; not frozen.",
+  "$comment": "Resolve foundation.json relative to this canonical schema. Never expose full API keys or credential secrets in response schemas.",
+  "$defs": {
+    "AiProviderId": {
+      "type": "string",
+      "enum": ["xkiro", "groq", "openai", "gemini"]
+    },
+    "AiProviderKeySource": {
+      "type": "string",
+      "enum": ["db", "env", "none"]
+    },
+    "AiProviderStep": {
+      "type": "string",
+      "enum": ["product_profile", "creative_angle", "control_script"]
+    },
+    "AiProviderHealthState": {
+      "type": "string",
+      "enum": ["ok", "auth_rejected", "quota_limited", "upstream_unavailable", "not_configured"]
+    },
+    "AiProviderHealth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/AiProviderHealthState"
+        },
+        "lastOkAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "lastErrorAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "lastErrorCategory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiProviderHealthState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["state", "lastOkAt", "lastErrorAt", "lastErrorCategory"]
+    },
+    "AiProviderStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Public status of a single AI provider. Cross-field backend invariants: configured is true iff source != none; last4 is null iff source == none; updatedAt and updatedBy are non-null only when source == db.",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/AiProviderId"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "configured": {
+          "type": "boolean",
+          "description": "True when source is db or env; false when source is none."
+        },
+        "source": {
+          "$ref": "#/$defs/AiProviderKeySource"
+        },
+        "last4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7E]{4}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Last 4 printable ASCII characters of the active key, or null when source is none."
+        },
+        "updatedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Timestamp of the latest DB key update; non-null only when source is db."
+        },
+        "updatedBy": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Admin user id of the latest DB key update; non-null only when source is db."
+        },
+        "health": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiProviderHealth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Latest observed health snapshot, or null if the provider has not been called."
+        },
+        "usedBy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiProviderStep"
+          },
+          "uniqueItems": true,
+          "minItems": 0,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "provider",
+        "label",
+        "configured",
+        "source",
+        "last4",
+        "updatedAt",
+        "updatedBy",
+        "health",
+        "usedBy"
+      ]
+    },
+    "AiProviderList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "storeEnabled": {
+          "type": "boolean"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiProviderStatus"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      },
+      "required": ["storeEnabled", "providers"]
+    },
+    "AiProviderKeyInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 512,
+          "pattern": "^[\\x21-\\x7E]+$",
+          "writeOnly": true
+        },
+        "verify": {
+          "type": "boolean",
+          "default": true
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": ["apiKey"]
+    },
+    "AiProviderKeyTestInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 512,
+          "pattern": "^[\\x21-\\x7E]+$",
+          "writeOnly": true
+        }
+      }
+    },
+    "AiProviderKeyTestResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/AiProviderId"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["ok", "auth_rejected", "quota_limited", "upstream_unavailable"]
+        },
+        "testedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["provider", "result", "testedAt"]
+    }
+  }
+}

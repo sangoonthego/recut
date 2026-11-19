@@ -15,13 +15,13 @@ const folder = resolve('database/migrations');
 const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8'));
 const migrations = readMigrationFiles({ migrationsFolder: folder });
 
-test('ADM-D04: a clean package includes exactly eight ordered migrations (admin audit 0006 and forward product media 0007)', () => {
+test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migrations (admin audit 0006, product media 0007 and ai provider keys 0008)', () => {
   assert.equal(journal.version, '7');
   assert.equal(journal.dialect, 'postgresql');
   assert.deepEqual(journal.entries.map((entry: { tag: string }) => entry.tag), [
     '0000_001_foundation', '0001_002_product', '0002_003_creative',
     '0003_004_pattern_reasoning', '0004_005_controlled_variant', '0005_006_export',
-    '0006_007_admin_audit_log', '0007_product_media',
+    '0006_007_admin_audit_log', '0007_product_media', '0008_ai_provider_keys',
   ]);
   const root = resolve(tmpdir());
   const cleanFolder = mkdtempSync(join(root, 'recut-migration-test-'));
@@ -30,7 +30,7 @@ test('ADM-D04: a clean package includes exactly eight ordered migrations (admin 
     copyFileSync(join(folder, 'meta', '_journal.json'), join(cleanFolder, 'meta', '_journal.json'));
     for (const entry of journal.entries) copyFileSync(join(folder, entry.tag + '.sql'), join(cleanFolder, entry.tag + '.sql'));
     assert.deepEqual(readMigrationFiles({ migrationsFolder: cleanFolder }), migrations);
-    assert.equal(migrations.length, 8);
+    assert.equal(migrations.length, 9);
     for (let index = 0; index < journal.entries.length; index++) {
       assert.equal(journal.entries[index].idx, index);
       assert.ok(Number.isSafeInteger(journal.entries[index].when));
@@ -45,7 +45,8 @@ test('ADM-D04: a clean package includes exactly eight ordered migrations (admin 
 
 test('Git includes required journal and snapshot metadata for newly pulled checkouts', () => {
   for (const path of ['database/migrations/meta/_journal.json', 'database/migrations/meta/0005_snapshot.json',
-    'database/migrations/meta/0006_snapshot.json', 'database/migrations/meta/0007_snapshot.json']) {
+    'database/migrations/meta/0006_snapshot.json', 'database/migrations/meta/0007_snapshot.json',
+    'database/migrations/meta/0008_snapshot.json']) {
     const result = spawnSync('git', ['-c', 'safe.directory=' + resolve('.').replace(/\\/g, '/'),
       'check-ignore', '--no-index', '--quiet', path], { encoding: 'utf8' });
     assert.equal(result.status, 1, result.stderr || 'Migration metadata is still ignored: ' + path);
@@ -69,9 +70,16 @@ test('ADM-D04: snapshot 0006 matches the 24-table Drizzle schema without replace
   // so the full schema comparison belongs to the latest snapshot below.
 });
 
-test('latest snapshot (0007 after the forward product media migration) matches the schema without replacement tables', async () => {
-  const snapshot = JSON.parse(readFileSync(join(folder, 'meta', '0007_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
-  assert.equal(Object.keys(snapshot.tables).length, 24);
+test('AIK-T21: latest snapshot (0008 after the forward ai provider keys migration) matches the 27-table schema without replacement tables', async () => {
+  const snapshot = JSON.parse(readFileSync(join(folder, 'meta', '0008_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
+  assert.equal(Object.keys(snapshot.tables).length, 27);
+  for (const table of [
+    'public.ai_provider_credentials',
+    'public.ai_provider_credential_events',
+    'public.ai_provider_health',
+  ]) {
+    assert.ok(snapshot.tables[table], `Snapshot 0008 must contain ${table}`);
+  }
   assert.deepEqual(await generateMigration(snapshot, generateDrizzleJson(schema, snapshot.id)), []);
 });
 
@@ -83,6 +91,79 @@ test('ADM-D04: the trigger function remains whole across actual migrator stateme
   assert.equal((functions[0].match(/\$\$/g) ?? []).length, 2, 'Both dollar delimiters belong to the same statement');
   assert.match(functions[0], /BEGIN[\s\S]*RAISE EXCEPTION[\s\S]*END;/i);
   assert.equal(statements.filter(statement => /CREATE TRIGGER/i.test(statement)).length, 2);
+});
+
+test('AIK-T21: 0008_ai_provider_keys trigger function remains whole across statement breakpoints and attaches only to events', () => {
+  assert.equal(journal.entries[8]?.tag, '0008_ai_provider_keys', 'Missing approved migration 0008_ai_provider_keys');
+  const migration = migrations[8];
+  assert.ok(migration, 'Missing parsed migration 0008');
+  const statements = migration.sql;
+  const functions = statements.filter(statement => /CREATE FUNCTION/i.test(statement));
+  assert.equal(functions.length, 1);
+  assert.equal((functions[0].match(/\$\$/g) ?? []).length, 2, 'Both dollar delimiters belong to the same statement');
+  assert.match(functions[0], /public"\."ai_provider_credential_events_reject_mutation|public\.ai_provider_credential_events_reject_mutation/i);
+  assert.match(functions[0], /BEGIN[\s\S]*RAISE EXCEPTION 'ai_provider_credential_events is append-only'[\s\S]*END;/i);
+
+  const triggers = statements.filter(statement => /CREATE TRIGGER/i.test(statement));
+  assert.equal(triggers.length, 2);
+  assert.ok(triggers.some(s => /ai_provider_credential_events_no_update_delete/.test(s)
+    && /BEFORE UPDATE OR DELETE ON "public"\."ai_provider_credential_events"/.test(s)
+    && /FOR EACH ROW/.test(s)));
+  assert.ok(triggers.some(s => /ai_provider_credential_events_no_truncate/.test(s)
+    && /BEFORE TRUNCATE ON "public"\."ai_provider_credential_events"/.test(s)
+    && /FOR EACH STATEMENT/.test(s)));
+  assert.ok(triggers.every(s => !/ai_provider_credentials\b|ai_provider_health\b/.test(s)));
+
+  for (const rawStatement of statements) {
+    const statement = rawStatement.trim();
+    assert.ok(
+      /^CREATE TABLE "(?:ai_provider_credentials|ai_provider_credential_events|ai_provider_health)"/i.test(statement)
+      || /^ALTER TABLE "(?:ai_provider_credentials|ai_provider_credential_events)" ADD CONSTRAINT "[^"]+" FOREIGN KEY/i.test(statement)
+      || /^CREATE INDEX "ai_provider_credential_events_provider_created_idx" ON "ai_provider_credential_events"/i.test(statement)
+      || /^CREATE FUNCTION "public"\."ai_provider_credential_events_reject_mutation"/i.test(statement)
+      || /^CREATE TRIGGER "ai_provider_credential_events_no_(?:update_delete|truncate)"/i.test(statement),
+      `Unexpected DDL statement in 0008: ${statement}`,
+    );
+  }
+});
+
+test('AIK-T21: scripts/db/inspect.ts expects exact 27 tables and legacy 0000-0007 SQL/snapshots retain baseline bytes', () => {
+  const inspectSource = readFileSync(resolve('scripts/db/inspect.ts'), 'utf8');
+  const match = inspectSource.match(/const expectedTables = \[([\s\S]*?)\]\.sort\(\);/);
+  assert.ok(match, 'Could not find expectedTables in scripts/db/inspect.ts');
+  const inspectTables = [...match[1]!.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
+  assert.equal(inspectTables.length, 27);
+  assert.deepEqual(inspectTables, [
+    'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
+    'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
+    'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
+    'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
+    'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
+  ]);
+
+  const legacyBaselineLfHashes: Record<string, string> = {
+    '0000_001_foundation.sql': '2223c7b1693de09389dfa5e72e064c7abb04643e99e453260668164817a76d1f',
+    '0001_002_product.sql': '6bdbc6bab33a1aca992c8ea9721b0f0a9f989b3f233c95c6797c4ec41b8bcba9',
+    '0002_003_creative.sql': '8f457ced182539e510083c2740bb07982bc19f758d3e0921a461e44ef0d218d8',
+    '0003_004_pattern_reasoning.sql': 'cf4b7bb981512b3b26ee4799ddcc73d03a5b1b3f447b15dec73be02ef1c10e21',
+    '0004_005_controlled_variant.sql': 'da733da7d75dc62b61b5431b467fa5527cbcc688ea83c2726278f8a6205dab9e',
+    '0005_006_export.sql': '3666623b19a3cd158671a3b7a3990cdb5de442b5433683aec4812601124dd6f5',
+    '0006_007_admin_audit_log.sql': '339c36d677ff7f0f4ed92bec3e034b24b0a13c7a7034413ca65c14be17732815',
+    '0007_product_media.sql': 'a8d3f2d2126a0f2005384a5d98c63e3a4d552cf17c70aa68f90f093b2130ea99',
+    'meta/0000_snapshot.json': '2e66d84f6ba9eb6a088ef1f4afa81e0b1ae113be476e6e6d9a86a0bc6a41f87d',
+    'meta/0001_snapshot.json': '04a9fb4148cc5e38b751a3c2c199da014f250200dea8248209dd0f376af31e98',
+    'meta/0002_snapshot.json': '7d13618fee4421ec8aa9d08128dbbd8d10ad4b68597d7ba8939c56799abcd605',
+    'meta/0003_snapshot.json': '54b950f9f8128035ccdd84e2234881a5f2799ecc2fd056ae409c53229d4ffe1c',
+    'meta/0004_snapshot.json': '64bb35d537eed70bf13a343c3f016b9d8dba87500d3263f1d2fd74c25bb81470',
+    'meta/0005_snapshot.json': '37a5c56dc01daa21c2655014090247a8d7e0a7e66c844984c799018e09e509a7',
+    'meta/0006_snapshot.json': 'bb9d18667ab373d3a3edb5d93ae07fc42b5163b76ea8a6586303119d32d78c1c',
+    'meta/0007_snapshot.json': 'e9c3f41c4c844c817d83983b63e73860db3af7940b75794b91c9be2fdc1919b2',
+  };
+  for (const [rel, expectedLfHash] of Object.entries(legacyBaselineLfHashes)) {
+    const content = readFileSync(join(folder, rel), 'utf8').replace(/\r\n/g, '\n');
+    const actualHash = createHash('sha256').update(content).digest('hex');
+    assert.equal(actualHash, expectedLfHash, `Legacy artifact changed: ${rel}`);
+  }
 });
 
 test('reconciliation preserves recorded timestamps and leaves the journal/history untouched', () => {

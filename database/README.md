@@ -1,6 +1,6 @@
 # ReCut Database V1
 
-ReCut now has an executable PostgreSQL 18 physical foundation for the 24-table Beauty/Skincare
+ReCut now has an executable PostgreSQL 18 physical foundation for the 27-table Beauty/Skincare
 Generation and Optimizer domain. PostgreSQL stores business state, metadata, provenance, and
 lineage; media binaries remain outside the database.
 
@@ -10,6 +10,11 @@ lineage; media binaries remain outside the database.
 2. `server/src/shared/database/schema.ts` is the desired Drizzle physical model.
 3. `migrations/` is the ordered, immutable deployment ledger.
 
+Under `AIK-CONTRACT-02`, the logical model includes the three AI provider key tables
+(`ai_provider_credentials`, `ai_provider_credential_events`, `ai_provider_health`), physically
+implemented by forward migration `0008_ai_provider_keys` (with append-only triggers on
+`ai_provider_credential_events`).
+
 Never use `drizzle-kit push` for deployment and never rewrite a migration that may have been
 applied. Generate forward-only SQL, then review it manually.
 
@@ -17,8 +22,8 @@ applied. Generate forward-only SQL, then review it manually.
 
 Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
 These are deployment inputs, not disposable build caches. A fresh clone cannot run the
-Drizzle migrator without the journal. The latest `0006_snapshot.json` is the generated
-baseline for the approved 24-table model, so future generation does not recreate those tables.
+Drizzle migrator without the journal. The latest `0008_snapshot.json` is the generated
+baseline for the approved 27-table model, so future generation does not recreate those tables.
 
 ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
 audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.
@@ -76,13 +81,29 @@ Media blob storage is selected by `RECUT_MEDIA_STORAGE=memory|cloudinary` in `co
 
 [NEON-DEV-01](README.md#neon-shared-development-database) established the private local connection;
 [NEON-DB-01](README.md#neon-shared-development-database) initialized project `tiny-pond-22967474`, branch `shared-dev`
-(`br-sweet-boat-b3p9u3p9`), database `neondb`. PostgreSQL 18.6 and installed pgvector 0.8.6 are
-verified. ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log` on 2026-10-31, so all seven accepted
-migrations and their exact ledger hashes/order match the repository; the first six ledger rows are unchanged.
-Independent read-only verification matches 24 business tables, 285 columns, 24 primary keys,
-54 RESTRICT foreign keys, nine uniques, 50 checks and both append-only triggers, enabled.
-Existing row counts are unchanged and `admin_audit_log` is empty.
-No business data was seeded, no PUBLIC business-table grants added and no production SQL executed.
+(`br-sweet-boat-b3p9u3p9`, endpoint `ep-noisy-snow-b36io6e9`), database `neondb`. PostgreSQL 18.7 and
+installed pgvector 0.8.6 are verified. Earlier, ADMIN-DB-APPLY-01 applied `0006_007_admin_audit_log`
+on 2026-10-31 (`xmin 27651`, leaving `0000`–`0005` ledger rows intact at `xmin 6147`). On 2026-11-16,
+`0007_product_media` and `0008_ai_provider_keys` were applied to `shared-dev` out-of-process in one
+transaction (`xmin 35841`); because both migrations are additive-only and the branch was kept without
+rollback, AIK-DB-APPLY-01 performed an independent read-only verification on 2026-11-18 confirming
+all nine migrations and their exact ledger hashes/order match the repository. Independent read-only
+verification matches 27 business tables, 313 columns, 27 primary keys, 56 RESTRICT foreign keys, ten
+uniques, 72 checks, 22 explicit indexes (including partial unique
+`product_media_one_hero_per_product_idx`), and both the `admin_audit_log` and
+`ai_provider_credential_events` append-only triggers, enabled.
+At that schema verification, existing row counts (`users=1`, `projects=2`, `products=2`, `product_sources=2`,
+`product_profile_versions=2`, `creative_setup_versions=2`, `jobs=2`, `ai_runs=2`) were intact and
+`admin_audit_log`, `ai_provider_credentials`, `ai_provider_credential_events`, and `ai_provider_health`
+were empty (`0` rows); no PUBLIC business-table grants were added and no production SQL was executed.
+Subsequently on 2026-11-18 under `AIK-SEED-01`, manual-testing sample data was seeded on `shared-dev`
+through application write paths without altering existing rows: dev owner `00000000-0000-4000-8000-000000000001`
+was promoted to `admin`, three sample users (`seed-aik-*@placeholder.recut.invalid`, one `disabled`),
+two `[SEED]` projects/products, two sample `PRODUCT_PROFILE` jobs (one `fake` `SUCCEEDED`, one `qwen`
+`FAILED_RETRYABLE` `AI_PROVIDER_NOT_CONFIGURED`), and three `openai` key-history events (`verify: false`,
+`0` active keys remaining in `ai_provider_credentials`) were added. The `admin_audit_log` rows (`2`)
+and `ai_provider_credential_events` rows (`3`), along with their referenced users, are permanent on
+`shared-dev` due to append-only triggers and `RESTRICT` foreign keys.
 This is shared-development schema readiness, not staging/production or complete application E2E.
 
 The application `.env` keeps its pooled `DATABASE_URL` with `sslmode=verify-full`; its pool/timeouts
@@ -92,6 +113,18 @@ Credentials were not printed or persisted. Normal migration tooling reads whiche
 is loaded; it does **not** independently validate Neon branch identity or serialize external runners.
 Do not run `db:migrate` blindly against the active shared target. Future migration/data work needs
 its own approved task, direct target verification, preflight and recovery review; never use push/reset.
+
+### After pulling code that contains migration 0008
+
+1. On a local Compose database, start PostgreSQL with `npm run db:up`, set an explicit loopback
+   `DATABASE_URL` (`127.0.0.1` or `localhost`) for the command, run `npm run db:migrate`, then
+   verify 27 tables with `npm run db:inspect`.
+2. On Neon `shared-dev` (`br-sweet-boat-b3p9u3p9`, `ep-noisy-snow-b36io6e9`), migrations `0007` and
+   `0008` are already applied (verified read-only on 2026-11-18 under `AIK-DB-APPLY-01`), so no
+   migration step is needed and `npm run db:inspect` expects 27 tables; still **never** run
+   `npm run db:migrate` when `DATABASE_URL` points to Neon.
+3. By design, `UPDATE`, `DELETE`, and `TRUNCATE` on `ai_provider_credential_events` are rejected
+   by database triggers (`ai_provider_credential_events is append-only`).
 
 ### After pulling code that contains migration 0006
 
@@ -148,7 +181,7 @@ npm run db:logs        Follow PostgreSQL logs
 npm run db:generate    Generate a reviewed forward migration from Drizzle schema changes
 npm run db:check       Validate the migration journal
 npm run db:migrate     Apply pending migrations
-npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 24-table inventory
+npm run db:inspect     Verify PostgreSQL, pgvector, and the exact 27-table inventory
 npm run db:test        Run isolated Testcontainers integration tests
 ```
 

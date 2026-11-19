@@ -33,6 +33,10 @@ const standaloneSchemas = [
     url: new URL('../../contracts/schemas/generation-context-export-v1.json', import.meta.url).href,
     document: JSON.parse(read('contracts/schemas/generation-context-export-v1.json')),
   },
+  {
+    url: new URL('../../contracts/schemas/ai-provider-keys-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/ai-provider-keys-v1.json')),
+  },
 ];
 
 test('all shared definitions and public/internal OpenAPI schema roots compile eagerly', () => {
@@ -170,7 +174,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
     const freeze = JSON.parse(readFileSync('contracts/frozen/control-script-v1.json', 'utf8'));
     const inventory = publicOperationInventory(document, freeze);
     const planned = new Set([...inventory.contractOnly, ...inventory.adminPlanned]);
-    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, generationContext: {} }, new Map(), false);
+    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, generationContext: {}, aiProviders: {} }, new Map(), false);
     try {
       await app.ready();
       for (const [path, item] of Object.entries(document.paths)) {

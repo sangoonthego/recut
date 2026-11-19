@@ -19,6 +19,7 @@ is registered separately in [database/README.md](../database/README.md).
 | `openapi/internal-ai.json` | BE + AI | Established protected baseline |
 | `schemas/foundation.json` | Public/internal validators and generated consumers | Established protected baseline |
 | `schemas/product-media-v1.json` | Shared contracts | Product commercial pricing and image media schemas (review candidate, not frozen) |
+| `schemas/ai-provider-keys-v1.json` | Shared contracts | Admin-managed AI provider API key and health status schemas (review candidate, not frozen) |
 | `delivery-registry.json` | Tooling + governance | Generic delivery registry for planned (contract-only) operations pending backend delivery |
 | `generated/` | Boundary consumers | Derived output, not an authority |
 | `frozen/control-script-v1.json` | BE + FE + AI | Control Script V1 semantic digest/review manifest; its contract-only delivery tag is freeze-time metadata, the five operations are now registered by the backend |
@@ -201,6 +202,8 @@ Under `CONTRACT-PRODUCT-MEDIA-01`, seven public operations are registered as pla
 Under `CONTRACT-GENCTX-EXPORT-01`, the read-only `getGenerationContext` operation is registered as planned with the standalone `generation-context-export-v1.json` schema (it references `generation-context-v1.json` by file). `contractReady` in its report means semantically valid, never that asset bytes were verified.
 
 Under `CONTRACT-ASSET-CONTENT-01`, the read-only `getAssetContent` operation (`GET /api/v1/assets/{assetId}/content`) is registered as planned with no new schema: it resolves a `GenerationContextV1` backend-asset reference to the owner's original image bytes and documents the `X-Content-SHA256` header (equal to the context `sha256`), `404 NOT_FOUND` for every unavailable case and `500 ASSET_INTEGRITY_FAILED` when stored bytes no longer match. `CONTRACT-ASSET-CONTENT-02` marks it delivered once `BE-ASSET-CONTENT-01` serves the route.
+
+Under `AIK-CONTRACT-01`, four admin operations are registered (`listAdminAiProviders`, `putAdminAiProviderKey`, `deleteAdminAiProviderKey`, and `testAdminAiProviderKey`), backed by the standalone `schemas/ai-provider-keys-v1.json` schema (`AiProviderKeysV1`); `AIK-CONTRACT-03` marks them `delivered` (`status: "delivered"`) once `AIK-BE-03` serves the routes. No response ever contains a full API key (only `last4` is exposed, and `apiKey` is `writeOnly: true` on inputs). `AI_PROVIDER_NOT_CONFIGURED` is also registered as a Job failure `Error.code` when an AI job starts without an active key.
 
 ## Existing registry and workflow
 

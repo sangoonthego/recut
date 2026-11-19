@@ -99,6 +99,47 @@
         "public": {},
         "internal": {}
       }
+    },
+    {
+      "taskId": "AIK-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-providers",
+          "operationId": "listAdminAiProviders",
+          "digest": "faf5fb7c56437a738989663942d8e6058300e62268a0be71a400c4dced1163d5"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-providers/{provider}/key",
+          "operationId": "putAdminAiProviderKey",
+          "digest": "9b103dd8716b9b35c765dce3c6b00c6b09027140a053e61f7283d89c253c0931"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/ai-providers/{provider}/key",
+          "operationId": "deleteAdminAiProviderKey",
+          "digest": "bfceaca3688a5a283b2945d31f0a724c693d993ef1f8ab48499ebbe3b453fb27"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-providers/{provider}/test",
+          "operationId": "testAdminAiProviderKey",
+          "digest": "14e6cdf1f51277fddad3ea82327e8da835c7c415aabd4e1685783dcee43daa1d"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "AiProviderList": "720f803cb13d9969e54f8cebab42fed3adb85835163d5699322d5b42adec671d",
+          "AiProviderStatus": "1d3a8bf4fd24fcc9e6efb68c809ff3f9400159ec1837db75b8687b3380cb9a4e",
+          "AiProviderKeyInput": "9a5e7881b45feb95fb37378608387405095181608c5955846dec8b39f2546fb9",
+          "AiProviderKeyTestInput": "ab62c843b8a060950a7fcd588484988c9a4abf3d8d652de2f15dfbea7b2c27c2",
+          "AiProviderKeyTestResult": "ac4f684b6722a6e36b07c1b6ee1000c80aa0fafedea72a345bb1f100b550e2e7"
+        },
+        "internal": {}
+      }
     }
   ]
 }

@@ -36,6 +36,7 @@ export interface OpenAiProductIntelligenceConfig {
   apiKey: string;
   model: string;
   timeoutMs?: number;
+  fetch?: typeof globalThis.fetch;
 }
 
 export class OpenAiProductIntelligenceProvider implements ProductIntelligenceProvider {
@@ -43,7 +44,12 @@ export class OpenAiProductIntelligenceProvider implements ProductIntelligencePro
   readonly descriptor;
 
   constructor(private readonly config: OpenAiProductIntelligenceConfig) {
-    this.client = new OpenAI({ apiKey: config.apiKey, timeout: config.timeoutMs ?? 30_000, maxRetries: 0 });
+    this.client = new OpenAI({
+      apiKey: config.apiKey,
+      timeout: config.timeoutMs ?? 30_000,
+      maxRetries: 0,
+      ...(config.fetch ? { fetch: config.fetch } : {}),
+    });
     this.descriptor = {
       provider: 'openai', model: config.model, modelVersion: config.model,
       promptVersion: 'product-profile-openai-v1', configurationVersion: 'responses-structured-v1', simulated: false,

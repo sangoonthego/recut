@@ -28,6 +28,47 @@ CREATE TABLE "admin_audit_log" (
   CHECK (("actor_kind" = 'user') = ("actor_user_id" IS NOT NULL))
 );
 
+-- AI provider credential & health metadata (AI-KEYS-PLAN-01 / AIK-CONTRACT-02).
+-- Encrypted keys only (AES-256-GCM, AAD = provider + key_version; master key RECUT_CREDENTIAL_KEY in env, never in DB).
+-- ai_provider_credential_events append-only enforcement: BEFORE UPDATE OR DELETE (row-level) and
+-- BEFORE TRUNCATE (statement-level) triggers are physical migration requirements, not part of the logical schema.
+CREATE TABLE "ai_provider_credentials" (
+  "provider" varchar(32) PRIMARY KEY CHECK ("provider" IN ('xkiro', 'groq', 'openai', 'gemini')),
+  "ciphertext" bytea NOT NULL CHECK (octet_length("ciphertext") > 0),
+  "iv" bytea NOT NULL CHECK (octet_length("iv") = 12),
+  "auth_tag" bytea NOT NULL CHECK (octet_length("auth_tag") = 16),
+  "key_version" integer NOT NULL CHECK ("key_version" >= 1),
+  "last4" varchar(4) NOT NULL CHECK (char_length("last4") = 4),
+  "revision" integer NOT NULL CHECK ("revision" >= 1),
+  "updated_by" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL,
+  "updated_at" timestamptz NOT NULL
+);
+
+CREATE TABLE "ai_provider_credential_events" (
+  "id" uuid PRIMARY KEY,
+  "provider" varchar(32) NOT NULL CHECK ("provider" IN ('xkiro', 'groq', 'openai', 'gemini')),
+  "action" varchar(24) NOT NULL CHECK ("action" IN ('key.set', 'key.removed')),
+  "actor_user_id" uuid NOT NULL,
+  "last4_before" varchar(4) CHECK ("last4_before" IS NULL OR char_length("last4_before") = 4),
+  "last4_after" varchar(4) CHECK ("last4_after" IS NULL OR char_length("last4_after") = 4),
+  "verified" boolean NOT NULL,
+  "reason" text CHECK ("reason" IS NULL OR char_length("reason") BETWEEN 1 AND 500),
+  "created_at" timestamptz NOT NULL,
+  CHECK (("action" = 'key.set') = ("last4_after" IS NOT NULL)),
+  CHECK ("action" <> 'key.removed' OR "last4_before" IS NOT NULL)
+);
+
+CREATE TABLE "ai_provider_health" (
+  "provider" varchar(32) PRIMARY KEY CHECK ("provider" IN ('xkiro', 'groq', 'openai', 'gemini')),
+  "state" varchar(24) NOT NULL CHECK ("state" IN ('ok', 'auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')),
+  "last_ok_at" timestamptz,
+  "last_error_at" timestamptz,
+  "last_error_category" varchar(32) CHECK ("last_error_category" IS NULL OR "last_error_category" IN ('auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')),
+  "updated_at" timestamptz NOT NULL,
+  CHECK (("last_error_at" IS NULL) = ("last_error_category" IS NULL))
+);
+
 CREATE TABLE "projects" (
   "id" uuid PRIMARY KEY,
   "owner_user_id" uuid NOT NULL,
@@ -389,6 +430,14 @@ CREATE INDEX "admin_audit_log_created_at_idx" ON "admin_audit_log" ("created_at"
 
 CREATE INDEX "admin_audit_log_target_created_idx" ON "admin_audit_log" ("target_user_id", "created_at");
 
+CREATE INDEX "ai_provider_credential_events_provider_created_idx" ON "ai_provider_credential_events" ("provider", "created_at");
+
+COMMENT ON TABLE "ai_provider_credentials" IS 'Encrypted active AI provider API keys (AES-256-GCM; AAD = provider + key_version; master key RECUT_CREDENTIAL_KEY in env).';
+
+COMMENT ON TABLE "ai_provider_credential_events" IS 'Append-only audit log of AI provider key changes; physical migration adds row-level BEFORE UPDATE OR DELETE and statement-level BEFORE TRUNCATE triggers.';
+
+COMMENT ON TABLE "ai_provider_health" IS 'Latest observed health state per AI provider, including env-configured keys; stores error category only, never provider body or raw HTTP.';
+
 COMMENT ON TABLE "users" IS 'User account.';
 
 COMMENT ON COLUMN "users"."role" IS 'marketer | reviewer | admin';
@@ -534,6 +583,10 @@ COMMENT ON COLUMN "exports"."status" IS 'preparing | ready | failed | expired';
 ALTER TABLE "admin_audit_log" ADD FOREIGN KEY ("actor_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT;
 
 ALTER TABLE "admin_audit_log" ADD FOREIGN KEY ("target_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "ai_provider_credentials" ADD FOREIGN KEY ("updated_by") REFERENCES "users" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "ai_provider_credential_events" ADD FOREIGN KEY ("actor_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT;
 
 ALTER TABLE "projects" ADD FOREIGN KEY ("owner_user_id") REFERENCES "users" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 

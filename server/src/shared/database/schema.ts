@@ -21,6 +21,7 @@ import {
 
 const jsonObject = <T extends Record<string, unknown>>(name: string) => jsonb(name).$type<T>();
 const timestampUtc = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 const vectorUnspecified = customType<{ data: number[]; driverData: string }>({
   dataType: () => 'vector',
   toDriver: (value) => `[${value.join(',')}]`,
@@ -59,6 +60,62 @@ export const adminAuditLog = pgTable('admin_audit_log', {
   check('admin_audit_log_actor_identity_check', sql`(${table.actorKind} = 'user') = (${table.actorUserId} IS NOT NULL)`),
   index('admin_audit_log_created_at_idx').on(table.createdAt),
   index('admin_audit_log_target_created_idx').on(table.targetUserId, table.createdAt),
+]);
+
+export const aiProviderCredentials = pgTable('ai_provider_credentials', {
+  provider: varchar('provider', { length: 32 }).primaryKey(),
+  ciphertext: bytea('ciphertext').notNull(),
+  iv: bytea('iv').notNull(),
+  authTag: bytea('auth_tag').notNull(),
+  keyVersion: integer('key_version').notNull(),
+  last4: varchar('last4', { length: 4 }).notNull(),
+  revision: integer('revision').notNull(),
+  updatedBy: uuid('updated_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestampUtc('created_at').notNull(),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  check('ai_provider_credentials_provider_check', sql`${table.provider} IN ('xkiro', 'groq', 'openai', 'gemini')`),
+  check('ai_provider_credentials_ciphertext_check', sql`octet_length(${table.ciphertext}) > 0`),
+  check('ai_provider_credentials_iv_check', sql`octet_length(${table.iv}) = 12`),
+  check('ai_provider_credentials_auth_tag_check', sql`octet_length(${table.authTag}) = 16`),
+  check('ai_provider_credentials_key_version_check', sql`${table.keyVersion} >= 1`),
+  check('ai_provider_credentials_last4_check', sql`char_length(${table.last4}) = 4`),
+  check('ai_provider_credentials_revision_check', sql`${table.revision} >= 1`),
+]);
+
+export const aiProviderCredentialEvents = pgTable('ai_provider_credential_events', {
+  id: uuid('id').primaryKey(),
+  provider: varchar('provider', { length: 32 }).notNull(),
+  action: varchar('action', { length: 24 }).notNull(),
+  actorUserId: uuid('actor_user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  last4Before: varchar('last4_before', { length: 4 }),
+  last4After: varchar('last4_after', { length: 4 }),
+  verified: boolean('verified').notNull(),
+  reason: text('reason'),
+  createdAt: timestampUtc('created_at').notNull(),
+}, (table) => [
+  index('ai_provider_credential_events_provider_created_idx').on(table.provider, table.createdAt),
+  check('ai_provider_credential_events_provider_check', sql`${table.provider} IN ('xkiro', 'groq', 'openai', 'gemini')`),
+  check('ai_provider_credential_events_action_check', sql`${table.action} IN ('key.set', 'key.removed')`),
+  check('ai_provider_credential_events_last4_before_check', sql`${table.last4Before} IS NULL OR char_length(${table.last4Before}) = 4`),
+  check('ai_provider_credential_events_last4_after_check', sql`${table.last4After} IS NULL OR char_length(${table.last4After}) = 4`),
+  check('ai_provider_credential_events_reason_check', sql`${table.reason} IS NULL OR char_length(${table.reason}) BETWEEN 1 AND 500`),
+  check('ai_provider_credential_events_set_last4_check', sql`(${table.action} = 'key.set') = (${table.last4After} IS NOT NULL)`),
+  check('ai_provider_credential_events_removed_last4_check', sql`${table.action} <> 'key.removed' OR ${table.last4Before} IS NOT NULL`),
+]);
+
+export const aiProviderHealth = pgTable('ai_provider_health', {
+  provider: varchar('provider', { length: 32 }).primaryKey(),
+  state: varchar('state', { length: 24 }).notNull(),
+  lastOkAt: timestampUtc('last_ok_at'),
+  lastErrorAt: timestampUtc('last_error_at'),
+  lastErrorCategory: varchar('last_error_category', { length: 32 }),
+  updatedAt: timestampUtc('updated_at').notNull(),
+}, (table) => [
+  check('ai_provider_health_provider_check', sql`${table.provider} IN ('xkiro', 'groq', 'openai', 'gemini')`),
+  check('ai_provider_health_state_check', sql`${table.state} IN ('ok', 'auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')`),
+  check('ai_provider_health_error_category_check', sql`${table.lastErrorCategory} IS NULL OR ${table.lastErrorCategory} IN ('auth_rejected', 'quota_limited', 'upstream_unavailable', 'not_configured')`),
+  check('ai_provider_health_error_pair_check', sql`(${table.lastErrorAt} IS NULL) = (${table.lastErrorCategory} IS NULL)`),
 ]);
 
 export const projects = pgTable('projects', {
