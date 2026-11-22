@@ -1,0 +1,275 @@
+{
+  "sources": [
+    {
+      "relative_path": "1.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-001",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "2.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-002",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "3.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-003",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "4.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-004",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "5.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-005",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "6.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-006",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "7.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-007",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "8.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-008",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "9.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-009",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "10.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-010",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "11.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-011",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "12.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-012",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "13.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-013",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "14.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-014",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "15.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-015",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "16.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-016",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "17.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-017",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "18.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-018",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "19.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-019",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "20.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-020",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "21.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-021",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "22.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-022",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "23.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-023",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "24.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-024",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "25.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-025",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "26.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-026",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "27.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-027",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "28.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-028",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "29.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-029",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    },
+    {
+      "relative_path": "30.mp4",
+      "source_type": "local_file",
+      "rights_status": "unknown",
+      "source_ref": "User-provided local Beauty/Serum research reference",
+      "source_id": "serum-030",
+      "reference_analysis_allowed": true,
+      "training_allowed": false
+    }
+  ],
+  "schema_version": 1
+}

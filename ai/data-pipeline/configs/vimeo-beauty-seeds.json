@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "provider": "vimeo",
+  "style_profile": {
+    "basis": "User-selected S01 and descriptive metadata; search hypothesis, not measured visual similarity",
+    "aesthetics": ["premium cinematic skincare", "minimalist composition", "elegant product lighting", "soft highlights", "controlled reflections", "clean backgrounds", "premium color grading"],
+    "presentation": ["serum bottles", "glass packaging", "droppers and pipettes", "product hero", "macro beauty", "product-centered framing"],
+    "motion": ["liquid serum textures", "droplets", "oil-water interactions", "slow controlled movement", "texture demonstrations", "smooth camera movement", "deliberate commercial pacing"],
+    "structures": ["product hero commercial", "serum reveal", "texture advertising", "product application", "premium beauty film"]
+  },
+  "sources": [
+    {
+      "provider_video_id": "1107866698", "watch_url": "https://vimeo.com/1107866698",
+      "source_role": "PRIMARY_STYLE_REFERENCE", "category": "serum / skincare commercial",
+      "search_tags": ["cinematic", "serum", "luxury skincare"],
+      "source_attribution": "Timeless Commercial – Face Serum / Lucy Nordstrand / user-provided S01",
+      "rights_status": "unknown", "download_authorization_status": "unknown",
+      "reference_analysis_allowed": false, "training_allowed": false, "redistribution_allowed": false
+    },
+    {
+      "provider_video_id": "1107863313", "watch_url": "https://vimeo.com/1107863313",
+      "source_role": "SUPPORTING_STYLE_REFERENCE", "category": "body moisturizer / skincare",
+      "search_tags": ["body cream", "cinematic", "texture", "application"],
+      "source_attribution": "Timeless Commercial – Body Cream / Lucy Nordstrand / user-provided S02",
+      "rights_status": "unknown", "download_authorization_status": "unknown",
+      "reference_analysis_allowed": false, "training_allowed": false, "redistribution_allowed": false
+    },
+    {
+      "provider_video_id": "1107864148", "watch_url": "https://vimeo.com/1107864148",
+      "source_role": "SUPPORTING_STYLE_REFERENCE", "category": "skincare product / texture application",
+      "search_tags": ["hand cream", "cinematic", "texture", "application"],
+      "source_attribution": "Timeless Commercial – Hand Cream / Lucy Nordstrand / user-provided S03",
+      "rights_status": "unknown", "download_authorization_status": "unknown",
+      "reference_analysis_allowed": false, "training_allowed": false, "redistribution_allowed": false
+    },
+    {
+      "provider_video_id": "1107863066", "watch_url": "https://vimeo.com/1107863066",
+      "source_role": "SUPPORTING_TEXTURE_REFERENCE", "category": "supporting oil-water macro texture",
+      "search_tags": ["oil", "water", "macro", "texture", "soothing motion"],
+      "source_attribution": "Timeless Commercial – Oil & Water Texture / Lucy Nordstrand / user-provided S04",
+      "rights_status": "unknown", "download_authorization_status": "unknown",
+      "reference_analysis_allowed": false, "training_allowed": false, "redistribution_allowed": false
+    },
+    {
+      "provider_video_id": "1185516012", "watch_url": "https://vimeo.com/1185516012",
+      "source_role": "ADDITIONAL_SERUM_REFERENCE", "category": "serum / premium beauty commercial",
+      "search_tags": ["Aminu", "copper peptide", "serum", "macro", "application"],
+      "source_attribution": "Beauty in Balance – Aminu Copper Peptide / user-provided S05; creator resolved from official metadata",
+      "rights_status": "unknown", "download_authorization_status": "unknown",
+      "reference_analysis_allowed": false, "training_allowed": false, "redistribution_allowed": false
+    }
+  ]
+}
