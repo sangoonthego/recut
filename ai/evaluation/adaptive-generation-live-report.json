@@ -1,0 +1,291 @@
+{
+  "taskId": "AI-ADAPTIVE-GEMINI-LIVE-01",
+  "mode": "LIVE",
+  "model": "gemini-2.5-flash-lite",
+  "createdAt": "2026-11-21T23:40:34.297Z",
+  "requestCount": 2,
+  "priorMetadataRequests": 1,
+  "inferenceRequests": 1,
+  "retryCount": 0,
+  "maximumRequests": 8,
+  "maximumRetries": 2,
+  "cases": [
+    {
+      "caseId": "A",
+      "attempt": 1,
+      "input": {
+        "caseId": "A",
+        "product": "serum dropper bottle",
+        "style": "Premium studio product presentation",
+        "context": {
+          "schemaVersion": "generation-context-v1",
+          "source": {
+            "kind": "research-fixture",
+            "approvalBasis": "fixture-simulation",
+            "fixtureId": "synthetic-a-fixture",
+            "fixtureVersion": 1
+          },
+          "pinnedAt": "2026-11-22T00:00:00.000Z",
+          "projectId": "synthetic-a-project",
+          "productId": "synthetic-a-product",
+          "profile": {
+            "id": "synthetic-a-profile",
+            "projectId": "synthetic-a-project",
+            "productId": "synthetic-a-product",
+            "version": 1,
+            "facts": {
+              "name": "Sample Serum",
+              "brand": "ReCut Synthetic",
+              "category": "Skincare",
+              "summary": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+              "productType": "Serum",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "targetAudience": "Synthetic evaluation only",
+              "useCases": [],
+              "evidence": [
+                {
+                  "field": "name",
+                  "value": "Sample Serum",
+                  "source": "product-input"
+                },
+                {
+                  "field": "summary",
+                  "value": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+                  "source": "product-input"
+                }
+              ],
+              "missingFields": [
+                "ingredients",
+                "benefits",
+                "claims"
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "setup": {
+            "id": "synthetic-a-setup",
+            "projectId": "synthetic-a-project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "en",
+            "tone": "Premium studio product presentation",
+            "cta": "",
+            "creativeConstraints": [
+              "Preserve the supplied packaging, label and approved camera instructions."
+            ],
+            "claimSafetyConstraints": [
+              "No efficacy, ingredient, medical, numerical or advertising claims."
+            ],
+            "notes": "Synthetic text-only evaluation. No asset or video-quality verification."
+          },
+          "selectedAngle": {
+            "id": "synthetic-a-angle",
+            "projectId": "synthetic-a-project",
+            "profileId": "synthetic-a-profile",
+            "setupId": "synthetic-a-setup",
+            "generationId": "synthetic-a-angle-generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "candidate": {
+              "angleType": "demo",
+              "title": "Premium studio product presentation",
+              "targetProblem": "Show supplied packaging and plausible handling.",
+              "corePromise": "Present the supplied product without efficacy claims.",
+              "productRole": "The supplied physical product is the subject.",
+              "reasonToBelieve": "Supplied synthetic structure and label only.",
+              "hookDirection": "Reveal the product in the approved setting.",
+              "proofDirection": "Demonstrate the approved packaging interaction.",
+              "emotionalDriver": "Clear presentation.",
+              "whyFits": "Premium studio product presentation",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Sample Serum"
+                },
+                {
+                  "source": "creative-setup",
+                  "field": "tone",
+                  "value": "Premium studio product presentation"
+                }
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            }
+          },
+          "approvedScript": {
+            "id": "synthetic-a-script",
+            "projectId": "synthetic-a-project",
+            "version": 1,
+            "revision": 1,
+            "status": "approved",
+            "context": {
+              "profileId": "synthetic-a-profile",
+              "profileVersion": 1,
+              "setupId": "synthetic-a-setup",
+              "setupVersion": 1,
+              "angleId": "synthetic-a-angle",
+              "angleBatch": 1,
+              "angleGenerationId": "synthetic-a-angle-generation",
+              "contextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f"
+            },
+            "content": {
+              "title": "Sample Serum: Premium studio product presentation",
+              "language": "en",
+              "durationSeconds": 15,
+              "cta": "",
+              "scenes": [
+                {
+                  "id": "synthetic-a-shot-1",
+                  "order": 0,
+                  "startSeconds": 0,
+                  "endSeconds": 5,
+                  "functionalRole": "PRODUCT_REVEAL",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the capped bottle upright.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the capped bottle upright."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-a-shot-2",
+                  "order": 1,
+                  "startSeconds": 5,
+                  "endSeconds": 10,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-a-shot-3",
+                  "order": 2,
+                  "startSeconds": 10,
+                  "endSeconds": 15,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the recapped bottle in a final packshot.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the recapped bottle in a final packshot."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                }
+              ]
+            },
+            "jobId": "synthetic-a-fixture-job",
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "userEdited": true,
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "updatedAt": "2026-11-22T00:00:00.000Z",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "assets": [
+            {
+              "id": "synthetic-a-hero",
+              "role": "hero",
+              "required": true,
+              "mediaType": "image/svg+xml",
+              "reference": {
+                "kind": "package-relative",
+                "path": "synthetic/a-hero.svg"
+              },
+              "sha256": "d9f23efcee58c470f230c350e808c0456e5c8f4e8ae2d8e2924b526334309ebd",
+              "attribution": {
+                "source": "Locally authored synthetic SVG diagram.",
+                "rightsStatement": "Original synthetic evaluation fixture; no third-party photograph."
+              }
+            }
+          ]
+        },
+        "referenceSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"640\" viewBox=\"0 0 360 640\"><rect width=\"360\" height=\"640\" fill=\"#eeeeee\"/><rect x=\"130\" y=\"240\" width=\"100\" height=\"230\" rx=\"12\" fill=\"#9b581b\"/><rect x=\"140\" y=\"190\" width=\"80\" height=\"50\" fill=\"black\"/><path d=\"M165 190V155Q180 125 195 155V190\" fill=\"black\"/><rect x=\"142\" y=\"290\" width=\"76\" height=\"90\" fill=\"white\"/><text x=\"180\" y=\"330\" text-anchor=\"middle\" font-size=\"9\">ReCut Synthetic</text></svg>",
+        "referenceUse": "Declared/hash-bound synthetic diagram; not uploaded to or visually inspected by Gemini."
+      },
+      "compilerPromptVersion": "adaptive-visual-compilation-v1",
+      "providerModel": "gemini-2.5-flash-lite",
+      "providerConfigurationVersion": "generation-gemini-json-v1:timeout-30000:attempts-1",
+      "requestCount": 1,
+      "compilerLatencyMs": 420,
+      "jsonValid": false,
+      "draftSchemaValid": false,
+      "generationSpecValid": false,
+      "review": "PENDING_REVIEW",
+      "httpStatus": 404,
+      "requestLatencyMs": 405,
+      "errorCode": "GEN_GEMINI_MODEL_ACCESS"
+    }
+  ],
+  "rubric": {
+    "scale": {
+      "1": "Critical contradiction or unusable.",
+      "2": "Major correction required.",
+      "3": "Usable with explicit limitations or minor corrections.",
+      "4": "Faithful and actionable with small reservations.",
+      "5": "Fully faithful and specific within text-only evaluation."
+    },
+    "dimensions": [
+      "productGrounding",
+      "creativeIntent",
+      "storyboardAdherence",
+      "motionClarity",
+      "actionFeasibility",
+      "promptSpecificity",
+      "factualSafety",
+      "styleRestraint"
+    ],
+    "rule": "Subjective reviewer judgment, never a performance measurement. Any critical factual/intent failure fails the case regardless of scores.",
+    "limitations": "Text-only synthetic fixtures; no visual asset analysis, GPU/media quality, clinical proof or human approval is established."
+  },
+  "status": "BLOCKED"
+}
