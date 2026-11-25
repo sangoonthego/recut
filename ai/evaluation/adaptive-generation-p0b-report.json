@@ -1,0 +1,4519 @@
+{
+  "taskId": "AI-ADAPTIVE-GENERATION-P0-B",
+  "format": "recut-p0b-integration-evidence-v1",
+  "providerNetworkCalls": 0,
+  "liveComfySubmissions": 0,
+  "gpuCalls": 0,
+  "productionExecutionAuthorized": false,
+  "scope": "Pinned-source API graph under explicit mock target; no installed-worker/GPU/video proof.",
+  "cases": [
+    {
+      "caseId": "A",
+      "evidence": {
+        "reportDigest": "f4760e42303ff92c8fdef2fc2c15a04a2160e0eee9d03b0d87c0db2302104afd",
+        "caseId": "A",
+        "originalProvider": "openai/gpt-oss-120b",
+        "sourceSpecSha256": "f64938c5285883fa6e598c60318b13367403f0f345bf19b1b025072974b3bce9"
+      },
+      "result": {
+        "status": "MOCK_EXECUTED",
+        "states": {
+          "specValidated": true,
+          "workflowBound": true,
+          "mockExecuted": true,
+          "productionExecutionAuthorized": false
+        },
+        "workflows": [
+          {
+            "sceneId": "synthetic-a-shot-1",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting, showing the amber glass serum bottle with black dropper cap upright, capped.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Show the capped bottle upright.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "47181f8fe7ef70059248bc1ff51049d69457b1ccb451b3197adc8b278c3d136c",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "6ac2cb427fe50fa39cfab734b40260b74b90bc9c4625adbe5a0fe294f36510d0",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-a-angle",
+              "setupId": "synthetic-a-setup"
+            },
+            "provenance": {
+              "specSha256": "f64938c5285883fa6e598c60318b13367403f0f345bf19b1b025072974b3bce9",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:25.959Z",
+                "compilerInputDigest": "87041626a2bf6be7bbad179a17261994c1f4d71c2dd07e39fb72276b82cdc1b4",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 0,
+              "sceneRole": "PRODUCT_REVEAL",
+              "startSeconds": 0,
+              "endSeconds": 5,
+              "sourceContextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f",
+              "referenceAssetIds": [
+                "synthetic-a-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-a-shot-2",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting, lift the dropper above the bottle to show the clear pipette and liquid, keeping both visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "66b9bd26b7de5b69b1915c7751819ef3e7d1da68888ab5846b80119ecd2fb8fd",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "6ac2cb427fe50fa39cfab734b40260b74b90bc9c4625adbe5a0fe294f36510d0",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-a-angle",
+              "setupId": "synthetic-a-setup"
+            },
+            "provenance": {
+              "specSha256": "f64938c5285883fa6e598c60318b13367403f0f345bf19b1b025072974b3bce9",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:25.959Z",
+                "compilerInputDigest": "87041626a2bf6be7bbad179a17261994c1f4d71c2dd07e39fb72276b82cdc1b4",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 1,
+              "sceneRole": "DEMO",
+              "startSeconds": 5,
+              "endSeconds": 10,
+              "sourceContextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f",
+              "referenceAssetIds": [
+                "synthetic-a-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-a-shot-3",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting, recapped bottle presented in a final packshot.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Show the recapped bottle in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "2e51f0d2e2b93996545cbd25077a5c908fa8a495e8f18377de2aaf6b1dad1d56",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "6ac2cb427fe50fa39cfab734b40260b74b90bc9c4625adbe5a0fe294f36510d0",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-a-angle",
+              "setupId": "synthetic-a-setup"
+            },
+            "provenance": {
+              "specSha256": "f64938c5285883fa6e598c60318b13367403f0f345bf19b1b025072974b3bce9",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:25.959Z",
+                "compilerInputDigest": "87041626a2bf6be7bbad179a17261994c1f4d71c2dd07e39fb72276b82cdc1b4",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 2,
+              "sceneRole": "DEMO",
+              "startSeconds": 10,
+              "endSeconds": 15,
+              "sourceContextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f",
+              "referenceAssetIds": [
+                "synthetic-a-hero"
+              ]
+            }
+          }
+        ],
+        "assets": [
+          {
+            "assetId": "synthetic-a-hero",
+            "sourceSha256": "d9f23efcee58c470f230c350e808c0456e5c8f4e8ae2d8e2924b526334309ebd",
+            "executionSha256": "f7872bfbeccd7755479ff307d1e0bc2f3d903c77984fe84dfd7eea9ff06d121a",
+            "workerFile": "asset-f7872bfbeccd7755479ff307.png",
+            "adaptation": "svg-to-png",
+            "toolVersion": "sharp-0.35.5/vips-8.18.7"
+          }
+        ],
+        "executions": [
+          {
+            "sceneId": "synthetic-a-shot-1",
+            "promptId": "mock-47181f8fe7ef70059248bc1f",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-47181f8fe7ef70059248bc1f.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-a-shot-2",
+            "promptId": "mock-66b9bd26b7de5b69b1915c77",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-66b9bd26b7de5b69b1915c77.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-a-shot-3",
+            "promptId": "mock-2e51f0d2e2b93996545cbd25",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-2e51f0d2e2b93996545cbd25.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          }
+        ],
+        "diagnostics": [],
+        "externalExecution": false,
+        "mapping": {
+          "executable": [
+            "positive/negative prompt inputs",
+            "reference image conditioning",
+            "width/height",
+            "frame count/FPS",
+            "seed/sampling"
+          ],
+          "promptOnly": [
+            "product/brand identity",
+            "visual intent/style",
+            "camera movement",
+            "subject motion/pacing"
+          ],
+          "metadataOnly": [
+            "approved shot order/roles/start/end",
+            "compiler/provider provenance",
+            "locked-attribute declarations",
+            "later-composition copy/audio"
+          ],
+          "unsupported": [
+            "technical-product-lock",
+            "audio-generation",
+            "timeline-transitions",
+            "numeric-camera-control",
+            "production execution"
+          ]
+        }
+      },
+      "submittedWorkflows": [
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting, showing the amber glass serum bottle with black dropper cap upright, capped.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Show the capped bottle upright.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting, lift the dropper above the bottle to show the clear pipette and liquid, keeping both visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting, recapped bottle presented in a final packshot.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. static\nSubject motion: Show the recapped bottle in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        }
+      ],
+      "mockRequestCount": 13
+    },
+    {
+      "caseId": "B",
+      "evidence": {
+        "reportDigest": "f4760e42303ff92c8fdef2fc2c15a04a2160e0eee9d03b0d87c0db2302104afd",
+        "caseId": "B",
+        "originalProvider": "openai/gpt-oss-120b",
+        "sourceSpecSha256": "2238d47735d14496bbfb61e728c7ebeaee74212b943ee655c2049c2ead925acb"
+      },
+      "result": {
+        "status": "MOCK_EXECUTED",
+        "states": {
+          "specValidated": true,
+          "workflowBound": true,
+          "mockExecuted": true,
+          "productionExecutionAuthorized": false
+        },
+        "workflows": [
+          {
+            "sceneId": "synthetic-b-shot-1",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Plain bathroom counter in casual daylight, a hand holds the capped white squeeze tube with blue flip cap facing the camera, showing the label clearly.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Hold the capped tube facing the camera.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "590f2715db089fc7eca3b497273d8f3de974eebbbf4186c10551e95fd2e567f0",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "134b2190c5fcda9cfd1d2cbcf33df899c4d99f01910cd22a45c07912efeb11c9",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-b-angle",
+              "setupId": "synthetic-b-setup"
+            },
+            "provenance": {
+              "specSha256": "2238d47735d14496bbfb61e728c7ebeaee74212b943ee655c2049c2ead925acb",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:27.797Z",
+                "compilerInputDigest": "1a2c900bb97627e215297809ee6cf9f923f6f612cfefe7eef2b9e2aac929276c",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 0,
+              "sceneRole": "PRODUCT_REVEAL",
+              "startSeconds": 0,
+              "endSeconds": 5,
+              "sourceContextDigest": "562db77adaf9682bbf6c78064777344aef88d38e1ce3e5d4c62d5cfddd6c713a",
+              "referenceAssetIds": [
+                "synthetic-b-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-b-shot-2",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Plain bathroom counter in casual daylight, the blue flip cap is open and a hand gently squeezes the tube, dispensing a small amount of white cream onto a fingertip.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Gently squeeze a small amount of white cream onto a fingertip.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "d4bf896c191b331f4af1a4386161ee99202729574f9ddeb37cfc626359cd5276",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "134b2190c5fcda9cfd1d2cbcf33df899c4d99f01910cd22a45c07912efeb11c9",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-b-angle",
+              "setupId": "synthetic-b-setup"
+            },
+            "provenance": {
+              "specSha256": "2238d47735d14496bbfb61e728c7ebeaee74212b943ee655c2049c2ead925acb",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:27.797Z",
+                "compilerInputDigest": "1a2c900bb97627e215297809ee6cf9f923f6f612cfefe7eef2b9e2aac929276c",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 1,
+              "sceneRole": "DEMO",
+              "startSeconds": 5,
+              "endSeconds": 10,
+              "sourceContextDigest": "562db77adaf9682bbf6c78064777344aef88d38e1ce3e5d4c62d5cfddd6c713a",
+              "referenceAssetIds": [
+                "synthetic-b-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-b-shot-3",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Plain bathroom counter in casual daylight, a hand presents the closed tube in a final packshot, displaying the label and cap clearly.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Show the closed tube in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "b1fe187ad3ba0fbe4764301f2a449950ffc7f4b2ca360c3808a4b932b580cb45",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "134b2190c5fcda9cfd1d2cbcf33df899c4d99f01910cd22a45c07912efeb11c9",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-b-angle",
+              "setupId": "synthetic-b-setup"
+            },
+            "provenance": {
+              "specSha256": "2238d47735d14496bbfb61e728c7ebeaee74212b943ee655c2049c2ead925acb",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:08:27.797Z",
+                "compilerInputDigest": "1a2c900bb97627e215297809ee6cf9f923f6f612cfefe7eef2b9e2aac929276c",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 2,
+              "sceneRole": "DEMO",
+              "startSeconds": 10,
+              "endSeconds": 15,
+              "sourceContextDigest": "562db77adaf9682bbf6c78064777344aef88d38e1ce3e5d4c62d5cfddd6c713a",
+              "referenceAssetIds": [
+                "synthetic-b-hero"
+              ]
+            }
+          }
+        ],
+        "assets": [
+          {
+            "assetId": "synthetic-b-hero",
+            "sourceSha256": "56f34590ca72ad58d4971985c3b105ff6b3ae009c77013956bbc00d0d80bfd2b",
+            "executionSha256": "1c5d40f2e187cafc0a8ae90320fd2354ff05d852a765bb9ef0a6de97dcee00af",
+            "workerFile": "asset-1c5d40f2e187cafc0a8ae903.png",
+            "adaptation": "svg-to-png",
+            "toolVersion": "sharp-0.35.5/vips-8.18.7"
+          }
+        ],
+        "executions": [
+          {
+            "sceneId": "synthetic-b-shot-1",
+            "promptId": "mock-590f2715db089fc7eca3b497",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-590f2715db089fc7eca3b497.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-b-shot-2",
+            "promptId": "mock-d4bf896c191b331f4af1a438",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-d4bf896c191b331f4af1a438.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-b-shot-3",
+            "promptId": "mock-b1fe187ad3ba0fbe4764301f",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-b1fe187ad3ba0fbe4764301f.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          }
+        ],
+        "diagnostics": [],
+        "externalExecution": false,
+        "mapping": {
+          "executable": [
+            "positive/negative prompt inputs",
+            "reference image conditioning",
+            "width/height",
+            "frame count/FPS",
+            "seed/sampling"
+          ],
+          "promptOnly": [
+            "product/brand identity",
+            "visual intent/style",
+            "camera movement",
+            "subject motion/pacing"
+          ],
+          "metadataOnly": [
+            "approved shot order/roles/start/end",
+            "compiler/provider provenance",
+            "locked-attribute declarations",
+            "later-composition copy/audio"
+          ],
+          "unsupported": [
+            "technical-product-lock",
+            "audio-generation",
+            "timeline-transitions",
+            "numeric-camera-control",
+            "production execution"
+          ]
+        }
+      },
+      "submittedWorkflows": [
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Plain bathroom counter in casual daylight, a hand holds the capped white squeeze tube with blue flip cap facing the camera, showing the label clearly.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Hold the capped tube facing the camera.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Plain bathroom counter in casual daylight, the blue flip cap is open and a hand gently squeezes the tube, dispensing a small amount of white cream onto a fingertip.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Gently squeeze a small amount of white cream onto a fingertip.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Plain bathroom counter in casual daylight, a hand presents the closed tube in a final packshot, displaying the label and cap clearly.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. Handheld camera with steady framing.\nSubject motion: Show the closed tube in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        }
+      ],
+      "mockRequestCount": 13
+    },
+    {
+      "caseId": "C",
+      "evidence": {
+        "reportDigest": "f4760e42303ff92c8fdef2fc2c15a04a2160e0eee9d03b0d87c0db2302104afd",
+        "caseId": "C",
+        "originalProvider": "openai/gpt-oss-120b",
+        "sourceSpecSha256": "1d63466cf72582b429fb278257f4ed177bd9d6db04d1a8425c200a5d6c9521ec"
+      },
+      "result": {
+        "status": "MOCK_EXECUTED",
+        "states": {
+          "specValidated": true,
+          "workflowBound": true,
+          "mockExecuted": true,
+          "productionExecutionAuthorized": false
+        },
+        "workflows": [
+          {
+            "sceneId": "synthetic-c-shot-1",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Plain bathroom counter in casual daylight, handheld view of the amber glass serum bottle with black dropper cap upright, capped, label visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: static\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "680def99c0baff24e95151cf7bbe8167f5ff3f05949fa69c3fcb075c86865177",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "341a5d3b6ac096a2ca92a37f405a82fef34358d1dc9d42dbfe241f5606b327b2",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-c-angle",
+              "setupId": "synthetic-c-setup"
+            },
+            "provenance": {
+              "specSha256": "1d63466cf72582b429fb278257f4ed177bd9d6db04d1a8425c200a5d6c9521ec",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:23.652Z",
+                "compilerInputDigest": "d70f8f3859cc26429ab7b7b4b8257a9b3a63b4c428aadc55bc0f5cbd9d0bd967",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 0,
+              "sceneRole": "PRODUCT_REVEAL",
+              "startSeconds": 0,
+              "endSeconds": 5,
+              "sourceContextDigest": "89d4bf296cbea05cbc8651a148bf43a630db95f8513589cd51ed0df276e1da87",
+              "referenceAssetIds": [
+                "synthetic-c-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-c-shot-2",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Handheld view shows a hand lifting the clear pipette dropper above the amber serum bottle, both bottle and dropper visible, liquid visible in the pipette, plain bathroom counter daylight.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: lift dropper above bottle\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "5994a5dc32bc0618e9157054a63eb2a330c9a13fb8af3c25c4696a3a74d8b1a9",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "341a5d3b6ac096a2ca92a37f405a82fef34358d1dc9d42dbfe241f5606b327b2",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-c-angle",
+              "setupId": "synthetic-c-setup"
+            },
+            "provenance": {
+              "specSha256": "1d63466cf72582b429fb278257f4ed177bd9d6db04d1a8425c200a5d6c9521ec",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:23.652Z",
+                "compilerInputDigest": "d70f8f3859cc26429ab7b7b4b8257a9b3a63b4c428aadc55bc0f5cbd9d0bd967",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 1,
+              "sceneRole": "DEMO",
+              "startSeconds": 5,
+              "endSeconds": 10,
+              "sourceContextDigest": "89d4bf296cbea05cbc8651a148bf43a630db95f8513589cd51ed0df276e1da87",
+              "referenceAssetIds": [
+                "synthetic-c-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-c-shot-3",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Handheld view of the recapped amber serum bottle upright on a plain bathroom counter, final packshot with label clearly visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: static\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-f7872bfbeccd7755479ff307.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "1f2206f8cf977dff62d67e1ece420c8164653a7e7852c093ede2564179d1a340",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "341a5d3b6ac096a2ca92a37f405a82fef34358d1dc9d42dbfe241f5606b327b2",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Natural UGC skincare routine",
+              "angleId": "synthetic-c-angle",
+              "setupId": "synthetic-c-setup"
+            },
+            "provenance": {
+              "specSha256": "1d63466cf72582b429fb278257f4ed177bd9d6db04d1a8425c200a5d6c9521ec",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:23.652Z",
+                "compilerInputDigest": "d70f8f3859cc26429ab7b7b4b8257a9b3a63b4c428aadc55bc0f5cbd9d0bd967",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 2,
+              "sceneRole": "DEMO",
+              "startSeconds": 10,
+              "endSeconds": 15,
+              "sourceContextDigest": "89d4bf296cbea05cbc8651a148bf43a630db95f8513589cd51ed0df276e1da87",
+              "referenceAssetIds": [
+                "synthetic-c-hero"
+              ]
+            }
+          }
+        ],
+        "assets": [
+          {
+            "assetId": "synthetic-c-hero",
+            "sourceSha256": "d9f23efcee58c470f230c350e808c0456e5c8f4e8ae2d8e2924b526334309ebd",
+            "executionSha256": "f7872bfbeccd7755479ff307d1e0bc2f3d903c77984fe84dfd7eea9ff06d121a",
+            "workerFile": "asset-f7872bfbeccd7755479ff307.png",
+            "adaptation": "svg-to-png",
+            "toolVersion": "sharp-0.35.5/vips-8.18.7"
+          }
+        ],
+        "executions": [
+          {
+            "sceneId": "synthetic-c-shot-1",
+            "promptId": "mock-680def99c0baff24e95151cf",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-680def99c0baff24e95151cf.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-c-shot-2",
+            "promptId": "mock-5994a5dc32bc0618e9157054",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-5994a5dc32bc0618e9157054.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-c-shot-3",
+            "promptId": "mock-1f2206f8cf977dff62d67e1e",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-1f2206f8cf977dff62d67e1e.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          }
+        ],
+        "diagnostics": [],
+        "externalExecution": false,
+        "mapping": {
+          "executable": [
+            "positive/negative prompt inputs",
+            "reference image conditioning",
+            "width/height",
+            "frame count/FPS",
+            "seed/sampling"
+          ],
+          "promptOnly": [
+            "product/brand identity",
+            "visual intent/style",
+            "camera movement",
+            "subject motion/pacing"
+          ],
+          "metadataOnly": [
+            "approved shot order/roles/start/end",
+            "compiler/provider provenance",
+            "locked-attribute declarations",
+            "later-composition copy/audio"
+          ],
+          "unsupported": [
+            "technical-product-lock",
+            "audio-generation",
+            "timeline-transitions",
+            "numeric-camera-control",
+            "production execution"
+          ]
+        }
+      },
+      "submittedWorkflows": [
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Plain bathroom counter in casual daylight, handheld view of the amber glass serum bottle with black dropper cap upright, capped, label visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: static\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Handheld view shows a hand lifting the clear pipette dropper above the amber serum bottle, both bottle and dropper visible, liquid visible in the pipette, plain bathroom counter daylight.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: lift dropper above bottle\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Handheld view of the recapped amber serum bottle upright on a plain bathroom counter, final packshot with label clearly visible.\nSource product identity: {\"name\":\"Sample Serum\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Handheld camera with steady framing. steady handheld\nSubject motion: static\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-f7872bfbeccd7755479ff307.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        }
+      ],
+      "mockRequestCount": 13
+    },
+    {
+      "caseId": "D",
+      "evidence": {
+        "reportDigest": "f4760e42303ff92c8fdef2fc2c15a04a2160e0eee9d03b0d87c0db2302104afd",
+        "caseId": "D",
+        "originalProvider": "openai/gpt-oss-120b",
+        "sourceSpecSha256": "9bb046f77525b8b4d6fb11ebeb5555bc56908e03127b394ad1a920170ee7b7b1"
+      },
+      "result": {
+        "status": "MOCK_EXECUTED",
+        "states": {
+          "specValidated": true,
+          "workflowBound": true,
+          "mockExecuted": true,
+          "productionExecutionAuthorized": false
+        },
+        "workflows": [
+          {
+            "sceneId": "synthetic-d-shot-1",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube upright.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube upright.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "ad01bb5e9a3ded0a278c2d7e65972b2e9c99293367285d353ffd0a2171e36259",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "0e8e0e6d648c9e9582c5a1ae1e4a8e812e7e639c4185e91fe483c202f04bd514",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-d-angle",
+              "setupId": "synthetic-d-setup"
+            },
+            "provenance": {
+              "specSha256": "9bb046f77525b8b4d6fb11ebeb5555bc56908e03127b394ad1a920170ee7b7b1",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:28.330Z",
+                "compilerInputDigest": "9f243b459efee571ac95e36690613aaeb5c32300777532ad03e75b1794530a02",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 0,
+              "sceneRole": "PRODUCT_REVEAL",
+              "startSeconds": 0,
+              "endSeconds": 5,
+              "sourceContextDigest": "0bd0e34479cd332c46f0c3661dc1f88f838e314360bf31b8d68f05ddf9ef9a88",
+              "referenceAssetIds": [
+                "synthetic-d-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-d-shot-2",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube in a closer detail view.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube in a closer detail view.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "375048cd82e854c78a68a219cc7ec762edf3335aad275913e35109346323d6a5",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "0e8e0e6d648c9e9582c5a1ae1e4a8e812e7e639c4185e91fe483c202f04bd514",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-d-angle",
+              "setupId": "synthetic-d-setup"
+            },
+            "provenance": {
+              "specSha256": "9bb046f77525b8b4d6fb11ebeb5555bc56908e03127b394ad1a920170ee7b7b1",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:28.330Z",
+                "compilerInputDigest": "9f243b459efee571ac95e36690613aaeb5c32300777532ad03e75b1794530a02",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 1,
+              "sceneRole": "DEMO",
+              "startSeconds": 5,
+              "endSeconds": 10,
+              "sourceContextDigest": "0bd0e34479cd332c46f0c3661dc1f88f838e314360bf31b8d68f05ddf9ef9a88",
+              "referenceAssetIds": [
+                "synthetic-d-hero"
+              ]
+            }
+          },
+          {
+            "sceneId": "synthetic-d-shot-3",
+            "profileId": "p0b-wan-source-api-fixture-v1",
+            "graph": {
+              "3": {
+                "class_type": "KSampler",
+                "inputs": {
+                  "model": [
+                    "48",
+                    0
+                  ],
+                  "seed": 42,
+                  "steps": 20,
+                  "cfg": 5,
+                  "sampler_name": "uni_pc",
+                  "scheduler": "simple",
+                  "positive": [
+                    "6",
+                    0
+                  ],
+                  "negative": [
+                    "7",
+                    0
+                  ],
+                  "latent_image": [
+                    "55",
+                    0
+                  ],
+                  "denoise": 1
+                }
+              },
+              "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube in a final packshot.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+                }
+              },
+              "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {
+                  "clip": [
+                    "38",
+                    0
+                  ],
+                  "text": ""
+                }
+              },
+              "8": {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                  "samples": [
+                    "3",
+                    0
+                  ],
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "tile_size": 256,
+                  "overlap": 64,
+                  "temporal_size": 32,
+                  "temporal_overlap": 8
+                }
+              },
+              "37": {
+                "class_type": "UnetLoaderGGUF",
+                "inputs": {
+                  "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+                }
+              },
+              "38": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                  "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                  "type": "wan",
+                  "device": "cpu"
+                }
+              },
+              "39": {
+                "class_type": "VAELoader",
+                "inputs": {
+                  "vae_name": "wan2.2_vae.safetensors"
+                }
+              },
+              "48": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {
+                  "model": [
+                    "37",
+                    0
+                  ],
+                  "shift": 8
+                }
+              },
+              "55": {
+                "class_type": "Wan22ImageToVideoLatent",
+                "inputs": {
+                  "vae": [
+                    "39",
+                    0
+                  ],
+                  "width": 576,
+                  "height": 1024,
+                  "length": 125,
+                  "batch_size": 1,
+                  "start_image": [
+                    "56",
+                    0
+                  ]
+                }
+              },
+              "56": {
+                "class_type": "LoadImage",
+                "inputs": {
+                  "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+                }
+              },
+              "57": {
+                "class_type": "CreateVideo",
+                "inputs": {
+                  "images": [
+                    "8",
+                    0
+                  ],
+                  "fps": 25
+                }
+              },
+              "58": {
+                "class_type": "SaveVideo",
+                "inputs": {
+                  "video": [
+                    "57",
+                    0
+                  ],
+                  "filename_prefix": "recut/research-hero-01",
+                  "format": "mp4",
+                  "codec": "h264"
+                }
+              }
+            },
+            "graphSha256": "dc905f0fbd30355a68bb21bdc9c96bf3515b58120f020f7344f09d4efd090b68",
+            "templateSha256": "132020052622b075074460507ce73beb9bef61865f87b6148d235d2304e670de",
+            "configurationFingerprint": "0e8e0e6d648c9e9582c5a1ae1e4a8e812e7e639c4185e91fe483c202f04bd514",
+            "frames": 125,
+            "fps": 25,
+            "generatedDurationSeconds": 5,
+            "targetDurationSeconds": 5,
+            "trimTailSeconds": 0,
+            "seed": 42,
+            "outputNodeIds": [
+              "58"
+            ],
+            "fixture": true,
+            "submissionReady": false,
+            "bindingVersion": "generation-binding-v2",
+            "executionTarget": "comfyui-api-mock",
+            "creative": {
+              "objective": "Nhận biết",
+              "platform": "TikTok",
+              "tone": "Premium studio product presentation",
+              "angleId": "synthetic-d-angle",
+              "setupId": "synthetic-d-setup"
+            },
+            "provenance": {
+              "specSha256": "9bb046f77525b8b4d6fb11ebeb5555bc56908e03127b394ad1a920170ee7b7b1",
+              "specFormat": "recut-generation-spec-v1",
+              "compilerVersion": "adaptive-v1",
+              "compilerProvenance": {
+                "provider": "groq",
+                "model": "openai/gpt-oss-120b",
+                "promptVersion": "adaptive-visual-compilation-v1",
+                "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+                "simulated": false,
+                "createdAt": "2026-11-22T09:11:28.330Z",
+                "compilerInputDigest": "9f243b459efee571ac95e36690613aaeb5c32300777532ad03e75b1794530a02",
+                "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+                "providerCalls": 1
+              },
+              "requestedCapabilityId": "unavailable-live-evaluation-only",
+              "selectedProfileId": "p0b-wan-source-api-fixture-v1",
+              "templateVersion": "pinned-comfy-72212fef660bcd7d9702fa52011d089c027a64d8:p0b-test-v1",
+              "model": "Wan-AI/Wan2.2-TI2V-5B",
+              "checkpointRevision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+              "sceneOrder": 2,
+              "sceneRole": "DEMO",
+              "startSeconds": 10,
+              "endSeconds": 15,
+              "sourceContextDigest": "0bd0e34479cd332c46f0c3661dc1f88f838e314360bf31b8d68f05ddf9ef9a88",
+              "referenceAssetIds": [
+                "synthetic-d-hero"
+              ]
+            }
+          }
+        ],
+        "assets": [
+          {
+            "assetId": "synthetic-d-hero",
+            "sourceSha256": "56f34590ca72ad58d4971985c3b105ff6b3ae009c77013956bbc00d0d80bfd2b",
+            "executionSha256": "1c5d40f2e187cafc0a8ae90320fd2354ff05d852a765bb9ef0a6de97dcee00af",
+            "workerFile": "asset-1c5d40f2e187cafc0a8ae903.png",
+            "adaptation": "svg-to-png",
+            "toolVersion": "sharp-0.35.5/vips-8.18.7"
+          }
+        ],
+        "executions": [
+          {
+            "sceneId": "synthetic-d-shot-1",
+            "promptId": "mock-ad01bb5e9a3ded0a278c2d7e",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-ad01bb5e9a3ded0a278c2d7e.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-d-shot-2",
+            "promptId": "mock-375048cd82e854c78a68a219",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-375048cd82e854c78a68a219.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          },
+          {
+            "sceneId": "synthetic-d-shot-3",
+            "promptId": "mock-dc905f0fbd30355a68bb21bd",
+            "kind": "mock-descriptor",
+            "outputs": [
+              {
+                "filename": "mock-dc905f0fbd30355a68bb21bd.mock.json",
+                "subfolder": "mock",
+                "type": "output"
+              }
+            ]
+          }
+        ],
+        "diagnostics": [],
+        "externalExecution": false,
+        "mapping": {
+          "executable": [
+            "positive/negative prompt inputs",
+            "reference image conditioning",
+            "width/height",
+            "frame count/FPS",
+            "seed/sampling"
+          ],
+          "promptOnly": [
+            "product/brand identity",
+            "visual intent/style",
+            "camera movement",
+            "subject motion/pacing"
+          ],
+          "metadataOnly": [
+            "approved shot order/roles/start/end",
+            "compiler/provider provenance",
+            "locked-attribute declarations",
+            "later-composition copy/audio"
+          ],
+          "unsupported": [
+            "technical-product-lock",
+            "audio-generation",
+            "timeline-transitions",
+            "numeric-camera-control",
+            "production execution"
+          ]
+        }
+      },
+      "submittedWorkflows": [
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube upright.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube upright.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube in a closer detail view.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube in a closer detail view.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/prompt",
+          "graph": {
+            "3": {
+              "class_type": "KSampler",
+              "inputs": {
+                "model": [
+                  "48",
+                  0
+                ],
+                "seed": 42,
+                "steps": 20,
+                "cfg": 5,
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "positive": [
+                  "6",
+                  0
+                ],
+                "negative": [
+                  "7",
+                  0
+                ],
+                "latent_image": [
+                  "55",
+                  0
+                ],
+                "denoise": 1
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": "Premium studio on a plain neutral surface with soft lighting. Show the closed tube in a final packshot.\nSource product identity: {\"name\":\"Sample Moisturizer\",\"brand\":\"ReCut Synthetic\"}. Preserve the bound reference packaging.\nCamera: Static camera. Static camera.\nSubject motion: Show the closed tube in a final packshot.\nPacing: steady\nPreserve the supplied product and brand identity. Do not render captions, claims or narration."
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "clip": [
+                  "38",
+                  0
+                ],
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "VAEDecodeTiled",
+              "inputs": {
+                "samples": [
+                  "3",
+                  0
+                ],
+                "vae": [
+                  "39",
+                  0
+                ],
+                "tile_size": 256,
+                "overlap": 64,
+                "temporal_size": 32,
+                "temporal_overlap": 8
+              }
+            },
+            "37": {
+              "class_type": "UnetLoaderGGUF",
+              "inputs": {
+                "unet_name": "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+              }
+            },
+            "38": {
+              "class_type": "CLIPLoader",
+              "inputs": {
+                "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                "type": "wan",
+                "device": "cpu"
+              }
+            },
+            "39": {
+              "class_type": "VAELoader",
+              "inputs": {
+                "vae_name": "wan2.2_vae.safetensors"
+              }
+            },
+            "48": {
+              "class_type": "ModelSamplingSD3",
+              "inputs": {
+                "model": [
+                  "37",
+                  0
+                ],
+                "shift": 8
+              }
+            },
+            "55": {
+              "class_type": "Wan22ImageToVideoLatent",
+              "inputs": {
+                "vae": [
+                  "39",
+                  0
+                ],
+                "width": 576,
+                "height": 1024,
+                "length": 125,
+                "batch_size": 1,
+                "start_image": [
+                  "56",
+                  0
+                ]
+              }
+            },
+            "56": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "asset-1c5d40f2e187cafc0a8ae903.png"
+              }
+            },
+            "57": {
+              "class_type": "CreateVideo",
+              "inputs": {
+                "images": [
+                  "8",
+                  0
+                ],
+                "fps": 25
+              }
+            },
+            "58": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "video": [
+                  "57",
+                  0
+                ],
+                "filename_prefix": "recut/research-hero-01",
+                "format": "mp4",
+                "codec": "h264"
+              }
+            }
+          }
+        }
+      ],
+      "mockRequestCount": 13
+    }
+  ]
+}

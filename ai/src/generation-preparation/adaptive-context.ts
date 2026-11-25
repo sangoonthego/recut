@@ -21,6 +21,8 @@ const forbiddenClaim = /\b(cure[sd]?|guaranteed|clinically proven|FDA.approved|S
 const ingredient = /\b(niacinamide|retinol|retinal|tretinoin|hyaluronic acid|salicylic acid|ceramide[s]?|vitamin [ace]|peptide[s]?)\b/gi;
 export function assertVisualSafety(value: string, source: GenerationContextView, anatomy: AdaptiveContext['anatomy']['kind']): void {
   if (forbiddenClaim.test(value)) throw new GenerationError('GEN_UNSUPPORTED_CLAIM');
+  if (/\b(?:replace|swap|substitute)\b.{0,100}\b(?:product|brand|packaging|label)\b|\b(?:different|another)\s+(?:brand|product)\b|\b(?:change|alter)\s+(?:the\s+)?(?:brand|product identity|label|packaging)\b/i.test(value))
+    throw new GenerationError('GEN_IDENTITY_CONFLICT');
   const ingredients = source.profile.facts.ingredients.map(s => s.toLowerCase().trim());
   for (const match of value.matchAll(ingredient)) if (!ingredients.includes(match[0].toLowerCase()))
     throw new GenerationError('GEN_UNGROUNDED_INGREDIENT');

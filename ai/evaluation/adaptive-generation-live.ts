@@ -1,14 +1,17 @@
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import base from './fixtures/generation-context-v1/serum-minimal/generation-context.json';
+import historicalGeminiEvidence from './adaptive-generation-live-report.json';
 import type { GenerationContextView } from '../src/local-foundation/types';
 import { sha256 } from '../src/local-foundation/context';
 import { normalizeAdaptiveContext } from '../src/generation-preparation/adaptive-context';
-import { compileAdaptiveGeneration } from '../src/generation-preparation/adaptive-compiler';
+import { compileAdaptiveGeneration, validateGenerationSpec } from '../src/generation-preparation/adaptive-compiler';
 import { digest, GenerationError, parse, promptDraftSchema, type GenerationSpec, type PromptDraft } from '../src/generation-preparation/generation-spec';
 import { GeminiGenerationProvider } from '../providers/generation-gemini';
 import { geminiModelId } from '../providers/control-script-gemini';
 import { observeGeminiResponse } from './control-script-live';
+import { generationProvider } from '../providers/generation';
+import { GROQ_GENERATION_MODEL } from '../providers/generation-groq';
 
 export const LIVE_TASK_ID = 'AI-ADAPTIVE-GEMINI-LIVE-01';
 export const LIVE_CASE_IDS = ['A', 'B', 'C', 'D'] as const;
@@ -160,7 +163,115 @@ export async function evaluateAdaptiveGemini(options: { live: boolean; apiKey: s
   return report;
 }
 
-export function serializeAdaptiveLiveReport(report: AdaptiveLiveReport, secret: string): string {
+export const GROQ_LIVE_TASK_ID = 'AI-ADAPTIVE-GROQ-01';
+export interface GroqAdaptiveLiveReport {
+  taskId: typeof GROQ_LIVE_TASK_ID; provider: 'groq'; mode: 'LIVE' | 'MOCK'; model: string; createdAt: string;
+  priorRequestCount: 2; priorInferenceRequests: 1; priorEvidenceDigest: string;
+  requestCount: number; inferenceRequests: number; currentRequestCount: number; retryCount: 0;
+  maximumRequests: 8; maximumRetries: 0; cases: AdaptiveLiveCaseResult[]; rubric: typeof REVIEW_RUBRIC;
+  revalidations?: { caseId: LiveCaseId; sourceReportDigest: string; originalErrorCode: string; validatedAt: string; additionalProviderRequests: 0 }[];
+  status: 'STRUCTURALLY_VALID_PENDING_REVIEW' | 'PARTIAL' | 'BLOCKED';
+}
+export function historicalAdaptiveBudgetEvidence(): unknown { return structuredClone(historicalGeminiEvidence); }
+
+function groqBudgetPrior(raw: unknown, mode: 'LIVE' | 'MOCK'): GroqAdaptiveLiveReport | undefined {
+  if (!raw || typeof raw !== 'object') throw new GenerationError('EVAL_PRIOR_REQUIRED');
+  const historical = raw as AdaptiveLiveReport;
+  if (historical.taskId === LIVE_TASK_ID) {
+    // One explicitly authorized provider transition, pinned to the preserved original evidence.
+    if (digest(raw) !== digest(historicalGeminiEvidence) || historical.requestCount !== 2 || historical.inferenceRequests !== 1
+      || historical.priorMetadataRequests !== 1 || historical.retryCount !== 0 || historical.mode !== 'LIVE')
+      throw new GenerationError('EVAL_PRIOR_INVALID');
+    return undefined;
+  }
+  const prior = raw as GroqAdaptiveLiveReport;
+  if (prior.taskId !== GROQ_LIVE_TASK_ID || prior.provider !== 'groq' || prior.model !== GROQ_GENERATION_MODEL || prior.mode !== mode
+    || prior.priorRequestCount !== 2 || prior.priorInferenceRequests !== 1 || prior.priorEvidenceDigest !== digest(historicalGeminiEvidence)
+    || prior.retryCount !== 0 || prior.maximumRequests !== 8 || prior.maximumRetries !== 0 || !Array.isArray(prior.cases)
+    || prior.cases.some(c => c.requestCount !== 1 || c.attempt !== 1 || !LIVE_CASE_IDS.includes(c.caseId))
+    || new Set(prior.cases.map(c => c.caseId)).size !== prior.cases.length
+    || prior.currentRequestCount !== prior.cases.length || prior.requestCount !== 2 + prior.currentRequestCount
+    || prior.inferenceRequests !== 1 + prior.currentRequestCount || prior.requestCount > 8)
+    throw new GenerationError('EVAL_PRIOR_INVALID');
+  for (const row of prior.cases) if (row.generationSpecValid) {
+    try { validateGenerationSpec(row.spec, normalizeAdaptiveContext(row.input.context, LIVE_COMPILATION_OPTIONS)); }
+    catch { throw new GenerationError('EVAL_PRIOR_INVALID'); }
+  }
+  return prior;
+}
+
+/** Groq selection uses the existing compiler, strict adapter and cumulative historical budget.
+ * No retries are authorized. A is the first inference and later cases require its validated spec. */
+export async function evaluateAdaptiveGroq(options: { live: boolean; apiKey: string; model?: string; prior: unknown;
+  caseIds?: LiveCaseId[]; fetch?: typeof globalThis.fetch;
+  checkpoint?: (value: { requestCount: number; caseId: LiveCaseId }) => void }): Promise<GroqAdaptiveLiveReport> {
+  if (!options.live) throw new GenerationError('EVAL_LIVE_OPT_IN_REQUIRED');
+  if (!options.apiKey?.trim() || (options.model ?? GROQ_GENERATION_MODEL) !== GROQ_GENERATION_MODEL)
+    throw new GenerationError('EVAL_CONFIGURATION');
+  const mode = options.fetch ? 'MOCK' : 'LIVE', prior = groqBudgetPrior(options.prior, mode);
+  const ids = options.caseIds ?? [...LIVE_CASE_IDS];
+  if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !LIVE_CASE_IDS.includes(id))
+    || ids.some(id => prior?.cases.some(c => c.caseId === id)) || (!prior?.cases.some(c => c.caseId === 'A' && c.generationSpecValid) && ids[0] !== 'A'))
+    throw new GenerationError('EVAL_CASE_SEQUENCE_INVALID');
+  if ((prior?.requestCount ?? 2) + ids.length > 8) throw new GenerationError('EVAL_BUDGET_EXHAUSTED');
+  const report: GroqAdaptiveLiveReport = { taskId: GROQ_LIVE_TASK_ID, provider: 'groq', mode, model: GROQ_GENERATION_MODEL,
+    createdAt: new Date().toISOString(), priorRequestCount: 2, priorInferenceRequests: 1, priorEvidenceDigest: digest(historicalGeminiEvidence),
+    requestCount: prior?.requestCount ?? 2, inferenceRequests: prior?.inferenceRequests ?? 1,
+    currentRequestCount: prior?.currentRequestCount ?? 0, retryCount: 0, maximumRequests: 8, maximumRetries: 0,
+    ...(prior?.revalidations ? { revalidations: structuredClone(prior.revalidations) } : {}),
+    cases: structuredClone(prior?.cases ?? []), rubric: REVIEW_RUBRIC, status: 'PARTIAL' };
+  for (const id of ids) {
+    if (id !== 'A' && !report.cases.some(c => c.caseId === 'A' && c.generationSpecValid)) break;
+    const result: AdaptiveLiveCaseResult = { caseId: id, attempt: 1, input: adaptiveLiveFixture(id), compilerPromptVersion: '',
+      providerModel: report.model, providerConfigurationVersion: '', requestCount: 0, compilerLatencyMs: 0,
+      jsonValid: false, draftSchemaValid: false, generationSpecValid: false, review: 'PENDING_REVIEW' };
+    const transport: typeof globalThis.fetch = async (url, init) => {
+      if (result.requestCount || report.requestCount >= 8) throw new GenerationError('EVAL_BUDGET_EXHAUSTED');
+      if (String(url) !== 'https://api.groq.com/openai/v1/chat/completions') throw new GenerationError('EVAL_ENDPOINT_INVALID');
+      result.requestCount++; report.requestCount++; report.currentRequestCount++; report.inferenceRequests++;
+      options.checkpoint?.({ requestCount: report.requestCount, caseId: id });
+      const started = performance.now();
+      try {
+        const response = await (options.fetch ?? globalThis.fetch)(url, { ...init, redirect: 'error' });
+        result.httpStatus = response.status;
+        let raw: unknown;
+        try { raw = await response.clone().json(); } catch { /* Original response still reaches the SDK. */ }
+        if (response.ok && raw && typeof raw === 'object') {
+          const body = raw as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown } }[];
+            usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; total_tokens?: unknown;
+              completion_tokens_details?: { reasoning_tokens?: unknown }; prompt_tokens_details?: { cached_tokens?: unknown } } };
+          if (body.model === report.model) result.responseModel = report.model;
+          const choice = Array.isArray(body.choices) ? body.choices[0] : undefined;
+          if (['stop', 'length', 'content_filter', 'tool_calls'].includes(String(choice?.finish_reason))) result.responseStatus = String(choice?.finish_reason);
+          const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+          const usage = body.usage;
+          if (usage && count(usage.prompt_tokens) && count(usage.completion_tokens) && count(usage.total_tokens))
+            result.usage = { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens, totalTokens: usage.total_tokens,
+              ...(count(usage.completion_tokens_details?.reasoning_tokens) ? { thinkingTokens: usage.completion_tokens_details.reasoning_tokens } : {}),
+              ...(count(usage.prompt_tokens_details?.cached_tokens) ? { cachedInputTokens: usage.prompt_tokens_details.cached_tokens } : {}) };
+          if (typeof choice?.message?.content === 'string') {
+            result.outputBytes = Buffer.byteLength(choice.message.content);
+            try { const draft: unknown = JSON.parse(choice.message.content); result.jsonValid = true;
+              result.draft = parse(promptDraftSchema, draft, 'EVAL_DRAFT_INVALID'); result.draftSchemaValid = true;
+            } catch { /* No repair or raw unvalidated response persistence. */ }
+          }
+        }
+        return response;
+      } finally { result.requestLatencyMs = Math.round(performance.now() - started); }
+    };
+    const provider = generationProvider({ provider: 'groq', apiKey: options.apiKey, model: report.model, fetch: transport });
+    result.compilerPromptVersion = provider.descriptor.promptVersion; result.providerConfigurationVersion = provider.descriptor.configurationVersion;
+    const started = performance.now();
+    try { result.spec = await compileAdaptiveGeneration(result.input.context, LIVE_COMPILATION_OPTIONS, provider); result.generationSpecValid = true; }
+    catch (error) { result.errorCode = error instanceof GenerationError ? error.code : 'EVAL_UNCLASSIFIED_ERROR'; }
+    result.compilerLatencyMs = Math.round(performance.now() - started); report.cases.push(result);
+    if (!result.generationSpecValid) { report.status = result.httpStatus && [400, 401, 403, 404, 429].includes(result.httpStatus) ? 'BLOCKED' : 'PARTIAL'; break; }
+  }
+  if (LIVE_CASE_IDS.every(id => report.cases.some(c => c.caseId === id && c.generationSpecValid))) report.status = 'STRUCTURALLY_VALID_PENDING_REVIEW';
+  return report;
+}
+
+export function serializeAdaptiveLiveReport(report: AdaptiveLiveReport | GroqAdaptiveLiveReport, secret: string): string {
   const text = JSON.stringify(report, null, 2);
   if (secret && text.includes(secret)) throw new GenerationError('EVAL_SECRET_IN_REPORT');
   return text;
@@ -169,16 +280,27 @@ async function main() {
   const args = process.argv.slice(2);
   if (!args.includes('--live')) throw new GenerationError('EVAL_LIVE_OPT_IN_REQUIRED');
   const flag = (name: string) => { const index = args.indexOf(name); return index < 0 ? undefined : args[index + 1]; };
-  const apiKey = process.env.GEMINI_API_KEY?.trim() ?? '', model = flag('--model') ?? process.env.RECUT_GEMINI_MODEL ?? '';
-  let prior: AdaptiveLiveReport | undefined;
-  if (args.includes('--continue')) {
-    const chunks: Buffer[] = []; for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
-    prior = JSON.parse(Buffer.concat(chunks).toString('utf8')) as AdaptiveLiveReport;
+  const selected = flag('--provider') ?? (process.env.RECUT_AI_PROVIDER === 'groq' ? 'groq' : 'gemini');
+  if (!['groq', 'gemini'].includes(selected)) throw new GenerationError('EVAL_PROVIDER_INVALID');
+  const apiKey = (selected === 'groq' ? process.env.GROQ_API_KEY : process.env.GEMINI_API_KEY)?.trim() ?? '';
+  const model = flag('--model') ?? (selected === 'groq' ? process.env.RECUT_GROQ_MODEL ?? GROQ_GENERATION_MODEL : process.env.RECUT_GEMINI_MODEL ?? '');
+  let prior: unknown;
+  if (flag('--prior-report')) {
+    // JSON module loading follows existing fixture conventions. No general filesystem reader or checker exception.
+    if (resolve(flag('--prior-report')!) !== fileURLToPath(new URL('./adaptive-generation-live-report.json', import.meta.url)))
+      throw new GenerationError('EVAL_PRIOR_PATH_UNSUPPORTED');
+    prior = historicalAdaptiveBudgetEvidence();
   }
-  const report = await evaluateAdaptiveGemini({ live: true, apiKey, model, prior,
+  if (args.includes('--continue')) {
+    if (prior) throw new GenerationError('EVAL_PRIOR_INVALID');
+    const chunks: Buffer[] = []; for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
+    prior = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  }
+  const common = { live: true, apiKey, model,
     caseIds: (flag('--cases') ?? 'A,B,C,D').split(',') as LiveCaseId[],
-    priorMetadataRequests: Number(flag('--metadata-requests') ?? 0),
-    checkpoint: value => console.error(JSON.stringify({ event: 'live-request-dispatched', ...value })) });
+    checkpoint: (value: { requestCount: number; caseId: LiveCaseId }) => console.error(JSON.stringify({ event: 'live-request-dispatched', ...value })) };
+  const report = selected === 'groq' ? await evaluateAdaptiveGroq({ ...common, prior })
+    : await evaluateAdaptiveGemini({ ...common, prior: prior as AdaptiveLiveReport | undefined, priorMetadataRequests: Number(flag('--metadata-requests') ?? 0) });
   console.log(serializeAdaptiveLiveReport(report, apiKey));
   if (report.status !== 'STRUCTURALLY_VALID_PENDING_REVIEW') process.exitCode = 2;
 }

@@ -25,7 +25,12 @@ function acceptDraft(context: AdaptiveContext, raw: unknown) {
   draft.shots.forEach((shot, i) => {
     const visual = [shot.visualPrompt, shot.cameraMotion, shot.subjectMotion, shot.pacing].join(' ');
     assertVisualSafety(visual, context.source, context.anatomy.kind);
-    if (conflictingMotion(context.shots[i].camera.instruction, visual)) throw new GenerationError('GEN_CAMERA_CONFLICT');
+    // Subject stillness is independent of camera movement (e.g. a stationary bottle filmed handheld).
+    const subjectStillness = /\b(?:(?:static|stationary)\s+(?:product|bottle|tube|subject)|(?:product|bottle|tube|subject)\s+(?:is|remains|stays)\s+(?:static|stationary))\b/gi;
+    const cameraClauses = [shot.subjectMotion, shot.pacing].flatMap(value => value.split(/[.!?;]/)
+      .filter(clause => /\bcamera\b|\b(?:dolly|pan(?:ning)?|tilt(?:ing)?|zoom|orbit|tracking|push.in|pull.out)\b/i.test(clause)));
+    const cameraText = [shot.cameraMotion, shot.visualPrompt, ...cameraClauses].map(value => value.replace(subjectStillness, '')).join(' ');
+    if (conflictingMotion(context.shots[i].camera.instruction, cameraText)) throw new GenerationError('GEN_CAMERA_CONFLICT');
     if (shot.negativePrompt && shot.negativePrompt.split(/[,;\n]/).some(part =>
       !['blur', 'artifacts', 'flicker', 'distortion', 'watermark', 'text'].includes(part.trim().toLowerCase())))
       throw new GenerationError('GEN_NEGATIVE_UNSUPPORTED');
@@ -70,12 +75,12 @@ export function validateGenerationSpec(raw: unknown, context: AdaptiveContext): 
   return freeze(spec);
 }
 
-export async function compileAdaptiveGeneration(raw: unknown, options: CompilationOptions, provider: GenerationPromptProvider,
-  now: () => Date = () => new Date()): Promise<GenerationSpec> {
+/** Revalidate a captured provider draft with its preserved descriptor; never invent a second provider call. */
+export function validateAdaptiveGenerationDraft(raw: unknown, options: CompilationOptions, providerDescriptor: GenerationProviderDescriptor,
+  rawDraft: unknown, createdAt = new Date().toISOString()): GenerationSpec {
   const context = normalizeAdaptiveContext(raw, options);
-  const descriptor = parse(providerDescriptorSchema, structuredClone(provider.descriptor), 'GEN_PROVIDER_INVALID');
-  const createdAt = now().toISOString();
-  const draft = acceptDraft(context, await provider.compile(context));
+  const descriptor = parse(providerDescriptorSchema, structuredClone(providerDescriptor), 'GEN_PROVIDER_INVALID');
+  const draft = acceptDraft(context, rawDraft);
   const source = context.source, script = source.approvedScript;
   return validateGenerationSpec({ format: 'recut-generation-spec-v1', compilerVersion: 'adaptive-v1', mode: 'control',
     targetCapabilityId: context.options.targetCapabilityId,
@@ -91,4 +96,12 @@ export async function compileAdaptiveGeneration(raw: unknown, options: Compilati
       lockedAttributes: ['product-identity', 'brand', 'approved-creative-direction', 'storyboard-order', 'timeline', 'approved-copy'], allowedChanges: [] })),
     provenance: { ...descriptor, createdAt, compilerInputDigest: context.inputDigest, configurationFingerprint: digest(context.options), providerCalls: 1 },
     limitations: context.limitations, reviewRequired: true, executionReady: false }, context);
+}
+
+export async function compileAdaptiveGeneration(raw: unknown, options: CompilationOptions, provider: GenerationPromptProvider,
+  now: () => Date = () => new Date()): Promise<GenerationSpec> {
+  const context = normalizeAdaptiveContext(raw, options);
+  const descriptor = parse(providerDescriptorSchema, structuredClone(provider.descriptor), 'GEN_PROVIDER_INVALID');
+  const createdAt = now().toISOString();
+  return validateAdaptiveGenerationDraft(context.source, context.options, descriptor, await provider.compile(context), createdAt);
 }

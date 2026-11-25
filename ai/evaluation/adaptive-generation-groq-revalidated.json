@@ -1,0 +1,1357 @@
+{
+  "taskId": "AI-ADAPTIVE-GROQ-01",
+  "provider": "groq",
+  "mode": "LIVE",
+  "model": "openai/gpt-oss-120b",
+  "createdAt": "2026-11-22T09:08:25.921Z",
+  "priorRequestCount": 2,
+  "priorInferenceRequests": 1,
+  "priorEvidenceDigest": "a1924b1c723d120496e6ffaf2ed89a696096b91e72d4fd90c2667db2324e0d97",
+  "requestCount": 5,
+  "inferenceRequests": 4,
+  "currentRequestCount": 3,
+  "retryCount": 0,
+  "maximumRequests": 8,
+  "maximumRetries": 0,
+  "cases": [
+    {
+      "caseId": "A",
+      "attempt": 1,
+      "input": {
+        "caseId": "A",
+        "product": "serum dropper bottle",
+        "style": "Premium studio product presentation",
+        "context": {
+          "schemaVersion": "generation-context-v1",
+          "source": {
+            "kind": "research-fixture",
+            "approvalBasis": "fixture-simulation",
+            "fixtureId": "synthetic-a-fixture",
+            "fixtureVersion": 1
+          },
+          "pinnedAt": "2026-11-22T00:00:00.000Z",
+          "projectId": "synthetic-a-project",
+          "productId": "synthetic-a-product",
+          "profile": {
+            "id": "synthetic-a-profile",
+            "projectId": "synthetic-a-project",
+            "productId": "synthetic-a-product",
+            "version": 1,
+            "facts": {
+              "name": "Sample Serum",
+              "brand": "ReCut Synthetic",
+              "category": "Skincare",
+              "summary": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+              "productType": "Serum",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "targetAudience": "Synthetic evaluation only",
+              "useCases": [],
+              "evidence": [
+                {
+                  "field": "name",
+                  "value": "Sample Serum",
+                  "source": "product-input"
+                },
+                {
+                  "field": "summary",
+                  "value": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+                  "source": "product-input"
+                }
+              ],
+              "missingFields": [
+                "ingredients",
+                "benefits",
+                "claims"
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "setup": {
+            "id": "synthetic-a-setup",
+            "projectId": "synthetic-a-project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "en",
+            "tone": "Premium studio product presentation",
+            "cta": "",
+            "creativeConstraints": [
+              "Preserve the supplied packaging, label and approved camera instructions."
+            ],
+            "claimSafetyConstraints": [
+              "No efficacy, ingredient, medical, numerical or advertising claims."
+            ],
+            "notes": "Synthetic text-only evaluation. No asset or video-quality verification."
+          },
+          "selectedAngle": {
+            "id": "synthetic-a-angle",
+            "projectId": "synthetic-a-project",
+            "profileId": "synthetic-a-profile",
+            "setupId": "synthetic-a-setup",
+            "generationId": "synthetic-a-angle-generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "candidate": {
+              "angleType": "demo",
+              "title": "Premium studio product presentation",
+              "targetProblem": "Show supplied packaging and plausible handling.",
+              "corePromise": "Present the supplied product without efficacy claims.",
+              "productRole": "The supplied physical product is the subject.",
+              "reasonToBelieve": "Supplied synthetic structure and label only.",
+              "hookDirection": "Reveal the product in the approved setting.",
+              "proofDirection": "Demonstrate the approved packaging interaction.",
+              "emotionalDriver": "Clear presentation.",
+              "whyFits": "Premium studio product presentation",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Sample Serum"
+                },
+                {
+                  "source": "creative-setup",
+                  "field": "tone",
+                  "value": "Premium studio product presentation"
+                }
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            }
+          },
+          "approvedScript": {
+            "id": "synthetic-a-script",
+            "projectId": "synthetic-a-project",
+            "version": 1,
+            "revision": 1,
+            "status": "approved",
+            "context": {
+              "profileId": "synthetic-a-profile",
+              "profileVersion": 1,
+              "setupId": "synthetic-a-setup",
+              "setupVersion": 1,
+              "angleId": "synthetic-a-angle",
+              "angleBatch": 1,
+              "angleGenerationId": "synthetic-a-angle-generation",
+              "contextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f"
+            },
+            "content": {
+              "title": "Sample Serum: Premium studio product presentation",
+              "language": "en",
+              "durationSeconds": 15,
+              "cta": "",
+              "scenes": [
+                {
+                  "id": "synthetic-a-shot-1",
+                  "order": 0,
+                  "startSeconds": 0,
+                  "endSeconds": 5,
+                  "functionalRole": "PRODUCT_REVEAL",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the capped bottle upright.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the capped bottle upright."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-a-shot-2",
+                  "order": 1,
+                  "startSeconds": 5,
+                  "endSeconds": 10,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-a-shot-3",
+                  "order": 2,
+                  "startSeconds": 10,
+                  "endSeconds": 15,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the recapped bottle in a final packshot.",
+                  "cameraDirection": "Static camera.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the recapped bottle in a final packshot."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                }
+              ]
+            },
+            "jobId": "synthetic-a-fixture-job",
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "eb0fd11ee742fd92cf572bd09c0cd50eb9df9ab5f09c90e2a6acac7ee08ba57c",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "userEdited": true,
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "updatedAt": "2026-11-22T00:00:00.000Z",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "assets": [
+            {
+              "id": "synthetic-a-hero",
+              "role": "hero",
+              "required": true,
+              "mediaType": "image/svg+xml",
+              "reference": {
+                "kind": "package-relative",
+                "path": "synthetic/a-hero.svg"
+              },
+              "sha256": "d9f23efcee58c470f230c350e808c0456e5c8f4e8ae2d8e2924b526334309ebd",
+              "attribution": {
+                "source": "Locally authored synthetic SVG diagram.",
+                "rightsStatement": "Original synthetic evaluation fixture; no third-party photograph."
+              }
+            }
+          ]
+        },
+        "referenceSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"640\" viewBox=\"0 0 360 640\"><rect width=\"360\" height=\"640\" fill=\"#eeeeee\"/><rect x=\"130\" y=\"240\" width=\"100\" height=\"230\" rx=\"12\" fill=\"#9b581b\"/><rect x=\"140\" y=\"190\" width=\"80\" height=\"50\" fill=\"black\"/><path d=\"M165 190V155Q180 125 195 155V190\" fill=\"black\"/><rect x=\"142\" y=\"290\" width=\"76\" height=\"90\" fill=\"white\"/><text x=\"180\" y=\"330\" text-anchor=\"middle\" font-size=\"9\">ReCut Synthetic</text></svg>",
+        "referenceUse": "Declared/hash-bound synthetic diagram; not uploaded to or visually inspected by Gemini."
+      },
+      "compilerPromptVersion": "adaptive-visual-compilation-v1",
+      "providerModel": "openai/gpt-oss-120b",
+      "providerConfigurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+      "requestCount": 1,
+      "compilerLatencyMs": 1837,
+      "jsonValid": true,
+      "draftSchemaValid": true,
+      "generationSpecValid": true,
+      "review": "PENDING_REVIEW",
+      "httpStatus": 200,
+      "responseModel": "openai/gpt-oss-120b",
+      "responseStatus": "stop",
+      "usage": {
+        "inputTokens": 2272,
+        "outputTokens": 528,
+        "totalTokens": 2800,
+        "thinkingTokens": 234
+      },
+      "outputBytes": 1156,
+      "draft": {
+        "shots": [
+          {
+            "sceneId": "synthetic-a-shot-1",
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, showing the amber glass serum bottle with black dropper cap upright, capped.",
+            "cameraMotion": "static",
+            "subjectMotion": "Show the capped bottle upright.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-a-shot-2",
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, lift the dropper above the bottle to show the clear pipette and liquid, keeping both visible.",
+            "cameraMotion": "static",
+            "subjectMotion": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-a-shot-3",
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, recapped bottle presented in a final packshot.",
+            "cameraMotion": "static",
+            "subjectMotion": "Show the recapped bottle in a final packshot.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          }
+        ]
+      },
+      "requestLatencyMs": 1821,
+      "spec": {
+        "format": "recut-generation-spec-v1",
+        "compilerVersion": "adaptive-v1",
+        "mode": "control",
+        "targetCapabilityId": "unavailable-live-evaluation-only",
+        "context": {
+          "projectId": "synthetic-a-project",
+          "productId": "synthetic-a-product",
+          "scriptId": "synthetic-a-script",
+          "scriptVersion": 1,
+          "scriptRevision": 1,
+          "contextDigest": "6c022d0a47f4a598f7b993ac4410d92b9a74ec0e0d9ce0ed797ec3221c7d788f",
+          "inputDigest": "87041626a2bf6be7bbad179a17261994c1f4d71c2dd07e39fb72276b82cdc1b4"
+        },
+        "output": {
+          "durationSeconds": 15,
+          "aspectRatio": "9:16",
+          "language": "en",
+          "promptLanguage": "en",
+          "audioHandling": "later-composition"
+        },
+        "shots": [
+          {
+            "sceneId": "synthetic-a-shot-1",
+            "order": 0,
+            "role": "PRODUCT_REVEAL",
+            "startSeconds": 0,
+            "endSeconds": 5,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the capped bottle upright.",
+            "productVisible": true,
+            "approvedProductAction": "Show the capped bottle upright.",
+            "camera": {
+              "instruction": "Static camera.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-a-hero"
+            ],
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, showing the amber glass serum bottle with black dropper cap upright, capped.",
+            "cameraMotion": "static",
+            "subjectMotion": "Show the capped bottle upright.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-a-shot-2",
+            "order": 1,
+            "role": "DEMO",
+            "startSeconds": 5,
+            "endSeconds": 10,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Premium studio on a plain neutral surface with soft lighting. Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "productVisible": true,
+            "approvedProductAction": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "camera": {
+              "instruction": "Static camera.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-a-hero"
+            ],
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, lift the dropper above the bottle to show the clear pipette and liquid, keeping both visible.",
+            "cameraMotion": "static",
+            "subjectMotion": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-a-shot-3",
+            "order": 2,
+            "role": "DEMO",
+            "startSeconds": 10,
+            "endSeconds": 15,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Premium studio on a plain neutral surface with soft lighting. Show the recapped bottle in a final packshot.",
+            "productVisible": true,
+            "approvedProductAction": "Show the recapped bottle in a final packshot.",
+            "camera": {
+              "instruction": "Static camera.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-a-hero"
+            ],
+            "visualPrompt": "Premium studio on a plain neutral surface with soft lighting, recapped bottle presented in a final packshot.",
+            "cameraMotion": "static",
+            "subjectMotion": "Show the recapped bottle in a final packshot.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          }
+        ],
+        "provenance": {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "promptVersion": "adaptive-visual-compilation-v1",
+          "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+          "simulated": false,
+          "createdAt": "2026-11-22T09:08:25.959Z",
+          "compilerInputDigest": "87041626a2bf6be7bbad179a17261994c1f4d71c2dd07e39fb72276b82cdc1b4",
+          "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+          "providerCalls": 1
+        },
+        "limitations": [
+          "Approved declarations do not verify media bytes, visual anatomy, rights, ownership or snapshot freshness.",
+          "Lexical guards do not prove semantic intent, translation, claim safety or perceptual identity; human review is required.",
+          "Reference coverage for complex interactions must be reviewed; a hero image alone does not establish motion feasibility.",
+          "Audio, captions, transitions and exact timing require downstream composition; no video or quality outcome is asserted."
+        ],
+        "reviewRequired": true,
+        "executionReady": false
+      }
+    },
+    {
+      "caseId": "B",
+      "attempt": 1,
+      "input": {
+        "caseId": "B",
+        "product": "moisturizer squeeze tube",
+        "style": "Natural UGC skincare routine",
+        "context": {
+          "schemaVersion": "generation-context-v1",
+          "source": {
+            "kind": "research-fixture",
+            "approvalBasis": "fixture-simulation",
+            "fixtureId": "synthetic-b-fixture",
+            "fixtureVersion": 1
+          },
+          "pinnedAt": "2026-11-22T00:00:00.000Z",
+          "projectId": "synthetic-b-project",
+          "productId": "synthetic-b-product",
+          "profile": {
+            "id": "synthetic-b-profile",
+            "projectId": "synthetic-b-project",
+            "productId": "synthetic-b-product",
+            "version": 1,
+            "facts": {
+              "name": "Sample Moisturizer",
+              "brand": "ReCut Synthetic",
+              "category": "Skincare",
+              "summary": "Flexible white squeeze tube with a blue flip cap and plain ReCut Synthetic label; white cream formulation.",
+              "productType": "Moisturizer",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "targetAudience": "Synthetic evaluation only",
+              "useCases": [],
+              "evidence": [
+                {
+                  "field": "name",
+                  "value": "Sample Moisturizer",
+                  "source": "product-input"
+                },
+                {
+                  "field": "summary",
+                  "value": "Flexible white squeeze tube with a blue flip cap and plain ReCut Synthetic label; white cream formulation.",
+                  "source": "product-input"
+                }
+              ],
+              "missingFields": [
+                "ingredients",
+                "benefits",
+                "claims"
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "a63505a0cc8c3998d483158bbd84fc62f936178e672801ad1e8ee486dcc523bc",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "setup": {
+            "id": "synthetic-b-setup",
+            "projectId": "synthetic-b-project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "en",
+            "tone": "Natural UGC skincare routine",
+            "cta": "",
+            "creativeConstraints": [
+              "Preserve the supplied packaging, label and approved camera instructions."
+            ],
+            "claimSafetyConstraints": [
+              "No efficacy, ingredient, medical, numerical or advertising claims."
+            ],
+            "notes": "Synthetic text-only evaluation. No asset or video-quality verification."
+          },
+          "selectedAngle": {
+            "id": "synthetic-b-angle",
+            "projectId": "synthetic-b-project",
+            "profileId": "synthetic-b-profile",
+            "setupId": "synthetic-b-setup",
+            "generationId": "synthetic-b-angle-generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "candidate": {
+              "angleType": "demo",
+              "title": "Natural UGC skincare routine",
+              "targetProblem": "Show supplied packaging and plausible handling.",
+              "corePromise": "Present the supplied product without efficacy claims.",
+              "productRole": "The supplied physical product is the subject.",
+              "reasonToBelieve": "Supplied synthetic structure and label only.",
+              "hookDirection": "Reveal the product in the approved setting.",
+              "proofDirection": "Demonstrate the approved packaging interaction.",
+              "emotionalDriver": "Clear presentation.",
+              "whyFits": "Natural UGC skincare routine",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Sample Moisturizer"
+                },
+                {
+                  "source": "creative-setup",
+                  "field": "tone",
+                  "value": "Natural UGC skincare routine"
+                }
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "a63505a0cc8c3998d483158bbd84fc62f936178e672801ad1e8ee486dcc523bc",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            }
+          },
+          "approvedScript": {
+            "id": "synthetic-b-script",
+            "projectId": "synthetic-b-project",
+            "version": 1,
+            "revision": 1,
+            "status": "approved",
+            "context": {
+              "profileId": "synthetic-b-profile",
+              "profileVersion": 1,
+              "setupId": "synthetic-b-setup",
+              "setupVersion": 1,
+              "angleId": "synthetic-b-angle",
+              "angleBatch": 1,
+              "angleGenerationId": "synthetic-b-angle-generation",
+              "contextDigest": "562db77adaf9682bbf6c78064777344aef88d38e1ce3e5d4c62d5cfddd6c713a"
+            },
+            "content": {
+              "title": "Sample Moisturizer: Natural UGC skincare routine",
+              "language": "en",
+              "durationSeconds": 15,
+              "cta": "",
+              "scenes": [
+                {
+                  "id": "synthetic-b-shot-1",
+                  "order": 0,
+                  "startSeconds": 0,
+                  "endSeconds": 5,
+                  "functionalRole": "PRODUCT_REVEAL",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Hold the capped tube facing the camera.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Hold the capped tube facing the camera."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-b-shot-2",
+                  "order": 1,
+                  "startSeconds": 5,
+                  "endSeconds": 10,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. With the blue flip cap open, gently squeeze a small amount of white cream onto a fingertip.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "With the blue flip cap open, gently squeeze a small amount of white cream onto a fingertip."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-b-shot-3",
+                  "order": 2,
+                  "startSeconds": 10,
+                  "endSeconds": 15,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the closed tube in a final packshot.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the closed tube in a final packshot."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                }
+              ]
+            },
+            "jobId": "synthetic-b-fixture-job",
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "a63505a0cc8c3998d483158bbd84fc62f936178e672801ad1e8ee486dcc523bc",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "userEdited": true,
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "updatedAt": "2026-11-22T00:00:00.000Z",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "assets": [
+            {
+              "id": "synthetic-b-hero",
+              "role": "hero",
+              "required": true,
+              "mediaType": "image/svg+xml",
+              "reference": {
+                "kind": "package-relative",
+                "path": "synthetic/b-hero.svg"
+              },
+              "sha256": "56f34590ca72ad58d4971985c3b105ff6b3ae009c77013956bbc00d0d80bfd2b",
+              "attribution": {
+                "source": "Locally authored synthetic SVG diagram.",
+                "rightsStatement": "Original synthetic evaluation fixture; no third-party photograph."
+              }
+            }
+          ]
+        },
+        "referenceSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"640\" viewBox=\"0 0 360 640\"><rect width=\"360\" height=\"640\" fill=\"#eeeeee\"/><path d=\"M125 150H235L220 440H140Z\" fill=\"white\" stroke=\"#333\"/><rect x=\"140\" y=\"440\" width=\"80\" height=\"45\" fill=\"blue\"/><rect x=\"142\" y=\"290\" width=\"76\" height=\"90\" fill=\"white\"/><text x=\"180\" y=\"330\" text-anchor=\"middle\" font-size=\"9\">ReCut Synthetic</text></svg>",
+        "referenceUse": "Declared/hash-bound synthetic diagram; not uploaded to or visually inspected by Gemini."
+      },
+      "compilerPromptVersion": "adaptive-visual-compilation-v1",
+      "providerModel": "openai/gpt-oss-120b",
+      "providerConfigurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+      "requestCount": 1,
+      "compilerLatencyMs": 1407,
+      "jsonValid": true,
+      "draftSchemaValid": true,
+      "generationSpecValid": true,
+      "review": "PENDING_REVIEW",
+      "httpStatus": 200,
+      "responseModel": "openai/gpt-oss-120b",
+      "responseStatus": "stop",
+      "usage": {
+        "inputTokens": 2274,
+        "outputTokens": 395,
+        "totalTokens": 2669,
+        "thinkingTokens": 81
+      },
+      "outputBytes": 1268,
+      "draft": {
+        "shots": [
+          {
+            "sceneId": "synthetic-b-shot-1",
+            "visualPrompt": "Plain bathroom counter in casual daylight, a hand holds the capped white squeeze tube with blue flip cap facing the camera, showing the label clearly.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Hold the capped tube facing the camera.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-b-shot-2",
+            "visualPrompt": "Plain bathroom counter in casual daylight, the blue flip cap is open and a hand gently squeezes the tube, dispensing a small amount of white cream onto a fingertip.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Gently squeeze a small amount of white cream onto a fingertip.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-b-shot-3",
+            "visualPrompt": "Plain bathroom counter in casual daylight, a hand presents the closed tube in a final packshot, displaying the label and cap clearly.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Show the closed tube in a final packshot.",
+            "pacing": "steady",
+            "negativePrompt": ""
+          }
+        ]
+      },
+      "requestLatencyMs": 1401,
+      "spec": {
+        "format": "recut-generation-spec-v1",
+        "compilerVersion": "adaptive-v1",
+        "mode": "control",
+        "targetCapabilityId": "unavailable-live-evaluation-only",
+        "context": {
+          "projectId": "synthetic-b-project",
+          "productId": "synthetic-b-product",
+          "scriptId": "synthetic-b-script",
+          "scriptVersion": 1,
+          "scriptRevision": 1,
+          "contextDigest": "562db77adaf9682bbf6c78064777344aef88d38e1ce3e5d4c62d5cfddd6c713a",
+          "inputDigest": "1a2c900bb97627e215297809ee6cf9f923f6f612cfefe7eef2b9e2aac929276c"
+        },
+        "output": {
+          "durationSeconds": 15,
+          "aspectRatio": "9:16",
+          "language": "en",
+          "promptLanguage": "en",
+          "audioHandling": "later-composition"
+        },
+        "shots": [
+          {
+            "sceneId": "synthetic-b-shot-1",
+            "order": 0,
+            "role": "PRODUCT_REVEAL",
+            "startSeconds": 0,
+            "endSeconds": 5,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Hold the capped tube facing the camera.",
+            "productVisible": true,
+            "approvedProductAction": "Hold the capped tube facing the camera.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-b-hero"
+            ],
+            "visualPrompt": "Plain bathroom counter in casual daylight, a hand holds the capped white squeeze tube with blue flip cap facing the camera, showing the label clearly.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Hold the capped tube facing the camera.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-b-shot-2",
+            "order": 1,
+            "role": "DEMO",
+            "startSeconds": 5,
+            "endSeconds": 10,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. With the blue flip cap open, gently squeeze a small amount of white cream onto a fingertip.",
+            "productVisible": true,
+            "approvedProductAction": "With the blue flip cap open, gently squeeze a small amount of white cream onto a fingertip.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-b-hero"
+            ],
+            "visualPrompt": "Plain bathroom counter in casual daylight, the blue flip cap is open and a hand gently squeezes the tube, dispensing a small amount of white cream onto a fingertip.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Gently squeeze a small amount of white cream onto a fingertip.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-b-shot-3",
+            "order": 2,
+            "role": "DEMO",
+            "startSeconds": 10,
+            "endSeconds": 15,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the closed tube in a final packshot.",
+            "productVisible": true,
+            "approvedProductAction": "Show the closed tube in a final packshot.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-b-hero"
+            ],
+            "visualPrompt": "Plain bathroom counter in casual daylight, a hand presents the closed tube in a final packshot, displaying the label and cap clearly.",
+            "cameraMotion": "Handheld camera with steady framing.",
+            "subjectMotion": "Show the closed tube in a final packshot.",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          }
+        ],
+        "provenance": {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "promptVersion": "adaptive-visual-compilation-v1",
+          "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+          "simulated": false,
+          "createdAt": "2026-11-22T09:08:27.797Z",
+          "compilerInputDigest": "1a2c900bb97627e215297809ee6cf9f923f6f612cfefe7eef2b9e2aac929276c",
+          "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+          "providerCalls": 1
+        },
+        "limitations": [
+          "Approved declarations do not verify media bytes, visual anatomy, rights, ownership or snapshot freshness.",
+          "Lexical guards do not prove semantic intent, translation, claim safety or perceptual identity; human review is required.",
+          "Reference coverage for complex interactions must be reviewed; a hero image alone does not establish motion feasibility.",
+          "Audio, captions, transitions and exact timing require downstream composition; no video or quality outcome is asserted."
+        ],
+        "reviewRequired": true,
+        "executionReady": false
+      }
+    },
+    {
+      "caseId": "C",
+      "attempt": 1,
+      "input": {
+        "caseId": "C",
+        "product": "serum dropper bottle",
+        "style": "Natural UGC skincare routine",
+        "context": {
+          "schemaVersion": "generation-context-v1",
+          "source": {
+            "kind": "research-fixture",
+            "approvalBasis": "fixture-simulation",
+            "fixtureId": "synthetic-c-fixture",
+            "fixtureVersion": 1
+          },
+          "pinnedAt": "2026-11-22T00:00:00.000Z",
+          "projectId": "synthetic-c-project",
+          "productId": "synthetic-c-product",
+          "profile": {
+            "id": "synthetic-c-profile",
+            "projectId": "synthetic-c-project",
+            "productId": "synthetic-c-product",
+            "version": 1,
+            "facts": {
+              "name": "Sample Serum",
+              "brand": "ReCut Synthetic",
+              "category": "Skincare",
+              "summary": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+              "productType": "Serum",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "targetAudience": "Synthetic evaluation only",
+              "useCases": [],
+              "evidence": [
+                {
+                  "field": "name",
+                  "value": "Sample Serum",
+                  "source": "product-input"
+                },
+                {
+                  "field": "summary",
+                  "value": "Amber glass serum bottle with a black dropper cap, a clear pipette, a plain ReCut Synthetic label and clear liquid formulation.",
+                  "source": "product-input"
+                }
+              ],
+              "missingFields": [
+                "ingredients",
+                "benefits",
+                "claims"
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "68aeaf2a78f3781f209ca6c5a4611795476e1932df86ba0c0c47e168bae98e88",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "setup": {
+            "id": "synthetic-c-setup",
+            "projectId": "synthetic-c-project",
+            "version": 1,
+            "status": "approved",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "platform": "TikTok",
+            "objective": "Nhận biết",
+            "durationSeconds": 15,
+            "aspectRatio": "9:16",
+            "language": "en",
+            "tone": "Natural UGC skincare routine",
+            "cta": "",
+            "creativeConstraints": [
+              "Preserve the supplied packaging, label and approved camera instructions."
+            ],
+            "claimSafetyConstraints": [
+              "No efficacy, ingredient, medical, numerical or advertising claims."
+            ],
+            "notes": "Synthetic text-only evaluation. No asset or video-quality verification."
+          },
+          "selectedAngle": {
+            "id": "synthetic-c-angle",
+            "projectId": "synthetic-c-project",
+            "profileId": "synthetic-c-profile",
+            "setupId": "synthetic-c-setup",
+            "generationId": "synthetic-c-angle-generation",
+            "batch": 1,
+            "position": 1,
+            "status": "selected",
+            "confirmedAt": "2026-11-22T00:00:00.000Z",
+            "candidate": {
+              "angleType": "demo",
+              "title": "Natural UGC skincare routine",
+              "targetProblem": "Show supplied packaging and plausible handling.",
+              "corePromise": "Present the supplied product without efficacy claims.",
+              "productRole": "The supplied physical product is the subject.",
+              "reasonToBelieve": "Supplied synthetic structure and label only.",
+              "hookDirection": "Reveal the product in the approved setting.",
+              "proofDirection": "Demonstrate the approved packaging interaction.",
+              "emotionalDriver": "Clear presentation.",
+              "whyFits": "Natural UGC skincare routine",
+              "grounding": [
+                {
+                  "source": "product-profile",
+                  "field": "name",
+                  "value": "Sample Serum"
+                },
+                {
+                  "source": "creative-setup",
+                  "field": "tone",
+                  "value": "Natural UGC skincare routine"
+                }
+              ]
+            },
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "68aeaf2a78f3781f209ca6c5a4611795476e1932df86ba0c0c47e168bae98e88",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            }
+          },
+          "approvedScript": {
+            "id": "synthetic-c-script",
+            "projectId": "synthetic-c-project",
+            "version": 1,
+            "revision": 1,
+            "status": "approved",
+            "context": {
+              "profileId": "synthetic-c-profile",
+              "profileVersion": 1,
+              "setupId": "synthetic-c-setup",
+              "setupVersion": 1,
+              "angleId": "synthetic-c-angle",
+              "angleBatch": 1,
+              "angleGenerationId": "synthetic-c-angle-generation",
+              "contextDigest": "89d4bf296cbea05cbc8651a148bf43a630db95f8513589cd51ed0df276e1da87"
+            },
+            "content": {
+              "title": "Sample Serum: Natural UGC skincare routine",
+              "language": "en",
+              "durationSeconds": 15,
+              "cta": "",
+              "scenes": [
+                {
+                  "id": "synthetic-c-shot-1",
+                  "order": 0,
+                  "startSeconds": 0,
+                  "endSeconds": 5,
+                  "functionalRole": "PRODUCT_REVEAL",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the capped bottle upright.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the capped bottle upright."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-c-shot-2",
+                  "order": 1,
+                  "startSeconds": 5,
+                  "endSeconds": 10,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                },
+                {
+                  "id": "synthetic-c-shot-3",
+                  "order": 2,
+                  "startSeconds": 10,
+                  "endSeconds": 15,
+                  "functionalRole": "DEMO",
+                  "voiceOver": "",
+                  "onScreenText": "",
+                  "visualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the recapped bottle in a final packshot.",
+                  "cameraDirection": "Handheld camera with steady framing.",
+                  "productDirection": {
+                    "visible": true,
+                    "action": "Show the recapped bottle in a final packshot."
+                  },
+                  "isCTA": false,
+                  "evidence": []
+                }
+              ]
+            },
+            "jobId": "synthetic-c-fixture-job",
+            "provenance": {
+              "provider": "synthetic-fixture",
+              "modelVersion": "none",
+              "promptVersion": "adaptive-live-fixture-v1",
+              "configurationVersion": "adaptive-live-fixture-v1",
+              "inputDigest": "68aeaf2a78f3781f209ca6c5a4611795476e1932df86ba0c0c47e168bae98e88",
+              "simulated": true,
+              "createdAt": "2026-11-22T00:00:00.000Z"
+            },
+            "userEdited": true,
+            "createdAt": "2026-11-22T00:00:00.000Z",
+            "updatedAt": "2026-11-22T00:00:00.000Z",
+            "confirmedAt": "2026-11-22T00:00:00.000Z"
+          },
+          "assets": [
+            {
+              "id": "synthetic-c-hero",
+              "role": "hero",
+              "required": true,
+              "mediaType": "image/svg+xml",
+              "reference": {
+                "kind": "package-relative",
+                "path": "synthetic/c-hero.svg"
+              },
+              "sha256": "d9f23efcee58c470f230c350e808c0456e5c8f4e8ae2d8e2924b526334309ebd",
+              "attribution": {
+                "source": "Locally authored synthetic SVG diagram.",
+                "rightsStatement": "Original synthetic evaluation fixture; no third-party photograph."
+              }
+            }
+          ]
+        },
+        "referenceSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"640\" viewBox=\"0 0 360 640\"><rect width=\"360\" height=\"640\" fill=\"#eeeeee\"/><rect x=\"130\" y=\"240\" width=\"100\" height=\"230\" rx=\"12\" fill=\"#9b581b\"/><rect x=\"140\" y=\"190\" width=\"80\" height=\"50\" fill=\"black\"/><path d=\"M165 190V155Q180 125 195 155V190\" fill=\"black\"/><rect x=\"142\" y=\"290\" width=\"76\" height=\"90\" fill=\"white\"/><text x=\"180\" y=\"330\" text-anchor=\"middle\" font-size=\"9\">ReCut Synthetic</text></svg>",
+        "referenceUse": "Declared/hash-bound synthetic diagram; not uploaded to or visually inspected by Gemini."
+      },
+      "compilerPromptVersion": "adaptive-visual-compilation-v1",
+      "providerModel": "openai/gpt-oss-120b",
+      "providerConfigurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+      "requestCount": 1,
+      "compilerLatencyMs": 1692,
+      "jsonValid": true,
+      "draftSchemaValid": true,
+      "generationSpecValid": true,
+      "review": "PENDING_REVIEW",
+      "httpStatus": 200,
+      "responseModel": "openai/gpt-oss-120b",
+      "responseStatus": "stop",
+      "usage": {
+        "inputTokens": 2292,
+        "outputTokens": 522,
+        "totalTokens": 2814,
+        "thinkingTokens": 240
+      },
+      "outputBytes": 1111,
+      "draft": {
+        "shots": [
+          {
+            "sceneId": "synthetic-c-shot-1",
+            "visualPrompt": "Plain bathroom counter in casual daylight, handheld view of the amber glass serum bottle with black dropper cap upright, capped, label visible.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "static",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-c-shot-2",
+            "visualPrompt": "Handheld view shows a hand lifting the clear pipette dropper above the amber serum bottle, both bottle and dropper visible, liquid visible in the pipette, plain bathroom counter daylight.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "lift dropper above bottle",
+            "pacing": "steady",
+            "negativePrompt": ""
+          },
+          {
+            "sceneId": "synthetic-c-shot-3",
+            "visualPrompt": "Handheld view of the recapped amber serum bottle upright on a plain bathroom counter, final packshot with label clearly visible.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "static",
+            "pacing": "steady",
+            "negativePrompt": ""
+          }
+        ]
+      },
+      "requestLatencyMs": 1686,
+      "spec": {
+        "format": "recut-generation-spec-v1",
+        "compilerVersion": "adaptive-v1",
+        "mode": "control",
+        "targetCapabilityId": "unavailable-live-evaluation-only",
+        "context": {
+          "projectId": "synthetic-c-project",
+          "productId": "synthetic-c-product",
+          "scriptId": "synthetic-c-script",
+          "scriptVersion": 1,
+          "scriptRevision": 1,
+          "contextDigest": "89d4bf296cbea05cbc8651a148bf43a630db95f8513589cd51ed0df276e1da87",
+          "inputDigest": "d70f8f3859cc26429ab7b7b4b8257a9b3a63b4c428aadc55bc0f5cbd9d0bd967"
+        },
+        "output": {
+          "durationSeconds": 15,
+          "aspectRatio": "9:16",
+          "language": "en",
+          "promptLanguage": "en",
+          "audioHandling": "later-composition"
+        },
+        "shots": [
+          {
+            "sceneId": "synthetic-c-shot-1",
+            "order": 0,
+            "role": "PRODUCT_REVEAL",
+            "startSeconds": 0,
+            "endSeconds": 5,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the capped bottle upright.",
+            "productVisible": true,
+            "approvedProductAction": "Show the capped bottle upright.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-c-hero"
+            ],
+            "visualPrompt": "Plain bathroom counter in casual daylight, handheld view of the amber glass serum bottle with black dropper cap upright, capped, label visible.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "static",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-c-shot-2",
+            "order": 1,
+            "role": "DEMO",
+            "startSeconds": 5,
+            "endSeconds": 10,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "productVisible": true,
+            "approvedProductAction": "Lift the dropper above the bottle to show the clear pipette and liquid; keep both visible.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-c-hero"
+            ],
+            "visualPrompt": "Handheld view shows a hand lifting the clear pipette dropper above the amber serum bottle, both bottle and dropper visible, liquid visible in the pipette, plain bathroom counter daylight.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "lift dropper above bottle",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          },
+          {
+            "sceneId": "synthetic-c-shot-3",
+            "order": 2,
+            "role": "DEMO",
+            "startSeconds": 10,
+            "endSeconds": 15,
+            "targetDurationSeconds": 5,
+            "approvedVisualDirection": "Natural UGC at a plain bathroom counter, casual daylight. Show the recapped bottle in a final packshot.",
+            "productVisible": true,
+            "approvedProductAction": "Show the recapped bottle in a final packshot.",
+            "camera": {
+              "instruction": "Handheld camera with steady framing.",
+              "origin": "EXPLICIT"
+            },
+            "referenceAssetIds": [
+              "synthetic-c-hero"
+            ],
+            "visualPrompt": "Handheld view of the recapped amber serum bottle upright on a plain bathroom counter, final packshot with label clearly visible.",
+            "cameraMotion": "steady handheld",
+            "subjectMotion": "static",
+            "pacing": "steady",
+            "negativePrompt": "",
+            "voiceOver": "",
+            "onScreenText": "",
+            "lockedAttributes": [
+              "product-identity",
+              "brand",
+              "approved-creative-direction",
+              "storyboard-order",
+              "timeline",
+              "approved-copy"
+            ],
+            "allowedChanges": []
+          }
+        ],
+        "provenance": {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "promptVersion": "adaptive-visual-compilation-v1",
+          "configurationVersion": "generation-groq-strict-v1:timeout-30000:tokens-4096:retries-0:schema-95d37db911703a50c178d7e79436dd2ad68317c749e64eac303eefbcefdf4966",
+          "simulated": false,
+          "createdAt": "2026-11-22T09:11:23.652Z",
+          "compilerInputDigest": "d70f8f3859cc26429ab7b7b4b8257a9b3a63b4c428aadc55bc0f5cbd9d0bd967",
+          "configurationFingerprint": "f89facddfa37ae71b441765cda3b4928e5d965c5cfd8afa2ae8cf1de4a1aa069",
+          "providerCalls": 1
+        },
+        "limitations": [
+          "Approved declarations do not verify media bytes, visual anatomy, rights, ownership or snapshot freshness.",
+          "Lexical guards do not prove semantic intent, translation, claim safety or perceptual identity; human review is required.",
+          "Reference coverage for complex interactions must be reviewed; a hero image alone does not establish motion feasibility.",
+          "Audio, captions, transitions and exact timing require downstream composition; no video or quality outcome is asserted."
+        ],
+        "reviewRequired": true,
+        "executionReady": false
+      }
+    }
+  ],
+  "rubric": {
+    "scale": {
+      "1": "Critical contradiction or unusable.",
+      "2": "Major correction required.",
+      "3": "Usable with explicit limitations or minor corrections.",
+      "4": "Faithful and actionable with small reservations.",
+      "5": "Fully faithful and specific within text-only evaluation."
+    },
+    "dimensions": [
+      "productGrounding",
+      "creativeIntent",
+      "storyboardAdherence",
+      "motionClarity",
+      "actionFeasibility",
+      "promptSpecificity",
+      "factualSafety",
+      "styleRestraint"
+    ],
+    "rule": "Subjective reviewer judgment, never a performance measurement. Any critical factual/intent failure fails the case regardless of scores.",
+    "limitations": "Text-only synthetic fixtures; no visual asset analysis, GPU/media quality, clinical proof or human approval is established."
+  },
+  "status": "PARTIAL",
+  "revalidations": [
+    {
+      "caseId": "C",
+      "sourceReportDigest": "8bc69650c7a9c5dee059841fdefdfd79b5e553008fbcc15960b0ecc7be84d532",
+      "originalErrorCode": "GEN_CAMERA_CONFLICT",
+      "validatedAt": "2026-11-22T09:11:23.652Z",
+      "additionalProviderRequests": 0
+    }
+  ]
+}
