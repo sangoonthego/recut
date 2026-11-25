@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AdaptiveContext } from './adaptive-context';
 import { validateGenerationSpec } from './adaptive-compiler';
-import { digest, freeze, GenerationError, parse } from './generation-spec';
+import { digest, freeze, GenerationError, parse, type GenerationSpec } from './generation-spec';
 
 export type ApiGraph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
 const bindingSchema = z.object({ nodeId: z.string().min(1), classType: z.string().min(1), input: z.string().min(1),
@@ -90,19 +90,37 @@ export interface BoundWorkflow {
   frames: number; fps: number; generatedDurationSeconds: number; targetDurationSeconds: number;
   trimTailSeconds: number; seed: number; fixture: boolean; submissionReady: false;
   outputNodeIds: string[];
+  bindingVersion: 'generation-binding-v2'; executionTarget: 'comfyui-api-mock';
+  provenance: { specSha256: string; specFormat: string; compilerVersion: string; compilerProvenance: GenerationSpec['provenance'];
+    requestedCapabilityId: string; selectedProfileId: string; templateVersion: string; model: string; checkpointRevision: string;
+    sceneOrder: number; sceneRole: string; startSeconds: number; endSeconds: number; sourceContextDigest: string; referenceAssetIds: string[] };
+  creative: { objective: string; platform: string; tone: string; angleId: string; setupId: string };
 }
+const issuedBindings = new WeakSet<object>();
+/** Only a frozen binding produced by this module is accepted at the submission boundary. */
+export function assertBoundWorkflow(value: BoundWorkflow): void {
+  if (!value || !issuedBindings.has(value) || !Object.isFrozen(value) || value.submissionReady !== false || !value.fixture
+    || digest(value.graph) !== value.graphSha256) throw new GenerationError('COMFY_WORKFLOW_INVALID');
+}
+export const bindingOptionsSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive(),
+  timing: z.enum(['exact', 'trim-tail']), mode: z.enum(['fixture', 'production']),
+  targetProfileId: z.string().min(1).optional(), fps: z.number().int().positive().optional() }).strict();
+export type BindingOptions = z.infer<typeof bindingOptionsSchema>;
 export function adaptGenerationSpec(raw: unknown, context: AdaptiveContext, registry: ModelCapabilityRegistry,
-  configuration: { width: number; height: number; timing: 'exact' | 'trim-tail'; mode: 'fixture' | 'production' },
+  options: BindingOptions,
   assets: WorkerAsset[] = []): readonly BoundWorkflow[] {
-  const spec = validateGenerationSpec(raw, context), template = registry.get(spec.targetCapabilityId), p = template.profile;
-  if (!['exact', 'trim-tail'].includes(configuration.timing) || !['fixture', 'production'].includes(configuration.mode))
-    throw new GenerationError('GEN_ADAPTATION_INVALID');
+  const spec = validateGenerationSpec(raw, context), configuration = parse(bindingOptionsSchema, options, 'GEN_ADAPTATION_INVALID');
+  // An explicit fixture target selection is recorded, never a production model fallback.
+  if (configuration.mode === 'production' && configuration.targetProfileId && configuration.targetProfileId !== spec.targetCapabilityId)
+    throw new GenerationError('GEN_PRODUCTION_HANDOFF_REQUIRED');
+  const template = registry.get(configuration.targetProfileId ?? spec.targetCapabilityId), p = template.profile;
   if (configuration.mode === 'production') {
     if (p.verification !== 'runtime-verified') throw new GenerationError('GEN_WORKFLOW_UNVERIFIED');
     // This local compiler cannot authorize approved human review, freshness, media bytes or a Backend Job.
     throw new GenerationError('GEN_PRODUCTION_HANDOFF_REQUIRED');
   }
   if (p.verification !== 'fixture') throw new GenerationError('GEN_FIXTURE_MODE_REQUIRED');
+  if (configuration.fps !== undefined && configuration.fps !== p.fps) throw new GenerationError('GEN_FPS_UNSUPPORTED');
   const resolution = p.resolutions.find(r => r.width === configuration.width && r.height === configuration.height);
   const [aw, ah] = spec.output.aspectRatio.split(':').map(Number);
   if (!resolution || resolution.width * ah !== resolution.height * aw) throw new GenerationError('GEN_RESOLUTION_UNSUPPORTED');
@@ -120,7 +138,9 @@ export function adaptGenerationSpec(raw: unknown, context: AdaptiveContext, regi
     const b = p.bindings;
     const targets = Object.values(b).filter(v => v !== undefined).map(v => `${v.nodeId}:${v.input}`);
     if (new Set(targets).size !== targets.length) throw new GenerationError('GEN_BINDING_AMBIGUOUS');
-    bind(graph, b.prompt, [shot.visualPrompt, `Camera: ${shot.camera.instruction} ${shot.cameraMotion}`,
+    bind(graph, b.prompt, [shot.visualPrompt,
+      `Source product identity: ${JSON.stringify({ name: context.source.profile.facts.name, brand: context.source.profile.facts.brand })}. Preserve the bound reference packaging.`,
+      `Camera: ${shot.camera.instruction} ${shot.cameraMotion}`,
       `Subject motion: ${shot.subjectMotion}`, `Pacing: ${shot.pacing}`,
       'Preserve the supplied product and brand identity. Do not render captions, claims or narration.'].join('\n'));
     bind(graph, b.width, resolution.width); bind(graph, b.height, resolution.height);
@@ -134,10 +154,19 @@ export function adaptGenerationSpec(raw: unknown, context: AdaptiveContext, regi
       bind(graph, b.reference, file);
     } else if (b.reference) throw new GenerationError('GEN_UNEXPECTED_REFERENCE_BINDING');
     validateApiGraph(graph);
-    return { sceneId: shot.sceneId, profileId: p.id, graph, graphSha256: digest(graph), templateSha256: p.templateSha256,
+    const bound: BoundWorkflow = { sceneId: shot.sceneId, profileId: p.id, graph, graphSha256: digest(graph), templateSha256: p.templateSha256,
       configurationFingerprint: digest({ profile: p, configuration, assets, specDigest: digest(spec) }), frames, fps: p.fps,
       generatedDurationSeconds: frames / p.fps, targetDurationSeconds: shot.targetDurationSeconds,
       trimTailSeconds: frames / p.fps - shot.targetDurationSeconds, seed: p.sampling.seed,
-      outputNodeIds: p.outputNodes.map(n => n.nodeId), fixture: true, submissionReady: false as const };
+      outputNodeIds: p.outputNodes.map(n => n.nodeId), fixture: true, submissionReady: false,
+      bindingVersion: 'generation-binding-v2', executionTarget: 'comfyui-api-mock',
+      creative: { objective: context.source.setup.objective, platform: context.source.setup.platform, tone: context.source.setup.tone,
+        angleId: context.source.selectedAngle.id, setupId: context.source.setup.id },
+      provenance: { specSha256: digest(spec), specFormat: spec.format, compilerVersion: spec.compilerVersion,
+        compilerProvenance: structuredClone(spec.provenance), requestedCapabilityId: spec.targetCapabilityId,
+        selectedProfileId: p.id, templateVersion: p.templateVersion, model: p.model, checkpointRevision: p.checkpointRevision,
+        sceneOrder: shot.order, sceneRole: shot.role, startSeconds: shot.startSeconds, endSeconds: shot.endSeconds,
+        sourceContextDigest: spec.context.contextDigest, referenceAssetIds: [...shot.referenceAssetIds] } };
+    freeze(bound); issuedBindings.add(bound); return bound;
   }));
 }

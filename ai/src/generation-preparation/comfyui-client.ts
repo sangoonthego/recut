@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sha256 } from '../local-foundation/context';
 import { digest, freeze, GenerationError, parse } from './generation-spec';
-import { validateApiGraph, type BoundWorkflow } from './model-adapter';
+import { assertBoundWorkflow, validateApiGraph, type BoundWorkflow } from './model-adapter';
 
 const file = z.string().min(1).max(512).regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/).refine(v => !v.endsWith('.'));
 const subfolder = z.string().max(512).refine(v => v === '' || v.split('/').every(p => file.safeParse(p).success));
@@ -23,7 +23,8 @@ export class ComfyUIClientAdapter {
     try { endpoint = new URL(config.endpoint); } catch { throw new GenerationError('COMFY_CONFIGURATION'); }
     this.timeoutMs = config.timeoutMs ?? 10_000;
     this.maxResponseBytes = config.maxResponseBytes ?? 10_000_000;
-    if (config.mode !== 'mock' || typeof config.fetch !== 'function' || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password
+    if (config.mode !== 'mock' || typeof config.fetch !== 'function' || config.fetch === globalThis.fetch
+      || endpoint.protocol !== 'https:' || !endpoint.hostname.endsWith('.invalid') || endpoint.username || endpoint.password
       || endpoint.pathname !== '/' || endpoint.search || endpoint.hash || !Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0
       || this.timeoutMs > 120_000 || !Number.isSafeInteger(this.maxResponseBytes) || this.maxResponseBytes <= 0
       || /[\r\n]/.test(config.bearerToken ?? '')) throw new GenerationError('COMFY_CONFIGURATION');
@@ -75,6 +76,7 @@ export class ComfyUIClientAdapter {
     return freeze({ workerFile: [response.subfolder, response.name].filter(Boolean).join('/'), sha256: sha256(bytes), mock: true });
   }
   async submit(workflow: BoundWorkflow): Promise<{ promptId: string; mock: true }> {
+    assertBoundWorkflow(workflow);
     if (!workflow.fixture || workflow.submissionReady !== false || digest(workflow.graph) !== workflow.graphSha256)
       throw new GenerationError('COMFY_WORKFLOW_INVALID');
     validateApiGraph(workflow.graph);
