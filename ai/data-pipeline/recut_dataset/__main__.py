@@ -16,6 +16,23 @@ from .workflow import Config, VisualConfig, run_audit, run_visual_review
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Audit an explicit local MP4 reference inventory.")
     commands = parser.add_subparsers(dest="command", required=True)
+    quality = commands.add_parser("review-clips", help="CPU evidence and review-only Beauty shortlist")
+    quality.add_argument("--snapshot", type=Path, required=True)
+    quality.add_argument("--corpus-root", type=Path, required=True)
+    quality.add_argument("--output-root", type=Path, required=True)
+    quality.add_argument("--font-file", type=Path, required=True)
+    quality.add_argument("--observations", type=Path)
+    quality.add_argument("--maximum", type=int, default=30)
+    quality.add_argument("--per-source", type=int, default=3)
+    decisions = commands.add_parser("import-clip-decisions", help="Import explicit human clip decisions; no training publication")
+    decisions.add_argument("--review-package", type=Path, required=True)
+    decisions.add_argument("--decisions", type=Path, required=True)
+    decisions.add_argument("--output", type=Path, required=True)
+    decisions.add_argument("--human-reviewer", required=True)
+    curate = commands.add_parser("curate", help="CPU corpus screening, review-only candidate snapshots and gap counts")
+    curate.add_argument("--config", type=Path, required=True)
+    curate.add_argument("--output-root", type=Path, required=True)
+    curate.add_argument("--selection", type=Path)
     training = commands.add_parser("prepare-training", help="Incremental CPU cache and immutable training snapshot")
     training.add_argument("--selection", type=Path, required=True)
     training.add_argument("--cache-root", type=Path, required=True)
@@ -70,6 +87,29 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--reviews", type=Path)
             command.add_argument("--font-file", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command in {"review-clips", "import-clip-decisions"}:
+        from .quality_review import run_review, import_decisions
+        try:
+            if args.command == "review-clips":
+                result = run_review(args.snapshot, args.corpus_root, args.output_root, args.font_file,
+                    observations_file=args.observations, maximum=args.maximum, per_source=args.per_source)
+            else:
+                result = import_decisions(args.review_package, args.decisions, args.output,
+                                          human_reviewer=args.human_reviewer)
+            print(json.dumps(result, sort_keys=True))
+            return int(result.get("status") == "partial")
+        except (OSError, ValueError, KeyError, TypeError, MediaError) as error:
+            print(f"clip review failed: {error}", file=sys.stderr)
+            return 2
+    if args.command == "curate":
+        from .curation import curate_corpus
+        try:
+            result = curate_corpus(args.config, args.output_root, selection_file=args.selection)
+            print(json.dumps(result, sort_keys=True))
+            return int(result["status"] == "partial")
+        except (OSError, ValueError, KeyError, TypeError, MediaError) as error:
+            print(f"curation failed: {error}", file=sys.stderr)
+            return 2
     if args.command in {"prepare-training", "prepare-ltx", "certify-ltx-cache"}:
         try:
             if args.command == "prepare-training":

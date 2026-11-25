@@ -159,17 +159,25 @@ def _source_media(path: Path, video, manifest, root: Path, tools, limits: Limits
 
 
 def _normalized(path: Path, source: dict, clip: dict, normalization: dict, root: Path,
-                tools, limits: Limits) -> tuple[dict, bool]:
+                tools, limits: Limits, read_caches: tuple[Path, ...] = ()) -> tuple[dict, bool]:
     identity = {"source_sha256": source["content_sha256"], "start_frame": clip["start_frame"],
                 "end_frame_exclusive": clip["end_frame_exclusive"]}
     clip_id = "clip-" + fingerprint(identity)
     key = fingerprint([VERSION, identity, normalization, tools.versions, asdict(limits)])
     certificate = root / "normalized" / (key + ".json")
-    cached = _certificate(certificate, key)
-    if cached:
+    for read_root in (root, *read_caches):
+        cached = _certificate(read_root / "normalized" / (key + ".json"), key)
+        if not cached:
+            continue
         try:
-            artifact = root / "normalized" / (cached["normalized_sha256"] + ".mp4")
+            artifact = read_root / "normalized" / (cached["normalized_sha256"] + ".mp4")
             if _hashed(artifact, limits.max_file_bytes) == cached["normalized_sha256"]:
+                if read_root != root:
+                    destination = root / "normalized" / artifact.name
+                    _output_file(destination)
+                    if not destination.exists() or _hashed(destination, limits.max_file_bytes) != cached["normalized_sha256"]:
+                        shutil.copyfile(artifact, destination)
+                    _publish_certificate(certificate, key, cached)
                 return cached, True
         except (OSError, ValueError, KeyError):
             pass
@@ -275,7 +283,7 @@ def validate_snapshot(path: Path, limits: Limits = Limits(), *, allow_candidates
 
 def prepare_training(selection_file: Path, cache_root: Path, output_root: Path,
                      *, limits: Limits = Limits(), ffprobe: str = "ffprobe", ffmpeg: str = "ffmpeg",
-                     candidate_only: bool = False) -> dict:
+                     candidate_only: bool = False, read_caches: tuple[Path, ...] = ()) -> dict:
     selection_file = selection_file.resolve(strict=True)
     selection = _read_json(selection_file)
     if selection.get("schema_version") != 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}", selection.get("dataset_version", "")):
@@ -296,6 +304,9 @@ def prepare_training(selection_file: Path, cache_root: Path, output_root: Path,
             or selection_file.is_relative_to(root) or attestation_path.is_relative_to(root)):
         raise ValueError("unsafe training cache or input/output overlap")
     root = root.resolve()
+    for read_root in read_caches:
+        if any(is_link(p) for p in (read_root, *read_root.parents)) or ".recut-data" in {p.casefold() for p in read_root.parts}:
+            raise ValueError("unsafe read-only media cache")
     target = output_root.absolute()
     if (target == root or target.is_relative_to(root) or root.is_relative_to(target)
             or any(is_link(p) for p in (target, *target.parents))
@@ -352,6 +363,7 @@ def prepare_training(selection_file: Path, cache_root: Path, output_root: Path,
                 if not candidate_only and clip["caption"]["review_state"] != "verified":
                     raise ValueError("caption review pending")
                 start, end = clip["start_frame"], clip["end_frame_exclusive"]
+                clip_normalization = validate_normalization(clip.get("normalization", normalization), limits) if candidate_only else normalization
                 pts = source["timestamps"]; metadata = source["metadata"]
                 if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(pts):
                     raise ValueError("invalid source clip frame boundaries")
@@ -366,7 +378,7 @@ def prepare_training(selection_file: Path, cache_root: Path, output_root: Path,
                         raise ValueError("clip crosses a technical shot proposal; select a reviewed multi-shot policy explicitly")
                 elif selection["shot_policy"] != "reviewed_multi_shot":
                     raise ValueError("unsupported shot policy")
-                n, reused = _normalized(sources[digest][0], source, clip, normalization, root, tools, limits)
+                n, reused = _normalized(sources[digest][0], source, clip, clip_normalization, root, tools, limits, read_caches)
                 reused_clips += int(reused)
                 if any(row["clip_id"] == n["clip_id"] for row in samples):
                     raise ValueError("duplicate clip selection")
