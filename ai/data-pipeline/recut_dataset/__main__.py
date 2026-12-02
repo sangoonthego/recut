@@ -16,6 +16,9 @@ from .workflow import Config, VisualConfig, run_audit, run_visual_review
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Audit an explicit local MP4 reference inventory.")
     commands = parser.add_subparsers(dest="command", required=True)
+    expansion = commands.add_parser("expand-temporal", help="Register visual acceptance and prepare CPU temporal candidates")
+    expansion.add_argument("--config", type=Path, required=True)
+    expansion.add_argument("--output-root", type=Path, required=True)
     quality = commands.add_parser("review-clips", help="CPU evidence and review-only Beauty shortlist")
     quality.add_argument("--snapshot", type=Path, required=True)
     quality.add_argument("--corpus-root", type=Path, required=True)
@@ -87,6 +90,15 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--reviews", type=Path)
             command.add_argument("--font-file", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "expand-temporal":
+        from .expansion import run_expansion
+        try:
+            result = run_expansion(args.config, args.output_root)
+            print(json.dumps(result, sort_keys=True))
+            return int(bool(result["failures"]))
+        except (OSError, ValueError, KeyError, TypeError, MediaError) as error:
+            print(f"temporal expansion failed: {error}", file=sys.stderr)
+            return 2
     if args.command in {"review-clips", "import-clip-decisions"}:
         from .quality_review import run_review, import_decisions
         try:
