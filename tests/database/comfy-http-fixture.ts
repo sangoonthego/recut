@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { p0bWorkflowFixture } from '../../ai/evaluation/workflow-integration-fixtures';
 
-export async function startComfyHttpFixture() {
+export async function startComfyHttpFixture(mediaForPrompt?: (index: number) => Buffer | undefined) {
   const { template, target } = p0bWorkflowFixture();
   const modelFolders = { diffusion_models: [target.modelBindings[0]!.filename],
     text_encoders: [target.modelBindings[1]!.filename], vae: [target.modelBindings[2]!.filename] };
@@ -100,7 +100,9 @@ export async function startComfyHttpFixture() {
       if (switches.fault === 'truncated') {
         reply.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': media.length + 1 }); reply.end(media); return;
       }
-      const bytes = switches.fault === 'large-view' ? Buffer.alloc(12_000) : media;
+      const prompt = remoteJobs.get(name.replace(/\.mp4$/, ''))!;
+      const bytes = switches.fault === 'large-view' ? Buffer.alloc(12_000) : mediaForPrompt ? mediaForPrompt(prompt[0] - 1) : media;
+      if (!bytes) return json(reply, 404, {});
       reply.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length }); reply.end(bytes); return;
     }
     return json(reply, 404, {});

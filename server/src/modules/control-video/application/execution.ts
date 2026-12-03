@@ -1,11 +1,10 @@
 import { VideoPreparationError, type Attempt, type ExecutionEvidence } from '../domain/model';
-import type { VerifyRetrievedVideo, VideoAttempts, VideoExecutionAdapters, VideoPreparation, VideoRemoteAttempts, VideoRemoteProvider } from './ports';
+import { VideoMediaError, type AssembledVideo, type MediaFailureCode } from '../domain/media';
+import type { RemoteVideoExecution, VideoAttempts, VideoExecutionAdapters, VideoPreparation, VideoRemoteAttempts, VideoRemoteProvider } from './ports';
 
 export class VideoExecution {
   constructor(private readonly store: VideoAttempts, private readonly adapters: VideoExecutionAdapters,
-    private readonly preparation?: VideoPreparation, private readonly remote?: {
-      store: VideoRemoteAttempts; provider: VideoRemoteProvider; verify: VerifyRetrievedVideo;
-    }) {}
+    private readonly preparation?: VideoPreparation, private readonly remote?: RemoteVideoExecution & { store: VideoRemoteAttempts }) {}
 
   async run(jobId: string): Promise<boolean> {
     let attempt = await this.store.reserve(jobId);
@@ -49,12 +48,38 @@ export class VideoExecution {
     if (!run?.monitor) return false;
     let observations: Awaited<ReturnType<VideoRemoteProvider['observe']>>['observations'] = [];
     let artifact;
+    let clips: Awaited<ReturnType<VideoRemoteProvider['observe']>>['retrieved'] = [];
     try {
       const observation = await remote.provider.observe(run);
       observations = observation.observations;
-      if (observation.retrieved.length) artifact = await remote.verify(attempt, observation.retrieved);
+      clips = observation.retrieved;
+      if (clips.length && remote.verify) artifact = await remote.verify(attempt, clips);
     } catch { /* A failed read or verifier does not resolve the hold. */ }
+    if (remote.media && run.mediaPlan && clips.length) {
+      const sources = clips.map(({ sceneId, promptId, endpointKey, payloadDigest, sha256, sizeBytes }) =>
+        ({ sceneId, promptId, endpointKey, payloadDigest, sha256, sizeBytes }));
+      const lease = await remote.store.claimRemoteMedia(attempt, run.monitor.token, observations, sources,
+        remote.media.configurationDigest, remote.media.leaseMs);
+      if (lease) {
+        let outcome: AssembledVideo | { code: MediaFailureCode; retryable: boolean };
+        try { outcome = await remote.media.assemble(attempt, run.mediaPlan, lease, clips); }
+        catch (error) {
+          outcome = error instanceof VideoMediaError ? { code: error.code, retryable: error.retryable }
+            : { code: 'VIDEO_MEDIA_STORAGE', retryable: true };
+        }
+        try { return await remote.store.finishRemoteMedia(attempt, run.monitor.token, outcome); }
+        finally { await this.cleanupMedia(attempt.jobId, attempt.attemptId); }
+      }
+    }
     return remote.store.finishRemoteMonitor(attempt, run.monitor.token, observations, artifact);
+  }
+
+  /** Safe to call after restart or an ambiguous database commit. An active or published key is excluded in the store. */
+  async cleanupMedia(jobId: string, attemptId: string): Promise<void> {
+    const remote = this.remote;
+    if (!remote?.media) return;
+    const candidates = await remote.store.discardableMedia(jobId, attemptId).catch(() => []);
+    for (const assetId of candidates) await remote.media.discard(assetId).catch(() => {});
   }
 
   private async prepare(attempt: Attempt, preparation: VideoPreparation): Promise<Attempt | undefined> {
@@ -73,6 +98,7 @@ export class VideoExecution {
   }
 
   async reconcile(jobId: string, attemptId: string): Promise<boolean> {
+    await this.cleanupMedia(jobId, attemptId);
     const attempt = await this.store.unresolved(jobId, attemptId);
     if (!attempt) return false;
     if (this.remote) return this.monitor(attempt, this.remote);

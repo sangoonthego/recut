@@ -4,13 +4,13 @@ import { PostgresCreativeAngleRepository } from '../../shared/persistence/postgr
 import { PostgresControlScriptRepository, hasActiveScriptWork } from '../../modules/control-script';
 import { GenerationContextNotReadyError } from '../../modules/generation-context';
 import { PostgresProductMediaStore } from '../../modules/product-media/adapters/outbound/persistence/postgres-product-media-store';
-import { PostgresControlVideo, VideoCommandError, VideoExecution, type VerifyRetrievedVideo, type VideoExecutionAdapters,
-  type VideoPreparation, type VideoRemoteProvider } from '../../modules/control-video';
+import { PostgresControlVideo, VideoCommandError, VideoExecution, type RemoteVideoExecution, type VideoExecutionAdapters,
+  type VideoPreparation } from '../../modules/control-video';
 import { createGenerationContextService } from './generation-context';
 
 /** Candidate-only assembly. The active server and dispatcher have no dependency on this factory. */
 export function composeControlVideoCandidate(db: RecutDatabase, adapters: VideoExecutionAdapters, preparation?: VideoPreparation,
-  remote?: { provider: VideoRemoteProvider; verify: VerifyRetrievedVideo }) {
+  remote?: RemoteVideoExecution) {
   if (remote && !preparation) throw new Error('Remote Video requires a preparation adapter.');
   const store = new PostgresControlVideo(db, async (tx, ownerId, projectId, request) => {
     const angle = new PostgresCreativeAngleRepository(tx, hasActiveScriptWork);
@@ -47,6 +47,6 @@ export function composeControlVideoCandidate(db: RecutDatabase, adapters: VideoE
       throw new VideoCommandError('VIDEO_SOURCE_STALE');
     }
     return { source: { ...request, scriptVersion: approved.version }, context };
-  }, preparation !== undefined, remote !== undefined);
+  }, preparation !== undefined, remote !== undefined, remote?.media !== undefined);
   return { store, execution: new VideoExecution(store, adapters, preparation, remote && { ...remote, store }) };
 }

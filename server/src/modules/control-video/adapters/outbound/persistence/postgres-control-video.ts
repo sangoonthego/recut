@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { assets, jobs, products, projects, scripts, users } from '../../../../../shared/database/schema';
 import type { VideoAdmission, VideoRemoteAttempts } from '../../../application/ports';
@@ -7,6 +7,8 @@ import { VideoCommandError, videoJobType, type Attempt, type VerifiedVideo, type
   type PreparedVideo, type VideoRequest, type VideoSnapshot, type VideoStatus } from '../../../domain/model';
 import { videoDigest } from '../../../domain/preparation-digest';
 import type { RemoteIntent, RemoteObservation, RemoteReceipt, RemoteRun } from '../../../domain/remote';
+import { mediaAssetId, mediaKey, type AssembledVideo, type MediaFailureCode, type MediaLease, type MediaManifest,
+  type MediaSource } from '../../../domain/media';
 import { controlVideoRevocations } from './postgres-schema';
 
 export type VideoTransaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
@@ -30,6 +32,7 @@ type Payload = {
   snapshotDigest?: string;
   preparationRequired?: boolean;
   remoteRequired?: boolean;
+  mediaRequired?: boolean;
   remoteRuns?: Record<string, RemoteRun>;
   preparations?: Record<string, PreparationRecord>;
   executionEvidence?: Record<string, AttemptOutcome>;
@@ -43,6 +46,7 @@ const sha256 = /^[a-f0-9]{64}$/;
 const digest = (value: readonly unknown[]) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const failureMessage = 'Video generation failed.';
 const leaseMs = 120_000;
+const maxMediaClaims = 3;
 
 function payloadOf(job: Job): Payload {
   const value = job.payload as Payload | null;
@@ -108,7 +112,8 @@ function isPrepared(attempt: Attempt, payload: Payload): boolean {
 }
 
 function statusOf(job: Job, payload: Payload): VideoStatus {
-  const holding = payload.attemptState?.phase === 'submitting';
+  const state = payload.attemptState;
+  const holding = state?.phase === 'submitting' && !payload.remoteRuns?.[state.id]?.remoteCompleted;
   const failed = job.status === 'FAILED_RETRYABLE' || job.status === 'FAILED_FINAL';
   return { jobId: job.id, projectId: job.projectId, source: payload.snapshot.source, state: job.status, attempt: job.attempt,
     createdAt: job.createdAt.toISOString(), updatedAt: job.updatedAt.toISOString(),
@@ -173,10 +178,57 @@ function isUnresolved(job: Job, attempt: AttemptState | undefined, attemptId: st
     && (job.status === 'RUNNING' || job.status === 'FAILED_FINAL');
 }
 
+function updateObservations(run: RemoteRun, observations: RemoteObservation[], now: Date) {
+  const successes = new Set<string>();
+  for (const note of observations) {
+    const prompt = run.prompts.find(item => item.sceneId === note.sceneId && item.state === 'accepted' && item.promptId === note.promptId);
+    if (!prompt || ((prompt.observation === 'failed' || prompt.observation === 'succeeded') && note.kind !== prompt.observation)) continue;
+    prompt.observation = note.kind;
+    prompt.observedAt = now.toISOString();
+    if (note.kind === 'succeeded') successes.add(prompt.sceneId);
+  }
+  return successes.size === run.prompts.length;
+}
+
+function orderedSources(run: RemoteRun, sources: MediaSource[]) {
+  if (sources.length !== run.prompts.length || new Set(sources.map(source => source.sceneId)).size !== sources.length) return;
+  const result: MediaSource[] = [];
+  for (const prompt of run.prompts) {
+    const source = sources.find(item => item.sceneId === prompt.sceneId);
+    if (!source || prompt.state !== 'accepted' || prompt.observation !== 'succeeded' || source.promptId !== prompt.promptId
+      || source.payloadDigest !== prompt.payloadDigest || source.endpointKey !== run.endpointKey
+      || !sha256.test(source.sha256) || !Number.isSafeInteger(source.sizeBytes) || source.sizeBytes < 1) return;
+    result.push(source);
+  }
+  return result;
+}
+
+function validMediaManifest(run: RemoteRun, attempt: Attempt, artifact: AssembledVideo): boolean {
+  const { media, mediaPlan: plan } = run;
+  const manifest = artifact.manifest;
+  if (!media || !plan || manifest.snapshotDigest !== attempt.snapshotDigest || manifest.specDigest !== plan.specDigest
+    || manifest.configurationDigest !== media.configurationDigest || manifest.profile.width !== plan.width
+    || manifest.profile.height !== plan.height || manifest.profile.fps !== plan.fps
+    || manifest.profile.aspectRatio !== plan.aspectRatio || manifest.profile.audio !== plan.audio
+    || manifest.profile.codec !== 'h264' || manifest.profile.pixelFormat !== 'yuv420p'
+    || manifest.output.frames !== Math.round(plan.durationSeconds * plan.fps)
+    || Math.abs(manifest.output.frames * 1000 / plan.fps - artifact.durationMs) > 1
+    || manifest.output.sha256 !== artifact.sha256 || manifest.output.sizeBytes !== artifact.sizeBytes
+    || manifest.output.durationMs !== artifact.durationMs || manifest.scenes.length !== media.sources.length) return false;
+  return manifest.scenes.every((scene, index) => {
+    const s = media.sources[index]!, bound = plan.scenes[index]!;
+    return scene.sceneId === s.sceneId && scene.promptId === s.promptId && scene.endpointKey === s.endpointKey
+      && scene.payloadDigest === s.payloadDigest && scene.sha256 === s.sha256 && scene.sizeBytes === s.sizeBytes
+      && sha256.test(scene.normalizedSha256) && scene.startFrame === Math.round(bound.startSeconds * plan.fps)
+      && scene.endFrame === Math.round(bound.endSeconds * plan.fps) && Number.isFinite(scene.sourceSeconds) && scene.sourceSeconds > 0
+      && Math.abs((scene.endFrame - scene.startFrame) / plan.fps - scene.normalizedSeconds) <= 0.001;
+  });
+}
+
 /** Project lock serializes admission, revocation and attempt transitions across processes. */
 export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts {
   constructor(private readonly db: RecutDatabase, private readonly readSnapshot: SnapshotReader,
-    private readonly preparationRequired = false, private readonly remoteRequired = false) {}
+    private readonly preparationRequired = false, private readonly remoteRequired = false, private readonly mediaRequired = false) {}
 
   async accept(ownerId: string, projectId: string, key: string, input: VideoRequest, enabled: boolean): Promise<string> {
     if (!uuid.test(projectId)) throw new VideoCommandError('NOT_FOUND');
@@ -218,7 +270,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
       await tx.insert(jobs).values({ id, projectId, jobType: videoJobType, targetType: 'control-script',
         targetId: input.scriptId, status: 'QUEUED', idempotencyKey: keyDigest,
         payload: { ownerId, fingerprint, snapshot, snapshotDigest: videoDigest(snapshot),
-          preparationRequired: this.preparationRequired, remoteRequired: this.remoteRequired },
+          preparationRequired: this.preparationRequired, remoteRequired: this.remoteRequired, mediaRequired: this.mediaRequired },
         createdAt: now, updatedAt: now });
       return id;
     });
@@ -253,6 +305,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
       if (!['QUEUED', 'FAILED_RETRYABLE'].includes(job.status) || job.attempt >= job.maxAttempts) return undefined;
       if (payload.preparationRequired && !this.preparationRequired) return undefined;
       if (payload.remoteRequired && !this.remoteRequired) return undefined;
+      if (payload.mediaRequired && !this.mediaRequired) return undefined;
       if (job.status === 'FAILED_RETRYABLE' && await hasAdmissionBlock(tx, project.id)) return undefined;
       if (!await authorized(tx, project, payload)) {
         await fail(tx, job, payload, await clock(tx), false);
@@ -265,6 +318,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
         completedAt: null, errorCode: null, errorMessage: null, stage: 'GENERATING',
         payload: { ...payload, preparationRequired: this.preparationRequired || Boolean(payload.preparationRequired),
           remoteRequired: this.remoteRequired || Boolean(payload.remoteRequired),
+          mediaRequired: this.mediaRequired || Boolean(payload.mediaRequired),
           attemptState, attemptHistory: [...(payload.attemptHistory ?? []), attemptState.id] },
       }).where(eq(jobs.id, job.id));
       return attemptOf(job, attemptState);
@@ -356,7 +410,14 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
       const now = await clock(tx);
       const run = state && payload.remoteRuns?.[state.id];
       if (job.status !== 'RUNNING' || !state || Date.parse(run?.deadline ?? state.expiresAt) > now.getTime()) return false;
-      if (state.phase === 'submitting') await fail(tx, job, payload, now, false);
+      if (state.phase === 'submitting') {
+        const record = payload.preparations?.[state.id];
+        const expired = run?.remoteCompleted ? recordEvidence(payload, { ...state, phase: 'closed' }, {
+          kind: 'failed', at: now.toISOString(), preparationId: record?.outcome === 'ready' ? record.value.id : undefined,
+          code: 'VIDEO_MEDIA_TIMEOUT',
+        }) : payload;
+        await fail(tx, job, expired, now, false);
+      }
       else {
         const closed = payload.preparationRequired ? preparationFailure(payload, state, now, 'VIDEO_PREPARATION_EXPIRED')
           : { ...payload, attemptState: { ...state, phase: 'closed' as const } };
@@ -407,8 +468,12 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
   async beginRemote(attempt: Attempt, intent: RemoteIntent): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
+      const plan = intent.mediaPlan;
       if (!this.remoteRequired || job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
         || !matchesSnapshot(job, payload, attempt) || !isPrepared(attempt, payload)
+        || (payload.mediaRequired && (!this.mediaRequired || !plan || plan.specDigest !== attempt.preparation?.specDigest
+          || plan.scenes.length !== intent.prompts.length
+          || plan.scenes.some((scene, index) => scene.sceneId !== intent.prompts[index]?.sceneId)))
         || intent.preparedWorkflowDigest !== attempt.preparation?.workflowDigest
         || intent.uploadDigest !== payload.snapshot.source.heroSha256 || !sha256.test(intent.endpointKey)
         || !Number.isSafeInteger(intent.executionMs) || intent.executionMs < 1_000 || intent.executionMs > 86_400_000
@@ -502,7 +567,16 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
       }
       run.monitor = { token: randomUUID(), expiresAt: new Date(now.getTime() + duration).toISOString() };
       const updated = withRemoteRun(payload, state.id, run);
-      if (job.status === 'RUNNING' && !(Date.parse(run.deadline) > now.getTime())) await fail(tx, job, updated, now, false);
+      if (job.status === 'RUNNING' && !(Date.parse(run.deadline) > now.getTime())) {
+        if (run.remoteCompleted) {
+          delete run.monitor;
+          await fail(tx, job, recordEvidence(withRemoteRun(payload, state.id, run), { ...state, phase: 'closed' }, {
+            kind: 'failed', at: now.toISOString(), preparationId: attempt.preparation?.id, code: 'VIDEO_MEDIA_TIMEOUT',
+          }), now, false);
+          return undefined;
+        }
+        await fail(tx, job, updated, now, false);
+      }
       else await tx.update(jobs).set({ payload: updated, updatedAt: now }).where(eq(jobs.id, job.id));
       return run;
     });
@@ -513,17 +587,11 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
       const now = await clock(tx);
       if (run.monitor?.token !== token || !(Date.parse(run.monitor.expiresAt) > now.getTime())) return false;
       delete run.monitor;
-      const successes = new Set<string>();
-      for (const note of observations) {
-        const prompt = run.prompts.find(item => item.sceneId === note.sceneId && item.state === 'accepted' && item.promptId === note.promptId);
-        if (!prompt || ((prompt.observation === 'failed' || prompt.observation === 'succeeded') && note.kind !== prompt.observation)) continue;
-        prompt.observation = note.kind;
-        prompt.observedAt = now.toISOString();
-        if (note.kind === 'succeeded') successes.add(prompt.sceneId);
-      }
-      const updated = withRemoteRun(payload, state.id, run);
+      const currentSuccess = updateObservations(run, observations, now);
       const allSucceeded = run.prompts.every(prompt => prompt.observation === 'succeeded');
-      if (allSucceeded && artifact && successes.size === run.prompts.length && validArtifact(job, attempt, artifact)
+      if (payload.mediaRequired && allSucceeded) run.remoteCompleted = true;
+      const updated = withRemoteRun(payload, state.id, run);
+      if (!payload.mediaRequired && allSucceeded && artifact && currentSuccess && validArtifact(job, attempt, artifact)
         && artifact.preparationId === attempt.preparation?.id)
         return this.publishArtifact(tx, job, project, updated, state, attempt, artifact, run.deadline);
 
@@ -540,8 +608,80 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
     }) ?? false;
   }
 
+  async claimRemoteMedia(attempt: Attempt, token: string, observations: RemoteObservation[], sources: MediaSource[],
+    configurationDigest: string, duration: number): Promise<MediaLease | undefined> {
+    return this.withRemote(attempt, async (tx, job, project, payload, state, run) => {
+      if (!this.mediaRequired || !payload.mediaRequired || !run.mediaPlan || job.status !== 'RUNNING'
+        || run.monitor?.token !== token || !mediaAssetId.test(token) || !sha256.test(configurationDigest)
+        || !Number.isSafeInteger(duration) || duration < 100 || duration > leaseMs || !await authorized(tx, project, payload)) return;
+      const now = await clock(tx), deadline = Date.parse(run.deadline);
+      if (!(Date.parse(run.monitor.expiresAt) > now.getTime()) || !(deadline > now.getTime())
+        || !updateObservations(run, observations, now)) return;
+      const ordered = orderedSources(run, sources);
+      if (!ordered || (run.media && (run.media.configurationDigest !== configurationDigest
+        || videoDigest(run.media.sources) !== videoDigest(ordered)))) return;
+      run.remoteCompleted = true;
+      run.media ??= { configurationDigest, sources: ordered, candidates: [] };
+      if (run.media.candidates.includes(token)) return;
+      if (run.media.candidates.length >= maxMediaClaims) {
+        await fail(tx, job, recordEvidence(withRemoteRun(payload, state.id, run), { ...state, phase: 'closed' }, {
+          kind: 'failed', at: now.toISOString(), preparationId: attempt.preparation?.id, code: 'VIDEO_MEDIA_RETRIES_EXHAUSTED',
+        }), now, false);
+        return;
+      }
+      run.media.candidates.push(token);
+      // A single transition hands the still-current monitor a bounded local media lease.
+      run.monitor.expiresAt = new Date(Math.min(deadline, now.getTime() + duration)).toISOString();
+      await tx.update(jobs).set({ payload: withRemoteRun(payload, state.id, run), updatedAt: now }).where(eq(jobs.id, job.id));
+      return { assetId: token, sources: ordered };
+    });
+  }
+
+  async finishRemoteMedia(attempt: Attempt, token: string,
+    outcome: AssembledVideo | { code: MediaFailureCode; retryable: boolean }): Promise<boolean> {
+    return await this.withRemote(attempt, async (tx, job, project, payload, state, run) => {
+      const now = await clock(tx);
+      if (!this.mediaRequired || !payload.mediaRequired || !run.remoteCompleted || !run.media?.candidates.includes(token)
+        || run.monitor?.token !== token || !(Date.parse(run.monitor.expiresAt) > now.getTime())) return false;
+      delete run.monitor;
+      if ('assetId' in outcome && outcome.assetId === token && outcome.storageKey === mediaKey(token)
+        && validArtifact(job, attempt, outcome) && outcome.preparationId === attempt.preparation?.id
+        && validMediaManifest(run, attempt, outcome)) {
+        return this.publishArtifact(tx, job, project, withRemoteRun(payload, state.id, run), state,
+          attempt, outcome, run.deadline, outcome.manifest);
+      }
+      const code = 'code' in outcome && /^VIDEO_MEDIA_[A-Z_]{1,32}$/.test(outcome.code) ? outcome.code : 'VIDEO_MEDIA_QUALITY';
+      run.media.lastFailure = code;
+      const updated = withRemoteRun(payload, state.id, run);
+      if ('retryable' in outcome && outcome.retryable && run.media.candidates.length < maxMediaClaims
+        && job.status === 'RUNNING' && Date.parse(run.deadline) > now.getTime() && await authorized(tx, project, payload)) {
+        await tx.update(jobs).set({ payload: updated, updatedAt: now }).where(eq(jobs.id, job.id));
+      } else {
+        await fail(tx, job, recordEvidence(updated, { ...state, phase: 'closed' }, {
+          kind: 'failed', at: now.toISOString(), preparationId: attempt.preparation?.id, code,
+        }), now, false);
+      }
+      return false;
+    }) ?? false;
+  }
+
+  async discardableMedia(jobId: string, attemptId: string): Promise<string[]> {
+    return await this.withJob(jobId, async (tx, job, _project, payload) => {
+      const run = payload.remoteRuns?.[attemptId];
+      if (!run?.media) return [];
+      const now = await clock(tx);
+      const current = isUnresolved(job, payload.attemptState, attemptId) && run.monitor
+        && Date.parse(run.monitor.expiresAt) > now.getTime() ? run.monitor.token : undefined;
+      const candidates = run.media.candidates.filter(id => mediaAssetId.test(id) && id !== current);
+      if (!candidates.length) return [];
+      const published = await tx.select({ id: assets.id }).from(assets).where(inArray(assets.id, candidates));
+      return candidates.filter(id => !published.some(asset => asset.id === id)
+        && payload.executionEvidence?.[attemptId]?.publishedAssetId !== id);
+    }) ?? [];
+  }
+
   private async publishArtifact(tx: VideoTransaction, job: Job, project: Project, payload: Payload,
-    state: AttemptState, attempt: Attempt, artifact: VerifiedVideo, deadline: string): Promise<boolean> {
+    state: AttemptState, attempt: Attempt, artifact: VerifiedVideo, deadline: string, manifest?: MediaManifest): Promise<boolean> {
     if (!validArtifact(job, attempt, artifact)) return false;
     const record = payload.preparations?.[state.id];
     const preparation = record?.outcome === 'ready' ? record.value : undefined;
@@ -554,7 +694,8 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
     const evidence = { kind: 'succeeded' as const, at: now.toISOString(), preparationId: preparation?.id };
     if (job.status !== 'RUNNING' || !(Date.parse(deadline) > now.getTime()) || !canPublish) {
       // Verified terminal evidence can release the hold, but cannot restore publication authority.
-      await fail(tx, job, recordEvidence(payload, closed, evidence), now, false);
+      const code = manifest ? canPublish ? 'VIDEO_MEDIA_TIMEOUT' : 'VIDEO_MEDIA_PUBLICATION_UNAUTHORIZED' : undefined;
+      await fail(tx, job, recordEvidence(payload, closed, { ...evidence, ...(code && { code }) }), now, false);
       return false;
     }
     await tx.insert(assets).values({ id: artifact.assetId, projectId: job.projectId, uploadedBy: payload.ownerId,
@@ -565,7 +706,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts
         technicalHandoffRef: preparation?.handoffDigest ?? artifact.technicalHandoffRef,
         preparationId: preparation?.id,
         remote: payload.remoteRuns?.[state.id]?.prompts.map(({ sceneId, promptId, payloadDigest }) => ({ sceneId, promptId, payloadDigest })),
-        endpointKey: payload.remoteRuns?.[state.id]?.endpointKey }, createdAt: now });
+        endpointKey: payload.remoteRuns?.[state.id]?.endpointKey, ...(manifest && { assembly: manifest }) }, createdAt: now });
     const published = recordEvidence(payload, closed, { ...evidence, publishedAssetId: artifact.assetId });
     await tx.update(jobs).set({ status: 'SUCCEEDED', stage: null, payload: published, result: bareArtifact(artifact),
       updatedAt: now, completedAt: now }).where(eq(jobs.id, job.id));

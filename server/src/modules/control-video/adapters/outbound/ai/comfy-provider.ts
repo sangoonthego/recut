@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ComfyUIClientAdapter, type ComfyHttpConfig, type ComfyObservation } from '../../../../../../../ai/src/generation-preparation/comfyui-client';
 import { adaptGenerationSpec } from '../../../../../../../ai/src/generation-preparation/model-adapter';
 import { preflightBoundWorkflow, validateMockTarget, type MockWorkflowTarget } from '../../../../../../../ai/src/generation-preparation/workflow-preflight';
-import { GenerationError } from '../../../../../../../ai/src/generation-preparation/generation-spec';
+import { GenerationError, generationSpecSchema } from '../../../../../../../ai/src/generation-preparation/generation-spec';
 import type { VideoRemoteProvider } from '../../../application/ports';
 import { VideoPreparationError } from '../../../domain/model';
 import type { RemoteObservation, RetrievedVideo } from '../../../domain/remote';
@@ -76,8 +76,15 @@ export function createComfyVideoProvider(options: ComfyVideoOptions,
           throw new VideoPreparationError('VIDEO_WORKER_UPLOAD_MISMATCH');
         const prompts = workflows.map((workflow, index) => ({ workflow,
           wire: client.preparePrompt(workflow, attempt.attemptId + '-' + index) }));
+        const plan = generationSpecSchema.parse(spec);
         return {
           intent: { endpointKey, executionMs, uploadDigest: upload.sha256, preparedWorkflowDigest: attempt.preparation.workflowDigest,
+            mediaPlan: { specDigest: attempt.preparation.specDigest, width: binding.width, height: binding.height,
+              fps: workflows[0]!.fps, aspectRatio: plan.output.aspectRatio, audio: plan.output.audioHandling,
+              durationSeconds: plan.output.durationSeconds, scenes: plan.shots.map((shot, index) => ({
+                sceneId: shot.sceneId, startSeconds: shot.startSeconds, endSeconds: shot.endSeconds,
+                generatedFrames: workflows[index]!.frames,
+              })) },
             prompts: prompts.map(({ workflow, wire }) => ({ sceneId: workflow.sceneId, outputNodeIds: workflow.outputNodeIds,
               clientId: wire.clientId, graphDigest: wire.graphDigest, payloadDigest: wire.payloadDigest })) },
           async submit(sceneId) {

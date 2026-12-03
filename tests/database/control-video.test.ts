@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
+import { copyFile, readFile, realpath } from 'node:fs/promises';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -26,10 +28,15 @@ import { MockComfyTransport } from '../../ai/evaluation/mock-comfy-transport';
 import { P0B_PROFILE_ID, p0bWorkflowFixture } from '../../ai/evaluation/workflow-integration-fixtures';
 import { createControlVideoPreparation } from '../../server/src/modules/control-video/adapters/outbound/ai/preparation';
 import { createComfyVideoProvider } from '../../server/src/modules/control-video/adapters/outbound/ai/comfy-provider';
+import { createFfmpegVideoProcessor } from '../../server/src/modules/control-video/adapters/outbound/media/ffmpeg-media';
+import { openLocalVideoStorage } from '../../server/src/modules/control-video/adapters/outbound/media/local-storage';
+import type { VideoMediaProcessor } from '../../server/src/modules/control-video/application/ports';
+import { mediaKey, type AssembledVideo, type MediaManifest } from '../../server/src/modules/control-video/domain/media';
 import { videoDigest } from '../../server/src/modules/control-video/domain/preparation-digest';
 import type { PreparedVideo } from '../../server/src/modules/control-video/domain/model';
 import type { VideoPreparation } from '../../server/src/modules/control-video';
-import type { RetrievedVideo } from '../../server/src/modules/control-video/domain/remote';
+import type { RemoteRun, RetrievedVideo } from '../../server/src/modules/control-video/domain/remote';
+import { mediaFixture } from '../fixtures/control-video-media';
 import { startComfyHttpFixture } from './comfy-http-fixture';
 
 // Test Contract: 79f70863c812ee61328fabf84d9584a4b782e661, Video POST/GET and review-only Admin schemas.
@@ -289,6 +296,15 @@ async function expireLease(jobId: string) {
   await database.pool.query("update jobs set payload=jsonb_set(payload,'{attemptState,expiresAt}','\"2000-01-01T00:00:00.000Z\"') where id=$1", [jobId]);
 }
 
+// Phase 3 Test Contract (Phase 2A 9b0224b, candidate wire 79f70863, GenerationSpec and bound workflow timing).
+// Baseline: unchanged Control Video suite 23/23 on owned PostgreSQL.
+// M01–M12: given bound clips, real probing/decoding rejects malformed bytes, invalid identity, duration,
+// metadata and resource limits. Mixed safe sources normalize without distortion or synthesized audio.
+// M13–M20: ordered immutable scene frames produce one decodable MP4 with verified hashes and lineage.
+// M21–M30: failures during file finalization, DB commit, revocation or fencing cannot insert an asset or
+// expose a result. A fresh process follows the same remote attempt; cleanup is scoped to its unpublished file.
+// M31–M34: retain existing contract/admission behavior and allow real HTTP only to the loopback fixture.
+// Mapping: real-media checks in control-video-media.test.ts and publication cases in this owned DB suite.
 type HttpWorker = Awaited<ReturnType<typeof startComfyHttpFixture>>;
 const httpConfig = (worker: HttpWorker): ComfyHttpConfig => ({
   kind: 'comfyui-self-hosted', mode: 'loopback-test', enabled: true,
@@ -316,6 +332,26 @@ function phase2(worker: HttpWorker, config: Partial<ComfyHttpConfig> = {}, db = 
       return artifact(attempt); // Explicit fixture verifier. No production video is available.
     },
   }) };
+}
+
+function phase3(worker: HttpWorker, media: VideoMediaProcessor, db = database.db) {
+  const f = phaseC();
+  const provider = createComfyVideoProvider({
+    http: { ...httpConfig(worker), maxDownloadBytes: 5 * 1024 * 1024 }, target: worker.target, modelFolders: worker.modelFolders,
+    executionMs: 30 * 60_000, monitorLeaseMs: 10_000, pollReads: 1, pollDelayMs: 0,
+  }, f.prep);
+  return { provider, inputs: f.inputs, ...composeControlVideoCandidate(db, f.fake, f.prep, { provider, media }) };
+}
+
+async function plannedClips(fixture: Awaited<ReturnType<typeof mediaFixture>>, run: RemoteRun) {
+  const colors = ['red', 'blue', 'green', 'white', 'magenta', 'yellow'];
+  const plan = run.mediaPlan!;
+  const clips = [];
+  for (const [index, scene] of plan.scenes.entries()) {
+    clips.push(await fixture.clip({ color: colors[index % colors.length]!, size: index % 2 === 0 ? '160x96' : '96x160',
+      fps: index % 2 === 0 ? '30000/1001' : '25', duration: scene.generatedFrames / plan.fps, audio: index === 0 }));
+  }
+  return clips;
 }
 
 function restrictFetch(t: TestContext, worker: HttpWorker) {
@@ -933,6 +969,146 @@ describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: fa
     assert.equal(worker.calls.length, 5 + 5 * count);
     t.diagnostic(`HTTP happy path: ${worker.calls.length} calls, ${count} scene submissions, ${count} retrieved clips, ${foreign()} external requests`);
     assert.equal(foreign(), 0);
+  });
+
+  it('M13–M17/M19/M20/M23–M24/M26–M34: real CPU media survives database publication rollback and fenced restart', async t => {
+    const fixture = await mediaFixture(t);
+    let encoded: Buffer[] = [];
+    const worker = await startComfyHttpFixture(index => encoded[index]);
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const storage = await openLocalVideoStorage(fixture.root, 32 * 1024 * 1024);
+    const timings: unknown[] = [];
+    const media = createFfmpegVideoProcessor({ ...fixture, storage, measure: sample => timings.push(sample) });
+    const outputs: AssembledVideo[] = [];
+    const processor = { ...media, async assemble(...args: Parameters<typeof media.assemble>) {
+      const result = await media.assemble(...args);
+      outputs.push(result);
+      return result;
+    } };
+    const runtime = phase3(worker, processor);
+    const candidate = await accepted(runtime);
+    assert.equal(await runtime.execution.run(candidate.jobId), false);
+    const payload = await privatePayload(candidate.jobId);
+    const attemptId = payload.attemptState.id as string;
+    const run = payload.remoteRuns[attemptId] as RemoteRun;
+    encoded = await plannedClips(fixture, run);
+    const count = run.mediaPlan!.scenes.length;
+    assert.ok(count > 1);
+    assert.equal(runtime.inputs.length, 1);
+    worker.switches.status = 'succeeded';
+    await rejectJobWrite('SUCCEEDED', () => assert.rejects(runtime.execution.reconcile(candidate.jobId, attemptId)));
+    const failed = await privatePayload(candidate.jobId);
+    const pending = failed.remoteRuns[attemptId] as RemoteRun;
+    const stagedId = pending.media!.candidates[0]!;
+    assert.equal(pending.remoteCompleted, true);
+    assert.equal((await storage.verify(mediaKey(stagedId))).sizeBytes > 0, true);
+    const before = await runtime.store.status(owner, candidate.jobId);
+    assert.equal(before.state, 'RUNNING');
+    assert.equal(before.reconciliation, 'NONE');
+    assert.equal(before.result, undefined);
+    assert.equal((await database.pool.query('select id from assets where id=$1', [stagedId])).rowCount, 0);
+    const restart = phase3(worker, processor, second.db);
+    assert.equal(await restart.execution.reconcile(candidate.jobId, attemptId), false);
+    await setRemoteTime(candidate.jobId, attemptId, ['monitor', 'expiresAt']);
+    const expiredAttempt = (await runtime.store.unresolved(candidate.jobId, attemptId))!;
+    assert.equal(await runtime.store.finishRemoteMedia(expiredAttempt, stagedId, outputs[0]!), false);
+    assert.equal((await database.pool.query('select id from assets where id=$1', [stagedId])).rowCount, 0);
+    const reconciliations = await Promise.all([
+      restart.execution.reconcile(candidate.jobId, attemptId), runtime.execution.reconcile(candidate.jobId, attemptId),
+    ]);
+    assert.equal(reconciliations.filter(Boolean).length, 1);
+    assert.equal(restart.inputs.length, 0);
+    assert.equal(await restart.execution.reconcile(candidate.jobId, attemptId), false);
+    await assert.rejects(storage.verify(mediaKey(stagedId)), { code: 'ENOENT' });
+
+    const app = http(false, restart);
+    t.after(() => app.close());
+    const response = await app.inject({ url: candidate.statusUrl, headers: auth });
+    assert.equal(response.statusCode, 200);
+    const state = response.json<Wire['ControlVideoJob']>();
+    assert.equal(state.state, 'SUCCEEDED');
+    const result = state.result!;
+    assert.deepEqual(Object.keys(result).sort(), ['assetId', 'durationMs', 'mediaType', 'sha256', 'sizeBytes']);
+    assert.doesNotMatch(response.body, /fixture-prompt|127\.0\.0\.1|\.work|assembly|control-video\//);
+    assert.equal((await app.inject({ url: candidate.statusUrl, headers: other })).statusCode, 404);
+    const { rows: [file] } = await database.pool.query('select metadata, storage_key, uploaded_by from assets where id=$1', [result.assetId]);
+    assert.equal(file!.uploaded_by, owner);
+    assert.equal(file!.storage_key, mediaKey(result.assetId));
+    const manifest = file!.metadata.assembly as MediaManifest;
+    assert.deepEqual(manifest.scenes.map(scene => scene.sceneId), run.mediaPlan!.scenes.map(scene => scene.sceneId));
+    assert.deepEqual(manifest.scenes.map(scene => scene.sha256), encoded.map(bytes => createHash('sha256').update(bytes).digest('hex')));
+    assert.equal(manifest.specDigest, payload.preparations[attemptId].value.specDigest);
+    assert.equal(manifest.snapshotDigest, payload.snapshotDigest);
+    assert.ok(manifest.toolchain.ffmpeg && manifest.toolchain.ffprobe);
+    assert.deepEqual(await storage.verify(file!.storage_key), { sha256: result.sha256, sizeBytes: result.sizeBytes });
+    const path = join(fixture.root, result.assetId + '.mp4');
+    const first = await fixture.pixel(path, 0.5, manifest.profile.width / 2, manifest.profile.height / 2);
+    const next = await fixture.pixel(path, manifest.scenes[1]!.startFrame / manifest.profile.fps + 0.2,
+      manifest.profile.width / 2, manifest.profile.height / 2);
+    assert.ok(first[0]! > 200 && first[2]! < 30);
+    assert.ok(next[0]! < 30 && next[2]! > 200);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, count);
+    assert.equal(worker.calls.filter(call => call === 'GET /view').length, 2 * count);
+    assert.equal(foreign(), 0);
+    const evidence = process.env.RECUT_PHASE3_SAMPLE_DIR;
+    if (evidence) {
+      const directory = await realpath(evidence);
+      assert.match(relative(await realpath(tmpdir()), directory), /^recut-phase3-evidence-[A-Za-z0-9]{6}$/);
+      const sample = join(directory, 'control-video-phase3-synthetic.mp4');
+      await copyFile(path, sample, constants.COPYFILE_EXCL);
+      assert.equal(createHash('sha256').update(await readFile(sample)).digest('hex'), result.sha256);
+      t.diagnostic('Phase 3 retained synthetic MP4 ' + sample);
+    }
+    t.diagnostic('Phase 3 real-media evidence ' + JSON.stringify({ scenes: count, inputBytes: encoded.reduce((n, b) => n + b.length, 0),
+      output: result, targetMs: run.mediaPlan!.durationSeconds * 1000, profile: manifest.profile, frames: manifest.output.frames,
+      requests: worker.calls.length, posts: count, external: foreign(), toolchain: manifest.toolchain, timings: timings.at(-1) }));
+  });
+
+  it('M17/M21/M24/M25/M28: storage failure retries locally, revocation fences finalization, and unrelated ambiguity survives', async t => {
+    const fixture = await mediaFixture(t);
+    let encoded: Buffer[] = [];
+    const worker = await startComfyHttpFixture(index => encoded[index]);
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const local = await openLocalVideoStorage(fixture.root, 32 * 1024 * 1024);
+    let write = 0;
+    const storage = { ...local, blob: { ...local.blob, async put(...args: Parameters<typeof local.blob.put>) {
+      if (++write === 1) throw new Error('storage failure with private diagnostic');
+      const result = await local.blob.put(...args);
+      assert.equal(await revoke(), true);
+      return result;
+    } } };
+    const processor = createFfmpegVideoProcessor({ ...fixture, storage });
+    const runtime = phase3(worker, processor);
+    const candidate = await accepted(runtime);
+    const revoke = () => runtime.store.revoke(owner, candidate.project, candidate.body.scriptId, candidate.body.scriptRevision);
+    await runtime.execution.run(candidate.jobId);
+    const payload = await privatePayload(candidate.jobId);
+    const attemptId = payload.attemptState.id as string;
+    const run = payload.remoteRuns[attemptId] as RemoteRun;
+    encoded = await plannedClips(fixture, run);
+    const unrelated = await accepted(runtime);
+    worker.switches.fault = 'lost';
+    assert.equal(await runtime.execution.run(unrelated.jobId), false);
+    worker.switches.fault = 'none';
+    worker.switches.status = 'succeeded';
+    assert.equal(await runtime.execution.reconcile(candidate.jobId, attemptId), false);
+    const retry = await privatePayload(candidate.jobId);
+    assert.equal(retry.remoteRuns[attemptId].media.lastFailure, 'VIDEO_MEDIA_STORAGE');
+    assert.equal((await runtime.store.status(owner, candidate.jobId)).reconciliation, 'NONE');
+    assert.equal(await runtime.execution.reconcile(candidate.jobId, attemptId), false);
+    const status = await runtime.store.status(owner, candidate.jobId);
+    assert.equal(status.state, 'FAILED_FINAL');
+    assert.equal(status.result, undefined);
+    assert.equal(status.reconciliation, 'NONE');
+    assert.equal((await runtime.store.status(owner, unrelated.jobId)).reconciliation, 'PENDING');
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, run.prompts.length + 1);
+    assert.equal(foreign(), 0);
+    for (const id of (await privatePayload(candidate.jobId)).remoteRuns[attemptId].media.candidates as string[]) {
+      await assert.rejects(local.verify(mediaKey(id)), { code: 'ENOENT' });
+      assert.equal((await database.pool.query('select id from assets where id=$1', [id])).rowCount, 0);
+    }
   });
 
   it('T09/T10/T12/T18/T19: only a validated 400 is definitive; lost or malformed receipts retain the hold', async t => {

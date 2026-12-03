@@ -1,3 +1,5 @@
+import type { MediaPlan, MediaSource } from './media';
+
 export type RemotePrompt = {
   sceneId: string;
   clientId: string;
@@ -11,6 +13,7 @@ export type RemoteIntent = {
   uploadDigest: string;
   preparedWorkflowDigest: string;
   executionMs: number;
+  mediaPlan?: MediaPlan;
   prompts: readonly RemotePrompt[];
 };
 
@@ -28,6 +31,8 @@ export type RemoteRun = Omit<RemoteIntent, 'prompts'> & {
   deadline: string;
   dispatchFinished: boolean;
   monitor?: { token: string; expiresAt: string };
+  remoteCompleted?: boolean;
+  media?: { configurationDigest: string; sources: MediaSource[]; candidates: string[]; lastFailure?: string };
 };
 
 export type RemoteReceipt = { kind: 'accepted'; promptId: string } | { kind: 'rejected' };
