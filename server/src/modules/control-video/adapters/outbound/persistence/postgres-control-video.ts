@@ -2,10 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { assets, jobs, products, projects, scripts, users } from '../../../../../shared/database/schema';
-import type { VideoAdmission, VideoAttempts } from '../../../application/ports';
+import type { VideoAdmission, VideoRemoteAttempts } from '../../../application/ports';
 import { VideoCommandError, videoJobType, type Attempt, type VerifiedVideo, type VideoArtifact,
   type PreparedVideo, type VideoRequest, type VideoSnapshot, type VideoStatus } from '../../../domain/model';
 import { videoDigest } from '../../../domain/preparation-digest';
+import type { RemoteIntent, RemoteObservation, RemoteReceipt, RemoteRun } from '../../../domain/remote';
 import { controlVideoRevocations } from './postgres-schema';
 
 export type VideoTransaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
@@ -16,8 +17,9 @@ type PreparationRecord =
   | { outcome: 'ready'; at: string; value: PreparedVideo; reusedFrom?: string }
   | { outcome: 'failed'; at: string; code: string };
 type AttemptOutcome = {
-  kind: 'submission-authorized' | 'not-submitted' | 'failed' | 'succeeded';
+  kind: 'preflight-failed' | 'submission-authorized' | 'not-submitted' | 'failed' | 'succeeded';
   at: string;
+  code?: string;
   preparationId?: string;
   publishedAssetId?: string;
 };
@@ -27,6 +29,8 @@ type Payload = {
   snapshot: VideoSnapshot;
   snapshotDigest?: string;
   preparationRequired?: boolean;
+  remoteRequired?: boolean;
+  remoteRuns?: Record<string, RemoteRun>;
   preparations?: Record<string, PreparationRecord>;
   executionEvidence?: Record<string, AttemptOutcome>;
   attemptState?: AttemptState;
@@ -91,6 +95,16 @@ function preparationFailure(payload: Payload, state: AttemptState, now: Date, co
 function recordEvidence(payload: Payload, state: AttemptState, outcome: AttemptOutcome): Payload {
   return { ...payload, attemptState: state,
     executionEvidence: { ...payload.executionEvidence, [state.id]: outcome } };
+}
+
+function withRemoteRun(payload: Payload, attemptId: string, run: RemoteRun): Payload {
+  return { ...payload, remoteRuns: { ...payload.remoteRuns, [attemptId]: run } };
+}
+
+function isPrepared(attempt: Attempt, payload: Payload): boolean {
+  const record = payload.preparations?.[attempt.attemptId];
+  return record?.outcome === 'ready' && record.value.id === attempt.preparation?.id
+    && matchesPreparation(attempt, record.value);
 }
 
 function statusOf(job: Job, payload: Payload): VideoStatus {
@@ -160,9 +174,9 @@ function isUnresolved(job: Job, attempt: AttemptState | undefined, attemptId: st
 }
 
 /** Project lock serializes admission, revocation and attempt transitions across processes. */
-export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
+export class PostgresControlVideo implements VideoAdmission, VideoRemoteAttempts {
   constructor(private readonly db: RecutDatabase, private readonly readSnapshot: SnapshotReader,
-    private readonly preparationRequired = false) {}
+    private readonly preparationRequired = false, private readonly remoteRequired = false) {}
 
   async accept(ownerId: string, projectId: string, key: string, input: VideoRequest, enabled: boolean): Promise<string> {
     if (!uuid.test(projectId)) throw new VideoCommandError('NOT_FOUND');
@@ -203,7 +217,8 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
       const now = await clock(tx);
       await tx.insert(jobs).values({ id, projectId, jobType: videoJobType, targetType: 'control-script',
         targetId: input.scriptId, status: 'QUEUED', idempotencyKey: keyDigest,
-        payload: { ownerId, fingerprint, snapshot, snapshotDigest: videoDigest(snapshot), preparationRequired: this.preparationRequired },
+        payload: { ownerId, fingerprint, snapshot, snapshotDigest: videoDigest(snapshot),
+          preparationRequired: this.preparationRequired, remoteRequired: this.remoteRequired },
         createdAt: now, updatedAt: now });
       return id;
     });
@@ -237,6 +252,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
     return this.withJob<Attempt>(jobId, async (tx, job, project, payload) => {
       if (!['QUEUED', 'FAILED_RETRYABLE'].includes(job.status) || job.attempt >= job.maxAttempts) return undefined;
       if (payload.preparationRequired && !this.preparationRequired) return undefined;
+      if (payload.remoteRequired && !this.remoteRequired) return undefined;
       if (job.status === 'FAILED_RETRYABLE' && await hasAdmissionBlock(tx, project.id)) return undefined;
       if (!await authorized(tx, project, payload)) {
         await fail(tx, job, payload, await clock(tx), false);
@@ -248,6 +264,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
       await tx.update(jobs).set({ status: 'RUNNING', attempt: job.attempt + 1, startedAt: now, updatedAt: now,
         completedAt: null, errorCode: null, errorMessage: null, stage: 'GENERATING',
         payload: { ...payload, preparationRequired: this.preparationRequired || Boolean(payload.preparationRequired),
+          remoteRequired: this.remoteRequired || Boolean(payload.remoteRequired),
           attemptState, attemptHistory: [...(payload.attemptHistory ?? []), attemptState.id] },
       }).where(eq(jobs.id, job.id));
       return attemptOf(job, attemptState);
@@ -292,19 +309,24 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
   async failPreparation(attempt: Attempt, code: string, retryable: boolean): Promise<void> {
     await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
-        || payload.preparations?.[state.id]) return;
+      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved') return;
+      const preflight = payload.remoteRequired && isPrepared(attempt, payload);
+      if (payload.preparations?.[state.id] && !preflight) return;
       const allowed = await authorized(tx, project, payload);
       const now = await clock(tx);
       const safeCode = /^(?:GEN|VIDEO)_[A-Z0-9_]{1,64}$/.test(code) ? code : 'VIDEO_PREPARATION_FAILED';
-      await fail(tx, job, preparationFailure(payload, state, now, safeCode), now, allowed && retryable);
+      const closed = preflight ? recordEvidence(payload, { ...state, phase: 'closed' },
+        { kind: 'preflight-failed', code: safeCode, at: now.toISOString(), preparationId: attempt.preparation?.id })
+        : preparationFailure(payload, state, now, safeCode);
+      await fail(tx, job, closed, now, allowed && retryable);
     });
   }
 
   async authorizeSubmission(attempt: Attempt): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+      if (this.remoteRequired || payload.remoteRequired || job.status !== 'RUNNING'
+        || state?.id !== attempt.attemptId || state.phase !== 'reserved'
         || !matchesSnapshot(job, payload, attempt)) return false;
       const record = payload.preparations?.[state.id];
       if ((this.preparationRequired || payload.preparationRequired || attempt.preparation)
@@ -332,7 +354,8 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
     return await this.withJob(jobId, async (tx, job, _project, payload) => {
       const state = payload.attemptState;
       const now = await clock(tx);
-      if (job.status !== 'RUNNING' || !state || Date.parse(state.expiresAt) > now.getTime()) return false;
+      const run = state && payload.remoteRuns?.[state.id];
+      if (job.status !== 'RUNNING' || !state || Date.parse(run?.deadline ?? state.expiresAt) > now.getTime()) return false;
       if (state.phase === 'submitting') await fail(tx, job, payload, now, false);
       else {
         const closed = payload.preparationRequired ? preparationFailure(payload, state, now, 'VIDEO_PREPARATION_EXPIRED')
@@ -359,7 +382,8 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
   async settle(attempt: Attempt, outcome: 'not-submitted' | 'failed'): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (!isUnresolved(job, state, attempt.attemptId) || !matchesSnapshot(job, payload, attempt)) return false;
+      if (payload.remoteRuns?.[attempt.attemptId] || !isUnresolved(job, state, attempt.attemptId)
+        || !matchesSnapshot(job, payload, attempt)) return false;
       const record = payload.preparations?.[state.id];
       if (payload.preparationRequired && (record?.outcome !== 'ready' || record.value.id !== attempt.preparation?.id
         || !matchesPreparation(attempt, record.value))) return false;
@@ -375,33 +399,177 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
   async publish(attempt: Attempt, artifact: VerifiedVideo): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (!isUnresolved(job, state, attempt.attemptId) || !validArtifact(job, attempt, artifact)) return false;
-      const record = payload.preparations?.[state.id];
-      const preparation = record?.outcome === 'ready' ? record.value : undefined;
-      if (!matchesSnapshot(job, payload, attempt) || artifact.preparationId !== preparation?.id
-        || (preparation && !matchesPreparation(attempt, preparation))
-        || ((this.preparationRequired || payload.preparationRequired) && !preparation)) return false;
-      const canPublish = await authorized(tx, project, payload);
+      if (payload.remoteRuns?.[attempt.attemptId] || !isUnresolved(job, state, attempt.attemptId)) return false;
+      return this.publishArtifact(tx, job, project, payload, state, attempt, artifact, state.expiresAt);
+    }) ?? false;
+  }
+
+  async beginRemote(attempt: Attempt, intent: RemoteIntent): Promise<boolean> {
+    return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
+      const state = payload.attemptState;
+      if (!this.remoteRequired || job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+        || !matchesSnapshot(job, payload, attempt) || !isPrepared(attempt, payload)
+        || intent.preparedWorkflowDigest !== attempt.preparation?.workflowDigest
+        || intent.uploadDigest !== payload.snapshot.source.heroSha256 || !sha256.test(intent.endpointKey)
+        || !Number.isSafeInteger(intent.executionMs) || intent.executionMs < 1_000 || intent.executionMs > 86_400_000
+        || !intent.prompts.length || intent.prompts.length > 20
+        || new Set(intent.prompts.map(prompt => prompt.sceneId)).size !== intent.prompts.length
+        || new Set(intent.prompts.map(prompt => prompt.clientId)).size !== intent.prompts.length
+        || intent.prompts.some(prompt => !sha256.test(prompt.graphDigest) || !sha256.test(prompt.payloadDigest)
+          || !prompt.sceneId || !prompt.clientId || prompt.outputNodeIds.length !== 1)) return false;
+      const allowed = await authorized(tx, project, payload);
       const now = await clock(tx);
-      const closed = { ...state, phase: 'closed' as const };
-      const evidence = { kind: 'succeeded' as const, at: now.toISOString(), preparationId: preparation?.id };
-      if (job.status !== 'RUNNING' || !(Date.parse(state.expiresAt) > now.getTime()) || !canPublish) {
-        // Verified terminal evidence can release the hold, but cannot restore publication authority.
-        await fail(tx, job, recordEvidence(payload, closed, evidence), now, false);
+      if (!allowed || !(Date.parse(state.expiresAt) > now.getTime())) {
+        await fail(tx, job, preparationFailure(payload, state, now, 'VIDEO_DISPATCH_UNAVAILABLE'), now, allowed);
         return false;
       }
-      await tx.insert(assets).values({ id: artifact.assetId, projectId: job.projectId, uploadedBy: payload.ownerId,
-        assetType: 'video', storageProvider: 'other', storageKey: artifact.storageKey, mimeType: artifact.mediaType,
-        sizeBytes: BigInt(artifact.sizeBytes), durationMs: artifact.durationMs, checksum: artifact.sha256, status: 'ready',
-        metadata: { jobId: job.id, attemptId: state.id, source: payload.snapshot.source,
-          generationSpecRef: preparation?.specDigest ?? artifact.generationSpecRef,
-          technicalHandoffRef: preparation?.handoffDigest ?? artifact.technicalHandoffRef,
-          preparationId: preparation?.id }, createdAt: now });
-      const published = recordEvidence(payload, closed, { ...evidence, publishedAssetId: artifact.assetId });
-      await tx.update(jobs).set({ status: 'SUCCEEDED', stage: null, payload: published, result: bareArtifact(artifact),
-        updatedAt: now, completedAt: now }).where(eq(jobs.id, job.id));
+      const run: RemoteRun = { ...intent, deadline: new Date(now.getTime() + intent.executionMs).toISOString(),
+        dispatchFinished: false, prompts: intent.prompts.map(prompt => ({ ...prompt, state: 'ready' })) };
+      const submitting = recordEvidence(withRemoteRun(payload, state.id, run), { ...state, phase: 'submitting' },
+        { kind: 'submission-authorized', at: now.toISOString(), preparationId: attempt.preparation?.id });
+      await tx.update(jobs).set({ payload: submitting, updatedAt: now }).where(eq(jobs.id, job.id));
       return true;
     }) ?? false;
+  }
+
+  private async withRemote<T>(attempt: Attempt, work: (tx: VideoTransaction, job: Job, project: Project,
+    payload: Payload, state: AttemptState, run: RemoteRun) => Promise<T | undefined>) {
+    return this.withJob(attempt.jobId, async (tx, job, project, payload) => {
+      const state = payload.attemptState;
+      const run = payload.remoteRuns?.[attempt.attemptId];
+      if (!isUnresolved(job, state, attempt.attemptId) || !run
+        || !matchesSnapshot(job, payload, attempt) || !isPrepared(attempt, payload)) return undefined;
+      return work(tx, job, project, payload, state, run);
+    });
+  }
+
+  async claimRemotePrompt(attempt: Attempt, sceneId: string): Promise<boolean> {
+    return await this.withRemote(attempt, async (tx, job, project, payload, state, run) => {
+      const next = run.prompts.find(prompt => prompt.state !== 'accepted');
+      if (job.status !== 'RUNNING' || run.dispatchFinished || next?.state !== 'ready' || next.sceneId !== sceneId
+        || !await authorized(tx, project, payload)) return false;
+      const now = await clock(tx);
+      if (!(now.getTime() < Math.min(Date.parse(state.expiresAt), Date.parse(run.deadline)))) return false;
+      next.state = 'sending';
+      next.sendingAt = now.toISOString();
+      await tx.update(jobs).set({ payload: withRemoteRun(payload, state.id, run), updatedAt: now }).where(eq(jobs.id, job.id));
+      return true;
+    }) ?? false;
+  }
+
+  async recordRemoteReceipt(attempt: Attempt, sceneId: string, receipt: RemoteReceipt): Promise<boolean> {
+    return await this.withRemote(attempt, async (tx, job, _project, payload, state, run) => {
+      const prompt = run.prompts.find(item => item.sceneId === sceneId);
+      if (prompt?.state !== 'sending') return false;
+      if (receipt.kind === 'accepted') {
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(receipt.promptId)
+          || run.prompts.some(item => item.promptId === receipt.promptId)) return false;
+        prompt.promptId = receipt.promptId;
+      }
+      const now = await clock(tx);
+      prompt.state = receipt.kind;
+      prompt.receiptAt = now.toISOString();
+      await tx.update(jobs).set({ payload: withRemoteRun(payload, state.id, run), updatedAt: now })
+        .where(eq(jobs.id, job.id));
+      return true;
+    }) ?? false;
+  }
+
+  async finishRemoteDispatch(attempt: Attempt): Promise<void> {
+    await this.withRemote(attempt, async (tx, job, _project, payload, state, run) => {
+      run.dispatchFinished = true;
+      for (const prompt of run.prompts) if (prompt.state === 'ready') prompt.state = 'skipped';
+      const now = await clock(tx);
+      const updated = withRemoteRun(payload, state.id, run);
+      if (run.prompts.every(prompt => prompt.state === 'rejected' || prompt.state === 'skipped')) {
+        await fail(tx, job, recordEvidence(updated, { ...state, phase: 'closed' }, {
+          kind: 'not-submitted', at: now.toISOString(), preparationId: attempt.preparation?.id,
+        }), now, false);
+      } else await tx.update(jobs).set({ payload: updated, updatedAt: now }).where(eq(jobs.id, job.id));
+    });
+  }
+
+  async claimRemoteMonitor(attempt: Attempt, endpointKey: string, duration: number): Promise<RemoteRun | undefined> {
+    return this.withRemote(attempt, async (tx, job, _project, payload, state, run) => {
+      if (run.endpointKey !== endpointKey || !Number.isSafeInteger(duration) || duration < 100 || duration > 120_000) return undefined;
+      const now = await clock(tx);
+      if (run.monitor && Date.parse(run.monitor.expiresAt) > now.getTime()) return undefined;
+      if (!run.dispatchFinished) {
+        if (Date.parse(state.expiresAt) > now.getTime() && Date.parse(run.deadline) > now.getTime()) return undefined;
+        // The dispatch lease is gone. A monitor only reads existing executions.
+        run.dispatchFinished = true;
+        for (const prompt of run.prompts) if (prompt.state === 'ready') prompt.state = 'skipped';
+      }
+      run.monitor = { token: randomUUID(), expiresAt: new Date(now.getTime() + duration).toISOString() };
+      const updated = withRemoteRun(payload, state.id, run);
+      if (job.status === 'RUNNING' && !(Date.parse(run.deadline) > now.getTime())) await fail(tx, job, updated, now, false);
+      else await tx.update(jobs).set({ payload: updated, updatedAt: now }).where(eq(jobs.id, job.id));
+      return run;
+    });
+  }
+
+  async finishRemoteMonitor(attempt: Attempt, token: string, observations: RemoteObservation[], artifact?: VerifiedVideo): Promise<boolean> {
+    return await this.withRemote(attempt, async (tx, job, project, payload, state, run) => {
+      const now = await clock(tx);
+      if (run.monitor?.token !== token || !(Date.parse(run.monitor.expiresAt) > now.getTime())) return false;
+      delete run.monitor;
+      const successes = new Set<string>();
+      for (const note of observations) {
+        const prompt = run.prompts.find(item => item.sceneId === note.sceneId && item.state === 'accepted' && item.promptId === note.promptId);
+        if (!prompt || ((prompt.observation === 'failed' || prompt.observation === 'succeeded') && note.kind !== prompt.observation)) continue;
+        prompt.observation = note.kind;
+        prompt.observedAt = now.toISOString();
+        if (note.kind === 'succeeded') successes.add(prompt.sceneId);
+      }
+      const updated = withRemoteRun(payload, state.id, run);
+      const allSucceeded = run.prompts.every(prompt => prompt.observation === 'succeeded');
+      if (allSucceeded && artifact && successes.size === run.prompts.length && validArtifact(job, attempt, artifact)
+        && artifact.preparationId === attempt.preparation?.id)
+        return this.publishArtifact(tx, job, project, updated, state, attempt, artifact, run.deadline);
+
+      const terminal = run.prompts.every(prompt => prompt.state === 'skipped' || prompt.state === 'rejected'
+        || prompt.observation === 'succeeded' || prompt.observation === 'failed');
+      const deadline = !(Date.parse(run.deadline) > now.getTime());
+      if (terminal && (!allSucceeded || deadline || job.status === 'FAILED_FINAL' || !await authorized(tx, project, payload))) {
+        await fail(tx, job, recordEvidence(updated, { ...state, phase: 'closed' }, {
+          kind: allSucceeded ? 'succeeded' : 'failed', at: now.toISOString(), preparationId: attempt.preparation?.id,
+        }), now, false);
+      } else if (deadline && job.status === 'RUNNING') await fail(tx, job, updated, now, false);
+      else await tx.update(jobs).set({ payload: updated, updatedAt: now }).where(eq(jobs.id, job.id));
+      return false;
+    }) ?? false;
+  }
+
+  private async publishArtifact(tx: VideoTransaction, job: Job, project: Project, payload: Payload,
+    state: AttemptState, attempt: Attempt, artifact: VerifiedVideo, deadline: string): Promise<boolean> {
+    if (!validArtifact(job, attempt, artifact)) return false;
+    const record = payload.preparations?.[state.id];
+    const preparation = record?.outcome === 'ready' ? record.value : undefined;
+    if (!matchesSnapshot(job, payload, attempt) || artifact.preparationId !== preparation?.id
+      || (preparation && !matchesPreparation(attempt, preparation))
+      || ((this.preparationRequired || payload.preparationRequired) && !preparation)) return false;
+    const canPublish = await authorized(tx, project, payload);
+    const now = await clock(tx);
+    const closed = { ...state, phase: 'closed' as const };
+    const evidence = { kind: 'succeeded' as const, at: now.toISOString(), preparationId: preparation?.id };
+    if (job.status !== 'RUNNING' || !(Date.parse(deadline) > now.getTime()) || !canPublish) {
+      // Verified terminal evidence can release the hold, but cannot restore publication authority.
+      await fail(tx, job, recordEvidence(payload, closed, evidence), now, false);
+      return false;
+    }
+    await tx.insert(assets).values({ id: artifact.assetId, projectId: job.projectId, uploadedBy: payload.ownerId,
+      assetType: 'video', storageProvider: 'other', storageKey: artifact.storageKey, mimeType: artifact.mediaType,
+      sizeBytes: BigInt(artifact.sizeBytes), durationMs: artifact.durationMs, checksum: artifact.sha256, status: 'ready',
+      metadata: { jobId: job.id, attemptId: state.id, source: payload.snapshot.source,
+        generationSpecRef: preparation?.specDigest ?? artifact.generationSpecRef,
+        technicalHandoffRef: preparation?.handoffDigest ?? artifact.technicalHandoffRef,
+        preparationId: preparation?.id,
+        remote: payload.remoteRuns?.[state.id]?.prompts.map(({ sceneId, promptId, payloadDigest }) => ({ sceneId, promptId, payloadDigest })),
+        endpointKey: payload.remoteRuns?.[state.id]?.endpointKey }, createdAt: now });
+    const published = recordEvidence(payload, closed, { ...evidence, publishedAssetId: artifact.assetId });
+    await tx.update(jobs).set({ status: 'SUCCEEDED', stage: null, payload: published, result: bareArtifact(artifact),
+      updatedAt: now, completedAt: now }).where(eq(jobs.id, job.id));
+    return true;
   }
 
   private async withJob<T>(jobId: string,

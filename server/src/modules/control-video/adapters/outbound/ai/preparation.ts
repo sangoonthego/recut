@@ -23,7 +23,7 @@ function translate(error: unknown): never {
 }
 
 /** Isolated adapter for the actual AI pipeline. Only simulation providers and fixture workflows qualify. */
-export function createControlVideoPreparation(options: ControlVideoPreparationOptions): VideoPreparation {
+export function createControlVideoPreparation(options: ControlVideoPreparationOptions) {
   const { registry, readHero } = options;
   const descriptor = parse(providerDescriptorSchema, options.provider.descriptor, 'GEN_PROVIDER_INVALID');
   const binding = structuredClone(options.binding);
@@ -74,6 +74,29 @@ export function createControlVideoPreparation(options: ControlVideoPreparationOp
     }
   }
 
+  async function restore(attempt: Attempt, value: PreparedVideo) {
+    try {
+      const { normalized, hero } = input(attempt);
+      const { id, ...body } = value;
+      if (Object.keys(value).length !== 9 || value.handoffJson.length > 2_000_000
+        || value.jobId !== attempt.jobId || value.projectId !== attempt.projectId || value.snapshotDigest !== attempt.snapshotDigest
+        || value.configurationDigest !== configurationDigest || videoDigest(body) !== id) {
+        throw new VideoPreparationError('VIDEO_PREPARATION_MISMATCH');
+      }
+      const handoff = validateTechnicalHandoff(JSON.parse(value.handoffJson), value.handoffDigest, descriptor, registry);
+      if (!handoff.payload.workflow || handoff.integrity.specSha256 !== value.specDigest
+        || handoff.integrity.workflowSha256 !== value.workflowDigest
+        || canonicalHandoffJson(JSON.parse(handoff.payload.contextJson)) !== canonicalHandoffJson(normalized.source)
+        || canonicalHandoffJson(JSON.parse(handoff.payload.compilationJson)) !== canonicalHandoffJson(normalized.options)
+        || canonicalHandoffJson(JSON.parse(handoff.payload.workflow.bindingJson)) !== canonicalHandoffJson(binding)
+        || !handoff.payload.assets.some(asset => asset.assetId === hero.id && asset.verification === 'bytes-matched'
+          && asset.observedSha256 === hero.sha256)) throw new VideoPreparationError('VIDEO_PREPARATION_MISMATCH');
+      const bytes = await verifiedBytes(attempt, hero.id);
+      return { normalized, hero, bytes, handoff, registry, binding: structuredClone(binding),
+        spec: JSON.parse(handoff.payload.specJson) as unknown, template: registry.get(compilation.targetCapabilityId) };
+    } catch (error) { return translate(error); }
+  }
+
   return {
     configurationDigest,
     async prepare(attempt) {
@@ -93,26 +116,7 @@ export function createControlVideoPreparation(options: ControlVideoPreparationOp
         return { ...body, id: videoDigest(body) };
       } catch (error) { return translate(error); }
     },
-    async validate(attempt, value: PreparedVideo) {
-      try {
-        const { normalized, hero } = input(attempt);
-        const { id, ...body } = value;
-        if (Object.keys(value).length !== 9 || value.handoffJson.length > 2_000_000
-          || value.jobId !== attempt.jobId || value.projectId !== attempt.projectId || value.snapshotDigest !== attempt.snapshotDigest
-          || value.configurationDigest !== configurationDigest || videoDigest(body) !== id) {
-          throw new VideoPreparationError('VIDEO_PREPARATION_MISMATCH');
-        }
-        const handoff = validateTechnicalHandoff(JSON.parse(value.handoffJson), value.handoffDigest, descriptor, registry);
-        if (!handoff.payload.workflow || handoff.integrity.specSha256 !== value.specDigest
-          || handoff.integrity.workflowSha256 !== value.workflowDigest
-          || canonicalHandoffJson(JSON.parse(handoff.payload.contextJson)) !== canonicalHandoffJson(normalized.source)
-          || canonicalHandoffJson(JSON.parse(handoff.payload.compilationJson)) !== canonicalHandoffJson(normalized.options)
-          || canonicalHandoffJson(JSON.parse(handoff.payload.workflow.bindingJson)) !== canonicalHandoffJson(binding)
-          || !handoff.payload.assets.some(asset => asset.assetId === hero.id && asset.verification === 'bytes-matched'
-            && asset.observedSha256 === hero.sha256)) throw new VideoPreparationError('VIDEO_PREPARATION_MISMATCH');
-        // A reusable preparation authenticates prior bytes, so also verify the current source bytes.
-        await verifiedBytes(attempt, hero.id);
-      } catch (error) { translate(error); }
-    },
-  };
+    async validate(attempt, value) { await restore(attempt, value); },
+    restore,
+  } satisfies VideoPreparation & { restore: typeof restore };
 }

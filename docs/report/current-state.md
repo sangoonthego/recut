@@ -76,6 +76,8 @@ Control Video Phase 1B has an isolated Backend candidate pinned to the [register
 
 Phase 1C connects the accepted snapshot to the Adaptive Compiler, GenerationSpec, fixture Model Adapter and Technical Handoff in the isolated candidate. Backend Job payloads hold private digests, preparation and attempt evidence. Reused preparation is revalidated and requires fresh dispatch authorization. The existing two-minute database-clock lease spans preparation through publication, and an expired submission retains its hold until trusted evidence resolves it. The offline flow uses an injected prompt provider and mock ComfyUI transport. Real worker compatibility, monitoring and media verification remain pending.
 
+Phase 2A verifies authenticated loopback HTTP against a fixture for the pinned self-hosted ComfyUI protocol. The isolated HTTP candidate records per-scene submission intent and receipts in private Job data. Its two-minute dispatch lease is separate from the execution deadline and database-clock monitoring fence. Missing or ambiguous worker evidence retains the admission hold. Bounded retrieval passes bytes and digests to an injected verifier. Live HTTPS worker compatibility and production media verification remain pending. Normal application Video admission remains disabled.
+
 P0-F original handoff/GOV closure remain DONE and immutable. New T4-Q4 r2 handoff has local GateA PASS with33-file verified ZIP,79-package hash lock and CUDA/SMI UUID-bound metrics;621distinct local/regression/governance cases PASS. Its task remains PARTIAL: hardware GateB/C NOT_TESTED, no GPU execution/video/fidelity proof. Updated2026-11-04.
 
 ## Verified implemented capabilities

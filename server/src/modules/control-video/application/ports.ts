@@ -1,4 +1,5 @@
 import type { Attempt, ExecutionEvidence, PreparedVideo, VerifiedVideo, VideoRequest, VideoStatus } from '../domain/model';
+import type { RemoteIntent, RemoteObservation, RemoteReceipt, RemoteRun, RetrievedVideo } from '../domain/remote';
 
 export interface VideoAdmission {
   accept(ownerId: string, projectId: string, key: string, input: VideoRequest, enabled: boolean): Promise<string>;
@@ -15,6 +16,24 @@ export interface VideoAttempts {
   settle(attempt: Attempt, outcome: 'not-submitted' | 'failed'): Promise<boolean>;
   publish(attempt: Attempt, artifact: VerifiedVideo): Promise<boolean>;
 }
+
+export interface VideoRemoteAttempts extends VideoAttempts {
+  beginRemote(attempt: Attempt, intent: RemoteIntent): Promise<boolean>;
+  claimRemotePrompt(attempt: Attempt, sceneId: string): Promise<boolean>;
+  recordRemoteReceipt(attempt: Attempt, sceneId: string, receipt: RemoteReceipt): Promise<boolean>;
+  finishRemoteDispatch(attempt: Attempt): Promise<void>;
+  claimRemoteMonitor(attempt: Attempt, endpointKey: string, leaseMs: number): Promise<RemoteRun | undefined>;
+  finishRemoteMonitor(attempt: Attempt, token: string, observations: RemoteObservation[], artifact?: VerifiedVideo): Promise<boolean>;
+}
+
+export interface VideoRemoteProvider {
+  readonly endpointKey: string;
+  readonly monitorLeaseMs: number;
+  stage(attempt: Attempt): Promise<{ intent: RemoteIntent; submit(sceneId: string): Promise<RemoteReceipt> }>;
+  observe(run: RemoteRun): Promise<{ observations: RemoteObservation[]; retrieved: RetrievedVideo[] }>;
+}
+
+export type VerifyRetrievedVideo = (attempt: Attempt, retrieved: readonly RetrievedVideo[]) => Promise<VerifiedVideo | undefined>;
 
 export interface VideoPreparation {
   readonly configurationDigest: string;

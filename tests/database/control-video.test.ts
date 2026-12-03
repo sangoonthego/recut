@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import sharp from 'sharp';
@@ -17,7 +17,7 @@ import { DevIdentityVerifier } from '../../server/src/modules/auth/infrastructur
 import { registerControlVideoRoutes, type Attempt, type ExecutionOutcome, type VerifiedVideo } from '../../server/src/modules/control-video';
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
 import type { components } from '../../contracts/generated/public';
-import { ComfyUIClientAdapter } from '../../ai/src/generation-preparation/comfyui-client';
+import { ComfyUIClientAdapter, validateComfyHttpConfig, type ComfyHttpConfig } from '../../ai/src/generation-preparation/comfyui-client';
 import { executeGenerationMock } from '../../ai/src/generation-preparation/workflow-integration';
 import type { AdaptiveContext } from '../../ai/src/generation-preparation/adaptive-context';
 import { canonicalHandoffJson, type TechnicalHandoff } from '../../ai/src/generation-preparation/technical-handoff';
@@ -25,9 +25,12 @@ import { ModelCapabilityRegistry } from '../../ai/src/generation-preparation/mod
 import { MockComfyTransport } from '../../ai/evaluation/mock-comfy-transport';
 import { P0B_PROFILE_ID, p0bWorkflowFixture } from '../../ai/evaluation/workflow-integration-fixtures';
 import { createControlVideoPreparation } from '../../server/src/modules/control-video/adapters/outbound/ai/preparation';
+import { createComfyVideoProvider } from '../../server/src/modules/control-video/adapters/outbound/ai/comfy-provider';
 import { videoDigest } from '../../server/src/modules/control-video/domain/preparation-digest';
 import type { PreparedVideo } from '../../server/src/modules/control-video/domain/model';
 import type { VideoPreparation } from '../../server/src/modules/control-video';
+import type { RetrievedVideo } from '../../server/src/modules/control-video/domain/remote';
+import { startComfyHttpFixture } from './comfy-http-fixture';
 
 // Test Contract: 79f70863c812ee61328fabf84d9584a4b782e661, Video POST/GET and review-only Admin schemas.
 // CV-01–08 cover the continuation brief's HTTP, transaction, authority, recovery and publication cases.
@@ -36,6 +39,10 @@ import type { VideoPreparation } from '../../server/src/modules/control-video';
 // or substitutions do not submit, publish or hold admission. I09–I17: race ownership, revocation,
 // expiry and retries against the Job row. Assert private provenance, current attempt and durable hold.
 // I18–I20: project only the existing public DTO and preserve active composition and migration history.
+// Phase 2A Test Contract: Phase 1C ba4de92 and self-hosted ComfyUI server.py at 72212fef.
+// T01–T06 use authenticated loopback HTTP with bounded, unsafe and malformed responses.
+// T07–T18 check locked per-prompt intent and receipts, independent monitor fencing and durable holds.
+// T19–T28 verify identity-bound queue/history, bounded output and existing Jobs without public activation.
 type Wire = components['schemas'];
 const owner = randomUUID();
 const stranger = randomUUID();
@@ -280,6 +287,53 @@ async function privatePayload(jobId: string) {
 
 async function expireLease(jobId: string) {
   await database.pool.query("update jobs set payload=jsonb_set(payload,'{attemptState,expiresAt}','\"2000-01-01T00:00:00.000Z\"') where id=$1", [jobId]);
+}
+
+type HttpWorker = Awaited<ReturnType<typeof startComfyHttpFixture>>;
+const httpConfig = (worker: HttpWorker): ComfyHttpConfig => ({
+  kind: 'comfyui-self-hosted', mode: 'loopback-test', enabled: true,
+  endpointId: 'phase2-http-fixture', endpoint: worker.origin, bearerToken: worker.token,
+  timeoutMs: 1_500, maxResponseBytes: 32_000, maxUploadBytes: 1_000_000, maxDownloadBytes: 2_000,
+});
+
+function phase2(worker: HttpWorker, config: Partial<ComfyHttpConfig> = {}, db = database.db) {
+  const f = phaseC();
+  const retrieved: RetrievedVideo[][] = [];
+  const provider = createComfyVideoProvider({
+    http: { ...httpConfig(worker), ...config }, target: worker.target, modelFolders: worker.modelFolders,
+    executionMs: 30 * 60_000, monitorLeaseMs: 10_000, pollReads: 1, pollDelayMs: 0,
+  }, f.prep);
+  return { provider, retrieved, inputs: f.inputs, ...composeControlVideoCandidate(db, f.fake, f.prep, {
+    provider,
+    async verify(attempt, clips) {
+      for (const clip of clips) {
+        assert.deepEqual(clip.bytes, worker.media);
+        assert.equal(clip.sha256, createHash('sha256').update(worker.media).digest('hex'));
+        assert.equal(clip.sizeBytes, worker.media.length);
+        assert.equal(clip.mediaType, 'video/mp4');
+      }
+      retrieved.push([...clips]);
+      return artifact(attempt); // Explicit fixture verifier. No production video is available.
+    },
+  }) };
+}
+
+function restrictFetch(t: TestContext, worker: HttpWorker) {
+  const fetch = globalThis.fetch;
+  let foreign = 0;
+  t.mock.method(globalThis, 'fetch', (...parameters: Parameters<typeof fetch>) => {
+    if (new URL(String(parameters[0])).origin !== worker.origin) {
+      foreign++;
+      throw new Error('Unexpected external request');
+    }
+    return fetch(...parameters);
+  });
+  return () => foreign;
+}
+
+async function setRemoteTime(jobId: string, attemptId: string, key: readonly string[]) {
+  await database.pool.query("update jobs set payload=jsonb_set(payload,$2::text[],'\"2000-01-01T00:00:00.000Z\"') where id=$1",
+    [jobId, ['remoteRuns', attemptId, ...key]]);
 }
 
 function rehashPreparation(value: PreparedVideo, handoff: TechnicalHandoff): PreparedVideo {
@@ -784,5 +838,215 @@ describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: fa
     assert.equal(final.state, 'FAILED_FINAL');
     assert.equal(final.reconciliation, 'NONE');
     assert.equal(final.result, undefined);
+  });
+
+  it('T01–T03/T06: authenticated HTTP rejects unsafe configuration, redirects, credentials, limits and cancellation', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const config = httpConfig(worker);
+    assert.throws(() => new ComfyUIClientAdapter({ ...config, endpoint: 'http://localhost:8188' }), { code: 'COMFY_CONFIGURATION' });
+    assert.throws(() => new ComfyUIClientAdapter({ ...config, endpoint: worker.origin + '/other' }), { code: 'COMFY_CONFIGURATION' });
+    assert.throws(() => new ComfyUIClientAdapter({ ...config, bearerToken: '' }), { code: 'COMFY_CONFIGURATION' });
+    assert.throws(() => new ComfyUIClientAdapter({ ...config, mode: 'https', endpoint: 'https://disabled-worker.invalid' }), { code: 'COMFY_CONFIGURATION' });
+    const dormant = validateComfyHttpConfig({ ...config, mode: 'https', enabled: false, endpoint: 'https://disabled-worker.invalid' });
+    assert.throws(() => new ComfyUIClientAdapter(dormant), { code: 'COMFY_DISABLED' });
+    const client = new ComfyUIClientAdapter(config);
+    await assert.rejects(new ComfyUIClientAdapter({ ...config, bearerToken: 'different-test-token' }).objectInfo(), error => {
+      assert.equal((error as Error).message, 'COMFY_HTTP_401');
+      assert.doesNotMatch(String(error), /test-only-comfy-token|different-test-token/);
+      return true;
+    });
+    worker.switches.fault = 'redirect';
+    await assert.rejects(client.objectInfo(), { code: 'COMFY_TRANSPORT' });
+    assert.equal(worker.calls.includes('GET /unexpected'), false);
+    worker.switches.fault = 'oversize';
+    await assert.rejects(client.objectInfo(), { code: 'COMFY_RESPONSE_TOO_LARGE' });
+    await assert.rejects(client.retrieveVideo({ filename: 'clip.mp4', subfolder: '../private', type: 'output' }),
+      { code: 'COMFY_OUTPUT_INVALID' });
+    worker.switches.fault = 'delay';
+    await assert.rejects(new ComfyUIClientAdapter({ ...config, timeoutMs: 40 }).objectInfo(), { code: 'COMFY_TIMEOUT' });
+    const aborted = new AbortController();
+    const pending = client.objectInfo(aborted.signal);
+    aborted.abort();
+    await assert.rejects(pending, { code: 'COMFY_ABORTED' });
+    assert.equal(foreign(), 0);
+  });
+
+  it('T04/T05: unsupported capabilities and failed or unscoped uploads never send a prompt', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    for (const fault of ['missing-node', 'missing-model', 'upload', 'upload-identity'] as const) {
+      worker.switches.fault = fault;
+      const runtime = phase2(worker);
+      const { jobId } = await accepted(runtime);
+      assert.equal(await runtime.execution.run(jobId), false);
+      const payload = await privatePayload(jobId);
+      assert.equal(payload.executionEvidence[payload.attemptState.id].kind, 'preflight-failed');
+      assert.equal((await runtime.store.status(owner, jobId)).reconciliation, 'NONE');
+      assert.equal(payload.remoteRuns, undefined);
+    }
+    assert.equal(worker.calls.filter(call => call === 'POST /upload/image').length, 2);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, 0);
+    assert.equal(foreign(), 0);
+  });
+
+  it('T07/T08/T13–T15/T17/T23–T28: concurrent dispatch, owned monitoring recovery and bounded retrieval use real HTTP', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const runtime = phase2(worker);
+    const restart = phase2(worker, {}, second.db);
+    const item = await accepted(runtime);
+    await Promise.all([runtime.execution.run(item.jobId), restart.execution.run(item.jobId)]);
+    const payload = await privatePayload(item.jobId);
+    const attemptId = payload.attemptState.id as string;
+    const run = payload.remoteRuns[attemptId];
+    const count = run.prompts.length as number;
+    assert.ok(count > 1);
+    assert.equal(runtime.inputs.length + restart.inputs.length, 1);
+    assert.equal(worker.remoteJobs.size, count);
+    assert.deepEqual(run.prompts.map((prompt: { promptId: string }) => prompt.promptId), [...worker.remoteJobs.keys()]);
+    assert.equal(run.preparedWorkflowDigest, payload.preparations[attemptId].value.workflowDigest);
+    assert.deepEqual([...worker.uploads.values()], [item.body.heroSha256]);
+    assert.ok(run.prompts.every((prompt: { observation: string }) => prompt.observation === 'queued'));
+    assert.doesNotMatch(JSON.stringify(payload), /test-only-comfy-token|http:\/\/127\.0\.0\.1/);
+    await expireLease(item.jobId);
+    assert.equal(await restart.store.expire(item.jobId), false);
+    const attempt = (await runtime.store.unresolved(item.jobId, attemptId))!;
+    const claim = (await runtime.store.claimRemoteMonitor(attempt, runtime.provider.endpointKey, 10_000))!;
+    assert.ok(claim.monitor);
+    assert.equal(await restart.store.claimRemoteMonitor(attempt, runtime.provider.endpointKey, 10_000), undefined);
+    await setRemoteTime(item.jobId, attemptId, ['monitor', 'expiresAt']);
+    assert.equal(await runtime.store.finishRemoteMonitor(attempt, claim.monitor.token, [], artifact(attempt)), false);
+    worker.switches.status = 'succeeded';
+    assert.equal(await restart.execution.reconcile(item.jobId, attemptId), true);
+    const web = http(false, restart);
+    t.after(() => web.close());
+    const response = await web.inject({ url: item.statusUrl, headers: auth });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().state, 'SUCCEEDED');
+    assert.doesNotMatch(response.body, /fixture-prompt|test-only-comfy-token|remoteRuns/);
+    assert.equal(restart.retrieved[0]!.length, count);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, count);
+    assert.equal(worker.calls.length, 5 + 5 * count);
+    t.diagnostic(`HTTP happy path: ${worker.calls.length} calls, ${count} scene submissions, ${count} retrieved clips, ${foreign()} external requests`);
+    assert.equal(foreign(), 0);
+  });
+
+  it('T09/T10/T12/T18/T19: only a validated 400 is definitive; lost or malformed receipts retain the hold', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    for (const fault of ['reject', 'lost', 'malformed', 'http-500'] as const) {
+      worker.switches.fault = fault;
+      const before = worker.calls.filter(call => call === 'POST /prompt').length;
+      const runtime = phase2(worker);
+      const item = await accepted(runtime);
+      assert.equal(await runtime.execution.run(item.jobId), false);
+      const payload = await privatePayload(item.jobId);
+      const attemptId = payload.attemptState.id;
+      assert.equal(payload.remoteRuns[attemptId].prompts[0].state, fault === 'reject' ? 'rejected' : 'sending');
+      assert.equal(payload.remoteRuns[attemptId].prompts[0].promptId, undefined);
+      assert.equal((await runtime.store.status(owner, item.jobId)).reconciliation, fault === 'reject' ? 'NONE' : 'PENDING');
+      if (fault !== 'reject') {
+        await setRemoteTime(item.jobId, attemptId, ['deadline']);
+        const restart = phase2(worker, {}, second.db);
+        assert.equal(await restart.execution.reconcile(item.jobId, attemptId), false);
+        assert.equal((await restart.store.status(owner, item.jobId)).reconciliation, 'REQUIRED');
+        assert.equal(await restart.execution.run(item.jobId), false);
+      }
+      assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, before + 1);
+    }
+    assert.equal(foreign(), 0);
+  });
+
+  it('T11/T17: PostgreSQL failure between acceptance and prompt receipt persistence cannot authorize a second POST', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const runtime = phase2(worker);
+    const { jobId } = await accepted(runtime);
+    await database.pool.query(`
+      create function reject_prompt_receipt_test() returns trigger language plpgsql as $$
+      begin
+        if new.id = '${jobId}' and jsonb_path_exists(new.payload, '$.remoteRuns.*.prompts[*].promptId') then
+          raise exception 'Injected receipt persistence failure';
+        end if;
+        return new;
+      end; $$;
+      create trigger reject_prompt_receipt_test before update on jobs for each row execute function reject_prompt_receipt_test()
+    `);
+    try { await assert.rejects(runtime.execution.run(jobId), /Failed query/); }
+    finally { await database.pool.query('drop trigger reject_prompt_receipt_test on jobs; drop function reject_prompt_receipt_test()'); }
+    const payload = await privatePayload(jobId);
+    const attemptId = payload.attemptState.id;
+    assert.equal(worker.remoteJobs.size, 1);
+    assert.equal(payload.remoteRuns[attemptId].prompts[0].state, 'sending');
+    const restart = phase2(worker, {}, second.db);
+    assert.equal(await restart.execution.reconcile(jobId, attemptId), false);
+    assert.equal(await restart.execution.run(jobId), false);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, 1);
+    assert.equal((await restart.store.status(owner, jobId)).reconciliation, 'PENDING');
+    assert.equal(foreign(), 0);
+  });
+
+  it('T16/T19–T24: missing or foreign evidence, unsafe output, oversized and incomplete clips cannot publish', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const runtime = phase2(worker);
+    const item = await accepted(runtime);
+    assert.equal(await runtime.execution.run(item.jobId), false);
+    const attemptId = (await privatePayload(item.jobId)).attemptState.id;
+    const wrong = phase2(worker, { endpointId: 'other-worker' }, second.db);
+    const calls = worker.calls.length;
+    assert.equal(await wrong.execution.reconcile(item.jobId, attemptId), false);
+    assert.equal(worker.calls.length, calls);
+    worker.switches.status = 'running';
+    assert.equal(await runtime.execution.reconcile(item.jobId, attemptId), false);
+    assert.equal((await privatePayload(item.jobId)).remoteRuns[attemptId].prompts[0].observation, 'running');
+    worker.switches.status = 'hidden';
+    assert.equal(await runtime.execution.reconcile(item.jobId, attemptId), false);
+    assert.equal((await runtime.store.status(owner, item.jobId)).reconciliation, 'PENDING');
+    worker.switches.status = 'succeeded';
+    for (const fault of ['wrong-history', 'traversal', 'large-view', 'truncated'] as const) {
+      worker.switches.fault = fault;
+      assert.equal(await runtime.execution.reconcile(item.jobId, attemptId), false);
+      assert.equal((await runtime.store.status(owner, item.jobId)).result, undefined);
+    }
+    assert.equal(runtime.retrieved.length, 0);
+    assert.equal(await runtime.store.revoke(owner, item.project, item.body.scriptId, item.body.scriptRevision), true);
+    worker.switches.fault = 'none';
+    assert.equal(await runtime.execution.reconcile(item.jobId, attemptId), false);
+    const final = await runtime.store.status(owner, item.jobId);
+    assert.equal(final.state, 'FAILED_FINAL');
+    assert.equal(final.reconciliation, 'NONE');
+    assert.equal(final.result, undefined);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, worker.remoteJobs.size);
+    assert.equal(foreign(), 0);
+  });
+
+  it('T18/T19/T21: a known execution with missing evidence retains its hold until matching terminal failure', async t => {
+    const worker = await startComfyHttpFixture();
+    t.after(worker.close);
+    const foreign = restrictFetch(t, worker);
+    const runtime = phase2(worker);
+    const { jobId } = await accepted(runtime);
+    await runtime.execution.run(jobId);
+    const attemptId = (await privatePayload(jobId)).attemptState.id;
+    worker.switches.status = 'hidden';
+    await setRemoteTime(jobId, attemptId, ['deadline']);
+    assert.equal(await runtime.execution.reconcile(jobId, attemptId), false);
+    assert.equal((await runtime.store.status(owner, jobId)).reconciliation, 'REQUIRED');
+    const restart = phase2(worker, {}, second.db);
+    worker.switches.status = 'failed';
+    assert.equal(await restart.execution.reconcile(jobId, attemptId), false);
+    assert.equal((await restart.store.status(owner, jobId)).reconciliation, 'NONE');
+    assert.equal(restart.retrieved.length, 0);
+    assert.equal(worker.calls.filter(call => call === 'GET /view').length, 0);
+    assert.equal(worker.calls.filter(call => call === 'POST /prompt').length, worker.remoteJobs.size);
+    assert.equal(foreign(), 0);
   });
 });
