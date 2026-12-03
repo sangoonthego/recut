@@ -96,14 +96,14 @@ function http(allowAdmission: boolean, candidate = compose()) {
   return app;
 }
 
-async function waitForAdmissions(count: number) {
+async function waitForAdmissions(count: number, table: 'products' | 'projects') {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     const check = await database.pool.query<{ count: number }>(`
       select count(*)::int from pg_stat_activity
       where datname = current_database() and wait_event_type = 'Lock'
-        and query like '%from "projects"%for no key update%'
-    `);
+        and query like $1
+    `, ['%from "' + table + '"%for no key update%']);
     if (check.rows[0]!.count >= count) return;
     await delay(20);
   }
@@ -256,9 +256,9 @@ describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: fa
     try {
       const key = randomUUID();
       await locker.query('begin');
-      await locker.query('select id from projects where id=$1 for update', [project]);
+      await locker.query('select id from products where project_id=$1 for update', [project]);
       const pending = [post(first, project, body, key), post(otherPool, project, body, key)];
-      await waitForAdmissions(2);
+      await waitForAdmissions(2, 'products');
       await locker.query('commit');
       const replies = await Promise.all(pending);
       for (const response of replies) assert.equal(response.statusCode, 202, response.body);
@@ -296,7 +296,7 @@ describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: fa
       await locker.query('select id from projects where id=$1 for update', [project]);
       await locker.query('update assets set checksum=$1 where id=$2', ['a'.repeat(64), body.heroAssetId]);
       const blocked = post(app, project, body, key);
-      await waitForAdmissions(1);
+      await waitForAdmissions(1, 'projects');
       await locker.query('commit');
       const response = await blocked;
       assert.equal(response.statusCode, 409, response.body);

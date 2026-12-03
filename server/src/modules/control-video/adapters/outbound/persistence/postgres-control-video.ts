@@ -122,6 +122,13 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
   async accept(ownerId: string, projectId: string, key: string, input: VideoRequest, enabled: boolean): Promise<string> {
     if (!uuid.test(projectId)) throw new VideoCommandError('NOT_FOUND');
     return this.db.transaction(async tx => {
+      const [owned] = await tx.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerId)));
+      if (!owned) throw new VideoCommandError('NOT_FOUND');
+      // Match Product PUT's product-before-project order. FK checks on the product
+      // can still proceed while these rows exclude changes to the creative and media.
+      const [product] = await tx.select({ id: products.id }).from(products)
+        .where(eq(products.projectId, projectId)).for('no key update');
       const project = await lockProject(tx, projectId);
       if (project?.ownerUserId !== ownerId) throw new VideoCommandError('NOT_FOUND');
       const keyDigest = digest([ownerId, key]);
@@ -143,7 +150,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
 
       // Script, Angle, Setup and Profile writers share the project lock. Media writers
       // serialize hero assignment on the product lock. The selected asset is also locked.
-      await tx.select({ id: products.id }).from(products).where(eq(products.projectId, projectId)).for('update');
+      if (!product) throw new VideoCommandError('VIDEO_SOURCE_STALE');
       if (!await usableHero(tx, projectId, input)) throw new VideoCommandError('VIDEO_SOURCE_STALE');
       const snapshot = await this.readSnapshot(tx, ownerId, projectId, input);
       if (!enabled) throw new VideoCommandError('VIDEO_GENERATION_DISABLED');
