@@ -1,7 +1,7 @@
 ---
 task_id: GROQ-DEMO-01
 task_type: INTEGRATION
-owner: INTEGRATION
+owner: SHARED
 feature: Temporary Groq demo provider
 status: PARTIAL
 allowed_paths:
@@ -48,6 +48,9 @@ referenced_contracts:
 User explicitly requested temporary replacement of Qwen for the demo after a successful Groq gpt-oss-20b probe. Wire Profile, Angle and Script to the existing validated JSON adapters with accurate provider/model provenance.
 
 ## Context
+The shared owner label represents the recorded AI and Backend scope. The original
+owner spelling is preserved in Git at `f49dcada6560ee318210cecd15c8bc0747d59df6`.
+
 Existing Qwen tasks protect other owners and cannot authorize this integration. This new user request authorizes the declared AI/BE wiring and three ignored local provider selectors. No credential value is recorded. Qwen remains selectable.
 
 ## Audit Before Change

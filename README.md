@@ -212,7 +212,10 @@ to stop those processes; PostgreSQL remains running until `npm run db:down`.
 
 ## Validate
 
+Use the human prompt as the task specification. Check the relevant owner boundaries and run focused local tests, then record evidence and remaining risks in the PR. `npm run task:check` reviews Git-visible paths without a task file. Use `--base <ref>` for the PR diff and `--task <ID>` only for an existing historical record.
+
 ```text
+npm run task:check
 npm run lint
 npm run typecheck
 npm run test
@@ -223,6 +226,8 @@ npm run boundaries:check
 npm run docs:check
 npm run ai:check
 ```
+
+The [ReCut quality gates](.github/workflows/quality.yml) PR workflow uses Ubuntu 24.04, Node 24, locked dependencies and an owned PostgreSQL container for integration tests. It verifies both parents of the PR merge commit before reviewing the diff. Checks run against the proposed code, so changes to workflows, checkers, package scripts or test assertions require independent review. Maintainers should protect those paths through `CODEOWNERS` on the base branch and require review of the latest push. Verify the hosted check before requiring its status and preserve existing required checks during rollout.
 
 After an intentional contract-source change, run `npm run contracts:generate` and commit the
 generated result. `npm run media:download` is only for an intentional asset refresh.

@@ -179,10 +179,9 @@ feature G1 remain unapproved. Historical in-memory witnesses are not the active 
 - SUPERSEDED: historical approved revision replaced by a reviewed successor; preserve provenance,
   compatibility/migration policy and references to both versions.
 
-Only an explicit human-approved CONTRACT task may propose a frozen/shared source change, with
-exact allowed sources and a compatibility/version plan. It does not make the old approved revision
-mutable. Normal BE/FE/AI/INTEGRATION tasks must STOP when a contract cannot support implementation;
-report a minimal CONTRACT follow-up instead of inventing fields or weakening validation.
+Prepare additive changes on an authorized working branch and run the executable checks before PR review. Record affected consumers, compatibility evidence and the rollout in the PR. Obtain affected-owner review before merge or activation. Changes to existing frozen semantics, required fields, closed response schemas, response enums or unions, types, or authentication can break consumers. Use an explicitly approved compatible evolution or narrow successor for those changes. Preserve the historical approved revision and its evidence.
+
+The live foundation compatibility check pins the approved root and existing definitions semantically. A registered new definition can be added without rewriting old whole-file digests. Inventory, schema compilation, operation/security pins and generated drift checks remain active. The Admin schema and other frozen sources keep their existing successor rules.
 
 Workflow: feature/slice → CONTRACT review/freeze → narrow BE/FE/AI tasks → explicit INTEGRATION
 → E2E → current-state. Validate canonical sources, regenerate authorized outputs and drift-check;
@@ -191,7 +190,7 @@ not guessed mappings from the public API. No actual dataset contract is created 
 
 ### Delivery registry and operation lifecycle: planned → delivered
 
-Reviewed additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components) are registered in `contracts/delivery-registry.json` (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`):
+Use one delivery registry entry for additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components). The entry pins the wire proposal and records route delivery (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`). `taskId` is a stable identifier and requires no task file. A planned entry on a branch communicates draft delivery status. It supplies neither owner review nor runtime activation authority:
 1. **Planned (`status: "planned"`, contract-only)**: A CONTRACT task adds the definitions/components/operations, marks each planned public operation with `x-recut-delivery: { taskId, status: "contract-only" }`, and records an entry in `contracts/delivery-registry.json` with `status: "planned"` and `contractDigest` hashes (operation digests include `x-recut-delivery`). `validateControlScriptFreeze` and `publicOperationInventory` extend expected inventories by the registered names, verify digests, reject collisions/duplicates, and count planned operations as `contractOnly` without requiring a backend route.
 2. **Delivered (`status: "delivered"`, implemented)**: In a reviewed CONTRACT change upon backend delivery, the `x-recut-delivery` marker is removed from `openapi/public.json`, the registry entry's `status` is flipped from `"planned"` to `"delivered"` (entry is retained, never deleted), and the operation digest is updated to the marker-free operation. The operation counts as `implemented` and requires a registered route in `server/src/fastify-app.ts` or a module `routes.ts`.
 
@@ -964,8 +963,8 @@ Before a future module implementation:
 A feature slice describes objective, inputs, outputs, domain semantics, invariants, non-goals,
 relevant approved contracts/revisions, affected ownership, acceptance criteria and integration
 expectations. It links to canonical rules rather than copying them. Slice semantics constrain
-implementations, but a slice MUST NOT grant allowed_paths or authorize an agent run; that belongs
-only to the approved `tasks/<task-id>.md` specification.
+implementations. The human prompt or an existing approved task record defines the authorized
+scope. A slice cannot authorize an agent run or expand that scope.
 
 Use existing canonical feature documents where sufficient; do not duplicate current verified
 slices into a new documentation tree:

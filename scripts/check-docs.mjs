@@ -14,6 +14,7 @@ export const permanentMarkdown = [
   'docs/product/control-script-contract.md', 'docs/engineering/tech-stack.md',
   'docs/engineering/design-system.md', 'docs/quality/qa-strategy.md', 'docs/report/current-state.md',
   'contracts/README.md', 'database/README.md', 'ai/README.md', 'server/README.md', 'public/SOURCES.md',
+  'src/features/landing-language/README.md', // Existing feature guide retained during documentation repair.
   'tasks/README.md', 'tasks/_templates/TASK.md',
 ];
 export const baselineTasks = ['CA-AI-REAL-01', 'CS-AI-GEMINI-01', 'CS-AI-LIVE-01',
@@ -45,6 +46,10 @@ const reviewedClosures = {
   'GOV-P0-E-CLOSE-01': 'f5a8fb1f815a447ec0666cf09858fe2176a731c42e986eafb9bcf0dda36dc4e6',
   'RECUT-P0-F-KAGGLE-BUNDLE-01': 'c2707a28a7bc013dccb0fc6f20917bafde2198a7a493cdf9469363b6da0c132a',
   'GOV-P0-F-CLOSE-01': '20f93628c08f8fb52846a7aba38560af1d7a801e514813f879c8507af042af4c',
+  // GOV-LEAN-FINALIZE-01 authorizes retaining these exact historical DONE records.
+  // This binds the preserved evidence and repaired reading lists without attesting to a new run.
+  'FE-LANDING-LANGUAGE-01': '40eb23c0292d2a70ac8f9f4882f7fb6a9ba1cb8003951148888bf5b7eee8d430',
+  'TOOL-UI-INSPECT-01': '0f66e848cf78c7db89a6777a6712efef79e882be54da43b17f384ff61b068a75',
 };
 // Explicit human GOV-P0-C-VERIFY-CLOSE-01 approval: only this complete reviewed pair.
 const p0cClosurePair = ['RECUT-P0-C-GOLDEN-FIXTURE', 'GOV-P0-C-VERIFY-CLOSE-01'];
@@ -63,6 +68,7 @@ function matchesReviewedClosure(root, id) {
     && createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex') === reviewedClosures[id];
 }
 function hasReviewedClosure(root, task) {
+  if (['FE-LANDING-LANGUAGE-01', 'TOOL-UI-INSPECT-01'].includes(task.task_id)) return matchesReviewedClosure(root, task.task_id);
   if (p0fClosurePair.includes(task.task_id)) return p0fClosurePair.every(id => matchesReviewedClosure(root, id));
   if (p0eClosurePair.includes(task.task_id)) return p0eClosurePair.every(id => matchesReviewedClosure(root, id));
   if (p0dClosureTriple.includes(task.task_id)) return p0dClosureTriple.every(id => matchesReviewedClosure(root, id));
@@ -91,18 +97,18 @@ export function operationalText(text) {
   }).join('\n');
 }
 
-export function checkDocumentation(root) {
+export function checkDocumentation(root, base = 'HEAD') {
   const files = markdownInventory(root);
   const failures = [];
   for (const path of permanentMarkdown) if (!files.includes(path)) failures.push(`Missing authoritative Markdown: ${path}`);
-  // Detect deleted open authority from HEAD even after an index deletion. DONE retirement
+  // Detect deleted open authority against the review base, even after commit. DONE retirement
   // still needs human/source preservation review; this check never fabricates completion.
   let previous = [];
-  try { previous = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'tasks/'], { cwd: root, encoding: 'utf8' }).split('\n'); }
-  catch (error) { if (error.status !== 128) throw error; }
+  try { previous = execFileSync('git', ['ls-tree', '-r', '--name-only', base, '--', 'tasks/'], { cwd: root, encoding: 'utf8' }).split('\n'); }
+  catch (error) { if (base !== 'HEAD' || error.status !== 128) throw error; }
   for (const path of previous.filter(path => /^tasks\/[A-Z0-9]+(?:-[A-Z0-9]+)+\.md$/.test(path) && !files.includes(path))) {
     try {
-      const before = parseTask(execFileSync('git', ['show', `HEAD:${path}`], { cwd: root, encoding: 'utf8' }));
+      const before = parseTask(execFileSync('git', ['show', `${base}:${path}`], { cwd: root, encoding: 'utf8' }));
       if (['READY', 'ACTIVE', 'PARTIAL', 'BLOCKED', 'FROZEN'].includes(before.status)) failures.push(`Deleted open/frozen task authority: ${path}`);
     } catch (error) { failures.push(`Cannot verify retired task authority: ${path}: ${error.message}`); }
   }
@@ -156,7 +162,10 @@ export function checkDocumentation(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = checkDocumentation(process.cwd());
+    const args = process.argv.slice(2);
+    if (args.length && (args.length !== 2 || args[0] !== '--base')) throw new Error('Usage: check-docs.mjs [--base REF]');
+    const base = args.length ? execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${args[1]}^{commit}`], { encoding: 'utf8' }).trim() : undefined;
+    const result = checkDocumentation(process.cwd(), base);
     if (result.failures.length) throw new Error(result.failures.join('\n'));
     console.log(`Documentation PASS: ${result.count} effective first-party Markdown; steady-state budget ${result.budget}`);
     if (result.temporaryExcess) console.warn(`Temporary authorized task excess: ${result.temporaryExcess}; preserve open authority, review DONE retirement.`);

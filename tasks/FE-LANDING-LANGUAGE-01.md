@@ -27,22 +27,12 @@ generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - src/AGENTS.md
-  - src/README.md
-  - docs/architecture/agent-execution-policy.md
   - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
   - docs/product/pipeline-contract.md
   - docs/engineering/design-system.md
   - docs/engineering/tech-stack.md
   - docs/quality/qa-strategy.md
-  - docs/reference-audit/00-page-map.md
-  - docs/reference-audit/02-typography.md
-  - docs/reference-audit/03-layout.md
-  - docs/reference-audit/05-motion.md
   - docs/report/current-state.md
 referenced_contracts:
   - contracts/openapi/public.json
@@ -124,6 +114,12 @@ Applicable checks pass; record limitations honestly, update current-state and sh
 
 Use tasks/README.md standard fields and exact paths. Baseline comparison is local
 content evidence; it excludes ignored captures/build output and is not semantic proof.
+
+## Active teamwork summary
+
+Documentation maintenance refreshed the reading list after source consolidation.
+The original reading list is retained at `f49dcada6560ee318210cecd15c8bc0747d59df6`.
+The recorded completion and verification are preserved in Run Evidence and Final Report below.
 
 ## Run Evidence
 

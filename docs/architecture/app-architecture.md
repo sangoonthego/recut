@@ -156,7 +156,7 @@ Developer 1 = BE; Developer 2 = FE; Developer 3 = AI/Data. SHARED requires affec
 
 ### Mutation permission
 
-Ownership alone does not authorize edits. Approved task scope (`allowed_paths`, supporting paths and protected paths) is mandatory; HARD_PROTECTED overrides all. Normal BE/FE/AI cannot change another owner's product implementation. GOVERNANCE_POLICY owns governance/docs/tooling only. CONTRACT controls approved shared wire/schema changes; generated outputs require declared paths + authorized generation + drift checks. INTEGRATION permits declared cross-layer implementation only with `cross_layer_mutation: true`; it does not unlock frozen changes. AI capability work under `ai/` cannot also mutate the BE-owned adapter without an explicitly cross-owner scope. Task checker is detective, not a security sandbox or approval substitute. CODEOWNERS and branch protections remain TODO CONFIGURE without actual teams.
+Use the human-approved prompt scope and the ownership table. Historical records keep their existing path protections. Routine BE/FE/AI work stays within its owner. Integration needs explicit cross-owner scope. Governance work owns policy/docs/tooling only. Authorized contract drafts use validation, generated drift checks and affected-owner review before merge or activation. Existing frozen semantics require the approved successor process. The diff check reports changed owners and safeguards Git-visible paths. Prompt scope, tool permissions and runtime authorization remain separate. Maintainers configure required checks and owner review in repository settings.
 
 <a id="vocabulary"></a>
 ## Vocabulary

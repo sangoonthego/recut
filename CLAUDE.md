@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Claude adapter
 
-Read [AGENTS.md](AGENTS.md) as the canonical global authority and context router. Resolve an approved task, explicitly load only its applicable skill/SOT route, then expand complete contracts and source as dependencies require. Links alone do not load instructions.
+Read [AGENTS.md](AGENTS.md) as the global authority and context router. Use the human prompt or an existing approved record. Load the applicable skill and source sections, then expand only where material questions require it.
 
 No separate Claude policy or permission: preserve owner boundaries, hard protections, original dirty work, read-only restrictions and honest verification. Follow [task lifecycle and execution](tasks/README.md) and report whether [current-state](docs/report/current-state.md) was updated. Do not load all repository Markdown or skills by default.
 
@@ -39,7 +39,7 @@ Tests are split across runners, and `npm test` does not run all of them:
 
 Single test: `npx tsx --test tests/auth.test.ts` (add `--test-name-pattern "<name>"`), `npx vitest run tests/frontend/app-routing.test.tsx` (add `-t "<name>"`), `node --test tests/governance/<file>.test.mjs`.
 
-Repo-wide gates (also run by task validation): `npm run contracts:validate`, `contracts:check` (drift vs generated types), `boundaries:check` (import/layer rules), `docs:check`, `task:check -- --task <TASK-ID> [--validate]`, `git diff --check`. After an intentional contract source edit run `npm run contracts:generate`; never hand-edit `contracts/generated/`. `media:download` is asset maintenance, not validation.
+Repo-wide gates include `npm run contracts:check` (schemas, compatibility and generated drift), `npm run boundaries:check`, `npm run docs:check`, `npm run task:check`, and `git diff --check`. For a historical record, `task:check -- --task <TASK-ID>` still applies its scope. Generate types from authorized contract source edits with `npm run contracts:generate`. `media:download` is asset maintenance.
 
 ## Environment gotchas
 
@@ -62,6 +62,6 @@ Product invariants to preserve in code and tests: one hypothesis, ONE interventi
 
 ## Working rules that are easy to miss
 
-- Every implementation maps to an approved `tasks/<TASK-ID>.md` (frontmatter `allowed_paths` / `protected_paths`; `protected_paths` always win). Capture the dirty baseline before editing, keep unrelated working-tree changes, and end with the standard final report from `tasks/README.md#final-report`.
+- The human prompt is sufficient when it defines the authorized work. Check the dirty baseline, preserve unrelated changes, and report verification in chat or the PR. Existing records retain their protections.
 - Behavior-changing BE work needs a source-grounded Test Contract and Case-ID tests with a pre-code baseline; never rewrite expectations to fit the code, and a build is not feature proof.
 - After material behavior/architecture/contract/DB/AI/test changes with passing verification, update the affected facts in `docs/report/current-state.md` in place (a snapshot, not a changelog), and never mark unrun or failed gates done.

@@ -9,7 +9,7 @@ description: Implement ReCut backend modules, jobs, ownership checks or persiste
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load architecture module boundaries, placement-and-imports, path-ownership and affected module catalog; contracts lifecycle/API conventions and complete affected frozen IO; QA backend-testcase-workflow/cases; database guide for persistence. Stack/development only for runtime choices.
 

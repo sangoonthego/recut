@@ -155,6 +155,8 @@ PostgreSQL 18 containers and present on `shared-dev`). The `database/schema` log
 
 ## Current validation gates
 
+Routine reviews use `npm run task:check` against the proposed diff. Historical task records still use the explicit `--task` mode. Local contract gates accept registered additions and protect reviewed definitions and root metadata. Strict docs validation passes after repair of the four historical documents and retains the original task outcomes and evidence. Local application validation passed 515 tests with zero failures or cancellations and two intentional skips. It includes the 70 Control Script tests on owned PostgreSQL. The PR workflow checks the merge revision and expects an owned PostgreSQL container. Verify hosted execution on the draft and obtain independent maintainer review before rollout.
+
 | Evidence | Result / limit |
 |---|---|
 | QA-VU-BENCHMARK-01 — PARTIAL | Ordered 1/5/10-VU comparison passes 41 checks and nine 60-second API loads. Timestamps verify 8/17/10 functional checks before one load check per PI/CS/CA invocation. Business remains 28/20/12, CV NOT_AVAILABLE and unified exit 2. Individual CS/PI exits 0, CA/CV exits 0/2 and CS smoke 18/18 passes. Focused 85 and frontend 470/8 TODO pass. Static gates pass with existing warnings. Raw/native/JSON/CSV arithmetic, ordering, 24 rendered reports, native dashboard and 20-group live cleanup pass. Original manifest plus unchanged scope-check functions validate declared paths/support and preserve unrelated work. Original sandbox CLI snapshot replay is unavailable and existing docs errors remain. |

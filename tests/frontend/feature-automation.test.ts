@@ -168,5 +168,5 @@ describe('truthful feature reporting', () => {
   });
   it('runs the fixture exporter and Python negative/data-driven regressions', () => {
     execFileSync(process.env.RECUT_CS_PYTHON ?? 'python', ['tests/frontend/feature_data_test.py'], { timeout: 30000 });
-  });
+  }, 35000);
 });

@@ -217,7 +217,7 @@ Refactor giữ hành vi có thể dùng lại test phù hợp, ghi baseline GREE
 
 ### 2. Nội dung phải chuẩn bị trước code
 
-Mỗi BE task có mục Test Contract, chứa matrix hoặc link case document nằm trong phạm vi task.
+Với thay đổi hành vi BE, ghi Test Contract (matrix hoặc nguồn case có sẵn) trong cuộc trao đổi hoặc hồ sơ task hiện có.
 Trước implementation, matrix phải đủ rõ để được đánh dấu READY từ approved intent/frozen sources.
 Không cần xin duyệt lại các kỳ vọng đã được nguồn đã chốt xác định. Product decision còn mơ hồ
 được ghi UNRESOLVED và giải quyết đúng authority trước phần implementation phụ thuộc nó.

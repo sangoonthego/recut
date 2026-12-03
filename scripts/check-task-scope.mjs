@@ -164,7 +164,47 @@ function verifiedCompilerCacheUntracks(root, task, base) {
 
 export function gitChangedPaths(root, base = 'HEAD') {
   return [...new Set([...nulPaths(git(root, 'diff', '--name-only', '-z', '--no-renames', base, '--')),
+    ...nulPaths(git(root, 'diff', '--cached', '--name-only', '-z', '--no-renames', base, '--')),
     ...nulPaths(git(root, 'ls-files', '--others', '--exclude-standard', '-z'))])];
+}
+
+/** Diff review without task metadata. It cannot infer or grant permission from a prompt. */
+function checkWorkingDiff(root, base) {
+  requireCondition(!base.startsWith('-'), 'Invalid base reference');
+  const commit = git(root, 'rev-parse', '--verify', `${base}^{commit}`).trim();
+  const rules = parseOwnership(git(root, 'show', `${commit}:docs/architecture/app-architecture.md`));
+  const protectedHistory = new Set(nulPaths(git(root, 'ls-tree', '-r', '--name-only', '-z', commit,
+    '--', 'contracts/frozen', 'database/migrations')).map(path => path.toLowerCase()));
+  const paths = gitChangedPaths(root, commit).sort();
+  const failures = [];
+  const touchedOwners = new Set();
+  console.log(`Diff review against ${commit} (${paths.length} changed paths)`);
+  for (const path of paths) {
+    validPath(path);
+    const owner = ownerOf(path, rules);
+    const lower = path.toLowerCase();
+    const parts = lower.split('/');
+    const filename = parts.at(-1);
+    touchedOwners.add(owner);
+    console.log(`  ${owner}: ${path}`);
+    if (parts.some(part => ['.git', '.recut-data', '.agent-runs', '.aws', '.ssh'].includes(part))
+        || (filename.startsWith('.env') && filename !== '.env.example')) {
+      failures.push(`${path}: protected credential or local evidence path`);
+    } else if (protectedHistory.has(lower)) {
+      failures.push(`${path}: preserve the reviewed migration or freeze record; add a successor`);
+    } else if (owner === 'UNMAPPED') {
+      failures.push(`${path}: ownership is not registered`);
+    }
+  }
+  if (failures.length) {
+    for (const failure of failures) console.error(`SCOPE VIOLATION: ${failure}`);
+    return 1;
+  }
+  if (touchedOwners.size > 1 || [...touchedOwners].some(owner => !['FE', 'BE', 'AI', 'DOCS'].includes(owner))) {
+    console.log('Review required for the affected owners and protected or shared changes.');
+  }
+  console.log('Result: PASS (diff safeguards only; prompt scope, authority and quality checks are separate)');
+  return 0;
 }
 
 export function inventory(root) {
@@ -232,13 +272,15 @@ export function runCLI(args, cwd = process.cwd()) {
     if (key === '--validate') options[key] = true;
     else { requireCondition(args[i + 1] && !args[i + 1].startsWith('--'), `Missing value: ${key}`); options[key] = args[++i]; }
   }
-  requireCondition(options['--task'], 'Use --task TASK-ID (or tasks/TASK-ID.md)');
+  requireCondition(options['--task'] || !['--baseline', '--snapshot', '--validate'].some(k => options[k]),
+    'Legacy metadata and snapshot modes require --task TASK-ID');
   requireCondition(['--base', '--baseline', '--snapshot', '--validate'].filter(k => options[k]).length <= 1, 'Choose one comparison/validation mode');
   const root = resolve(git(cwd, 'rev-parse', '--show-toplevel').trim());
+  if (!options['--task']) return checkWorkingDiff(root, options['--base'] ?? 'HEAD');
   const requested = options['--task'];
   const taskPath = validPath(requested.endsWith('.md') ? requested : `tasks/${requested}.md`);
   requireCondition(taskPath.startsWith('tasks/') && !taskPath.startsWith('tasks/_templates/'), 'Resolve an active task, not a template');
-  requireCondition(existsSync(resolve(root, taskPath)), 'Task file missing: derive it from a sufficient explicit approved prompt (AUTO_RESOLVE); this checker cannot infer human intent');
+  requireCondition(existsSync(resolve(root, taskPath)), 'Task file missing: legacy --task requires an existing record; use diff review without --task for prompt-based work');
   const task = parseTask(readFileSync(resolve(root, taskPath), 'utf8'));
   requireCondition(task.task_id === taskPath.slice(6, -3), 'Task filename must match task_id');
   requireCondition(task.status !== 'DRAFT', 'DRAFT task grants no implementation authority');

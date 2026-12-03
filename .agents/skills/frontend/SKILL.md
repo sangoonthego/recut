@@ -9,7 +9,7 @@ description: Implement ReCut frontend workflow or API integration changes while 
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load architecture placement/imports, ownership and affected catalog; design-system approved UI/theme; affected generated public DTO/API conventions; runtime stack only if relevant.
 

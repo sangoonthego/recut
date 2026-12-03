@@ -82,11 +82,11 @@ node --import tsx --test tests/backend-architecture.test.ts
 npm run db:test
 npm run test:governance
 npm run docs:check
-npm run task:check -- --task TASK-ID --validate
+npm run task:check
 git diff --check
 ```
 
-DB: owned Testcontainers when applicable; no shared Neon/reset/destructive operations. Scope: original baseline (`--validate` is metadata-only). PowerShell: `npm.cmd`.
+DB: owned Testcontainers. No shared Neon mutation or destructive operations. Review the diff against `HEAD` or `--base`. Use `--task` for historical records. PowerShell: `npm.cmd`.
 
 ## Authoritative References
 

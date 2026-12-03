@@ -1,4 +1,4 @@
-# Active tasks and scope enforcement
+# Prompt-based work and historical task records
 
 > SOT: task metadata, file mutation scope, scope-check usage and standard final report.
 > Global authority: [AGENTS](../AGENTS.md). Path roles: [ownership](../docs/architecture/app-architecture.md#path-ownership).
@@ -6,16 +6,9 @@
 
 ## Task lifecycle
 
-Every implementation run resolves approved intent and a concise `tasks/<TASK-ID>.md`. If an explicit
-human prompt supplies ID/derivable name, objective, scope, non-goals and acceptance/expected result,
-automatically derive READY/ACTIVE metadata, recording the prompt authorization; no second approval
-for the physical file. A matching DRAFT can be activated from that approval; templates alone grant
-none. Use the [_templates](#templates) as structure, not giant copied prompts. End DONE, PARTIAL or
-HARD_STOP/BLOCKED honestly. CONTRACT tasks may finish FROZEN after approved review and required
-validation PASS; this is contract readiness, never runtime feature completion. FROZEN is invalid
-for other task types and grants no broader mutation permission.
-Continuing retains authority; necessary support is pre-authorized,
-whereas changing product intent/hard authority requires a human-reviewed revision/new task.
+The human prompt can define the outcome, scope, protections and acceptance directly. Keep routine implementation evidence in chat or the PR. Use `npm run task:check` to inspect the actual diff and identify affected owners. A task file or replacement metadata is unnecessary. A prompt, diff check or template cannot expand ownership or execution authority.
+
+The metadata format, templates, lifecycle and scope options below apply when preserving or explicitly continuing a historical record. Existing references, approvals and task-specific protections retain their meaning. For prompt-based work, put necessary supporting paths and relevant Test Contract evidence in chat or the PR. Approval and freeze of shared contracts follow the [contract lifecycle](../contracts/README.md#lifecycle-and-mutation-policy).
 
 Required frontmatter: `task_id`, `task_type` (CONTRACT/BE/FE/AI/INTEGRATION/GOVERNANCE_POLICY), `owner`, `feature`,
 `status`, `allowed_paths`, `protected_paths`, `contract_mutation`, `cross_layer_mutation`,
@@ -52,7 +45,7 @@ Use [the unified DRAFT template](_templates/TASK.md) and its six distinct role e
 
 ## Supporting change records
 
-Before an unexpected necessary supporting edit, add an exact auditable record to the active task:
+Describe necessary supporting edits in chat or the PR. For a historical record checked with `--task`, use its existing auditable format:
 
 ```yaml
 supporting_changes:
@@ -83,6 +76,15 @@ retained ignored regular local file. That guard is unchanged; support is not a g
 Other cache/build hygiene is policy-authorized but not inferred by this checker; disclose this limit.
 
 ## Scope check
+
+```text
+npm run task:check
+npm run task:check -- --base <reviewed-commit-or-ref>
+```
+
+Diff review uses the base commit's ownership table, lists owners and rejects unknown paths, credential and local evidence paths, and edits or removals of migrations and freeze records already present at the base. It includes staged, unstaged and non-ignored untracked paths. It cannot check ignored files, decide prompt scope, or authorize a side effect. Run applicable [PR checks](../README.md#validate) separately. Use a reviewed base for PRs and report unrelated dirty paths separately when working locally.
+
+Legacy record and evidence commands:
 
 ```text
 npm run task:check -- --task TASK-ID --validate
@@ -152,7 +154,7 @@ policy are invented in FOUNDATION-01.
 
 ### Filename convention and tooling compatibility exception
 
-Active and canonical task specifications reside under `tasks/` using the exact pattern `tasks/<TASK-ID>.md`.
+Historical task records use the exact pattern `tasks/<TASK-ID>.md`.
 The filename must match the internal uppercase `task_id` (`/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/`), as strictly
 enforced by repository scope validation tooling (`scripts/check-task-scope.mjs` lines 50 and 217:
 `Task filename must match task_id`). The unified tasks/_templates/TASK.md is a DRAFT example with six role metadata blocks, not an active specification. Renaming task specifications to lowercase kebab-case is strictly incompatible with existing repository
@@ -270,12 +272,7 @@ never conceal the boundary by editing scope, tests or a validator. Read-only aud
 
 ### Missing Task Specification
 
-If the human prompt provides a task ID/derivable name, objective, scope, non-goals and acceptance
-criteria/expected result, automatically create concise `tasks/<ID>.md` as READY/ACTIVE and record
-the approval source. No second approval is needed for the physical file. A sufficiently explicit
-approval can similarly activate a matching DRAFT. A template or vague "finish Script" is not intent;
-investigate first, HARD_STOP only if the material product choice remains ambiguous.
-The checker cannot read human intent or generate a specification from an unavailable prompt.
+An explicit human prompt can supply the task specification directly. Preserve existing approvals and use `--task` only for an existing historical record. Investigate vague intent first and ask only when an unresolved material decision prevents safe progress.
 
 ### Expected vs Protected Paths
 

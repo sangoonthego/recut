@@ -9,7 +9,7 @@ description: Implement or evaluate ReCut structured AI capabilities and controll
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load AI guide relevant capability/provider handoff, architecture boundaries and complete internal-ai/foundation schemas. For research/runtime choices load relevant stack/ML sections, not every historical report.
 

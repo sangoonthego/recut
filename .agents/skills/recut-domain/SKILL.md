@@ -7,7 +7,7 @@ description: Audit or change ReCut Generation domain semantics, experiment invar
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load relevant pipeline scope/invariants, canonical-demo and affected feature semantics; architecture representation/ownership and vocabulary sections when needed. Stack only for implications.
 
