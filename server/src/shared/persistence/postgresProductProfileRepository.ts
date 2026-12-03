@@ -133,8 +133,11 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async putProduct(projectId: string, ownerUserId: string, input: PublicDto['ProductInput']) {
-    if (!await ownedProject(this.database, projectId, ownerUserId)) return undefined;
     return this.database.transaction(async (transaction) => {
+      // Take the same project-before-product lock order as Control Video acceptance.
+      const [owned] = await transaction.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).for('no key update');
+      if (!owned) return undefined;
       const createdAt = sql`statement_timestamp()`;
       const fields = { name: input.name, brand: input.brand, category: input.category };
       const [row] = await transaction.insert(products)
