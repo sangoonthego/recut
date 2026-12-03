@@ -222,6 +222,65 @@ FE → tests → documentation. Removing/renaming fields, changing meaning, maki
 required or changing lifecycle semantics requires an explicit compatibility/version plan.
 Do not update snapshots to hide unexplained drift.
 
+### Control Video v1 — registered for review
+
+[Public OpenAPI](openapi/public.json) and the [delivery registry](delivery-registry.json) register
+contract-only POST /api/v1/projects/{projectId}/control-videos/generate and
+GET /api/v1/control-video-jobs/{jobId} under CONTRACT-VIDEO-GENERATION-REGISTER-01.
+Both require Bearer authentication and owner-scoped lookup. Unauthenticated requests receive
+401 UNAUTHORIZED. Missing and non-owned resources receive the same 404 NOT_FOUND.
+
+The POST requires an Idempotency-Key of 1–128 ASCII letters, digits, underscores or hyphens.
+The five closed-body inputs come from one GET /api/v1/projects/{projectId}/generation-context
+response with report.contractReady = true and exactly one required hero with a backend-asset reference.
+
+| Request field | Authoritative response field |
+|---|---|
+| scriptId | context.approvedScript.id |
+| scriptRevision | context.approvedScript.revision |
+| contextDigest | context.approvedScript.context.contextDigest |
+| heroAssetId | Required hero in context.assets → reference.assetId |
+| heroSha256 | Same required hero → sha256 |
+
+The Backend verifies source ownership and all five values independently. First acceptance and
+equivalent replay return 202 with {jobId, statusUrl}. The Location header and statusUrl must
+equal /api/v1/control-video-jobs/{jobId} for the returned ID. Schema checks constrain URL shape.
+The Backend establishes ID equality. A replay by a still-authorized owner recovers the original
+logical Job even after supersession, disabled admission or revocation, without granting fresh
+execution authority. Scope a key by owner, operation and project. Reuse with a different payload
+returns 409 IDEMPOTENCY_CONFLICT. A queued or running Video Job or unresolved hold returns
+409 VIDEO_GENERATION_ACTIVE for new work. Owned stale or revoked sources return the documented
+409 codes. Disabled admission returns 503 VIDEO_GENERATION_DISABLED for otherwise valid new work.
+
+The status body contains Job and project IDs, immutable source identity including Script version
+and revision, existing JobState, attempt number, timestamps and reconciliation. Only RUNNING can
+report PENDING. FAILED_FINAL may report REQUIRED and still occupy the admission slot. Cancellation,
+timeout and Job failure cannot clear unknown remote execution. Failed states require a safe error
+with empty details. Only SUCCEEDED requires and permits the closed MP4 result with assetId,
+mediaType, sha256, positive sizeBytes and positive durationMs.
+
+**Phase 1B implementation boundary.** Reuse Backend Jobs. Atomically resolve and pin the approved
+snapshot, enforce replay and project admission, and persist the logical Job. Draft edits or a
+newer approved creative leave the accepted snapshot intact. Explicit approval revocation,
+ownership loss or invalid asset integrity must prevent unauthorized acceptance, dispatch or
+publication as applicable. Persist attempt identity and dispatch fencing before submission.
+Require authorized, evidence-backed reconciliation before releasing an unknown outcome hold or
+redispatching. Logical Job idempotency does not guarantee exactly-once worker execution. On
+success, verify ownership, byte integrity and durable storage, fence publication against the
+current authorization and attempt, and retain private links to the source, GenerationSpec,
+technical handoff and authorizing attempt. A valid technical handoff confers no execution
+authority. Raw video delivery and the image content route remain separate.
+
+**Admin successor and activation order.** The registry digest-binds three review-only components
+in public OpenAPI. AdminVideoJobRowReview extends AdminJobRow.jobType. AdminVideoOverviewReview
+extends AdminOverview.jobs.byType[].jobType. AdminVideoJobsTypeFilterReview extends the
+listAdminJobs type query enum. Each adds CONTROL_VIDEO_GENERATION and retains every old value.
+Frozen Admin v1, the live route references and the live query enum remain in force. The pending
+successor requires affected-owner approval, including review of generated clients with closed
+or exhaustive enums. Activate the approved Admin wire and update parseJobListQuery and Admin
+response validation before admitting any real Video Job. Neither the draft Admin types nor the
+planned Video registry entries activate routes or Jobs.
+
 ### Admin P0 FROZEN — ADMIN-CONTRACT-01
 
 [Admin manifest](frozen/admin-contract-v1.json) is **FROZEN** at `admin-contract-v1-r1`, sourced from

@@ -3995,6 +3995,278 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/control-videos/generate": {
+      "post": {
+        "operationId": "generateControlVideo",
+        "summary": "Accept or replay generation for an owned approved creative snapshot",
+        "description": "Contract-only. Independently verify the owned project, approved Script identity and revision, context digest, and required hero asset and SHA-256. Equivalent replay under the same owner, operation, project and Idempotency-Key returns the original logical Job without authorizing a new execution. Different input under that key conflicts. One active Video Job or unresolved reconciliation hold may occupy a project. Disabled admission rejects new Jobs. Explicitly revoked approval cannot accept new Jobs even if a previously accepted Job is still visible.",
+        "tags": [
+          "Control Video"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-VIDEO-GENERATION-REGISTER-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateControlVideoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "First durable acceptance or equivalent replay. Location and statusUrl must be identical and address this jobId.",
+            "headers": {
+              "Location": {
+                "required": true,
+                "description": "Same relative polling URL as statusUrl.",
+                "schema": {
+                  "$ref": "#/components/schemas/ControlVideoJobStatusUrl"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlVideoJobAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or missing or invalid Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INVALID_JSON",
+              "IDEMPOTENCY_KEY_REQUIRED"
+            ]
+          },
+          "401": {
+            "description": "Missing or invalid Bearer identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or non-owned resource. Both use the same response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Owned source is stale, unapproved or revoked, the key conflicts, or the project has active or unresolved work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "SCRIPT_NOT_APPROVED",
+              "SCRIPT_CONTEXT_STALE",
+              "VIDEO_SOURCE_STALE",
+              "VIDEO_APPROVAL_REVOKED",
+              "IDEMPOTENCY_CONFLICT",
+              "VIDEO_GENERATION_ACTIVE"
+            ]
+          },
+          "413": {
+            "description": "Body exceeds 64 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "BODY_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "description": "Unsupported body content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "JSON_REQUIRED"
+            ]
+          },
+          "422": {
+            "description": "The closed request body is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure with a safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Admission is disabled for creating new Control Video Jobs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VIDEO_GENERATION_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/control-video-jobs/{jobId}": {
+      "get": {
+        "operationId": "getControlVideoJob",
+        "summary": "Read an owned Control Video Job and its immutable source",
+        "description": "Contract-only, owner-scoped status. The Job stays bound to its accepted source despite draft edits or approval of a newer creative. Explicit revocation, ownership loss or invalid asset integrity prevent unauthorized dispatch or publication. A submitted execution with an unknown outcome must be reconciled before redispatch. A terminal failure can still hold admission. A video result is returned only after successful verification and publication.",
+        "tags": [
+          "Control Video"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-recut-delivery": {
+          "taskId": "CONTRACT-VIDEO-GENERATION-REGISTER-01",
+          "status": "contract-only"
+        },
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owned Job state, accepted source and applicable outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlVideoJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "description": "Missing or non-owned resource. Both use the same response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "description": "Unexpected failure with a safe error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4257,6 +4529,796 @@
       },
       "AiProviderKeyTestResult": {
         "$ref": "../schemas/ai-provider-keys-v1.json#/$defs/AiProviderKeyTestResult"
+      },
+      "GenerateControlVideoRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scriptId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "scriptRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contextDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Approved Script creative-context digest. This is the value from the Generation Context response."
+          },
+          "heroAssetId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "heroSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the original bytes of the required backend hero asset."
+          }
+        },
+        "required": [
+          "scriptId",
+          "scriptRevision",
+          "contextDigest",
+          "heroAssetId",
+          "heroSha256"
+        ]
+      },
+      "ControlVideoJobStatusUrl": {
+        "type": "string",
+        "pattern": "^/api/v1/control-video-jobs/[a-zA-Z0-9_-]{1,100}$",
+        "description": "Relative Control Video status URL whose path identifier equals the accepted jobId."
+      },
+      "ControlVideoJobAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "statusUrl": {
+            "$ref": "#/components/schemas/ControlVideoJobStatusUrl"
+          }
+        },
+        "required": [
+          "jobId",
+          "statusUrl"
+        ]
+      },
+      "ControlVideoAcceptedSource": {
+        "description": "Immutable source identity pinned at first acceptance. Later drafts or supersession do not rewrite it.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scriptId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "scriptVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scriptRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contextDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Approved Script creative-context digest. This is the value from the Generation Context response."
+          },
+          "heroAssetId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "heroSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the original bytes of the required backend hero asset."
+          }
+        },
+        "required": [
+          "scriptId",
+          "scriptVersion",
+          "scriptRevision",
+          "contextDigest",
+          "heroAssetId",
+          "heroSha256"
+        ]
+      },
+      "ControlVideoArtifact": {
+        "description": "Verified durable video asset owned by the project. Byte delivery and private provenance are separate.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "mediaType": {
+            "type": "string",
+            "const": "video/mp4"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "assetId",
+          "mediaType",
+          "sha256",
+          "sizeBytes",
+          "durationMs"
+        ]
+      },
+      "ControlVideoJobError": {
+        "description": "Safe Job failure. Internal diagnostics and worker or provider details stay private.",
+        "allOf": [
+          {
+            "$ref": "../schemas/foundation.json#/$defs/Error"
+          },
+          {
+            "properties": {
+              "details": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "ControlVideoJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "projectId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ControlVideoAcceptedSource"
+          },
+          "state": {
+            "$ref": "../schemas/foundation.json#/$defs/JobState"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reconciliation": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PENDING",
+              "REQUIRED"
+            ],
+            "description": "PENDING holds a running Job with an ambiguous submission. REQUIRED holds admission after terminal failure until authorized reconciliation resolves the unknown outcome. NONE means no hold."
+          },
+          "result": {
+            "$ref": "#/components/schemas/ControlVideoArtifact"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ControlVideoJobError"
+          }
+        },
+        "required": [
+          "jobId",
+          "projectId",
+          "source",
+          "state",
+          "attempt",
+          "createdAt",
+          "updatedAt",
+          "reconciliation"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "SUCCEEDED"
+              },
+              "reconciliation": {
+                "const": "NONE"
+              },
+              "error": false,
+              "result": {
+                "$ref": "#/components/schemas/ControlVideoArtifact"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "RUNNING"
+              },
+              "reconciliation": {
+                "enum": [
+                  "NONE",
+                  "PENDING"
+                ]
+              },
+              "result": false,
+              "error": false,
+              "attempt": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "enum": [
+                  "QUEUED",
+                  "CANCELLED"
+                ]
+              },
+              "reconciliation": {
+                "const": "NONE"
+              },
+              "result": false,
+              "error": false
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "FAILED_RETRYABLE"
+              },
+              "reconciliation": {
+                "const": "NONE"
+              },
+              "result": false,
+              "error": {
+                "$ref": "#/components/schemas/ControlVideoJobError"
+              }
+            },
+            "required": [
+              "error"
+            ]
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "FAILED_FINAL"
+              },
+              "reconciliation": {
+                "enum": [
+                  "NONE",
+                  "REQUIRED"
+                ]
+              },
+              "result": false,
+              "error": {
+                "$ref": "#/components/schemas/ControlVideoJobError"
+              }
+            },
+            "required": [
+              "error"
+            ]
+          }
+        ]
+      },
+      "AdminVideoJobRowReview": {
+        "description": "Review-only successor of AdminJobRow. The active listAdminJobs response still uses frozen Admin v1.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "projectId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "ownerUserId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "jobType": {
+            "type": "string",
+            "enum": [
+              "PRODUCT_PROFILE",
+              "CREATIVE_ANGLE",
+              "CONTROL_SCRIPT",
+              "CONTROL_VIDEO_GENERATION"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED_RETRYABLE",
+              "FAILED_FINAL",
+              "CANCELLED"
+            ]
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "ownerUserId",
+          "jobType",
+          "status",
+          "stage",
+          "attempt",
+          "maxAttempts",
+          "errorCode",
+          "createdAt",
+          "startedAt",
+          "completedAt"
+        ]
+      },
+      "AdminVideoOverviewReview": {
+        "description": "Review-only successor of AdminOverview. The active getAdminOverview response still uses frozen Admin v1.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "range": {
+            "type": "string",
+            "enum": [
+              "24h",
+              "7d",
+              "30d"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "users": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "newInRange": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "disabled": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "activeInRange": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "byRole": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "total",
+              "newInRange",
+              "disabled",
+              "activeInRange",
+              "byRole"
+            ]
+          },
+          "projects": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "newInRange": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "byStatus": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "total",
+              "newInRange",
+              "byStatus"
+            ]
+          },
+          "jobs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "byType": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "jobType": {
+                      "type": "string",
+                      "enum": [
+                        "PRODUCT_PROFILE",
+                        "CREATIVE_ANGLE",
+                        "CONTROL_SCRIPT",
+                        "CONTROL_VIDEO_GENERATION"
+                      ]
+                    },
+                    "byStatus": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "successRate": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waitMs": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "p50": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "p95": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "p50",
+                            "p95",
+                            "sampleCount"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "runMs": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "p50": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "p95": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "sampleCount": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "p50",
+                            "p95",
+                            "sampleCount"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "jobType",
+                    "byStatus",
+                    "successRate",
+                    "waitMs",
+                    "runMs"
+                  ]
+                }
+              },
+              "queued": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "running": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "stuck": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "topErrorCodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "count"
+                  ]
+                }
+              },
+              "retryRate": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "byType",
+              "queued",
+              "running",
+              "stuck",
+              "topErrorCodes",
+              "retryRate"
+            ]
+          },
+          "aiRuns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "capability": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "provider": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "provenance": {
+                  "type": "string",
+                  "enum": [
+                    "simulated",
+                    "real",
+                    "unknown"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "succeeded": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "running": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknownStatus": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failureRate": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "latencyMs": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "p50": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "p95": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "sampleCount": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "p50",
+                        "p95",
+                        "sampleCount"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "capability",
+                "provider",
+                "model",
+                "provenance",
+                "count",
+                "succeeded",
+                "failed",
+                "running",
+                "unknownStatus",
+                "failureRate",
+                "latencyMs"
+              ]
+            }
+          }
+        },
+        "required": [
+          "range",
+          "from",
+          "to",
+          "generatedAt",
+          "users",
+          "projects",
+          "jobs",
+          "aiRuns"
+        ]
+      },
+      "AdminVideoJobsTypeFilterReview": {
+        "description": "Review-only replacement for the listAdminJobs type query enum. The live parameter still uses frozen Admin v1.",
+        "type": "string",
+        "enum": [
+          "PRODUCT_PROFILE",
+          "CREATIVE_ANGLE",
+          "CONTROL_SCRIPT",
+          "CONTROL_VIDEO_GENERATION"
+        ]
       }
     }
   }
