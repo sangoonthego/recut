@@ -41,7 +41,7 @@ export function normalizeAdaptiveContext(raw: unknown, options: CompilationOptio
   const configuration = parse(optionsSchema, options, 'GEN_OPTIONS_INVALID');
   const packaging = [source.profile.facts.summary, source.profile.facts.productType ?? '',
     ...source.profile.facts.evidence.filter(e => /packag|structure|physical/i.test(e.field)).map(e => e.value)].join(' ');
-  const dropper = /\b(dropper|pipette)\b/i.test(packaging), tube = /\b(squeeze.tube|flexible tube)\b/i.test(packaging);
+  const dropper = /\b(dropper|pipette)\b|ống nhỏ giọt/i.test(packaging), tube = /\b(squeeze.tube|flexible tube)\b|tuýp bóp|tuýp mềm/i.test(packaging);
   if (dropper && tube) throw new GenerationError('GEN_ANATOMY_CONFLICT');
   const kind = dropper ? 'dropper-bottle' : tube ? 'squeeze-tube' : 'unknown';
   const anatomy: AdaptiveContext['anatomy'] = { kind, source: packaging, origin: kind === 'unknown' ? 'DEFAULTED' : 'EXPLICIT' };
