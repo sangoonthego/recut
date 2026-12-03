@@ -13,7 +13,7 @@ Explicitly load relevant pipeline scope/invariants, canonical-demo and affected 
 
 Trace Generation vs Optimizer routes, selected hypothesis/intervention, locks and approved artifact/version references. Preserve Beauty/Skincare domain and canonical numbers, no early winner or causal/uplift claim from correlation. Same control/intervention creates a version in the same experiment; different intervention requires a new experiment.
 
-Audit real reachability/prerequisites/persistence and distinguish simulation from server state. Vocabulary does not authorize cosmetic source renames or schema changes. Implement only approved domain intent, retaining lineage and immutable approvals.
+Audit real reachability/prerequisites/persistence and distinguish simulation from server state. Pin contracts for authorized isolated work under the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy). Implement only approved domain intent, retaining lineage and immutable approvals. Vocabulary alone grants no authority for source renames or schema changes.
 
 Run applicable tests/typecheck/boundaries and affected invariant cases. Report source-grounded semantics, actual evidence, explicit simulation and remaining limits.
 

@@ -155,6 +155,8 @@ PostgreSQL 18 containers and present on `shared-dev`). The `database/schema` log
 
 ## Current validation gates
 
+The maintainer adopted candidate-first development for authorized isolated FE, BE and AI work. Pin the contract candidate before implementation. Shared rollout still requires independent review of the governance diff. Active contract approval, frozen integrity and separate runtime activation authority remain required.
+
 Routine reviews use `npm run task:check` against the proposed diff. Historical task records still use the explicit `--task` mode. Local contract gates accept registered additions and protect reviewed definitions and root metadata. Strict docs validation passes after repair of the four historical documents and retains the original task outcomes and evidence. Local application validation passed 515 tests with zero failures or cancellations and two intentional skips. It includes the 70 Control Script tests on owned PostgreSQL. The PR workflow checks the merge revision and expects an owned PostgreSQL container. Verify hosted execution on the draft and obtain independent maintainer review before rollout.
 
 | Evidence | Result / limit |

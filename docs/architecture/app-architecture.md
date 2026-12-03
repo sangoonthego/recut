@@ -156,7 +156,7 @@ Developer 1 = BE; Developer 2 = FE; Developer 3 = AI/Data. SHARED requires affec
 
 ### Mutation permission
 
-Use the human-approved prompt scope and the ownership table. Historical records keep their existing path protections. Routine BE/FE/AI work stays within its owner. Integration needs explicit cross-owner scope. Governance work owns policy/docs/tooling only. Authorized contract drafts use validation, generated drift checks and affected-owner review before merge or activation. Existing frozen semantics require the approved successor process. The diff check reports changed owners and safeguards Git-visible paths. Prompt scope, tool permissions and runtime authorization remain separate. Maintainers configure required checks and owner review in repository settings.
+Use the human-approved prompt scope and the ownership table. Historical records keep their existing path protections. Routine BE/FE/AI work stays within its owner. Integration needs explicit cross-owner scope. Governance work owns policy/docs/tooling only. Isolated work may use a versioned candidate under the [contract lifecycle](../../contracts/README.md#lifecycle-and-mutation-policy). The diff check reports changed owners and safeguards Git-visible paths. Prompt scope, tool permissions and runtime authorization remain separate. Maintainers configure required checks and owner review in repository settings.
 
 <a id="vocabulary"></a>
 ## Vocabulary

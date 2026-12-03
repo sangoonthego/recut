@@ -13,6 +13,8 @@ Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing a
 
 Explicitly load architecture placement/imports, ownership and affected catalog; design-system approved UI/theme; affected generated public DTO/API conventions; runtime stack only if relevant.
 
+Authorized isolated FE work can consume generated public types pinned to a candidate revision. Follow the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy) for compatibility and active integration.
+
 Target Feature-first/FSL-lite: feature pages/ui, queries, generated-public API adaptation, pure model; optional pure domain/application only for complex rules. Browser infrastructure and genuinely reusable business-neutral shared UI/lib/config stay separate. Intentional feature indexes expose public surfaces; no cycles/deep imports or shared business dumping. Existing flat paths are LEGACY_PLACEMENT; migrate only during approved material work.
 
 Frontend calls public backend APIs only through src/api; no server/DB/internal-AI/provider SDK/secret access or duplicate DTOs. Query owns server snapshots; React forms/selection and Zustand demo/local state remain separate. Do not replace the explicit demo or add another global state system.

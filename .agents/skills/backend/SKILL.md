@@ -11,7 +11,7 @@ description: Implement ReCut backend modules, jobs, ownership checks or persiste
 
 Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
-Explicitly load architecture module boundaries, placement-and-imports, path-ownership and affected module catalog; contracts lifecycle/API conventions and complete affected frozen IO; QA backend-testcase-workflow/cases; database guide for persistence. Stack/development only for runtime choices.
+Load architecture boundaries, placement, ownership and the affected module catalog, plus API conventions and complete affected IO. Pin authorized isolated implementation to its candidate under the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy). Use the QA backend-testcase-workflow and database guide for persistence.
 
 HTTP owns transport/auth/validation; application orchestrates; domain enforces invariants. Target Modular Monolith + Clean/Hexagonal: pure domain; application/use-cases and local ports; inbound HTTP maps DTOs; outbound persistence/AI/external implements ports; infrastructure provides neutral clients; app composes. Core imports no framework/SQL/provider/generated transport types; no concrete adapters in application, raw rows as DTOs, deep cross-module imports/cycles or export-all barrels. Existing generated-type repository seams are LEGACY_PLACEMENT, not new-code permission.
 

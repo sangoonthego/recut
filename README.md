@@ -229,6 +229,8 @@ npm run ai:check
 
 The [ReCut quality gates](.github/workflows/quality.yml) PR workflow uses Ubuntu 24.04, Node 24, locked dependencies and an owned PostgreSQL container for integration tests. It verifies both parents of the PR merge commit before reviewing the diff. Checks run against the proposed code, so changes to workflows, checkers, package scripts or test assertions require independent review. Maintainers should protect those paths through `CODEOWNERS` on the base branch and require review of the latest push. Verify the hosted check before requiring its status and preserve existing required checks during rollout.
 
+Authorized isolated FE, BE and AI work can use a pinned contract candidate. Follow the
+[contract lifecycle](contracts/README.md#lifecycle-and-mutation-policy) for review, integration and activation.
 After an intentional contract-source change, run `npm run contracts:generate` and commit the
 generated result. `npm run media:download` is only for an intentional asset refresh.
 

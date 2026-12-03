@@ -29,7 +29,9 @@ Sources: [contracts](contracts/README.md), [QA](docs/quality/qa-strategy.md), [p
 
 ## Ownership and protection
 
-FE src/: public APIs only, no DB/internal AI/providers/secrets; Query server state, Zustand local/demo. BE server/: authoritative ownership/lifecycle/jobs/persistence. AI ai/: stateless structured IO, no business DB writes/jobs. Authorized additive contract work may be prepared on a branch. Shared changes require affected-owner compatibility review before merge or activation. Breaking, security-sensitive and consequential changes require an explicitly approved path. Ordinary BE/FE/AI work stays within its owner. INTEGRATION wires declared owners only. GOVERNANCE_POLICY permits policy/docs/tooling, never business behavior.
+FE src/: public APIs only, no DB/internal AI/providers/secrets; Query server state, Zustand local/demo. BE server/: authoritative ownership/lifecycle/jobs/persistence. AI ai/: stateless structured IO, no business DB writes/jobs. Ordinary BE/FE/AI work stays within its owner. INTEGRATION wires declared owners only. GOVERNANCE_POLICY permits policy/docs/tooling, never business behavior.
+
+Explicitly authorized FE, BE and AI work may use a versioned contract candidate in isolation before freeze. Pin the candidate revision and verify dependent behavior. Follow the [contract lifecycle](contracts/README.md#lifecycle-and-mutation-policy) for affected-owner review, active integration and successor approval. Preserve existing frozen and security guarantees. Runtime activation requires separate authority.
 
 [First-match ownership](docs/architecture/app-architecture.md#path-ownership) and authorized scope apply. `npm run task:check` reviews Git paths without metadata. It cannot infer prompt authority. Run contract, generated drift and boundary checks when affected. Legacy `protected_paths` is HARD_PROTECTED and wins when continuing a historical task. Accepted migrations are immutable. Forward changes need DB authority and isolated tests. No shared-dev mutation-capable tests/workers, blind database migrations, or secrets in logs, Git or the browser.
 
