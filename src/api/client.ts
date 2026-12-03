@@ -3,7 +3,7 @@ import type { paths } from '../../contracts/generated/public';
 import type { AuthPort } from '../features/auth/model/auth-port';
 import { getBrowserAuthPort } from '../infrastructure/auth/supabase-auth';
 import { PublicApiError } from '../infrastructure/http/errors';
-import { requestJson } from '../infrastructure/http/transport';
+import { requestBinary, requestJson } from '../infrastructure/http/transport';
 export { PublicApiError } from '../infrastructure/http/errors';
 export type { ApiErrorDto } from '../infrastructure/http/errors';
 
@@ -149,4 +149,76 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>>(
     publishResult(subject, error);
     throw error;
   }
+}
+
+async function runAuthenticated<T>(method: string, execute: (token: string | undefined) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const mode = import.meta.env.VITE_AUTH_MODE;
+  if (mode === 'dev') return execute(undefined);
+  if (mode !== 'supabase') throw new PublicApiError({ code: 'AUTH_CONFIGURATION', retryable: false });
+
+  let port: AuthPort;
+  try { port = getBrowserAuthPort(); }
+  catch { throw new PublicApiError({ code: 'AUTH_CONFIGURATION', retryable: false }); }
+
+  let session: Awaited<ReturnType<AuthPort['getSession']>>;
+  try { session = await port.getSession(); }
+  catch { throw authUnavailable(); }
+  if (!session) throw authorizationRequired();
+  const subject = session.subject;
+
+  const request = async () => {
+    await assertIdentity(port, subject);
+    const token = await currentToken(port);
+    if (!token) throw authorizationRequired();
+    await assertIdentity(port, subject);
+    return execute(token);
+  };
+
+  try {
+    const result = await request();
+    await assertIdentity(port, subject);
+    publishResult(subject);
+    return result;
+  } catch (cause) {
+    let error = cause instanceof PublicApiError ? cause : authUnavailable();
+    await assertIdentity(port, subject);
+    if (error.status === 401 && method === 'get' && !signal?.aborted) {
+      try {
+        const refreshed = await port.refreshSession();
+        if (refreshed?.subject === subject) {
+          const result = await request();
+          await assertIdentity(port, subject);
+          publishResult(subject);
+          return result;
+        }
+      } catch (retryCause) {
+        error = retryCause instanceof PublicApiError ? retryCause : error;
+        await assertIdentity(port, subject);
+      }
+    }
+    publishResult(subject, error);
+    throw error;
+  }
+}
+
+/** Authenticated request for review-candidate public endpoints (e.g. product-media multipart/list). */
+export async function publicRequest<TResponse>(
+  method: HttpMethod | 'delete',
+  urlPath: string,
+  options: PublicClientOptions<unknown> = {},
+): Promise<TResponse> {
+  const url = urlPath.replace(/\{(\w+)\}/g, (_, key: string) => {
+    if (!options.params?.[key]) throw new PublicApiError({ code: 'INTERNAL_ERROR', message: `Missing API path parameter: ${key}` });
+    return encodeURIComponent(options.params[key]);
+  });
+  return runAuthenticated(method, token => requestJson(method, url, token, options) as Promise<TResponse>, options.signal);
+}
+
+/** Authenticated binary fetch for stored product media content. */
+export async function publicBinary(urlPath: string, options: Pick<PublicClientOptions<never>, 'params' | 'signal' | 'timeoutMs'> = {}): Promise<Blob> {
+  const url = urlPath.replace(/\{(\w+)\}/g, (_, key: string) => {
+    if (!options.params?.[key]) throw new PublicApiError({ code: 'INTERNAL_ERROR', message: `Missing API path parameter: ${key}` });
+    return encodeURIComponent(options.params[key]);
+  });
+  return runAuthenticated('get', token => requestBinary(url, token, options), options.signal);
 }

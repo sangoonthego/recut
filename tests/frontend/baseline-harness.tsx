@@ -38,9 +38,10 @@ export function mockPublicTransport(handle?: (request: RequestRecord) => Respons
     const request = requestRecord(url, init); requests.push(request);
     const custom = handle?.(request);
     if (custom !== undefined) return custom;
-    const match = request.path.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles)$/);
+    const match = request.path.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles|product-media)$/);
     if (match && request.method === 'GET') {
       const [, id, resource] = match;
+      if (resource === 'product-media') return jsonResponse({ items: [] });
       return jsonResponse(resource === 'product-profile' ? productState(id)
         : resource === 'creative-setup' ? setupState(id) : angleState(id));
     }

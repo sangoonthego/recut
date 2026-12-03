@@ -20,7 +20,7 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
   const active = useRef<AbortController>();
   const contextRef = useRef(context); contextRef.current = context;
   const mounted = useRef(false);
-  const intent = useRef<{ key: string; nonce: string; input: Input; projectId?: string; created?: Created }>();
+  const intent = useRef<{ key: string; nonce: string; input: Input; imageFile?: File | null; projectId?: string; created?: Created }>();
   const busy = useRef(false);
   const confirmedCallback = useRef(onConfirmed); confirmedCallback.current = onConfirmed;
   const projectCallback = useRef(onProject); projectCallback.current = onProject;
@@ -30,13 +30,14 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
     return () => { mounted.current = false; active.current?.abort(); busy.current = false; intent.current = undefined; };
   }, [context]);
 
-  async function execute(input?: Input) {
+  async function execute(input?: Input, imageFile?: File | null) {
     if (busy.current) return;
     const originalContext = context;
     if (input) {
-      const key = JSON.stringify(input);
+      const imageKey = imageFile ? { name: imageFile.name, size: imageFile.size, lastModified: imageFile.lastModified, type: imageFile.type } : null;
+      const key = JSON.stringify({ input, imageKey });
       if (intent.current?.key !== key || status === 'failed' || status === 'cancelled') {
-        intent.current = { key, nonce: crypto.randomUUID(), input,
+        intent.current = { key, nonce: crypto.randomUUID(), input, imageFile: imageFile ?? null,
           projectId: intent.current?.projectId ?? intent.current?.created?.project.id };
       }
     }
@@ -55,8 +56,8 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
     });
     try {
       if (!current.created) {
-        show('submitting', 'Đang lưu thông tin sản phẩm…');
-        const created = await create.mutateAsync({ input: current.input, nonce: current.nonce, signal: controller.signal,
+        show('submitting', current.imageFile ? 'Đang lưu thông tin và tải ảnh sản phẩm…' : 'Đang lưu thông tin sản phẩm…');
+        const created = await create.mutateAsync({ input: current.input, imageFile: current.imageFile, nonce: current.nonce, signal: controller.signal,
           ...(current.projectId ? { projectId: current.projectId }
             : originalContext !== 'new' && originalContext !== 'demo' ? { projectId: originalContext } : {}),
           onProject: (id) => { assertCurrent(); projectCallback.current?.(id); } });

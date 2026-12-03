@@ -401,26 +401,38 @@ export function AnalyzePage() {
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between pb-3">
                 <h2 className="text-base font-bold text-ink">Tài sản sản phẩm</h2>
-                <span className="text-xs text-text-secondary">
-                  {isServerProfile ? 'Chưa có ảnh được lưu' : `${data.assets.filter((a) => a.selected).length} ảnh được trích xuất`}
+                <span className="text-xs text-text-secondary" data-testid="product-media-summary">
+                  {isServerProfile
+                    ? data.signals.images > 0
+                      ? `${data.signals.images} ảnh đã lưu`
+                      : 'Chưa có ảnh được lưu'
+                    : `${data.assets.filter((a) => a.selected).length} ảnh được trích xuất`}
                 </span>
               </div>
 
               {/* Large Hero Preview */}
               <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-surface-alt border border-border shadow-inner">
-                {isServerProfile ? <div className="flex h-full flex-col items-center justify-center gap-3 p-5 text-center text-text-secondary">
+                {isServerProfile && data.signals.images === 0 ? <div className="flex h-full flex-col items-center justify-center gap-3 p-5 text-center text-text-secondary">
                   <Boxes aria-hidden="true" className="h-10 w-10" />
                   <p className="max-w-xs text-sm">Chưa có hình ảnh sản phẩm được lưu. Nội dung creative dựa trên thông tin trong hồ sơ đã xác nhận.</p>
-                </div> : (<img
-                  src={activeHeroAsset.src}
-                  alt={activeHeroAsset.title}
-                  className="h-full w-full object-cover transition-all duration-300"
-                />)}
+                </div> : (<>
+                  <img
+                    data-testid="product-hero-image"
+                    src={activeHeroAsset.src}
+                    alt={activeHeroAsset.title}
+                    className="h-full w-full object-contain bg-surface-alt transition-all duration-300"
+                  />
+                  {isServerProfile && activeHeroAsset.isHero ? (
+                    <span className="absolute top-2.5 left-2.5 rounded-md bg-primary/90 px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-xs">
+                      Ảnh chính (Hero)
+                    </span>
+                  ) : null}
+                </>)}
 
               </div>
 
               {/* 4 Thumbnails Row */}
-              {!isServerProfile && <div className="grid grid-cols-4 gap-2.5 mt-3">
+              {(!isServerProfile || data.signals.images > 1) && <div className="grid grid-cols-4 gap-2.5 mt-3">
                 {data.assets.slice(0, 4).map((thumb) => {
                   const isSelected = thumb.id === activeHeroAssetId;
                   return (

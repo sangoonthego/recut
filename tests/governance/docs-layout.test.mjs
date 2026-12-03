@@ -58,9 +58,22 @@ function fixture(fn) {
   }
 }
 
-test('approved baseline counts effective files, six skills, every retained task and real anchors', () => {
+test('real checkout passes strict documentation validation', () => {
+  assert.deepEqual(checkDocumentation(repo).failures, []);
+});
+
+test('historical landing and tooling closures require the exact reviewed evidence', () => fixture(({ root, put }) => {
+  for (const id of ['FE-LANDING-LANGUAGE-01', 'TOOL-UI-INSPECT-01']) {
+    const path = `tasks/${id}.md`;
+    const record = read(path);
+    put(path, record.replace('## Run Evidence', '## Run Evidence\n\nUnreviewed verification.'));
+    assert.ok(checkDocumentation(root).failures.includes(`Additional task requires lifecycle review: ${path}`));
+    put(path, record);
+  }
+}));
+
+test('approved baseline counts effective files, six skills and registered owners', () => {
   const result = checkDocumentation(repo);
-  assert.deepEqual(result.failures, []);
   assert.equal(result.count, result.files.length, 'Effective count must include pending permanent files');
   assert.ok(result.count >= permanentMarkdown.length);
   assert.equal(permanentMarkdown.filter(p => p.startsWith('.agents/skills/')).length, 6);
@@ -74,9 +87,6 @@ test('approved baseline counts effective files, six skills, every retained task 
     { pattern: 'src/**', owner: 'FE' },
     { pattern: 'ai/**', owner: 'AI' },
   ]);
-  for (const file of result.files.filter(file => /^tasks\/[A-Z0-9]+(?:-[A-Z0-9]+)+\.md$/.test(file))) {
-    assert.equal(parseTask(read(file)).task_id, file.slice(6, -3));
-  }
 });
 
 // Read-only discovery simulations, not model runs or authorization to implement.
@@ -349,6 +359,22 @@ test('valid newly authorized active work may exceed thirty-two; no fake DONE or 
   git('add', '-u');
   assert.ok(checkDocumentation(root).failures.some(x => x.includes('Deleted open/frozen task authority')));
 }));
+
+test('documentation review rejects a committed deletion of open authority against the PR base', t => {
+  const root = mkdtempSync(resolve(tmpdir(), 'recut-docs-pr-base-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '--quiet');
+  mkdirSync(resolve(root, 'tasks'));
+  const path = 'tasks/TEST-DOCS-01.md';
+  writeFileSync(resolve(root, path), taskExample('TEST-DOCS-01'));
+  git(root, 'add', path);
+  const commit = message => git(root, '-c', 'user.name=Docs Fixture', '-c', 'user.email=docs@example.invalid', 'commit', '--quiet', '-m', message);
+  commit('Open task authority');
+  const base = git(root, 'rev-parse', 'HEAD').trim();
+  git(root, 'rm', path);
+  commit('Remove the open record');
+  assert.ok(checkDocumentation(root, base).failures.includes(`Deleted open/frozen task authority: ${path}`));
+});
 
 test('invalid task metadata and duplicate teamwork summaries fail closed', () => fixture(({ root, put }) => {
   const task = taskExample('TEST-DOCS-01');

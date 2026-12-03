@@ -14,8 +14,18 @@ export interface CreativeAngleProvider {
 
 export type CreativeAngleErrorKind = 'invalid-input' | 'provider-configuration' | 'malformed-output'
   | 'invalid-output' | 'quality-invalid' | 'provenance-mismatch' | 'provider-timeout' | 'provider-error';
+export interface CreativeAngleDiagnostic {
+  category: string;
+  issues?: CreativeAngleQualityIssue[];
+}
+
 export class CreativeAngleError extends Error {
-  constructor(readonly kind: CreativeAngleErrorKind, message: string, readonly transient = false) {
+  constructor(
+    readonly kind: CreativeAngleErrorKind,
+    message: string,
+    readonly transient = false,
+    readonly diagnostic?: CreativeAngleDiagnostic,
+  ) {
     super(message); this.name = 'CreativeAngleError';
   }
 }
@@ -147,8 +157,12 @@ export function validateCreativeAngleResult(input: CreativeAngleInput, raw: unkn
     .some(key => result.provenance[key] !== expected[key])) {
     throw new CreativeAngleError('provenance-mismatch', 'Provider provenance does not match the accepted input and descriptor.');
   }
-  if (!descriptor.simulated && evaluateCreativeAngleQuality(input, result).length) {
-    throw new CreativeAngleError('quality-invalid', 'Creative Angle candidate quality checks rejected output.');
+  if (!descriptor.simulated) {
+    const issues = evaluateCreativeAngleQuality(input, result);
+    if (issues.length) {
+      throw new CreativeAngleError('quality-invalid', 'Creative Angle candidate quality checks rejected output.',
+        false, { category: 'quality-invalid', issues: issues.slice(0, 12) });
+    }
   }
   return result;
 }

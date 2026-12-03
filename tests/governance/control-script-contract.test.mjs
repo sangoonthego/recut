@@ -13,7 +13,8 @@ import * as contractTools from '../../scripts/contracts.mjs';
 
 function runIsolatedCli(options = {}) {
   const root = fileURLToPath(new URL('../../', import.meta.url));
-  const cacheRoot = realpathSync(tmpdir());
+  // Expand Windows 8.3 aliases so Ajv resolves the same file URLs as Node.
+  const cacheRoot = realpathSync.native(tmpdir());
   const tempDir = mkdtempSync(join(cacheRoot, 'recut-contract-guard-'));
   try {
     mkdirSync(join(tempDir, 'scripts'), { recursive: true });
@@ -95,6 +96,7 @@ function runIsolatedCli(options = {}) {
       ['mvpManifest', 'contracts/frozen/control-script-mvp-v1.2.json'],
       ['adminManifest', 'contracts/frozen/admin-contract-v1.json'],
       ['adminSchema', 'contracts/schemas/admin.json'],
+      ['deliveryRegistry', 'contracts/delivery-registry.json'],
       ['fixtureContent', 'contracts/fixtures/control-script-v1.json'],
       ['publicGeneratedContent', 'contracts/generated/public.ts'],
       ['internalGeneratedContent', 'contracts/generated/internal-ai.ts'],
@@ -124,7 +126,7 @@ function runIsolatedCli(options = {}) {
       ])) : undefined
     };
   } finally {
-    assert.equal(resolve(realpathSync(tempDir), '..'), cacheRoot, 'Temporary CLI fixture must stay inside its OS temporary root');
+    assert.equal(resolve(realpathSync.native(tempDir), '..'), cacheRoot, 'Temporary CLI fixture must stay inside its OS temporary root');
     rmSync(tempDir, { recursive: true, force: true });
   }
 }
@@ -144,6 +146,29 @@ const publicDocument = read('contracts/openapi/public.json');
 const internalDocument = read('contracts/openapi/internal-ai.json');
 const manifest = read('contracts/frozen/control-script-v1.json');
 const fixture = read('contracts/fixtures/control-script-v1.json');
+
+test('lean contract CLI accepts registered additive foundation definitions and rejects frozen drift', () => {
+  const foundation = read('contracts/schemas/foundation.json');
+  const registry = read('contracts/delivery-registry.json');
+  const definition = { type: 'object', additionalProperties: false, properties: { id: { type: 'string' } }, required: ['id'] };
+  foundation.$defs.LeanFixture = definition;
+  const entry = { taskId: 'GOV-LEAN-FIXTURE-01', status: 'planned', operations: [],
+    definitions: { LeanFixture: contractDigest(definition) }, components: { public: {}, internal: {} } };
+  const deliveryRegistry = { entries: [...registry.entries, entry] };
+  const positive = runIsolatedCli({ foundation, deliveryRegistry, mode: 'check' });
+  assert.equal(positive.status, 0, positive.stderr);
+  const unregistered = runIsolatedCli({ foundation, mode: 'validate' });
+  assert.notEqual(unregistered.status, 0);
+  assert.match(unregistered.stderr, /Frozen inventory drift: foundation definitions/);
+  const breaking = clone(foundation);
+  breaking.$defs.ArtifactRef.properties.kind.enum.push('UNREVIEWED_KIND');
+  const broken = runIsolatedCli({ foundation: breaking, deliveryRegistry, mode: 'validate' });
+  assert.notEqual(broken.status, 0);
+  assert.match(broken.stderr, /(?:source drift|definition drift).*foundation|definition drift: ArtifactRef/i);
+  const rootDrift = runIsolatedCli({ foundation: { ...foundation, title: 'Unreviewed root change' }, deliveryRegistry, mode: 'validate' });
+  assert.notEqual(rootDrift.status, 0);
+  assert.match(rootDrift.stderr, /source drift.*foundation/i);
+});
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 addFormats(ajv);
 ajv.addSchema(foundation, 'https://recut.test/foundation');

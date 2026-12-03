@@ -166,3 +166,19 @@ test('C1-15: byte inventory snapshots real Uint8Array/Buffer content and rejects
   rejected(() => createTechnicalHandoff({ ...input, assets: [{ assetId: input.assets[0].assetId, bytes: oversized }] }), 'GEN_HANDOFF_ASSET_MISMATCH');
   bytes.fill(0); assert.equal(candidate.payload.assets[0].sizeBytes, actualSize);
 });
+test('WP4-01: Vietnamese dropper packaging and bilingual slow-motion/luxury translation pass GenerationSpec and Technical Handoff', async () => {
+  const { input, row } = p0bCase('A');
+  const viContext = structuredClone(input.context) as Record<string, any>;
+  viContext.profile.facts.summary = 'Chai serum thủy tinh trụ màu hổ phách 30 mL, nắp ống nhỏ giọt màu đen, nhãn xanh tím.';
+  viContext.setup.tone = 'Luxury';
+  viContext.approvedScript.content.scenes[0].visualDirection = 'Quay chậm cận cảnh chai thủy tinh hổ phách và ống nhỏ giọt màu đen với ánh sáng studio cao cấp.';
+  const draft = structuredClone(row.draft);
+  draft.shots[0].visualPrompt = 'Slow motion studio close-up of the amber glass serum bottle with black dropper cap in refined luxury lighting.';
+  const provider = generationProvider({ provider: 'groq', apiKey: 'offline-replay', fetch: async () =>
+    new Response(JSON.stringify({ model: row.providerModel, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(draft) } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }) });
+  const spec = await compileAdaptiveGeneration(viContext, input.compilation, provider, () => new Date(row.spec.provenance.createdAt));
+  const candidate = createTechnicalHandoff({ ...inputFor('A'), context: viContext, spec });
+  assert.deepEqual(validateTechnicalHandoff(JSON.parse(JSON.stringify(candidate)), candidate.integrity.payloadSha256, provider.descriptor), candidate);
+  assert.equal(candidate.payload.assets[0].verification, 'bytes-matched');
+});

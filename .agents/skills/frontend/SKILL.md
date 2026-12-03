@@ -9,9 +9,11 @@ description: Implement ReCut frontend workflow or API integration changes while 
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load architecture placement/imports, ownership and affected catalog; design-system approved UI/theme; affected generated public DTO/API conventions; runtime stack only if relevant.
+
+Authorized isolated FE work can consume generated public types pinned to a candidate revision. Follow the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy) for compatibility and active integration.
 
 Target Feature-first/FSL-lite: feature pages/ui, queries, generated-public API adaptation, pure model; optional pure domain/application only for complex rules. Browser infrastructure and genuinely reusable business-neutral shared UI/lib/config stay separate. Intentional feature indexes expose public surfaces; no cycles/deep imports or shared business dumping. Existing flat paths are LEGACY_PLACEMENT; migrate only during approved material work.
 

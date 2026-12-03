@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomBytes, createHash } from 'node:crypto';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import type { EventEmitter } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { combinedReport } from './report';
 import { replayK6 } from './k6-output';
@@ -49,8 +50,11 @@ async function executeBrowser(repository: string, directory: string, env: NodeJS
   return await new Promise(resolve => {
     const child = spawn(process.execPath, [path.join(repository, 'node_modules/@playwright/test/cli.js'), 'test', '-c', 'tests/e2e/cs13-compose.config.ts'],
       { cwd: repository, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', chunk => { fs.writeSync(log, chunk); process.stdout.write(chunk); });
-    child.stderr.on('data', chunk => { fs.writeSync(log, chunk); process.stderr.write(chunk); });
+    // Use the base event API because Busboy adds file-limit overloads to Readable.
+    const stdout: EventEmitter = child.stdout;
+    const stderr: EventEmitter = child.stderr;
+    stdout.on('data', (chunk: Buffer) => { fs.writeSync(log, chunk); process.stdout.write(chunk); });
+    stderr.on('data', (chunk: Buffer) => { fs.writeSync(log, chunk); process.stderr.write(chunk); });
     const stop = () => { child.kill('SIGTERM'); };
     process.once('SIGINT', stop); process.once('SIGTERM', stop);
     const benchmarkSeconds = env.RECUT_VU_BENCHMARK_OPTIONS

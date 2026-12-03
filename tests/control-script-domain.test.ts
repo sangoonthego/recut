@@ -152,6 +152,28 @@ test('[CS-MVP-017] escaped JSON-pointer and exact nonstring evidence are accepte
   content.scenes[0]!.evidence[0]!.field = '/voiceConfig/creator/name';
   assert.throws(() => domain.validateScriptContent(content, input.setup, input));
 });
+test('[WP3-01] product visibility contradictions fail while negated product-absent scenes pass', async () => {
+  const domain = await rules(), input = copy(fixture.input), content = copy(fixture.result.content);
+  // Contradiction: visible=false while camera explicitly shoots bottle & dropper cap
+  content.scenes[0]!.productDirection = { visible: false, action: '' };
+  content.scenes[0]!.visualDirection = 'Cận cảnh nắp ống nhỏ giọt và chai serum thủy tinh hổ phách.';
+  content.scenes[0]!.cameraDirection = 'Cận cảnh logo trên chai';
+  assert.throws(() => domain.validateScriptContent(content, input.setup, input));
+  // Valid product-absent scene with negation
+  content.scenes[0]!.visualDirection = 'Bối cảnh bàn trang điểm tối giản dưới ánh sáng ấm, chưa hiện sản phẩm.';
+  content.scenes[0]!.cameraDirection = 'Cảnh trung tĩnh, không thấy chai sản phẩm';
+  assert.doesNotThrow(() => domain.validateScriptContent(content, input.setup, input));
+  // Contradiction: visible=false with nonempty product action
+  content.scenes[0]!.productDirection = { visible: false, action: 'Cầm chai serum' };
+  assert.throws(() => domain.validateScriptContent(content, input.setup, input));
+});
+test('[WP3-02] unsupported liquid-color hallucination is rejected while amber bottle color is preserved', async () => {
+  const domain = await rules(), input = copy(fixture.input), content = copy(fixture.result.content);
+  content.scenes[1]!.visualDirection = 'Cận cảnh chai thủy tinh màu hổ phách đặt trên nền đá tối giản.';
+  assert.doesNotThrow(() => domain.validateScriptContent(content, input.setup, input));
+  content.scenes[1]!.visualDirection = 'Quay chậm chất lỏng từ ống nhỏ giọt, nhấn mạnh màu sắc trong suốt.';
+  assert.throws(() => domain.validateScriptContent(content, input.setup, input));
+});
 
 test('[CS-MVP-016] context digest is the frozen tuple and changes with every member', async () => {
   const domain = await rules(), context = fixture.draft.context;

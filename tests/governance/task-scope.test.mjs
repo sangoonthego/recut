@@ -411,8 +411,8 @@ test('CLI baseline detects protected re-edits in a dirty repo and refuses overwr
   assert.equal(runCLI(['--task', 'TEST-FE', '--baseline', evidence], root), 1);
 }));
 
-test('CLI rejects missing/draft tasks, templates, unsafe IDs, conflicting flags and missing references', () => withGitRepo(({ root, put, task }) => {
-  assert.throws(() => runCLI([], root), /Use --task/);
+test('legacy CLI rejects draft tasks, templates, unsafe IDs, conflicting flags and missing references', () => withGitRepo(({ root, put, task }) => {
+  assert.throws(() => runCLI(['--validate'], root), /require --task/);
   assert.throws(() => runCLI(['--task', '../../outside'], root), /Unsafe path/);
   assert.throws(() => runCLI(['--task', 'tasks/_templates/FE-task.md'], root), /not a template/);
   assert.throws(() => runCLI(['--task', 'TEST-FE', '--validate', '--base', 'HEAD'], root), /Choose one/);
@@ -435,12 +435,50 @@ test('CLI baseline refuses changed authority or HEAD instead of hiding expansion
   assert.throws(() => runCLI(args, root), /HEAD\/task changed/);
 }));
 
-test('CLI missing-spec message directs explicit-prompt derivation and accepts the resulting spec', () => withGitRepo(({ root, put, task }) => {
+test('a missing legacy record fails explicitly while prompt-based review runs', () => withGitRepo(({ root, put, task }) => {
   unlinkSync(resolve(root, 'tasks/TEST-FE.md'));
-  assert.throws(() => runCLI(['--task', 'TEST-FE', '--validate'], root), /explicit approved prompt \(AUTO_RESOLVE\)/);
-  // Fixture models an agent deriving the already-approved task, not CLI inventing human intent.
+  assert.throws(() => runCLI(['--task', 'TEST-FE', '--validate'], root), /Task file missing/);
+  assert.equal(runCLI([], root), 0);
   put('tasks/TEST-FE.md', taskText(task));
   assert.equal(runCLI(['--task', 'TEST-FE', '--validate'], root), 0);
+}));
+
+for (const path of ['src/existing.ts', 'server/protected.ts', 'ai/change.ts']) {
+  test(`working diff checks ${path} without a task record`, () => withGitRepo(({ root, put, git }) => {
+    unlinkSync(resolve(root, 'tasks/TEST-FE.md'));
+    git('add', '-u');
+    git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Fixture without task records');
+    put(path, 'authorized prompt-only change');
+    assert.equal(runCLI(['--base', 'HEAD'], root), 0);
+  }));
+}
+
+test('working diff catches staged credentials, unknown owners and changes to reviewed history', () => withGitRepo(({ root, put, git }) => {
+  const migration = 'database/migrations/0000_test.sql';
+  const freeze = 'contracts/frozen/test-v1.json';
+  put(migration, 'reviewed');
+  put(freeze, '{}');
+  git('add', '--', migration, freeze);
+  git('-c', 'user.name=Scope Test', '-c', 'user.email=scope-test@example.invalid', 'commit', '--quiet', '-m', 'Fixture history');
+  put('server/.env.local', 'test fixture');
+  git('add', '--', 'server/.env.local');
+  unlinkSync(resolve(root, 'server/.env.local'));
+  assert.equal(runCLI([], root), 1, 'staged-only secret still fails');
+  git('rm', '--cached', '--', 'server/.env.local');
+  put('unknown-layer/file.ts', 'unmapped');
+  put('docs/architecture/app-architecture.md', ownership + '\n| `unknown-layer/**` | FE | Self-assigned in candidate |\n');
+  assert.equal(runCLI([], root), 1);
+  unlinkSync(resolve(root, 'unknown-layer/file.ts'));
+  put('docs/architecture/app-architecture.md', ownership);
+  put(migration, 'modified');
+  assert.equal(runCLI([], root), 1);
+  put(migration, 'reviewed');
+  unlinkSync(resolve(root, freeze));
+  assert.equal(runCLI([], root), 1);
+  put(freeze, '{}');
+  put('database/migrations/0001_test.sql', 'forward change for review');
+  assert.equal(runCLI([], root), 0);
+  assert.throws(() => runCLI(['--base', '--bad'], root), /Missing value/);
 }));
 
 test('CLI admits recorded support after baseline without hiding initial file deltas', () => withGitRepo(({ root, put, task }) => {

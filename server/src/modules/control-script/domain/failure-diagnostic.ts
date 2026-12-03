@@ -42,6 +42,8 @@ const semantic = new Map<string, string>([
   ['Final boundary must equal Setup duration.', 'timeline-duration'],
   ['At least one scene must show the product.', 'product-not-visible'],
   ['A marked CTA scene must quote the exact Setup CTA.', 'cta-mismatch'],
+  ['Product visibility contradicts visual or camera direction.', 'visibility-contradiction'],
+  ['Unsupported unverified liquid color or appearance.', 'unsupported-liquid-color'],
 ]);
 const semanticCodes = new Set([...semantic.values(), 'other-semantic']);
 

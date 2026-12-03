@@ -409,13 +409,9 @@ Persist job IDs for refresh recovery, not imaginary progress or success.
 
 ### Change workflow
 
-1. Resolve an approved [active task](../../tasks/README.md); follow AGENTS reading order,
-   ownership, expected/protected paths and audit actual callers/state/fixtures. Derive a missing
-   task from sufficient explicit human intent under the [execution policy](../../tasks/README.md#execution).
+1. Start from the human prompt or an existing approved record. Follow AGENTS, ownership and protected paths, and audit the relevant callers and fixtures. Routine work has no task file prerequisite.
 2. Identify the topic SOT and mark current vs proposed behavior; review the dirty baseline.
-3. Shared API/AI contract changes start as CONTRACT tasks: review, validate/generate, freeze.
-   Then separate BE/FE/AI tasks implement within their paths; an explicit INTEGRATION task wires
-   layers and runs E2E. The sequence does not authorize one ordinary task to change every layer.
+3. Pin authorized isolated work to a versioned API/AI candidate. Validate and regenerate affected types. Follow the [contract lifecycle](../../contracts/README.md#lifecycle-and-mutation-policy) for active successors and affected-owner review. Cross-owner implementation requires explicit scope.
 4. Before behavioral BE code, complete the [Test Contract](../quality/qa-strategy.md#backend-testcase-workflow),
    author/reuse Case-ID automated tests and run the pre-change baseline. Implement against those
    approved expectations; source changes, not implementation convenience, justify oracle updates.
@@ -435,7 +431,7 @@ npm run contracts:check
 npm run boundaries:check
 npm run docs:check
 npm run test:governance
-npm run task:check -- --task TASK-ID
+npm run task:check
 npm run lint
 npm run typecheck
 npm run test

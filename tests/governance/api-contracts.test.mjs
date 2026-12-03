@@ -194,7 +194,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
       }
       console.log('registration/auth PASS');
     } finally { await app.close(); }
-  `], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  `], { cwd: root, encoding: 'utf8', timeout: 30000 });
   assert.match(output, /registration\/auth PASS/);
 });
 

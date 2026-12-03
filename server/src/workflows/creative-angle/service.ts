@@ -91,7 +91,22 @@ export class CreativeAngleApplicationService {
         const final = error instanceof ContractViolation || error instanceof AppError || error instanceof CreativeAngleStateError;
         const code = error instanceof ContractViolation ? 'AI_SCHEMA_INVALID'
           : error instanceof AppError || error instanceof CreativeAngleStateError ? error.code : 'AI_PROVIDER_ERROR';
-        await this.repository.fail(job, runId, code, !final, Math.round(performance.now() - startedAt));
+        const rawDiag = error && typeof error === 'object' && 'angleDiagnostic' in error
+          ? (error as { angleDiagnostic?: { category?: unknown; issues?: unknown } }).angleDiagnostic : undefined;
+        const diagnostic = rawDiag && typeof rawDiag.category === 'string'
+          ? {
+              category: rawDiag.category.slice(0, 64),
+              ...(Array.isArray(rawDiag.issues) ? {
+                issues: rawDiag.issues
+                  .filter((i): i is { dimension: string; path: string } =>
+                    Boolean(i && typeof i === 'object' && typeof (i as { dimension?: unknown }).dimension === 'string'
+                      && typeof (i as { path?: unknown }).path === 'string'))
+                  .slice(0, 12)
+                  .map(i => ({ dimension: i.dimension.slice(0, 32), path: i.path.slice(0, 64) })),
+              } : {}),
+            }
+          : undefined;
+        await this.repository.fail(job, runId, code, !final, Math.round(performance.now() - startedAt), diagnostic);
       }
       return true;
     } finally { this.working = false; }

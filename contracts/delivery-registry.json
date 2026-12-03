@@ -140,6 +140,40 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "CONTRACT-VIDEO-GENERATION-REGISTER-01",
+      "status": "planned",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/{projectId}/control-videos/generate",
+          "operationId": "generateControlVideo",
+          "digest": "558c943c7a0f40edc18cacda3fac2ed1451e377c441e42e5fbbbb5dc736a6ccd"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/control-video-jobs/{jobId}",
+          "operationId": "getControlVideoJob",
+          "digest": "6d1b859899fc9a70904bc44de88d6b040fc410daeb58aeea073b841d8c1d36c0"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "GenerateControlVideoRequest": "3e06afba2f8629b775c4301ade3df07fcdc97000196c133e0fc804f9397556c2",
+          "ControlVideoJobStatusUrl": "2e21a3db6adde7d2f02f8686907878d38ce3e5a2e465486e5568c5cf96e9e36f",
+          "ControlVideoJobAccepted": "c4bb83ae2c3e19c78b7e27a9be6e6e388176b688bc09555d433739c38fe68f3a",
+          "ControlVideoAcceptedSource": "f44b8aa1582a25d6f5eb38105b9615057e79fe79f0747bf9016cfb1d71bcadd0",
+          "ControlVideoArtifact": "be126ac10f7a4bfa4d6c216d7e5310a80523cfc241465912030676c08f3648b3",
+          "ControlVideoJobError": "4fe701da8d20448963f16e7295be3d992e7e00c06d8a8d9e9fc644a35b3823af",
+          "ControlVideoJob": "53ca149866324d114f478ffcb1628e238e24f68b0ba9a53c01ae0cb738b146d1",
+          "AdminVideoJobRowReview": "9c15b7b737bccc853552da607226944f69af5abeb1b0776a6d2c303239758305",
+          "AdminVideoOverviewReview": "f61741056e9653a2c8bb1813e74963e1469f8d06939c8fde95e43e6f41957361",
+          "AdminVideoJobsTypeFilterReview": "ed4dccd0baace7cf90a23c81256ab46185faa8cfdd0ba6c4510df5c5370ea2d0"
+        },
+        "internal": {}
+      }
     }
   ]
 }

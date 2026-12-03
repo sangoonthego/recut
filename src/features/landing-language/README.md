@@ -26,10 +26,10 @@ Header/footer share one provider; switching must not remount scenes or reset for
 
 ## Sources and tests
 
-Follow [frontend rules](../../AGENTS.md), [code organization](../../../docs/architecture/code-organization.md),
+Follow [frontend rules](../../../AGENTS.md), [code placement](../../../docs/architecture/app-architecture.md#placement-and-imports),
 [design system](../../../docs/engineering/design-system.md) and the
 [task](../../../tasks/FE-LANDING-LANGUAGE-01.md).
-Preserve the [existing reference layout](../../../docs/reference-audit/03-layout.md).
+Preserve the [archived reference layout](https://github.com/sangoonthego/recut/blob/220b03bbd1814596ba7caf00188164b26472f3ec/docs/reference-audit/03-layout.md).
 `tests/frontend/landing-language.test.tsx` runs with the existing Vitest setup.
 Browser QA verifies translation, refresh, selection continuity, responsive layout
 and accessible labels. No database or provider is required.

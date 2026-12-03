@@ -1,0 +1,74 @@
+name: Quality
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: ReCut quality gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      RECUT_LIVE_CLOUDINARY: '0'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify PR merge revision
+        env:
+          REVIEW_MERGE: ${{ github.sha }}
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEW_MERGE"
+          test "$(git rev-parse HEAD^1)" = "$REVIEW_BASE"
+          test "$(git rev-parse HEAD^2)" = "$REVIEW_HEAD"
+          git diff --check "$REVIEW_BASE" HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Review PR diff
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run task:check -- --base "$REVIEW_BASE"
+      - name: Contract schemas and generated consistency
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run contracts:check
+      - name: Architecture boundaries
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run boundaries:check
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: TypeScript
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Application tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          npm test
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: Governance regressions
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:governance
+      - name: Documentation
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run docs:check -- --base "$REVIEW_BASE"

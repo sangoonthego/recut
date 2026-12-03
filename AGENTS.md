@@ -4,15 +4,15 @@
 
 Global authority and context router. Governance/approved architecture → frozen contracts/approved DB design → feature semantics → approved task → current-state → reports. Explicit human revision authority must be recorded; never silently erase frozen boundaries.
 
-Resolve one approved tasks/<TASK-ID>.md before implementation. Sufficient explicit objective/scope/non-goals/acceptance automatically derives READY/ACTIVE; vague intent/templates grant no authority. Read-only tasks stay read-only. Capture/review original dirty paths/content hashes, preserve unrelated work, audit callers/tests, plan exact expected/support paths.
+The human prompt is the task specification when it establishes the outcome, scope and acceptance. Use an existing approved record when continuing that work. Read-only tasks stay read-only. Before editing, check the dirty baseline, applicable owners, callers and relevant tests. Preserve unrelated changes and use the smallest supporting edits that serve the approved outcome.
 
 ## No Unnecessary Markdown Generation
 
-Default: do not create new `.md` files while implementing, fixing, auditing, testing or refactoring code. Do not automatically generate task files, audit reports, implementation plans, progress logs, handoff documents or additional READMEs. Reuse existing approved task files, architecture docs and instructions whenever possible; report results, test evidence and summaries in chat. Create or modify Markdown only when the user explicitly requests it, a new permanent document is genuinely required, or existing authoritative governance explicitly requires it. Before creating a governance-required task Markdown, check whether an existing approved parent task covers the work; never bypass task authority or governance checks. Never delete or modify frozen/approved task documents merely to reduce file count.
+Use chat or the PR for task specifications, evidence and decisions. Routine implementation requires no task Markdown or substitute metadata file. Preserve historical records and honor existing scope and protections when continuing one. Update durable documentation when the project needs it or the user requests it.
 
 ## Context routes
 
-Always load this file, full active task authority/STOP/acceptance, applicable hard safety and relevant [current-state](docs/report/current-state.md) gates. Links do not auto-load. Explicitly load the relevant skill/sections below before source; expand complete frozen contracts/source when dependencies require. YAML required_reading uses real paths; task Reading map selects sections. Initial Markdown target 3–7K estimated tokens is soft: never omit safety. No default all-docs/all-skills/history loading.
+Read the task specification, applicable safety rules and relevant [current-state](docs/report/current-state.md) gates. Links do not auto-load. Load the relevant owner skill and source sections below. Expand inspection only when a material dependency, compatibility issue or correctness risk warrants it.
 
 | Task | Explicit route |
 |---|---|
@@ -29,13 +29,15 @@ Sources: [contracts](contracts/README.md), [QA](docs/quality/qa-strategy.md), [p
 
 ## Ownership and protection
 
-FE src/: public APIs only, no DB/internal AI/providers/secrets; Query server state, Zustand local/demo. BE server/: authoritative ownership/lifecycle/jobs/persistence. AI ai/: stateless structured IO, no business DB writes/jobs. Shared contracts are not Backend property. CONTRACT needs explicit review/version/freeze scope, no adjacent implementation. Ordinary BE/FE/AI cannot cross owners. INTEGRATION wires declared owners only; GOVERNANCE_POLICY permits policy/docs/tooling, never business behavior.
+FE src/: public APIs only, no DB/internal AI/providers/secrets; Query server state, Zustand local/demo. BE server/: authoritative ownership/lifecycle/jobs/persistence. AI ai/: stateless structured IO, no business DB writes/jobs. Ordinary BE/FE/AI work stays within its owner. INTEGRATION wires declared owners only. GOVERNANCE_POLICY permits policy/docs/tooling, never business behavior.
 
-[First-match ownership](docs/architecture/app-architecture.md#path-ownership), task expected paths and documented neutral support apply; support never expands product intent. Legacy protected_paths is HARD_PROTECTED and wins; no silent downgrade. Generated contracts: approved regeneration/drift only, never hand-edit. Accepted migrations immutable; forward changes require DB authority/isolated tests. No shared-dev mutation-capable tests/workers or blind migration of a loaded Neon URL. No secrets in logs/Git/browser. Accepted stack choices do not authorize installation.
+Explicitly authorized FE, BE and AI work may use a versioned contract candidate in isolation before freeze. Pin the candidate revision and verify dependent behavior. Follow the [contract lifecycle](contracts/README.md#lifecycle-and-mutation-policy) for affected-owner review, active integration and successor approval. Preserve existing frozen and security guarantees. Runtime activation requires separate authority.
+
+[First-match ownership](docs/architecture/app-architecture.md#path-ownership) and authorized scope apply. `npm run task:check` reviews Git paths without metadata. It cannot infer prompt authority. Run contract, generated drift and boundary checks when affected. Legacy `protected_paths` is HARD_PROTECTED and wins when continuing a historical task. Accepted migrations are immutable. Forward changes need DB authority and isolated tests. No shared-dev mutation-capable tests/workers, blind database migrations, or secrets in logs, Git or the browser.
 
 ## Execution and HARD_STOP
 
-Classify surprises AUTO_RESOLVE / SELF_EXPAND_WITHIN_TASK / HARD_STOP; record exact necessary support, repair/revalidate up to three cycles per issue, never weaken meaningful tests. Preserve original baseline/authority bindings. HARD_STOP unauthorized destructive data/Git/history, accepted migration rewrite, breaking contract/cross-owner semantics, auth/security/secrets, production/deployment, paid/external irreversible effects, new product/architecture or materially ambiguous intent. Complete safe independent work; ask only the exact new decision using [blocked report](tasks/README.md#execution).
+Use AAEF V3 proportionally: M1 for small reversible work, M2 for normal implementation or debugging, M3 for consequential architecture, security, contract or research uncertainty, and M4 for explicitly authorized parallel work with a concrete benefit. Use deterministic checks, fix in-scope issues and stop when acceptance is proven. Escalate exact unresolved decisions involving product intent, scope/authority, breaking contracts, essential unverifiable behavior, material security or integrity risk, or destructive, paid or external actions. Those actions require authority before execution. Complete independent safe work while a blocker remains.
 
 ## Permanent temporary-storage ban
 
@@ -53,4 +55,4 @@ Beauty/Skincare short-form ads. Generation: Product Information → Profile → 
 
 Behavior-changing BE: source-grounded Test Contract, Case-ID tests and pre-code baseline; setup failure is not behavioral RED. Never rewrite expectations to fit code. Apply QA, contract/type/import/scope checks and responsive rendered QA for meaningful UI; build is not feature proof. Distinguish VERIFIED/INFERRED/PROPOSED/TODO VERIFY.
 
-After material behavior/architecture/contracts/DB/infra/AI/test changes and applicable verification PASS, re-read current-state and replace affected phase/facts/gates/blockers/next step in place. Snapshot, not permission/changelog; never mark unrun/failed/blocked gates DONE. One orchestrator-owned task summary; preserve scope metadata. Finish with every [standard report field](tasks/README.md#final-report), exact task-local/pre-existing paths, actual exits/warnings, current-state update YES/NO and smallest follow-up. Stop at task boundary.
+Use focused checks locally. Before merge, run the applicable PR quality gates and obtain risk-based review. Report changes, actual verification, limitations and any departures from the task scope in chat or the PR. Update affected current-state facts when material verified changes make the existing snapshot inaccurate. Stop at task acceptance or a concrete blocker.

@@ -55,6 +55,22 @@ const requireContract = (condition, message) => { if (!condition) throw new Erro
 
 const readCanonicalSource = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
+// Semantic digest of the approved foundation at the transition to additive definitions.
+// Historical manifests keep their byte pins. New definitions undergo registry inventory,
+// definition digest and Ajv checks in the full validator.
+const foundationPath = 'contracts/schemas/foundation.json';
+const approvedFoundationProjection = '9c48a9358490a843fef4470bcb1948e85929fb7d785c9a10620c46308643f679';
+
+function verifyFrozenSource(path, raw, expectedSha) {
+  if (path !== foundationPath) return verifyPredecessorSha(raw, expectedSha);
+  const foundation = JSON.parse(raw);
+  const original = JSON.parse(readCanonicalSource(predecessorManifestPath));
+  const names = new Set([...Object.keys(original.baseline.definitions), ...Object.keys(original.definitions)]);
+  const definitions = Object.fromEntries([...names].map(name => [name, foundation.$defs[name]]));
+  requireContract(contractDigest({ ...foundation, $defs: definitions }) === approvedFoundationProjection,
+    'Approved foundation projection drift');
+}
+
 export function validateCancellationSuccessor(predecessor, successor, sources) {
   requireContract(successor?.taskId === 'CS-CONTRACT-CANCEL-02' && successor.status === 'FROZEN'
     && successor.activation?.scope === 'PUBLIC_CONFIRMATION_WIRE_ONLY',
@@ -65,7 +81,7 @@ export function validateCancellationSuccessor(predecessor, successor, sources) {
   requireContract(contractDigest(predecessor) === contractDigest(JSON.parse(rawSources[predecessorManifestPath])),
     'Cancellation predecessor object drift');
   for (const path of cancellationSourcePaths) {
-    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
+    try { verifyFrozenSource(path, rawSources[path], successor.activation.unchangedSources[path]); }
     catch (error) { throw new Error('Cancellation source drift: ' + path, { cause: error }); }
   }
   const expected = [...predecessor.baseline.publicOperations, ...predecessor.publicOperations];
@@ -90,7 +106,7 @@ export function validateMvpSuccessor(predecessor, cancellation, successor, sourc
     && successor.predecessor.digest === contractDigest(cancellation), 'MVP successor predecessor drift');
   const rawSources = sources ?? Object.fromEntries(mvpSourcePaths.map(p => [p, readCanonicalSource(p)]));
   for (const path of mvpSourcePaths) {
-    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
+    try { verifyFrozenSource(path, rawSources[path], successor.activation.unchangedSources[path]); }
     catch (error) { throw new Error('MVP successor source drift: ' + path, { cause: error }); }
   }
   requireContract(Object.keys(successor.activation.addedPublicComponents).length === 0
@@ -123,7 +139,7 @@ export function validateProjectListSuccessor(document, successor, predecessor, s
   requireContract(JSON.stringify(Object.keys(successor.activation.unchangedSources).sort())
     === JSON.stringify([...projectListSourcePaths].sort()), 'Project-list source inventory drift');
   for (const path of projectListSourcePaths) {
-    try { verifyPredecessorSha(rawSources[path], successor.activation.unchangedSources[path]); }
+    try { verifyFrozenSource(path, rawSources[path], successor.activation.unchangedSources[path]); }
     catch (error) { throw new Error('Project-list source drift: ' + path, { cause: error }); }
   }
   const operations = successor.activation.addedPublicOperations;
@@ -321,7 +337,7 @@ export function validateAdminContract(document, admin, manifest, predecessorRaw,
   requireContract(auth.status === 'FROZEN' && auth.taskId === predecessor.taskId
     && auth.schemaVersion === predecessor.schemaVersion, 'Admin predecessor must be frozen Auth v2');
   for (const [path, sha] of Object.entries(manifest.baseline.unchangedSources)) {
-    try { verifyPredecessorSha(readCanonicalSource(path), sha); }
+    try { verifyFrozenSource(path, readCanonicalSource(path), sha); }
     catch (error) { throw new Error('Admin baseline source drift: ' + path, { cause: error }); }
   }
   requireContract(manifest.baseline.publicOperations.length === 26, 'Admin baseline must preserve 26 operations');

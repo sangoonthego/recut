@@ -170,30 +170,36 @@ feature G1 remain unapproved. Historical in-memory witnesses are not the active 
 
 ## Lifecycle and mutation policy
 
-**DRAFT → REVIEW → FROZEN → SUPERSEDED**.
+**DRAFT → REVIEW → FROZEN → SUPERSEDED** describes approval of a contract revision. Delivery and runtime activation have separate gates.
 
-- DRAFT: exploratory proposal, not a safe independent implementation dependency.
-- REVIEW: affected owners review semantics, representations, security, compatibility and evidence.
-- FROZEN: approved immutable revision/commit; BE/FE/AI implementation may depend on it. Record
-  source path, exact revision, affected consumers, approvers and validation in the CONTRACT task.
-- SUPERSEDED: historical approved revision replaced by a reviewed successor; preserve provenance,
-  compatibility/migration policy and references to both versions.
+- **DRAFT** is a candidate that can support explicitly authorized, isolated and reversible FE, BE or AI implementation once versioned.
+- **REVIEW** evaluates the candidate's semantics, security, compatibility and verification with the affected owners. Isolated implementation may continue during review.
+- **FROZEN** records an approved immutable revision. Keep the exact revision, scope, affected consumers, approvers and evidence in the PR or existing freeze record. Reuse valid approval for the same revision and scope.
+- **SUPERSEDED** preserves the earlier approved revision, evidence and compatibility policy alongside its approved successor.
 
-Only an explicit human-approved CONTRACT task may propose a frozen/shared source change, with
-exact allowed sources and a compatibility/version plan. It does not make the old approved revision
-mutable. Normal BE/FE/AI/INTEGRATION tasks must STOP when a contract cannot support implementation;
-report a minimal CONTRACT follow-up instead of inventing fields or weakening validation.
+Pin isolated work to the exact Git revision of the candidate's canonical sources and generated artifacts. Identify any dependent local diff and record the pin in chat or the PR. Validate the schemas, generated output, boundaries, security and affected behavior. If the candidate changes, reconcile the affected implementation, regenerate as needed and rerun the affected checks. Material changes require fresh review of the impacted scope.
 
-Workflow: feature/slice → CONTRACT review/freeze → narrow BE/FE/AI tasks → explicit INTEGRATION
-→ E2E → current-state. Validate canonical sources, regenerate authorized outputs and drift-check;
-never hand-edit generated types. Dataset/research IO and DB design need their own approved scope,
-not guessed mappings from the public API. No actual dataset contract is created here.
+A planned registration may enter a shared branch through its applicable review while remaining contract-only. Before integrating implementation that depends on new active wire behavior, obtain affected-owner approval for the exact revision and meet its compatibility and freeze requirements. Review only affected owners. Preserve frozen definitions and approval pins. Required fields, closed response enums or unions, type changes and authentication can break consumers, including apparently additive changes. Prepare a proposed successor on an isolated branch and use the approved successor process for active promotion. A feature flag cannot make an incompatible active contract compatible.
+
+Keep active contracts, shared runtime behavior and production resources protected during isolated work. Require independent execution authority for production admission, workers, paid inference, storage and migration deployment. Local checks and CI establish technical evidence. Affected-owner approval comes from the trusted review process.
+
+The live foundation compatibility check pins the approved root and existing definitions semantically. A registered new definition can be added without rewriting old whole-file digests. Inventory, schema compilation, operation/security pins and generated drift checks remain active. The Admin schema and other frozen sources keep their existing successor rules.
+
+Workflow: versioned candidate → authorized isolated implementation → executable verification →
+affected-owner review and immutable approval where required → controlled integration → separate runtime
+activation. Regenerate affected types from canonical sources. Dataset/research IO and DB design still need
+their own approved scope.
 
 ### Delivery registry and operation lifecycle: planned → delivered
 
-Reviewed additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components) are registered in `contracts/delivery-registry.json` (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`):
+Use one delivery registry entry for additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components). The entry pins the wire proposal and records route delivery (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`). `taskId` is a stable identifier and requires no task file. A planned entry on a branch communicates draft delivery status. It supplies neither owner review nor runtime activation authority:
 1. **Planned (`status: "planned"`, contract-only)**: A CONTRACT task adds the definitions/components/operations, marks each planned public operation with `x-recut-delivery: { taskId, status: "contract-only" }`, and records an entry in `contracts/delivery-registry.json` with `status: "planned"` and `contractDigest` hashes (operation digests include `x-recut-delivery`). `validateControlScriptFreeze` and `publicOperationInventory` extend expected inventories by the registered names, verify digests, reject collisions/duplicates, and count planned operations as `contractOnly` without requiring a backend route.
 2. **Delivered (`status: "delivered"`, implemented)**: In a reviewed CONTRACT change upon backend delivery, the `x-recut-delivery` marker is removed from `openapi/public.json`, the registry entry's `status` is flipped from `"planned"` to `"delivered"` (entry is retained, never deleted), and the operation digest is updated to the marker-free operation. The operation counts as `implemented` and requires a registered route in `server/src/fastify-app.ts` or a module `routes.ts`.
+
+An isolated implementation or test route can coexist with a planned entry. Route coverage verifies
+registered and required paths, including planned paths when present. Coverage does not prove
+route reachability, review, delivery or production authorization. Keep candidate behavior isolated
+and fail closed at the runtime boundary until it is authorized.
 
 Standalone schema files (`product-media-v1.json`, `generation-context-v1.json`) are validated independently alongside `foundation.json` and are referenced directly by OpenAPI components (`../schemas/product-media-v1.json#/$defs/<Name>`). Because `delivery-registry.json`'s `definitions` field binds only `foundation.json` `$defs`, additive contracts introducing standalone schemas leave `definitions: {}` empty in their registry entries and register their component projections under `components.public`.
 
@@ -222,6 +228,65 @@ Requirement → schema/spec → validation → generated types → BE → AI if 
 FE → tests → documentation. Removing/renaming fields, changing meaning, making inputs
 required or changing lifecycle semantics requires an explicit compatibility/version plan.
 Do not update snapshots to hide unexplained drift.
+
+### Control Video v1 — registered for review
+
+[Public OpenAPI](openapi/public.json) and the [delivery registry](delivery-registry.json) register
+contract-only POST /api/v1/projects/{projectId}/control-videos/generate and
+GET /api/v1/control-video-jobs/{jobId} under CONTRACT-VIDEO-GENERATION-REGISTER-01.
+Both require Bearer authentication and owner-scoped lookup. Unauthenticated requests receive
+401 UNAUTHORIZED. Missing and non-owned resources receive the same 404 NOT_FOUND.
+
+The POST requires an Idempotency-Key of 1–128 ASCII letters, digits, underscores or hyphens.
+The five closed-body inputs come from one GET /api/v1/projects/{projectId}/generation-context
+response with report.contractReady = true and exactly one required hero with a backend-asset reference.
+
+| Request field | Authoritative response field |
+|---|---|
+| scriptId | context.approvedScript.id |
+| scriptRevision | context.approvedScript.revision |
+| contextDigest | context.approvedScript.context.contextDigest |
+| heroAssetId | Required hero in context.assets → reference.assetId |
+| heroSha256 | Same required hero → sha256 |
+
+The Backend verifies source ownership and all five values independently. First acceptance and
+equivalent replay return 202 with {jobId, statusUrl}. The Location header and statusUrl must
+equal /api/v1/control-video-jobs/{jobId} for the returned ID. Schema checks constrain URL shape.
+The Backend establishes ID equality. A replay by a still-authorized owner recovers the original
+logical Job even after supersession, disabled admission or revocation, without granting fresh
+execution authority. Scope a key by owner, operation and project. Reuse with a different payload
+returns 409 IDEMPOTENCY_CONFLICT. A queued or running Video Job or unresolved hold returns
+409 VIDEO_GENERATION_ACTIVE for new work. Owned stale or revoked sources return the documented
+409 codes. Disabled admission returns 503 VIDEO_GENERATION_DISABLED for otherwise valid new work.
+
+The status body contains Job and project IDs, immutable source identity including Script version
+and revision, existing JobState, attempt number, timestamps and reconciliation. Only RUNNING can
+report PENDING. FAILED_FINAL may report REQUIRED and still occupy the admission slot. Cancellation,
+timeout and Job failure cannot clear unknown remote execution. Failed states require a safe error
+with empty details. Only SUCCEEDED requires and permits the closed MP4 result with assetId,
+mediaType, sha256, positive sizeBytes and positive durationMs.
+
+**Phase 1B implementation boundary.** Reuse Backend Jobs. Atomically resolve and pin the approved
+snapshot, enforce replay and project admission, and persist the logical Job. Draft edits or a
+newer approved creative leave the accepted snapshot intact. Explicit approval revocation,
+ownership loss or invalid asset integrity must prevent unauthorized acceptance, dispatch or
+publication as applicable. Persist attempt identity and dispatch fencing before submission.
+Require authorized, evidence-backed reconciliation before releasing an unknown outcome hold or
+redispatching. Logical Job idempotency does not guarantee exactly-once worker execution. On
+success, verify ownership, byte integrity and durable storage, fence publication against the
+current authorization and attempt, and retain private links to the source, GenerationSpec,
+technical handoff and authorizing attempt. A valid technical handoff confers no execution
+authority. Raw video delivery and the image content route remain separate.
+
+**Admin successor and activation order.** The registry digest-binds three review-only components
+in public OpenAPI. AdminVideoJobRowReview extends AdminJobRow.jobType. AdminVideoOverviewReview
+extends AdminOverview.jobs.byType[].jobType. AdminVideoJobsTypeFilterReview extends the
+listAdminJobs type query enum. Each adds CONTROL_VIDEO_GENERATION and retains every old value.
+Frozen Admin v1, the live route references and the live query enum remain in force. The pending
+successor requires affected-owner approval, including review of generated clients with closed
+or exhaustive enums. Activate the approved Admin wire and update parseJobListQuery and Admin
+response validation before admitting any real Video Job. Neither the draft Admin types nor the
+planned Video registry entries activate routes or Jobs.
 
 ### Admin P0 FROZEN — ADMIN-CONTRACT-01
 
@@ -259,7 +324,7 @@ The manifest's authority text preserves its M1 history; its `approval` records t
 REVIEW forbids `approval`; FROZEN requires matching external lifecycle pin and
 `approval { revision, semanticDigest, approvedAt }`. The semantic digest covers the manifest
 excluding only `status`, `approval`, `semanticDigest`; whole-schema, operation, definition and component digests
-bind the source. Consumer tasks must cite this frozen revision/digest; freeze is not runtime delivery.
+bind the source. Consumers of active Admin v1 cite this frozen revision/digest. Isolated successor work pins its candidate under the lifecycle above.
 
 Validation combines OpenAPI structure/ref checks with eager Ajv compilation of every shared definition
 and OpenAPI component/inline schema root. Generation remains derived; check compares normalized-newline
@@ -556,7 +621,7 @@ consumer update before NEW Script jobs activate. No existing Profile/Angle Job s
   database columns and current-state cannot reverse that authority.
 - Validate untrusted inputs and outputs, map private fields explicitly, preserve artifact identity,
   lineage and honest simulation provenance. No performance prediction or causal truth is invented.
-- Contract evolution is an approved CONTRACT task, not a compile-fix shortcut. Do not invent future endpoints.
+- Contract source edits require explicit contract scope. Keep compile fixes within the defined wire.
 
 ### Authority Model
 
@@ -814,8 +879,8 @@ Legacy failed-Profile cancellation incompatibility is documented below; not repa
 
 - Current URL major is v1; OpenAPI is 3.1.0 and spec info.version is 0.1.0.
   These are not profile/setup versions, angle batch numbers or provenance model/prompt versions.
-- Record an approved source revision, affected consumers and compatibility evidence in CONTRACT tasks.
-  Do not claim semantic-version automation or an existing deprecation service.
+- Record the candidate revision and affected consumers as described in the [contract lifecycle](#lifecycle-and-mutation-policy).
+  Preserve compatibility evidence and approvals with the reviewed revision. Semantic-version automation and a deprecation service are unavailable.
 - Each immutable approved artifact keeps identity/version/context/provenance. Public representation
   evolution does not rewrite accepted DB history or approved artifact references.
 - Breaking evolution needs affected-owner review, coordinated migration/adapter or a new major
@@ -964,8 +1029,8 @@ Before a future module implementation:
 A feature slice describes objective, inputs, outputs, domain semantics, invariants, non-goals,
 relevant approved contracts/revisions, affected ownership, acceptance criteria and integration
 expectations. It links to canonical rules rather than copying them. Slice semantics constrain
-implementations, but a slice MUST NOT grant allowed_paths or authorize an agent run; that belongs
-only to the approved `tasks/<task-id>.md` specification.
+implementations. The human prompt or an existing approved task record defines the authorized
+scope. A slice cannot authorize an agent run or expand that scope.
 
 Use existing canonical feature documents where sufficient; do not duplicate current verified
 slices into a new documentation tree:
@@ -979,8 +1044,9 @@ slices into a new documentation tree:
 | All Generation/Optimizer semantics | [Pipeline contract](../docs/product/pipeline-contract.md) |
 
 Future slice checklist: Objective → Inputs/Outputs → Semantics/Invariants → Non-goals → Contract
-references → Ownership → Acceptance → Integration expectations. A missing contract/freeze is a
-dependency to resolve before independent implementation, not a license to design another layer.
+references → Ownership → Acceptance → Integration expectations. Resolve missing wire definitions
+within authorized contract scope. Isolated dependent implementation uses a versioned candidate.
+Active integration follows the approval and freeze requirements above.
 Control Script V1 has a CS-CONTRACT-01 freeze (contract-only tag at freeze); the backend runtime is implemented by CS-BE-01,
 not by this registry or FOUNDATION-01, and the frontend editor and later stages are pending.
 

@@ -4,6 +4,7 @@ import os from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomBytes, createHash } from 'node:crypto';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import type { EventEmitter } from 'node:events';
 import { fileURLToPath, pathToFileURL, URL as NodeURL } from 'node:url';
 import { discoverK6, externalOutputRoot } from '../creative-setup/run.mts';
 import { replayK6 } from '../creative-setup/k6-output';
@@ -42,8 +43,11 @@ export async function execute(args: string[], logPath: string, environment: Node
     const stop = () => { interrupted = true; child.kill('SIGTERM'); };
     process.once('SIGINT', stop); process.once('SIGTERM', stop);
     const timer = setTimeout(stop, timeoutMs);
-    child.stdout.on('data', chunk => { fs.writeSync(log, chunk); process.stdout.write(chunk); });
-    child.stderr.on('data', chunk => { fs.writeSync(log, chunk); process.stderr.write(chunk); });
+    // Use the base event API because Busboy adds file-limit overloads to Readable.
+    const stdout: EventEmitter = child.stdout;
+    const stderr: EventEmitter = child.stderr;
+    stdout.on('data', (chunk: Buffer) => { fs.writeSync(log, chunk); process.stdout.write(chunk); });
+    stderr.on('data', (chunk: Buffer) => { fs.writeSync(log, chunk); process.stderr.write(chunk); });
     child.once('error', error => fs.writeSync(log, 'Subprocess unavailable ' + error.name + '\n'));
     child.once('close', exit => {
       clearTimeout(timer); process.off('SIGINT', stop); process.off('SIGTERM', stop); fs.closeSync(log);

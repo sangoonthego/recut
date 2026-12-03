@@ -9,9 +9,11 @@ description: Implement or evaluate ReCut structured AI capabilities and controll
 
 ## Required context and rules
 
-Read [global AGENTS](../../../AGENTS.md) and the approved active task. Explicitly load the relevant route before auditing source; links are discovery, not automatic context.
+Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing approved record. Load the relevant source route. Routine work needs no task file.
 
 Explicitly load AI guide relevant capability/provider handoff, architecture boundaries and complete internal-ai/foundation schemas. For research/runtime choices load relevant stack/ML sections, not every historical report.
+
+Pin authorized isolated AI integration to the versioned internal contract candidate. Follow the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy) for dependent validation and active promotion.
 
 Organize real capabilities, not empty model folders. Receive/return validated structured IO. AI has no business DB writes or lifecycle authority; it never owns business state, experiment identity or Job transitions. Provider SDK/types remain behind adapters and outside domain/public DTOs. Audit factory, port, adapter, caller, prompt/context and grounding/claim safety.
 

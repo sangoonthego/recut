@@ -23,14 +23,9 @@ generated_paths: []
 supporting_changes: []
 required_reading:
   - AGENTS.md
-  - docs/architecture/agent-execution-policy.md
   - docs/architecture/app-architecture.md
-  - docs/architecture/code-organization.md
-  - docs/implementation/ownership.md
   - contracts/README.md
-  - docs/implementation/slices/README.md
   - docs/product/pipeline-contract.md
-  - docs/engineering/development-conventions.md
   - docs/engineering/tech-stack.md
   - docs/report/current-state.md
   - tasks/README.md
@@ -116,6 +111,12 @@ are reported with evidence. Current-state reflects the verified final state.
 Use the standard task fields from tasks/README.md and distinguish task-local
 edits from the initial dirty work. Local scope baselines exclude ignored output
 and do not attest to semantics, external browser state or npm registry behavior.
+
+## Active teamwork summary
+
+Documentation maintenance refreshed the reading list after source consolidation.
+The original reading list is retained at `f49dcada6560ee318210cecd15c8bc0747d59df6`.
+The recorded completion and verification are preserved in Run Evidence and Final Report below.
 
 ## Run Evidence
 

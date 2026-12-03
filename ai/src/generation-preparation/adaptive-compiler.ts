@@ -8,13 +8,23 @@ export interface GenerationPromptProvider {
   compile(context: AdaptiveContext): Promise<unknown>;
 }
 function conflictingMotion(instruction: string, generated: string): boolean {
-  const kinds = [/\b(?:static|locked.off|stationary)\b/i, /\b(?:dolly|push.in|pull.out)\b/i, /\borbit\b/i,
-    /\bpan(?:ning)?\b/i, /\btilt(?:ing)?\b/i, /\bzoom\b/i, /\btrack(?:ing)?\b/i, /\bhandheld\b/i];
+  const kinds = [
+    /\b(?:static|locked.off|stationary)\b|cố định|góc tĩnh|máy tĩnh/i,
+    /\b(?:dolly|push.in|pull.out)\b|đẩy máy|tiến máy|lùi máy/i,
+    /\borbit\b|xoay\s*\d*°?|vòng quanh/i,
+    /\bpan(?:ning)?\b|lia\s*(?:máy|ngang)|quét ngang/i,
+    /\btilt(?:ing)?\b|nghiêng máy/i,
+    /\bzoom\b|phóng to|thu nhỏ/i,
+    /\btrack(?:ing)?\b|đi theo|theo sát/i,
+    /\bhandheld\b|cầm tay/i,
+  ];
   const approved = kinds.map((re, i) => re.test(instruction) ? i : -1).filter(i => i !== -1);
   if (approved.length && kinds.some((re, i) => re.test(generated) && !approved.includes(i))) return true;
   return [['left', 'right'], ['up', 'down'], ['push.in', 'pull.out']].some(([a, b]) =>
     new RegExp(`\\b${a}\\b`, 'i').test(instruction) && new RegExp(`\\b${b}\\b`, 'i').test(generated)
-    || new RegExp(`\\b${b}\\b`, 'i').test(instruction) && new RegExp(`\\b${a}\\b`, 'i').test(generated));
+    && !new RegExp(`\\b${b}\\b`, 'i').test(instruction)
+    || new RegExp(`\\b${b}\\b`, 'i').test(instruction) && new RegExp(`\\b${a}\\b`, 'i').test(generated)
+    && !new RegExp(`\\b${a}\\b`, 'i').test(instruction));
 }
 
 function acceptDraft(context: AdaptiveContext, raw: unknown) {
@@ -40,8 +50,17 @@ function acceptDraft(context: AdaptiveContext, raw: unknown) {
     if (!scene.productDirection.visible && /\b(product|bottle|tube|dropper|packaging|brand)\b/i.test(visual
       .replace(/\b(?:no|without)(?: the)? product(?: visible)?\b/gi, '')))
       throw new GenerationError('GEN_VISIBILITY_CONFLICT');
-    for (const injected of ['slow motion', 'splash', 'lens flare', 'luxury', 'product rotation', 'handheld', 'studio'])
-      if (visual.toLowerCase().includes(injected) && !approved.toLowerCase().includes(injected)) throw new GenerationError('GEN_STYLE_INJECTION');
+    const styleAliases: ReadonlyArray<[string, RegExp]> = [
+      ['slow motion', /\bslow motion\b|quay chậm|chuyển động chậm/i],
+      ['splash', /\bsplash\b|bắn nước|tóe nước/i],
+      ['lens flare', /\blens flare\b|lóe sáng ống kính/i],
+      ['luxury', /\bluxury\b|cao cấp|sang trọng/i],
+      ['product rotation', /\bproduct rotation\b|xoay\s+(?:chai|sản phẩm)/i],
+      ['handheld', /\bhandheld\b|cầm tay/i],
+      ['studio', /\bstudio\b|phòng chụp/i],
+    ];
+    for (const [injected, allowedPattern] of styleAliases)
+      if (visual.toLowerCase().includes(injected) && !allowedPattern.test(approved)) throw new GenerationError('GEN_STYLE_INJECTION');
   });
   return draft;
 }
