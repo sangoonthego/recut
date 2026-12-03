@@ -411,7 +411,7 @@ Persist job IDs for refresh recovery, not imaginary progress or success.
 
 1. Start from the human prompt or an existing approved record. Follow AGENTS, ownership and protected paths, and audit the relevant callers and fixtures. Routine work has no task file prerequisite.
 2. Identify the topic SOT and mark current vs proposed behavior; review the dirty baseline.
-3. Prepare authorized additive API/AI drafts on the branch. Validate, generate and review compatibility before merge or activation. Use an approved successor for frozen semantic changes and explicit scope for cross-owner implementation.
+3. Pin authorized isolated work to a versioned API/AI candidate. Validate and regenerate affected types. Follow the [contract lifecycle](../../contracts/README.md#lifecycle-and-mutation-policy) for active successors and affected-owner review. Cross-owner implementation requires explicit scope.
 4. Before behavioral BE code, complete the [Test Contract](../quality/qa-strategy.md#backend-testcase-workflow),
    author/reuse Case-ID automated tests and run the pre-change baseline. Implement against those
    approved expectations; source changes, not implementation convenience, justify oracle updates.

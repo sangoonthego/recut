@@ -4,8 +4,10 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import openapiTS, { astToString } from 'openapi-typescript';
 import ts from 'typescript';
 import {
+  assertGeneratedCurrent,
   contractDigest,
   publicOperationInventory,
   assertRouteCoverage,
@@ -202,6 +204,81 @@ test('REG-TC-002: planned operation with matching digest => contract-only, no ro
   assert.ok(inventory.contractOnly.includes(`GET ${path}`));
   assert.doesNotThrow(() => assertRouteCoverage(baselineServerRoutes, doc, manifest, undefined, registry));
   assert.doesNotThrow(() => assertRouteCoverage([...baselineServerRoutes, `GET ${path}`], doc, manifest, undefined, registry));
+});
+
+test('a planned candidate supports isolated FE, BE and AI checks and detects dependent revision drift', async () => {
+  const publicCandidate = clone(baselinePublicDoc);
+  const internalCandidate = clone(internalDocument);
+  const path = '/api/v1/projects/{projectId}/example-draft';
+  const taskId = 'EXAMPLE-CONTRACT-01';
+  const operation = makePlannedOperation(taskId, 'getExampleDraft');
+  const shape = {
+    type: 'object', additionalProperties: false,
+    properties: { value: { type: 'string' } }, required: ['value'],
+  };
+  const publicName = 'ExampleCandidateInput';
+  const internalName = 'ExampleCandidateCapabilityInput';
+  publicCandidate.components.schemas[publicName] = shape;
+  internalCandidate.components.schemas[internalName] = clone(shape);
+  operation.responses[200].content['application/json'].schema = { $ref: '#/components/schemas/' + publicName };
+  publicCandidate.paths[path] = { get: operation };
+  const registry = { entries: [{
+    taskId, status: 'planned',
+    operations: [{ method: 'GET', path, operationId: operation.operationId, digest: contractDigest(operation) }],
+    components: { public: { [publicName]: contractDigest(shape) }, internal: { [internalName]: contractDigest(shape) } },
+  }] };
+  const verify = doc => validateControlScriptFreeze(
+    foundation, doc, internalCandidate, manifest, undefined, undefined, undefined, undefined, undefined, registry,
+  );
+  assert.doesNotThrow(() => verify(publicCandidate));
+
+  const generate = async (name, schema) => astToString(await openapiTS({
+    openapi: '3.1.0', info: { title: 'Isolated candidate projection', version: '1' },
+    paths: {}, components: { schemas: { [name]: schema } },
+  }));
+  const publicTypes = await generate(publicName, shape);
+  const internalTypes = await generate(internalName, internalCandidate.components.schemas[internalName]);
+  const revised = clone(publicCandidate);
+  revised.components.schemas[publicName].properties.value.type = 'number';
+  assert.throws(() => verify(revised), /Frozen component mapping drift: ExampleCandidateInput/);
+  const revisedTypes = await generate(publicName, revised.components.schemas[publicName]);
+  assert.throws(() => assertGeneratedCurrent('public candidate', publicTypes, revisedTypes), /types are stale/);
+
+  withTempServerTree({
+    example: 'export function registerExampleRoutes(app) { app.get("/api/v1/projects/:projectId/example-draft", async () => {}); }',
+  }, root => {
+    const routes = scanServerRoutes(root, parseFastifyRoutes);
+    const key = 'GET ' + path;
+    assert.ok(routes.includes(key));
+    assert.doesNotThrow(() => assertRouteCoverage(routes, publicCandidate, manifest, undefined, registry));
+    const inventory = publicOperationInventory(publicCandidate, manifest, undefined, registry);
+    assert.ok(inventory.contractOnly.includes(key));
+    assert.ok(!inventory.implemented.includes(key));
+    assert.equal(registry.entries[0].status, 'planned');
+
+    const write = (file, value) => writeFileSync(join(root, file), value);
+    write('public.ts', publicTypes);
+    write('internal.ts', internalTypes);
+    write('frontend.ts', [
+      'import type { components } from "./public";',
+      'export const value: components["schemas"]["ExampleCandidateInput"] = { value: "candidate" };',
+    ].join('\n'));
+    write('backend.ts', [
+      'import type { components as Public } from "./public";',
+      'import type { components as Internal } from "./internal";',
+      'export function map(value: Public["schemas"]["ExampleCandidateInput"]): Internal["schemas"]["ExampleCandidateCapabilityInput"] { return value; }',
+    ].join('\n'));
+    write('ai.ts', [
+      'import type { components } from "./internal";',
+      'export const compute = (input: components["schemas"]["ExampleCandidateCapabilityInput"]) => input.value.length;',
+    ].join('\n'));
+    const files = ['frontend.ts', 'backend.ts', 'ai.ts'].map(file => join(root, file));
+    const checkTypes = () => ts.getPreEmitDiagnostics(ts.createProgram(files, { noEmit: true, strict: true, types: [] }));
+    assert.deepEqual(checkTypes(), []);
+    write('public.ts', revisedTypes);
+    const affected = checkTypes().map(diagnostic => diagnostic.file?.fileName.split(/[\\/]/).at(-1));
+    assert.deepEqual([...new Set(affected)].sort(), ['backend.ts', 'frontend.ts']);
+  });
 });
 
 test('REG-TC-003: marker without a registry entry => Unreviewed contract-only operation', () => {

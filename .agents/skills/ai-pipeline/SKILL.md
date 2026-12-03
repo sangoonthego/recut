@@ -13,6 +13,8 @@ Read [global AGENTS](../../../AGENTS.md) and the human task prompt or existing a
 
 Explicitly load AI guide relevant capability/provider handoff, architecture boundaries and complete internal-ai/foundation schemas. For research/runtime choices load relevant stack/ML sections, not every historical report.
 
+Pin authorized isolated AI integration to the versioned internal contract candidate. Follow the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy) for dependent validation and active promotion.
+
 Organize real capabilities, not empty model folders. Receive/return validated structured IO. AI has no business DB writes or lifecycle authority; it never owns business state, experiment identity or Job transitions. Provider SDK/types remain behind adapters and outside domain/public DTOs. Audit factory, port, adapter, caller, prompt/context and grounding/claim safety.
 
 Capture trusted provider/model/prompt/config versions, exact input digest, execution timestamp and simulation status. Canonical validation follows vendor projection; valid schema is not semantic/clinical safety. No fake fallback silently replacing a real failure. Distinguish MOCK VERIFIED, LIVE API VERIFIED, CONTENT QUALITY REVIEWED and BE E2E; HTTP rejection proves no entitlement/schema/cost success.

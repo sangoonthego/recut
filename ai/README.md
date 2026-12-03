@@ -4,6 +4,9 @@ The AI boundary exposes stateless, structured capabilities. It does not own proj
 business persistence, experiment identity or job transitions. Backend workflows validate AI
 output and decide whether it may become a business artifact.
 
+Authorized isolated integration work can use a pinned internal contract candidate. Follow the
+[contract lifecycle](../contracts/README.md#lifecycle-and-mutation-policy) for verification and shared integration.
+
 ## Current implementation
 
 The subsystem is TypeScript-only and runs in process through a backend integration adapter.

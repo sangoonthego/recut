@@ -27,8 +27,8 @@ Task body sections: Objective, Context, Audit Before Change, Scope, Out of Scope
 Protected Paths, Implementation Requirements, Stop Conditions, Validation Commands, Acceptance
 Criteria, Final Report Format. Prose/metadata must agree with approved intent; record support rather
 than silently widening objective, hard protections, contract or cross-layer flags.
-Referenced contracts should be pinned to the frozen revision in Context/requirements before
-independent implementation. No missing endpoint may be invented by an implementation task.
+Pin the exact contract dependency in Context/requirements. Authorized isolated work can use a
+versioned candidate. Shared active integration follows the [contract lifecycle](../contracts/README.md#lifecycle-and-mutation-policy).
 
 Behavior-changing BE tasks additionally require a **Test Contract** section before product code:
 inline case matrix or an explicit case-document link, pinned sources, Given/When/Then, expected

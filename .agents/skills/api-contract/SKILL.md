@@ -15,7 +15,7 @@ Explicitly load contracts registry/lifecycle, affected frozen sources, feature s
 
 Public OpenAPI owns HTTP IO; internal AI OpenAPI/shared JSON Schema owns capability IO. Generated DTOs are derived, never hand-edited or duplicated. Target domain excludes generated transport types; adapters map wire↔application/domain↔persistence. Existing DTO-coupled repository seams are documented legacy.
 
-Identify affected consumers before editing schemas and checking generated output. An authorized additive draft can be prepared and checked locally. Existing operation/definition semantics and approval pins still apply. Obtain affected-owner review before merge or activation. Potentially breaking changes, including wider response enums/unions and security changes, need an approved compatibility or successor plan.
+Identify affected consumers before editing schemas and checking generated output. Pin explicitly authorized isolated work to the candidate revision. Follow the [contract lifecycle](../../../contracts/README.md#lifecycle-and-mutation-policy) for dependent revalidation, affected-owner review and active promotion. Preserve existing operation semantics and approval pins. Wider response enums or unions and security changes require compatibility and successor review before promotion.
 
 Runtime validation and business invariants remain required beyond generated types. Preserve old operations, security/components, failure envelopes, job identity and intentional generated protections.
 

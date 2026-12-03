@@ -51,7 +51,7 @@ server/src/
 
 ## How to Implement a New Feature
 
-Control Script MVP IMPLEMENTED: `modules/control-script/` holds `domain`, `application/{use-cases,ports}` and HTTP/persistence/AI adapters, wired in `app/composition`; tests: `tests/*.test.ts`, `tests/database/`. Its contract-only freeze tag is historical; consent/replay/takeover stay FUTURE. Test Contract/baseline first; frozen contracts, no invented endpoints.
+Control Script MVP IMPLEMENTED in `modules/control-script/`, wired in `app/composition`. Tests: `tests/*.test.ts`, `tests/database/`. The contract-only freeze tag is historical. Consent/replay/takeover stay FUTURE. Test Contract and baseline first. Pin authorized isolated work to a candidate under the [contract lifecycle](../contracts/README.md#lifecycle-and-mutation-policy).
 
 ## Dependency Rules
 

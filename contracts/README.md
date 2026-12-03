@@ -170,29 +170,36 @@ feature G1 remain unapproved. Historical in-memory witnesses are not the active 
 
 ## Lifecycle and mutation policy
 
-**DRAFT → REVIEW → FROZEN → SUPERSEDED**.
+**DRAFT → REVIEW → FROZEN → SUPERSEDED** describes approval of a contract revision. Delivery and runtime activation have separate gates.
 
-- DRAFT: exploratory proposal, not a safe independent implementation dependency.
-- REVIEW: affected owners review semantics, representations, security, compatibility and evidence.
-- FROZEN: approved immutable revision/commit; BE/FE/AI implementation may depend on it. Record
-  source path, exact revision, affected consumers, approvers and validation in the CONTRACT task.
-- SUPERSEDED: historical approved revision replaced by a reviewed successor; preserve provenance,
-  compatibility/migration policy and references to both versions.
+- **DRAFT** is a candidate that can support explicitly authorized, isolated and reversible FE, BE or AI implementation once versioned.
+- **REVIEW** evaluates the candidate's semantics, security, compatibility and verification with the affected owners. Isolated implementation may continue during review.
+- **FROZEN** records an approved immutable revision. Keep the exact revision, scope, affected consumers, approvers and evidence in the PR or existing freeze record. Reuse valid approval for the same revision and scope.
+- **SUPERSEDED** preserves the earlier approved revision, evidence and compatibility policy alongside its approved successor.
 
-Prepare additive changes on an authorized working branch and run the executable checks before PR review. Record affected consumers, compatibility evidence and the rollout in the PR. Obtain affected-owner review before merge or activation. Changes to existing frozen semantics, required fields, closed response schemas, response enums or unions, types, or authentication can break consumers. Use an explicitly approved compatible evolution or narrow successor for those changes. Preserve the historical approved revision and its evidence.
+Pin isolated work to the exact Git revision of the candidate's canonical sources and generated artifacts. Identify any dependent local diff and record the pin in chat or the PR. Validate the schemas, generated output, boundaries, security and affected behavior. If the candidate changes, reconcile the affected implementation, regenerate as needed and rerun the affected checks. Material changes require fresh review of the impacted scope.
+
+A planned registration may enter a shared branch through its applicable review while remaining contract-only. Before integrating implementation that depends on new active wire behavior, obtain affected-owner approval for the exact revision and meet its compatibility and freeze requirements. Review only affected owners. Preserve frozen definitions and approval pins. Required fields, closed response enums or unions, type changes and authentication can break consumers, including apparently additive changes. Prepare a proposed successor on an isolated branch and use the approved successor process for active promotion. A feature flag cannot make an incompatible active contract compatible.
+
+Keep active contracts, shared runtime behavior and production resources protected during isolated work. Require independent execution authority for production admission, workers, paid inference, storage and migration deployment. Local checks and CI establish technical evidence. Affected-owner approval comes from the trusted review process.
 
 The live foundation compatibility check pins the approved root and existing definitions semantically. A registered new definition can be added without rewriting old whole-file digests. Inventory, schema compilation, operation/security pins and generated drift checks remain active. The Admin schema and other frozen sources keep their existing successor rules.
 
-Workflow: feature/slice → CONTRACT review/freeze → narrow BE/FE/AI tasks → explicit INTEGRATION
-→ E2E → current-state. Validate canonical sources, regenerate authorized outputs and drift-check;
-never hand-edit generated types. Dataset/research IO and DB design need their own approved scope,
-not guessed mappings from the public API. No actual dataset contract is created here.
+Workflow: versioned candidate → authorized isolated implementation → executable verification →
+affected-owner review and immutable approval where required → controlled integration → separate runtime
+activation. Regenerate affected types from canonical sources. Dataset/research IO and DB design still need
+their own approved scope.
 
 ### Delivery registry and operation lifecycle: planned → delivered
 
 Use one delivery registry entry for additive contracts (public operations, foundation `$defs`, and public/internal OpenAPI components). The entry pins the wire proposal and records route delivery (`{ taskId, status: "planned" | "delivered", operations, definitions, components }`). `taskId` is a stable identifier and requires no task file. A planned entry on a branch communicates draft delivery status. It supplies neither owner review nor runtime activation authority:
 1. **Planned (`status: "planned"`, contract-only)**: A CONTRACT task adds the definitions/components/operations, marks each planned public operation with `x-recut-delivery: { taskId, status: "contract-only" }`, and records an entry in `contracts/delivery-registry.json` with `status: "planned"` and `contractDigest` hashes (operation digests include `x-recut-delivery`). `validateControlScriptFreeze` and `publicOperationInventory` extend expected inventories by the registered names, verify digests, reject collisions/duplicates, and count planned operations as `contractOnly` without requiring a backend route.
 2. **Delivered (`status: "delivered"`, implemented)**: In a reviewed CONTRACT change upon backend delivery, the `x-recut-delivery` marker is removed from `openapi/public.json`, the registry entry's `status` is flipped from `"planned"` to `"delivered"` (entry is retained, never deleted), and the operation digest is updated to the marker-free operation. The operation counts as `implemented` and requires a registered route in `server/src/fastify-app.ts` or a module `routes.ts`.
+
+An isolated implementation or test route can coexist with a planned entry. Route coverage verifies
+registered and required paths, including planned paths when present. Coverage does not prove
+route reachability, review, delivery or production authorization. Keep candidate behavior isolated
+and fail closed at the runtime boundary until it is authorized.
 
 Standalone schema files (`product-media-v1.json`, `generation-context-v1.json`) are validated independently alongside `foundation.json` and are referenced directly by OpenAPI components (`../schemas/product-media-v1.json#/$defs/<Name>`). Because `delivery-registry.json`'s `definitions` field binds only `foundation.json` `$defs`, additive contracts introducing standalone schemas leave `definitions: {}` empty in their registry entries and register their component projections under `components.public`.
 
@@ -258,7 +265,7 @@ The manifest's authority text preserves its M1 history; its `approval` records t
 REVIEW forbids `approval`; FROZEN requires matching external lifecycle pin and
 `approval { revision, semanticDigest, approvedAt }`. The semantic digest covers the manifest
 excluding only `status`, `approval`, `semanticDigest`; whole-schema, operation, definition and component digests
-bind the source. Consumer tasks must cite this frozen revision/digest; freeze is not runtime delivery.
+bind the source. Consumers of active Admin v1 cite this frozen revision/digest. Isolated successor work pins its candidate under the lifecycle above.
 
 Validation combines OpenAPI structure/ref checks with eager Ajv compilation of every shared definition
 and OpenAPI component/inline schema root. Generation remains derived; check compares normalized-newline
@@ -555,7 +562,7 @@ consumer update before NEW Script jobs activate. No existing Profile/Angle Job s
   database columns and current-state cannot reverse that authority.
 - Validate untrusted inputs and outputs, map private fields explicitly, preserve artifact identity,
   lineage and honest simulation provenance. No performance prediction or causal truth is invented.
-- Contract evolution is an approved CONTRACT task, not a compile-fix shortcut. Do not invent future endpoints.
+- Contract source edits require explicit contract scope. Keep compile fixes within the defined wire.
 
 ### Authority Model
 
@@ -813,8 +820,8 @@ Legacy failed-Profile cancellation incompatibility is documented below; not repa
 
 - Current URL major is v1; OpenAPI is 3.1.0 and spec info.version is 0.1.0.
   These are not profile/setup versions, angle batch numbers or provenance model/prompt versions.
-- Record an approved source revision, affected consumers and compatibility evidence in CONTRACT tasks.
-  Do not claim semantic-version automation or an existing deprecation service.
+- Record the candidate revision and affected consumers as described in the [contract lifecycle](#lifecycle-and-mutation-policy).
+  Preserve compatibility evidence and approvals with the reviewed revision. Semantic-version automation and a deprecation service are unavailable.
 - Each immutable approved artifact keeps identity/version/context/provenance. Public representation
   evolution does not rewrite accepted DB history or approved artifact references.
 - Breaking evolution needs affected-owner review, coordinated migration/adapter or a new major
@@ -978,8 +985,9 @@ slices into a new documentation tree:
 | All Generation/Optimizer semantics | [Pipeline contract](../docs/product/pipeline-contract.md) |
 
 Future slice checklist: Objective → Inputs/Outputs → Semantics/Invariants → Non-goals → Contract
-references → Ownership → Acceptance → Integration expectations. A missing contract/freeze is a
-dependency to resolve before independent implementation, not a license to design another layer.
+references → Ownership → Acceptance → Integration expectations. Resolve missing wire definitions
+within authorized contract scope. Isolated dependent implementation uses a versioned candidate.
+Active integration follows the approval and freeze requirements above.
 Control Script V1 has a CS-CONTRACT-01 freeze (contract-only tag at freeze); the backend runtime is implemented by CS-BE-01,
 not by this registry or FOUNDATION-01, and the frontend editor and later stages are pending.
 
