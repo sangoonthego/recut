@@ -18,6 +18,11 @@ export class CreativeAngleStateError extends Error {
     super('Creative Angle state does not allow this operation.');
   }
 }
+export interface AngleFailureDiagnostic {
+  category: string;
+  issues?: Array<{ dimension: string; path: string }>;
+}
+
 export interface CreativeAngleRepository {
   getState(projectId: string, ownerId: string): Promise<AngleDto['CreativeAngleState']>;
   start(projectId: string, ownerId: string, key: string): Promise<AngleJob>;
@@ -28,5 +33,6 @@ export interface CreativeAngleRepository {
   recover(): Promise<number>;
   beginRun(job: AngleJob, descriptor: ProductIntelligenceProvider['descriptor']): Promise<string>;
   complete(job: AngleJob, runId: string, output: AngleOutput, latencyMs: number): Promise<void>;
-  fail(job: AngleJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number): Promise<void>;
+  fail(job: AngleJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number,
+    diagnostic?: AngleFailureDiagnostic): Promise<void>;
 }

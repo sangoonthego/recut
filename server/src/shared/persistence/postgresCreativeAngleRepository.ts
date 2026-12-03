@@ -240,10 +240,16 @@ export class PostgresCreativeAngleRepository implements CreativeAngleRepository 
     });
   }
 
-  async fail(job: AngleJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number) {
+  async fail(job: AngleJob, runId: string | undefined, code: string, retryable: boolean, latencyMs: number,
+    diagnostic?: { category: string; issues?: Array<{ dimension: string; path: string }> }) {
     await this.database.transaction(async tx => {
-      if (runId) await tx.update(aiRuns).set({ status: 'failed', errorCode: code, latencyMs, completedAt: new Date() })
-        .where(and(eq(aiRuns.id, runId), eq(aiRuns.status, 'running')));
+      if (runId) {
+        const configUpdate = diagnostic
+          ? { config: sql`coalesce(${aiRuns.config}, '{}'::jsonb) || ${JSON.stringify({ failureDiagnostic: diagnostic })}::jsonb` }
+          : {};
+        await tx.update(aiRuns).set({ status: 'failed', errorCode: code, latencyMs, completedAt: new Date(), ...configUpdate })
+          .where(and(eq(aiRuns.id, runId), eq(aiRuns.status, 'running')));
+      }
       const final = !retryable || job.snapshot.attempt >= job.maxAttempts;
       await tx.update(jobs).set({ status: final ? 'FAILED_FINAL' : 'FAILED_RETRYABLE', stage: null,
         errorCode: code, errorMessage: 'Creative Angle generation could not complete.', updatedAt: new Date(), completedAt: final ? new Date() : null })

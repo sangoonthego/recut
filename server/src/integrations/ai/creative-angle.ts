@@ -5,7 +5,7 @@ import { generateCreativeAngles, angleBenefit, riskyAngleClaim, eligibleAngleTyp
   qwenAngleTemplate } from '../../../../ai/capabilities/creative-angle-generation';
 import { QwenCreativeAngleProvider } from '../../../../ai/providers/creative-angle-qwen';
 import { withAvailability } from '../../../../ai/providers/qwen-chat';
-import { CreativeAngleError, evaluateCreativeAngleQuality, usesAuthoredAngleReasons } from '../../../../ai/capabilities/creative-angle-real';
+import { CreativeAngleError, evaluateCreativeAngleQuality, usesAuthoredAngleReasons, type CreativeAngleDiagnostic } from '../../../../ai/capabilities/creative-angle-real';
 import { validateContract } from '../../../../contracts/runtime';
 import { AppError } from '../../shared/errors';
 import type { ProductIntelligenceProvider } from './product-intelligence';
@@ -52,13 +52,19 @@ export async function executeValidatedCreativeAngles(provider: CreativeAngleProv
   catch (error) {
     if (error instanceof CreativeAngleError && !error.transient) {
       const code = error.kind === 'provider-configuration' ? 'AI_PROVIDER_CONFIGURATION' : 'AI_ANGLE_GROUNDING_INVALID';
-      throw withAvailability(new AppError(422, code, 'Creative Angle output was rejected.'), error);
+      const appError = withAvailability(new AppError(422, code, 'Creative Angle output was rejected.'), error);
+      if (error.diagnostic) Object.assign(appError, { angleDiagnostic: error.diagnostic });
+      throw appError;
     }
     throw error;
   }
   validateContract('CreativeAngleGenerationResult', output);
   const result = output as AngleOutput;
-  const fail = () => { throw new AppError(422, 'AI_ANGLE_GROUNDING_INVALID', 'Creative Angle output was rejected.'); };
+  const fail = (diagnostic?: CreativeAngleDiagnostic): never => {
+    const appError = new AppError(422, 'AI_ANGLE_GROUNDING_INVALID', 'Creative Angle output was rejected.');
+    if (diagnostic) Object.assign(appError, { angleDiagnostic: diagnostic });
+    throw appError;
+  };
   if (result.taskId !== input.taskId || input.setup.projectId !== input.projectId || input.setup.status !== 'approved') fail();
   const expectedDigest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const p = result.provenance;
@@ -75,20 +81,28 @@ export async function executeValidatedCreativeAngles(provider: CreativeAngleProv
   const eligible = qwenSelection ? eligibleAngleTypes(input) : [];
   const english = qwenSelection && /^en(?:[-_]|$)/i.test(input.setup.language);
   const authoredReasons = usesAuthoredAngleReasons(d);
-  if (authoredReasons && evaluateCreativeAngleQuality(input, result).length) fail();
+  if (authoredReasons) {
+    const qualityIssues = evaluateCreativeAngleQuality(input, result);
+    if (qualityIssues.length) fail({ category: 'quality-invalid', issues: qualityIssues.slice(0, 12) });
+  }
   const allowedPromise = english
     ? benefit ? `Explore the stated benefit: ${benefit}` : 'Explore the product before deciding; there is not enough evidence for an efficacy promise.'
     : benefit ? `Hướng tìm hiểu: ${benefit}` : 'Tìm hiểu sản phẩm trước khi quyết định; chưa đủ bằng chứng để hứa hẹn hiệu quả.';
   for (const c of result.candidates) {
-    if (qwenSelection && !eligible.includes(c.angleType)) fail();
+    if (qwenSelection && !eligible.includes(c.angleType)) fail({ category: 'ineligible-angle-type' });
     const groundedTemplate = qwenSelection ? qwenAngleTemplate(input, c.angleType)
       : policy.candidates.find(candidate => candidate.angleType === c.angleType);
-    const expected = authoredReasons && groundedTemplate ? { ...groundedTemplate, whyFits: c.whyFits } : groundedTemplate;
-    if (!expected || !isDeepStrictEqual(c, expected)) fail();
+    const expected = authoredReasons && groundedTemplate
+      ? { ...groundedTemplate, title: c.title, targetProblem: c.targetProblem, hookDirection: c.hookDirection,
+        proofDirection: c.proofDirection, emotionalDriver: c.emotionalDriver, whyFits: c.whyFits }
+      : groundedTemplate;
+    if (!expected || !isDeepStrictEqual(c, expected)) fail({ category: 'template-safety-mismatch' });
     const expectedProductRole = english ? `Product introduced: ${input.profile.facts.name}`
       : `Sản phẩm được giới thiệu: ${input.profile.facts.name}`;
-    if (c.corePromise !== allowedPromise || c.productRole !== expectedProductRole) fail();
-    if (riskyAngleClaim.test([c.targetProblem, c.corePromise, c.hookDirection, c.proofDirection, c.emotionalDriver, c.whyFits, c.title].join(' '))) fail();
+    if (c.corePromise !== allowedPromise || c.productRole !== expectedProductRole) fail({ category: 'promise-or-role-mismatch' });
+    if (riskyAngleClaim.test([c.targetProblem, c.corePromise, c.hookDirection, c.proofDirection, c.emotionalDriver, c.whyFits, c.title].join(' '))) {
+      fail({ category: 'risky-claim-detected' });
+    }
     const expectedReason = qwenSelection
       ? english
         ? 'Based on the confirmed user-supplied profile; no independent observed result is available.'

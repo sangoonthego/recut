@@ -24,6 +24,25 @@ function resolvePointer(root: unknown, pointer: string): { found: boolean; value
   return { found: true, value: current };
 }
 
+const NEGATED_PRODUCT_CUE = /(?:không|chưa|chưa có|không có|không hiện|chưa hiện|không thấy|chưa thấy|ngoài khung hình|ẩn)[^.,;!?]{0,28}(?:sản phẩm|chai|lọ|ống nhỏ giọt|nắp|nhãn|logo|bao bì|tuýp)|(?:without|no|hide|hidden|absent|off[- ]?screen)[^.,;!?]{0,28}(?:product|bottle|dropper|cap|label|logo|packaging|tube)|(?:product|bottle|packaging)[^.,;!?]{0,20}(?:not visible|hidden|off[- ]?screen|absent)/gi;
+const POSITIVE_PRODUCT_DEPICTION = /(?:^|[^\p{L}\p{N}])(?:chai|lọ|ống nhỏ giọt|nắp ống|nhãn chai|nhãn sản phẩm|logo|bao bì|tuýp|bottle|dropper|pipette|packaging|product label|product shot)(?=$|[^\p{L}\p{N}])/iu;
+const LIQUID_COLOR_HALLUCINATION = /(?:màu sắc\s+trong suốt|(?:chất lỏng|giọt(?:\s+serum)?|tinh chất|dung dịch|dòng chảy|liquid|drop(?:let)?s?|fluid)[^.,;!?]{0,36}(?:trong suốt|vàng nhạt|vàng óng|trắng đục|hồng nhạt|màu vàng|clear|transparent|milky|golden|amber[- ]tinted|yellowish)|(?:trong suốt|trắng đục|vàng óng|clear|transparent|milky)\s+(?:chất lỏng|tinh chất|dung dịch|serum|liquid|fluid|drop(?:let)?s?))/i;
+
+function isLiquidColorSupported(sources: ScriptSources, matched: string): boolean {
+  const facts = (sources.profile as { facts?: { summary?: string; benefits?: string[]; claims?: string[] } } | undefined)?.facts;
+  const setup = sources.setup as { notes?: string; creativeConstraints?: string[] } | undefined;
+  const supplied = [facts?.summary ?? '', ...(facts?.benefits ?? []), ...(facts?.claims ?? []),
+    setup?.notes ?? '', ...(setup?.creativeConstraints ?? [])].join(' ').toLowerCase();
+  const token = matched.toLowerCase().match(/trong suốt|vàng nhạt|vàng óng|trắng đục|hồng nhạt|màu vàng|clear|transparent|milky|golden|yellowish/)?.[0];
+  return Boolean(token && supplied.includes(token));
+}
+
+function contradictsProductHidden(visualDirection: string, cameraDirection: string, action: string): boolean {
+  if (action.trim().length > 0) return true;
+  const cleaned = `${visualDirection}. ${cameraDirection}`.replace(NEGATED_PRODUCT_CUE, ' ');
+  return POSITIVE_PRODUCT_DEPICTION.test(cleaned);
+}
+
 export function validateScriptContent(content: ScriptContent, setup: ScriptSetupSnapshot, sources: ScriptSources): void {
   const issues: { path: string; reason: string }[] = [];
   const issue = (path: string, reason: string) => { issues.push({ path, reason }); };
@@ -59,6 +78,10 @@ export function validateScriptContent(content: ScriptContent, setup: ScriptSetup
       issue(path + '/endSeconds', 'Must be after the start.');
     previousEnd = end;
     if (!scene.visualDirection.trim()) issue(path + '/visualDirection', 'Must be nonblank.');
+    if (!scene.productDirection.visible
+      && contradictsProductHidden(scene.visualDirection, scene.cameraDirection ?? '', scene.productDirection.action)) {
+      issue(path + '/productDirection/visible', 'Product visibility contradicts visual or camera direction.');
+    }
     visible ||= scene.productDirection.visible;
     if (!cta && (scene.isCTA || scene.functionalRole === 'CTA')) issue(path + '/isCTA', 'Setup has no CTA.');
     if (cta && scene.functionalRole === 'CTA' && !scene.isCTA) issue(path + '/isCTA', 'CTA role requires the CTA marker.');
@@ -82,6 +105,9 @@ export function validateScriptContent(content: ScriptContent, setup: ScriptSetup
     for (const [field, text] of Object.entries(fields)) {
       if (/chữa khỏi|điều trị dứt điểm|vĩnh viễn|100%|chứng minh lâm sàng/i.test(text))
         issue(path + '/' + field, 'Unsupported safety or clinical claim.');
+      const colorMatch = LIQUID_COLOR_HALLUCINATION.exec(text);
+      if (colorMatch && !isLiquidColorSupported(sources, colorMatch[0]))
+        issue(path + '/' + field, 'Unsupported unverified liquid color or appearance.');
     }
   }
   if (previousEnd !== undefined && duration !== undefined && previousEnd !== duration)

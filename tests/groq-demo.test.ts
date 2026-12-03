@@ -168,3 +168,109 @@ test('GROQ-005 rejects the unsupported END role observed in live output', async 
   content.scenes[0] = Object.assign({}, content.scenes[0], { functionalRole: 'END' as never });
   await assert.rejects(() => provider.generate(input));
 });
+
+test('WP2-01/WP3-01 Groq Angle propagates full product context, accepts distinct authored fields, and repairs sparse grounding once', async () => {
+  const { input } = realAngleFixture('moisturizer');
+  input.profile.facts.name = 'IMAGE MD restoring power-C serum';
+  input.profile.facts.brand = 'IMAGE MD';
+  input.profile.facts.summary = 'Chai serum thủy tinh trụ màu hổ phách 30 mL, nắp ống nhỏ giọt màu đen, nhãn xanh tím.';
+  input.profile.facts.targetAudience = 'Người trưởng thành tìm hiểu serum chăm sóc da hàng ngày';
+  input.profile.facts.benefits = [];
+  input.profile.facts.ingredients = [];
+  input.profile.facts.claims = [];
+  let calls = 0;
+  let capturedPayload: Record<string, unknown> | undefined;
+  const badAttempt = {
+    choices: [
+      { angleType: 'demo', title: 'Cận cảnh chai hổ phách', whyFits: 'Giới thiệu vitamin C trong chai thủy tinh hổ phách giúp làm sáng da ngay ở cảnh đầu.' },
+      { angleType: 'routine', title: 'Góc bàn chăm sóc', whyFits: 'Đặt sản phẩm trong góc chăm sóc hàng ngày để tạo cảm giác gần gũi và tinh tế.' },
+      { angleType: 'problem-solution', title: 'Chọn serum tinh gọn', whyFits: 'Mở bằng câu hỏi chọn serum phù hợp cho người bận rộn muốn tìm hiểu bao bì trước khi quyết định.' },
+    ],
+  };
+  const repairedAttempt = {
+    choices: [
+      {
+        angleType: 'demo',
+        title: 'Cận cảnh chai hổ phách & ống nhỏ giọt',
+        targetProblem: 'Người xem muốn quan sát trực quan thiết kế chai và đầu ống nhỏ giọt trước khi cân nhắc.',
+        hookDirection: 'Mở bằng cú máy macro chậm lướt qua thân chai thủy tinh hổ phách và nắp ống nhỏ giọt đen.',
+        proofDirection: 'Tập trung quay thật bao bì, nhãn xanh tím IMAGE MD và cơ chế ống nhỏ giọt gọn gàng.',
+        emotionalDriver: 'Sự tin cậy từ chi tiết chế tác tinh xảo',
+        whyFits: 'Khung hình cận cảnh tập trung vào chai thủy tinh hổ phách 30 mL và nắp ống nhỏ giọt đen giúp người xem nhận diện ngay sản phẩm cao cấp.',
+      },
+      {
+        angleType: 'routine',
+        title: 'Nhịp chăm sóc tối giản mỗi ngày',
+        targetProblem: 'Khán giả trưởng thành muốn hình dung chai serum hòa hợp thế nào trong không gian chăm sóc da hàng ngày.',
+        hookDirection: 'Mở khung hình trên bàn gương tối giản với ánh sáng ấm chạm lên thân chai thủy tinh hổ phách.',
+        proofDirection: 'Đặt sản phẩm trong bối cảnh bàn chăm sóc cá nhân gọn gàng, tập trung vào thiết kế bao bì.',
+        emotionalDriver: 'Cảm giác thư thái và tinh tế trong routine',
+        whyFits: 'Bối cảnh routine tối giản tôn lên sắc hổ phách của chai serum, phù hợp với khán giả trưởng thành yêu phong cách cao cấp.',
+      },
+      {
+        angleType: 'problem-solution',
+        title: 'Điểm cần xem trước khi chọn serum',
+        targetProblem: 'Người mới tìm hiểu serum thường băn khoăn nên quan sát chi tiết nào trên bao bì trước khi quyết định.',
+        hookDirection: 'Mở bằng câu hỏi ngắn về cách nhận diện thiết kế ống nhỏ giọt gọn gàng trên chai serum.',
+        proofDirection: 'Hiển thị rõ nhãn xanh tím IMAGE MD, dung tích 30 mL và đầu ống nhỏ giọt thực tế.',
+        emotionalDriver: 'Sự chủ động và minh bạch khi cân nhắc',
+        whyFits: 'Đặt câu hỏi trực diện kết hợp góc quay rõ nhãn và thiết kế ống nhỏ giọt giúp người xem có dữ liệu cụ thể để tìm hiểu tiếp.',
+      },
+    ],
+  };
+  const provider = new QwenCreativeAngleProvider({
+    apiKey: 'offline',
+    transport: 'groq',
+    fetch: async (_url, init) => {
+      calls++;
+      const body = JSON.parse(String(init?.body));
+      capturedPayload = JSON.parse(body.messages[1].content);
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(calls === 1 ? badAttempt : repairedAttempt) } }] });
+    },
+  });
+  const result = await executeValidatedCreativeAngles(provider, input);
+  assert.equal(calls, 2);
+  assert.equal((capturedPayload?.product as Record<string, unknown>)?.brand, 'IMAGE MD');
+  assert.match(String((capturedPayload?.product as Record<string, unknown>)?.summary), /ống nhỏ giọt/);
+  assert.equal((capturedPayload?.product as Record<string, unknown>)?.targetAudience, input.profile.facts.targetAudience);
+  assert.equal(result.candidates[0].title, 'Cận cảnh chai hổ phách & ống nhỏ giọt');
+  assert.match(result.candidates[0].hookDirection, /macro/i);
+  assert.equal(new Set(result.candidates.map(c => c.title)).size, 3);
+});
+
+test('WP3-03 Groq Control Script repairs visibility contradiction once and accepts legitimate short CTA repetition', async () => {
+  const input = controlScriptFixture('moisturizer');
+  const { snapshot } = createScriptSnapshot(input);
+  const { content } = await new DeterministicControlScriptProvider().generate(input);
+  const broken = structuredClone(content);
+  broken.scenes[0].productDirection = { visible: false, action: '' };
+  broken.scenes[0].visualDirection = 'Cận cảnh nắp ống nhỏ giọt và chai serum trên bàn đá.';
+  const fixed = structuredClone(content);
+  const ctaScene = fixed.scenes.find(s => s.isCTA)!;
+  ctaScene.voiceOver = input.setup.cta!;
+  ctaScene.onScreenText = input.setup.cta!;
+  let calls = 0;
+  const provider = new QwenControlScriptProvider({
+    apiKey: 'offline',
+    transport: 'groq',
+    fetch: async () => {
+      calls++;
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(calls === 1 ? broken : fixed) } }] });
+    },
+  });
+  const result = await provider.generate(input);
+  assert.equal(calls, 2);
+  validateScriptContent(result.content, snapshot.setup, snapshot);
+  // Short legitimate CTA repetition passes on attempt 1 without triggering repair
+  let cleanCalls = 0;
+  const cleanProvider = new QwenControlScriptProvider({
+    apiKey: 'offline',
+    transport: 'groq',
+    fetch: async () => {
+      cleanCalls++;
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(fixed) } }] });
+    },
+  });
+  await cleanProvider.generate(input);
+  assert.equal(cleanCalls, 1);
+});
