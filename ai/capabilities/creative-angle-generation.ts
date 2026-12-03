@@ -29,8 +29,16 @@ const englishDirections: typeof directions = {
   'problem-solution': { title: 'From question to consideration', hook: 'Open with a product choice question and show the information worth checking.', proof: 'Use only supplied product information; do not stage a result.', emotion: 'Support while considering choices', problem: 'There is not enough information yet to choose based on benefits.' },
 };
 
+function safeBenefits(input: Input): string[] {
+  return input.profile.facts.benefits.filter(value => !riskyAngleClaim.test(value) && value.length <= 500);
+}
+
+function safeIngredients(input: Input): string[] {
+  return input.profile.facts.ingredients.filter(value => !riskyAngleClaim.test(value) && value.length <= 200);
+}
+
 function safeIngredient(input: Input): string | undefined {
-  return input.profile.facts.ingredients.find(value => !riskyAngleClaim.test(value) && value.length <= 200);
+  return safeIngredients(input)[0];
 }
 
 export function eligibleAngleTypes(input: Input): Candidate['angleType'][] {
@@ -43,7 +51,8 @@ export function eligibleAngleTypes(input: Input): Candidate['angleType'][] {
 function templateCandidate(input: Input, angleType: Candidate['angleType'], qwen: boolean): Candidate {
   const facts = input.profile.facts;
   const benefit = angleBenefit(input);
-  const ingredient = safeIngredient(input);
+  const benefits = qwen ? safeBenefits(input).slice(0, 4) : (benefit ? [benefit] : []);
+  const ingredients = qwen ? safeIngredients(input).slice(0, 6) : (safeIngredient(input) ? [safeIngredient(input)!] : []);
   const english = qwen && /^en(?:[-_]|$)/i.test(input.setup.language);
   const direction = (english ? englishDirections : directions)[angleType];
   return {
@@ -67,9 +76,9 @@ function templateCandidate(input: Input, angleType: Candidate['angleType'], qwen
       { source: 'product-profile', field: 'name', value: facts.name },
       { source: 'creative-setup', field: 'platform', value: input.setup.platform },
       { source: 'creative-setup', field: 'objective', value: input.setup.objective },
-      ...(benefit ? [{ source: 'product-profile' as const, field: 'benefits' as const, value: benefit }] : []),
-      ...(angleType === 'ingredient' && ingredient
-        ? [{ source: 'product-profile' as const, field: 'ingredients' as const, value: ingredient }] : []),
+      ...benefits.map(value => ({ source: 'product-profile' as const, field: 'benefits' as const, value })),
+      ...(angleType === 'ingredient'
+        ? ingredients.map(value => ({ source: 'product-profile' as const, field: 'ingredients' as const, value })) : []),
     ],
   };
 }
