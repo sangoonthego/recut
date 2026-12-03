@@ -20,7 +20,26 @@ export type Attempt = {
   projectId: string;
   attemptId: string;
   snapshot: VideoSnapshot;
+  snapshotDigest: string;
+  preparation?: PreparedVideo;
 };
+
+/** Private, reproducible input for a worker. The Backend binds it to a reservation separately. */
+export type PreparedVideo = {
+  id: string;
+  jobId: string;
+  projectId: string;
+  snapshotDigest: string;
+  configurationDigest: string;
+  specDigest: string;
+  workflowDigest: string;
+  handoffDigest: string;
+  handoffJson: string;
+};
+
+export class VideoPreparationError extends Error {
+  constructor(readonly code: string, readonly retryable = false) { super(code); }
+}
 
 export type VideoArtifact = {
   assetId: string;
@@ -37,6 +56,7 @@ export type VerifiedVideo = VideoArtifact & {
   storageKey: string;
   generationSpecRef?: string;
   technicalHandoffRef?: string;
+  preparationId?: string;
 };
 
 export type ExecutionOutcome =
@@ -45,7 +65,7 @@ export type ExecutionOutcome =
   | { kind: 'failed' }
   | { kind: 'succeeded'; reference: string };
 
-export type ExecutionEvidence = { jobId: string; attemptId: string; outcome: ExecutionOutcome };
+export type ExecutionEvidence = { jobId: string; attemptId: string; preparationId?: string; outcome: ExecutionOutcome };
 
 export type VideoStatus = {
   jobId: string;

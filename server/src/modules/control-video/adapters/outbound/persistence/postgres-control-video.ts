@@ -4,17 +4,31 @@ import type { RecutDatabase } from '../../../../../infrastructure/database/clien
 import { assets, jobs, products, projects, scripts, users } from '../../../../../shared/database/schema';
 import type { VideoAdmission, VideoAttempts } from '../../../application/ports';
 import { VideoCommandError, videoJobType, type Attempt, type VerifiedVideo, type VideoArtifact,
-  type VideoRequest, type VideoSnapshot, type VideoStatus } from '../../../domain/model';
+  type PreparedVideo, type VideoRequest, type VideoSnapshot, type VideoStatus } from '../../../domain/model';
+import { videoDigest } from '../../../domain/preparation-digest';
 import { controlVideoRevocations } from './postgres-schema';
 
 export type VideoTransaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
 type Job = typeof jobs.$inferSelect;
 type Project = typeof projects.$inferSelect;
 type AttemptState = { id: string; expiresAt: string; phase: 'reserved' | 'submitting' | 'closed' };
+type PreparationRecord =
+  | { outcome: 'ready'; at: string; value: PreparedVideo; reusedFrom?: string }
+  | { outcome: 'failed'; at: string; code: string };
+type AttemptOutcome = {
+  kind: 'submission-authorized' | 'not-submitted' | 'failed' | 'succeeded';
+  at: string;
+  preparationId?: string;
+  publishedAssetId?: string;
+};
 type Payload = {
   ownerId: string;
   fingerprint: string;
   snapshot: VideoSnapshot;
+  snapshotDigest?: string;
+  preparationRequired?: boolean;
+  preparations?: Record<string, PreparationRecord>;
+  executionEvidence?: Record<string, AttemptOutcome>;
   attemptState?: AttemptState;
   attemptHistory?: string[];
 };
@@ -46,7 +60,37 @@ function validArtifact(job: Job, attempt: Attempt, value: VerifiedVideo): boolea
 }
 
 function attemptOf(job: Job, state: AttemptState): Attempt {
-  return { jobId: job.id, projectId: job.projectId, attemptId: state.id, snapshot: payloadOf(job).snapshot };
+  const payload = payloadOf(job);
+  const record = payload.preparations?.[state.id];
+  return { jobId: job.id, projectId: job.projectId, attemptId: state.id, snapshot: payload.snapshot,
+    snapshotDigest: payload.snapshotDigest ?? videoDigest(payload.snapshot),
+    ...(record?.outcome === 'ready' ? { preparation: record.value } : {}) };
+}
+
+function matchesSnapshot(job: Job, payload: Payload, attempt: Attempt): boolean {
+  const digest = videoDigest(payload.snapshot);
+  return job.id === attempt.jobId && job.projectId === attempt.projectId
+    && (payload.snapshotDigest ?? digest) === digest && attempt.snapshotDigest === digest
+    && videoDigest(attempt.snapshot) === digest;
+}
+
+function matchesPreparation(attempt: Attempt, value: PreparedVideo): boolean {
+  const { id, ...body } = value;
+  return Object.keys(value).length === 9
+    && value.jobId === attempt.jobId && value.projectId === attempt.projectId && value.snapshotDigest === attempt.snapshotDigest
+    && [id, value.configurationDigest, value.specDigest, value.workflowDigest, value.handoffDigest].every(hash => sha256.test(hash))
+    && typeof value.handoffJson === 'string' && value.handoffJson.length <= 2_000_000 && id === videoDigest(body);
+}
+
+function preparationFailure(payload: Payload, state: AttemptState, now: Date, code: string): Payload {
+  const record = payload.preparations?.[state.id];
+  return { ...payload, attemptState: { ...state, phase: 'closed' },
+    preparations: { ...payload.preparations, [state.id]: record ?? { outcome: 'failed', at: now.toISOString(), code } } };
+}
+
+function recordEvidence(payload: Payload, state: AttemptState, outcome: AttemptOutcome): Payload {
+  return { ...payload, attemptState: state,
+    executionEvidence: { ...payload.executionEvidence, [state.id]: outcome } };
 }
 
 function statusOf(job: Job, payload: Payload): VideoStatus {
@@ -117,7 +161,8 @@ function isUnresolved(job: Job, attempt: AttemptState | undefined, attemptId: st
 
 /** Project lock serializes admission, revocation and attempt transitions across processes. */
 export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
-  constructor(private readonly db: RecutDatabase, private readonly readSnapshot: SnapshotReader) {}
+  constructor(private readonly db: RecutDatabase, private readonly readSnapshot: SnapshotReader,
+    private readonly preparationRequired = false) {}
 
   async accept(ownerId: string, projectId: string, key: string, input: VideoRequest, enabled: boolean): Promise<string> {
     if (!uuid.test(projectId)) throw new VideoCommandError('NOT_FOUND');
@@ -157,7 +202,8 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
       const id = randomUUID();
       const now = await clock(tx);
       await tx.insert(jobs).values({ id, projectId, jobType: videoJobType, targetType: 'control-script',
-        targetId: input.scriptId, status: 'QUEUED', idempotencyKey: keyDigest, payload: { ownerId, fingerprint, snapshot },
+        targetId: input.scriptId, status: 'QUEUED', idempotencyKey: keyDigest,
+        payload: { ownerId, fingerprint, snapshot, snapshotDigest: videoDigest(snapshot), preparationRequired: this.preparationRequired },
         createdAt: now, updatedAt: now });
       return id;
     });
@@ -190,6 +236,7 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
   async reserve(jobId: string): Promise<Attempt | undefined> {
     return this.withJob<Attempt>(jobId, async (tx, job, project, payload) => {
       if (!['QUEUED', 'FAILED_RETRYABLE'].includes(job.status) || job.attempt >= job.maxAttempts) return undefined;
+      if (payload.preparationRequired && !this.preparationRequired) return undefined;
       if (job.status === 'FAILED_RETRYABLE' && await hasAdmissionBlock(tx, project.id)) return undefined;
       if (!await authorized(tx, project, payload)) {
         await fail(tx, job, payload, await clock(tx), false);
@@ -200,24 +247,82 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
         phase: 'reserved' };
       await tx.update(jobs).set({ status: 'RUNNING', attempt: job.attempt + 1, startedAt: now, updatedAt: now,
         completedAt: null, errorCode: null, errorMessage: null, stage: 'GENERATING',
-        payload: { ...payload, attemptState, attemptHistory: [...(payload.attemptHistory ?? []), attemptState.id] },
+        payload: { ...payload, preparationRequired: this.preparationRequired || Boolean(payload.preparationRequired),
+          attemptState, attemptHistory: [...(payload.attemptHistory ?? []), attemptState.id] },
       }).where(eq(jobs.id, job.id));
       return attemptOf(job, attemptState);
+    });
+  }
+
+  async reusablePreparation(attempt: Attempt, configurationDigest: string) {
+    return this.withJob(attempt.jobId, async (_tx, job, _project, payload) => {
+      const state = payload.attemptState;
+      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+        || !matchesSnapshot(job, payload, attempt)) return undefined;
+      for (const attemptId of [...(payload.attemptHistory ?? [])].reverse()) {
+        const record = payload.preparations?.[attemptId];
+        if (record?.outcome === 'ready' && record.value.configurationDigest === configurationDigest
+          && matchesPreparation(attempt, record.value)) return { attemptId, value: record.value };
+      }
+      return undefined;
+    });
+  }
+
+  async recordPreparation(attempt: Attempt, value: PreparedVideo, reusedFrom?: string): Promise<boolean> {
+    return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
+      const state = payload.attemptState;
+      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+        || payload.preparations?.[state.id] || !matchesSnapshot(job, payload, attempt) || !matchesPreparation(attempt, value)) return false;
+      const previous = reusedFrom ? payload.preparations?.[reusedFrom] : undefined;
+      if (reusedFrom && (previous?.outcome !== 'ready' || previous.value.id !== value.id)) return false;
+      const allowed = await authorized(tx, project, payload);
+      const now = await clock(tx);
+      if (!allowed || !(Date.parse(state.expiresAt) > now.getTime())) {
+        await fail(tx, job, preparationFailure(payload, state, now,
+          allowed ? 'VIDEO_PREPARATION_EXPIRED' : 'VIDEO_PREPARATION_UNAUTHORIZED'), now, allowed);
+        return false;
+      }
+      const record: PreparationRecord = { outcome: 'ready', at: now.toISOString(), value, ...(reusedFrom ? { reusedFrom } : {}) };
+      await tx.update(jobs).set({ payload: { ...payload, preparationRequired: true,
+        preparations: { ...payload.preparations, [state.id]: record } }, updatedAt: now }).where(eq(jobs.id, job.id));
+      return true;
+    }) ?? false;
+  }
+
+  async failPreparation(attempt: Attempt, code: string, retryable: boolean): Promise<void> {
+    await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
+      const state = payload.attemptState;
+      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+        || payload.preparations?.[state.id]) return;
+      const allowed = await authorized(tx, project, payload);
+      const now = await clock(tx);
+      const safeCode = /^(?:GEN|VIDEO)_[A-Z0-9_]{1,64}$/.test(code) ? code : 'VIDEO_PREPARATION_FAILED';
+      await fail(tx, job, preparationFailure(payload, state, now, safeCode), now, allowed && retryable);
     });
   }
 
   async authorizeSubmission(attempt: Attempt): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved') return false;
+      if (job.status !== 'RUNNING' || state?.id !== attempt.attemptId || state.phase !== 'reserved'
+        || !matchesSnapshot(job, payload, attempt)) return false;
+      const record = payload.preparations?.[state.id];
+      if ((this.preparationRequired || payload.preparationRequired || attempt.preparation)
+        && (record?.outcome !== 'ready' || !attempt.preparation || record.value.id !== attempt.preparation.id
+          || !matchesPreparation(attempt, attempt.preparation))) return false;
       const canSubmit = await authorized(tx, project, payload);
       const now = await clock(tx);
       if (!canSubmit || !(Date.parse(state.expiresAt) > now.getTime())) {
-        await fail(tx, job, { ...payload, attemptState: { ...state, phase: 'closed' } }, now, canSubmit);
+        const closed = payload.preparationRequired
+          ? preparationFailure(payload, state, now, canSubmit ? 'VIDEO_PREPARATION_EXPIRED' : 'VIDEO_PREPARATION_UNAUTHORIZED')
+          : { ...payload, attemptState: { ...state, phase: 'closed' as const } };
+        await fail(tx, job, closed, now, canSubmit);
         return false;
       }
       // This commit is the submission authority point. Recovery must assume a call may follow.
-      await tx.update(jobs).set({ payload: { ...payload, attemptState: { ...state, phase: 'submitting' } }, updatedAt: now })
+      const submitting = recordEvidence(payload, { ...state, phase: 'submitting' },
+        { kind: 'submission-authorized', at: now.toISOString(), preparationId: attempt.preparation?.id });
+      await tx.update(jobs).set({ payload: submitting, updatedAt: now })
         .where(eq(jobs.id, job.id));
       return true;
     }) ?? false;
@@ -229,7 +334,11 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
       const now = await clock(tx);
       if (job.status !== 'RUNNING' || !state || Date.parse(state.expiresAt) > now.getTime()) return false;
       if (state.phase === 'submitting') await fail(tx, job, payload, now, false);
-      else await fail(tx, job, { ...payload, attemptState: { ...state, phase: 'closed' } }, now, true);
+      else {
+        const closed = payload.preparationRequired ? preparationFailure(payload, state, now, 'VIDEO_PREPARATION_EXPIRED')
+          : { ...payload, attemptState: { ...state, phase: 'closed' as const } };
+        await fail(tx, job, closed, now, true);
+      }
       return true;
     }) ?? false;
   }
@@ -238,16 +347,27 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
     if (!uuid.test(jobId)) return undefined;
     const [job] = await this.db.select().from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.jobType, videoJobType)));
     if (!job) return undefined;
-    const state = payloadOf(job).attemptState;
-    return isUnresolved(job, state, attemptId) ? attemptOf(job, state) : undefined;
+    const payload = payloadOf(job);
+    const state = payload.attemptState;
+    if (!isUnresolved(job, state, attemptId)) return undefined;
+    const attempt = attemptOf(job, state);
+    if (!matchesSnapshot(job, payload, attempt) || ((this.preparationRequired || payload.preparationRequired)
+      && (!attempt.preparation || !matchesPreparation(attempt, attempt.preparation)))) return undefined;
+    return attempt;
   }
 
   async settle(attempt: Attempt, outcome: 'not-submitted' | 'failed'): Promise<boolean> {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
-      if (!isUnresolved(job, state, attempt.attemptId)) return false;
+      if (!isUnresolved(job, state, attempt.attemptId) || !matchesSnapshot(job, payload, attempt)) return false;
+      const record = payload.preparations?.[state.id];
+      if (payload.preparationRequired && (record?.outcome !== 'ready' || record.value.id !== attempt.preparation?.id
+        || !matchesPreparation(attempt, record.value))) return false;
       const retry = outcome === 'not-submitted' && job.status === 'RUNNING' && await authorized(tx, project, payload);
-      await fail(tx, job, { ...payload, attemptState: { ...state, phase: 'closed' } }, await clock(tx), retry);
+      const now = await clock(tx);
+      const closed = recordEvidence(payload, { ...state, phase: 'closed' },
+        { kind: outcome, at: now.toISOString(), preparationId: attempt.preparation?.id });
+      await fail(tx, job, closed, now, retry);
       return true;
     }) ?? false;
   }
@@ -256,20 +376,29 @@ export class PostgresControlVideo implements VideoAdmission, VideoAttempts {
     return await this.withJob(attempt.jobId, async (tx, job, project, payload) => {
       const state = payload.attemptState;
       if (!isUnresolved(job, state, attempt.attemptId) || !validArtifact(job, attempt, artifact)) return false;
+      const record = payload.preparations?.[state.id];
+      const preparation = record?.outcome === 'ready' ? record.value : undefined;
+      if (!matchesSnapshot(job, payload, attempt) || artifact.preparationId !== preparation?.id
+        || (preparation && !matchesPreparation(attempt, preparation))
+        || ((this.preparationRequired || payload.preparationRequired) && !preparation)) return false;
       const canPublish = await authorized(tx, project, payload);
       const now = await clock(tx);
-      const closed = { ...payload, attemptState: { ...state, phase: 'closed' as const } };
+      const closed = { ...state, phase: 'closed' as const };
+      const evidence = { kind: 'succeeded' as const, at: now.toISOString(), preparationId: preparation?.id };
       if (job.status !== 'RUNNING' || !(Date.parse(state.expiresAt) > now.getTime()) || !canPublish) {
         // Verified terminal evidence can release the hold, but cannot restore publication authority.
-        await fail(tx, job, closed, now, false);
+        await fail(tx, job, recordEvidence(payload, closed, evidence), now, false);
         return false;
       }
       await tx.insert(assets).values({ id: artifact.assetId, projectId: job.projectId, uploadedBy: payload.ownerId,
         assetType: 'video', storageProvider: 'other', storageKey: artifact.storageKey, mimeType: artifact.mediaType,
         sizeBytes: BigInt(artifact.sizeBytes), durationMs: artifact.durationMs, checksum: artifact.sha256, status: 'ready',
         metadata: { jobId: job.id, attemptId: state.id, source: payload.snapshot.source,
-          generationSpecRef: artifact.generationSpecRef, technicalHandoffRef: artifact.technicalHandoffRef }, createdAt: now });
-      await tx.update(jobs).set({ status: 'SUCCEEDED', stage: null, payload: closed, result: bareArtifact(artifact),
+          generationSpecRef: preparation?.specDigest ?? artifact.generationSpecRef,
+          technicalHandoffRef: preparation?.handoffDigest ?? artifact.technicalHandoffRef,
+          preparationId: preparation?.id }, createdAt: now });
+      const published = recordEvidence(payload, closed, { ...evidence, publishedAssetId: artifact.assetId });
+      await tx.update(jobs).set({ status: 'SUCCEEDED', stage: null, payload: published, result: bareArtifact(artifact),
         updatedAt: now, completedAt: now }).where(eq(jobs.id, job.id));
       return true;
     }) ?? false;

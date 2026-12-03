@@ -17,9 +17,25 @@ import { DevIdentityVerifier } from '../../server/src/modules/auth/infrastructur
 import { registerControlVideoRoutes, type Attempt, type ExecutionOutcome, type VerifiedVideo } from '../../server/src/modules/control-video';
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
 import type { components } from '../../contracts/generated/public';
+import { ComfyUIClientAdapter } from '../../ai/src/generation-preparation/comfyui-client';
+import { executeGenerationMock } from '../../ai/src/generation-preparation/workflow-integration';
+import type { AdaptiveContext } from '../../ai/src/generation-preparation/adaptive-context';
+import { canonicalHandoffJson, type TechnicalHandoff } from '../../ai/src/generation-preparation/technical-handoff';
+import { ModelCapabilityRegistry } from '../../ai/src/generation-preparation/model-adapter';
+import { MockComfyTransport } from '../../ai/evaluation/mock-comfy-transport';
+import { P0B_PROFILE_ID, p0bWorkflowFixture } from '../../ai/evaluation/workflow-integration-fixtures';
+import { createControlVideoPreparation } from '../../server/src/modules/control-video/adapters/outbound/ai/preparation';
+import { videoDigest } from '../../server/src/modules/control-video/domain/preparation-digest';
+import type { PreparedVideo } from '../../server/src/modules/control-video/domain/model';
+import type { VideoPreparation } from '../../server/src/modules/control-video';
 
 // Test Contract: 79f70863c812ee61328fabf84d9584a4b782e661, Video POST/GET and review-only Admin schemas.
 // CV-01–08 cover the continuation brief's HTTP, transaction, authority, recovery and publication cases.
+// Phase 1C Test Contract: candidate 79f70863 and runtime 371a8c2.
+// I01–I08: use accepted bytes and identity through compiler, binder and handoff. Invalid input
+// or substitutions do not submit, publish or hold admission. I09–I17: race ownership, revocation,
+// expiry and retries against the Job row. Assert private provenance, current attempt and durable hold.
+// I18–I20: project only the existing public DTO and preserve active composition and migration history.
 type Wire = components['schemas'];
 const owner = randomUUID();
 const stranger = randomUUID();
@@ -175,10 +191,10 @@ async function readyProject() {
   return { project: project.id, setup, body };
 }
 
-async function accepted() {
+async function accepted(candidate = compose()) {
   const fixture = await readyProject();
   const key = randomUUID();
-  const app = http(true);
+  const app = http(true, candidate);
   try {
     const response = await post(app, fixture.project, fixture.body, key);
     assert.equal(response.statusCode, 202, response.body);
@@ -193,7 +209,88 @@ function artifact(attempt: Attempt): VerifiedVideo {
     jobId: attempt.jobId, attemptId: attempt.attemptId, projectId: attempt.projectId,
     assetId: randomUUID(), storageKey: 'test-private/' + attempt.attemptId, mediaType: 'video/mp4',
     sha256: createHash('sha256').update(blob).digest('hex'), sizeBytes: blob.length, durationMs: 10,
+    preparationId: attempt.preparation?.id,
   };
+}
+
+function fixtureDraft(context: AdaptiveContext) {
+  return { shots: context.source.approvedScript.content.scenes.map((scene, index) => ({
+    sceneId: scene.id, visualPrompt: scene.visualDirection,
+    cameraMotion: context.shots[index]!.camera.instruction, subjectMotion: scene.productDirection.action,
+    pacing: 'Follow the approved timing.', negativePrompt: '',
+  })) };
+}
+
+function phaseC(options: {
+  compile?: (context: AdaptiveContext) => Promise<unknown>;
+  targetCapabilityId?: string;
+  corruptBytes?: boolean;
+  version?: string;
+} = {}) {
+  const { template, target } = p0bWorkflowFixture();
+  const registry = new ModelCapabilityRegistry([template]);
+  const binding = { width: 576, height: 1024, fps: 25, timing: 'trim-tail', mode: 'fixture' } as const;
+  const inputs: AdaptiveContext[] = [];
+  const submissions: Attempt[] = [];
+  const heroBytes = new Map<string, Uint8Array>();
+  const mock = new MockComfyTransport(template, target);
+  const client = new ComfyUIClientAdapter({ mode: 'mock', endpoint: 'https://comfy.invalid', fetch: mock.fetch });
+  const prep = createControlVideoPreparation({ registry, binding, targetCapabilityId: options.targetCapabilityId ?? P0B_PROFILE_ID,
+    provider: { descriptor: { provider: 'offline-prompt-fixture', model: 'fixture', promptVersion: 'v1',
+      configurationVersion: options.version ?? 'v1', simulated: true },
+    compile: async context => { inputs.push(context); return options.compile ? options.compile(context) : fixtureDraft(context); } },
+    async readHero({ projectId, assetId }) {
+      const { bytes } = await upstream.productMediaService.getAssetContent(owner, assetId);
+      const copy = Uint8Array.from(bytes);
+      if (options.corruptBytes) copy[0] ^= 1;
+      heroBytes.set(projectId, copy);
+      return copy;
+    },
+  });
+  const evidenceFor = (attempt: Attempt, outcome: ExecutionOutcome) => ({
+    jobId: attempt.jobId, attemptId: attempt.attemptId, preparationId: attempt.preparation?.id, outcome,
+  });
+  const fake = {
+    async submit(attempt: Attempt) {
+      submissions.push(attempt);
+      return evidenceFor(attempt, { kind: 'not-submitted' });
+    },
+    async inspect(attempt: Attempt) { return evidenceFor(attempt, { kind: 'unknown' }); },
+    async verify(attempt: Attempt, reference: string) { return reference === 'fixture-result' ? artifact(attempt) : undefined; },
+  };
+  async function executeMock(attempt: Attempt) {
+    const handoff = JSON.parse(attempt.preparation!.handoffJson) as TechnicalHandoff;
+    const result = await executeGenerationMock({ context: JSON.parse(handoff.payload.contextJson),
+      compilation: JSON.parse(handoff.payload.compilationJson), spec: JSON.parse(handoff.payload.specJson),
+      registry, binding, target, authorization: { kind: 'test-only', purpose: 'Phase 1C authorized candidate fixture' },
+      assets: [{ assetId: attempt.snapshot.source.heroAssetId, bytes: heroBytes.get(attempt.projectId)! }] }, client);
+    assert.equal(result.status, 'MOCK_EXECUTED', JSON.stringify(result.diagnostics));
+    assert.equal(result.externalExecution, false);
+    const receipt = await client.retrieve(result.executions[0]!.outputs[0]!);
+    assert.equal(JSON.parse(Buffer.from(receipt.bytes).toString()).generatedVideo, false);
+    return evidenceFor(attempt, { kind: 'succeeded', reference: 'fixture-result' });
+  }
+  return { prep, fake, registry, inputs, submissions, mock, executeMock, evidenceFor };
+}
+
+async function privatePayload(jobId: string) {
+  const { rows } = await database.pool.query('select payload from jobs where id=$1', [jobId]);
+  return rows[0]!.payload;
+}
+
+async function expireLease(jobId: string) {
+  await database.pool.query("update jobs set payload=jsonb_set(payload,'{attemptState,expiresAt}','\"2000-01-01T00:00:00.000Z\"') where id=$1", [jobId]);
+}
+
+function rehashPreparation(value: PreparedVideo, handoff: TechnicalHandoff): PreparedVideo {
+  const digest = (value: unknown) => createHash('sha256').update(canonicalHandoffJson(value)).digest('hex');
+  handoff.integrity.specSha256 = digest(JSON.parse(handoff.payload.specJson));
+  handoff.integrity.payloadSha256 = digest(handoff.payload);
+  const { id, ...previous } = value;
+  assert.equal(videoDigest(previous), id);
+  const body = { ...previous, specDigest: handoff.integrity.specSha256,
+    handoffDigest: handoff.integrity.payloadSha256, handoffJson: JSON.stringify(handoff) };
+  return { ...body, id: videoDigest(body) };
 }
 
 describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: false }, () => {
@@ -443,5 +540,249 @@ describe('Isolated Control Video runtime on owned PostgreSQL', { concurrency: fa
     assert.equal(upstream.composition.workers.some(worker => String(worker.jobType) === 'CONTROL_VIDEO_GENERATION'), false);
     assert.equal(parseJobListQuery({ type: 'CONTROL_SCRIPT' }).type, 'CONTROL_SCRIPT');
     assert.throws(() => parseJobListQuery({ type: 'CONTROL_VIDEO_GENERATION' }), { code: 'VALIDATION_ERROR' });
+  });
+
+  it('I01/I07/I18–I20: accepted snapshot drives real AI preparation and authorized mock transport through publication', async t => {
+    let networkCalls = 0;
+    t.mock.method(globalThis, 'fetch', async () => { networkCalls++; throw new Error('Live network is forbidden'); });
+    const f = phaseC();
+    const adapters = { ...f.fake, async submit(attempt: Attempt) {
+      const payload = await privatePayload(attempt.jobId);
+      assert.equal(payload.attemptState.phase, 'submitting');
+      assert.equal(payload.preparations[attempt.attemptId].value.id, attempt.preparation!.id);
+      assert.equal(payload.executionEvidence[attempt.attemptId].kind, 'submission-authorized');
+      f.submissions.push(attempt);
+      return f.executeMock(attempt);
+    } };
+    const candidate = composeControlVideoCandidate(database.db, adapters, f.prep);
+    const item = await accepted(candidate);
+    const original = await privatePayload(item.jobId);
+    await upstream.service.putProduct(owner, item.project, {
+      name: 'Later product', brand: 'New brand', category: 'Skincare', description: 'A later brief',
+    });
+    const setups = upstream.creativeSetupService!;
+    const replacement = await setups.saveSetup(owner, item.project, {
+      platform: 'TikTok', objective: 'Chuyển đổi', durationSeconds: 15, aspectRatio: '9:16',
+      language: 'vi', tone: 'Later creative direction', cta: 'Tìm hiểu', claimSafetyConstraints: [],
+    });
+    await setups.confirmSetup(owner, replacement.id);
+    assert.equal(await candidate.execution.run(item.jobId), true);
+    assert.equal(networkCalls, 0);
+    assert.equal(f.inputs.length, 1);
+    assert.deepEqual(f.inputs[0]!.source, original.snapshot.context);
+    const active = f.submissions[0]!;
+    const handoff = JSON.parse(active.preparation!.handoffJson) as TechnicalHandoff;
+    const spec = JSON.parse(handoff.payload.specJson);
+    assert.equal(spec.provenance.provider, 'offline-prompt-fixture');
+    assert.equal(spec.reviewRequired, true);
+    assert.equal(spec.executionReady, false);
+    assert.equal(handoff.payload.gate.backendAuthorization, 'PENDING');
+    assert.equal(handoff.payload.gate.executionAllowed, false);
+    assert.equal(handoff.payload.workflow!.compatibility, 'UNKNOWN');
+    assert.equal(f.mock.calls.filter(request => request.path === '/prompt').length, spec.shots.length);
+    assert.deepEqual((await privatePayload(item.jobId)).snapshot, original.snapshot);
+    const app = http(false, candidate);
+    try {
+      const response = await app.inject({ url: item.statusUrl, headers: auth });
+      assert.equal(response.statusCode, 200, response.body);
+      const { state, result } = response.json<Wire['ControlVideoJob']>();
+      assert.equal(state, 'SUCCEEDED');
+      assert.ok(result);
+      assert.deepEqual(Object.keys(result).sort(), ['assetId', 'durationMs', 'mediaType', 'sha256', 'sizeBytes']);
+      assert.doesNotMatch(response.body, /preparation|provider|workflow|handOff|storageKey/i);
+      const { rows } = await database.pool.query('select metadata from assets where id=$1', [result.assetId]);
+      assert.equal(rows[0]!.metadata.generationSpecRef, active.preparation!.specDigest);
+      assert.equal(rows[0]!.metadata.technicalHandoffRef, active.preparation!.handoffDigest);
+      const recorded = (await privatePayload(item.jobId)).executionEvidence[active.attemptId];
+      assert.equal(recorded.kind, 'succeeded');
+      assert.equal(recorded.publishedAssetId, result.assetId);
+    } finally { await app.close(); }
+  });
+
+  it('I02/I03/I05/I08/I10/I13: bad source, bytes, model and LLM output fail before submission without a hold', async () => {
+    const variants = [
+      { settings: {}, edit: 'missing', code: 'GEN_CONTEXT_INVALID' },
+      { settings: {}, edit: 'foreign', code: 'GEN_CONTEXT_INVALID' },
+      { settings: { corruptBytes: true }, code: 'VIDEO_HERO_MISMATCH' },
+      { settings: { targetCapabilityId: 'unsupported-ltx' }, code: 'GEN_MODEL_UNAVAILABLE' },
+      { settings: { compile: async () => ({ unexpected: 'fixture-only-private-provider-message' }) }, code: 'GEN_DRAFT_INVALID' },
+    ];
+    for (const { settings, edit, code } of variants) {
+      const f = phaseC(settings);
+      const candidate = composeControlVideoCandidate(database.db, f.fake, f.prep);
+      const item = await accepted(candidate);
+      if (edit) {
+        const payload = await privatePayload(item.jobId);
+        if (edit === 'missing') delete payload.snapshot.context.setup;
+        if (edit === 'foreign') payload.snapshot.context.projectId = randomUUID();
+        payload.snapshotDigest = videoDigest(payload.snapshot);
+        await database.pool.query('update jobs set payload=$1 where id=$2', [payload, item.jobId]);
+      }
+      assert.equal(await candidate.execution.run(item.jobId), false);
+      const status = await candidate.store.status(owner, item.jobId);
+      assert.equal(status.reconciliation, 'NONE');
+      assert.equal(status.state, 'FAILED_FINAL');
+      assert.equal(status.error?.code, 'VIDEO_EXECUTION_FAILED');
+      const payload = await privatePayload(item.jobId);
+      assert.equal(payload.preparations[payload.attemptState.id].code, code);
+      assert.equal(payload.executionEvidence, undefined);
+      assert.doesNotMatch(JSON.stringify(payload), /fixture-only-private-provider-message/);
+      assert.equal(f.inputs.length, code === 'GEN_DRAFT_INVALID' ? 1 : 0);
+      assert.equal(f.submissions.length, 0);
+      assert.equal(f.mock.calls.length, 0);
+    }
+  });
+
+  it('I04/I06–I08: pinned handoff and GenerationSpec are revalidated and cannot authorize a different reservation', async () => {
+    for (const corrupt of [
+      (handoff: TechnicalHandoff) => { handoff.payload.specJson = JSON.stringify({ invalid: true }); },
+      (handoff: TechnicalHandoff) => { Object.assign(handoff.payload.gate, { executionAllowed: true }); },
+    ]) {
+      const f = phaseC();
+      const altered: VideoPreparation = { ...f.prep, async prepare(attempt) {
+        const result = await f.prep.prepare(attempt);
+        const handoff = JSON.parse(result.handoffJson) as TechnicalHandoff;
+        corrupt(handoff);
+        return rehashPreparation(result, handoff);
+      } };
+      const candidate = composeControlVideoCandidate(database.db, f.fake, altered);
+      const item = await accepted(candidate);
+      assert.equal(await candidate.execution.run(item.jobId), false);
+      const payload = await privatePayload(item.jobId);
+      assert.match(payload.preparations[payload.attemptState.id].code, /^GEN_(?:SPEC|HANDOFF)_INVALID$/);
+      assert.equal(f.submissions.length, 0);
+    }
+    const f = phaseC();
+    const candidate = composeControlVideoCandidate(database.db, f.fake, f.prep);
+    const first = await accepted(candidate);
+    const a = (await candidate.store.reserve(first.jobId))!;
+    const valid = await f.prep.prepare(a);
+    await f.prep.validate(a, valid);
+    const reordered = Object.fromEntries(Object.entries(a.snapshot.context).reverse());
+    await f.prep.validate({ ...a, snapshot: { ...a.snapshot, context: reordered } }, valid);
+    const other = await accepted(candidate);
+    const b = (await candidate.store.reserve(other.jobId))!;
+    await assert.rejects(f.prep.prepare({ ...a, projectId: b.projectId }), { code: 'VIDEO_SNAPSHOT_MISMATCH' });
+    assert.equal(await candidate.store.recordPreparation(b, valid), false);
+    assert.equal(await candidate.store.recordPreparation({ ...a, attemptId: b.attemptId }, valid), false);
+    assert.equal(await compose().store.authorizeSubmission(a), false, 'legacy composition cannot bypass prepared Job admission');
+    assert.equal(await candidate.store.authorizeSubmission({ ...a, preparation: valid }), false);
+    assert.equal((await candidate.store.status(owner, first.jobId)).reconciliation, 'NONE');
+    assert.equal(f.mock.calls.length, 0);
+  });
+
+  it('I09/I10/I13: revocation or ownership loss while the compiler is in flight blocks submission', async () => {
+    for (const operation of ['revoke', 'transfer'] as const) {
+      let ready!: () => void;
+      let release!: () => void;
+      const waiting = new Promise<void>(resolve => { ready = resolve; });
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const f = phaseC({ compile: async context => { ready(); await gate; return fixtureDraft(context); } });
+      const candidate = composeControlVideoCandidate(database.db, f.fake, f.prep);
+      const item = await accepted(candidate);
+      const running = candidate.execution.run(item.jobId);
+      try {
+        await Promise.race([waiting, running.then(() => assert.fail('Preparation did not reach the provider'))]);
+        if (operation === 'revoke') {
+          assert.equal(await candidate.store.revoke(owner, item.project, item.body.scriptId, item.body.scriptRevision), true);
+        } else {
+          await database.pool.query('update projects set owner_user_id=$1 where id=$2', [stranger, item.project]);
+        }
+      } finally { release(); }
+      assert.equal(await running, false);
+      assert.equal(f.submissions.length, 0);
+      assert.equal((await privatePayload(item.jobId)).attemptState.phase, 'closed');
+    }
+  });
+
+  it('I11/I12/I14–I17: restart safely reuses preparation, fences older evidence and keeps an expired submission held', async () => {
+    const f = phaseC();
+    const first = composeControlVideoCandidate(database.db, f.fake, f.prep);
+    const item = await accepted(first);
+    assert.equal(await first.execution.run(item.jobId), true);
+    const earlier = f.submissions[0]!;
+    const { id: earlierPrep } = earlier.preparation!;
+    let current: Attempt | undefined;
+    let probe: 'old-binding' | 'trusted' = 'old-binding';
+    const next = composeControlVideoCandidate(second.db, { ...f.fake,
+      async submit(attempt) { current = attempt; throw new Error('Ambiguous synthetic submission'); },
+      async inspect(attempt) {
+        const report = f.evidenceFor(attempt, { kind: 'succeeded', reference: 'fixture-result' });
+        return probe === 'old-binding' ? { ...report, preparationId: randomUUID() } : report;
+      },
+    }, f.prep);
+    assert.equal(await next.execution.run(item.jobId), false);
+    assert.ok(current);
+    assert.notEqual(current.attemptId, earlier.attemptId);
+    assert.equal(current.preparation!.id, earlierPrep);
+    assert.equal(f.inputs.length, 1);
+    const payload = await privatePayload(item.jobId);
+    assert.equal(payload.preparations[current.attemptId].reusedFrom, earlier.attemptId);
+    assert.equal(payload.preparations[earlier.attemptId].value.id, earlierPrep);
+    assert.equal(payload.executionEvidence[earlier.attemptId].kind, 'not-submitted');
+    assert.equal(await next.execution.reconcile(item.jobId, earlier.attemptId), false);
+    await expireLease(item.jobId);
+    assert.equal(await next.store.expire(item.jobId), true);
+    assert.equal(await next.execution.run(item.jobId), false);
+    assert.equal((await next.store.status(owner, item.jobId)).reconciliation, 'REQUIRED');
+    assert.equal(await next.execution.reconcile(item.jobId, current.attemptId), false);
+    assert.equal((await next.store.status(owner, item.jobId)).reconciliation, 'REQUIRED');
+    probe = 'trusted';
+    assert.equal(await next.execution.reconcile(item.jobId, current.attemptId), false, 'expired attempt cannot publish');
+    const final = await next.store.status(owner, item.jobId);
+    assert.equal(final.state, 'FAILED_FINAL');
+    assert.equal(final.reconciliation, 'NONE', 'trusted terminal evidence resolves the hold');
+    assert.equal(final.result, undefined);
+    const settled = (await privatePayload(item.jobId)).executionEvidence[current.attemptId];
+    assert.equal(settled.kind, 'succeeded');
+    assert.equal(settled.publishedAssetId, undefined);
+  });
+
+  it('I11/I16/I17: preparation that outlives its reservation cannot overwrite a newer configuration or submit', async () => {
+    let started!: () => void;
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const f = phaseC({ compile: async context => { started(); await gate; return fixtureDraft(context); } });
+    const first = composeControlVideoCandidate(database.db, f.fake, f.prep);
+    const item = await accepted(first);
+    const running = first.execution.run(item.jobId);
+    const replacement = phaseC({ version: 'different-configuration-v2' });
+    const next = composeControlVideoCandidate(second.db, replacement.fake, replacement.prep);
+    try {
+      await Promise.race([waiting, running.then(() => assert.fail('Preparation did not reach the provider'))]);
+      await expireLease(item.jobId);
+      assert.equal(await next.store.expire(item.jobId), true);
+      assert.equal((await next.store.status(owner, item.jobId)).reconciliation, 'NONE');
+      assert.equal(await next.execution.run(item.jobId), true);
+    } finally { release(); }
+    assert.equal(await running, false);
+    assert.equal(f.submissions.length, 0);
+    assert.equal(replacement.inputs.length, 1);
+    const payload = await privatePayload(item.jobId);
+    assert.equal(payload.preparations[payload.attemptState.id].value.configurationDigest, replacement.prep.configurationDigest);
+    assert.equal(payload.preparations[payload.attemptHistory[0]].code, 'VIDEO_PREPARATION_EXPIRED');
+  });
+
+  it('I09/I14: an ambiguous prepared attempt remains held when revoked until matching terminal evidence arrives', async () => {
+    const f = phaseC();
+    let report: ExecutionOutcome = { kind: 'unknown' };
+    const candidate = composeControlVideoCandidate(database.db, { ...f.fake,
+      async submit(attempt) { f.submissions.push(attempt); return f.evidenceFor(attempt, { kind: 'unknown' }); },
+      async inspect(attempt) { return f.evidenceFor(attempt, report); },
+    }, f.prep);
+    const item = await accepted(candidate);
+    assert.equal(await candidate.execution.run(item.jobId), false);
+    const attempt = f.submissions[0]!;
+    assert.ok(attempt.preparation);
+    assert.equal(await candidate.store.revoke(owner, item.project, item.body.scriptId, item.body.scriptRevision), true);
+    assert.equal(await candidate.execution.reconcile(item.jobId, attempt.attemptId), false);
+    assert.equal((await candidate.store.status(owner, item.jobId)).reconciliation, 'PENDING');
+    report = { kind: 'succeeded', reference: 'fixture-result' };
+    assert.equal(await candidate.execution.reconcile(item.jobId, attempt.attemptId), false);
+    const final = await candidate.store.status(owner, item.jobId);
+    assert.equal(final.state, 'FAILED_FINAL');
+    assert.equal(final.reconciliation, 'NONE');
+    assert.equal(final.result, undefined);
   });
 });
