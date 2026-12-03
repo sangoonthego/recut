@@ -142,7 +142,12 @@ export function UploadPage() {
   // Form validation errors
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const previewObjectUrlRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
+  }, []);
   const submission = useProductSubmission(projectId, (id) => {
     setAnalysisComplete(true);
     toast.success('Hồ sơ sản phẩm đã được xác nhận. Chuyển sang Thiết lập creative.');
@@ -153,7 +158,7 @@ export function UploadPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
       toast.error('Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP).');
       return;
     }
@@ -163,13 +168,16 @@ export function UploadPage() {
       return;
     }
 
+    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
     const objectUrl = URL.createObjectURL(file);
+    previewObjectUrlRef.current = objectUrl;
+    setSelectedImageFile(file);
     setManualForm((prev) => ({
       ...prev,
       customImageUrl: objectUrl,
       selectedImage: objectUrl,
     }));
-    toast.success(`Đã tải lên ảnh "${file.name}" thành công!`);
+    toast.success(`Đã chọn ảnh "${file.name}" — sẽ được lưu khi tạo dự án.`);
   };
 
   // Set mode to generation & step 1
@@ -309,6 +317,9 @@ export function UploadPage() {
   // Reset manual form
   const handleResetManualForm = () => {
     if (url === verifiedProductSource) setUrl('');
+    if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
+    setSelectedImageFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setManualForm({
       name: '',
       brand: '',
@@ -340,7 +351,7 @@ export function UploadPage() {
       return;
     }
 
-    await submission.submit(productInputFromDraft(manualForm, url.trim() || undefined));
+    await submission.submit(productInputFromDraft(manualForm, url.trim() || undefined), selectedImageFile);
   };
 
   return (
@@ -988,7 +999,7 @@ export function UploadPage() {
                       Hình ảnh sản phẩm {demo && <span className="text-primary">*</span>}
                     </label>
                     <p className="text-xs text-muted-foreground mb-3">
-                      {demo ? 'Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.' : 'Chỉ xem trước trên thiết bị này; ảnh và giá chưa được lưu trong API hiện tại.'}
+                      {demo ? 'Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.' : 'Ảnh tải lên từ máy tính (PNG, JPG, WebP tối đa 10MB) sẽ được lưu làm ảnh chính của dự án; giá bán và URL ảnh ngoài chưa được lưu qua API.'}
                     </p>
 
                     {/* Preset Images Grid */}
@@ -1046,7 +1057,11 @@ export function UploadPage() {
                         <Input
                           type="url"
                           value={manualForm.customImageUrl}
-                          onChange={(e) => setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }))}
+                          onChange={(e) => {
+                            if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
+                            setSelectedImageFile(null);
+                            setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }));
+                          }}
                           placeholder="Hoặc dán URL hình ảnh online (https://...)"
                           className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
                         />
@@ -1055,7 +1070,12 @@ export function UploadPage() {
                             <img src={manualForm.customImageUrl} alt="Preview" className="h-full w-full object-cover" />
                             <button
                               type="button"
-                              onClick={() => setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demo ? demoProducts[1].image : '' }))}
+                              onClick={() => {
+                                if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
+                                setSelectedImageFile(null);
+                                if (fileInputRef.current) fileInputRef.current.value = '';
+                                setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demo ? demoProducts[1].image : '' }));
+                              }}
                               className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                               title="Xóa ảnh tùy chỉnh"
                             >

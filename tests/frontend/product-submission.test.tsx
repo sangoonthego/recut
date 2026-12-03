@@ -177,4 +177,78 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
     expect(requests).toHaveLength(1);
     expect(window.location.pathname).toBe('/app/projects/new/product');
   });
+  it('WP1-01 selected product image uploads to /product-media with hero role and Idempotency-Key before profile job', async () => {
+    vi.useFakeTimers();
+    let confirmed = false;
+    const { requests } = mockPublicTransport(r => {
+      if (r.path === '/api/v1/projects' && r.method === 'POST') return jsonResponse({ id: 'created-img', name: 'New', createdAt: '2026-10-01T00:00:00.000Z' }, 201);
+      if (r.path === '/api/v1/projects/created-img/product' && r.method === 'PUT') return jsonResponse(productState('created-img').product);
+      if (r.path === '/api/v1/projects/created-img/product-media' && r.method === 'POST') {
+        return jsonResponse({ id: 'media-1', projectId: 'created-img', productId: 'product-created-img', role: 'hero',
+          mediaType: 'image/png', sizeBytes: 4, sha256: 'a'.repeat(64), width: 100, height: 100, originalFilename: 'hero.png',
+          createdAt: '2026-10-01T00:00:00.000Z' }, 201);
+      }
+      if (r.path.endsWith('/product-profile-jobs')) return jsonResponse({ jobId: 'job-created-img', statusUrl: '/api/v1/jobs/job-created-img', simulated: true }, 202);
+      if (r.path === '/api/v1/jobs/job-created-img') return jsonResponse(jobState('SUCCEEDED', 'created-img'));
+      if (r.path.endsWith('/product-profile')) return jsonResponse({ ...productState('created-img', confirmed), job: jobState('SUCCEEDED', 'created-img') });
+      if (r.path.endsWith('/confirm')) { confirmed = true; return jsonResponse(productState('created-img').profile); }
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock-hero'), revokeObjectURL: vi.fn() }));
+    mountApp('/app/projects/new/product');
+    fireEvent.click(screen.getByTestId('product-manual-mode'));
+    fillUserFacts();
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'hero.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('product-submit'));
+    await advance(400);
+    const uploadIdx = requests.findIndex(r => r.path === '/api/v1/projects/created-img/product-media' && r.method === 'POST');
+    const jobIdx = requests.findIndex(r => r.path.endsWith('/product-profile-jobs'));
+    expect(uploadIdx).toBeGreaterThan(-1);
+    expect(jobIdx).toBeGreaterThan(uploadIdx);
+    const uploadReq = requests[uploadIdx];
+    expect(uploadReq.headers.get('Idempotency-Key')).toMatch(/^media-/);
+    expect(uploadReq.body).toBeInstanceOf(FormData);
+    expect((uploadReq.body as FormData).get('role')).toBe('hero');
+    expect(window.location.pathname).toBe('/app/projects/created-img/creative-settings');
+  });
+  it('WP1-02 failed image upload surfaces actionable error and blocks profile job and navigation', async () => {
+    vi.useFakeTimers();
+    const { requests } = mockPublicTransport(r => {
+      if (r.path === '/api/v1/projects' && r.method === 'POST') return jsonResponse({ id: 'created-fail', name: 'New', createdAt: '2026-10-01T00:00:00.000Z' }, 201);
+      if (r.path === '/api/v1/projects/created-fail/product' && r.method === 'PUT') return jsonResponse(productState('created-fail').product);
+      if (r.path === '/api/v1/projects/created-fail/product-media' && r.method === 'POST') {
+        return jsonResponse({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Invalid image', details: {}, requestId: 'req-media-1', retryable: false }, 415);
+      }
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock-bad'), revokeObjectURL: vi.fn() }));
+    mountApp('/app/projects/new/product');
+    fireEvent.click(screen.getByTestId('product-manual-mode'));
+    fillUserFacts();
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([0, 1, 2, 3])], 'broken.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('product-submit'));
+    await advance(200);
+    expect(requests.filter(r => r.path.endsWith('/product-profile-jobs'))).toHaveLength(0);
+    expect(window.location.pathname).toBe('/app/projects/new/product');
+    expect(screen.getByTestId('product-submission-status')).toHaveTextContent(/Định dạng ảnh không được hỗ trợ/);
+  });
+  it('WP1-03 AnalyzePage renders persisted hero media count and image on reload', async () => {
+    const pngBlob = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:persisted-hero'), revokeObjectURL: vi.fn() }));
+    mockPublicTransport(r => {
+      if (r.path === '/api/v1/projects/project-media-1/product-media' && r.method === 'GET') {
+        return jsonResponse({ items: [{ id: 'media-hero-1', projectId: 'project-media-1', productId: 'product-project-media-1',
+          role: 'hero', mediaType: 'image/png', sizeBytes: 4, sha256: 'b'.repeat(64), width: 200, height: 200,
+          originalFilename: 'product-hero.png', createdAt: '2026-10-01T00:00:00.000Z' }] });
+      }
+      if (r.path === '/api/v1/product-media/media-hero-1/content' && r.method === 'GET') {
+        return new Response(pngBlob, { status: 200, headers: { 'Content-Type': 'image/png' } });
+      }
+    });
+    mountApp('/app/projects/project-media-1/product?review=legacy');
+    expect(await screen.findByTestId('product-media-summary')).toHaveTextContent('1 ảnh đã lưu');
+    expect(await screen.findByTestId('product-hero-image')).toBeInTheDocument();
+  });
 });

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { components } from '../../../../contracts/generated/public';
 import { publicClient, PublicApiError } from '@/api/client';
+import { listProductMedia, uploadProductMedia } from '@/api/product-media';
 import { profilePredatesProduct, profileStateIsCurrent } from '../api/profile-readiness';
 
 type Dto = components['schemas'];
@@ -9,6 +10,19 @@ type Dto = components['schemas'];
 export const productProfileKeys = {
   state: (projectId: string) => ['product-profile-state', projectId] as const,
 };
+
+export const productMediaKeys = {
+  list: (projectId: string) => ['product-media-list', projectId] as const,
+};
+
+export function useProductMediaList(projectId: string | undefined) {
+  return useQuery({
+    queryKey: productMediaKeys.list(projectId ?? 'missing'),
+    queryFn: ({ signal }) => listProductMedia(projectId!, signal),
+    enabled: Boolean(projectId && projectId !== 'demo' && projectId !== 'new'),
+    retry: false,
+  });
+}
 
 export function useProductProfileState(projectId: string | undefined, expectedJobId?: string | null) {
   const recovery = useRef({ key: `${projectId}/${expectedJobId}`, started: Date.now() });
@@ -34,7 +48,10 @@ export function useProductProfileState(projectId: string | undefined, expectedJo
 export function useCreateProductProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ input, projectId, onProject, nonce = crypto.randomUUID(), signal }: { input: Dto['ProductInput']; projectId?: string; onProject?: (id: string) => void; nonce?: string; signal?: AbortSignal }) => {
+    mutationFn: async ({ input, imageFile, projectId, onProject, nonce = crypto.randomUUID(), signal }: {
+      input: Dto['ProductInput']; imageFile?: File | null; projectId?: string;
+      onProject?: (id: string) => void; nonce?: string; signal?: AbortSignal;
+    }) => {
       const project = projectId ? await publicClient('get', '/api/v1/projects/{projectId}', { params: { projectId }, signal }) : await publicClient('post', '/api/v1/projects', {
         body: { name: input.name }, idempotencyKey: `project-${nonce}`, signal,
       });
@@ -46,11 +63,24 @@ export function useCreateProductProfile() {
       });
       signal?.throwIfAborted();
       if (product.projectId !== project.id) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+      let uploadedMedia;
+      if (imageFile) {
+        uploadedMedia = await uploadProductMedia({
+          projectId: project.id,
+          file: imageFile,
+          role: 'hero',
+          idempotencyKey: `media-${nonce}`,
+          signal,
+        });
+        signal?.throwIfAborted();
+        if (uploadedMedia.projectId !== project.id) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+        await queryClient.invalidateQueries({ queryKey: productMediaKeys.list(project.id) });
+      }
       const accepted = await publicClient('post', '/api/v1/products/{productId}/product-profile-jobs', {
         params: { productId: product.id }, body: {}, idempotencyKey: `profile-${nonce}`, signal,
       });
       await queryClient.invalidateQueries({ queryKey: productProfileKeys.state(project.id) });
-      return { project, product, accepted };
+      return { project, product, accepted, uploadedMedia };
     },
   });
 }

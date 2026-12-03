@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { demoNuviaProductAnalysis } from '@/data/demoGeneration';
 import { useReCutStore } from '@/store/useReCutStore';
-import { useConfirmProductProfile, useProductProfileState, useRegenerateProductProfile, useRetryProductProfile, useUpdateProduct } from './product-profile-hooks';
+import { useConfirmProductProfile, useProductMediaList, useProductProfileState, useRegenerateProductProfile, useRetryProductProfile, useUpdateProduct } from './product-profile-hooks';
+import { fetchProductMediaBlob } from '@/api/product-media';
 import { productProfileWorkspaceView, persistedForm } from '../api/product-profile';
 import { supportReference, toUserFacingError } from '@/api/errors';
 import { PublicApiError } from '@/api/client';
@@ -28,6 +29,37 @@ export function useProductReview() {
   const acceptedJob = search.get('profileJob');
   useEffect(() => () => { lifetime.current++; continuing.current = false; }, [projectId]);
   const profileState = useProductProfileState(isServerProfile ? projectId : undefined, acceptedJob);
+  const mediaList = useProductMediaList(isServerProfile && Boolean(profileState.data?.profile) ? projectId : undefined);
+  const mediaItems = mediaList.data?.items ?? [];
+  const mediaKey = mediaItems.map((item) => `${item.id}:${item.sha256}`).join(',');
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!isServerProfile || mediaItems.length === 0) {
+      setMediaUrls({});
+      return;
+    }
+    const controller = new AbortController();
+    const created: string[] = [];
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const item of mediaItems) {
+        try {
+          const blob = await fetchProductMediaBlob(item.id, controller.signal);
+          if (controller.signal.aborted) return;
+          const url = URL.createObjectURL(blob);
+          created.push(url);
+          next[item.id] = url;
+        } catch {
+          // Fall back to direct route path if blob fetch is aborted or unavailable.
+        }
+      }
+      if (!controller.signal.aborted) setMediaUrls(next);
+    })();
+    return () => {
+      controller.abort();
+      for (const url of created) URL.revokeObjectURL(url);
+    };
+  }, [isServerProfile, mediaKey]);
   const referenceMismatch = Boolean(acceptedJob && profileState.data?.job?.id !== acceptedJob);
   const confirmProfile = useConfirmProductProfile(projectId);
   const retryProfile = useRetryProductProfile(projectId);
@@ -47,7 +79,7 @@ export function useProductReview() {
 
   // Main state holding extracted product analysis data
   const [demoData, setData] = useState<ProductReviewView>(() => isServerProfile ? blankReview : productProfile || demoNuviaProductAnalysis);
-  const data = isServerProfile ? (profileState.data ? productProfileWorkspaceView(profileState.data) : undefined) ?? blankReview : demoData;
+  const data = isServerProfile ? (profileState.data ? productProfileWorkspaceView(profileState.data, mediaItems, mediaUrls) : undefined) ?? blankReview : demoData;
   const [activeHeroAssetId, setActiveHeroAssetId] = useState<string>(data.assets[0]?.id ?? '');
   const sourceKey = `${projectId}/${profileState.data?.product.id}/${profileState.data?.profile?.id}/${profileState.data?.profile?.version}/${profileState.data?.product.updatedAt}`;
   const conflict = isServerProfile && dirty.current && boundSource.current !== sourceKey;
