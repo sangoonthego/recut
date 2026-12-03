@@ -163,15 +163,18 @@ test('AIK-D03: publicOperationInventory classifies the four AIK keys as implemen
   }
 });
 
-test('AIK-D04: non-AIK operations, components, schemas, frozen manifests, internal-ai, runtime.ts match 4861f52 and no planned entry remains', () => {
+test('AIK-D04: preserve the 4861f52 wire and sources beside the registered Control Video candidate', () => {
   const livePublic = readJson('contracts/openapi/public.json');
   const basePublic = gitShowJson('contracts/openapi/public.json');
   const liveRegistry = readJson('contracts/delivery-registry.json');
   const baseRegistry = gitShowJson('contracts/delivery-registry.json');
+  const video = liveRegistry.entries.find(entry => entry.taskId === 'CONTRACT-VIDEO-GENERATION-REGISTER-01');
+  assert.equal(video?.status, 'planned');
 
   const liveOps = collectOperations(livePublic);
   const baseOps = collectOperations(basePublic);
-  assert.deepEqual([...liveOps.keys()].sort(), [...baseOps.keys()].sort(), 'Public operation set changed relative to 4861f52');
+  const addedOps = [...liveOps.keys()].filter(key => !baseOps.has(key));
+  assert.deepEqual(addedOps.sort(), video.operations.map(op => `${op.method} ${op.path}`).sort());
 
   for (const [key, baseOp] of baseOps.entries()) {
     if (AIK_KEYS.has(key)) continue;
@@ -182,7 +185,13 @@ test('AIK-D04: non-AIK operations, components, schemas, frozen manifests, intern
     );
   }
 
-  assert.deepEqual(livePublic.components, basePublic.components, `Public components changed relative to ${BASE_REF}`);
+  const liveComponents = structuredClone(livePublic.components);
+  for (const name of Object.keys(video.components.public)) {
+    assert.ok(!Object.hasOwn(basePublic.components.schemas, name), `Video cannot replace ${name}`);
+    assert.ok(Object.hasOwn(liveComponents.schemas, name), `Missing Video component ${name}`);
+    delete liveComponents.schemas[name];
+  }
+  assert.deepEqual(liveComponents, basePublic.components, `Public components changed relative to ${BASE_REF}`);
 
   for (const dir of ['contracts/schemas', 'contracts/frozen']) {
     assert.deepEqual(listLiveFiles(dir), listBaseFiles(dir), `File inventory changed under ${dir} relative to ${BASE_REF}`);
@@ -202,9 +211,9 @@ test('AIK-D04: non-AIK operations, components, schemas, frozen manifests, intern
   }
 
   const plannedEntries = (liveRegistry.entries ?? []).filter(entry => entry.status === 'planned');
-  assert.deepEqual(plannedEntries, [], 'No planned entry may remain in delivery-registry.json');
+  assert.deepEqual(plannedEntries, [video], 'The Control Video candidate is the sole planned entry');
   assert.deepEqual(
-    (liveRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID),
+    (liveRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID && entry !== video),
     (baseRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID),
     `Non-AIK registry entries changed relative to ${BASE_REF}`,
   );

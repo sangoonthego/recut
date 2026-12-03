@@ -791,6 +791,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/control-videos/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or replay generation for an owned approved creative snapshot
+         * @description Contract-only. Independently verify the owned project, approved Script identity and revision, context digest, and required hero asset and SHA-256. Equivalent replay under the same owner, operation, project and Idempotency-Key returns the original logical Job without authorizing a new execution. Different input under that key conflicts. One active Video Job or unresolved reconciliation hold may occupy a project. Disabled admission rejects new Jobs. Explicitly revoked approval cannot accept new Jobs even if a previously accepted Job is still visible.
+         */
+        post: operations["generateControlVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/control-video-jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an owned Control Video Job and its immutable source
+         * @description Contract-only, owner-scoped status. The Job stays bound to its accepted source despite draft edits or approval of a newer creative. Explicit revocation, ownership loss or invalid asset integrity prevent unauthorized dispatch or publication. A submitted execution with an unknown outcome must be reconciled before redispatch. A terminal failure can still hold admission. A video result is returned only after successful verification and publication.
+         */
+        get: operations["getControlVideoJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1456,6 +1496,195 @@ export interface components {
             /** Format: date-time */
             testedAt: string;
         };
+        GenerateControlVideoRequest: {
+            scriptId: components["schemas"]["Id"];
+            scriptRevision: number;
+            /** @description Approved Script creative-context digest. This is the value from the Generation Context response. */
+            contextDigest: string;
+            heroAssetId: components["schemas"]["Id"];
+            /** @description SHA-256 of the original bytes of the required backend hero asset. */
+            heroSha256: string;
+        };
+        /** @description Relative Control Video status URL whose path identifier equals the accepted jobId. */
+        ControlVideoJobStatusUrl: string;
+        ControlVideoJobAccepted: {
+            jobId: components["schemas"]["Id"];
+            statusUrl: components["schemas"]["ControlVideoJobStatusUrl"];
+        };
+        /** @description Immutable source identity pinned at first acceptance. Later drafts or supersession do not rewrite it. */
+        ControlVideoAcceptedSource: {
+            scriptId: components["schemas"]["Id"];
+            scriptVersion: number;
+            scriptRevision: number;
+            /** @description Approved Script creative-context digest. This is the value from the Generation Context response. */
+            contextDigest: string;
+            heroAssetId: components["schemas"]["Id"];
+            /** @description SHA-256 of the original bytes of the required backend hero asset. */
+            heroSha256: string;
+        };
+        /** @description Verified durable video asset owned by the project. Byte delivery and private provenance are separate. */
+        ControlVideoArtifact: {
+            assetId: components["schemas"]["Id"];
+            /** @constant */
+            mediaType: "video/mp4";
+            sha256: string;
+            sizeBytes: number;
+            durationMs: number;
+        };
+        /** @description Safe Job failure. Internal diagnostics and worker or provider details stay private. */
+        ControlVideoJobError: components["schemas"]["Error"] & {
+            details?: Record<string, never>;
+        };
+        ControlVideoJob: {
+            jobId: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            source: components["schemas"]["ControlVideoAcceptedSource"];
+            state: components["schemas"]["JobState"];
+            attempt: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * @description PENDING holds a running Job with an ambiguous submission. REQUIRED holds admission after terminal failure until authorized reconciliation resolves the unknown outcome. NONE means no hold.
+             * @enum {string}
+             */
+            reconciliation: "NONE" | "PENDING" | "REQUIRED";
+            result?: components["schemas"]["ControlVideoArtifact"];
+            error?: components["schemas"]["ControlVideoJobError"];
+        } & ({
+            /** @constant */
+            state?: "SUCCEEDED";
+            /** @constant */
+            reconciliation?: "NONE";
+            error?: never;
+            result: components["schemas"]["ControlVideoArtifact"];
+        } | {
+            /** @constant */
+            state?: "RUNNING";
+            /** @enum {unknown} */
+            reconciliation?: "NONE" | "PENDING";
+            result?: never;
+            error?: never;
+            attempt?: number;
+        } | {
+            /** @enum {unknown} */
+            state?: "QUEUED" | "CANCELLED";
+            /** @constant */
+            reconciliation?: "NONE";
+            result?: never;
+            error?: never;
+        } | {
+            /** @constant */
+            state?: "FAILED_RETRYABLE";
+            /** @constant */
+            reconciliation?: "NONE";
+            result?: never;
+            error: components["schemas"]["ControlVideoJobError"];
+        } | {
+            /** @constant */
+            state?: "FAILED_FINAL";
+            /** @enum {unknown} */
+            reconciliation?: "NONE" | "REQUIRED";
+            result?: never;
+            error: components["schemas"]["ControlVideoJobError"];
+        });
+        /** @description Review-only successor of AdminJobRow. The active listAdminJobs response still uses frozen Admin v1. */
+        AdminVideoJobRowReview: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            ownerUserId: components["schemas"]["Id"];
+            /** @enum {string} */
+            jobType: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT" | "CONTROL_VIDEO_GENERATION";
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCELLED";
+            stage: string | null;
+            attempt: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            startedAt: string | null;
+            completedAt: string | null;
+        };
+        /** @description Review-only successor of AdminOverview. The active getAdminOverview response still uses frozen Admin v1. */
+        AdminVideoOverviewReview: {
+            /** @enum {string} */
+            range: "24h" | "7d" | "30d";
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            generatedAt: string;
+            users: {
+                total: number;
+                newInRange: number;
+                disabled: number;
+                activeInRange: number;
+                byRole: {
+                    [key: string]: number;
+                };
+            };
+            projects: {
+                total: number;
+                newInRange: number;
+                byStatus: {
+                    [key: string]: number;
+                };
+            };
+            jobs: {
+                byType: {
+                    /** @enum {string} */
+                    jobType: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT" | "CONTROL_VIDEO_GENERATION";
+                    byStatus: {
+                        [key: string]: number;
+                    };
+                    successRate: number | null;
+                    waitMs: {
+                        p50: number;
+                        p95: number;
+                        sampleCount: number;
+                    } | null;
+                    runMs: {
+                        p50: number;
+                        p95: number;
+                        sampleCount: number;
+                    } | null;
+                }[];
+                queued: number;
+                running: number;
+                stuck: number;
+                topErrorCodes: {
+                    code: string;
+                    count: number;
+                }[];
+                retryRate: number | null;
+            };
+            aiRuns: {
+                capability: string | null;
+                provider: string | null;
+                model: string | null;
+                /** @enum {string} */
+                provenance: "simulated" | "real" | "unknown";
+                count: number;
+                succeeded: number;
+                failed: number;
+                running: number;
+                unknownStatus: number;
+                failureRate: number | null;
+                latencyMs: {
+                    p50: number;
+                    p95: number;
+                    sampleCount: number;
+                } | null;
+            }[];
+        };
+        /**
+         * @description Review-only replacement for the listAdminJobs type query enum. The live parameter still uses frozen Admin v1.
+         * @enum {string}
+         */
+        AdminVideoJobsTypeFilterReview: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT" | "CONTROL_VIDEO_GENERATION";
         Id: string;
         ProductEvidence: {
             field: string;
@@ -4176,6 +4405,166 @@ export interface operations {
                 };
             };
             /** @description Unexpected failure; diagnostics and secrets are not exposed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generateControlVideo: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateControlVideoRequest"];
+            };
+        };
+        responses: {
+            /** @description First durable acceptance or equivalent replay. Location and statusUrl must be identical and address this jobId. */
+            202: {
+                headers: {
+                    /** @description Same relative polling URL as statusUrl. */
+                    Location: components["schemas"]["ControlVideoJobStatusUrl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlVideoJobAccepted"];
+                };
+            };
+            /** @description Malformed JSON or missing or invalid Idempotency-Key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid Bearer identity. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or non-owned resource. Both use the same response. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Owned source is stale, unapproved or revoked, the key conflicts, or the project has active or unresolved work. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body exceeds 64 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported body content type. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The closed request body is invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure with a safe error envelope. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admission is disabled for creating new Control Video Jobs. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getControlVideoJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owned Job state, accepted source and applicable outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlVideoJob"];
+                };
+            };
+            /** @description Missing or invalid Bearer identity. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or non-owned resource. Both use the same response. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected failure with a safe error envelope. */
             500: {
                 headers: {
                     [name: string]: unknown;
