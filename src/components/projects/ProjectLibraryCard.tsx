@@ -36,8 +36,9 @@ const insightConfig = {
   },
   intervention: {
     icon: Sparkles,
-    badgeBg: 'bg-primary/10 border-primary/25 text-primary',
-    iconColor: 'text-primary',
+    badgeBg: 'bg-surface-raised border-border text-foreground',
+    descClass: 'text-muted-foreground',
+    iconColor: 'text-muted-foreground',
     label: 'Beauty Angle & Hook',
   },
   experiment: {
@@ -54,7 +55,8 @@ const insightConfig = {
   },
   'generation-info': {
     icon: Layers,
-    badgeBg: 'bg-muted/60 border-border text-muted-foreground',
+    badgeBg: 'bg-surface-raised border-border text-foreground',
+    descClass: 'text-muted-foreground',
     iconColor: 'text-muted-foreground',
     label: 'Product DNA',
   },
@@ -172,7 +174,12 @@ export function ProjectInsightPanel({
           <div className="flex items-center justify-between gap-1">
             <p className="text-xs font-semibold leading-tight">{insight.title}</p>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed opacity-90 line-clamp-2">
+          <p
+            className={cn(
+              'mt-1 text-[11px] leading-relaxed line-clamp-2',
+              'descClass' in config ? config.descClass : 'opacity-90'
+            )}
+          >
             {insight.description}
           </p>
         </div>
@@ -224,11 +231,11 @@ export function ProjectMediaPreview({
           className={cn(
             'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm border',
             isGen
-              ? 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+              ? 'bg-black/65 border-white/15 text-white/95'
               : 'bg-indigo-600/30 border-indigo-400/40 text-indigo-100'
           )}
         >
-          {isGen ? <Sparkles className="h-3 w-3 text-rose-300" /> : <Zap className="h-3 w-3 text-indigo-300" />}
+          {isGen ? <Sparkles className="h-3 w-3 text-white/80" /> : <Zap className="h-3 w-3 text-indigo-300" />}
           {project.mode}
         </span>
 
@@ -335,7 +342,7 @@ export function ProjectGridCard({
           onOpen(project);
         }
       }}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card hover:border-primary/50 hover:shadow-xl transition-all duration-300 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card hover:border-border-strong hover:shadow-xl transition-all duration-300 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       aria-label={`Mở dự án ${project.name}`}
     >
       {/* Visual Thumbnail */}
@@ -390,7 +397,7 @@ export function ProjectGridCard({
         </div>
 
         {/* Project Title */}
-        <h3 className="mt-1.5 text-base font-bold text-foreground group-hover:text-primary transition-colors tracking-tight line-clamp-1">
+        <h3 className="mt-1.5 text-base font-bold text-foreground tracking-tight line-clamp-1">
           {project.name}
         </h3>
 
@@ -411,7 +418,7 @@ export function ProjectGridCard({
                 <span className="font-semibold text-foreground">
                   Giai đoạn {project.currentStage}/7
                 </span>
-                <span className="text-primary font-bold">
+                <span className="text-foreground-secondary font-semibold">
                   {project.currentStageLabel}
                 </span>
               </div>
@@ -459,7 +466,7 @@ export function ProjectListCard({
           onOpen(project);
         }
       }}
-      className="group grid w-full min-w-0 grid-cols-[160px_minmax(180px,1fr)_minmax(220px,1.2fr)_minmax(180px,0.8fr)_40px] items-center gap-4 overflow-hidden rounded-2xl border border-border/80 bg-card p-3 text-left shadow-xs transition-all hover:border-primary/50 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group grid w-full min-w-0 grid-cols-[160px_minmax(180px,1fr)_minmax(220px,1.2fr)_minmax(180px,0.8fr)_40px] items-center gap-4 overflow-hidden rounded-2xl border border-border/80 bg-card p-3 text-left shadow-xs transition-all hover:border-border-strong hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={`Mở dự án ${project.name}`}
     >
       <ProjectMediaPreview
@@ -471,7 +478,7 @@ export function ProjectListCard({
         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
           {project.brand} · {project.category}
         </span>
-        <h3 className="truncate text-sm font-bold text-foreground group-hover:text-primary transition-colors tracking-tight mt-0.5">
+        <h3 className="truncate text-sm font-bold text-foreground tracking-tight mt-0.5">
           {project.name}
         </h3>
         <p className="mt-1 text-[11px] text-muted-foreground">{project.updatedLabel}</p>

@@ -2,10 +2,10 @@ import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useEffect, useState, type ComponentType } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-  Brain,
+  // Brain,
   FolderKanban,
   GraduationCap,
-  Grid2X2,
+  // Grid2X2,
   Home,
   LayoutGrid,
   MoreHorizontal,
@@ -15,7 +15,7 @@ import {
   Plus,
   Search,
   Settings,
-  TestTube2,
+  // TestTube2,
   LogOut,
   CreditCard,
 } from "lucide-react";
@@ -42,9 +42,10 @@ const mainNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
   { to: "/app/projects", label: "Dự án", icon: FolderKanban },
   { to: "/app/design-generation", label: "Thiết kế quảng cáo", icon: Palette },
-  { to: "/app/creative-library", label: "Creative Library", icon: Grid2X2 },
-  { to: "/app/confidence-memory", label: "Pattern Memory", icon: Brain },
-  { to: "/app/experiments", label: "Thử nghiệm", icon: TestTube2 },
+  // Temporarily hidden nav items (routes retained in AppRouter):
+  // { to: "/app/creative-library", label: "Creative Library", icon: Grid2X2 },
+  // { to: "/app/confidence-memory", label: "Pattern Memory", icon: Brain },
+  // { to: "/app/experiments", label: "Thử nghiệm", icon: TestTube2 },
 ];
 
 const extraNav = [

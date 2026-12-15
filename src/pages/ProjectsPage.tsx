@@ -143,7 +143,7 @@ function FeaturedProjectCard({
   const ctaText = isGen ? 'Tiếp tục Strategy' : 'Tiếp tục chẩn đoán';
 
   return (
-    <div className="group flex flex-col sm:flex-row overflow-hidden rounded-2xl border border-border/80 bg-card hover:border-primary/50 hover:shadow-lg transition-all duration-300 p-3 sm:p-4 gap-4 sm:gap-5 min-h-[260px] sm:min-h-[275px]">
+    <div className="group flex flex-col sm:flex-row overflow-hidden rounded-2xl border border-border/80 bg-card hover:border-border-strong hover:shadow-lg transition-all duration-300 p-3 sm:p-4 gap-4 sm:gap-5 min-h-[260px] sm:min-h-[275px]">
       {/* Thumbnail preview */}
       <div className="w-full sm:w-[160px] lg:w-[185px] shrink-0">
         <ProjectMediaPreview
@@ -163,7 +163,7 @@ function FeaturedProjectCard({
               className={cn(
                 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border shrink-0',
                 isGen
-                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400'
+                  ? 'bg-surface-raised border-border text-foreground-secondary'
                   : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-600 dark:text-indigo-400'
               )}
             >
@@ -172,7 +172,7 @@ function FeaturedProjectCard({
             </span>
           </div>
 
-          <h3 className="mt-1.5 truncate text-lg font-bold tracking-tight text-foreground group-hover:text-primary transition-colors">
+          <h3 className="mt-1.5 truncate text-lg font-bold tracking-tight text-foreground">
             {project.name}
           </h3>
 
