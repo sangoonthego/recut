@@ -1,0 +1,254 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ReCut Design Generation private capability candidate",
+    "version": "design-generation-v1-r1"
+  },
+  "x-transport": "in-process",
+  "x-recut-candidate": {
+    "taskId": "DG-CONTRACT-01",
+    "status": "REVIEW"
+  },
+  "paths": {
+    "/capabilities/design/product-understanding": {
+      "post": {
+        "operationId": "understandDesignProduct",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUnderstandingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductUnderstandingResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Normalized capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities/design/campaign-planning": {
+      "post": {
+        "operationId": "planDesignCampaign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPlannerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlannerResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Normalized capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities/design/marketing-content": {
+      "post": {
+        "operationId": "writeDesignMarketingContent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingContentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingContentResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Normalized capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities/design/quality-assessment": {
+      "post": {
+        "operationId": "assessDesignQuality",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityAssessmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityAssessmentResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Normalized capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities/design/image-prompt-compilation": {
+      "post": {
+        "operationId": "compileDesignImagePrompt",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompilerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageGenerationSpec"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Normalized capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "GenerationProvenance": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/GenerationProvenance"
+      },
+      "CreativeContext": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CreativeContext"
+      },
+      "ApprovedProfile": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/ApprovedProfile"
+      },
+      "InvocationEvidence": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/InvocationEvidence"
+      },
+      "ThemeSpec": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/ThemeSpec"
+      },
+      "CampaignPlan": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CampaignPlan"
+      },
+      "CapabilityError": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CapabilityError"
+      },
+      "ImageGenerationSpec": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/ImageGenerationSpec"
+      },
+      "ProductUnderstandingInput": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/ProductUnderstandingInput"
+      },
+      "ProductUnderstandingResult": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/ProductUnderstandingResult"
+      },
+      "CampaignPlannerInput": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CampaignPlannerInput"
+      },
+      "CampaignPlannerResult": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CampaignPlannerResult"
+      },
+      "MarketingContentInput": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/MarketingContentInput"
+      },
+      "MarketingContentResult": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/MarketingContentResult"
+      },
+      "QualityAssessmentInput": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/QualityAssessmentInput"
+      },
+      "QualityAssessmentResult": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/QualityAssessmentResult"
+      },
+      "CompilerInput": {
+        "$ref": "../schemas/design-generation-ai-v1.json#/$defs/CompilerInput"
+      }
+    }
+  }
+}

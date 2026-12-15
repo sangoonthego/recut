@@ -737,6 +737,103 @@ export function validateJsonSchemas(foundation, documents, admin = JSON.parse(re
     }
   };
   for (const { url, document } of documents) visit(document, '#', url);
+  return ajv;
+}
+
+const designCandidatePath = 'contracts/candidates/design-generation-v1-r1.json';
+const designFixturesPath = 'contracts/fixtures/design-generation-v1.json';
+const designDocuments = ['design-generation-ai-v1', 'design-generation-worker-v1'];
+const designSchemaNames = {
+  public: 'design-generation-v1',
+  ai: 'design-generation-ai-v1',
+  worker: 'design-generation-worker-v1',
+};
+const designSchemaPaths = Object.values(designSchemaNames).map(name => 'contracts/schemas/' + name + '.json');
+
+export function validateDesignCandidate(ajv, publicDocument, candidate = JSON.parse(readCanonicalSource(designCandidatePath))) {
+  requireContract(candidate.revision === 'design-generation-v1-r1' && candidate.status === 'REVIEW'
+    && candidate.workerProtocol === 'design-worker.v1' && candidate.provenanceVersion === 'design-provenance.v1',
+  'Unexpected Design candidate revision or review status');
+  const sourcePaths = [...designSchemaPaths, designFixturesPath,
+    ...designDocuments.map(name => 'contracts/openapi/' + name + '.json')];
+  assertInventory(Object.keys(candidate.sources), sourcePaths, 'Design candidate sources');
+  for (const path of sourcePaths) {
+    requireContract(contractDigest(JSON.parse(readCanonicalSource(path))) === candidate.sources[path],
+      'Design candidate source drift: ' + path);
+  }
+  const entry = canonicalDeliveryRegistry().entries.find(item => item.taskId === 'DG-CONTRACT-01');
+  requireContract(entry?.status === 'planned' && contractDigest(entry) === candidate.publicRegistrationDigest
+    && entry.operations.every(op => publicDocument.paths[op.path]?.[op.method.toLowerCase()]?.['x-recut-delivery']
+      ?.schemaVersion === candidate.revision),
+  'Design delivery registration drift');
+  requireContract(contractDigest(publicDocument.components.responses.DesignErrorResponse) === candidate.publicErrorResponseDigest,
+    'Design public error response drift');
+
+  const fixtures = JSON.parse(readCanonicalSource(designFixturesPath));
+  requireContract(fixtures.revision === candidate.revision, 'Design fixture revision drift');
+  const cases = new Map();
+  const validators = new Map();
+  for (const row of fixtures.valid) {
+    requireContract(!cases.has(row.caseId) && Object.hasOwn(designSchemaNames, row.scope),
+      'Invalid Design fixture case: ' + row.caseId);
+    const sharedMedia = row.schema === 'ProductMedia' && row.scope === 'public';
+    const schemaName = sharedMedia ? 'product-media-v1' : designSchemaNames[row.scope];
+    const definition = row.scope === 'public' && !sharedMedia ? 'DesignWire' + row.schema : row.schema;
+    const url = new URL('../contracts/schemas/' + schemaName + '.json', import.meta.url);
+    const validate = ajv.getSchema(url.href + '#/$defs/' + pointerToken(definition));
+    requireContract(validate && validate(row.value), 'Invalid Design positive fixture ' + row.caseId
+      + ': ' + ajv.errorsText(validate?.errors));
+    cases.set(row.caseId, row.value);
+    validators.set(row.caseId, validate);
+  }
+  const invalidCases = new Set();
+  for (const row of fixtures.invalid) {
+    const validate = validators.get(row.from);
+    requireContract(validate && !invalidCases.has(row.caseId), 'Invalid Design negative case ' + row.caseId);
+    invalidCases.add(row.caseId);
+    const value = structuredClone(cases.get(row.from));
+    const path = row.field.split('.');
+    const key = path.pop();
+    const parent = path.reduce((part, segment) => part[segment], value);
+    if (row.remove) {
+      requireContract(Object.hasOwn(parent, key), 'Missing Design fixture field: ' + row.field);
+      delete parent[key];
+    } else parent[key] = row.value;
+    requireContract(!validate(value), 'Design schema accepted negative fixture ' + row.caseId);
+  }
+  const { requestDigest, ...request } = cases.get('WORKER-SUBMIT');
+  const receipt = cases.get('WORKER-RECEIPT');
+  const { specDigest, ...spec } = cases.get('COMPILE-OUT');
+  const fixturePlan = cases.get('PLANNER-OUT').plan;
+  const provenance = cases.get('PROVENANCE');
+  const campaign = cases.get('CAMPAIGN');
+  const confirmedFactIds = cases.get('CONFIRM').decisions.map(item => item.factId);
+  const analysisFactIds = campaign.analysis.facts.map(item => item.factId);
+  requireContract(confirmedFactIds.length === analysisFactIds.length
+    && new Set(confirmedFactIds).size === analysisFactIds.length
+    && analysisFactIds.every(id => confirmedFactIds.includes(id))
+    && contractDigest(campaign.analysis.facts) === contractDigest(cases.get('UNDERSTANDING-OUT').facts)
+    && cases.get('GENERATE').eligibilityDigest === campaign.eligibility.digest
+    && campaign.generation.assets.every((asset, i) => asset.requestedRole === fixturePlan.assets[i]?.requestedRole
+      && asset.effectiveRole === fixturePlan.assets[i]?.effectiveRole && asset.candidate?.exportEligible === false),
+  'Design confirmation, role assignment or pending review fixture drift');
+  requireContract(contractDigest(request) === requestDigest && receipt.requestDigest === requestDigest
+    && request.attemptId === receipt.attemptId && request.expectedWorkerEpoch === receipt.workerEpoch
+    && contractDigest(spec) === specDigest && request.specDigest === specDigest && receipt.specDigest === specDigest
+    && createHash('sha256').update(spec.prompt.text, 'utf8').digest('hex') === spec.prompt.textDigest
+    && request.references.every((ref, index) => ref.slot === spec.bindings[index]?.slot
+      && ref.sha256 === spec.bindings[index]?.sha256)
+    && request.references.length === spec.bindings.length
+    && request.prompt === spec.prompt.text && request.effectiveRole === spec.effectiveRole
+    && request.workflowDigest === spec.workflowDigest && request.modelDigest === spec.modelDigest
+    && contractDigest(request.inference) === contractDigest(spec.inference)
+    && provenance.workerRequestDigest === requestDigest
+    && provenance.outputDigest === cases.get('WORKER-STATUS').output.sha256
+    && contractDigest(fixturePlan) === contractDigest(cases.get('COMPILE-IN').plan)
+    && contractDigest(fixturePlan) === provenance.planDigest
+    && contractDigest(provenance.imageSpec) === contractDigest(cases.get('COMPILE-OUT')),
+  'Design producer/consumer fixture correlation or request digest drift');
+  return { valid: cases.size, invalid: invalidCases.size };
 }
 
 export function assertGeneratedCurrent(name, current, generated) {
@@ -748,7 +845,7 @@ export function assertGeneratedCurrent(name, current, generated) {
 export async function runContracts(mode = 'check') {
   if (!['generate', 'check', 'validate'].includes(mode)) throw new Error('Use generate, check or validate');
   const documents = [];
-  for (const name of ['public', 'internal-ai']) {
+  for (const name of ['public', 'internal-ai', ...designDocuments]) {
     const input = new URL(`../contracts/openapi/${name}.json`, import.meta.url);
     await SwaggerParser.validate(fileURLToPath(input));
     documents.push({ name, url: input.href, document: JSON.parse(await readFile(input, 'utf8')) });
@@ -758,11 +855,16 @@ export async function runContracts(mode = 'check') {
   const productMediaUrl = new URL('../contracts/schemas/product-media-v1.json', import.meta.url);
   const generationContextExportUrl = new URL('../contracts/schemas/generation-context-export-v1.json', import.meta.url);
   const aiProviderKeysUrl = new URL('../contracts/schemas/ai-provider-keys-v1.json', import.meta.url);
-  validateJsonSchemas(foundation, documents, [
+  const designSchemas = await Promise.all(designSchemaPaths.map(async path => {
+    const url = new URL('../' + path, import.meta.url);
+    return { url: url.href, document: JSON.parse(await readFile(url, 'utf8')) };
+  }));
+  const ajv = validateJsonSchemas(foundation, documents, [
     { url: generationContextUrl.href, document: JSON.parse(await readFile(generationContextUrl, 'utf8')) },
     { url: productMediaUrl.href, document: JSON.parse(await readFile(productMediaUrl, 'utf8')) },
     { url: generationContextExportUrl.href, document: JSON.parse(await readFile(generationContextExportUrl, 'utf8')) },
     { url: aiProviderKeysUrl.href, document: JSON.parse(await readFile(aiProviderKeysUrl, 'utf8')) },
+    ...designSchemas,
   ]);
   console.log('generation-context-v1: validate passed (review candidate; not frozen)');
   console.log('product-media-v1: validate passed (review candidate; not frozen)');
@@ -791,11 +893,15 @@ export async function runContracts(mode = 'check') {
     [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
   validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest,
     cancellationManifest, cancellationSources, mvpManifest, mvpSources);
+  const designCases = validateDesignCandidate(ajv, documents[0].document);
+  console.log(`design-generation-v1-r1: review candidate fixture validation passed (${designCases.valid} valid, ${designCases.invalid} invalid)`);
 
   for (const { name, url } of documents) {
     if (mode !== 'validate') {
       const generated = '// Generated by npm run contracts:generate. Do not edit.\n' + astToString(await openapiTS(new URL(url)));
-      const output = new URL(`../contracts/generated/${name}.ts`, import.meta.url);
+      // The existing FE boundary rule rejects generated internal-ai DTO imports.
+      const artifactName = designDocuments.includes(name) ? `internal-ai-${name}` : name;
+      const output = new URL(`../contracts/generated/${artifactName}.ts`, import.meta.url);
       if (mode === 'generate') {
         const { mkdir } = await import('node:fs/promises');
         await mkdir(new URL('../contracts/generated/', import.meta.url), { recursive: true });

@@ -1,0 +1,16 @@
+{
+  "revision": "design-generation-v1-r1",
+  "status": "REVIEW",
+  "workerProtocol": "design-worker.v1",
+  "provenanceVersion": "design-provenance.v1",
+  "publicRegistrationDigest": "f9ec4299083b5662299371dcfa81546ecfbe98c37b15f52fb385ac55573c2782",
+  "publicErrorResponseDigest": "d1367e342e6e08ab655f8c3fa562e788e28d69bb8d705b934c8786d644216014",
+  "sources": {
+    "contracts/schemas/design-generation-v1.json": "a6f1e8b195dace531fcd61abd511e2bb2906a2d575f6ff0ef47ebfda4bd6e623",
+    "contracts/schemas/design-generation-ai-v1.json": "67cdb88d0dc924bbe2ef01c92cd81010cc07496ad96ec7ec34351ae1d7f587b4",
+    "contracts/schemas/design-generation-worker-v1.json": "66527e69c8acb63dae47c3c9b9b148b62eb04f02e690ed1a7c399465285e7587",
+    "contracts/fixtures/design-generation-v1.json": "9cc3b4c76e1e9c77f8b9ab0515a84d21dddb9cea0a99a00fb56597bf20a3a3f6",
+    "contracts/openapi/design-generation-ai-v1.json": "ccbdb595808f5822a8d8b29df5283e83e7ff514efbf23f01d2392dd5b32cdb04",
+    "contracts/openapi/design-generation-worker-v1.json": "b2f6202a6e6d5c6a440d91866bfce1225662a69e26991b8fff2278e7391a4cd0"
+  }
+}

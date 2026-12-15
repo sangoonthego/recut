@@ -1,0 +1,1315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReCut Design Generation AI and benchmark schemas v1",
+  "$comment": "Design Generation review candidate design-generation-v1-r1.",
+  "$defs": {
+    "Attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mediaId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "attachmentId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "mime": {
+          "type": "string",
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1536
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1536
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152
+        }
+      },
+      "required": [
+        "mediaId",
+        "attachmentId",
+        "sha256",
+        "mime",
+        "width",
+        "height",
+        "sizeBytes"
+      ]
+    },
+    "InvocationEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "executionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "modelRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "adapterVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "templateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "outputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "latencyMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "usage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inputTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "required": []
+        },
+        "configurationVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "executionId",
+        "provider",
+        "model",
+        "modelRevision",
+        "adapterVersion",
+        "templateVersion",
+        "inputDigest",
+        "outputDigest",
+        "startedAt",
+        "latencyMs",
+        "simulated",
+        "configurationVersion"
+      ]
+    },
+    "ReferenceMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mediaId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "ALTERNATE",
+              "PACKAGING",
+              "HUMAN_SCALE",
+              "APPLICATOR",
+              "TEXTURE",
+              "UNCLASSIFIED"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "identityMatch": {
+          "type": "string",
+          "enum": [
+            "MATCH",
+            "UNKNOWN",
+            "MISMATCH"
+          ]
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "USABLE",
+            "LIMITED",
+            "UNUSABLE"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "design-generation-v1.json#/$defs/DesignWireFactEvidence"
+          },
+          "minItems": 0,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "mediaId",
+        "sha256",
+        "roles",
+        "identityMatch",
+        "quality",
+        "evidence"
+      ]
+    },
+    "ProductUnderstandingInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "analysisId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "locale": {
+          "type": "string",
+          "const": "vi-VN"
+        },
+        "product": {
+          "$ref": "foundation.json#/$defs/Product"
+        },
+        "primaryMediaId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "analysisId",
+        "inputDigest",
+        "locale",
+        "product",
+        "primaryMediaId",
+        "references"
+      ]
+    },
+    "ProductUnderstandingResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "analysisId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "design-generation-v1.json#/$defs/DesignWireFactCandidate"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceMetadata"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "missingFields": {
+          "type": "array",
+          "items": {
+            "$ref": "design-generation-v1.json#/$defs/DesignWireFactField"
+          },
+          "minItems": 0,
+          "maxItems": 17,
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/InvocationEvidence"
+        }
+      },
+      "required": [
+        "analysisId",
+        "facts",
+        "references",
+        "missingFields",
+        "provenance"
+      ]
+    },
+    "ApprovedProfile": {
+      "allOf": [
+        {
+          "$ref": "foundation.json#/$defs/ProductProfile"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "approved"
+            }
+          },
+          "required": [
+            "status",
+            "confirmedAt"
+          ]
+        }
+      ]
+    },
+    "CreativeContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "snapshotDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "profile": {
+          "$ref": "#/$defs/ApprovedProfile"
+        },
+        "visualProfileId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "visualFacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "factId": {
+                "$ref": "foundation.json#/$defs/Id"
+              },
+              "field": {
+                "$ref": "design-generation-v1.json#/$defs/DesignWireFactField"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "factId",
+              "field",
+              "value"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "approvedFacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "factId": {
+                "$ref": "foundation.json#/$defs/Id"
+              },
+              "field": {
+                "$ref": "design-generation-v1.json#/$defs/DesignWireFactField"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "factId",
+              "field",
+              "value"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "settings": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireSettings"
+        }
+      },
+      "required": [
+        "generationId",
+        "snapshotDigest",
+        "profile",
+        "visualProfileId",
+        "visualFacts",
+        "approvedFacts",
+        "settings"
+      ]
+    },
+    "ThemeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "themeId": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireThemeId"
+        },
+        "themeRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "mood": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "minItems": 0,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "lighting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "composition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        }
+      },
+      "required": [
+        "themeId",
+        "themeRevision",
+        "mood",
+        "palette",
+        "materials",
+        "lighting",
+        "composition"
+      ]
+    },
+    "PlannedSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "requestedRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireRequestedRole"
+        },
+        "effectiveRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireEffectiveRole"
+        }
+      },
+      "required": [
+        "slotId",
+        "requestedRole",
+        "effectiveRole"
+      ]
+    },
+    "AssetSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "requestedRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireRequestedRole"
+        },
+        "effectiveRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireEffectiveRole"
+        },
+        "scene": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "framing": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "lighting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "requiredObjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            },
+            "required": [
+              "name",
+              "count"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minItems": 0,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "preferredReferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "ALTERNATE",
+              "PACKAGING",
+              "HUMAN_SCALE",
+              "APPLICATOR",
+              "TEXTURE",
+              "UNCLASSIFIED"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "requiredReferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "ALTERNATE",
+              "PACKAGING",
+              "HUMAN_SCALE",
+              "APPLICATOR",
+              "TEXTURE",
+              "UNCLASSIFIED"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 7,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "slotId",
+        "requestedRole",
+        "effectiveRole",
+        "scene",
+        "framing",
+        "lighting",
+        "requiredObjects",
+        "props",
+        "preferredReferences",
+        "requiredReferences"
+      ]
+    },
+    "CampaignPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "concept": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "theme": {
+          "$ref": "#/$defs/ThemeSpec"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AssetSpec"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "generationId",
+        "concept",
+        "theme",
+        "assets"
+      ]
+    },
+    "CampaignPlannerInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "context": {
+          "$ref": "#/$defs/CreativeContext"
+        },
+        "theme": {
+          "$ref": "#/$defs/ThemeSpec"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlannedSlot"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "referenceCoverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "FRONT",
+              "ALTERNATE",
+              "PACKAGING",
+              "HUMAN_SCALE",
+              "APPLICATOR",
+              "TEXTURE",
+              "UNCLASSIFIED"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "inputDigest",
+        "context",
+        "theme",
+        "slots",
+        "referenceCoverage"
+      ]
+    },
+    "CampaignPlannerResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plan": {
+          "$ref": "#/$defs/CampaignPlan"
+        },
+        "provenance": {
+          "$ref": "#/$defs/InvocationEvidence"
+        }
+      },
+      "required": [
+        "plan",
+        "provenance"
+      ]
+    },
+    "MarketingContentInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "context": {
+          "$ref": "#/$defs/CreativeContext"
+        },
+        "plan": {
+          "$ref": "#/$defs/CampaignPlan"
+        },
+        "patternVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "brandVoice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "inputDigest",
+        "context",
+        "plan",
+        "patternVersion"
+      ]
+    },
+    "MarketingContentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireCopyFields"
+        },
+        "factIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/InvocationEvidence"
+        }
+      },
+      "required": [
+        "fields",
+        "factIds",
+        "provenance"
+      ]
+    },
+    "ReferenceBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slot": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "mediaId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "derivativeAssetId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "FRONT",
+            "ALTERNATE",
+            "PACKAGING",
+            "HUMAN_SCALE",
+            "APPLICATOR",
+            "TEXTURE",
+            "UNCLASSIFIED"
+          ]
+        }
+      },
+      "required": [
+        "slot",
+        "mediaId",
+        "derivativeAssetId",
+        "sha256",
+        "role"
+      ]
+    },
+    "QualityAssessmentInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "assetVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "artifact": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireArtifact"
+        },
+        "outputAttachmentId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetSpec"
+        },
+        "product": {
+          "$ref": "#/$defs/ApprovedProfile"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceBinding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "inputDigest",
+        "generationId",
+        "assetVersionId",
+        "artifact",
+        "outputAttachmentId",
+        "asset",
+        "product",
+        "references",
+        "bindings"
+      ]
+    },
+    "QualityAssessmentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assetVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "recommendation": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "REVIEW_REQUIRED",
+            "FAIL"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "flag": {
+                "type": "string",
+                "enum": [
+                  "IDENTITY",
+                  "COUNT",
+                  "ROLE",
+                  "PACKAGING",
+                  "THEME",
+                  "UNWANTED_TEXT",
+                  "ANATOMY",
+                  "ARTIFACT"
+                ]
+              },
+              "observation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "referenceSlots": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2
+                },
+                "minItems": 0,
+                "maxItems": 2,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "flag",
+              "observation",
+              "referenceSlots"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "provenance": {
+          "$ref": "#/$defs/InvocationEvidence"
+        }
+      },
+      "required": [
+        "assetVersionId",
+        "recommendation",
+        "observations",
+        "provenance"
+      ]
+    },
+    "InferenceSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "sampler": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "scheduler": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "guidance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "seed",
+        "steps",
+        "sampler",
+        "scheduler",
+        "guidance"
+      ]
+    },
+    "CompilerInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "context": {
+          "$ref": "#/$defs/CreativeContext"
+        },
+        "plan": {
+          "$ref": "#/$defs/CampaignPlan"
+        },
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceBinding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxPromptBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2800
+            },
+            "maxPromptTokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "constraintsVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          },
+          "required": [
+            "maxPromptBytes",
+            "maxPromptTokens",
+            "constraintsVersion"
+          ]
+        },
+        "modelProfileId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "inference": {
+          "$ref": "#/$defs/InferenceSettings"
+        },
+        "workflowDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "modelDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "inputDigest",
+        "context",
+        "plan",
+        "slotId",
+        "bindings",
+        "limits",
+        "modelProfileId",
+        "inference",
+        "workflowDigest",
+        "modelDigest"
+      ]
+    },
+    "CompiledPrompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2800
+        },
+        "compilerVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "templateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "constraintsVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "textDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "text",
+        "compilerVersion",
+        "templateVersion",
+        "constraintsVersion",
+        "inputDigest",
+        "textDigest"
+      ]
+    },
+    "ImageGenerationSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "requestedRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireRequestedRole"
+        },
+        "effectiveRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireEffectiveRole"
+        },
+        "modelProfileId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "workflowDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "modelDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceBinding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "prompt": {
+          "$ref": "#/$defs/CompiledPrompt"
+        },
+        "inference": {
+          "$ref": "#/$defs/InferenceSettings"
+        },
+        "specDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "generationId",
+        "slotId",
+        "requestedRole",
+        "effectiveRole",
+        "modelProfileId",
+        "workflowDigest",
+        "modelDigest",
+        "bindings",
+        "prompt",
+        "inference",
+        "specDigest"
+      ]
+    },
+    "GenerationProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "design-provenance.v1"
+        },
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "attemptId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "snapshotDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "planDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "plan": {
+          "$ref": "#/$defs/CampaignPlan"
+        },
+        "providers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "understanding": {
+              "$ref": "#/$defs/InvocationEvidence"
+            },
+            "planning": {
+              "$ref": "#/$defs/InvocationEvidence"
+            },
+            "marketing": {
+              "$ref": "#/$defs/InvocationEvidence"
+            },
+            "quality": {
+              "$ref": "#/$defs/InvocationEvidence"
+            }
+          },
+          "required": [
+            "understanding",
+            "planning"
+          ]
+        },
+        "imageSpec": {
+          "$ref": "#/$defs/ImageGenerationSpec"
+        },
+        "workerRequestDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "workerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "workerRuntimeRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "workerRemoteId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "outputDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "latency": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "queueMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "inferenceMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "transferMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "verificationMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "campaignWallMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "coldStartMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "modelLoadMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "queueMs",
+            "inferenceMs",
+            "transferMs"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "generationId",
+        "slotId",
+        "attemptId",
+        "snapshotDigest",
+        "planDigest",
+        "plan",
+        "providers",
+        "imageSpec",
+        "workerRequestDigest",
+        "workerEpoch",
+        "workerRuntimeRevision",
+        "workerRemoteId",
+        "outputDigest",
+        "observedAt",
+        "latency"
+      ]
+    },
+    "CapabilityError": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "CONFIG",
+            "AUTH",
+            "RATE_LIMIT",
+            "TIMEOUT",
+            "UNAVAILABLE",
+            "BAD_OUTPUT",
+            "SAFETY",
+            "CAPABILITY",
+            "INTEGRITY",
+            "CANCELLED"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+        }
+      },
+      "required": [
+        "category",
+        "retryable"
+      ]
+    }
+  }
+}

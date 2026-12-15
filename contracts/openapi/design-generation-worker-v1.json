@@ -1,0 +1,532 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ReCut FLUX image worker private protocol",
+    "version": "design-generation-v1-r1"
+  },
+  "security": [
+    {
+      "workerBearer": []
+    }
+  ],
+  "x-recut-candidate": {
+    "taskId": "DG-CONTRACT-01",
+    "status": "REVIEW"
+  },
+  "paths": {
+    "/worker/v1/health": {
+      "get": {
+        "operationId": "getDesignWorkerHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        }
+      }
+    },
+    "/worker/v1/capabilities": {
+      "get": {
+        "operationId": "getDesignWorkerCapabilities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "description": "Worker not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        }
+      }
+    },
+    "/worker/v1/staging/{attemptId}/{slot}": {
+      "put": {
+        "operationId": "stageDesignWorkerReference",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2
+            }
+          },
+          {
+            "name": "X-Worker-Epoch",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/worker/v1/jobs/{attemptId}": {
+      "put": {
+        "operationId": "submitDesignWorkerJob",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "X-Worker-Epoch",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Worker accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "readDesignWorkerJob",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "X-Worker-Epoch",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        }
+      }
+    },
+    "/worker/v1/jobs/{attemptId}/cancel": {
+      "post": {
+        "operationId": "cancelDesignWorkerJob",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "X-Worker-Epoch",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        }
+      }
+    },
+    "/worker/v1/jobs/{attemptId}/outputs/{outputId}": {
+      "get": {
+        "operationId": "readDesignWorkerOutput",
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "outputId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "name": "X-Worker-Epoch",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified worker output bytes",
+            "headers": {
+              "X-Content-SHA256": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "Content-Length": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16777216
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/WorkerErrorResponse"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Health"
+      },
+      "Capabilities": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Capabilities"
+      },
+      "StageReceipt": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/StageReceipt"
+      },
+      "Request": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Request"
+      },
+      "Receipt": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Receipt"
+      },
+      "Status": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Status"
+      },
+      "Output": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Output"
+      },
+      "Error": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Error"
+      },
+      "Profile": {
+        "$ref": "../schemas/design-generation-worker-v1.json#/$defs/Profile"
+      }
+    },
+    "responses": {
+      "WorkerErrorResponse": {
+        "description": "Safe worker error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "workerBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
