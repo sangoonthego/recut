@@ -104,6 +104,48 @@ export function HomePage() {
             </div>
           </div>
 
+          {/* Design Generation Card */}
+          <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:border-border-strong hover:bg-surface-raised">
+            <div className="flex h-full flex-col sm:flex-row gap-4 items-center">
+              <div className="w-full sm:w-[170px] h-[160px] shrink-0 rounded-xl overflow-hidden bg-surface-raised relative">
+                <img
+                  src="/theme/botanical-editorial.jpg"
+                  alt="Design Generation — Botanical Editorial style preview"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="flex flex-col flex-1 justify-between h-full py-1">
+                <div>
+                  <div className="flex items-center justify-end gap-2 text-[9px] font-semibold text-muted-foreground/80 tracking-widest uppercase mb-1.5">
+                    <span>ONE PRODUCT · ONE THEME · FULL CAMPAIGN</span>
+                    <span className="w-5 h-[1px] bg-border" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-foreground font-heading">
+                      Design Generation
+                    </h3>
+                    <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border border-border">
+                      Studio Demo
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
+                    Create cohesive artistic product photography collections and separate marketing copy from your product references.
+                  </p>
+                </div>
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/app/design-generation")}
+                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                  >
+                    Open Design Studio
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Optimizer Card */}
           {/* <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:border-border-strong hover:bg-surface-raised">
             <div className="flex h-full flex-col sm:flex-row gap-4 items-center">
