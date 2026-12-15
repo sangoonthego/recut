@@ -13,6 +13,7 @@ export const permanentMarkdown = [
   'docs/architecture/app-architecture.md', 'docs/product/pipeline-contract.md',
   'docs/product/control-script-contract.md', 'docs/engineering/tech-stack.md',
   'docs/engineering/design-system.md', 'docs/quality/qa-strategy.md', 'docs/report/current-state.md',
+  'docs/design-generation-integration-spec.md', // Exact handoff authorized by Design Generation Final Contract Readiness.
   'contracts/README.md', 'database/README.md', 'ai/README.md', 'server/README.md', 'public/SOURCES.md',
   'src/features/landing-language/README.md', // Existing feature guide retained during documentation repair.
   'tasks/README.md', 'tasks/_templates/TASK.md',

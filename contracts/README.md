@@ -211,6 +211,8 @@ Under `CONTRACT-ASSET-CONTENT-01`, the read-only `getAssetContent` operation (`G
 
 Under `AIK-CONTRACT-01`, four admin operations are registered (`listAdminAiProviders`, `putAdminAiProviderKey`, `deleteAdminAiProviderKey`, and `testAdminAiProviderKey`), backed by the standalone `schemas/ai-provider-keys-v1.json` schema (`AiProviderKeysV1`); `AIK-CONTRACT-03` marks them `delivered` (`status: "delivered"`) once `AIK-BE-03` serves the routes. No response ever contains a full API key (only `last4` is exposed, and `apiKey` is `writeOnly: true` on inputs). `AI_PROVIDER_NOT_CONFIGURED` is also registered as a Job failure `Error.code` when an AI job starts without an active key.
 
+Under `DG-CONTRACT-01`, 15 Design Generation public operations are registered as planned. The [REVIEW candidate manifest](candidates/design-generation-v1-r1.json) binds the public registration, standalone schemas, [private AI capability OpenAPI](openapi/design-generation-ai-v1.json), [private Worker OpenAPI](openapi/design-generation-worker-v1.json), and positive and negative fixtures. The private documents generate DTOs through the same contract tooling and leave the frozen internal Video source intact. Candidate validation checks fixture shape and compiler-to-Worker digest correlation. Affected-owner review, freeze and runtime activation remain separate.
+
 ## Existing registry and workflow
 
 - `openapi/public.json`: FE ↔ BE HTTP API, OpenAPI 3.1.
