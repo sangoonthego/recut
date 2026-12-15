@@ -1,41 +1,29 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   ArrowRight,
   Check,
   Download,
   Lock,
-  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import type { DesignStep } from '../model/types';
 
 export interface DesignWorkspaceShellProps {
   activeStep: DesignStep;
   campaignName: string;
-  draftStatusLabel: string;
   canAccessDirection: boolean;
   canAccessCampaign: boolean;
   productCompleted: boolean;
   directionCompleted: boolean;
   campaignCompleted: boolean;
+  showHeaderPrimaryAction?: boolean;
   primaryActionLabel: string;
   primaryActionDisabled?: boolean;
   primaryActionLoading?: boolean;
   onPrimaryAction: () => void;
   onNavigateStep: (step: DesignStep) => void;
-  onResetCampaign: () => void;
   children: ReactNode;
 }
 
@@ -51,45 +39,43 @@ interface StepMeta {
 export function DesignWorkspaceShell({
   activeStep,
   campaignName,
-  draftStatusLabel,
   canAccessDirection,
   canAccessCampaign,
   productCompleted,
   directionCompleted,
   campaignCompleted,
+  showHeaderPrimaryAction = true,
   primaryActionLabel,
   primaryActionDisabled = false,
   primaryActionLoading = false,
   onPrimaryAction,
   onNavigateStep,
-  onResetCampaign,
   children,
 }: DesignWorkspaceShellProps) {
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
-
   const steps: StepMeta[] = [
     {
       id: 'product',
       number: '01',
-      label: 'Product',
+      label: 'Sản phẩm',
       enabled: true,
       completed: productCompleted,
     },
     {
       id: 'direction',
       number: '02',
-      label: 'Direction',
+      label: 'Phong cách',
       enabled: canAccessDirection,
       completed: directionCompleted,
-      lockedReason: 'Complete product name, brand, category, and at least one reference image first.',
+      lockedReason:
+        'Vui lòng hoàn thiện thương hiệu, tên sản phẩm, danh mục và ít nhất một ảnh sản phẩm trước.',
     },
     {
       id: 'campaign',
       number: '03',
-      label: 'Campaign',
+      label: 'Bộ ảnh quảng cáo',
       enabled: canAccessCampaign,
       completed: campaignCompleted,
-      lockedReason: 'Generate a campaign from Art Direction Studio first.',
+      lockedReason: 'Hãy tạo bộ ảnh quảng cáo từ bước Phong cách trước.',
     },
   ];
 
@@ -105,30 +91,20 @@ export function DesignWorkspaceShell({
   return (
     <div
       data-testid="design-generation-workspace"
-      className="flex min-h-[calc(100vh-4.75rem)] w-full min-w-0 flex-col bg-transparent"
+      className="flex min-h-[calc(100vh-81px)] w-full min-w-0 flex-col bg-transparent"
     >
       {/* Persistent Compact Creative Workspace Header */}
-      <header className="sticky top-0 z-20 border-b border-border/80 bg-card/90 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-2.5 sm:px-6">
-          {/* Left: Module & Campaign Context */}
+      <header className="sticky top-0 z-20 shrink-0 border-b border-border/80 bg-card/90 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+          {/* Left: Module & Synchronized Campaign Identity */}
           <div className="flex min-w-0 items-center gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
-                  Design Generation
-                </span>
-                <span
-                  data-testid="design-demo-badge"
-                  className="inline-flex items-center rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-                >
-                  Demo Mode
-                </span>
-                <span className="hidden sm:inline-flex items-center rounded-full border border-border/70 bg-surface-interactive px-2 py-0.5 text-[10px] font-medium text-foreground-secondary">
-                  {draftStatusLabel}
-                </span>
-              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
+                Thiết kế quảng cáo
+              </span>
               <p
+                data-testid="workspace-campaign-title"
                 className="mt-0.5 max-w-[240px] truncate text-sm font-semibold text-foreground sm:max-w-[300px]"
                 title={campaignName}
               >
@@ -139,7 +115,7 @@ export function DesignWorkspaceShell({
 
           {/* Center: Compact 3-Step Workflow Navigation */}
           <nav
-            aria-label="Design Generation workflow steps"
+            aria-label="Các bước thiết kế quảng cáo"
             className="order-3 w-full overflow-x-auto pb-0.5 scrollbar-none lg:order-2 lg:w-auto lg:pb-0"
           >
             <ol className="flex items-center gap-1 sm:gap-1.5">
@@ -153,10 +129,14 @@ export function DesignWorkspaceShell({
                       data-testid={`design-step-${step.id}`}
                       aria-current={isCurrent ? 'step' : undefined}
                       disabled={!step.enabled}
-                      title={!step.enabled ? step.lockedReason : `Go to ${step.number} ${step.label}`}
+                      title={
+                        !step.enabled
+                          ? step.lockedReason
+                          : `Chuyển tới bước ${step.number} — ${step.label}`
+                      }
                       onClick={() => step.enabled && onNavigateStep(step.id)}
                       className={cn(
-                        'inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors',
+                        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[11px] transition-colors sm:gap-2 sm:px-2.5 sm:text-xs',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         isCurrent
                           ? 'border-border-selected bg-surface-selected font-bold text-foreground'
@@ -190,7 +170,7 @@ export function DesignWorkspaceShell({
                     {index < steps.length - 1 && (
                       <span
                         aria-hidden="true"
-                        className="h-px w-3 shrink-0 bg-border-strong sm:w-4"
+                        className="hidden h-px w-3 shrink-0 bg-border-strong sm:block sm:w-4"
                       />
                     )}
                   </li>
@@ -199,72 +179,36 @@ export function DesignWorkspaceShell({
             </ol>
           </nav>
 
-          {/* Right: Secondary Reset + Single Visually Dominant Primary CTA */}
-          <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid="design-reset-trigger"
-              onClick={() => setResetDialogOpen(true)}
-              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground"
-              title="Reset campaign draft to Good Molecules demo"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
-            </Button>
-
-            <Button
-              type="button"
-              size="sm"
-              data-testid="design-primary-action"
-              disabled={primaryActionDisabled || primaryActionLoading}
-              onClick={onPrimaryAction}
-              className="h-9 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
-            >
-              {activeStep === 'product' ? (
-                <>
-                  <span>{primaryActionLabel}</span>
-                  {primaryIcon}
-                </>
-              ) : (
-                <>
-                  {primaryIcon}
-                  <span>{primaryActionLabel}</span>
-                </>
-              )}
-            </Button>
-          </div>
+          {/* Right: Optional Single Header Primary CTA (omitted on Step 01 where sticky footer owns CTA) */}
+          {showHeaderPrimaryAction && (
+            <div className="order-2 flex shrink-0 items-center lg:order-3">
+              <Button
+                type="button"
+                size="sm"
+                data-testid="design-primary-action"
+                disabled={primaryActionDisabled || primaryActionLoading}
+                onClick={onPrimaryAction}
+                className="h-9 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
+              >
+                {activeStep === 'product' ? (
+                  <>
+                    <span>{primaryActionLabel}</span>
+                    {primaryIcon}
+                  </>
+                ) : (
+                  <>
+                    {primaryIcon}
+                    <span>{primaryActionLabel}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       </header>
 
       {/* Main Step Workspace Content */}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-
-      {/* Reset Campaign Confirmation Dialog */}
-      <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-        <AlertDialogContent className="border-border bg-card text-card-foreground">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reset Design Generation campaign?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This cancels any running mock generation, clears uploaded reference previews, and restores the Good Molecules Discoloration Correcting Serum demonstration draft.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              data-testid="design-reset-confirm"
-              onClick={() => {
-                onResetCampaign();
-                setResetDialogOpen(false);
-              }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Reset Campaign
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
