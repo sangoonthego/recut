@@ -13,6 +13,7 @@ import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
 import { CreativeAnglePage } from '@/features/creative-angle';
 import { ControlScriptPage } from '@/features/control-script';
 import { GenerationUnavailablePage } from '@/features/generation-workflow';
+import { DesignGenerationPage } from '@/features/design-generation';
 import { ScriptPage } from '@/pages/ScriptPage';
 import { VariantsPage } from '@/pages/VariantsPage';
 import { DecomposePage } from '@/pages/DecomposePage';
@@ -154,6 +155,8 @@ export function AppRouter() {
           <Route index element={<HomePage />} />
           <Route path="overview" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
+          <Route path="design-generation" element={<DesignGenerationPage />} />
+          <Route path="design-generation/:step" element={<DesignGenerationPage />} />
           <Route path="projects/demo/upload" element={<Navigate to="/app/projects/demo/product" replace />} />
           <Route path="projects/:projectId/product" element={<ProductStagePage />} />
           <Route path="projects/:projectId/analyze" element={<ProductStageRedirect />} />
