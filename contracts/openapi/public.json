@@ -16,6 +16,1469 @@
     }
   ],
   "paths": {
+    "/api/v1/projects/{projectId}/design-campaign": {
+      "put": {
+        "operationId": "ensureDesignCampaign",
+        "summary": "Ensure the owned project’s singleton Design campaign",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignEmpty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCampaign"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Campaign created",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCampaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      },
+      "get": {
+        "operationId": "readDesignCampaign",
+        "summary": "Read the owned draft and latest or selected generation",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCampaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}": {
+      "patch": {
+        "operationId": "updateDesignDraft",
+        "summary": "Patch the draft by expected revision; clear confirmation on identity change",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignPatchDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/analyses": {
+      "post": {
+        "operationId": "analyzeDesignProduct",
+        "summary": "Accept analysis against the current owned product and ordered media hashes",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAtRevision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/confirm": {
+      "post": {
+        "operationId": "confirmDesignProduct",
+        "summary": "Resolve every inferred fact and atomically approve the canonical ProductProfile and visual addendum",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignConfirmed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generate": {
+      "post": {
+        "operationId": "generateDesignCampaign",
+        "summary": "Admit only ready drafts with current eligibility and explicit acceptance of every proposed fallback",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignGenerate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-jobs/{jobId}": {
+      "get": {
+        "operationId": "readDesignJob",
+        "summary": "Read authoritative progress and the result or error of an owned job",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-jobs/{jobId}/retry": {
+      "post": {
+        "operationId": "retryDesignJob",
+        "summary": "Retry a retryable job with the same job identity",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignEmpty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-jobs/{jobId}/cancel": {
+      "post": {
+        "operationId": "cancelDesignJob",
+        "summary": "Record cancellation and fence any subsequent publication without removing prior versions",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignEmpty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/regenerate": {
+      "post": {
+        "operationId": "regenerateDesignAsset",
+        "summary": "Regenerate one frozen slot and preserve its last approved version during review",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAssetCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/review": {
+      "post": {
+        "operationId": "reviewDesignAsset",
+        "summary": "Approve or reject the specified technically verified image version at the slot revision",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content": {
+      "patch": {
+        "operationId": "updateDesignContent",
+        "summary": "Validate copy and append an edited version if the current version matches",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignCopyWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/regenerate": {
+      "post": {
+        "operationId": "regenerateDesignContent",
+        "summary": "Rewrite content at the given version without scheduling an image",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignCopyRegenerate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-artifacts/{artifactId}/content": {
+      "get": {
+        "operationId": "readDesignArtifact",
+        "summary": "Stream the authorized Design image or thumbnail",
+        "parameters": [
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "X-Content-SHA256": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "Content-Length": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16777216
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/export": {
+      "post": {
+        "operationId": "prepareDesignExport",
+        "summary": "Resolve an authorized per-file manifest of explicitly eligible asset and copy versions",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignExportSelection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignExportManifest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        },
+        "x-recut-delivery": {
+          "taskId": "DG-CONTRACT-01",
+          "schemaVersion": "design-generation-v1-r1",
+          "status": "contract-only"
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health",
@@ -4271,6 +5734,16 @@
   },
   "components": {
     "responses": {
+      "DesignErrorResponse": {
+        "description": "Safe ReCut application error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Error"
+            }
+          }
+        }
+      },
       "AngleError": {
         "description": "Standard safe error envelope",
         "content": {
@@ -4290,6 +5763,63 @@
       }
     },
     "schemas": {
+      "DesignErrorCode": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireErrorCode"
+      },
+      "DesignAccepted": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireAccepted"
+      },
+      "DesignAsset": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireAsset"
+      },
+      "DesignAssetCommand": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireAssetCommand"
+      },
+      "DesignAtRevision": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireAtRevision"
+      },
+      "DesignCampaign": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireCampaign"
+      },
+      "DesignConfirm": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireConfirm"
+      },
+      "DesignConfirmed": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireConfirmed"
+      },
+      "DesignContent": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireContent"
+      },
+      "DesignCopyRegenerate": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireCopyRegenerate"
+      },
+      "DesignCopyWrite": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireCopyWrite"
+      },
+      "DesignDraft": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireDraft"
+      },
+      "DesignEmpty": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireEmpty"
+      },
+      "DesignExportManifest": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireExportManifest"
+      },
+      "DesignExportSelection": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireExportSelection"
+      },
+      "DesignGenerate": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireGenerate"
+      },
+      "DesignJob": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireJob"
+      },
+      "DesignPatchDraft": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWirePatchDraft"
+      },
+      "DesignReview": {
+        "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireReview"
+      },
       "Error": {
         "$ref": "../schemas/foundation.json#/$defs/Error"
       },

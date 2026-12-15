@@ -1,0 +1,558 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReCut private Design Generation Worker schemas v1",
+  "$comment": "Design Generation review candidate design-generation-v1-r1.",
+  "$defs": {
+    "StageReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "design-worker.v1"
+        },
+        "attemptId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "workerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "staged": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2
+            },
+            "stageId": {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2097152
+            },
+            "mime": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            }
+          },
+          "required": [
+            "slot",
+            "stageId",
+            "sha256",
+            "sizeBytes",
+            "mime"
+          ]
+        },
+        "stageExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "protocol",
+        "attemptId",
+        "workerEpoch",
+        "staged",
+        "stageExpiresAt"
+      ]
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "workflowDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "modelDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "runtimeRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "maxReferences": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "maxPromptBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2800
+        },
+        "maxReferenceBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152
+        },
+        "maxTotalReferenceBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4194304
+        },
+        "maxOutputBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "sizes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 4096
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 4096
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "cancellation": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "COOPERATIVE",
+            "NONE"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "workflowDigest",
+        "modelDigest",
+        "runtimeRevision",
+        "maxReferences",
+        "maxConcurrency",
+        "maxPromptBytes",
+        "maxReferenceBytes",
+        "maxTotalReferenceBytes",
+        "maxOutputBytes",
+        "sizes",
+        "cancellation"
+      ]
+    },
+    "Capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "design-worker.v1"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "workerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "minimumReceiptRetentionSec": {
+          "type": "integer",
+          "minimum": 86400,
+          "maximum": 604800
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Profile"
+          },
+          "minItems": 0,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "protocol",
+        "ready",
+        "workerEpoch",
+        "minimumReceiptRetentionSec",
+        "profiles"
+      ],
+      "if": {
+        "properties": {
+          "ready": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "profiles": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "Health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "design-worker.v1"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "workerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        }
+      },
+      "required": [
+        "protocol",
+        "ready",
+        "workerEpoch"
+      ]
+    },
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "design-worker.v1"
+        },
+        "attemptId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "effectiveRole": {
+          "$ref": "design-generation-v1.json#/$defs/DesignWireEffectiveRole"
+        },
+        "specDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "requestDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "expectedWorkerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "profileId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "workflowDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "modelDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2800
+        },
+        "inference": {
+          "$ref": "design-generation-ai-v1.json#/$defs/InferenceSettings"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slot": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              "stageId": {
+                "$ref": "foundation.json#/$defs/Id"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2097152
+              },
+              "mime": {
+                "type": "string",
+                "enum": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ]
+              }
+            },
+            "required": [
+              "slot",
+              "stageId",
+              "sha256",
+              "sizeBytes",
+              "mime"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "deadlineAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "protocol",
+        "attemptId",
+        "generationId",
+        "slotId",
+        "effectiveRole",
+        "specDigest",
+        "requestDigest",
+        "expectedWorkerEpoch",
+        "profileId",
+        "workflowDigest",
+        "modelDigest",
+        "prompt",
+        "inference",
+        "references",
+        "deadlineAt"
+      ]
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "design-worker.v1"
+        },
+        "attemptId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "specDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "requestDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "workerEpoch": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "remoteId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "receiptExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "protocol",
+        "attemptId",
+        "specDigest",
+        "requestDigest",
+        "workerEpoch",
+        "remoteId",
+        "acceptedAt",
+        "receiptExpiresAt"
+      ]
+    },
+    "Output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "mime": {
+          "type": "string",
+          "const": "image/png"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "downloadExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "inferenceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "id",
+        "mime",
+        "sizeBytes",
+        "sha256",
+        "width",
+        "height",
+        "downloadExpiresAt",
+        "inferenceMs"
+      ]
+    },
+    "Status": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "receipt": {
+              "$ref": "#/$defs/Receipt"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "RUNNING",
+                "CANCELLED"
+              ]
+            }
+          },
+          "required": [
+            "receipt",
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "receipt": {
+              "$ref": "#/$defs/Receipt"
+            },
+            "state": {
+              "type": "string",
+              "const": "SUCCEEDED"
+            },
+            "output": {
+              "$ref": "#/$defs/Output"
+            }
+          },
+          "required": [
+            "receipt",
+            "state",
+            "output"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "receipt": {
+              "$ref": "#/$defs/Receipt"
+            },
+            "state": {
+              "type": "string",
+              "const": "FAILED"
+            },
+            "error": {
+              "$ref": "#/$defs/Error"
+            }
+          },
+          "required": [
+            "receipt",
+            "state",
+            "error"
+          ]
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "WORKER_AUTH_REQUIRED",
+            "WORKER_NOT_FOUND",
+            "WORKER_INVALID_INPUT",
+            "WORKER_CONFLICT",
+            "WORKER_EPOCH_MISMATCH",
+            "WORKER_NOT_CANCELLABLE",
+            "WORKER_LIMIT",
+            "WORKER_MEDIA_TYPE",
+            "WORKER_THROTTLED",
+            "WORKER_UNAVAILABLE",
+            "WORKER_INFERENCE_FAILED",
+            "WORKER_INTEGRITY_FAILED",
+            "WORKER_OUTCOME_UNKNOWN"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+        }
+      },
+      "required": [
+        "code",
+        "retryable"
+      ]
+    }
+  }
+}

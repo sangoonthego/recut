@@ -1,0 +1,1386 @@
+{
+  "revision": "design-generation-v1-r1",
+  "valid": [
+    {
+      "caseId": "CAMPAIGN",
+      "scope": "public",
+      "schema": "Campaign",
+      "value": {
+        "draft": {
+          "id": "c_1",
+          "projectId": "p_1",
+          "productId": "prd_1",
+          "revision": 3,
+          "state": "READY",
+          "title": "Bright Serum",
+          "referenceIds": [
+            "m_1"
+          ],
+          "primaryMediaId": "m_1",
+          "settings": {
+            "themeId": "botanical-editorial",
+            "requestedRoles": [
+              "packaging"
+            ],
+            "includeContent": true,
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness"
+          },
+          "profile": {
+            "id": "pf_1",
+            "version": 1,
+            "visualProfileId": "vp_1",
+            "confirmedAt": "2026-12-15T10:00:00Z"
+          }
+        },
+        "references": [
+          {
+            "id": "m_1",
+            "projectId": "p_1",
+            "productId": "prd_1",
+            "role": "hero",
+            "mediaType": "image/jpeg",
+            "sizeBytes": 1124,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "width": 1024,
+            "height": 1024,
+            "originalFilename": "serum.jpg",
+            "createdAt": "2026-12-15T10:00:00Z"
+          }
+        ],
+        "analysis": {
+          "id": "an_1",
+          "sourceDraftRevision": 2,
+          "identityDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "facts": [
+            {
+              "factId": "fact_1",
+              "field": "container",
+              "value": "amber glass bottle",
+              "origin": "OBSERVED",
+              "evidence": [
+                {
+                  "mediaId": "m_1",
+                  "observation": "Amber glass is visible."
+                }
+              ]
+            },
+            {
+              "factId": "fact_2",
+              "field": "label",
+              "value": "Gloss lettering",
+              "origin": "INFERRED",
+              "evidence": [
+                {
+                  "mediaId": "m_1",
+                  "observation": "Amber glass is visible."
+                }
+              ]
+            },
+            {
+              "factId": "fact_3",
+              "field": "materials",
+              "value": "glass",
+              "origin": "OBSERVED",
+              "evidence": [
+                {
+                  "mediaId": "m_1",
+                  "observation": "Amber glass is visible."
+                }
+              ]
+            }
+          ],
+          "missingFields": [
+            "packaging"
+          ]
+        },
+        "analysisJobId": null,
+        "eligibility": {
+          "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "assignments": [
+            {
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "status": "FALLBACK",
+              "reason": "MISSING_PACKAGING"
+            }
+          ]
+        },
+        "activeJobIds": [],
+        "generation": {
+          "id": "g_1",
+          "jobId": "j_1",
+          "revision": 1,
+          "outcome": "REVIEW_REQUIRED",
+          "title": "Bright Serum",
+          "settings": {
+            "themeId": "botanical-editorial",
+            "requestedRoles": [
+              "packaging"
+            ],
+            "includeContent": true,
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness"
+          },
+          "assets": [
+            {
+              "id": "s_1",
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "revision": 1,
+              "jobState": "REVIEW_REQUIRED",
+              "current": null,
+              "candidate": {
+                "id": "av_1",
+                "version": 1,
+                "artifact": {
+                  "id": "art_1",
+                  "kind": "IMAGE",
+                  "mime": "image/png",
+                  "sizeBytes": 58314,
+                  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "width": 1024,
+                  "height": 1024
+                },
+                "reviewState": "PENDING",
+                "exportEligible": false,
+                "createdAt": "2026-12-15T10:00:00Z"
+              }
+            }
+          ],
+          "content": {
+            "id": "mv_1",
+            "generationId": "g_1",
+            "version": 1,
+            "source": "MODEL",
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness",
+            "headline": "Một bước dưỡng da",
+            "caption": "Khám phá Bright Serum.",
+            "cta": "Tìm hiểu thêm",
+            "hashtags": [
+              "#DưỡngDa"
+            ],
+            "factIds": [],
+            "createdAt": "2026-12-15T10:00:00Z"
+          },
+          "contentStatus": "READY"
+        }
+      }
+    },
+    {
+      "caseId": "CONFIRM",
+      "scope": "public",
+      "schema": "Confirm",
+      "value": {
+        "expectedRevision": 2,
+        "analysisId": "an_1",
+        "decisions": [
+          {
+            "factId": "fact_1",
+            "action": "ACCEPT"
+          },
+          {
+            "factId": "fact_2",
+            "action": "REJECT"
+          },
+          {
+            "factId": "fact_3",
+            "action": "CORRECT",
+            "value": "amber glass bottle"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "GENERATE",
+      "scope": "public",
+      "schema": "Generate",
+      "value": {
+        "expectedRevision": 3,
+        "eligibilityDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "acceptedFallbackRoles": [
+          "packaging"
+        ]
+      }
+    },
+    {
+      "caseId": "ACCEPTED",
+      "scope": "public",
+      "schema": "Accepted",
+      "value": {
+        "campaignId": "c_1",
+        "jobId": "j_1",
+        "generationId": "g_1",
+        "statusUrl": "/api/v1/design-jobs/j_1",
+        "simulated": true
+      }
+    },
+    {
+      "caseId": "JOB",
+      "scope": "public",
+      "schema": "Job",
+      "value": {
+        "id": "j_1",
+        "campaignId": "c_1",
+        "generationId": "g_1",
+        "operation": "CAMPAIGN",
+        "state": "SUCCEEDED",
+        "stage": null,
+        "attempt": 1,
+        "revision": 3,
+        "simulated": true,
+        "updatedAt": "2026-12-15T10:00:00Z",
+        "progress": {
+          "total": 1,
+          "ready": 0,
+          "reviewRequired": 1,
+          "failed": 0,
+          "cancelled": 0,
+          "pending": 0
+        },
+        "assets": [
+          {
+            "id": "task_1",
+            "slotId": "s_1",
+            "attempt": 1,
+            "state": "REVIEW_REQUIRED"
+          }
+        ],
+        "contentStatus": "READY",
+        "outcome": "REVIEW_REQUIRED"
+      }
+    },
+    {
+      "caseId": "PENDING",
+      "scope": "public",
+      "schema": "AssetVersion",
+      "value": {
+        "id": "av_1",
+        "version": 1,
+        "artifact": {
+          "id": "art_1",
+          "kind": "IMAGE",
+          "mime": "image/png",
+          "sizeBytes": 58314,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "width": 1024,
+          "height": 1024
+        },
+        "reviewState": "PENDING",
+        "exportEligible": false,
+        "createdAt": "2026-12-15T10:00:00Z"
+      }
+    },
+    {
+      "caseId": "APPROVED",
+      "scope": "public",
+      "schema": "AssetVersion",
+      "value": {
+        "id": "av_1",
+        "version": 1,
+        "artifact": {
+          "id": "art_1",
+          "kind": "IMAGE",
+          "mime": "image/png",
+          "sizeBytes": 58314,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "width": 1024,
+          "height": 1024
+        },
+        "reviewState": "APPROVED",
+        "exportEligible": true,
+        "createdAt": "2026-12-15T10:00:00Z"
+      }
+    },
+    {
+      "caseId": "REVIEW",
+      "scope": "public",
+      "schema": "Review",
+      "value": {
+        "expectedSlotRevision": 1,
+        "assetVersionId": "av_1",
+        "decision": "APPROVE"
+      }
+    },
+    {
+      "caseId": "EXPORT",
+      "scope": "public",
+      "schema": "ExportSelection",
+      "value": {
+        "assetVersionIds": [
+          "av_1"
+        ],
+        "contentVersionId": null
+      }
+    },
+    {
+      "caseId": "MEDIA",
+      "scope": "public",
+      "schema": "ProductMedia",
+      "value": {
+        "id": "m_1",
+        "projectId": "p_1",
+        "productId": "prd_1",
+        "role": "hero",
+        "mediaType": "image/jpeg",
+        "sizeBytes": 1124,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "width": 1024,
+        "height": 1024,
+        "originalFilename": "serum.jpg",
+        "createdAt": "2026-12-15T10:00:00Z"
+      }
+    },
+    {
+      "caseId": "UNDERSTANDING-IN",
+      "scope": "ai",
+      "schema": "ProductUnderstandingInput",
+      "value": {
+        "analysisId": "an_1",
+        "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "locale": "vi-VN",
+        "product": {
+          "id": "prd_1",
+          "projectId": "p_1",
+          "name": "Bright Serum",
+          "brand": "Example",
+          "category": "Skincare",
+          "description": "Serum dưỡng da.",
+          "benefits": [],
+          "ingredients": [],
+          "claims": [],
+          "createdAt": "2026-12-15T10:00:00Z",
+          "updatedAt": "2026-12-15T10:00:00Z"
+        },
+        "primaryMediaId": "m_1",
+        "references": [
+          {
+            "mediaId": "m_1",
+            "attachmentId": "attach_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "mime": "image/jpeg",
+            "width": 1024,
+            "height": 1024,
+            "sizeBytes": 1090
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "UNDERSTANDING-OUT",
+      "scope": "ai",
+      "schema": "ProductUnderstandingResult",
+      "value": {
+        "analysisId": "an_1",
+        "facts": [
+          {
+            "factId": "fact_1",
+            "field": "container",
+            "value": "amber glass bottle",
+            "origin": "OBSERVED",
+            "evidence": [
+              {
+                "mediaId": "m_1",
+                "observation": "Amber glass is visible."
+              }
+            ]
+          },
+          {
+            "factId": "fact_2",
+            "field": "label",
+            "value": "Gloss lettering",
+            "origin": "INFERRED",
+            "evidence": [
+              {
+                "mediaId": "m_1",
+                "observation": "Amber glass is visible."
+              }
+            ]
+          },
+          {
+            "factId": "fact_3",
+            "field": "materials",
+            "value": "glass",
+            "origin": "OBSERVED",
+            "evidence": [
+              {
+                "mediaId": "m_1",
+                "observation": "Amber glass is visible."
+              }
+            ]
+          }
+        ],
+        "references": [
+          {
+            "mediaId": "m_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "roles": [
+              "FRONT"
+            ],
+            "identityMatch": "MATCH",
+            "quality": "USABLE",
+            "evidence": [
+              {
+                "mediaId": "m_1",
+                "observation": "Amber glass is visible."
+              }
+            ]
+          }
+        ],
+        "missingFields": [
+          "packaging"
+        ],
+        "provenance": {
+          "executionId": "exec_1",
+          "provider": "fake",
+          "model": "fixture",
+          "modelRevision": "fixture_1",
+          "adapterVersion": "adapter_1",
+          "templateVersion": "template_1",
+          "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "startedAt": "2026-12-15T10:00:00Z",
+          "latencyMs": 0,
+          "simulated": true,
+          "configurationVersion": "fixture_config_1"
+        }
+      }
+    },
+    {
+      "caseId": "PLANNER-IN",
+      "scope": "ai",
+      "schema": "CampaignPlannerInput",
+      "value": {
+        "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "context": {
+          "generationId": "g_1",
+          "snapshotDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "profile": {
+            "id": "pf_1",
+            "projectId": "p_1",
+            "productId": "prd_1",
+            "version": 1,
+            "facts": {
+              "name": "Bright Serum",
+              "brand": "Example",
+              "category": "Skincare",
+              "summary": "Serum dưỡng da.",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "useCases": [],
+              "evidence": [],
+              "missingFields": []
+            },
+            "provenance": {
+              "provider": "fake",
+              "modelVersion": "fixture_1",
+              "promptVersion": "template_1",
+              "configurationVersion": "config_1",
+              "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "simulated": true,
+              "createdAt": "2026-12-15T10:00:00Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-12-15T10:00:00Z"
+          },
+          "visualProfileId": "vp_1",
+          "visualFacts": [
+            {
+              "factId": "fact_1",
+              "field": "container",
+              "value": "amber glass bottle"
+            }
+          ],
+          "approvedFacts": [],
+          "settings": {
+            "themeId": "botanical-editorial",
+            "requestedRoles": [
+              "packaging"
+            ],
+            "includeContent": true,
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness"
+          }
+        },
+        "theme": {
+          "themeId": "botanical-editorial",
+          "themeRevision": 1,
+          "mood": "Soft garden daylight",
+          "palette": [
+            "#F5E9D6"
+          ],
+          "materials": [
+            "stone"
+          ],
+          "lighting": "Warm indirect daylight",
+          "composition": "Upright product at center"
+        },
+        "slots": [
+          {
+            "slotId": "s_1",
+            "requestedRole": "packaging",
+            "effectiveRole": "alternate-hero"
+          }
+        ],
+        "referenceCoverage": [
+          "FRONT"
+        ]
+      }
+    },
+    {
+      "caseId": "PLANNER-OUT",
+      "scope": "ai",
+      "schema": "CampaignPlannerResult",
+      "value": {
+        "plan": {
+          "generationId": "g_1",
+          "concept": "Single bottle in soft daylight",
+          "theme": {
+            "themeId": "botanical-editorial",
+            "themeRevision": 1,
+            "mood": "Soft garden daylight",
+            "palette": [
+              "#F5E9D6"
+            ],
+            "materials": [
+              "stone"
+            ],
+            "lighting": "Warm indirect daylight",
+            "composition": "Upright product at center"
+          },
+          "assets": [
+            {
+              "slotId": "s_1",
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "scene": "One bottle on stone.",
+              "framing": "Three-quarter view",
+              "lighting": "Soft side light",
+              "requiredObjects": [
+                {
+                  "name": "bottle",
+                  "count": 1
+                }
+              ],
+              "props": [
+                "stone"
+              ],
+              "preferredReferences": [
+                "ALTERNATE"
+              ],
+              "requiredReferences": [
+                "FRONT"
+              ]
+            }
+          ]
+        },
+        "provenance": {
+          "executionId": "exec_1",
+          "provider": "fake",
+          "model": "fixture",
+          "modelRevision": "fixture_1",
+          "adapterVersion": "adapter_1",
+          "templateVersion": "template_1",
+          "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "startedAt": "2026-12-15T10:00:00Z",
+          "latencyMs": 0,
+          "simulated": true,
+          "configurationVersion": "fixture_config_1"
+        }
+      }
+    },
+    {
+      "caseId": "COPY-IN",
+      "scope": "ai",
+      "schema": "MarketingContentInput",
+      "value": {
+        "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "context": {
+          "generationId": "g_1",
+          "snapshotDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "profile": {
+            "id": "pf_1",
+            "projectId": "p_1",
+            "productId": "prd_1",
+            "version": 1,
+            "facts": {
+              "name": "Bright Serum",
+              "brand": "Example",
+              "category": "Skincare",
+              "summary": "Serum dưỡng da.",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "useCases": [],
+              "evidence": [],
+              "missingFields": []
+            },
+            "provenance": {
+              "provider": "fake",
+              "modelVersion": "fixture_1",
+              "promptVersion": "template_1",
+              "configurationVersion": "config_1",
+              "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "simulated": true,
+              "createdAt": "2026-12-15T10:00:00Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-12-15T10:00:00Z"
+          },
+          "visualProfileId": "vp_1",
+          "visualFacts": [
+            {
+              "factId": "fact_1",
+              "field": "container",
+              "value": "amber glass bottle"
+            }
+          ],
+          "approvedFacts": [],
+          "settings": {
+            "themeId": "botanical-editorial",
+            "requestedRoles": [
+              "packaging"
+            ],
+            "includeContent": true,
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness"
+          }
+        },
+        "plan": {
+          "generationId": "g_1",
+          "concept": "Single bottle in soft daylight",
+          "theme": {
+            "themeId": "botanical-editorial",
+            "themeRevision": 1,
+            "mood": "Soft garden daylight",
+            "palette": [
+              "#F5E9D6"
+            ],
+            "materials": [
+              "stone"
+            ],
+            "lighting": "Warm indirect daylight",
+            "composition": "Upright product at center"
+          },
+          "assets": [
+            {
+              "slotId": "s_1",
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "scene": "One bottle on stone.",
+              "framing": "Three-quarter view",
+              "lighting": "Soft side light",
+              "requiredObjects": [
+                {
+                  "name": "bottle",
+                  "count": 1
+                }
+              ],
+              "props": [
+                "stone"
+              ],
+              "preferredReferences": [
+                "ALTERNATE"
+              ],
+              "requiredReferences": [
+                "FRONT"
+              ]
+            }
+          ]
+        },
+        "patternVersion": "neutral_v1"
+      }
+    },
+    {
+      "caseId": "COPY-OUT",
+      "scope": "ai",
+      "schema": "MarketingContentResult",
+      "value": {
+        "fields": {
+          "headline": "Một bước dưỡng da",
+          "caption": "Khám phá Bright Serum.",
+          "cta": "Tìm hiểu thêm",
+          "hashtags": [
+            "#DưỡngDa"
+          ]
+        },
+        "factIds": [],
+        "provenance": {
+          "executionId": "exec_1",
+          "provider": "fake",
+          "model": "fixture",
+          "modelRevision": "fixture_1",
+          "adapterVersion": "adapter_1",
+          "templateVersion": "template_1",
+          "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "startedAt": "2026-12-15T10:00:00Z",
+          "latencyMs": 0,
+          "simulated": true,
+          "configurationVersion": "fixture_config_1"
+        }
+      }
+    },
+    {
+      "caseId": "QUALITY-IN",
+      "scope": "ai",
+      "schema": "QualityAssessmentInput",
+      "value": {
+        "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "generationId": "g_1",
+        "assetVersionId": "av_1",
+        "artifact": {
+          "id": "art_1",
+          "kind": "IMAGE",
+          "mime": "image/png",
+          "sizeBytes": 58314,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "width": 1024,
+          "height": 1024
+        },
+        "outputAttachmentId": "output_1",
+        "asset": {
+          "slotId": "s_1",
+          "requestedRole": "packaging",
+          "effectiveRole": "alternate-hero",
+          "scene": "One bottle on stone.",
+          "framing": "Three-quarter view",
+          "lighting": "Soft side light",
+          "requiredObjects": [
+            {
+              "name": "bottle",
+              "count": 1
+            }
+          ],
+          "props": [
+            "stone"
+          ],
+          "preferredReferences": [
+            "ALTERNATE"
+          ],
+          "requiredReferences": [
+            "FRONT"
+          ]
+        },
+        "product": {
+          "id": "pf_1",
+          "projectId": "p_1",
+          "productId": "prd_1",
+          "version": 1,
+          "facts": {
+            "name": "Bright Serum",
+            "brand": "Example",
+            "category": "Skincare",
+            "summary": "Serum dưỡng da.",
+            "benefits": [],
+            "usps": [],
+            "ingredients": [],
+            "claims": [],
+            "useCases": [],
+            "evidence": [],
+            "missingFields": []
+          },
+          "provenance": {
+            "provider": "fake",
+            "modelVersion": "fixture_1",
+            "promptVersion": "template_1",
+            "configurationVersion": "config_1",
+            "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "simulated": true,
+            "createdAt": "2026-12-15T10:00:00Z"
+          },
+          "status": "approved",
+          "confirmedAt": "2026-12-15T10:00:00Z"
+        },
+        "references": [
+          {
+            "mediaId": "m_1",
+            "attachmentId": "attach_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "mime": "image/jpeg",
+            "width": 1024,
+            "height": 1024,
+            "sizeBytes": 1090
+          }
+        ],
+        "bindings": [
+          {
+            "slot": 1,
+            "mediaId": "m_1",
+            "derivativeAssetId": "deriv_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "role": "FRONT"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "QUALITY-OUT",
+      "scope": "ai",
+      "schema": "QualityAssessmentResult",
+      "value": {
+        "assetVersionId": "av_1",
+        "recommendation": "REVIEW_REQUIRED",
+        "observations": [
+          {
+            "flag": "IDENTITY",
+            "observation": "Label is hard to read.",
+            "referenceSlots": [
+              1
+            ]
+          }
+        ],
+        "provenance": {
+          "executionId": "exec_1",
+          "provider": "fake",
+          "model": "fixture",
+          "modelRevision": "fixture_1",
+          "adapterVersion": "adapter_1",
+          "templateVersion": "template_1",
+          "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "startedAt": "2026-12-15T10:00:00Z",
+          "latencyMs": 0,
+          "simulated": true,
+          "configurationVersion": "fixture_config_1"
+        }
+      }
+    },
+    {
+      "caseId": "COMPILE-IN",
+      "scope": "ai",
+      "schema": "CompilerInput",
+      "value": {
+        "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "context": {
+          "generationId": "g_1",
+          "snapshotDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "profile": {
+            "id": "pf_1",
+            "projectId": "p_1",
+            "productId": "prd_1",
+            "version": 1,
+            "facts": {
+              "name": "Bright Serum",
+              "brand": "Example",
+              "category": "Skincare",
+              "summary": "Serum dưỡng da.",
+              "benefits": [],
+              "usps": [],
+              "ingredients": [],
+              "claims": [],
+              "useCases": [],
+              "evidence": [],
+              "missingFields": []
+            },
+            "provenance": {
+              "provider": "fake",
+              "modelVersion": "fixture_1",
+              "promptVersion": "template_1",
+              "configurationVersion": "config_1",
+              "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "simulated": true,
+              "createdAt": "2026-12-15T10:00:00Z"
+            },
+            "status": "approved",
+            "confirmedAt": "2026-12-15T10:00:00Z"
+          },
+          "visualProfileId": "vp_1",
+          "visualFacts": [
+            {
+              "factId": "fact_1",
+              "field": "container",
+              "value": "amber glass bottle"
+            }
+          ],
+          "approvedFacts": [],
+          "settings": {
+            "themeId": "botanical-editorial",
+            "requestedRoles": [
+              "packaging"
+            ],
+            "includeContent": true,
+            "locale": "vi-VN",
+            "platform": "instagram",
+            "objective": "awareness"
+          }
+        },
+        "plan": {
+          "generationId": "g_1",
+          "concept": "Single bottle in soft daylight",
+          "theme": {
+            "themeId": "botanical-editorial",
+            "themeRevision": 1,
+            "mood": "Soft garden daylight",
+            "palette": [
+              "#F5E9D6"
+            ],
+            "materials": [
+              "stone"
+            ],
+            "lighting": "Warm indirect daylight",
+            "composition": "Upright product at center"
+          },
+          "assets": [
+            {
+              "slotId": "s_1",
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "scene": "One bottle on stone.",
+              "framing": "Three-quarter view",
+              "lighting": "Soft side light",
+              "requiredObjects": [
+                {
+                  "name": "bottle",
+                  "count": 1
+                }
+              ],
+              "props": [
+                "stone"
+              ],
+              "preferredReferences": [
+                "ALTERNATE"
+              ],
+              "requiredReferences": [
+                "FRONT"
+              ]
+            }
+          ]
+        },
+        "slotId": "s_1",
+        "bindings": [
+          {
+            "slot": 1,
+            "mediaId": "m_1",
+            "derivativeAssetId": "deriv_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "role": "FRONT"
+          }
+        ],
+        "limits": {
+          "maxPromptBytes": 2800,
+          "maxPromptTokens": 600,
+          "constraintsVersion": "constraints_1"
+        },
+        "modelProfileId": "mock_image_1",
+        "inference": {
+          "width": 1024,
+          "height": 1024,
+          "seed": 41,
+          "steps": 4,
+          "sampler": "euler",
+          "scheduler": "fixture_scheduler",
+          "guidance": 1
+        },
+        "workflowDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "modelDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    },
+    {
+      "caseId": "COMPILE-OUT",
+      "scope": "ai",
+      "schema": "ImageGenerationSpec",
+      "value": {
+        "generationId": "g_1",
+        "slotId": "s_1",
+        "requestedRole": "packaging",
+        "effectiveRole": "alternate-hero",
+        "modelProfileId": "mock_image_1",
+        "workflowDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "modelDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "bindings": [
+          {
+            "slot": 1,
+            "mediaId": "m_1",
+            "derivativeAssetId": "deriv_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "role": "FRONT"
+          }
+        ],
+        "prompt": {
+          "text": "One amber bottle; reference 1.",
+          "compilerVersion": "compiler_1",
+          "templateVersion": "template_1",
+          "constraintsVersion": "constraints_1",
+          "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "textDigest": "dcdc88177c52bcb6f620bf6c4614a1576e013c5f45a6994ce2ab9271d2eec940"
+        },
+        "inference": {
+          "width": 1024,
+          "height": 1024,
+          "seed": 41,
+          "steps": 4,
+          "sampler": "euler",
+          "scheduler": "fixture_scheduler",
+          "guidance": 1
+        },
+        "specDigest": "cf4724617525dcc951319a980cbd2bf5dce97e5437d7ab278ff1460f818ac5d7"
+      }
+    },
+    {
+      "caseId": "PROVENANCE",
+      "scope": "ai",
+      "schema": "GenerationProvenance",
+      "value": {
+        "schemaVersion": "design-provenance.v1",
+        "generationId": "g_1",
+        "slotId": "s_1",
+        "attemptId": "attempt_1",
+        "snapshotDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "planDigest": "5092f2d3d6fa17b7a125099361717150d74896726c267d16a5734ba416e12df0",
+        "plan": {
+          "generationId": "g_1",
+          "concept": "Single bottle in soft daylight",
+          "theme": {
+            "themeId": "botanical-editorial",
+            "themeRevision": 1,
+            "mood": "Soft garden daylight",
+            "palette": [
+              "#F5E9D6"
+            ],
+            "materials": [
+              "stone"
+            ],
+            "lighting": "Warm indirect daylight",
+            "composition": "Upright product at center"
+          },
+          "assets": [
+            {
+              "slotId": "s_1",
+              "requestedRole": "packaging",
+              "effectiveRole": "alternate-hero",
+              "scene": "One bottle on stone.",
+              "framing": "Three-quarter view",
+              "lighting": "Soft side light",
+              "requiredObjects": [
+                {
+                  "name": "bottle",
+                  "count": 1
+                }
+              ],
+              "props": [
+                "stone"
+              ],
+              "preferredReferences": [
+                "ALTERNATE"
+              ],
+              "requiredReferences": [
+                "FRONT"
+              ]
+            }
+          ]
+        },
+        "providers": {
+          "understanding": {
+            "executionId": "exec_1",
+            "provider": "fake",
+            "model": "fixture",
+            "modelRevision": "fixture_1",
+            "adapterVersion": "adapter_1",
+            "templateVersion": "template_1",
+            "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "startedAt": "2026-12-15T10:00:00Z",
+            "latencyMs": 0,
+            "simulated": true,
+            "configurationVersion": "fixture_config_1"
+          },
+          "planning": {
+            "executionId": "exec_1",
+            "provider": "fake",
+            "model": "fixture",
+            "modelRevision": "fixture_1",
+            "adapterVersion": "adapter_1",
+            "templateVersion": "template_1",
+            "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "startedAt": "2026-12-15T10:00:00Z",
+            "latencyMs": 0,
+            "simulated": true,
+            "configurationVersion": "fixture_config_1"
+          }
+        },
+        "imageSpec": {
+          "generationId": "g_1",
+          "slotId": "s_1",
+          "requestedRole": "packaging",
+          "effectiveRole": "alternate-hero",
+          "modelProfileId": "mock_image_1",
+          "workflowDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "modelDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "bindings": [
+            {
+              "slot": 1,
+              "mediaId": "m_1",
+              "derivativeAssetId": "deriv_1",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "role": "FRONT"
+            }
+          ],
+          "prompt": {
+            "text": "One amber bottle; reference 1.",
+            "compilerVersion": "compiler_1",
+            "templateVersion": "template_1",
+            "constraintsVersion": "constraints_1",
+            "inputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "textDigest": "dcdc88177c52bcb6f620bf6c4614a1576e013c5f45a6994ce2ab9271d2eec940"
+          },
+          "inference": {
+            "width": 1024,
+            "height": 1024,
+            "seed": 41,
+            "steps": 4,
+            "sampler": "euler",
+            "scheduler": "fixture_scheduler",
+            "guidance": 1
+          },
+          "specDigest": "cf4724617525dcc951319a980cbd2bf5dce97e5437d7ab278ff1460f818ac5d7"
+        },
+        "workerRequestDigest": "c088d75175d50afc78a785d53f702772f37e9cb8628280faa8abb20421f75195",
+        "workerEpoch": "epoch_1",
+        "workerRuntimeRevision": "mock_runtime_1",
+        "workerRemoteId": "remote_1",
+        "outputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "observedAt": "2026-12-15T10:00:00Z",
+        "latency": {
+          "queueMs": 0,
+          "inferenceMs": 1000,
+          "transferMs": 100
+        }
+      }
+    },
+    {
+      "caseId": "WORKER-CAPS",
+      "scope": "worker",
+      "schema": "Capabilities",
+      "value": {
+        "protocol": "design-worker.v1",
+        "ready": true,
+        "workerEpoch": "epoch_1",
+        "minimumReceiptRetentionSec": 86400,
+        "profiles": [
+          {
+            "id": "mock_image_1",
+            "workflowDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "modelDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "runtimeRevision": "mock_runtime_1",
+            "maxReferences": 2,
+            "maxConcurrency": 1,
+            "maxPromptBytes": 2800,
+            "maxReferenceBytes": 2097152,
+            "maxTotalReferenceBytes": 4194304,
+            "maxOutputBytes": 16777216,
+            "sizes": [
+              {
+                "width": 1024,
+                "height": 1024
+              }
+            ],
+            "cancellation": "QUEUED"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "WORKER-SUBMIT",
+      "scope": "worker",
+      "schema": "Request",
+      "value": {
+        "protocol": "design-worker.v1",
+        "attemptId": "attempt_1",
+        "generationId": "g_1",
+        "slotId": "s_1",
+        "effectiveRole": "alternate-hero",
+        "specDigest": "cf4724617525dcc951319a980cbd2bf5dce97e5437d7ab278ff1460f818ac5d7",
+        "expectedWorkerEpoch": "epoch_1",
+        "profileId": "mock_image_1",
+        "workflowDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "modelDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "prompt": "One amber bottle; reference 1.",
+        "inference": {
+          "width": 1024,
+          "height": 1024,
+          "seed": 41,
+          "steps": 4,
+          "sampler": "euler",
+          "scheduler": "fixture_scheduler",
+          "guidance": 1
+        },
+        "references": [
+          {
+            "slot": 1,
+            "stageId": "stage_1",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sizeBytes": 1090,
+            "mime": "image/jpeg"
+          }
+        ],
+        "deadlineAt": "2026-12-15T10:10:00Z",
+        "requestDigest": "c088d75175d50afc78a785d53f702772f37e9cb8628280faa8abb20421f75195"
+      }
+    },
+    {
+      "caseId": "WORKER-RECEIPT",
+      "scope": "worker",
+      "schema": "Receipt",
+      "value": {
+        "protocol": "design-worker.v1",
+        "attemptId": "attempt_1",
+        "specDigest": "cf4724617525dcc951319a980cbd2bf5dce97e5437d7ab278ff1460f818ac5d7",
+        "requestDigest": "c088d75175d50afc78a785d53f702772f37e9cb8628280faa8abb20421f75195",
+        "workerEpoch": "epoch_1",
+        "remoteId": "remote_1",
+        "acceptedAt": "2026-12-15T10:00:00Z",
+        "receiptExpiresAt": "2026-12-16T10:00:00Z"
+      }
+    },
+    {
+      "caseId": "WORKER-STATUS",
+      "scope": "worker",
+      "schema": "Status",
+      "value": {
+        "receipt": {
+          "protocol": "design-worker.v1",
+          "attemptId": "attempt_1",
+          "specDigest": "cf4724617525dcc951319a980cbd2bf5dce97e5437d7ab278ff1460f818ac5d7",
+          "requestDigest": "c088d75175d50afc78a785d53f702772f37e9cb8628280faa8abb20421f75195",
+          "workerEpoch": "epoch_1",
+          "remoteId": "remote_1",
+          "acceptedAt": "2026-12-15T10:00:00Z",
+          "receiptExpiresAt": "2026-12-16T10:00:00Z"
+        },
+        "state": "SUCCEEDED",
+        "output": {
+          "id": "out_1",
+          "mime": "image/png",
+          "sizeBytes": 58314,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "width": 1024,
+          "height": 1024,
+          "downloadExpiresAt": "2026-12-15T12:00:00Z",
+          "inferenceMs": 1000
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "caseId": "INCORRECT-ROLE-PAIR",
+      "from": "CAMPAIGN",
+      "field": "eligibility.assignments.0.effectiveRole",
+      "value": "hero"
+    },
+    {
+      "caseId": "CORRECT-WITHOUT-VALUE",
+      "from": "CONFIRM",
+      "field": "decisions.2.value",
+      "remove": true
+    },
+    {
+      "caseId": "DECISION-SMUGGLED-VALUE",
+      "from": "CONFIRM",
+      "field": "decisions.0.value",
+      "value": "ignored"
+    },
+    {
+      "caseId": "ABSENT-ELIGIBILITY",
+      "from": "GENERATE",
+      "field": "eligibilityDigest",
+      "remove": true
+    },
+    {
+      "caseId": "UNKNOWN-JOB-STATE",
+      "from": "JOB",
+      "field": "state",
+      "value": "DONE"
+    },
+    {
+      "caseId": "PENDING-EXPORT",
+      "from": "PENDING",
+      "field": "exportEligible",
+      "value": true
+    },
+    {
+      "caseId": "EMPTY-EXPORT",
+      "from": "EXPORT",
+      "field": "assetVersionIds",
+      "value": []
+    },
+    {
+      "caseId": "ANALYSIS-REMOTE-URL",
+      "from": "UNDERSTANDING-IN",
+      "field": "references.0.url",
+      "value": "https://example.invalid/unowned"
+    },
+    {
+      "caseId": "PLAN-NEGATIVE-COUNT",
+      "from": "PLANNER-OUT",
+      "field": "plan.assets.0.requiredObjects.0.count",
+      "value": 0
+    },
+    {
+      "caseId": "INVALID-HASHTAG",
+      "from": "COPY-OUT",
+      "field": "fields.hashtags.0",
+      "value": "<script>"
+    },
+    {
+      "caseId": "QUALITY-FOREIGN-SLOT",
+      "from": "QUALITY-OUT",
+      "field": "observations.0.referenceSlots.0",
+      "value": 3
+    },
+    {
+      "caseId": "COMPILER-NO-REF",
+      "from": "COMPILE-IN",
+      "field": "bindings",
+      "value": []
+    },
+    {
+      "caseId": "PROVENANCE-NO-HASH",
+      "from": "PROVENANCE",
+      "field": "workerRequestDigest",
+      "remove": true
+    },
+    {
+      "caseId": "CAPS-NO-PROFILE",
+      "from": "WORKER-CAPS",
+      "field": "profiles",
+      "value": []
+    },
+    {
+      "caseId": "WORKER-SUBMIT-OVERSIZE",
+      "from": "WORKER-SUBMIT",
+      "field": "references.0.sizeBytes",
+      "value": 2097153
+    },
+    {
+      "caseId": "WORKER-MALFORMED-DIGEST",
+      "from": "WORKER-SUBMIT",
+      "field": "requestDigest",
+      "value": "bad"
+    },
+    {
+      "caseId": "WORKER-RECEIPT-NO-EPOCH",
+      "from": "WORKER-RECEIPT",
+      "field": "workerEpoch",
+      "remove": true
+    },
+    {
+      "caseId": "WORKER-STATUS-NO-OUTPUT",
+      "from": "WORKER-STATUS",
+      "field": "output",
+      "remove": true
+    }
+  ]
+}

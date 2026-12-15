@@ -1,0 +1,1746 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReCut Design Generation public schemas v1",
+  "$comment": "Design Generation review candidate design-generation-v1-r1.",
+  "$defs": {
+    "DesignWireRevision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "DesignWireRequestedRole": {
+      "type": "string",
+      "enum": [
+        "hero",
+        "packaging",
+        "lifestyle",
+        "artistic",
+        "texture"
+      ]
+    },
+    "DesignWireEffectiveRole": {
+      "type": "string",
+      "enum": [
+        "hero",
+        "packaging",
+        "lifestyle",
+        "artistic",
+        "texture",
+        "alternate-hero"
+      ]
+    },
+    "DesignWireFactField": {
+      "type": "string",
+      "enum": [
+        "name",
+        "brand",
+        "category",
+        "summary",
+        "productType",
+        "benefits",
+        "ingredients",
+        "claims",
+        "usps",
+        "useCases",
+        "targetAudience",
+        "container",
+        "label",
+        "packaging",
+        "cap",
+        "materials",
+        "colors"
+      ]
+    },
+    "DesignWireThemeId": {
+      "type": "string",
+      "enum": [
+        "sculptural-luxury",
+        "optical-art",
+        "botanical-editorial",
+        "abstract-liquid",
+        "clinical-science",
+        "modern-bold"
+      ]
+    },
+    "DesignWireSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "themeId": {
+          "$ref": "#/$defs/DesignWireThemeId"
+        },
+        "requestedRoles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireRequestedRole"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "includeContent": {
+          "type": "boolean"
+        },
+        "locale": {
+          "type": "string",
+          "const": "vi-VN"
+        },
+        "platform": {
+          "type": "string",
+          "const": "instagram"
+        },
+        "objective": {
+          "type": "string",
+          "enum": [
+            "awareness",
+            "consideration"
+          ]
+        }
+      },
+      "required": [
+        "themeId",
+        "requestedRoles",
+        "includeContent",
+        "locale",
+        "platform",
+        "objective"
+      ]
+    },
+    "DesignWireFactEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mediaId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "observation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "mediaId",
+        "observation"
+      ]
+    },
+    "DesignWireFactCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "factId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "field": {
+          "$ref": "#/$defs/DesignWireFactField"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "OBSERVED",
+            "INFERRED"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireFactEvidence"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "factId",
+        "field",
+        "value",
+        "origin",
+        "evidence"
+      ]
+    },
+    "DesignWireAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "sourceDraftRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "identityDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireFactCandidate"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "missingFields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireFactField"
+          },
+          "minItems": 0,
+          "maxItems": 17,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "sourceDraftRevision",
+        "identityDigest",
+        "facts",
+        "missingFields"
+      ]
+    },
+    "DesignWireFactDecision": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "factId": {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "ACCEPT",
+                "REJECT"
+              ]
+            }
+          },
+          "required": [
+            "factId",
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "factId": {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            "action": {
+              "type": "string",
+              "const": "CORRECT"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "factId",
+            "action",
+            "value"
+          ]
+        }
+      ]
+    },
+    "DesignWireConfirm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "analysisId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireFactDecision"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "analysisId",
+        "decisions"
+      ]
+    },
+    "DesignWireProfilePin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "version": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "visualProfileId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "visualProfileId",
+        "confirmedAt"
+      ]
+    },
+    "DesignWireConfirmed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/DesignWireProfilePin"
+        },
+        "draftRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        }
+      },
+      "required": [
+        "profile",
+        "draftRevision"
+      ]
+    },
+    "DesignWireEligibilityReason": {
+      "type": "string",
+      "enum": [
+        "PREVIEW_PENDING",
+        "NO_IDENTITY_REFERENCE",
+        "MISSING_PACKAGING",
+        "MISSING_TEXTURE",
+        "MISSING_SCALE",
+        "WORKER_CAPABILITY"
+      ]
+    },
+    "DesignWireRoleAssignment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requestedRole": {
+              "$ref": "#/$defs/DesignWireRequestedRole"
+            },
+            "effectiveRole": {
+              "$ref": "#/$defs/DesignWireEffectiveRole"
+            },
+            "status": {
+              "type": "string",
+              "const": "ELIGIBLE"
+            }
+          },
+          "required": [
+            "requestedRole",
+            "effectiveRole",
+            "status"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "requestedRole": {
+                    "const": "hero"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "effectiveRole": {
+                    "const": "hero"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "requestedRole": {
+                    "const": "packaging"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "effectiveRole": {
+                    "const": "packaging"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "requestedRole": {
+                    "const": "lifestyle"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "effectiveRole": {
+                    "const": "lifestyle"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "requestedRole": {
+                    "const": "artistic"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "effectiveRole": {
+                    "const": "artistic"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "requestedRole": {
+                    "const": "texture"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "effectiveRole": {
+                    "const": "texture"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requestedRole": {
+              "type": "string",
+              "const": "packaging"
+            },
+            "effectiveRole": {
+              "type": "string",
+              "const": "alternate-hero"
+            },
+            "status": {
+              "type": "string",
+              "const": "FALLBACK"
+            },
+            "reason": {
+              "type": "string",
+              "const": "MISSING_PACKAGING"
+            }
+          },
+          "required": [
+            "requestedRole",
+            "effectiveRole",
+            "status",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requestedRole": {
+              "$ref": "#/$defs/DesignWireRequestedRole"
+            },
+            "effectiveRole": {
+              "type": "null"
+            },
+            "status": {
+              "type": "string",
+              "const": "INELIGIBLE"
+            },
+            "reason": {
+              "$ref": "#/$defs/DesignWireEligibilityReason"
+            }
+          },
+          "required": [
+            "requestedRole",
+            "effectiveRole",
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "DesignWireEligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireRoleAssignment"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "digest",
+        "assignments"
+      ]
+    },
+    "DesignWireDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "projectId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "productId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "READY"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "referenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "primaryMediaId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/DesignWireSettings"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireProfilePin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "productId",
+        "revision",
+        "state",
+        "title",
+        "referenceIds",
+        "primaryMediaId",
+        "settings",
+        "profile"
+      ]
+    },
+    "DesignWirePatchDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "referenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "primaryMediaId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/DesignWireSettings"
+        }
+      },
+      "required": [
+        "expectedRevision"
+      ],
+      "minProperties": 2,
+      "dependentRequired": {
+        "referenceIds": [
+          "primaryMediaId"
+        ],
+        "primaryMediaId": [
+          "referenceIds"
+        ]
+      }
+    },
+    "DesignWireAtRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        }
+      },
+      "required": [
+        "expectedRevision"
+      ]
+    },
+    "DesignWireGenerate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "eligibilityDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "acceptedFallbackRoles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireRequestedRole"
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "eligibilityDigest",
+        "acceptedFallbackRoles"
+      ]
+    },
+    "DesignWireEmpty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "DesignWireAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "campaignId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "jobId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "generationId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statusUrl": {
+          "type": "string",
+          "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+        },
+        "simulated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "campaignId",
+        "jobId",
+        "generationId",
+        "statusUrl",
+        "simulated"
+      ]
+    },
+    "DesignWireProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "ready": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "reviewRequired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "cancelled": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "total",
+        "ready",
+        "reviewRequired",
+        "failed",
+        "cancelled",
+        "pending"
+      ]
+    },
+    "DesignWireAssetWork": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "slotId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "VERIFYING",
+            "READY",
+            "REVIEW_REQUIRED",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL",
+            "CANCELLED"
+          ]
+        },
+        "error": {
+          "$ref": "foundation.json#/$defs/Error"
+        }
+      },
+      "required": [
+        "id",
+        "slotId",
+        "attempt",
+        "state"
+      ]
+    },
+    "DesignWireJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "campaignId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "ANALYSIS",
+            "CAMPAIGN",
+            "ASSET_REGEN",
+            "CONTENT_REGEN"
+          ]
+        },
+        "generationId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "SUCCEEDED",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL",
+            "CANCEL_PENDING",
+            "CANCELLED"
+          ]
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ANALYZING",
+                "PLANNING",
+                "COMPILING",
+                "GENERATING",
+                "VERIFYING",
+                "WRITING"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "revision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "progress": {
+          "$ref": "#/$defs/DesignWireProgress"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireAssetWork"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "contentStatus": {
+          "type": "string",
+          "enum": [
+            "DISABLED",
+            "QUEUED",
+            "RUNNING",
+            "READY",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL",
+            "CANCELLED"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "PARTIALLY_COMPLETED",
+            "REVIEW_REQUIRED",
+            "FAILED",
+            "CANCELLED"
+          ]
+        },
+        "analysisId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "resultVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "error": {
+          "$ref": "foundation.json#/$defs/Error"
+        }
+      },
+      "required": [
+        "id",
+        "campaignId",
+        "operation",
+        "generationId",
+        "state",
+        "stage",
+        "attempt",
+        "revision",
+        "simulated",
+        "updatedAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "ANALYSIS"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "generationId": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "generationId": {
+                "$ref": "foundation.json#/$defs/Id"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "CAMPAIGN"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "progress",
+              "assets",
+              "contentStatus"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "FAILED_RETRYABLE",
+                  "FAILED_FINAL"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "QUEUED",
+                  "SUCCEEDED",
+                  "FAILED_RETRYABLE",
+                  "FAILED_FINAL",
+                  "CANCELLED"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "stage": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "ANALYSIS"
+              },
+              "state": {
+                "const": "SUCCEEDED"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "analysisId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "ASSET_REGEN",
+                  "CONTENT_REGEN"
+                ]
+              },
+              "state": {
+                "const": "SUCCEEDED"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "resultVersionId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "CAMPAIGN"
+              },
+              "state": {
+                "enum": [
+                  "SUCCEEDED",
+                  "FAILED_FINAL",
+                  "CANCELLED"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ]
+          }
+        }
+      ]
+    },
+    "DesignWireArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "IMAGE",
+            "THUMBNAIL"
+          ]
+        },
+        "mime": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/webp"
+          ]
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "mime",
+        "sizeBytes",
+        "sha256",
+        "width",
+        "height"
+      ]
+    },
+    "DesignWireAssetVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "version": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "artifact": {
+          "$ref": "#/$defs/DesignWireArtifact"
+        },
+        "thumbnail": {
+          "$ref": "#/$defs/DesignWireArtifact"
+        },
+        "reviewState": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "APPROVED",
+            "REJECTED"
+          ]
+        },
+        "exportEligible": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "artifact",
+        "reviewState",
+        "exportEligible",
+        "createdAt"
+      ],
+      "if": {
+        "properties": {
+          "exportEligible": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reviewState": {
+            "const": "APPROVED"
+          }
+        }
+      }
+    },
+    "DesignWireAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "requestedRole": {
+          "$ref": "#/$defs/DesignWireRequestedRole"
+        },
+        "effectiveRole": {
+          "$ref": "#/$defs/DesignWireEffectiveRole"
+        },
+        "revision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "jobState": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "VERIFYING",
+            "READY",
+            "REVIEW_REQUIRED",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL",
+            "CANCELLED"
+          ]
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireAssetVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireAssetVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "requestedRole",
+        "effectiveRole",
+        "revision",
+        "jobState",
+        "current",
+        "candidate"
+      ]
+    },
+    "DesignWireCopyFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2200
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "hashtags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[\\p{L}\\p{M}0-9_]+$",
+            "maxLength": 40
+          },
+          "minItems": 0,
+          "maxItems": 15,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "headline",
+        "caption",
+        "cta",
+        "hashtags"
+      ]
+    },
+    "DesignWireContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "version": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "MODEL",
+            "USER"
+          ]
+        },
+        "locale": {
+          "type": "string",
+          "const": "vi-VN"
+        },
+        "platform": {
+          "type": "string",
+          "const": "instagram"
+        },
+        "objective": {
+          "type": "string",
+          "enum": [
+            "awareness",
+            "consideration"
+          ]
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2200
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "hashtags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[\\p{L}\\p{M}0-9_]+$",
+            "maxLength": 40
+          },
+          "minItems": 0,
+          "maxItems": 15,
+          "uniqueItems": true
+        },
+        "factIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "generationId",
+        "version",
+        "source",
+        "locale",
+        "platform",
+        "objective",
+        "headline",
+        "caption",
+        "cta",
+        "hashtags",
+        "factIds",
+        "createdAt"
+      ]
+    },
+    "DesignWireDelivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "jobId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "COMPLETED",
+                "PARTIALLY_COMPLETED",
+                "REVIEW_REQUIRED",
+                "FAILED",
+                "CANCELLED"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "settings": {
+          "$ref": "#/$defs/DesignWireSettings"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignWireAsset"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireContent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contentStatus": {
+          "type": "string",
+          "enum": [
+            "DISABLED",
+            "QUEUED",
+            "RUNNING",
+            "READY",
+            "FAILED_RETRYABLE",
+            "FAILED_FINAL",
+            "CANCELLED"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "jobId",
+        "revision",
+        "outcome",
+        "title",
+        "settings",
+        "assets",
+        "content",
+        "contentStatus"
+      ]
+    },
+    "DesignWireCampaign": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "draft": {
+          "$ref": "#/$defs/DesignWireDraft"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "product-media-v1.json#/$defs/ProductMedia"
+          },
+          "minItems": 0,
+          "maxItems": 10
+        },
+        "analysis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireAnalysis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "analysisJobId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eligibility": {
+          "$ref": "#/$defs/DesignWireEligibility"
+        },
+        "activeJobIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignWireDelivery"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "draft",
+        "references",
+        "analysis",
+        "analysisJobId",
+        "eligibility",
+        "activeJobIds",
+        "generation"
+      ]
+    },
+    "DesignWireAssetCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedSlotRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        }
+      },
+      "required": [
+        "expectedSlotRevision"
+      ]
+    },
+    "DesignWireReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedSlotRevision": {
+          "$ref": "#/$defs/DesignWireRevision"
+        },
+        "assetVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "APPROVE",
+            "REJECT"
+          ]
+        }
+      },
+      "required": [
+        "expectedSlotRevision",
+        "assetVersionId",
+        "decision"
+      ]
+    },
+    "DesignWireCopyWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedContentVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "fields": {
+          "$ref": "#/$defs/DesignWireCopyFields"
+        }
+      },
+      "required": [
+        "expectedContentVersion",
+        "fields"
+      ]
+    },
+    "DesignWireCopyRegenerate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedContentVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "expectedContentVersion"
+      ]
+    },
+    "DesignWireExportSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assetVersionIds": {
+          "type": "array",
+          "items": {
+            "$ref": "foundation.json#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "contentVersionId": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assetVersionIds",
+        "contentVersionId"
+      ],
+      "if": {
+        "properties": {
+          "assetVersionIds": {
+            "maxItems": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "contentVersionId": {
+            "$ref": "foundation.json#/$defs/Id"
+          }
+        }
+      }
+    },
+    "DesignWireExportManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "campaignId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "generationId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assetVersionId": {
+                "$ref": "foundation.json#/$defs/Id"
+              },
+              "artifactId": {
+                "$ref": "foundation.json#/$defs/Id"
+              },
+              "requestedRole": {
+                "$ref": "#/$defs/DesignWireRequestedRole"
+              },
+              "effectiveRole": {
+                "$ref": "#/$defs/DesignWireEffectiveRole"
+              },
+              "filename": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "assetVersionId",
+              "artifactId",
+              "requestedRole",
+              "effectiveRole",
+              "filename",
+              "sha256"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "copy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "contentVersionId": {
+                  "$ref": "foundation.json#/$defs/Id"
+                },
+                "filename": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "contentVersionId",
+                "filename",
+                "text"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "campaignId",
+        "generationId",
+        "generatedAt",
+        "assets",
+        "copy"
+      ]
+    },
+    "DesignWireErrorCode": {
+      "type": "string",
+      "enum": [
+        "DESIGN_REVISION_CONFLICT",
+        "DESIGN_ANALYSIS_STALE",
+        "DESIGN_CONFIRMATION_INCOMPLETE",
+        "DESIGN_FACT_NOT_PERMITTED",
+        "DESIGN_ELIGIBILITY_CHANGED",
+        "DESIGN_REFERENCE_REQUIRED",
+        "DESIGN_FALLBACK_NOT_ACKNOWLEDGED",
+        "DESIGN_JOB_ACTIVE",
+        "DESIGN_JOB_NOT_RETRYABLE",
+        "DESIGN_JOB_NOT_CANCELLABLE",
+        "DESIGN_ARTIFACT_NOT_ELIGIBLE",
+        "DESIGN_INTEGRITY_FAILED",
+        "DESIGN_WORKER_UNAVAILABLE",
+        "DESIGN_WORKER_OUTCOME_UNKNOWN",
+        "DESIGN_BUDGET_EXHAUSTED",
+        "DESIGN_CAPABILITY_INVALID_OUTPUT"
+      ]
+    }
+  }
+}
