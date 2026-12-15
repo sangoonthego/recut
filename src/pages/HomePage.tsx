@@ -110,26 +110,26 @@ export function HomePage() {
               <div className="w-full sm:w-[170px] h-[160px] shrink-0 rounded-xl overflow-hidden bg-surface-raised relative">
                 <img
                   src="/theme/botanical-editorial.jpg"
-                  alt="Design Generation — Botanical Editorial style preview"
+                  alt="Thiết kế quảng cáo — Xem trước phong cách Cảm hứng thiên nhiên"
                   className="w-full h-full object-cover"
                 />
               </div>
               <div className="flex flex-col flex-1 justify-between h-full py-1">
                 <div>
                   <div className="flex items-center justify-end gap-2 text-[9px] font-semibold text-muted-foreground/80 tracking-widest uppercase mb-1.5">
-                    <span>ONE PRODUCT · ONE THEME · FULL CAMPAIGN</span>
+                    <span>MỘT SẢN PHẨM · MỘT PHONG CÁCH · TRỌN BỘ CHIẾN DỊCH</span>
                     <span className="w-5 h-[1px] bg-border" />
                   </div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xl font-bold text-foreground font-heading">
-                      Design Generation
+                      Thiết kế quảng cáo
                     </h3>
-                    <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border border-border">
-                      Studio Demo
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border border-border">
+                      Bản Demo
                     </span>
                   </div>
                   <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
-                    Create cohesive artistic product photography collections and separate marketing copy from your product references.
+                    Tạo bộ ảnh sản phẩm nghệ thuật đồng bộ theo phong cách sáng tạo cùng nội dung bài đăng riêng biệt từ hình ảnh sản phẩm của bạn.
                   </p>
                 </div>
                 <div className="mt-4">
@@ -138,7 +138,7 @@ export function HomePage() {
                     onClick={() => navigate("/app/design-generation")}
                     className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
                   >
-                    Open Design Studio
+                    Mở Thiết kế quảng cáo
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>

@@ -41,7 +41,7 @@ import {
 const mainNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
   { to: "/app/projects", label: "Dự án", icon: FolderKanban },
-  { to: "/app/design-generation", label: "Design Generation", icon: Palette },
+  { to: "/app/design-generation", label: "Thiết kế quảng cáo", icon: Palette },
   { to: "/app/creative-library", label: "Creative Library", icon: Grid2X2 },
   { to: "/app/confidence-memory", label: "Pattern Memory", icon: Brain },
   { to: "/app/experiments", label: "Thử nghiệm", icon: TestTube2 },
