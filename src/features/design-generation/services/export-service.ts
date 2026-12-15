@@ -16,9 +16,9 @@ import type {
 
 export const ZIP_EXPORT_CAPABILITY = {
   available: false,
-  label: 'Campaign ZIP Bundle (Deferred)',
+  label: 'Gói nén chiến dịch ZIP',
   reason:
-    'Client-side ZIP packaging is deferred because no ZIP package is installed. Individual image downloads, marketing copy (.txt), and campaign manifest (.json) are active now.',
+    'Tính năng nén ZIP trên trình duyệt hiện chưa khả dụng vì dự án chưa tích hợp thư viện nén tệp. Bạn có thể tải riêng từng ảnh, nội dung quảng cáo (.txt) và thông tin chiến dịch (.json) ngay lúc này.',
 } as const;
 
 export function getExportableAssets(assets: readonly CampaignAsset[]): CampaignAsset[] {
@@ -36,7 +36,8 @@ export function buildAssetDownloadFilename(
 ): string {
   const baseSlug = formatFileSlug(campaignName);
   const roleSlug = formatFileSlug(asset.shortLabel || asset.roleId);
-  const ext = asset.format === 'PNG' ? 'png' : 'jpg';
+  const ext =
+    asset.format === 'PNG' ? 'png' : asset.format === 'SVG' ? 'svg' : 'jpg';
   return `${baseSlug}-${roleSlug}.${ext}`;
 }
 
@@ -44,22 +45,24 @@ export function formatMarketingContentText(
   campaignName: string,
   product: DesignProductProfile,
   content: MarketingContent,
+  themeDisplayName?: string,
 ): string {
   const lines = [
-    `Campaign: ${campaignName}`,
-    `Product: ${product.brand} — ${product.name} (${product.category})`,
-    'Mode: Demo / Local Mock Output (Copy exported separately from images)',
+    `Chiến dịch: ${campaignName}`,
+    ...(themeDisplayName ? [`Phong cách: ${themeDisplayName}`] : []),
+    `Sản phẩm: ${product.brand} — ${product.name} (${product.category})`,
+    'Chế độ: Bản Demo cục bộ (Nội dung xuất riêng biệt với hình ảnh)',
     '',
-    'HEADLINE',
+    'TIÊU ĐỀ',
     content.headline.trim(),
     '',
-    'CAPTION',
+    'NỘI DUNG BÀI VIẾT',
     content.caption.trim(),
     '',
-    'CTA',
+    'LỜI KÊU GỌI HÀNH ĐỘNG (CTA)',
     content.cta.trim(),
     '',
-    'HASHTAGS',
+    'HASHTAG',
     content.hashtags.join(' '),
     '',
   ];
@@ -82,7 +85,6 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   try {
     triggerAnchorDownload(url, filename);
   } finally {
-    // Allow browser download dispatch before releasing memory.
     globalThis.setTimeout(() => {
       URL.revokeObjectURL(url);
     }, 1000);
@@ -96,7 +98,7 @@ export function downloadAssetImage(
   if (asset.status !== 'completed' || !asset.imageUrl) {
     return {
       ok: false,
-      reason: 'Only completed assets with valid image previews can be exported.',
+      reason: 'Chỉ có thể tải xuống các ảnh đã hoàn thành và có hình ảnh hợp lệ.',
     };
   }
 
@@ -131,9 +133,15 @@ export function downloadMarketingCopyTxt(
   campaignName: string,
   product: DesignProductProfile,
   content: MarketingContent,
+  themeDisplayName?: string,
 ): string {
   const filename = `${formatFileSlug(campaignName)}-marketing-copy.txt`;
-  const text = formatMarketingContentText(campaignName, product, content);
+  const text = formatMarketingContentText(
+    campaignName,
+    product,
+    content,
+    themeDisplayName,
+  );
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   triggerBlobDownload(blob, filename);
   return filename;
@@ -151,10 +159,12 @@ export function downloadCampaignManifestJson(params: {
   const filename = `${formatFileSlug(params.campaignName)}-campaign-manifest.json`;
 
   const manifest = {
-    schemaVersion: 'design-generation-mock-manifest/v1',
+    schemaVersion: 'design-generation-mock-manifest/v2',
     mode: 'mock-demonstration',
     exportedAt: new Date().toISOString(),
     campaignName: params.campaignName,
+    themeId: params.snapshot?.themeId ?? null,
+    themeDisplayName: params.snapshot?.themeDisplayName ?? null,
     snapshot: params.snapshot,
     exportedAssetCount: exportable.length,
     exportedAssets: exportable.map((asset) => ({
@@ -164,7 +174,8 @@ export function downloadCampaignManifestJson(params: {
       filename: buildAssetDownloadFilename(params.campaignName, asset),
       dimensions: `${asset.width}x${asset.height}`,
       format: asset.format,
-      sourceUrl: asset.imageUrl,
+      fixtureOrigin: asset.fixtureOrigin,
+      campaignExperimentId: asset.campaignExperimentId ?? null,
       placeholderNote: asset.placeholderNote,
       generationCount: asset.generationCount,
     })),

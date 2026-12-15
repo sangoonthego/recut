@@ -1,4 +1,5 @@
 import type {
+  AssetFixtureOrigin,
   CampaignSpec,
   CreativeThemeId,
   DesignCampaignDraft,
@@ -11,95 +12,128 @@ import { DEFAULT_CREATIVE_THEME_ID } from './theme-registry';
 
 /**
  * Centralized deterministic demonstration fixtures for Design Generation.
- * Uses existing local repository assets (never `public/theme/*` as campaign outputs).
- * All placeholder outputs are explicitly disclosed as local simulation fixtures.
+ *
+ * Asset provenance:
+ * - Product references: `public/mock-media/design-generation/good-molecules/refs/serum031..037.jpg`
+ * - Offline campaign study outputs: `public/mock-media/design-generation/good-molecules/botanical-editorial/01_hero..05_texture.png`
+ *   (ReCut offline experiment Cell 13 — Campaign ID `7103a042274d`).
+ *
+ * All user-facing product copy and marketing content are localized in natural Vietnamese
+ * grounded strictly in confirmed Good Molecules Discoloration Correcting Serum facts.
  */
 
-export const DEMO_CAMPAIGN_NAME = 'Good Molecules — Botanical Editorial';
+export const BOTANICAL_EXPERIMENT_ID = '7103a042274d';
 
 export const DEMO_PRODUCT_PROFILE: DesignProductProfile = {
   name: 'Discoloration Correcting Serum',
   brand: 'Good Molecules',
   category: 'Serum',
   description:
-    'Lightweight daily skincare serum designed to support a more even-looking, luminous complexion. Housed in an amber glass dropper bottle for effortless morning and evening routines.',
+    'Tinh chất dưỡng da hàng ngày kết cấu mỏng nhẹ (30 mL / 1 fl oz), hỗ trợ cải thiện vùng da sạm màu, vết thâm và giúp tổng thể làn da trông đều màu hơn. Phù hợp cho chu trình skincare sáng và tối.',
   benefits: [
-    'Helps improve the look of uneven skin tone',
-    'Lightweight, fast-absorbing daily serum texture',
-    'Suitable for morning and evening skincare routines',
-    'Supports a brighter, smoother-looking complexion',
+    'Hỗ trợ cải thiện vùng da sạm màu và vết thâm',
+    'Giúp tổng thể làn da trông đều màu, rạng rỡ hơn',
+    'Kết cấu mỏng nhẹ, phù hợp cho chu trình skincare sáng và tối',
+    'Thấm nhanh trước các bước kem dưỡng và dầu dưỡng',
   ],
   visualAttributes: [
-    'Amber glass bottle',
-    'White dropper',
-    'Yellow multicolored label',
+    'Chai thủy tinh nâu hổ phách',
+    'Nắp ống nhỏ giọt màu trắng',
+    'Nhãn vàng phối họa tiết đa sắc',
+    'Hộp giấy bán lẻ màu vàng đồng bộ',
   ],
   colorPalette: [
-    { name: 'Amber Glass', hex: '#9A5416' },
-    { name: 'Dropper White', hex: '#F6F4EF' },
-    { name: 'Label Sunbeam', hex: '#F3CA4D' },
-    { name: 'Coral Accent', hex: '#E36B5B' },
-    { name: 'Serum Clear', hex: '#E9DFCE' },
+    { name: 'Vàng đặc trưng', hex: '#E6E22E' },
+    { name: 'Hồng cánh sen', hex: '#C81D8C' },
+    { name: 'Xanh nhãn chai', hex: '#1577C6' },
+    { name: 'Thủy tinh hổ phách', hex: '#6B280B' },
+    { name: 'Trắng ống nhỏ giọt', hex: '#F6F5F2' },
   ],
   confirmed: false,
   analysisSource: 'demo-fixture',
 };
 
+/**
+ * Seven visually audited Good Molecules Discoloration Correcting Serum photos
+ * acquired from the ReCut `phase5b/inputs/serum/03/` research reference library.
+ */
 export const DEMO_PRODUCT_REFERENCES: ProductReference[] = [
   {
     id: 'ref-gm-front',
-    name: 'Front Bottle Study (Demo)',
+    name: 'Chai sản phẩm mặt trước',
     role: 'front',
-    imageUrl: '/mock-media/auth/skincare-variants.jpg',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum031.jpg',
     isPrimary: true,
     source: 'demo',
-    fileName: 'good-molecules-serum-front-demo.jpg',
+    fileName: 'serum031.jpg',
     mimeType: 'image/jpeg',
     addedAt: '2026-12-15T06:00:00.000Z',
   },
   {
     id: 'ref-gm-alternate',
-    name: 'Amber Bottle Angle (Demo)',
+    name: 'Chai sản phẩm góc nghiêng',
     role: 'alternate',
-    imageUrl: '/images/inspiration/botanical-set.jpg',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum035.jpg',
     isPrimary: false,
     source: 'demo',
-    fileName: 'good-molecules-serum-angle-demo.jpg',
+    fileName: 'serum035.jpg',
     mimeType: 'image/jpeg',
     addedAt: '2026-12-15T06:01:00.000Z',
   },
   {
     id: 'ref-gm-packaging',
-    name: 'Carton & Packaging Study (Demo)',
+    name: 'Sản phẩm và hộp giấy',
     role: 'packaging',
-    imageUrl: '/images/inspiration/purple-routine.jpg',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum036.jpg',
     isPrimary: false,
     source: 'demo',
-    fileName: 'good-molecules-packaging-demo.jpg',
+    fileName: 'serum036.jpg',
     mimeType: 'image/jpeg',
     addedAt: '2026-12-15T06:02:00.000Z',
   },
   {
-    id: 'ref-gm-texture',
-    name: 'Serum Dropper & Texture (Demo)',
-    role: 'texture',
-    imageUrl: '/images/inspiration/serum-application.jpg',
+    id: 'ref-gm-applicator',
+    name: 'Chai mở nắp và ống nhỏ giọt',
+    role: 'applicator',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum032.jpg',
     isPrimary: false,
     source: 'demo',
-    fileName: 'good-molecules-texture-demo.jpg',
+    fileName: 'serum032.jpg',
     mimeType: 'image/jpeg',
     addedAt: '2026-12-15T06:03:00.000Z',
   },
   {
-    id: 'ref-gm-human',
-    name: 'On-Skin Dropper Scale (Demo)',
-    role: 'human-scale',
-    imageUrl: '/mock-media/projects/lumina-serum-creator.jpg',
+    id: 'ref-gm-texture',
+    name: 'Giọt serum cận cảnh',
+    role: 'texture',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum033.jpg',
     isPrimary: false,
     source: 'demo',
-    fileName: 'good-molecules-human-scale-demo.jpg',
+    fileName: 'serum033.jpg',
     mimeType: 'image/jpeg',
     addedAt: '2026-12-15T06:04:00.000Z',
+  },
+  {
+    id: 'ref-gm-human',
+    name: 'Thử kết cấu trên da',
+    role: 'human-scale',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum037.jpg',
+    isPrimary: false,
+    source: 'demo',
+    fileName: 'serum037.jpg',
+    mimeType: 'image/jpeg',
+    addedAt: '2026-12-15T06:05:00.000Z',
+  },
+  {
+    id: 'ref-gm-rear',
+    name: 'Mặt sau nhãn sản phẩm',
+    role: 'rear',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum034.jpg',
+    isPrimary: false,
+    source: 'demo',
+    fileName: 'serum034.jpg',
+    mimeType: 'image/jpeg',
+    addedAt: '2026-12-15T06:06:00.000Z',
   },
 ];
 
@@ -116,67 +150,86 @@ export const DEFAULT_CAMPAIGN_SPEC: CampaignSpec = {
 
 export interface MockAssetFixtureSpec {
   imageUrl: string;
+  fixtureOrigin: AssetFixtureOrigin;
+  campaignExperimentId?: string;
   placeholderNote: string;
-  format: 'JPEG' | 'PNG';
+  format: 'PNG' | 'JPEG' | 'SVG';
 }
 
 /**
- * Distinct local demonstration placeholders per semantic asset role.
- * Strictly avoids reusing `public/theme/*.jpg` thumbnails as campaign outputs.
+ * Approved offline experiment outputs (Cell 13 · Campaign 7103a042274d)
+ * for Good Molecules Discoloration Correcting Serum.
  */
 export const MOCK_CAMPAIGN_ASSET_FIXTURES: Record<
   SemanticAssetRoleId,
   MockAssetFixtureSpec
 > = {
   hero: {
-    imageUrl: '/mock-media/auth/skincare-variants.jpg',
+    imageUrl:
+      '/mock-media/design-generation/good-molecules/botanical-editorial/01_hero.png',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Product Hero (1024×1024 mock layout — not FLUX-rendered).',
-    format: 'JPEG',
+      'Ảnh từ bộ nghiên cứu ngoại tuyến (Cell 13 · 7103a042274d). Hiển thị ở Chế độ Demo — chưa kết nối tạo ảnh AI trực tiếp.',
+    format: 'PNG',
   },
   packaging: {
-    imageUrl: '/images/inspiration/botanical-set.jpg',
+    imageUrl:
+      '/mock-media/design-generation/good-molecules/botanical-editorial/02_packaging.png',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Product & Packaging (1024×1024 mock layout — not FLUX-rendered).',
-    format: 'JPEG',
+      'Ảnh từ bộ nghiên cứu ngoại tuyến (Cell 13 · 7103a042274d). Hiển thị ở Chế độ Demo — chưa kết nối tạo ảnh AI trực tiếp.',
+    format: 'PNG',
   },
   lifestyle: {
-    imageUrl: '/images/hero/hero-skincare-model.jpg',
+    imageUrl:
+      '/mock-media/design-generation/good-molecules/botanical-editorial/03_human_cameo.png',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Human Cameo / Lifestyle (1024×1024 mock layout — not FLUX-rendered).',
-    format: 'JPEG',
+      'Ảnh từ bộ nghiên cứu ngoại tuyến (Cell 13 · 7103a042274d). Hiển thị ở Chế độ Demo — chưa kết nối tạo ảnh AI trực tiếp.',
+    format: 'PNG',
   },
   artistic: {
-    imageUrl: '/images/inspiration/serum-application.jpg',
+    imageUrl:
+      '/mock-media/design-generation/good-molecules/botanical-editorial/04_artistic.png',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Artistic Shot (1024×1024 mock layout — not FLUX-rendered).',
-    format: 'JPEG',
+      'Ảnh từ bộ nghiên cứu ngoại tuyến (Cell 13 · 7103a042274d). Hiển thị ở Chế độ Demo — chưa kết nối tạo ảnh AI trực tiếp.',
+    format: 'PNG',
   },
   texture: {
-    imageUrl: '/mock-media/auth/skincare-ad-poster.jpg',
+    imageUrl:
+      '/mock-media/design-generation/good-molecules/botanical-editorial/05_texture.png',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Product & Texture (1024×1024 mock layout — not FLUX-rendered).',
-    format: 'JPEG',
+      'Ảnh từ bộ nghiên cứu ngoại tuyến (Cell 13 · 7103a042274d). Hiển thị ở Chế độ Demo — chưa kết nối tạo ảnh AI trực tiếp.',
+    format: 'PNG',
   },
   'alternate-hero': {
-    imageUrl: '/mock-media/projects/lumina-serum-creator.jpg',
+    imageUrl: '/mock-media/design-generation/good-molecules/refs/serum035.jpg',
+    fixtureOrigin: 'experiment-botanical-editorial',
+    campaignExperimentId: BOTANICAL_EXPERIMENT_ID,
     placeholderNote:
-      'Local demonstration placeholder for Alternate Product View fallback (no packaging reference supplied).',
+      'Sử dụng góc chụp thay thế vì chưa có ảnh hộp bao bì trong bộ ảnh đầu vào.',
     format: 'JPEG',
   },
 };
 
 export const DEMO_MARKETING_CONTENT: MarketingContent = {
-  headline: 'Everyday clarity, framed in warm daylight.',
+  headline: 'Làn da đều màu, rạng rỡ trong ánh nắng mai.',
   caption:
-    'Meet Good Molecules Discoloration Correcting Serum — a lightweight daily serum crafted to help improve the look of uneven skin tone and support a brighter, smoother-looking complexion in your morning and evening routine.',
-  cta: 'Explore Discoloration Correcting Serum',
+    'Khám phá Good Molecules Discoloration Correcting Serum — tinh chất dưỡng da kết cấu mỏng nhẹ dùng hàng ngày cho chu trình skincare sáng và tối, hỗ trợ cải thiện vùng da sạm màu, vết thâm và giúp làn da trông đều màu hơn.',
+  cta: 'Khám phá ngay Discoloration Correcting Serum',
   hashtags: [
     '#GoodMolecules',
     '#DiscolorationCorrectingSerum',
-    '#DailySkincareRoutine',
-    '#BotanicalEditorial',
-    '#SkincareCampaign',
+    '#SkincareHangNgay',
+    '#CamHungThienNhien',
+    '#SerumDuongDa',
   ],
   version: 1,
   isMockDefault: true,
@@ -184,40 +237,40 @@ export const DEMO_MARKETING_CONTENT: MarketingContent = {
 
 export const THEME_COPY_OPENERS: Record<CreativeThemeId, readonly string[]> = {
   'botanical-editorial': [
-    'Everyday clarity, framed in warm daylight.',
-    'Calm morning light meets a focused daily serum.',
-    'Refined botanical simplicity for your everyday routine.',
+    'Làn da đều màu, rạng rỡ trong ánh nắng mai.',
+    'Ánh sáng dịu nhẹ đồng hành cùng bước dưỡng da mỗi ngày.',
+    'Tinh giản, gần gũi cho chu trình skincare sáng và tối.',
   ],
   'sculptural-luxury': [
-    'Sculpted poise for a luminous daily ritual.',
-    'Understated elegance in every single drop.',
-    'Elevated skincare framing with warm studio stillness.',
+    'Nâng tầm chu trình skincare với vẻ đẹp thanh lịch.',
+    'Tinh tế trong từng giọt tinh chất dưỡng da hàng ngày.',
+    'Khung hình sang trọng tôn vinh thiết kế sản phẩm chủ đạo.',
   ],
   'optical-art': [
-    'Clarity in focus — precision daily skincare.',
-    'Refracted light, refined daily formula.',
-    'Sharp visual geometry for modern skincare storytelling.',
+    'Độ trong trẻo rõ nét cho làn da trông đều màu hơn.',
+    'Ánh sáng chuẩn xác, chăm sóc làn da mỗi ngày.',
+    'Góc nhìn hiện đại và tinh gọn cho câu chuyện skincare.',
   ],
   'abstract-liquid': [
-    'Weightless texture designed to absorb effortlessly.',
-    'Fluid radiance for morning and evening routines.',
-    'Luminous serum movement captured in still form.',
+    'Kết cấu mỏng nhẹ, thấm nhanh cho bước dưỡng mỗi ngày.',
+    'Cảm giác ẩm mượt nhẹ tênh cho chu trình sáng và tối.',
+    'Tinh chất trong mượt lan tỏa sức sống trên làn da.',
   ],
   'clinical-science': [
-    'Thoughtful daily formulation with transparent simplicity.',
-    'Precision skincare built for consistent routines.',
-    'Clean, focused care for even-looking skin.',
+    'Công thức tinh giản, rõ ràng cho chu trình dưỡng da đều đặn.',
+    'Chăm sóc da chuẩn mực, tập trung vào vẻ đều màu tự nhiên.',
+    'Lựa chọn gọn gàng cho bước serum sáng và tối mỗi ngày.',
   ],
   'modern-bold': [
-    'Bright color, clear daily skincare focus.',
-    'Standout visual energy for your daily serum staple.',
-    'Bold editorial framing built to stop the scroll.',
+    'Sắc màu nổi bật, thu hút mọi ánh nhìn trên bảng tin.',
+    'Năng lượng hiện đại cho chai serum quen thuộc mỗi ngày.',
+    'Phong cách phá cách giúp sản phẩm tỏa sáng ngay khung hình đầu tiên.',
   ],
 };
 
 export function createInitialDesignDraft(): DesignCampaignDraft {
   return {
-    campaignName: DEMO_CAMPAIGN_NAME,
+    customCampaignTitle: null,
     product: {
       ...DEMO_PRODUCT_PROFILE,
       benefits: [...DEMO_PRODUCT_PROFILE.benefits],
