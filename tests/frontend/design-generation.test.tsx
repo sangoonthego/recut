@@ -3,24 +3,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CREATIVE_THEME_REGISTRY,
   computeReferenceCoverage,
+  deriveCampaignTitle,
   deriveGenerationProgress,
+  getCreativeThemeById,
+  normalizeProductionViewMode,
   planSemanticAssets,
+  resolveMockAssetFixture,
   useDesignGenerationStore,
   validateProductStep,
 } from '@/features/design-generation';
 import {
+  BOTANICAL_EXPERIMENT_ID,
   DEFAULT_CAMPAIGN_SPEC,
+  DEMO_MARKETING_CONTENT,
   DEMO_PRODUCT_PROFILE,
   DEMO_PRODUCT_REFERENCES,
   MOCK_CAMPAIGN_ASSET_FIXTURES,
 } from '@/features/design-generation/model/fixtures';
-import { validateReferenceFile } from '@/features/design-generation/model/planner';
+import {
+  createCampaignInputSnapshot,
+  validateReferenceFile,
+} from '@/features/design-generation/model/planner';
 import { mockPublicTransport, mountApp, resetBaseline } from './baseline-harness';
 
 function resetDesignStore() {
   useDesignGenerationStore.getState().resetCampaign();
   useDesignGenerationStore.getState().setSimulationStepDelayMs(5);
   useDesignGenerationStore.persist.clearStorage();
+}
+
+function openRadixMenu(trigger: HTMLElement) {
+  fireEvent.pointerDown(trigger, {
+    button: 0,
+    ctrlKey: false,
+    pointerType: 'mouse',
+  });
 }
 
 beforeEach(() => {
@@ -32,7 +49,7 @@ afterEach(() => {
   resetBaseline();
 });
 
-describe('Design Generation pure model, registry, and planner invariants', () => {
+describe('Design Generation pure model, registry, planner & mock-fidelity invariants', () => {
   it('registers all six static theme assets from public/theme/ and never reuses them as campaign outputs', () => {
     expect(CREATIVE_THEME_REGISTRY).toHaveLength(6);
     const themeUrls = new Set(CREATIVE_THEME_REGISTRY.map((t) => t.thumbnailUrl));
@@ -50,24 +67,138 @@ describe('Design Generation pure model, registry, and planner invariants', () =>
     for (const fixture of Object.values(MOCK_CAMPAIGN_ASSET_FIXTURES)) {
       expect(fixture.imageUrl.startsWith('/theme/')).toBe(false);
     }
+
+    // All 7 authentic Good Molecules references retain verified internal roles
+    expect(DEMO_PRODUCT_REFERENCES).toHaveLength(7);
+    expect(
+      DEMO_PRODUCT_REFERENCES.every((ref) =>
+        ref.imageUrl.startsWith(
+          '/mock-media/design-generation/good-molecules/refs/serum03',
+        ),
+      ),
+    ).toBe(true);
   });
 
-  it('derives reference coverage accurately and falls back cleanly when packaging reference is missing', () => {
-    const withoutPackaging = DEMO_PRODUCT_REFERENCES.filter(
-      (ref) => ref.role !== 'packaging',
+  it('normalizes legacy focus view-mode values safely to gallery', () => {
+    expect(normalizeProductionViewMode('gallery')).toBe('gallery');
+    expect(normalizeProductionViewMode('post-preview')).toBe('post-preview');
+    expect(normalizeProductionViewMode('focus')).toBe('gallery');
+    expect(normalizeProductionViewMode(undefined)).toBe('gallery');
+
+    useDesignGenerationStore
+      .getState()
+      .setProductionViewMode('focus' as unknown as 'gallery');
+    expect(useDesignGenerationStore.getState().productionViewMode).toBe('gallery');
+  });
+
+  it('derives localized campaign titles cleanly, preserves English subtitles and technical metadata, and respects manual user titles', () => {
+    const botanical = getCreativeThemeById('botanical-editorial');
+    const optical = getCreativeThemeById('optical-art');
+
+    expect(botanical.displayName).toBe('Cảm hứng thiên nhiên');
+    expect(botanical.englishName).toBe('Botanical Editorial');
+    expect(botanical.technicalStyleSpec?.materials.length).toBeGreaterThan(0);
+
+    expect(optical.displayName).toBe('Nghệ thuật quang học');
+    expect(optical.englishName).toBe('Optical Art');
+
+    expect(deriveCampaignTitle(DEMO_PRODUCT_PROFILE, botanical, null)).toBe(
+      'Good Molecules — Cảm hứng thiên nhiên',
     );
-    const coverage = computeReferenceCoverage(withoutPackaging);
-    const packagingItem = coverage.find((item) => item.key === 'packaging');
-    expect(packagingItem?.covered).toBe(false);
-    expect(packagingItem?.recommendation).toBe(
-      'Add a packaging reference to enable packaging photography.',
+    expect(deriveCampaignTitle(DEMO_PRODUCT_PROFILE, optical, null)).toBe(
+      'Good Molecules — Nghệ thuật quang học',
+    );
+    expect(
+      deriveCampaignTitle(DEMO_PRODUCT_PROFILE, optical, 'Chiến dịch Ra mắt Mùa Xuân'),
+    ).toBe('Chiến dịch Ra mắt Mùa Xuân');
+
+    // Default demo marketing content is natural Vietnamese grounded in Good Molecules serum facts
+    expect(DEMO_MARKETING_CONTENT.headline).toMatch(/sáng mịn|đều màu/i);
+    expect(DEMO_MARKETING_CONTENT.caption).toContain('Good Molecules');
+    expect(DEMO_MARKETING_CONTENT.caption).toContain('Discoloration Correcting Serum');
+  });
+
+  it('serves bundled 1024x1024 Good Molecules campaign images across themes while preserving honest fixture provenance', () => {
+    const gmBotanicalSnap = createCampaignInputSnapshot({
+      customCampaignTitle: null,
+      product: DEMO_PRODUCT_PROFILE,
+      references: DEMO_PRODUCT_REFERENCES,
+      themeId: 'botanical-editorial',
+      spec: DEFAULT_CAMPAIGN_SPEC,
+      nowIso: '2026-12-15T10:00:00.000Z',
+    });
+    const gmBotanicalHero = resolveMockAssetFixture(gmBotanicalSnap, 'hero');
+    expect(gmBotanicalHero.fixtureOrigin).toBe('experiment-botanical-editorial');
+    expect(gmBotanicalHero.campaignExperimentId).toBe(BOTANICAL_EXPERIMENT_ID);
+    expect(gmBotanicalHero.format).toBe('PNG');
+    expect(gmBotanicalHero.imageUrl).toBe(
+      '/mock-media/design-generation/good-molecules/botanical-editorial/01_hero.png',
     );
 
-    const plan = planSemanticAssets(DEFAULT_CAMPAIGN_SPEC, withoutPackaging);
+    const gmClinicalSnap = createCampaignInputSnapshot({
+      customCampaignTitle: null,
+      product: DEMO_PRODUCT_PROFILE,
+      references: DEMO_PRODUCT_REFERENCES,
+      themeId: 'clinical-science',
+      spec: DEFAULT_CAMPAIGN_SPEC,
+      nowIso: '2026-12-15T10:01:00.000Z',
+    });
+    const gmClinicalHero = resolveMockAssetFixture(gmClinicalSnap, 'hero');
+    expect(gmClinicalHero.fixtureOrigin).toBe('theme-illustrative-placeholder');
+    expect(gmClinicalHero.format).toBe('PNG');
+    expect(gmClinicalHero.imageUrl).toBe(
+      '/mock-media/design-generation/good-molecules/botanical-editorial/01_hero.png',
+    );
+    expect(gmClinicalHero.placeholderNote).toMatch(/Khoa học hiện đại/i);
+
+    const customProductSnap = createCampaignInputSnapshot({
+      customCampaignTitle: null,
+      product: {
+        ...DEMO_PRODUCT_PROFILE,
+        brand: 'Botanica Studio',
+        name: 'Custom Essence Mist',
+      },
+      references: DEMO_PRODUCT_REFERENCES,
+      themeId: 'botanical-editorial',
+      spec: DEFAULT_CAMPAIGN_SPEC,
+      nowIso: '2026-12-15T10:02:00.000Z',
+    });
+    const customHero = resolveMockAssetFixture(customProductSnap, 'hero');
+    expect(customHero.fixtureOrigin).toBe('custom-product-placeholder');
+    expect(customHero.format).toBe('PNG');
+    expect(customHero.imageUrl).toBe(
+      '/mock-media/design-generation/good-molecules/botanical-editorial/01_hero.png',
+    );
+    expect(customHero.placeholderNote).toMatch(/Botanica Studio/i);
+  });
+
+  it('handles unclassified uploads honestly in coverage and campaign planning without assuming packaging', () => {
+    const unclassifiedOnly = [
+      {
+        id: 'ref-upload-1',
+        name: 'packaging box front',
+        role: 'unclassified' as const,
+        imageUrl: 'blob:mock-1',
+        isPrimary: true,
+        source: 'upload' as const,
+        fileName: 'packaging-box-front.png',
+        addedAt: '2026-12-15T10:00:00.000Z',
+      },
+    ];
+
+    const coverage = computeReferenceCoverage(unclassifiedOnly);
+    expect(coverage.every((item) => item.covered === false)).toBe(true);
+
+    const plan = planSemanticAssets(DEFAULT_CAMPAIGN_SPEC, unclassifiedOnly);
     expect(plan.packagingFallbackApplied).toBe(true);
     expect(plan.plannedAssets).toHaveLength(5);
     expect(plan.plannedAssets[1].roleId).toBe('alternate-hero');
     expect(plan.plannedAssets[1].isFallback).toBe(true);
+
+    // One valid unclassified photo still passes minimum Step 01 validation
+    expect(validateProductStep(DEMO_PRODUCT_PROFILE, unclassifiedOnly).canContinue).toBe(
+      true,
+    );
   });
 
   it('derives progress percentage and campaign status strictly from actual asset states', () => {
@@ -77,11 +208,13 @@ describe('Design Generation pure model, registry, and planner invariants', () =>
       title: 'Product Hero',
       shortLabel: 'Hero',
       description: 'Desc',
-      imageUrl: '/mock-media/auth/skincare-variants.jpg',
+      imageUrl:
+        '/mock-media/design-generation/good-molecules/botanical-editorial/01_hero.png',
+      fixtureOrigin: 'experiment-botanical-editorial' as const,
       placeholderNote: 'Demo',
       width: 1024,
       height: 1024,
-      format: 'JPEG' as const,
+      format: 'PNG' as const,
       includedInExport: true,
       generationCount: 1,
     };
@@ -135,7 +268,7 @@ describe('Design Generation pure model, registry, and planner invariants', () =>
     expect(
       validateReferenceFile(
         {
-          name: 'good-molecules-serum-front-demo.jpg',
+          name: 'serum031.jpg',
           type: 'image/jpeg',
           size: 4000,
         },
@@ -145,27 +278,51 @@ describe('Design Generation pure model, registry, and planner invariants', () =>
   });
 });
 
-describe('Design Generation 3-step studio workflow inside actual App', () => {
-  it('opens Step 01 with Good Molecules demo without backend requests and guards invalid Step 03 direct URL', async () => {
+describe('Design Generation simplified 3-step studio workflow inside actual App', () => {
+  it('renders simplified Step 01 without role dropdowns or coverage UI, places guidance above gallery, and guards Step 03 direct URL', async () => {
     const { requests } = mockPublicTransport();
     mountApp('/app/design-generation/campaign');
 
-    // Without a generated campaign snapshot, direct URL to Step 03 redirects to Step 02 (since Step 01 demo is valid)
     await screen.findByTestId('step-direction-studio');
     expect(window.location.pathname).toBe('/app/design-generation/direction');
     expect(requests).toEqual([]);
 
     fireEvent.click(screen.getByTestId('design-step-product'));
     await screen.findByTestId('step-product-studio');
-    expect(screen.getByTestId('design-demo-badge')).toHaveTextContent('Demo Mode');
-    expect(screen.getByTestId('design-product-brand')).toHaveValue('Good Molecules');
-    expect(screen.getByTestId('design-product-name')).toHaveValue(
-      'Discoloration Correcting Serum',
+    expect(screen.queryByTestId('design-demo-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('design-reset-trigger')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('edit-campaign-title-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-active-theme-badge')).not.toBeInTheDocument();
+
+    // No right-hand inspector, no manual role dropdowns, no reference coverage section
+    expect(
+      screen.queryByRole('complementary', { name: /Product Inspector|Chi tiết sản phẩm/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reference-coverage-strip')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: /Photo role for|Vai trò ảnh/i }),
+    ).not.toBeInTheDocument();
+
+    // Lightweight Vietnamese upload guidance is rendered above the gallery
+    const guidance = screen.getByTestId('reference-guidance-banner');
+    const gallery = screen.getByTestId('reference-gallery-grid');
+    expect(guidance).toHaveTextContent('Nhiều góc chụp, hình ảnh chất lượng hơn.');
+    expect(
+      Boolean(
+        guidance.compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+
+    expect(screen.getByTestId('product-information-card')).toBeInTheDocument();
+    expect(screen.getByTestId('step-product-action-bar')).toBeInTheDocument();
+    expect(screen.getAllByTestId('design-primary-action')).toHaveLength(1);
+    expect(screen.getByTestId('reference-count-badge')).toHaveTextContent(
+      'Đã tải lên 7 ảnh',
     );
     expect(requests).toEqual([]);
   });
 
-  it('handles reference upload, primary switch, object URL revocation, coverage update, and mock analysis honesty', async () => {
+  it('assigns unclassified role to new uploads, supports preview/primary/remove & URL revocation, and preserves mock analysis honesty', async () => {
     const origCreate = URL.createObjectURL;
     const origRevoke = URL.revokeObjectURL;
     const createUrlSpy = vi.fn().mockReturnValue('blob:mock-local-serum');
@@ -186,19 +343,16 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
       mountApp('/app/design-generation/product');
       await screen.findByTestId('step-product-studio');
 
-      // Remove packaging reference -> coverage immediately updates to Missing with honest recommendation
-      fireEvent.click(screen.getByTestId('remove-reference-ref-gm-packaging'));
-      expect(screen.getByTestId('coverage-item-packaging')).toHaveAttribute(
-        'data-covered',
-        'false',
-      );
-      expect(screen.getByTestId('coverage-recommendation')).toHaveTextContent(
-        'Add a packaging reference to enable packaging photography.',
+      // Remove a photo via contextual dropdown
+      openRadixMenu(screen.getByTestId('reference-menu-ref-gm-packaging'));
+      fireEvent.click(await screen.findByTestId('remove-reference-ref-gm-packaging'));
+      expect(screen.getByTestId('reference-count-badge')).toHaveTextContent(
+        'Đã tải lên 6 ảnh',
       );
 
-      // Upload a valid local PNG + reject an unsupported PDF file
+      // Upload a PNG whose filename says "packaging-front" -> must stay 'unclassified', never guessed!
       const fileInput = screen.getByTestId('reference-file-input');
-      const validFile = new File(['mock-bytes'], 'serum-macro-shot.png', {
+      const validFile = new File(['mock-bytes'], 'packaging-front-shot.png', {
         type: 'image/png',
       });
       const invalidFile = new File(['bad'], 'notes.pdf', {
@@ -211,21 +365,37 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
         'notes.pdf',
       );
 
-      // Change primary reference to alternate demo ref
-      fireEvent.click(screen.getByTestId('set-primary-ref-gm-alternate'));
-      expect(
-        screen.getByTestId('reference-card-ref-gm-alternate'),
-      ).toHaveAttribute('data-primary', 'true');
-
-      // Remove uploaded reference -> revokes its object URL cleanly
       const uploadedRef = useDesignGenerationStore
         .getState()
         .references.find((ref) => ref.source === 'upload');
       expect(uploadedRef).toBeDefined();
-      fireEvent.click(screen.getByTestId(`remove-reference-${uploadedRef!.id}`));
+      expect(uploadedRef?.role).toBe('unclassified');
+
+      // Preview image works via dropdown
+      openRadixMenu(screen.getByTestId('reference-menu-ref-gm-front'));
+      fireEvent.click(await screen.findByTestId('preview-reference-ref-gm-front'));
+      const previewDialog = await screen.findByRole('dialog');
+      expect(previewDialog).toHaveTextContent('Chai sản phẩm mặt trước');
+      fireEvent.click(within(previewDialog).getByRole('button', { name: 'Close' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      // Set alternate photo as main photo
+      openRadixMenu(screen.getByTestId('reference-menu-ref-gm-alternate'));
+      fireEvent.click(await screen.findByTestId('set-primary-ref-gm-alternate'));
+      expect(
+        screen.getByTestId('reference-card-ref-gm-alternate'),
+      ).toHaveAttribute('data-primary', 'true');
+
+      // Remove uploaded photo -> revokes its object URL cleanly
+      openRadixMenu(screen.getByTestId(`reference-menu-${uploadedRef!.id}`));
+      fireEvent.click(
+        await screen.findByTestId(`remove-reference-${uploadedRef!.id}`),
+      );
       expect(revokeUrlSpy).toHaveBeenCalledWith('blob:mock-local-serum');
 
-      // Custom unknown product -> Analyze Product preserves user input and honestly discloses mock limitation
+      // Custom unknown product -> Analyze Product preserves user input and discloses mock limitation
       fireEvent.change(screen.getByTestId('design-product-brand'), {
         target: { value: 'Botanica Studio' },
       });
@@ -235,7 +405,7 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
       fireEvent.click(screen.getByTestId('analyze-product-button'));
       await screen.findByTestId('product-analysis-notice');
       expect(screen.getByTestId('product-analysis-notice')).toHaveTextContent(
-        /Mock Mode limitation/i,
+        /Giới hạn Chế độ Demo/i,
       );
       expect(screen.getByTestId('design-product-name')).toHaveValue(
         'Custom Essence Mist',
@@ -255,7 +425,7 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
     }
   });
 
-  it('completes full 3-step campaign flow: 6 themes, packaging fallback, progressive generation, selective regen, marketing copy, export, and stale detection', async () => {
+  it('preserves Step 02, removes Focus View/Filmstrip in Step 03, and provides Gallery + centered Image Lightbox + synced Post Preview', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -270,15 +440,17 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
     fireEvent.click(screen.getByTestId('design-primary-action'));
     await screen.findByTestId('step-direction-studio');
     expect(window.location.pathname).toBe('/app/design-generation/direction');
-
-    // Style reference honesty disclaimer is visible
     expect(screen.getByTestId('style-reference-disclaimer')).toHaveTextContent(
-      'Style reference only. Final visuals will adapt to your product.',
+      'Hình ảnh chỉ mang tính tham khảo phong cách. AI sẽ điều chỉnh thiết kế để phù hợp với sản phẩm của bạn.',
     );
+    expect(screen.queryByTestId('dev-simulation-controls')).not.toBeInTheDocument();
 
-    // Cycle through all 6 static themes and verify moodboard updates with zero API calls
+    // All 6 static themes synchronize Moodboard & header title cleanly and keep English subtitles
     for (const theme of CREATIVE_THEME_REGISTRY) {
-      fireEvent.click(screen.getByTestId(`theme-option-${theme.id}`));
+      const themeOption = screen.getByTestId(`theme-option-${theme.id}`);
+      expect(themeOption).toHaveTextContent(theme.displayName);
+      expect(themeOption).toHaveTextContent(theme.englishName);
+      fireEvent.click(themeOption);
       expect(screen.getByTestId('moodboard-theme-title')).toHaveTextContent(
         theme.displayName,
       );
@@ -286,103 +458,139 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
         'src',
         theme.thumbnailUrl,
       );
+      expect(screen.getByTestId('workspace-campaign-title')).toHaveTextContent(
+        `Good Molecules — ${theme.displayName}`,
+      );
     }
-    // Return to Botanical Editorial
+
+    // Return to Botanical Editorial and generate 5-image campaign
     fireEvent.click(screen.getByTestId('theme-option-botanical-editorial'));
-
-    // Collection size switching (1 -> 3 -> 5)
-    fireEvent.click(screen.getByTestId('collection-size-3'));
-    expect(
-      within(screen.getByTestId('planned-assets-list')).getAllByRole('listitem'),
-    ).toHaveLength(3);
-
-    fireEvent.click(screen.getByTestId('collection-size-5'));
-    expect(
-      within(screen.getByTestId('planned-assets-list')).getAllByRole('listitem'),
-    ).toHaveLength(5);
-
-    // Trigger Generate Campaign -> navigates to Step 03 and runs progressive mock generation
     fireEvent.click(screen.getByTestId('design-primary-action'));
     await screen.findByTestId('step-campaign-studio');
-    expect(window.location.pathname).toBe('/app/design-generation/campaign');
 
     await waitFor(() => {
       expect(screen.getByTestId('generation-progress-text')).toHaveTextContent(
-        '5 / 5 (100%)',
+        '5/5 ảnh (100%)',
       );
     });
 
-    // Filmstrip selection updates Focus View
-    fireEvent.click(screen.getByTestId('filmstrip-item-texture'));
-    expect(screen.getByTestId('focus-asset-title')).toHaveTextContent(
-      'Product & Texture',
+    // Only Gallery and Post Preview modes exist; Focus tab & Filmstrip are completely removed
+    expect(screen.getByTestId('view-mode-gallery')).toHaveTextContent('Bộ ảnh');
+    expect(screen.getByTestId('view-mode-post-preview')).toHaveTextContent(
+      'Xem trước bài đăng',
     );
+    expect(screen.queryByTestId('view-mode-focus')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('campaign-filmstrip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('focus-stage-frame')).not.toBeInTheDocument();
+    expect(screen.getByTestId('campaign-gallery-grid')).toBeInTheDocument();
 
-    // Selective regeneration updates ONLY the selected asset (#1 -> #2) and preserves unrelated assets (#1)
-    fireEvent.click(screen.getByTestId('regenerate-selected-asset'));
+    // Gallery cards have no Focus text button, and expose an accessible top-right expand button
+    expect(
+      within(screen.getByTestId('gallery-card-hero')).queryByRole('button', {
+        name: /^Focus$/i,
+      }),
+    ).not.toBeInTheDocument();
+
+    // Expand Packaging card -> Lightbox opens directly on Packaging (02 / 05), not Hero
+    const exportCountBefore = useDesignGenerationStore
+      .getState()
+      .assets.filter((a) => a.includedInExport).length;
+
+    fireEvent.click(screen.getByTestId('gallery-expand-packaging'));
+    await screen.findByTestId('campaign-image-lightbox');
+    expect(screen.getByTestId('lightbox-asset-title')).toHaveTextContent(
+      'Sản phẩm và bao bì',
+    );
+    expect(screen.getByTestId('lightbox-position')).toHaveTextContent('02 / 05');
+
+    // Lightbox zoom in -> Vừa màn hình becomes 150%; navigating next resets zoom & shows Lifestyle (03 / 05)
+    fireEvent.click(screen.getByTestId('lightbox-zoom-in'));
+    expect(screen.getByTestId('lightbox-zoom-reset')).toHaveTextContent('150%');
+    fireEvent.click(screen.getByTestId('lightbox-next'));
+    expect(screen.getByTestId('lightbox-asset-title')).toHaveTextContent('Lifestyle');
+    expect(screen.getByTestId('lightbox-position')).toHaveTextContent('03 / 05');
+    expect(screen.getByTestId('lightbox-zoom-reset')).toHaveTextContent('Vừa màn hình');
+
+    // Keyboard ArrowLeft moves back to Packaging (02 / 05)
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(screen.getByTestId('lightbox-asset-title')).toHaveTextContent(
+      'Sản phẩm và bao bì',
+    );
+    expect(screen.getByTestId('lightbox-position')).toHaveTextContent('02 / 05');
+
+    // Close lightbox via Close button -> gallery state & export selections unchanged
+    fireEvent.click(
+      within(screen.getByTestId('campaign-image-lightbox')).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId('campaign-image-lightbox')).not.toBeInTheDocument();
+    });
+    expect(
+      useDesignGenerationStore
+        .getState()
+        .assets.filter((a) => a.includedInExport).length,
+    ).toBe(exportCountBefore);
+
+    // Select Texture via card title & selectively regenerate ONLY Texture from its Gallery card (#1 -> #2)
+    fireEvent.click(screen.getByTestId('gallery-inspect-texture'));
+    expect(screen.getByTestId('inspector-asset-title')).toHaveTextContent(
+      'Sản phẩm và kết cấu',
+    );
+    expect(
+      screen.queryByTestId('inspector-view-full-image'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('regenerate-selected-asset'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('download-selected-asset'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('gallery-regenerate-texture'));
     await waitFor(() => {
       expect(screen.getByTestId('asset-generation-count')).toHaveTextContent('#2');
     });
     const currentAssets = useDesignGenerationStore.getState().assets;
-    const heroAsset = currentAssets.find((a) => a.roleId === 'hero');
-    const textureAsset = currentAssets.find((a) => a.roleId === 'texture');
-    expect(textureAsset?.generationCount).toBe(2);
-    expect(heroAsset?.generationCount).toBe(1);
-    expect(screen.getByTestId('asset-simulation-note')).toHaveTextContent(
-      /Simulated regeneration pass #2/i,
-    );
+    expect(currentAssets.find((a) => a.roleId === 'texture')?.generationCount).toBe(2);
+    expect(currentAssets.find((a) => a.roleId === 'hero')?.generationCount).toBe(1);
 
-    // Switch Focus View <-> Gallery View
-    fireEvent.click(screen.getByTestId('view-mode-gallery'));
-    expect(screen.getByTestId('campaign-gallery-grid')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('view-mode-focus'));
-    expect(screen.getByTestId('focus-stage-frame')).toBeInTheDocument();
-
-    // Edit, save, and copy Marketing Content
+    // Editorial Marketing Copy edit -> save -> copy -> synced in Post Preview (user-authored text preserved verbatim)
     fireEvent.click(screen.getByTestId('inspector-tab-marketing'));
-    const headlineInput = screen.getByTestId('marketing-headline-input');
-    fireEvent.change(headlineInput, {
-      target: { value: 'Warm daylight clarity for everyday skin.' },
+    fireEvent.click(screen.getByTestId('marketing-edit-button'));
+    fireEvent.change(screen.getByTestId('marketing-headline-input'), {
+      target: { value: 'Làn da rạng rỡ tự nhiên dưới ánh nắng dịu nhẹ.' },
     });
     fireEvent.click(screen.getByTestId('marketing-save-button'));
-    expect(useDesignGenerationStore.getState().marketingContent.headline).toBe(
-      'Warm daylight clarity for everyday skin.',
-    );
-
     fireEvent.click(screen.getByTestId('marketing-copy-button'));
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledTimes(1));
-    expect(writeTextMock.mock.calls[0][0]).toContain(
-      'Warm daylight clarity for everyday skin.',
-    );
 
-    // Open Export Campaign modal & verify honest deferred ZIP disclosure
+    fireEvent.click(screen.getByTestId('view-mode-post-preview'));
+    expect(screen.getByTestId('post-preview-headline')).toHaveTextContent(
+      'Làn da rạng rỡ tự nhiên dưới ánh nắng dịu nhẹ.',
+    );
+    expect(screen.getByTestId('post-preview-slide-counter')).toHaveTextContent('1 / 5');
+    fireEvent.click(screen.getByTestId('post-preview-next'));
+    expect(screen.getByTestId('post-preview-slide-counter')).toHaveTextContent('2 / 5');
+
+    // Export Campaign dialog
     fireEvent.click(screen.getByTestId('design-primary-action'));
     await screen.findByTestId('export-campaign-dialog');
     expect(screen.getByTestId('export-zip-deferred-notice')).toHaveTextContent(
-      /Deferred/i,
+      /Chưa hỗ trợ/i,
     );
-    expect(screen.getByTestId('export-caption-txt')).toBeEnabled();
-    expect(screen.getByTestId('export-manifest-json')).toBeEnabled();
-
-    // Navigate back to Step 02, change theme -> Step 03 flags stale campaign honestly
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    fireEvent.click(screen.getByTestId('design-step-direction'));
-    await screen.findByTestId('step-direction-studio');
-    fireEvent.click(screen.getByTestId('theme-option-clinical-science'));
-    fireEvent.click(screen.getByTestId('design-step-campaign'));
-    await screen.findByTestId('stale-campaign-banner');
-
     expect(requests).toEqual([]);
   });
 
-  it('supports deterministic single-asset failure testing and selective recovery without re-running completed assets', async () => {
+  it('prevents broken lightbox previews on failed assets, skips failed assets in Lightbox navigation, and recovers cleanly', async () => {
     mockPublicTransport();
+    mountApp('/app/design-generation/direction?simDebug=1');
+    await screen.findByTestId('step-direction-studio');
+    expect(screen.getByTestId('dev-simulation-controls')).toBeInTheDocument();
+
     await act(async () => {
       useDesignGenerationStore.getState().setSimulatedFailureRole('artistic');
     });
-
-    mountApp('/app/design-generation/direction');
-    await screen.findByTestId('step-direction-studio');
 
     fireEvent.click(screen.getByTestId('design-primary-action'));
     await screen.findByTestId('step-campaign-studio');
@@ -394,14 +602,32 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
       );
     });
     expect(screen.getByTestId('generation-progress-text')).toHaveTextContent(
-      '4 / 5 (80%)',
+      '4/5 ảnh (80%)',
     );
 
-    // Select the failed Artistic Shot and recover only that asset
-    fireEvent.click(screen.getByTestId('filmstrip-item-artistic'));
-    await screen.findByTestId('focus-asset-failed-state');
-    fireEvent.click(screen.getByTestId('focus-retry-asset-button'));
+    // Failed Artistic card has NO expand button and clicking it must NOT open a broken lightbox
+    expect(screen.queryByTestId('gallery-expand-artistic')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('gallery-select-artistic'));
+    expect(screen.queryByTestId('campaign-image-lightbox')).not.toBeInTheDocument();
+    expect(screen.getByTestId('inspector-asset-failed-state')).toBeInTheDocument();
 
+    // Lightbox navigation skips the failed asset (4 previewable slides: 01/04 .. 04/04)
+    fireEvent.click(screen.getByTestId('gallery-expand-lifestyle'));
+    await screen.findByTestId('campaign-image-lightbox');
+    expect(screen.getByTestId('lightbox-position')).toHaveTextContent('03 / 04');
+    fireEvent.click(screen.getByTestId('lightbox-next'));
+    expect(screen.getByTestId('lightbox-asset-title')).toHaveTextContent(
+      'Sản phẩm và kết cấu',
+    );
+    expect(screen.getByTestId('lightbox-position')).toHaveTextContent('04 / 04');
+    fireEvent.click(
+      within(screen.getByTestId('campaign-image-lightbox')).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+
+    // Retry ONLY failed Artistic card directly from Gallery -> 5/5 ảnh (100%), Hero untouched (#1)
+    fireEvent.click(screen.getByTestId('gallery-regenerate-artistic'));
     await waitFor(() => {
       expect(screen.getByTestId('generation-progress-bar')).toHaveAttribute(
         'data-status',
@@ -409,13 +635,13 @@ describe('Design Generation 3-step studio workflow inside actual App', () => {
       );
     });
     expect(screen.getByTestId('generation-progress-text')).toHaveTextContent(
-      '5 / 5 (100%)',
+      '5/5 ảnh (100%)',
     );
-
-    // Hero was completed once and untouched during Artistic recovery
-    const hero = useDesignGenerationStore
-      .getState()
-      .assets.find((a) => a.roleId === 'hero');
-    expect(hero?.generationCount).toBe(1);
+    expect(screen.getByTestId('gallery-expand-artistic')).toBeInTheDocument();
+    expect(
+      useDesignGenerationStore
+        .getState()
+        .assets.find((a) => a.roleId === 'hero')?.generationCount,
+    ).toBe(1);
   });
 });

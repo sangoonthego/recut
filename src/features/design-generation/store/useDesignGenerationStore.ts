@@ -10,6 +10,7 @@ import {
   createCampaignInputSnapshot,
   createInitialCampaignAssets,
   deriveGenerationProgress,
+  normalizeProductionViewMode,
   validateProductStep,
   validateReferenceFile,
 } from '../model/planner';
@@ -25,6 +26,7 @@ import type {
   MarketingContent,
   ProductReference,
   ProductReferenceRole,
+  ProductionViewMode,
   SemanticAssetRoleId,
 } from '../model/types';
 import {
@@ -125,7 +127,7 @@ export interface AddFilesOutcome {
 
 export interface DesignGenerationStoreState {
   // Domain campaign draft
-  campaignName: string;
+  customCampaignTitle: string | null;
   product: DesignProductProfile;
   references: ProductReference[];
   selectedThemeId: CreativeThemeId;
@@ -139,7 +141,7 @@ export interface DesignGenerationStoreState {
   // Ephemeral UI & async lifecycle state (never persisted)
   selectedReferenceId: string | null;
   selectedAssetId: string | null;
-  productionViewMode: 'focus' | 'gallery';
+  productionViewMode: ProductionViewMode;
   inspectorTab: 'asset' | 'marketing';
   analyzingProduct: boolean;
   analysisNotice: string | null;
@@ -148,7 +150,7 @@ export interface DesignGenerationStoreState {
   simulationStepDelayMs: number;
 
   // Step 01 — Product Reference Studio actions
-  setCampaignName: (name: string) => void;
+  setCustomCampaignTitle: (title: string | null) => void;
   updateProduct: (patch: Partial<DesignProductProfile>) => void;
   addProductBenefit: (benefit: string) => void;
   removeProductBenefit: (index: number) => void;
@@ -179,7 +181,7 @@ export interface DesignGenerationStoreState {
   regenerateAsset: (assetId: string) => Promise<void>;
   retryFailedAssets: () => void;
   selectAsset: (assetId: string | null) => void;
-  setProductionViewMode: (mode: 'focus' | 'gallery') => void;
+  setProductionViewMode: (mode: ProductionViewMode) => void;
   setInspectorTab: (tab: 'asset' | 'marketing') => void;
   toggleAssetExportInclusion: (assetId: string, included?: boolean) => void;
   updateMarketingContent: (patch: Partial<Omit<MarketingContent, 'version' | 'isMockDefault'>>) => void;
@@ -197,7 +199,7 @@ function createInitialStateSnapshot() {
     ...draft,
     selectedReferenceId: draft.references[0]?.id ?? null,
     selectedAssetId: null as string | null,
-    productionViewMode: 'focus' as const,
+    productionViewMode: 'gallery' as ProductionViewMode,
     inspectorTab: 'asset' as const,
     analyzingProduct: false,
     analysisNotice: null as string | null,
@@ -212,7 +214,10 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
     (set, get) => ({
       ...createInitialStateSnapshot(),
 
-      setCampaignName: (campaignName) => set({ campaignName }),
+      setCustomCampaignTitle: (title) => {
+        const cleaned = title?.trim() ?? '';
+        set({ customCampaignTitle: cleaned ? cleaned : null });
+      },
 
       updateProduct: (patch) =>
         set((state) => ({
@@ -334,7 +339,7 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
           };
         }),
 
-      addReferenceFiles: (files, defaultRole = 'alternate') => {
+      addReferenceFiles: (files, defaultRole = 'unclassified') => {
         const state = get();
         const added: ProductReference[] = [];
         const rejected: string[] = [];
@@ -343,7 +348,7 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
         for (const file of files) {
           const check = validateReferenceFile(file, currentList);
           if (!check.valid) {
-            rejected.push(check.reason ?? `Rejected "${file.name}".`);
+            rejected.push(check.reason ?? `Không thể thêm ảnh "${file.name}".`);
             continue;
           }
 
@@ -351,15 +356,13 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
           managedObjectUrls.add(objectUrl);
 
           const hasPrimary = currentList.some((ref) => ref.isPrimary);
-          const assignedRole: ProductReferenceRole = !hasPrimary
-            ? 'front'
-            : defaultRole;
 
           const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
           const item: ProductReference = {
             id: `ref-upload-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             name: baseName || file.name,
-            role: assignedRole,
+            // Never falsely assign a verified role to new uploads before real AI classification exists.
+            role: defaultRole,
             imageUrl: objectUrl,
             isPrimary: !hasPrimary,
             source: 'upload',
@@ -430,7 +433,7 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
       dismissAnalysisNotice: () => set({ analysisNotice: null }),
 
       selectTheme: (selectedThemeId) => {
-        // Pure client-side art direction state change; never triggers AI generation.
+        // Pure client-side art direction selection; never triggers AI generation.
         set({ selectedThemeId });
       },
 
@@ -502,7 +505,6 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
         const validation = validateProductStep(state.product, state.references);
         if (!validation.canContinue) return false;
 
-        // Abort any stale single-asset regens or earlier runs
         if (activeCampaignAbort) activeCampaignAbort.abort();
         for (const controller of activeAssetRegenAborts.values()) {
           controller.abort();
@@ -520,7 +522,7 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
         };
 
         const snapshot = createCampaignInputSnapshot({
-          campaignName: state.campaignName,
+          customCampaignTitle: state.customCampaignTitle,
           product: confirmedProduct,
           references: state.references,
           themeId: state.selectedThemeId,
@@ -533,20 +535,26 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
           ? buildGroundedMarketingContent(confirmedProduct, theme, 1)
           : state.marketingContent;
 
+        const failureRoleForRun = state.simulatedFailureRole;
+
+        // Default to Gallery-first view when initiating a new campaign;
+        // never override if user switches to Focus View while assets render.
         set({
           product: confirmedProduct,
           snapshot,
           assets: initialAssets,
           generationStatus: 'queued',
           selectedAssetId: initialAssets[0]?.id ?? null,
+          productionViewMode: 'gallery',
           activeRunId: nextRunId,
           marketingContent: nextMarketing,
+          simulatedFailureRole: null,
         });
 
         void runMockCampaignGeneration({
           snapshot,
           assets: initialAssets,
-          simulatedFailureRole: state.simulatedFailureRole,
+          simulatedFailureRole: failureRoleForRun,
           stepDelayMs: state.simulationStepDelayMs,
           signal: controller.signal,
           onAssetStart: (assetId) => {
@@ -572,6 +580,8 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
                       ...asset,
                       status: 'completed' as const,
                       imageUrl: payload.imageUrl,
+                      fixtureOrigin: payload.fixtureOrigin,
+                      campaignExperimentId: payload.campaignExperimentId,
                       placeholderNote: payload.placeholderNote,
                       format: payload.format,
                       generationCount: asset.generationCount + 1,
@@ -648,8 +658,9 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
 
       regenerateAsset: async (assetId) => {
         const state = get();
-        const target = state.assets.find((asset) => asset.id === assetId);
-        if (!target || target.status === 'generating') return;
+        const assetIndex = state.assets.findIndex((asset) => asset.id === assetId);
+        const target = assetIndex >= 0 ? state.assets[assetIndex] : undefined;
+        if (!target || !state.snapshot || target.status === 'generating') return;
         if (state.generationStatus === 'generating' || state.generationStatus === 'queued') {
           return;
         }
@@ -662,7 +673,9 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
         activeAssetRegenAborts.set(assetId, controller);
 
         await runMockSingleAssetRegeneration({
+          snapshot: state.snapshot,
           asset: target,
+          assetIndex,
           stepDelayMs: state.simulationStepDelayMs,
           signal: controller.signal,
           forceFailure: false,
@@ -689,6 +702,8 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
                       ...asset,
                       status: 'completed' as const,
                       imageUrl: payload.imageUrl,
+                      fixtureOrigin: payload.fixtureOrigin,
+                      campaignExperimentId: payload.campaignExperimentId,
                       placeholderNote: payload.placeholderNote,
                       format: payload.format,
                       generationCount: asset.generationCount + 1,
@@ -754,7 +769,8 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
 
       selectAsset: (selectedAssetId) => set({ selectedAssetId }),
 
-      setProductionViewMode: (productionViewMode) => set({ productionViewMode }),
+      setProductionViewMode: (productionViewMode) =>
+        set({ productionViewMode: normalizeProductionViewMode(productionViewMode) }),
 
       setInspectorTab: (inspectorTab) => set({ inspectorTab }),
 
@@ -851,9 +867,40 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
     }),
     {
       name: 'recut-design-generation-draft',
+      version: 4,
       storage: createJSONStorage(() => safeStorage),
+      migrate: (persistedState, version) => {
+        if (version >= 4 && persistedState && typeof persistedState === 'object') {
+          const record = persistedState as Record<string, unknown>;
+          return {
+            ...record,
+            productionViewMode: normalizeProductionViewMode(record.productionViewMode),
+          };
+        }
+        // Upgrade older drafts (< v4) cleanly to localized Vietnamese demo defaults
+        // while keeping any user-edited custom campaign title or selected theme.
+        const fresh = createInitialDesignDraft();
+        const prev =
+          persistedState && typeof persistedState === 'object'
+            ? (persistedState as Record<string, unknown>)
+            : {};
+        return {
+          customCampaignTitle:
+            typeof prev.customCampaignTitle === 'string'
+              ? prev.customCampaignTitle
+              : fresh.customCampaignTitle,
+          product: fresh.product,
+          references: fresh.references,
+          selectedThemeId:
+            typeof prev.selectedThemeId === 'string'
+              ? prev.selectedThemeId
+              : fresh.selectedThemeId,
+          spec: fresh.spec,
+          marketingContent: fresh.marketingContent,
+        };
+      },
       partialize: (state) => ({
-        campaignName: state.campaignName,
+        customCampaignTitle: state.customCampaignTitle,
         product: state.product,
         // Never persist ephemeral blob: URLs across browser reloads.
         references: state.references.filter((ref) => ref.source === 'demo'),

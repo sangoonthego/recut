@@ -5,7 +5,10 @@
 
 export type DesignStep = 'product' | 'direction' | 'campaign';
 
+export type ProductionViewMode = 'gallery' | 'post-preview';
+
 export type ProductReferenceRole =
+  | 'unclassified'
   | 'front'
   | 'alternate'
   | 'packaging'
@@ -76,6 +79,7 @@ export type CreativeThemeId =
 export interface CreativeTheme {
   id: CreativeThemeId;
   displayName: string;
+  englishName: string;
   shortTagline: string;
   thumbnailUrl: string;
   description: string;
@@ -84,6 +88,13 @@ export interface CreativeTheme {
   lightingKeywords: string[];
   compositionKeywords: string[];
   illustrativePalette: ProductColorSwatch[];
+  /** Preserved technical English art-direction cues for future AI prompt compilation. */
+  technicalStyleSpec?: {
+    mood: string;
+    materials: string[];
+    lighting: string[];
+    composition: string[];
+  };
 }
 
 export type CollectionSizePreset = 1 | 3 | 5;
@@ -125,11 +136,15 @@ export interface CampaignInputSnapshot {
   capturedAt: string;
   fingerprint: string;
   campaignName: string;
+  isCustomTitle: boolean;
   product: DesignProductProfile;
+  isKnownDemoProduct: boolean;
   primaryReferenceId: string | null;
+  primaryReferenceUrl: string | null;
   referenceIds: string[];
   referenceCount: number;
   themeId: CreativeThemeId;
+  themeDisplayName: string;
   collectionSize: CollectionSizePreset;
   dimensions: {
     width: number;
@@ -156,6 +171,11 @@ export type CampaignGenerationStatus =
   | 'failed'
   | 'cancelled';
 
+export type AssetFixtureOrigin =
+  | 'experiment-botanical-editorial'
+  | 'theme-illustrative-placeholder'
+  | 'custom-product-placeholder';
+
 export interface CampaignAsset {
   id: string;
   specId: string;
@@ -165,10 +185,12 @@ export interface CampaignAsset {
   description: string;
   status: AssetGenerationStatus;
   imageUrl: string | null;
+  fixtureOrigin: AssetFixtureOrigin;
+  campaignExperimentId?: string;
   placeholderNote: string;
   width: number;
   height: number;
-  format: 'JPEG' | 'PNG';
+  format: 'PNG' | 'JPEG' | 'SVG';
   includedInExport: boolean;
   generationCount: number;
   lastGeneratedAt?: string;
@@ -211,7 +233,8 @@ export interface DerivedGenerationProgress {
 }
 
 export interface DesignCampaignDraft {
-  campaignName: string;
+  /** Null when auto-derived from Brand + active Theme; non-null when user manually edits title. */
+  customCampaignTitle: string | null;
   product: DesignProductProfile;
   references: ProductReference[];
   selectedThemeId: CreativeThemeId;
@@ -224,13 +247,14 @@ export interface DesignCampaignDraft {
 }
 
 export const PRODUCT_REFERENCE_ROLE_LABELS: Record<ProductReferenceRole, string> = {
-  front: 'Front view',
-  alternate: 'Alternate angle',
-  packaging: 'Packaging',
-  rear: 'Rear view',
-  applicator: 'Applicator',
-  texture: 'Product texture',
-  'human-scale': 'Human scale',
+  unclassified: 'Chưa phân loại',
+  front: 'Mặt trước',
+  alternate: 'Góc khác',
+  packaging: 'Bao bì',
+  rear: 'Mặt sau',
+  applicator: 'Đầu lấy sản phẩm',
+  texture: 'Kết cấu',
+  'human-scale': 'Trên da',
 };
 
 export const SUPPORTED_IMAGE_MIME_TYPES = [

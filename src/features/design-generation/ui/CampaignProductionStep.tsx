@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   Archive,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Copy,
   Download,
@@ -16,14 +14,14 @@ import {
   LayoutGrid,
   Loader2,
   Maximize2,
+  Pencil,
   RefreshCw,
   RotateCcw,
   Save,
+  Smartphone,
   Sparkles,
-  Square,
+  X,
   XCircle,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -43,8 +41,8 @@ import { cn } from '@/lib/utils';
 import {
   computeCampaignInputFingerprint,
   deriveGenerationProgress,
+  normalizeProductionViewMode,
 } from '../model/planner';
-import { getCreativeThemeById } from '../model/theme-registry';
 import type { AssetGenerationStatus, CampaignAsset } from '../model/types';
 import {
   copyMarketingContentToClipboard,
@@ -56,8 +54,8 @@ import {
   ZIP_EXPORT_CAPABILITY,
 } from '../services/export-service';
 import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
-
-const ZOOM_LEVELS = [1, 1.5, 2] as const;
+import { CampaignImageLightbox } from './CampaignImageLightbox';
+import { SocialPostPreview } from './SocialPostPreview';
 
 export interface CampaignProductionStepProps {
   exportDialogOpen: boolean;
@@ -78,28 +76,28 @@ function AssetStatusBadge({
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 backdrop-blur-xs">
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            Completed
+            Hoàn thành
           </span>
         );
       case 'generating':
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-            Generating
+            Đang tạo ảnh
           </span>
         );
       case 'failed':
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-red-400/30 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-red-400 backdrop-blur-xs">
             <AlertCircle className="h-3 w-3" aria-hidden="true" />
-            Failed
+            Tạo ảnh thất bại
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white/85 backdrop-blur-xs">
             <Clock className="h-3 w-3" aria-hidden="true" />
-            {status === 'cancelled' ? 'Cancelled' : 'Queued'}
+            {status === 'cancelled' ? 'Đã hủy' : 'Đang chờ'}
           </span>
         );
     }
@@ -108,43 +106,43 @@ function AssetStatusBadge({
   switch (status) {
     case 'completed':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-          Completed
+          Hoàn thành
         </span>
       );
     case 'generating':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-border-selected bg-surface-selected px-2 py-0.5 text-[10px] font-semibold text-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-selected bg-surface-selected px-2 py-0.5 text-[10px] font-semibold text-foreground">
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-          Generating
+          Đang tạo ảnh
         </span>
       );
     case 'queued':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
           <Clock className="h-3 w-3" aria-hidden="true" />
-          Queued
+          Đang chờ
         </span>
       );
     case 'failed':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
           <AlertCircle className="h-3 w-3" aria-hidden="true" />
-          Failed
+          Tạo ảnh thất bại
         </span>
       );
     case 'cancelled':
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-strong bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
           <XCircle className="h-3 w-3" aria-hidden="true" />
-          Cancelled
+          Đã hủy
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-          Idle
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          Chưa bắt đầu
         </span>
       );
   }
@@ -155,7 +153,7 @@ export function CampaignProductionStep({
   onExportDialogOpenChange,
   onBackToDirection,
 }: CampaignProductionStepProps) {
-  const campaignName = useDesignGenerationStore((s) => s.campaignName);
+  const customCampaignTitle = useDesignGenerationStore((s) => s.customCampaignTitle);
   const product = useDesignGenerationStore((s) => s.product);
   const references = useDesignGenerationStore((s) => s.references);
   const selectedThemeId = useDesignGenerationStore((s) => s.selectedThemeId);
@@ -163,7 +161,7 @@ export function CampaignProductionStep({
   const snapshot = useDesignGenerationStore((s) => s.snapshot);
   const assets = useDesignGenerationStore((s) => s.assets);
   const selectedAssetId = useDesignGenerationStore((s) => s.selectedAssetId);
-  const productionViewMode = useDesignGenerationStore((s) => s.productionViewMode);
+  const rawViewMode = useDesignGenerationStore((s) => s.productionViewMode);
   const inspectorTab = useDesignGenerationStore((s) => s.inspectorTab);
   const marketingContent = useDesignGenerationStore((s) => s.marketingContent);
   const regeneratingMarketing = useDesignGenerationStore(
@@ -199,11 +197,14 @@ export function CampaignProductionStep({
     (s) => s.setIncludeMarketingContent,
   );
 
-  const [zoomIndex, setZoomIndex] = useState(0);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [copiedJustNow, setCopiedJustNow] = useState(false);
+  const productionViewMode = normalizeProductionViewMode(rawViewMode);
 
-  // Local editable form state for Marketing Content so explicit Save works cleanly
+  // Minimal presentation state for on-demand Image Lightbox Modal
+  const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
+  const lastLightboxTriggerRef = useRef<HTMLElement | null>(null);
+  const [copiedJustNow, setCopiedJustNow] = useState(false);
+  const [editingMarketing, setEditingMarketing] = useState(false);
+
   const [headlineDraft, setHeadlineDraft] = useState(marketingContent.headline);
   const [captionDraft, setCaptionDraft] = useState(marketingContent.caption);
   const [ctaDraft, setCtaDraft] = useState(marketingContent.cta);
@@ -227,31 +228,43 @@ export function CampaignProductionStep({
   const progress = useMemo(() => deriveGenerationProgress(assets), [assets]);
   const exportableAssets = useMemo(() => getExportableAssets(assets), [assets]);
 
+  const previewableAssets = useMemo(
+    () =>
+      assets.filter(
+        (asset) => asset.status === 'completed' && Boolean(asset.imageUrl),
+      ),
+    [assets],
+  );
+
+  // Close lightbox safely if view switches away from Gallery or the previewed asset becomes unavailable
+  useEffect(() => {
+    if (productionViewMode !== 'gallery' && previewAssetId !== null) {
+      setPreviewAssetId(null);
+      return;
+    }
+    if (
+      previewAssetId !== null &&
+      !previewableAssets.some((asset) => asset.id === previewAssetId)
+    ) {
+      setPreviewAssetId(null);
+    }
+  }, [productionViewMode, previewAssetId, previewableAssets]);
+
   const activeAsset: CampaignAsset | null = useMemo(() => {
     if (assets.length === 0) return null;
     return assets.find((item) => item.id === selectedAssetId) ?? assets[0];
   }, [assets, selectedAssetId]);
 
-  const activeAssetIndex = useMemo(() => {
-    if (!activeAsset) return -1;
-    return assets.findIndex((item) => item.id === activeAsset.id);
-  }, [assets, activeAsset]);
-
-  const snapshotTheme = useMemo(
-    () => getCreativeThemeById(snapshot?.themeId ?? selectedThemeId),
-    [snapshot?.themeId, selectedThemeId],
-  );
-
   const currentFingerprint = useMemo(
     () =>
       computeCampaignInputFingerprint({
-        campaignName,
+        customCampaignTitle,
         product,
         references,
         themeId: selectedThemeId,
         spec,
       }),
-    [campaignName, product, references, selectedThemeId, spec],
+    [customCampaignTitle, product, references, selectedThemeId, spec],
   );
 
   const inputsAreStale = Boolean(
@@ -277,49 +290,26 @@ export function CampaignProductionStep({
     ctaDraft !== marketingContent.cta ||
     parsedHashtagsDraft.join(' ') !== marketingContent.hashtags.join(' ');
 
-  const goPreviousAsset = () => {
-    if (assets.length <= 1 || activeAssetIndex < 0) return;
-    const prevIdx = (activeAssetIndex - 1 + assets.length) % assets.length;
-    selectAsset(assets[prevIdx].id);
-    setZoomIndex(0);
-  };
-
-  const goNextAsset = () => {
-    if (assets.length <= 1 || activeAssetIndex < 0) return;
-    const nextIdx = (activeAssetIndex + 1) % assets.length;
-    selectAsset(assets[nextIdx].id);
-    setZoomIndex(0);
-  };
-
-  // Keyboard navigation in Focus View (only when user is not typing in inputs)
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (productionViewMode !== 'focus' || assets.length <= 1) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        const prevIdx =
-          (Math.max(0, activeAssetIndex) - 1 + assets.length) % assets.length;
-        selectAsset(assets[prevIdx].id);
-        setZoomIndex(0);
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        const nextIdx = (Math.max(0, activeAssetIndex) + 1) % assets.length;
-        selectAsset(assets[nextIdx].id);
-        setZoomIndex(0);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [productionViewMode, assets, activeAssetIndex, selectAsset]);
+  const liveMarketingPreview = useMemo(
+    () =>
+      editingMarketing
+        ? {
+            ...marketingContent,
+            headline: headlineDraft,
+            caption: captionDraft,
+            cta: ctaDraft,
+            hashtags: parsedHashtagsDraft,
+          }
+        : marketingContent,
+    [
+      editingMarketing,
+      marketingContent,
+      headlineDraft,
+      captionDraft,
+      ctaDraft,
+      parsedHashtagsDraft,
+    ],
+  );
 
   const handleSaveMarketingContent = () => {
     updateMarketingContent({
@@ -328,43 +318,59 @@ export function CampaignProductionStep({
       cta: ctaDraft.trim(),
       hashtags: parsedHashtagsDraft,
     });
-    toast.success('Marketing content changes saved.');
+    setEditingMarketing(false);
+    toast.success('Đã lưu nội dung quảng cáo.');
+  };
+
+  const handleCancelMarketingEdit = () => {
+    setHeadlineDraft(marketingContent.headline);
+    setCaptionDraft(marketingContent.caption);
+    setCtaDraft(marketingContent.cta);
+    setHashtagsDraft(marketingContent.hashtags.join(' '));
+    setEditingMarketing(false);
   };
 
   const handleCopyMarketing = async () => {
-    const contentToCopy = marketingDirty
-      ? {
-          ...marketingContent,
-          headline: headlineDraft,
-          caption: captionDraft,
-          cta: ctaDraft,
-          hashtags: parsedHashtagsDraft,
-        }
-      : marketingContent;
-
-    const ok = await copyMarketingContentToClipboard(contentToCopy);
+    const ok = await copyMarketingContentToClipboard(liveMarketingPreview);
     if (ok) {
       setCopiedJustNow(true);
-      toast.success('Marketing copy copied to clipboard.');
+      toast.success('Đã sao chép nội dung.');
       globalThis.setTimeout(() => setCopiedJustNow(false), 1800);
     } else {
-      toast.error('Clipboard access is unavailable in this browser context.');
+      toast.error('Trình duyệt không hỗ trợ sao chép vào bộ nhớ tạm.');
     }
   };
 
   const handleSingleAssetDownload = (asset: CampaignAsset) => {
-    const result = downloadAssetImage(
-      asset,
-      snapshot?.campaignName ?? campaignName,
-    );
+    if (!snapshot) return;
+    const result = downloadAssetImage(asset, snapshot.campaignName);
     if (result.ok) {
-      toast.success(`Downloaded ${result.filename}`);
+      toast.success(`Đã tải ảnh xuống: ${result.filename}`);
     } else {
-      toast.error(result.reason ?? 'Asset is not ready for download.');
+      toast.error(result.reason ?? 'Ảnh chưa sẵn sàng để tải xuống.');
     }
   };
 
-  const zoomScale = ZOOM_LEVELS[zoomIndex];
+  const handleOpenLightbox = (
+    asset: CampaignAsset,
+    triggerEl?: HTMLElement | null,
+  ) => {
+    if (asset.status !== 'completed' || !asset.imageUrl) return;
+    lastLightboxTriggerRef.current =
+      triggerEl ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
+    selectAsset(asset.id);
+    setPreviewAssetId(asset.id);
+  };
+
+  const handleRestoreLightboxFocus = useCallback(() => {
+    const trigger = lastLightboxTriggerRef.current;
+    if (trigger && trigger.isConnected) {
+      trigger.focus();
+    }
+  }, []);
 
   if (!snapshot || assets.length === 0) {
     return (
@@ -376,10 +382,10 @@ export function CampaignProductionStep({
           <Images className="h-5 w-5" aria-hidden="true" />
         </div>
         <h1 className="mt-4 font-heading text-lg font-bold text-foreground">
-          No campaign generated yet
+          Chưa có bộ ảnh quảng cáo
         </h1>
         <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
-          Choose a static visual theme and planned semantic asset collection in Art Direction Studio to start simulated campaign production.
+          Chọn phong cách thiết kế và bộ ảnh mong muốn ở bước Phong cách sáng tạo để bắt đầu tạo ảnh mô phỏng.
         </p>
         <Button
           type="button"
@@ -388,7 +394,7 @@ export function CampaignProductionStep({
           onClick={onBackToDirection}
           className="mt-5 h-9 rounded-lg px-4 text-xs font-semibold"
         >
-          Go to Art Direction Studio
+          Đi tới Phong cách sáng tạo
         </Button>
       </div>
     );
@@ -399,59 +405,61 @@ export function CampaignProductionStep({
       data-testid="step-campaign-studio"
       className="flex min-h-0 flex-1 flex-col lg:flex-row"
     >
-      {/* LEFT / CENTER WORKSPACE: Media Production Stage + Filmstrip / Gallery */}
+      {/* LEFT / CENTER WORKSPACE: Gallery | Post Preview */}
       <section
-        aria-label="Campaign Production Workspace"
-        className="flex min-w-0 flex-1 flex-col p-4 sm:p-6"
+        aria-label="Không gian bộ ảnh quảng cáo"
+        className="flex min-w-0 flex-1 flex-col p-4 sm:p-5"
       >
-        {/* Top Studio Toolbar: View Toggle + Live Derived Progress */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Focus / Gallery Switcher (Neutral selection — NOT pink) */}
+        {/* Top Studio Toolbar: Gallery | Post Preview + Live Derived Progress */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 pb-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div
               role="group"
-              aria-label="Workspace view mode"
+              aria-label="Chế độ xem chiến dịch"
               className="inline-flex rounded-lg border border-border bg-surface-raised p-0.5"
             >
-              <button
-                type="button"
-                data-testid="view-mode-focus"
-                aria-pressed={productionViewMode === 'focus'}
-                onClick={() => setProductionViewMode('focus')}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer',
-                  productionViewMode === 'focus'
-                    ? 'bg-surface-selected text-foreground font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                Focus View
-              </button>
               <button
                 type="button"
                 data-testid="view-mode-gallery"
                 aria-pressed={productionViewMode === 'gallery'}
                 onClick={() => setProductionViewMode('gallery')}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                  'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                   productionViewMode === 'gallery'
                     ? 'bg-surface-selected text-foreground font-semibold shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                Gallery View
+                Bộ ảnh
+              </button>
+              <button
+                type="button"
+                data-testid="view-mode-post-preview"
+                aria-pressed={productionViewMode === 'post-preview'}
+                onClick={() => setProductionViewMode('post-preview')}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  productionViewMode === 'post-preview'
+                    ? 'bg-surface-selected text-foreground font-semibold shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                Xem trước bài đăng
               </button>
             </div>
 
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">
-                {snapshotTheme.displayName}
+            <div className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span
+                data-testid="campaign-snapshot-theme"
+                className="font-semibold text-foreground"
+              >
+                {snapshot.themeDisplayName}
               </span>
               <span>·</span>
               <span className="tabular-nums">
-                {snapshot.dimensions.width} × {snapshot.dimensions.height}
+                {snapshot.dimensions.width} × {snapshot.dimensions.height} px
               </span>
             </div>
           </div>
@@ -460,30 +468,30 @@ export function CampaignProductionStep({
           <div
             data-testid="generation-progress-bar"
             data-status={progress.status}
-            className="flex flex-wrap items-center gap-2.5"
+            className="flex flex-wrap items-center gap-2"
           >
             <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
-              <div className="w-24 sm:w-28">
+              <div className="w-16 sm:w-20">
                 <Progress value={progress.percent} className="h-1.5 bg-surface-interactive" />
               </div>
               <span
                 data-testid="generation-progress-text"
-                className="text-xs font-semibold tabular-nums text-foreground"
+                className="text-xs font-semibold tabular-nums text-foreground whitespace-nowrap"
               >
-                {progress.completed} / {progress.total} ({progress.percent}%)
+                {progress.completed}/{progress.total} ảnh ({progress.percent}%)
               </span>
-              <span className="text-[11px] font-medium text-muted-foreground">
+              <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground whitespace-nowrap">
                 {progress.status === 'generating' || progress.status === 'queued'
-                  ? 'Generating…'
+                  ? 'Đang tạo ảnh…'
                   : progress.status === 'completed'
-                    ? 'Campaign complete'
+                    ? 'Hoàn thành chiến dịch'
                     : progress.status === 'partial'
-                      ? 'Partial completion'
+                      ? 'Hoàn thành một phần'
                       : progress.status === 'failed'
-                        ? 'Failed'
+                        ? 'Tạo ảnh thất bại'
                         : progress.status === 'cancelled'
-                          ? 'Cancelled'
-                          : 'Ready'}
+                          ? 'Đã hủy'
+                          : 'Sẵn sàng'}
               </span>
             </div>
 
@@ -495,11 +503,11 @@ export function CampaignProductionStep({
                 data-testid="cancel-generation-button"
                 onClick={() => {
                   cancelCampaignGeneration();
-                  toast('Cancelled remaining queued mock assets.');
+                  toast('Đã hủy các ảnh đang chờ trong hàng đợi mô phỏng.');
                 }}
                 className="h-8 rounded-lg px-2.5 text-xs"
               >
-                Cancel
+                Hủy
               </Button>
             )}
 
@@ -513,7 +521,7 @@ export function CampaignProductionStep({
                 className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry unfinished
+                Thử lại ảnh lỗi
               </Button>
             )}
           </div>
@@ -524,19 +532,19 @@ export function CampaignProductionStep({
           <div
             role="status"
             data-testid="stale-campaign-banner"
-            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-xs"
+            className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-2 text-xs"
           >
-            <div className="flex items-start gap-2 min-w-0">
+            <div className="flex min-w-0 items-start gap-2">
               <AlertTriangle
                 className="mt-0.5 h-4 w-4 shrink-0 text-warning"
                 aria-hidden="true"
               />
               <div className="min-w-0">
                 <p className="font-semibold text-foreground">
-                  Product or direction inputs changed since this campaign was generated
+                  Thông tin sản phẩm hoặc phong cách đã thay đổi
                 </p>
-                <p className="mt-0.5 text-foreground-secondary">
-                  Current mock assets remain bound to your previous snapshot until you confirm a fresh campaign run.
+                <p className="text-[11px] text-foreground-secondary">
+                  Bộ ảnh hiện tại vẫn giữ nguyên theo phong cách {snapshot.themeDisplayName} cho đến khi bạn tạo lại.
                 </p>
               </div>
             </div>
@@ -548,488 +556,231 @@ export function CampaignProductionStep({
               disabled={isGeneratingCampaign}
               onClick={() => {
                 startCampaignGeneration();
-                toast.success('Started updated simulated campaign generation.');
+                toast.success('Đã bắt đầu tạo lại bộ ảnh mô phỏng mới.');
               }}
               className="h-8 shrink-0 gap-1.5 rounded-lg text-xs font-semibold"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Generate Updated Campaign
+              Tạo lại bộ ảnh mới
             </Button>
           </div>
         )}
 
-        {/* FOCUS VIEW */}
-        {productionViewMode === 'focus' && activeAsset && (
-          <div className="flex flex-1 flex-col gap-3">
-            {/* Large Square Media Stage */}
-            <div className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
-              {/* Stage Sub-Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="font-mono text-[11px] font-bold text-muted-foreground">
-                    0{activeAssetIndex + 1}
-                  </span>
-                  <h1
-                    data-testid="focus-asset-title"
-                    className="truncate font-heading text-sm font-bold text-foreground"
-                  >
-                    {activeAsset.title}
-                  </h1>
-                  <AssetStatusBadge status={activeAsset.status} />
-                </div>
-
-                {/* Zoom, Lightbox & Prev/Next Controls */}
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={activeAsset.status !== 'completed' || zoomIndex === 0}
-                    onClick={() => setZoomIndex((z) => Math.max(0, z - 1))}
-                    aria-label="Zoom out"
-                    className="h-7 w-7 p-0"
-                  >
-                    <ZoomOut className="h-3.5 w-3.5" />
-                  </Button>
-                  <span className="w-10 text-center font-mono text-[11px] tabular-nums text-muted-foreground">
-                    {Math.round(zoomScale * 100)}%
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={
-                      activeAsset.status !== 'completed' ||
-                      zoomIndex === ZOOM_LEVELS.length - 1
-                    }
-                    onClick={() =>
-                      setZoomIndex((z) => Math.min(ZOOM_LEVELS.length - 1, z + 1))
-                    }
-                    aria-label="Zoom in"
-                    className="h-7 w-7 p-0"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5" />
-                  </Button>
-
-                  <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="focus-prev-asset"
-                    disabled={assets.length <= 1}
-                    onClick={goPreviousAsset}
-                    aria-label="Previous campaign asset"
-                    className="h-7 w-7 p-0"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="focus-next-asset"
-                    disabled={assets.length <= 1}
-                    onClick={goNextAsset}
-                    aria-label="Next campaign asset"
-                    className="h-7 w-7 p-0"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="focus-fullscreen-button"
-                    disabled={activeAsset.status !== 'completed' || !activeAsset.imageUrl}
-                    onClick={() => setLightboxOpen(true)}
-                    aria-label="Open full-resolution preview"
-                    className="h-7 w-7 p-0"
-                  >
-                    <Maximize2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-
-              {/* Aspect-Preserved 1:1 Stage Canvas */}
-              <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden bg-surface-raised p-3 sm:min-h-[340px] sm:p-4">
-                <div
-                  data-testid="focus-stage-frame"
-                  className="relative aspect-square w-full max-w-[390px] xl:max-w-[420px] overflow-hidden rounded-xl border border-border-strong/70 bg-background shadow-theme-soft"
-                >
-                  {activeAsset.status === 'completed' && activeAsset.imageUrl ? (
-                    <div className="h-full w-full overflow-auto">
-                      <img
-                        data-testid="focus-preview-image"
-                        src={activeAsset.imageUrl}
-                        alt={`${activeAsset.title} — ${snapshot.product.name} (${snapshotTheme.displayName})`}
-                        style={{
-                          transform: `scale(${zoomScale})`,
-                          transformOrigin: 'center center',
-                        }}
-                        className="h-full w-full object-cover transition-transform duration-200"
-                      />
-                    </div>
-                  ) : activeAsset.status === 'generating' ? (
-                    <div
-                      role="status"
-                      className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
-                    >
-                      <Loader2 className="h-8 w-8 animate-spin text-foreground" aria-hidden="true" />
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          Simulating {activeAsset.title}…
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Mock render pass in progress (1024 × 1024 square frame)
-                        </p>
-                      </div>
-                    </div>
-                  ) : activeAsset.status === 'queued' ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-6 text-center">
-                      <Clock className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          Queued in sequence
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Waiting for preceding semantic asset to finish.
-                        </p>
-                      </div>
-                    </div>
-                  ) : activeAsset.status === 'failed' ? (
-                    <div
-                      role="alert"
-                      data-testid="focus-asset-failed-state"
-                      className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
-                    >
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-                        <AlertCircle className="h-5 w-5" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-foreground">
-                          Asset generation failed
-                        </p>
-                        <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                          {activeAsset.errorMessage ??
-                            'Simulated error occurred for this asset.'}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        data-testid="focus-retry-asset-button"
-                        disabled={isGeneratingCampaign}
-                        onClick={() => void regenerateAsset(activeAsset.id)}
-                        className="mt-1 h-8 gap-1.5 rounded-lg text-xs font-semibold"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Regenerate This Asset
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-                      <XCircle className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">
-                          Generation cancelled
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          You can regenerate this shot individually without affecting completed assets.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={isGeneratingCampaign}
-                        onClick={() => void regenerateAsset(activeAsset.id)}
-                        className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Generate This Asset
-                      </Button>
-                    </div>
-                  )}
-
-                  {/* Subtle Demo Placeholder Disclosure Corner Pill */}
-                  {activeAsset.status === 'completed' && (
-                    <div className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
-                      <span className="rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
-                        Demo placeholder · 1024×1024
-                      </span>
-                      {activeAsset.generationCount > 1 && (
-                        <span
-                          data-testid="focus-simulation-pass-badge"
-                          className="rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs"
-                        >
-                          Simulated pass #{activeAsset.generationCount}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Campaign Filmstrip (Semantic asset review strip — NOT a video timeline) */}
+        {/* GALLERY VIEW (Primary Campaign Production Workspace) */}
+        {productionViewMode === 'gallery' && (
+          <div className="flex flex-1 flex-col gap-4">
+            {/* Cohesive Campaign Media Grid */}
             <div
-              aria-label="Campaign asset filmstrip"
-              data-testid="campaign-filmstrip"
-              className="rounded-2xl border border-border bg-card px-3 py-2.5"
+              data-testid="campaign-gallery-grid"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             >
-              <div className="mb-1.5 flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                  Campaign Filmstrip
-                </span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
-                  {activeAssetIndex + 1} of {assets.length} selected
-                </span>
-              </div>
+              {assets.map((asset, index) => {
+                const isSelected = activeAsset?.id === asset.id;
+                const canPreview =
+                  asset.status === 'completed' && Boolean(asset.imageUrl);
 
-              <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-thin">
-                {assets.map((asset, index) => {
-                  const isSelected = asset.id === activeAsset.id;
-                  return (
-                    <button
-                      key={asset.id}
-                      type="button"
-                      data-testid={`filmstrip-item-${asset.roleId}`}
-                      data-asset-status={asset.status}
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        selectAsset(asset.id);
-                        setZoomIndex(0);
-                      }}
-                      className={cn(
-                        'group relative flex w-[98px] shrink-0 flex-col overflow-hidden rounded-xl border p-1.5 text-left transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
-                        isSelected
-                          ? 'border-border-selected bg-surface-selected text-foreground ring-1 ring-border-selected'
-                          : 'border-border bg-surface-raised text-foreground-secondary hover:border-border-strong hover:bg-surface-hover',
-                      )}
-                    >
-                      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-background">
-                        {asset.status === 'completed' && asset.imageUrl ? (
+                return (
+                  <article
+                    key={asset.id}
+                    data-testid={`gallery-card-${asset.roleId}`}
+                    data-asset-status={asset.status}
+                    className={cn(
+                      'group flex flex-col overflow-hidden rounded-2xl border bg-card transition-colors',
+                      isSelected
+                        ? 'border-border-selected ring-1 ring-border-selected'
+                        : 'border-border hover:border-border-strong',
+                    )}
+                  >
+                    {/* Aspect-Preserved 1:1 Media Stage with Top-Right Expand Action */}
+                    <div className="relative aspect-square w-full overflow-hidden bg-surface-raised">
+                      <button
+                        type="button"
+                        data-testid={`gallery-select-${asset.roleId}`}
+                        onClick={(event) => {
+                          selectAsset(asset.id);
+                          if (canPreview) {
+                            handleOpenLightbox(asset, event.currentTarget);
+                          }
+                        }}
+                        aria-label={
+                          canPreview
+                            ? `Chọn và xem ảnh đầy đủ: ${asset.title}`
+                            : `Chọn ${asset.title}`
+                        }
+                        className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
+                      >
+                        {canPreview && asset.imageUrl ? (
                           <img
                             src={asset.imageUrl}
-                            alt={asset.title}
-                            className="h-full w-full object-cover"
+                            alt={`${asset.title} — ${snapshot.product.name}`}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                           />
                         ) : asset.status === 'generating' ? (
-                          <div className="flex h-full w-full items-center justify-center bg-surface-interactive">
-                            <Loader2
-                              className="h-5 w-5 animate-spin text-foreground"
-                              aria-hidden="true"
-                            />
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                            <Loader2 className="h-6 w-6 animate-spin text-foreground" />
+                            <span className="text-xs font-medium">Đang tạo ảnh…</span>
                           </div>
                         ) : asset.status === 'failed' ? (
-                          <div className="flex h-full w-full items-center justify-center bg-destructive/10">
-                            <AlertCircle
-                              className="h-5 w-5 text-destructive"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-surface-interactive">
-                            <Clock
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        )}
-
-                        <span className="absolute left-1 top-1 rounded bg-black/65 px-1 py-0.2 font-mono text-[9px] font-bold text-white">
-                          0{index + 1}
-                        </span>
-
-                        {!asset.includedInExport && (
-                          <span
-                            title="Excluded from export"
-                            className="absolute right-1 top-1 rounded bg-black/75 px-1 py-0.2 text-[8px] font-semibold uppercase text-white"
+                          <div
+                            data-testid={`gallery-failed-state-${asset.roleId}`}
+                            className="flex h-full w-full flex-col items-center justify-center gap-2 bg-destructive/5 p-4 text-center"
                           >
-                            Skip
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
-                        <span className="truncate text-[11px] font-semibold text-foreground">
-                          {asset.shortLabel}
-                        </span>
-                        {asset.status === 'completed' ? (
-                          <CheckCircle2
-                            className="h-3 w-3 shrink-0 text-success"
-                            aria-label="Completed"
-                          />
-                        ) : asset.status === 'failed' ? (
-                          <AlertCircle
-                            className="h-3 w-3 shrink-0 text-destructive"
-                            aria-label="Failed"
-                          />
-                        ) : asset.status === 'generating' ? (
-                          <Loader2
-                            className="h-3 w-3 shrink-0 animate-spin text-foreground"
-                            aria-label="Generating"
-                          />
+                            <AlertCircle className="h-6 w-6 text-destructive" />
+                            <span className="text-xs font-semibold text-destructive">
+                              Tạo ảnh thất bại
+                            </span>
+                          </div>
                         ) : (
-                          <Clock
-                            className="h-3 w-3 shrink-0 text-muted-foreground"
-                            aria-label={asset.status}
-                          />
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                            <Clock className="h-6 w-6" />
+                            <span className="text-xs">
+                              {asset.status === 'cancelled'
+                                ? 'Đã hủy'
+                                : asset.status === 'queued'
+                                  ? 'Đang chờ'
+                                  : 'Chưa bắt đầu'}
+                            </span>
+                          </div>
                         )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+                      </button>
 
-        {/* GALLERY VIEW */}
-        {productionViewMode === 'gallery' && (
-          <div
-            data-testid="campaign-gallery-grid"
-            className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {assets.map((asset, index) => {
-              const isSelected = activeAsset?.id === asset.id;
-              return (
-                <article
-                  key={asset.id}
-                  data-testid={`gallery-card-${asset.roleId}`}
-                  className={cn(
-                    'flex flex-col overflow-hidden rounded-2xl border bg-card transition-colors',
-                    isSelected
-                      ? 'border-border-selected ring-1 ring-border-selected'
-                      : 'border-border hover:border-border-strong',
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      selectAsset(asset.id);
-                      setProductionViewMode('focus');
-                      setZoomIndex(0);
-                    }}
-                    aria-label={`Open ${asset.title} in Focus View`}
-                    className="relative aspect-square w-full overflow-hidden bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
-                  >
-                    {asset.status === 'completed' && asset.imageUrl ? (
-                      <img
-                        src={asset.imageUrl}
-                        alt={asset.title}
-                        className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
-                      />
-                    ) : asset.status === 'generating' ? (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                        <Loader2 className="h-6 w-6 animate-spin text-foreground" />
-                        <span className="text-xs font-medium">Simulating…</span>
-                      </div>
-                    ) : asset.status === 'failed' ? (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-destructive/5 p-4 text-center">
-                        <AlertCircle className="h-6 w-6 text-destructive" />
-                        <span className="text-xs font-semibold text-destructive">
-                          Generation failed
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                        <Clock className="h-6 w-6" />
-                        <span className="text-xs capitalize">{asset.status}</span>
-                      </div>
-                    )}
-
-                    <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
-                      <span className="rounded-md bg-black/70 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+                      {/* Top-Left Index & Short Role Pill */}
+                      <span className="pointer-events-none absolute left-2.5 top-2.5 shrink-0 whitespace-nowrap rounded-md bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
                         0{index + 1} · {asset.shortLabel}
                       </span>
-                      <AssetStatusBadge status={asset.status} onMedia />
-                    </div>
-                  </button>
 
-                  <div className="flex flex-col gap-2.5 p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-xs font-bold text-foreground">
-                          {asset.title}
-                        </h3>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                          {asset.width} × {asset.height} · {asset.format}
-                          {asset.generationCount > 1
-                            ? ` · Pass #${asset.generationCount}`
-                            : ''}
-                        </p>
-                      </div>
-                      <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                      {/* Top-Right: Expand Icon Button when ready, or Status Badge when not ready */}
+                      {canPreview ? (
+                        <button
+                          type="button"
+                          data-testid={`gallery-expand-${asset.roleId}`}
+                          onClick={(event) =>
+                            handleOpenLightbox(asset, event.currentTarget)
+                          }
+                          aria-label={`Xem ảnh đầy đủ: ${asset.title}`}
+                          title="Xem ảnh đầy đủ"
+                          className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/70 text-white backdrop-blur-xs transition-colors hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <div className="pointer-events-none absolute right-2.5 top-2.5">
+                          <AssetStatusBadge status={asset.status} onMedia />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Compact Media Asset Card Footer */}
+                    <div className="flex flex-col gap-2.5 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid={`gallery-inspect-${asset.roleId}`}
+                              onClick={() => selectAsset(asset.id)}
+                              className="truncate text-left text-xs font-bold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs cursor-pointer"
+                            >
+                              {asset.title}
+                            </button>
+                            {asset.status === 'completed' && (
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 shrink-0 text-success"
+                                aria-label="Hoàn thành"
+                              />
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            {asset.width} × {asset.height} px · {asset.format}
+                            {asset.generationCount > 1
+                              ? ` · Lần #${asset.generationCount}`
+                              : ''}
+                          </p>
+                        </div>
                         <Switch
+                          data-testid={`gallery-export-switch-${asset.roleId}`}
                           checked={asset.includedInExport}
                           onCheckedChange={(checked) =>
                             toggleAssetExportInclusion(asset.id, checked)
                           }
-                          aria-label={`Include ${asset.title} in export`}
+                          aria-label={`Chọn ${asset.title} để xuất`}
                           className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
                         />
-                      </label>
-                    </div>
+                      </div>
 
-                    <div className="flex items-center gap-1.5 border-t border-border/60 pt-2.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          selectAsset(asset.id);
-                          setProductionViewMode('focus');
-                        }}
-                        className="h-7 flex-1 rounded-lg text-[11px]"
-                      >
-                        Focus
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isGeneratingCampaign || asset.status === 'generating'}
-                        onClick={() => void regenerateAsset(asset.id)}
-                        className="h-7 flex-1 gap-1 rounded-lg text-[11px]"
-                      >
-                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        Regenerate
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={asset.status !== 'completed' || !asset.imageUrl}
-                        onClick={() => handleSingleAssetDownload(asset)}
-                        aria-label={`Download ${asset.title}`}
-                        className="h-7 w-7 shrink-0 p-0"
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
+                      <div className="flex items-center gap-1.5 border-t border-border/60 pt-2.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid={`gallery-regenerate-${asset.roleId}`}
+                          disabled={isGeneratingCampaign || asset.status === 'generating'}
+                          onClick={() => {
+                            selectAsset(asset.id);
+                            void regenerateAsset(asset.id);
+                          }}
+                          className="h-7 flex-1 gap-1.5 rounded-lg px-2.5 text-[11px] font-medium"
+                        >
+                          {asset.status === 'generating' ? (
+                            <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>
+                            {asset.status === 'failed' || asset.status === 'cancelled'
+                              ? 'Thử lại'
+                              : 'Tạo lại'}
+                          </span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid={`gallery-download-${asset.roleId}`}
+                          disabled={!canPreview}
+                          onClick={() => handleSingleAssetDownload(asset)}
+                          aria-label={`Tải ảnh xuống: ${asset.title}`}
+                          title={`Tải ảnh xuống: ${asset.title}`}
+                          className="h-7 w-7 shrink-0 rounded-lg p-0"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
+        )}
+
+        {/* SOCIAL POST PREVIEW MODE */}
+        {productionViewMode === 'post-preview' && (
+          <SocialPostPreview
+            snapshot={snapshot}
+            assets={assets}
+            marketingContent={liveMarketingPreview}
+            includeMarketingContent={spec.includeMarketingContent}
+            onCopyCaption={() => void handleCopyMarketing()}
+            copiedJustNow={copiedJustNow}
+            onEditCopy={() => {
+              setInspectorTab('marketing');
+              setEditingMarketing(true);
+            }}
+          />
         )}
       </section>
 
-      {/* RIGHT PANEL: Asset Inspector & Marketing Content */}
+      {/* RIGHT PANEL: Asset Inspector & Editorial Marketing Copy */}
       <aside
-        aria-label="Asset and Marketing Inspector"
-        className="w-full shrink-0 border-t border-border/80 bg-card lg:w-[340px] lg:border-l lg:border-t-0 xl:w-[360px]"
+        aria-label="Chi tiết ảnh và nội dung quảng cáo"
+        className="w-full shrink-0 border-t border-border/80 bg-card lg:w-[310px] lg:border-l lg:border-t-0 xl:w-[350px]"
       >
         {/* Neutral Tab Switcher */}
-        <div className="border-b border-border/70 p-3">
+        <div className="sticky top-0 z-10 border-b border-border/70 bg-card p-3">
           <div
             role="tablist"
-            aria-label="Production inspector sections"
+            aria-label="Mục chi tiết chiến dịch"
             className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-surface-raised p-0.5"
           >
             <button
@@ -1039,13 +790,13 @@ export function CampaignProductionStep({
               aria-selected={inspectorTab === 'asset'}
               onClick={() => setInspectorTab('asset')}
               className={cn(
-                'h-8 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                'h-8 rounded-md px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap xl:text-xs',
                 inspectorTab === 'asset'
                   ? 'bg-surface-selected text-foreground font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              Asset Inspector
+              Chi tiết ảnh
             </button>
             <button
               type="button"
@@ -1054,13 +805,13 @@ export function CampaignProductionStep({
               aria-selected={inspectorTab === 'marketing'}
               onClick={() => setInspectorTab('marketing')}
               className={cn(
-                'h-8 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                'h-8 rounded-md px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap xl:text-xs',
                 inspectorTab === 'marketing'
                   ? 'bg-surface-selected text-foreground font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              Marketing Copy
+              Nội dung quảng cáo
             </button>
           </div>
         </div>
@@ -1072,13 +823,16 @@ export function CampaignProductionStep({
             data-testid="asset-inspector-panel"
             className="flex flex-col divide-y divide-border/70"
           >
-            <div className="space-y-3 p-4 sm:p-5">
+            <div className="space-y-3 p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                    Selected Semantic Asset
+                    Loại ảnh đang chọn
                   </p>
-                  <h2 className="mt-0.5 font-heading text-base font-bold text-foreground">
+                  <h2
+                    data-testid="inspector-asset-title"
+                    className="mt-0.5 font-heading text-base font-bold text-foreground"
+                  >
                     {activeAsset.title}
                   </h2>
                 </div>
@@ -1089,19 +843,33 @@ export function CampaignProductionStep({
                 {activeAsset.description}
               </p>
 
-              {/* Technical Spec Grid */}
+              {activeAsset.status === 'failed' && (
+                <div
+                  role="alert"
+                  data-testid="inspector-asset-failed-state"
+                  className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                >
+                  <p className="font-semibold">Không thể tạo ảnh này</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed">
+                    {activeAsset.errorMessage ??
+                      'Không thể tạo ảnh này. Bạn có thể thử tạo lại.'}
+                  </p>
+                </div>
+              )}
+
+              {/* Essential Technical Specs */}
               <dl className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-raised p-3 text-xs">
                 <div>
                   <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Dimensions
+                    Kích thước
                   </dt>
                   <dd className="mt-0.5 font-mono font-semibold tabular-nums text-foreground">
-                    {activeAsset.width} × {activeAsset.height}
+                    {activeAsset.width} × {activeAsset.height} px
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Format
+                    Định dạng
                   </dt>
                   <dd className="mt-0.5 font-semibold text-foreground">
                     {activeAsset.format}
@@ -1109,19 +877,19 @@ export function CampaignProductionStep({
                 </div>
                 <div>
                   <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Export Status
+                    Xuất tệp
                   </dt>
                   <dd className="mt-0.5 font-semibold text-foreground">
                     {activeAsset.status !== 'completed'
-                      ? 'Pending'
+                      ? 'Đang chờ'
                       : activeAsset.includedInExport
-                        ? 'Included'
-                        : 'Excluded'}
+                        ? 'Đã chọn'
+                        : 'Bỏ chọn'}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Mock Passes
+                    Lần tạo
                   </dt>
                   <dd
                     data-testid="asset-generation-count"
@@ -1132,7 +900,7 @@ export function CampaignProductionStep({
                 </div>
               </dl>
 
-              {/* Honest Placeholder & Simulation Note */}
+              {/* Honest Provenance & Simulation Note */}
               <div className="rounded-lg border border-border/70 bg-surface-raised px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
                 <p>{activeAsset.placeholderNote}</p>
                 {activeAsset.simulationNote && (
@@ -1146,18 +914,18 @@ export function CampaignProductionStep({
               </div>
             </div>
 
-            {/* Selective Actions */}
-            <div className="space-y-3 p-4 sm:p-5">
+            {/* Export Inclusion Control */}
+            <div className="p-4">
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised px-3 py-2.5">
                 <div className="min-w-0">
                   <label
                     htmlFor="asset-export-toggle"
                     className="block text-xs font-semibold text-foreground"
                   >
-                    Include in Campaign Export
+                    Chọn để xuất
                   </label>
                   <p className="text-[11px] text-muted-foreground">
-                    {exportableAssets.length} of {assets.length} ready for export
+                    Đã chọn {exportableAssets.length}/{assets.length} ảnh
                   </p>
                 </div>
                 <Switch
@@ -1170,72 +938,30 @@ export function CampaignProductionStep({
                   className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
                 />
               </div>
-
-              <div className="grid grid-cols-1 gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  data-testid="regenerate-selected-asset"
-                  disabled={
-                    isGeneratingCampaign || activeAsset.status === 'generating'
-                  }
-                  onClick={() => {
-                    void regenerateAsset(activeAsset.id).then(() => {
-                      toast.success(
-                        `Simulated regeneration finished for ${activeAsset.title}.`,
-                      );
-                    });
-                  }}
-                  className="h-9 w-full gap-1.5 rounded-lg text-xs font-semibold"
-                >
-                  {activeAsset.status === 'generating' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  Regenerate Selected Asset
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid="download-selected-asset"
-                  disabled={
-                    activeAsset.status !== 'completed' || !activeAsset.imageUrl
-                  }
-                  onClick={() => handleSingleAssetDownload(activeAsset)}
-                  className="h-9 w-full gap-1.5 rounded-lg text-xs font-semibold"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  Download Selected Image
-                </Button>
-              </div>
             </div>
 
             {/* Snapshot Context Summary */}
-            <div className="space-y-2 p-4 sm:p-5 text-xs">
+            <div className="space-y-1.5 p-4 text-xs">
               <p className="font-heading text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                Campaign Snapshot
+                Thông tin chiến dịch
               </p>
               <div className="space-y-1 text-foreground-secondary">
                 <p>
-                  <span className="text-muted-foreground">Product:</span>{' '}
+                  <span className="text-muted-foreground">Sản phẩm:</span>{' '}
                   <strong className="font-semibold text-foreground">
                     {snapshot.product.brand} {snapshot.product.name}
                   </strong>
                 </p>
                 <p>
-                  <span className="text-muted-foreground">Theme:</span>{' '}
+                  <span className="text-muted-foreground">Phong cách:</span>{' '}
                   <strong className="font-semibold text-foreground">
-                    {snapshotTheme.displayName}
+                    {snapshot.themeDisplayName}
                   </strong>
                 </p>
                 <p>
-                  <span className="text-muted-foreground">References used:</span>{' '}
+                  <span className="text-muted-foreground">Hình ảnh sản phẩm:</span>{' '}
                   <span className="tabular-nums font-medium text-foreground">
-                    {snapshot.referenceCount}
+                    {snapshot.referenceCount} ảnh
                   </span>
                 </p>
               </div>
@@ -1243,20 +969,20 @@ export function CampaignProductionStep({
           </div>
         )}
 
-        {/* TAB 2: MARKETING CONTENT PANEL */}
+        {/* TAB 2: EDITORIAL MARKETING CONTENT PANEL */}
         {inspectorTab === 'marketing' && (
           <div
             role="tabpanel"
             data-testid="marketing-content-panel"
-            className="flex flex-col space-y-4 p-4 sm:p-5"
+            className="flex flex-col space-y-4 p-4"
           >
             {!spec.includeMarketingContent ? (
               <div className="rounded-xl border border-dashed border-border-strong bg-surface-raised p-4 text-center">
                 <p className="text-xs font-semibold text-foreground">
-                  Marketing content is currently disabled
+                  Nội dung quảng cáo đang tắt
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  Enable separate marketing copy to draft and export headline, caption, CTA, and hashtags alongside your campaign images.
+                  Bật tính năng này để xem, chỉnh sửa, sao chép và xem trước tiêu đề, nội dung bài viết, CTA và hashtag tách biệt với hình ảnh.
                 </p>
                 <Button
                   type="button"
@@ -1265,7 +991,7 @@ export function CampaignProductionStep({
                   onClick={() => setIncludeMarketingContent(true)}
                   className="mt-3 h-8 rounded-lg text-xs font-semibold"
                 >
-                  Enable Marketing Copy
+                  Bật nội dung quảng cáo
                 </Button>
               </div>
             ) : (
@@ -1273,167 +999,236 @@ export function CampaignProductionStep({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-heading text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                      Marketing Content
+                      Nội dung quảng cáo
                     </h2>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Separate from photography · never burned onto images.
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      Nội dung được tạo riêng cho chiến dịch và đồng bộ với bản xem trước bài đăng.
                     </p>
                   </div>
-                  <span className="rounded-md border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <span className="shrink-0 rounded-md border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
                     v{marketingContent.version}
                   </span>
                 </div>
 
-                <div className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="marketing-headline"
-                      className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
-                    >
-                      Headline
-                    </label>
-                    <Input
-                      id="marketing-headline"
-                      data-testid="marketing-headline-input"
-                      value={headlineDraft}
-                      onChange={(e) => setHeadlineDraft(e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="marketing-caption"
-                      className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
-                    >
-                      Caption
-                    </label>
-                    <Textarea
-                      id="marketing-caption"
-                      data-testid="marketing-caption-input"
-                      value={captionDraft}
-                      onChange={(e) => setCaptionDraft(e.target.value)}
-                      rows={5}
-                      className="min-h-[108px] resize-none text-xs leading-relaxed"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="marketing-cta"
-                      className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
-                    >
-                      CTA
-                    </label>
-                    <Input
-                      id="marketing-cta"
-                      data-testid="marketing-cta-input"
-                      value={ctaDraft}
-                      onChange={(e) => setCtaDraft(e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="marketing-hashtags"
-                      className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
-                    >
-                      Hashtags
-                    </label>
-                    <Input
-                      id="marketing-hashtags"
-                      data-testid="marketing-hashtags-input"
-                      value={hashtagsDraft}
-                      onChange={(e) => setHashtagsDraft(e.target.value)}
-                      placeholder="#GoodMolecules #Skincare"
-                      className="h-8 text-xs"
-                    />
-                    {parsedHashtagsDraft.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {parsedHashtagsDraft.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md border border-border bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium text-foreground-secondary"
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                {!editingMarketing ? (
+                  <div className="space-y-3.5">
+                    <div className="space-y-3 rounded-xl border border-border bg-surface-raised p-4">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Tiêu đề
+                        </span>
+                        <h3
+                          data-testid="marketing-headline-display"
+                          className="mt-1 font-heading text-sm font-bold leading-snug text-foreground"
+                        >
+                          {marketingContent.headline}
+                        </h3>
                       </div>
-                    )}
+
+                      <div className="border-t border-border/60 pt-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Nội dung bài viết
+                        </span>
+                        <p
+                          data-testid="marketing-caption-display"
+                          className="mt-1 text-xs leading-relaxed text-foreground-secondary sm:text-[13px]"
+                        >
+                          {marketingContent.caption}
+                        </p>
+                      </div>
+
+                      <div className="border-t border-border/60 pt-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Lời kêu gọi hành động (CTA)
+                        </span>
+                        <p className="mt-1 text-xs font-semibold text-foreground">
+                          {marketingContent.cta}
+                        </p>
+                      </div>
+
+                      {marketingContent.hashtags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 border-t border-border/60 pt-3">
+                          {marketingContent.hashtags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-md border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-foreground-secondary"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        data-testid="marketing-edit-button"
+                        onClick={() => setEditingMarketing(true)}
+                        title="Chỉnh sửa nội dung"
+                        className="h-8 gap-1.5 rounded-lg px-2 text-xs font-semibold"
+                      >
+                        <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Chỉnh sửa</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid="marketing-copy-button"
+                        onClick={() => void handleCopyMarketing()}
+                        title="Sao chép nội dung"
+                        className="h-8 gap-1.5 rounded-lg px-2 text-xs font-semibold"
+                      >
+                        {copiedJustNow ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">
+                          {copiedJustNow ? 'Đã sao chép' : 'Sao chép'}
+                        </span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid="marketing-regenerate-button"
+                        disabled={regeneratingMarketing}
+                        title="Tạo lại nội dung"
+                        onClick={() => {
+                          void regenerateMarketingCopy().then(() => {
+                            toast.success('Đã tạo phiên bản nội dung quảng cáo mới.');
+                          });
+                        }}
+                        className="h-8 gap-1.5 rounded-lg px-2 text-xs"
+                      >
+                        {regeneratingMarketing ? (
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        )}
+                        <span className="truncate">Tạo lại</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-testid="marketing-restore-button"
+                        title="Khôi phục nội dung mẫu"
+                        onClick={() => {
+                          restoreDemoMarketingCopy();
+                          toast('Đã khôi phục nội dung quảng cáo mẫu cho Good Molecules.');
+                        }}
+                        className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Khôi phục mẫu</span>
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor="marketing-headline"
+                        className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
+                      >
+                        Tiêu đề
+                      </label>
+                      <Input
+                        id="marketing-headline"
+                        data-testid="marketing-headline-input"
+                        value={headlineDraft}
+                        onChange={(e) => setHeadlineDraft(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
 
-                {/* Marketing Copy Actions */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    data-testid="marketing-save-button"
-                    disabled={!marketingDirty}
-                    onClick={handleSaveMarketingContent}
-                    className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
-                  >
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    {marketingDirty ? 'Save Changes' : 'Saved'}
-                  </Button>
+                    <div>
+                      <label
+                        htmlFor="marketing-caption"
+                        className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
+                      >
+                        Nội dung bài viết
+                      </label>
+                      <Textarea
+                        id="marketing-caption"
+                        data-testid="marketing-caption-input"
+                        value={captionDraft}
+                        onChange={(e) => setCaptionDraft(e.target.value)}
+                        rows={5}
+                        className="min-h-[104px] resize-none text-xs leading-relaxed"
+                      />
+                    </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="marketing-copy-button"
-                    onClick={() => void handleCopyMarketing()}
-                    className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
-                  >
-                    {copiedJustNow ? (
-                      <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    {copiedJustNow ? 'Copied' : 'Copy Caption'}
-                  </Button>
+                    <div>
+                      <label
+                        htmlFor="marketing-cta"
+                        className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
+                      >
+                        Lời kêu gọi hành động (CTA)
+                      </label>
+                      <Input
+                        id="marketing-cta"
+                        data-testid="marketing-cta-input"
+                        value={ctaDraft}
+                        onChange={(e) => setCtaDraft(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="marketing-regenerate-button"
-                    disabled={regeneratingMarketing}
-                    onClick={() => {
-                      void regenerateMarketingCopy().then(() => {
-                        toast.success('Generated grounded mock copy variation.');
-                      });
-                    }}
-                    className="h-8 gap-1.5 rounded-lg text-xs"
-                  >
-                    {regeneratingMarketing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    )}
-                    Regenerate Copy
-                  </Button>
+                    <div>
+                      <label
+                        htmlFor="marketing-hashtags"
+                        className="mb-1 block text-[11px] font-semibold text-foreground-secondary"
+                      >
+                        Hashtag
+                      </label>
+                      <Input
+                        id="marketing-hashtags"
+                        data-testid="marketing-hashtags-input"
+                        value={hashtagsDraft}
+                        onChange={(e) => setHashtagsDraft(e.target.value)}
+                        placeholder="#GoodMolecules #Skincare"
+                        className="h-8 text-xs"
+                      />
+                    </div>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-testid="marketing-restore-button"
-                    onClick={() => {
-                      restoreDemoMarketingCopy();
-                      toast('Restored Good Molecules demonstration copy.');
-                    }}
-                    className="h-8 gap-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Restore Demo
-                  </Button>
-                </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        data-testid="marketing-save-button"
+                        disabled={!marketingDirty}
+                        onClick={handleSaveMarketingContent}
+                        className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        Lưu thay đổi
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleCancelMarketingEdit}
+                        className="h-8 gap-1 rounded-lg px-2.5 text-xs text-muted-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Hủy
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 <p className="rounded-lg border border-border/60 bg-surface-raised px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Copy stays strictly grounded in your confirmed product profile. No unverified clinical results, ratings, or testimonials are fabricated.
+                  Nội dung luôn bám sát thông tin sản phẩm đã xác nhận. Hệ thống không tự thêm tuyên bố lâm sàng hay đánh giá chưa được kiểm chứng.
                 </p>
               </>
             )}
@@ -1441,64 +1236,16 @@ export function CampaignProductionStep({
         )}
       </aside>
 
-      {/* FULL-RESOLUTION LIGHTBOX MODAL */}
-      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        {activeAsset && activeAsset.imageUrl && (
-          <DialogContent className="max-w-3xl border-border bg-card p-4 sm:p-5">
-            <DialogHeader className="text-left">
-              <DialogTitle className="text-base font-bold text-foreground">
-                {activeAsset.title}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {snapshot.product.brand} {snapshot.product.name} ·{' '}
-                {snapshotTheme.displayName} · {activeAsset.width} × {activeAsset.height}{' '}
-                {activeAsset.format} (Local demo placeholder)
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex max-h-[68vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-raised p-3">
-              <img
-                src={activeAsset.imageUrl}
-                alt={activeAsset.title}
-                className="aspect-square max-h-[62vh] w-auto max-w-full rounded-lg object-cover"
-              />
-            </div>
-            <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={assets.length <= 1}
-                  onClick={goPreviousAsset}
-                >
-                  <ChevronLeft className="mr-1 h-4 w-4" />
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={assets.length <= 1}
-                  onClick={goNextAsset}
-                >
-                  Next
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => handleSingleAssetDownload(activeAsset)}
-                className="gap-1.5"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Download Image
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
+      {/* ON-DEMAND CENTERED IMAGE LIGHTBOX MODAL */}
+      <CampaignImageLightbox
+        assets={previewableAssets}
+        previewAssetId={previewAssetId}
+        productName={`${snapshot.product.brand} ${snapshot.product.name}`.trim()}
+        themeDisplayName={snapshot.themeDisplayName}
+        onChangePreviewAsset={setPreviewAssetId}
+        onDownloadAsset={handleSingleAssetDownload}
+        onRestoreFocus={handleRestoreLightboxFocus}
+      />
 
       {/* EXPORT CAMPAIGN DIALOG */}
       <Dialog open={exportDialogOpen} onOpenChange={onExportDialogOpenChange}>
@@ -1508,19 +1255,18 @@ export function CampaignProductionStep({
         >
           <DialogHeader className="text-left">
             <DialogTitle className="font-heading text-lg font-bold text-foreground">
-              Export Campaign Assets
+              Xuất chiến dịch
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Only completed assets marked for export are included. Marketing copy and metadata export separately.
+              {snapshot.campaignName} · {snapshot.themeDisplayName}. Chỉ các ảnh đã hoàn thành và được chọn mới có trong danh sách xuất.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-1">
-            {/* Exportable Image Assets List */}
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
-                  Selected Images ({exportableAssets.length} of {assets.length})
+                  Đã chọn để xuất ({exportableAssets.length}/{assets.length} ảnh)
                 </span>
                 {exportableAssets.length > 0 && (
                   <Button
@@ -1534,20 +1280,20 @@ export function CampaignProductionStep({
                         snapshot.campaignName,
                       );
                       toast.success(
-                        `Triggered download for ${result.exportedCount} selected image${result.exportedCount === 1 ? '' : 's'}.`,
+                        `Đã tải xuống ${result.exportedCount} ảnh đã chọn.`,
                       );
                     }}
                     className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold"
                   >
                     <Download className="h-3 w-3" aria-hidden="true" />
-                    Download Selected ({exportableAssets.length})
+                    Tải ảnh đã chọn ({exportableAssets.length})
                   </Button>
                 )}
               </div>
 
               {exportableAssets.length === 0 ? (
                 <p className="mt-2 rounded-lg border border-dashed border-border bg-surface-raised p-3 text-xs text-muted-foreground">
-                  No completed assets are currently selected for export. Wait for generation to finish or include at least one completed shot.
+                  Chưa có ảnh hoàn thành nào được chọn để xuất.
                 </p>
               ) : (
                 <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1 scrollbar-thin">
@@ -1560,14 +1306,14 @@ export function CampaignProductionStep({
                         <img
                           src={asset.imageUrl!}
                           alt={asset.title}
-                          className="h-9 w-9 shrink-0 rounded-md object-cover border border-border/60"
+                          className="h-9 w-9 shrink-0 rounded-md border border-border/60 object-cover"
                         />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold text-foreground">
                             {asset.title}
                           </p>
                           <p className="text-[10px] text-muted-foreground tabular-nums">
-                            {asset.width}×{asset.height} · {asset.format}
+                            {asset.width} × {asset.height} px · {asset.format}
                           </p>
                         </div>
                       </div>
@@ -1579,7 +1325,7 @@ export function CampaignProductionStep({
                         className="h-7 shrink-0 gap-1 rounded-md px-2 text-[11px]"
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
-                        Save
+                        Tải xuống
                       </Button>
                     </li>
                   ))}
@@ -1587,7 +1333,6 @@ export function CampaignProductionStep({
               )}
             </div>
 
-            {/* Caption & Metadata Exports */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
                 type="button"
@@ -1600,13 +1345,14 @@ export function CampaignProductionStep({
                     snapshot.campaignName,
                     snapshot.product,
                     marketingContent,
+                    snapshot.themeDisplayName,
                   );
-                  toast.success(`Exported ${filename}`);
+                  toast.success(`Đã xuất tệp ${filename}`);
                 }}
                 className="h-9 justify-start gap-2 rounded-lg text-xs font-semibold"
               >
                 <FileText className="h-4 w-4 text-foreground-secondary" aria-hidden="true" />
-                Marketing Copy (.txt)
+                Nội dung quảng cáo (.txt)
               </Button>
 
               <Button
@@ -1623,12 +1369,12 @@ export function CampaignProductionStep({
                     marketingContent,
                     includeMarketingContent: spec.includeMarketingContent,
                   });
-                  toast.success(`Exported ${filename}`);
+                  toast.success(`Đã xuất tệp ${filename}`);
                 }}
                 className="h-9 justify-start gap-2 rounded-lg text-xs font-semibold"
               >
                 <FileJson className="h-4 w-4 text-foreground-secondary" aria-hidden="true" />
-                Campaign Metadata (.json)
+                Thông tin chiến dịch (.json)
               </Button>
             </div>
 
@@ -1646,8 +1392,8 @@ export function CampaignProductionStep({
                   <span className="font-semibold text-foreground">
                     {ZIP_EXPORT_CAPABILITY.label}
                   </span>
-                  <span className="rounded bg-surface-interactive px-1.5 py-0.2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Deferred
+                  <span className="rounded bg-surface-interactive px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Chưa hỗ trợ
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
@@ -1664,7 +1410,7 @@ export function CampaignProductionStep({
               size="sm"
               onClick={() => onExportDialogOpenChange(false)}
             >
-              Done
+              Đóng
             </Button>
           </DialogFooter>
         </DialogContent>

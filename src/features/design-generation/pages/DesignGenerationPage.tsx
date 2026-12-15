@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
+  deriveCampaignTitle,
   deriveGenerationProgress,
+  planSemanticAssets,
   validateProductStep,
 } from '../model/planner';
+import { getCreativeThemeById } from '../model/theme-registry';
 import type { DesignStep } from '../model/types';
 import { getExportableAssets } from '../services/export-service';
 import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
@@ -23,9 +26,10 @@ export function DesignGenerationPage() {
   const navigate = useNavigate();
   const { step } = useParams<{ step?: string }>();
 
-  const campaignName = useDesignGenerationStore((s) => s.campaignName);
+  const customCampaignTitle = useDesignGenerationStore((s) => s.customCampaignTitle);
   const product = useDesignGenerationStore((s) => s.product);
   const references = useDesignGenerationStore((s) => s.references);
+  const selectedThemeId = useDesignGenerationStore((s) => s.selectedThemeId);
   const snapshot = useDesignGenerationStore((s) => s.snapshot);
   const assets = useDesignGenerationStore((s) => s.assets);
   const spec = useDesignGenerationStore((s) => s.spec);
@@ -36,7 +40,6 @@ export function DesignGenerationPage() {
   const startCampaignGeneration = useDesignGenerationStore(
     (s) => s.startCampaignGeneration,
   );
-  const resetCampaign = useDesignGenerationStore((s) => s.resetCampaign);
 
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -44,6 +47,16 @@ export function DesignGenerationPage() {
   const productValidation = useMemo(
     () => validateProductStep(product, references),
     [product, references],
+  );
+
+  const activeDraftTheme = useMemo(
+    () => getCreativeThemeById(selectedThemeId),
+    [selectedThemeId],
+  );
+
+  const planned = useMemo(
+    () => planSemanticAssets(spec, references),
+    [spec, references],
   );
 
   const canAccessDirection = productValidation.canContinue;
@@ -56,22 +69,16 @@ export function DesignGenerationPage() {
   const isGenerating =
     progress.status === 'generating' || progress.status === 'queued';
 
-  // Clear inline validation banner once product inputs become valid
   useEffect(() => {
     if (productValidation.canContinue && showProductValidation) {
       setShowProductValidation(false);
     }
   }, [productValidation.canContinue, showProductValidation]);
 
-  // Normalize missing or invalid step paths
-  if (!step) {
-    return <Navigate to="/app/design-generation/product" replace />;
-  }
-  if (!isValidStep(step)) {
+  if (!step || !isValidStep(step)) {
     return <Navigate to="/app/design-generation/product" replace />;
   }
 
-  // Enforce workflow prerequisites for direct URL entry
   if (step === 'direction' && !canAccessDirection) {
     return <Navigate to="/app/design-generation/product" replace />;
   }
@@ -90,39 +97,41 @@ export function DesignGenerationPage() {
 
   const activeStep: DesignStep = step;
 
-  const draftStatusLabel =
-    progress.status === 'generating' || progress.status === 'queued'
-      ? `Generating ${progress.completed}/${progress.total}`
-      : progress.status === 'completed'
-        ? 'Campaign Ready'
-        : progress.status === 'partial'
-          ? 'Partial Result'
-          : product.confirmed
-            ? 'Profile Confirmed'
-            : 'Draft';
+  // Step 01 & 02 reflect live draft title & selected theme;
+  // Step 03 strictly preserves the immutable snapshot title & theme captured at generation start.
+  const displayCampaignName =
+    activeStep === 'campaign' && snapshot
+      ? snapshot.campaignName
+      : deriveCampaignTitle(product, activeDraftTheme, customCampaignTitle);
 
   const handleNavigateStep = (target: DesignStep) => {
     if (target === 'direction' && !canAccessDirection) {
       setShowProductValidation(true);
-      toast.error('Complete required product fields and add at least one reference image first.');
+      toast.error(
+        'Vui lòng hoàn thiện thông tin sản phẩm và giữ ít nhất một hình ảnh sản phẩm trước khi tiếp tục.',
+      );
       return;
     }
     if (target === 'campaign' && !canAccessCampaign) {
-      toast('Generate a campaign from Art Direction Studio first.');
+      toast('Hãy tạo bộ ảnh quảng cáo từ bước Phong cách trước.');
       return;
     }
     navigate(`/app/design-generation/${target}`);
   };
 
+  const handleContinueFromProduct = () => {
+    if (!productValidation.canContinue) {
+      setShowProductValidation(true);
+      toast.error('Vui lòng hoàn thiện thông tin sản phẩm trước khi tiếp tục.');
+      return;
+    }
+    confirmProductProfile();
+    navigate('/app/design-generation/direction');
+  };
+
   const handlePrimaryAction = () => {
     if (activeStep === 'product') {
-      if (!productValidation.canContinue) {
-        setShowProductValidation(true);
-        toast.error('Please fill in required product details and keep at least one reference image.');
-        return;
-      }
-      confirmProductProfile();
-      navigate('/app/design-generation/direction');
+      handleContinueFromProduct();
       return;
     }
 
@@ -130,35 +139,28 @@ export function DesignGenerationPage() {
       if (isGenerating) return;
       const started = startCampaignGeneration();
       if (!started) {
-        toast.error('Unable to start campaign generation. Check product inputs.');
+        toast.error('Không thể bắt đầu tạo ảnh. Vui lòng kiểm tra lại thông tin sản phẩm.');
         return;
       }
       navigate('/app/design-generation/campaign');
       return;
     }
 
-    // Step 03: Open export modal
     setExportDialogOpen(true);
   };
 
-  const handleReset = () => {
-    resetCampaign();
-    setShowProductValidation(false);
-    setExportDialogOpen(false);
-    toast('Campaign reset to Good Molecules demonstration draft.');
-    navigate('/app/design-generation/product');
-  };
+  const plannedCount = planned.plannedAssets.length;
 
   const primaryActionLabel =
     activeStep === 'product'
-      ? 'Continue to Direction'
+      ? 'Tiếp tục chọn phong cách'
       : activeStep === 'direction'
         ? isGenerating
-          ? 'Generating…'
-          : 'Generate Campaign'
+          ? 'Đang tạo ảnh…'
+          : `Tạo ${plannedCount} ảnh quảng cáo`
         : exportableAssets.length > 0
-          ? `Export Campaign (${exportableAssets.length})`
-          : 'Export Campaign';
+          ? `Xuất chiến dịch (${exportableAssets.length})`
+          : 'Xuất chiến dịch';
 
   const primaryActionDisabled =
     activeStep === 'direction'
@@ -170,22 +172,24 @@ export function DesignGenerationPage() {
   return (
     <DesignWorkspaceShell
       activeStep={activeStep}
-      campaignName={campaignName}
-      draftStatusLabel={draftStatusLabel}
+      campaignName={displayCampaignName}
       canAccessDirection={canAccessDirection}
       canAccessCampaign={canAccessCampaign}
       productCompleted={product.confirmed && canAccessDirection}
       directionCompleted={hasCampaign}
       campaignCompleted={progress.status === 'completed'}
+      showHeaderPrimaryAction={activeStep !== 'product'}
       primaryActionLabel={primaryActionLabel}
       primaryActionDisabled={primaryActionDisabled}
       primaryActionLoading={activeStep === 'direction' && isGenerating}
       onPrimaryAction={handlePrimaryAction}
       onNavigateStep={handleNavigateStep}
-      onResetCampaign={handleReset}
     >
       {activeStep === 'product' && (
-        <ProductReferenceStep showValidationErrors={showProductValidation} />
+        <ProductReferenceStep
+          showValidationErrors={showProductValidation}
+          onContinueToDirection={handleContinueFromProduct}
+        />
       )}
       {activeStep === 'direction' && (
         <ArtDirectionStep

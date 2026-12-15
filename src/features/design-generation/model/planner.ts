@@ -12,6 +12,7 @@ import type {
   MarketingContent,
   ProductReference,
   ProductStepValidation,
+  ProductionViewMode,
   ReferenceCoverageItem,
   SemanticAssetRoleId,
 } from './types';
@@ -21,10 +22,13 @@ import {
   DEMO_PRODUCT_PROFILE,
   MOCK_CAMPAIGN_ASSET_FIXTURES,
   THEME_COPY_OPENERS,
+  type MockAssetFixtureSpec,
 } from './fixtures';
+import { getCreativeThemeById } from './theme-registry';
 
 /**
- * Pure planning, validation, coverage, and progress derivations for Design Generation.
+ * Pure planning, validation, coverage, title derivation, and progress rules
+ * for Design Generation.
  */
 
 export interface SemanticRoleDefinition {
@@ -38,40 +42,45 @@ export interface SemanticRoleDefinition {
 export const SEMANTIC_ROLE_CATALOG: Record<SemanticAssetRoleId, SemanticRoleDefinition> = {
   hero: {
     roleId: 'hero',
-    title: 'Product Hero',
-    shortLabel: 'Hero',
-    description: 'Clean studio centerpiece framing bottle silhouette, dropper, and label legibility.',
+    title: 'Ảnh chủ đạo',
+    shortLabel: 'Chủ đạo',
+    description:
+      'Khung hình trung tâm làm nổi bật dáng chai, ống nhỏ giọt và nhãn sản phẩm sắc nét.',
   },
   packaging: {
     roleId: 'packaging',
-    title: 'Product & Packaging',
-    shortLabel: 'Packaging',
-    description: 'Coordinated bottle and outer carton composition anchored to your packaging reference.',
+    title: 'Sản phẩm và bao bì',
+    shortLabel: 'Bao bì',
+    description:
+      'Khung hình kết hợp chai sản phẩm và hộp giấy bán lẻ đồng bộ từ ảnh bao bì.',
     requiresPackagingRef: true,
   },
   lifestyle: {
     roleId: 'lifestyle',
-    title: 'Human Cameo / Lifestyle',
+    title: 'Lifestyle',
     shortLabel: 'Lifestyle',
-    description: 'Warm human-scale skincare moment showing authentic routine scale and hold.',
+    description: 'Ảnh sản phẩm trong bối cảnh đời sống với tỷ lệ cầm tay tự nhiên.',
   },
   artistic: {
     roleId: 'artistic',
-    title: 'Artistic Shot',
-    shortLabel: 'Artistic',
-    description: 'Editorial concept frame translating theme materials, shadow play, and atmosphere.',
+    title: 'Ảnh nghệ thuật',
+    shortLabel: 'Nghệ thuật',
+    description:
+      'Khung hình sáng tạo truyền tải không khí, chất liệu và ánh sáng của phong cách đã chọn.',
   },
   texture: {
     roleId: 'texture',
-    title: 'Product & Texture',
-    shortLabel: 'Texture',
-    description: 'Macro dropper and serum droplet study emphasizing lightweight viscosity.',
+    title: 'Sản phẩm và kết cấu',
+    shortLabel: 'Kết cấu',
+    description:
+      'Góc cận cảnh chai sản phẩm, ống nhỏ giọt và kết cấu serum mỏng nhẹ.',
   },
   'alternate-hero': {
     roleId: 'alternate-hero',
-    title: 'Alternate Product View',
-    shortLabel: 'Alt View',
-    description: 'Secondary editorial product angle used when no packaging reference is available.',
+    title: 'Góc nhìn khác',
+    shortLabel: 'Góc khác',
+    description:
+      'Góc chụp sản phẩm bổ sung thay thế khi chưa có ảnh hộp bao bì.',
   },
 };
 
@@ -89,6 +98,31 @@ export const CUSTOMIZABLE_ROLES: SemanticAssetRoleId[] = [
   'texture',
 ];
 
+/**
+ * Normalizes persisted or legacy view-mode values safely after removing Focus View.
+ * Any legacy 'focus' or unknown mode gracefully falls back to 'gallery'.
+ */
+export function normalizeProductionViewMode(mode: unknown): ProductionViewMode {
+  return mode === 'post-preview' ? 'post-preview' : 'gallery';
+}
+
+/**
+ * Derives campaign display title cleanly:
+ * - Preserves manual user-defined titles verbatim.
+ * - Otherwise synchronizes automatically with Brand + active Theme display name.
+ */
+export function deriveCampaignTitle(
+  product: Pick<DesignProductProfile, 'brand' | 'name'>,
+  theme: Pick<CreativeTheme, 'displayName'>,
+  customCampaignTitle: string | null,
+): string {
+  const trimmedCustom = customCampaignTitle?.trim();
+  if (trimmedCustom) return trimmedCustom;
+  const brandOrProduct =
+    product.brand.trim() || product.name.trim() || 'Chiến dịch chưa đặt tên';
+  return `${brandOrProduct} — ${theme.displayName}`;
+}
+
 export function computeReferenceCoverage(
   references: readonly ProductReference[],
 ): ReferenceCoverageItem[] {
@@ -104,38 +138,38 @@ export function computeReferenceCoverage(
   return [
     {
       key: 'front',
-      label: 'Front view',
+      label: 'Mặt trước',
       covered: frontCount > 0,
       count: frontCount,
-      recommendation: 'Add a clean front-view reference for strongest label and silhouette fidelity.',
+      recommendation: 'Thêm ảnh chụp thẳng mặt trước để giữ rõ dáng chai và nhãn sản phẩm.',
     },
     {
       key: 'alternate',
-      label: 'Alternate angle',
+      label: 'Góc khác',
       covered: alternateCount > 0,
       count: alternateCount,
-      recommendation: 'Add an alternate or rear angle to improve multi-angle depth.',
+      recommendation: 'Thêm một góc chụp khác để tăng độ nhất quán cho bộ ảnh.',
     },
     {
       key: 'packaging',
-      label: 'Packaging',
+      label: 'Bao bì',
       covered: packagingCount > 0,
       count: packagingCount,
-      recommendation: 'Add a packaging reference to enable packaging photography.',
+      recommendation: 'Thêm ảnh bao bì để mở khóa loại ảnh Sản phẩm và bao bì.',
     },
     {
       key: 'applicator-texture',
-      label: 'Applicator or texture',
+      label: 'Kết cấu',
       covered: textureCount > 0,
       count: textureCount,
-      recommendation: 'Add a dropper or serum texture photo to strengthen macro texture shots.',
+      recommendation: 'Thêm ảnh cận cảnh kết cấu hoặc ống nhỏ giọt để làm phong phú ảnh chi tiết.',
     },
     {
       key: 'human-scale',
-      label: 'Human scale',
+      label: 'Trên da',
       covered: humanCount > 0,
       count: humanCount,
-      recommendation: 'Add an on-skin or hand-held reference to anchor lifestyle scale.',
+      recommendation: 'Thêm ảnh cầm tay hoặc thử trên da để tự nhiên hơn ở ảnh Lifestyle.',
     },
   ];
 }
@@ -147,16 +181,16 @@ export function validateProductStep(
   const errors: ProductStepValidation['errors'] = {};
 
   if (references.length === 0) {
-    errors.references = 'Add at least one product reference image to continue.';
+    errors.references = 'Vui lòng thêm ít nhất một hình ảnh sản phẩm để tiếp tục.';
   }
   if (!product.name.trim()) {
-    errors.name = 'Product name is required.';
+    errors.name = 'Vui lòng nhập tên sản phẩm.';
   }
   if (!product.brand.trim()) {
-    errors.brand = 'Brand name is required.';
+    errors.brand = 'Vui lòng nhập tên thương hiệu.';
   }
   if (!product.category.trim()) {
-    errors.category = 'Product category is required.';
+    errors.category = 'Vui lòng nhập danh mục sản phẩm.';
   }
 
   return {
@@ -201,7 +235,7 @@ export function planSemanticAssets(
         description: fallbackDef.description,
         isFallback: true,
         fallbackReason:
-          'No packaging reference was supplied — planned as Alternate Product View instead of guessing unseen carton graphics.',
+          'Chưa có ảnh bao bì — hệ thống tự chuyển sang Góc nhìn khác để không suy đoán thiết kế hộp.',
       };
     }
 
@@ -218,17 +252,17 @@ export function planSemanticAssets(
 
   if (packagingFallbackApplied) {
     coverageWarnings.push(
-      'Packaging reference missing: "Product & Packaging" automatically switched to "Alternate Product View". Add a packaging reference in Step 01 to enable packaging photography.',
+      'Chưa có ảnh bao bì: "Sản phẩm và bao bì" được chuyển sang "Góc nhìn khác". Thêm ảnh bao bì ở bước 01 nếu muốn tạo ảnh hộp sản phẩm.',
     );
   }
   if (plannedAssets.some((item) => item.roleId === 'texture') && !hasTextureRef) {
     coverageWarnings.push(
-      'No texture or applicator reference uploaded yet — macro texture styling will rely on your product description.',
+      'Chưa có ảnh kết cấu hoặc đầu lấy sản phẩm — ảnh chi tiết sẽ dựa trên mô tả sản phẩm của bạn.',
     );
   }
   if (plannedAssets.some((item) => item.roleId === 'lifestyle') && !hasHumanRef) {
     coverageWarnings.push(
-      'No human-scale reference uploaded yet — lifestyle scale cues will be estimated from standard serum proportions.',
+      'Chưa có ảnh thử trên da — ảnh Lifestyle sẽ sử dụng tỷ lệ chai tiêu chuẩn.',
     );
   }
 
@@ -239,17 +273,68 @@ export function planSemanticAssets(
   };
 }
 
+export function isKnownDemoProduct(product: DesignProductProfile): boolean {
+  const normalizedName = product.name.trim().toLowerCase();
+  const normalizedBrand = product.brand.trim().toLowerCase();
+  return (
+    (normalizedBrand === '' || normalizedBrand.includes('good molecules')) &&
+    (normalizedName === '' ||
+      normalizedName.includes('discoloration') ||
+      normalizedName.includes('good molecules'))
+  );
+}
+
+/**
+ * Deterministic mock fixture resolver for Demo Mode:
+ * - Always displays bundled 1024x1024 Good Molecules campaign photography (Cell 13 · 7103a042274d)
+ *   so Gallery, Lightbox, and Post Preview show real product campaign shots instead of empty text boxes.
+ * - Preserves truthful provenance (`fixtureOrigin` + `placeholderNote`) distinguishing exact
+ *   Botanical Editorial offline renders from Demo Mode theme/custom-product previews.
+ */
+export function resolveMockAssetFixture(
+  snapshot: CampaignInputSnapshot,
+  roleId: SemanticAssetRoleId,
+): MockAssetFixtureSpec {
+  const theme = getCreativeThemeById(snapshot.themeId);
+  const baseFixture = MOCK_CAMPAIGN_ASSET_FIXTURES[roleId];
+
+  if (snapshot.isKnownDemoProduct && snapshot.themeId === 'botanical-editorial') {
+    return baseFixture;
+  }
+
+  if (!snapshot.isKnownDemoProduct) {
+    return {
+      imageUrl: baseFixture.imageUrl,
+      fixtureOrigin: 'custom-product-placeholder',
+      campaignExperimentId: baseFixture.campaignExperimentId,
+      placeholderNote: `Kết quả minh họa ở Chế độ Demo cho ${snapshot.product.brand || 'sản phẩm của bạn'}: đang hiển thị bộ ảnh mẫu Good Molecules (Cell 13 · 7103a042274d) vì chưa kết nối tạo ảnh AI trực tiếp.`,
+      format: baseFixture.format,
+    };
+  }
+
+  return {
+    imageUrl: baseFixture.imageUrl,
+    fixtureOrigin: 'theme-illustrative-placeholder',
+    campaignExperimentId: baseFixture.campaignExperimentId,
+    placeholderNote: `Kết quả minh họa ở Chế độ Demo cho phong cách ${theme.displayName}: đang sử dụng bộ ảnh nghiên cứu ngoại tuyến Good Molecules (Cell 13 · 7103a042274d) khi chưa kết nối tạo ảnh theo từng phong cách.`,
+    format: baseFixture.format,
+  };
+}
+
 export function computeCampaignInputFingerprint(params: {
-  campaignName: string;
+  customCampaignTitle: string | null;
   product: DesignProductProfile;
   references: readonly ProductReference[];
   themeId: CreativeThemeId;
   spec: CampaignSpec;
 }): string {
-  const { campaignName, product, references, themeId, spec } = params;
+  const { customCampaignTitle, product, references, themeId, spec } = params;
+  const theme = getCreativeThemeById(themeId);
+  const resolvedTitle = deriveCampaignTitle(product, theme, customCampaignTitle);
   const planned = planSemanticAssets(spec, references);
+
   return JSON.stringify({
-    campaignName: campaignName.trim(),
+    campaignName: resolvedTitle,
     product: {
       name: product.name.trim(),
       brand: product.brand.trim(),
@@ -271,15 +356,17 @@ export function computeCampaignInputFingerprint(params: {
 }
 
 export function createCampaignInputSnapshot(params: {
-  campaignName: string;
+  customCampaignTitle: string | null;
   product: DesignProductProfile;
   references: readonly ProductReference[];
   themeId: CreativeThemeId;
   spec: CampaignSpec;
   nowIso?: string;
 }): CampaignInputSnapshot {
-  const { campaignName, product, references, themeId, spec } = params;
+  const { customCampaignTitle, product, references, themeId, spec } = params;
   const nowIso = params.nowIso ?? new Date().toISOString();
+  const theme = getCreativeThemeById(themeId);
+  const resolvedTitle = deriveCampaignTitle(product, theme, customCampaignTitle);
   const planned = planSemanticAssets(spec, references);
   const primaryRef = references.find((ref) => ref.isPrimary) ?? references[0] ?? null;
 
@@ -287,23 +374,27 @@ export function createCampaignInputSnapshot(params: {
     snapshotId: `snap-${nowIso.replace(/[^0-9]/g, '').slice(0, 14)}-${planned.plannedAssets.length}`,
     capturedAt: nowIso,
     fingerprint: computeCampaignInputFingerprint({
-      campaignName,
+      customCampaignTitle,
       product,
       references,
       themeId,
       spec,
     }),
-    campaignName: campaignName.trim() || `${product.brand.trim()} — ${product.name.trim()}`,
+    campaignName: resolvedTitle,
+    isCustomTitle: Boolean(customCampaignTitle?.trim()),
     product: {
       ...product,
       benefits: [...product.benefits],
       visualAttributes: [...product.visualAttributes],
       colorPalette: product.colorPalette.map((item) => ({ ...item })),
     },
+    isKnownDemoProduct: isKnownDemoProduct(product),
     primaryReferenceId: primaryRef?.id ?? null,
+    primaryReferenceUrl: primaryRef?.imageUrl ?? null,
     referenceIds: references.map((ref) => ref.id),
     referenceCount: references.length,
     themeId,
+    themeDisplayName: theme.displayName,
     collectionSize: spec.collectionSize,
     dimensions: { ...spec.dimensions },
     includeMarketingContent: spec.includeMarketingContent,
@@ -315,7 +406,7 @@ export function createInitialCampaignAssets(
   snapshot: CampaignInputSnapshot,
 ): CampaignAsset[] {
   return snapshot.plannedAssets.map((specItem, index) => {
-    const fixture = MOCK_CAMPAIGN_ASSET_FIXTURES[specItem.roleId];
+    const fixture = resolveMockAssetFixture(snapshot, specItem.roleId);
     return {
       id: `asset-${snapshot.snapshotId}-${index + 1}`,
       specId: specItem.id,
@@ -325,6 +416,8 @@ export function createInitialCampaignAssets(
       description: specItem.description,
       status: 'queued',
       imageUrl: null,
+      fixtureOrigin: fixture.fixtureOrigin,
+      campaignExperimentId: fixture.campaignExperimentId,
       placeholderNote: fixture.placeholderNote,
       width: snapshot.dimensions.width,
       height: snapshot.dimensions.height,
@@ -406,17 +499,6 @@ export function deriveGenerationProgress(
   };
 }
 
-export function isKnownDemoProduct(product: DesignProductProfile): boolean {
-  const normalizedName = product.name.trim().toLowerCase();
-  const normalizedBrand = product.brand.trim().toLowerCase();
-  return (
-    (normalizedBrand === '' || normalizedBrand.includes('good molecules')) &&
-    (normalizedName === '' ||
-      normalizedName.includes('discoloration') ||
-      normalizedName.includes('good molecules'))
-  );
-}
-
 export function buildGroundedMarketingContent(
   product: DesignProductProfile,
   theme: CreativeTheme,
@@ -437,9 +519,9 @@ export function buildGroundedMarketingContent(
 
   const openers = THEME_COPY_OPENERS[theme.id];
   const headline = openers[(Math.max(1, version) - 1) % openers.length];
-  const brand = product.brand.trim() || 'Your Brand';
-  const productName = product.name.trim() || 'Skincare Essential';
-  const category = product.category.trim().toLowerCase() || 'skincare product';
+  const brand = product.brand.trim() || 'Thương hiệu của bạn';
+  const productName = product.name.trim() || 'Sản phẩm Skincare';
+  const category = product.category.trim().toLowerCase() || 'sản phẩm chăm sóc da';
   const confirmedBenefits = product.benefits
     .map((item) => item.trim())
     .filter(Boolean);
@@ -450,24 +532,30 @@ export function buildGroundedMarketingContent(
       : confirmedBenefits.length === 1
         ? `${confirmedBenefits[0]}.`
         : product.description.trim() ||
-          `A focused ${category} presented in ${theme.displayName} art direction.`;
+          `Dòng ${category} được thể hiện theo phong cách ${theme.displayName}.`;
 
   const captionTemplates = [
-    `Introducing ${brand} ${productName} — framed in a ${theme.displayName} campaign aesthetic. ${benefitSentence}`,
-    `Discover ${brand} ${productName} in our ${theme.displayName} collection. ${benefitSentence}`,
-    `Built for everyday routines: ${brand} ${productName}. ${benefitSentence}`,
+    `Giới thiệu ${brand} ${productName} theo phong cách ${theme.displayName}. ${benefitSentence}`,
+    `Khám phá ${brand} ${productName} trong bộ ảnh ${theme.displayName}. ${benefitSentence}`,
+    `Đồng hành cùng chu trình skincare mỗi ngày với ${brand} ${productName}. ${benefitSentence}`,
   ];
 
   const caption = captionTemplates[(Math.max(1, version) - 1) % captionTemplates.length];
   const ctaOptions = [
-    `Explore ${productName}`,
-    `Shop ${brand} ${productName}`,
-    `Learn more about ${productName}`,
+    `Khám phá ngay ${productName}`,
+    `Tìm hiểu thêm về ${brand} ${productName}`,
+    `Xem chi tiết ${productName}`,
   ];
   const cta = ctaOptions[(Math.max(1, version) - 1) % ctaOptions.length];
 
-  const slugTag = (value: string) =>
-    `#${value.replace(/[^a-zA-Z0-9]+/g, '').slice(0, 28)}`;
+  const slugTag = (value: string) => {
+    const ascii = value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+    return `#${ascii.replace(/[^a-zA-Z0-9]+/g, '').slice(0, 28)}`;
+  };
 
   const hashtags = Array.from(
     new Set(
@@ -475,8 +563,8 @@ export function buildGroundedMarketingContent(
         slugTag(brand),
         slugTag(productName),
         slugTag(theme.displayName),
-        '#SkincareCampaign',
-        '#BeautyPhotography',
+        '#SkincareHangNgay',
+        '#ChienDichQuangCao',
       ].filter((tag) => tag.length > 1),
     ),
   );
@@ -511,7 +599,7 @@ export function validateReferenceFile(
   ) {
     return {
       valid: false,
-      reason: `"${file.name}" is not a supported image format. Use JPG, PNG, or WebP.`,
+      reason: `Định dạng ảnh "${file.name}" chưa được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WebP.`,
       fingerprint,
     };
   }
@@ -519,7 +607,7 @@ export function validateReferenceFile(
   if (file.size <= 0) {
     return {
       valid: false,
-      reason: `"${file.name}" appears to be empty.`,
+      reason: `Tệp "${file.name}" không có dữ liệu.`,
       fingerprint,
     };
   }
@@ -527,7 +615,7 @@ export function validateReferenceFile(
   if (file.size > MAX_REFERENCE_FILE_BYTES) {
     return {
       valid: false,
-      reason: `"${file.name}" exceeds the 10 MB reference limit.`,
+      reason: `Ảnh "${file.name}" vượt quá giới hạn dung lượng 10 MB.`,
       fingerprint,
     };
   }
@@ -541,7 +629,7 @@ export function validateReferenceFile(
   if (duplicate) {
     return {
       valid: false,
-      reason: `"${file.name}" is already in your Reference Library.`,
+      reason: `Ảnh "${file.name}" đã có trong thư viện hình ảnh sản phẩm.`,
       fingerprint,
     };
   }
@@ -550,7 +638,12 @@ export function validateReferenceFile(
 }
 
 export function formatFileSlug(value: string): string {
-  const slug = value
+  const ascii = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+  const slug = ascii
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
