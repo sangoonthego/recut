@@ -15,6 +15,35 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
 export const contractDigest = value => createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+// AIC-CONTRACT-01: exact review bundle approved by the user on 2026-11-23.
+const approvedAiConnectionsDigest = 'bf73f06d45a963ba0fa56dc3db5daeb3788b2f19ada756d483d5bfee8be55579';
+
+export function validateAiConnectionsFreeze(document, registry, schema) {
+  const entries = registry?.entries?.filter(entry => entry.taskId === 'AIC-CONTRACT-01');
+  if (entries?.length !== 1) throw new Error('AI connections registration drift');
+  const current = entries[0];
+  if (current.status !== 'delivered') throw new Error('AI connections delivery downgrade drift');
+  // AIC-CONTRACT-03 changes delivery metadata only. Rebuild the user-approved planned
+  // bundle in memory so the original semantic pin stays authoritative.
+  const entry = structuredClone(current);
+  entry.status = 'planned';
+  const operations = entry.operations.map(operation => {
+    const actual = document.paths[operation.path]?.[operation.method.toLowerCase()];
+    if (!actual || actual['x-recut-delivery'] || contractDigest(actual) !== operation.digest)
+      throw new Error('AI connections delivered operation drift');
+    const approved = { ...actual, 'x-recut-delivery': { taskId: 'AIC-CONTRACT-01', status: 'contract-only' } };
+    operation.digest = contractDigest(approved);
+    return { method: operation.method, path: operation.path, operation: approved };
+  });
+  const bundle = {
+    revision: 'ai-connections-v1-r1', schema,
+    operations,
+    components: Object.fromEntries(Object.keys(entry.components.public)
+      .map(name => [name, document.components.schemas[name]])),
+    registry: entry,
+  };
+  if (contractDigest(bundle) !== approvedAiConnectionsDigest) throw new Error('AI connections approved bundle drift');
+}
 const predecessorManifestPath = 'contracts/frozen/control-script-v1.json';
 // AUTH-CONTRACT-01 reviewed manifest, pinned outside the manifest itself. Status may be REVIEW or FROZEN.
 const reviewedAuthContractV1Digest = '81e6a0a2de1f6687ec07d8b5e1b8db3b1206426392132bfe85dcdfcb5ec44eca';
@@ -742,13 +771,16 @@ export async function runContracts(mode = 'check') {
   const productMediaUrl = new URL('../contracts/schemas/product-media-v1.json', import.meta.url);
   const generationContextExportUrl = new URL('../contracts/schemas/generation-context-export-v1.json', import.meta.url);
   const aiProviderKeysUrl = new URL('../contracts/schemas/ai-provider-keys-v1.json', import.meta.url);
+  const aiConnectionsUrl = new URL('../contracts/schemas/ai-connections-v1.json', import.meta.url);
   validateJsonSchemas(foundation, documents, [
     { url: generationContextUrl.href, document: JSON.parse(await readFile(generationContextUrl, 'utf8')) },
     { url: productMediaUrl.href, document: JSON.parse(await readFile(productMediaUrl, 'utf8')) },
     { url: generationContextExportUrl.href, document: JSON.parse(await readFile(generationContextExportUrl, 'utf8')) },
     { url: aiProviderKeysUrl.href, document: JSON.parse(await readFile(aiProviderKeysUrl, 'utf8')) },
+    { url: aiConnectionsUrl.href, document: JSON.parse(await readFile(aiConnectionsUrl, 'utf8')) },
   ]);
   console.log('generation-context-v1: validate passed (review candidate; not frozen)');
+  console.log('ai-connections-v1: schema validate passed (approved bundle checked below)');
   console.log('product-media-v1: validate passed (review candidate; not frozen)');
   console.log('generation-context-export-v1: validate passed (review candidate; not frozen)');
   console.log('ai-provider-keys-v1: validate passed (review candidate; not frozen)');
@@ -775,6 +807,9 @@ export async function runContracts(mode = 'check') {
     [path, await readFile(new URL('../' + path, import.meta.url), 'utf8')])));
   validateControlScriptFreeze(foundation, documents[0].document, documents[1].document, csManifest, authV2Manifest,
     cancellationManifest, cancellationSources, mvpManifest, mvpSources);
+  validateAiConnectionsFreeze(documents[0].document,
+    JSON.parse(await readFile(new URL('../contracts/delivery-registry.json', import.meta.url), 'utf8')),
+    JSON.parse(await readFile(aiConnectionsUrl, 'utf8')));
 
   for (const { name, url } of documents) {
     if (mode !== 'validate') {

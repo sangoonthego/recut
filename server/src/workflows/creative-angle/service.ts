@@ -41,7 +41,7 @@ export class CreativeAngleApplicationService {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(key)) throw new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Supply a valid Idempotency-Key.');
     const job = await this.command(() => this.repository.start(projectId, ownerId, key));
     return { jobId: job.snapshot.id, statusUrl: `/api/v1/jobs/${job.snapshot.id}`,
-      simulated: this.source.simulated } satisfies AngleDto['JobAccepted'];
+      simulated: this.source.simulationFor ? await this.source.simulationFor(job.snapshot.id) : this.source.simulated } satisfies AngleDto['JobAccepted'];
   }
   confirm(ownerId: string, angleId: string) {
     return this.command(() => this.repository.confirm(angleId, ownerId));
@@ -70,7 +70,7 @@ export class CreativeAngleApplicationService {
       let runId: string | undefined;
       let startedAt = performance.now();
       try {
-        const selection = await this.source.acquire();
+        const selection = await this.source.acquire(job.snapshot.id);
         const route: ProviderRoute<CreativeAngleProvider> | undefined = selection.routed
           ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
           : undefined;

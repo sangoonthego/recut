@@ -81,8 +81,9 @@ export function jobState(state: components['schemas']['JobState'], id = 'project
 export const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-export type RequestRecord = { path: string; method: string; body: unknown; headers: Headers; signal?: AbortSignal | null };
+export type RequestRecord = { path: string; url: string; method: string; body: unknown; headers: Headers; signal?: AbortSignal | null };
 export function requestRecord(url: RequestInfo | URL, init?: RequestInit): RequestRecord {
-  return { path: new URL(String(url), 'http://localhost').pathname, method: init?.method ?? 'GET',
+  const rawUrl = String(url);
+  return { path: new URL(rawUrl, 'http://localhost').pathname, url: rawUrl, method: init?.method ?? 'GET',
     body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: new Headers(init?.headers), signal: init?.signal };
 }

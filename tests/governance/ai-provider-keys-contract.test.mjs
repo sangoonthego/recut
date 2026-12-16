@@ -598,6 +598,10 @@ test('AIK-C14: validateJsonSchemas validates ai-provider-keys-v1.json and reject
       url: new URL('../../contracts/schemas/ai-provider-keys-v1.json', import.meta.url).href,
       document: loadSchema(),
     },
+    {
+      url: new URL('../../contracts/schemas/ai-connections-v1.json', import.meta.url).href,
+      document: readJson('contracts/schemas/ai-connections-v1.json'),
+    },
   ];
   assert.doesNotThrow(() => validateJsonSchemas(foundation, documents, standalone));
 

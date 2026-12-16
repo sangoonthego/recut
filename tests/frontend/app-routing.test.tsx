@@ -9,6 +9,30 @@ import { mockPublicTransport, mountApp, resetBaseline, visit } from './baseline-
 
 afterEach(resetBaseline);
 describe('Actual App router (never a replacement route table)', () => {
+  it.each([[false, '/app'], [true, '/app'], [false, '/app/projects/demo/product']] as const)(
+    'logout works with sidebar collapsed=%s at %s and requires login after reload', async (collapsed, path) => {
+    vi.stubEnv('DEV', true);
+    localStorage.setItem('recut-sidebar-collapsed', String(collapsed));
+    mockPublicTransport(r => r.path === '/api/v1/projects' ? jsonResponse({ items: [], nextCursor: null }) : undefined);
+    const view = mountApp(path);
+    expect(screen.queryByRole('button', { name: 'Tài khoản & Cài đặt' })).not.toBeInTheDocument();
+    const trigger = screen.getByRole('button', { name: /^Hồ sơ người dùng/ });
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const logout = await screen.findByRole('menuitem', { name: 'Đăng xuất' });
+    expect(logout).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(logout);
+    await waitFor(() => expect(window.location.pathname).toBe('/auth'));
+    await screen.findByRole('button', { name: 'Continue with Google' });
+    await visit('/app');
+    await waitFor(() => expect(window.location.pathname).toBe('/auth'));
+    view.unmount();
+    mountApp('/app');
+    await waitFor(() => expect(window.location.pathname).toBe('/auth'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with Google' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app'));
+    await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
+  }, 60000);
+
   it.each(['/app/projects/demo/upload', '/app/projects/demo/product'])('R01 CURRENT_BEHAVIOR %s opens Product input without backend creation', async path => {
     const { requests } = mockPublicTransport(); mountApp(path);
     await screen.findByTestId('product-manual-mode');
@@ -147,7 +171,7 @@ describe('Actual App router (never a replacement route table)', () => {
     await screen.findByTestId('product-manual-mode');
     expect(window.location.pathname).toBe('/app/projects/demo/product');
   });
-  it.each(['/app/creative-library', '/app/experiments', '/app/not-a-route'])('R08 CURRENT_BEHAVIOR unregistered %s falls back to public landing', async path => {
+  it.each(['/app/not-a-route'])('R08 CURRENT_BEHAVIOR unregistered %s falls back to public landing', async path => {
     mockPublicTransport(); mountApp(path);
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(screen.queryByTestId('generation-workflow')).not.toBeInTheDocument();
@@ -213,16 +237,23 @@ describe('Actual App router (never a replacement route table)', () => {
     await screen.findByRole('heading', { name: title });
     expect(window.location.pathname).toBe(`/app/projects/demo/${slug}`); expect(requests).toEqual([]);
   });
-  it.each(['/app', '/app/projects', '/'])('R00 VERIFIED_PASS top-level actual route %s renders its registered surface', async path => {
+  it.each(['/', '/magnific'])('R00 default public entry %s renders Magnific instead of the old landing', async path => {
+    const { requests } = mockPublicTransport(); mountApp(path);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('From product insight to');
+    expect(screen.queryByText('Tạo mới. Tối ưu đúng chỗ.')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe(path);
+    expect(requests).toEqual([]);
+  });
+  it.each(['/app', '/app/projects'])('R00 VERIFIED_PASS top-level actual route %s renders its registered surface', async path => {
     const { requests } = mockPublicTransport(); mountApp(path);
     if (path === '/app') await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
     else if (path === '/app/projects') await screen.findByRole('heading', { name: 'Dự án' });
     else expect(document.querySelector('main h1')).not.toBeNull();
     expect(window.location.pathname).toBe(path);
     if (path === '/app/projects') {
-      await waitFor(() => expect(requests).toHaveLength(1));
-      expect(requests[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
-    } else expect(requests).toEqual([]);
+      await waitFor(() => expect(requests.filter(r => r.path !== '/api/v1/me')).toHaveLength(1));
+      expect(requests.filter(r => r.path !== '/api/v1/me')[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
+    } else expect(requests.filter(r => r.path !== '/api/v1/me')).toEqual([]);
   });
   it('R00 VERIFIED_PASS /auth renders unavailable sign-in honestly', async () => {
     const { requests } = mockPublicTransport();
@@ -238,14 +269,14 @@ describe('Actual App router (never a replacement route table)', () => {
       const { requests } = mockPublicTransport();
       mountApp('/');
       expect(window.location.pathname).toBe('/');
-      fireEvent.click(screen.getAllByRole('button', { name: 'Đăng nhập' })[0]);
+      fireEvent.click(screen.getAllByRole('link', { name: 'Log in', exact: true })[0]);
       await waitFor(() => expect(window.location.pathname).toBe('/auth'));
       const button = screen.getByRole('button', { name: buttonName });
       expect(button).toBeEnabled();
       fireEvent.click(button);
       await waitFor(() => expect(window.location.pathname).toBe('/app/projects'));
-      await waitFor(() => expect(requests).toHaveLength(1));
-      expect(requests[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
+      await waitFor(() => expect(requests.filter(r => r.path !== '/api/v1/me')).toHaveLength(1));
+      expect(requests.filter(r => r.path !== '/api/v1/me')[0]).toMatchObject({ method: 'GET', path: '/api/v1/projects' });
     },
   );
   it('R00 local Supabase entry retains the public landing page', async () => {
@@ -264,11 +295,25 @@ describe('Actual App router (never a replacement route table)', () => {
     expect(window.location.pathname).toBe('/');
     expect(requests).toEqual([]);
   });
-  it('R08 CURRENT_BEHAVIOR actual Sidebar library link clicks through unregistered route to landing', async () => {
-    mockPublicTransport(); mountApp('/app/projects/demo/product');
-    const link = document.querySelector('a[href="/app/creative-library"]'); expect(link).not.toBeNull();
-    fireEvent.click(link!); await waitFor(() => expect(window.location.pathname).toBe('/'));
-  });
+  it.each([['Creative Library', '/app/creative-library'], ['Thử nghiệm', '/app/experiments']])(
+    'R08 navigation preserves the signed-in workspace for %s', async (label, path) => {
+      const port: AuthPort = {
+        signInWithGoogle: vi.fn(), getSession: vi.fn().mockResolvedValue({ subject: 'navigation-user', expiresAt: 2000000000 }),
+        getAccessToken: vi.fn(), refreshSession: vi.fn(), subscribe: vi.fn().mockReturnValue(() => {}), signOut: vi.fn(),
+      };
+      mockPublicTransport(); mountApp('/app', 'dev', port);
+      fireEvent.click(await screen.findByRole('link', { name: label, exact: true }));
+      await screen.findByRole('heading', { name: label });
+      expect(window.location.pathname).toBe(path);
+      expect(screen.getByText('Tính năng chưa khả dụng.')).toBeInTheDocument();
+      expect(screen.getByRole('complementary', { name: 'ReCut Navigation Rail' })).toBeInTheDocument();
+      expect(port.signOut).not.toHaveBeenCalled();
+      await visit(path);
+      expect(await screen.findByRole('heading', { name: label })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Trang chủ', exact: true }));
+      await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
+    }, 20000,
+  );
   it('P05 ACCEPTANCE FE-DEFECT-016 cancelled Profile review is terminal with explicit recovery', async () => {
     mockPublicTransport(r => r.path.endsWith('/product-profile') ? jsonResponse({ product: productState().product, job: jobState('CANCELLED') }) : undefined);
     mountApp('/app/projects/project-1/product?review=legacy');

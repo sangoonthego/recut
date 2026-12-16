@@ -109,6 +109,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/hero/hero-skincare-model.jpg"
               alt={translate("Skincare Model Luminous Skin Closeup")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -119,6 +121,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/inspiration/serum-application.jpg"
               alt={translate("Serum Dropper Application Routine")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -129,6 +133,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/inspiration/botanical-set.jpg"
               alt={translate("Botanical Skincare Packshot")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.85]"
             />
           </div>
@@ -138,6 +144,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/inspiration/clay-mask-routine.jpg"
               alt={translate("Model Skincare Treatment")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -148,6 +156,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/inspiration/facial-mask-routine.jpg"
               alt={translate("Facial Mask Treatment Campaign")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.92] contrast-[1.05] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -158,6 +168,8 @@ export function CreativeSuiteScene() {
             <img
               src="/images/inspiration/moisturizer-texture.jpg"
               alt={translate("Cream Texture Swirl")}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center filter brightness-[0.85]"
             />
           </div>

@@ -73,7 +73,7 @@ test('QAI-TC-003: invalid Qwen selection fails Job finally while transient outag
   ] as const) {
     const failures: Array<{ code: string; retryable: boolean }> = [];
     const repository = {
-      claim: async () => ({ id: 'job', input: angleInput }),
+      claim: async () => ({ snapshot: { id: 'job' }, input: angleInput }),
       beginRun: async () => 'run',
       fail: async (_job: unknown, _run: unknown, actualCode: string, actualRetryable: boolean) => {
         failures.push({ code: actualCode, retryable: actualRetryable });
@@ -157,4 +157,37 @@ test('Creative Angle HTTP routes use safe envelope, contract validation and auth
       headers: { authorization: 'Bearer owner-token', 'idempotency-key': 'key' }, payload: { extra: 'bad' } });
     assert.equal(invalid.statusCode, 422);
   } finally { await app.close(); }
+});
+
+test('BE-PERF-TC-005: PostgresCreativeAngleRepository.getState uses a read-only transaction without FOR UPDATE row locks', async () => {
+  const { PostgresCreativeAngleRepository } = await import('../server/src/shared/persistence/postgresCreativeAngleRepository');
+  const observedOptions: unknown[] = [];
+  const queries: string[] = [];
+  const fakeTx = {
+    select: () => {
+      const chain = {
+        from: () => chain,
+        innerJoin: () => chain,
+        where: () => chain,
+        orderBy: () => chain,
+        limit: () => Promise.resolve([]),
+        for: (mode: string) => {
+          queries.push(`FOR ${mode.toUpperCase()}`);
+          return Promise.resolve([]);
+        },
+        then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      };
+      return chain;
+    },
+  };
+  const fakeDb = {
+    transaction: async (fn: (tx: unknown) => Promise<unknown>, config?: unknown) => {
+      observedOptions.push(config);
+      return fn(fakeTx);
+    },
+  };
+  const repo = new PostgresCreativeAngleRepository(fakeDb as never);
+  await assert.rejects(() => repo.getState('proj-1', 'owner-1'), (err: unknown) => err instanceof CreativeAngleStateError && err.code === 'NOT_FOUND');
+  assert.deepEqual(queries, [], 'Read-only getState must never issue SELECT ... FOR UPDATE');
+  assert.deepEqual(observedOptions, [{ isolationLevel: 'repeatable read', accessMode: 'read only' }]);
 });

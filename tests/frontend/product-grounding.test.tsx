@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Ajv from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
@@ -140,4 +140,85 @@ it('resetting the verified example also removes its source reference', () => {
   expect(screen.getByTestId('product-name')).toHaveValue('');
   expect(screen.queryByRole('link', { name: 'Trang chính thức CeraVe Việt Nam' })).not.toBeInTheDocument();
   expect(requests.filter(request => request.method !== 'GET')).toEqual([]);
+});
+
+it('demo Step 1 preserves entered product data across review -> Step 2 -> back to Step 1', async () => {
+  const { requests } = mockPublicTransport();
+  mountApp('/app/projects/demo/product');
+
+  fireEvent.change(screen.getByTestId('product-name'), { target: { value: 'Serum B5 Phục Hồi Da' } });
+  fireEvent.change(screen.getByTestId('product-brand'), { target: { value: 'SkinLab VN' } });
+  fireEvent.change(screen.getByPlaceholderText('Kem dưỡng ẩm / Serum'), { target: { value: 'Serum' } });
+  fireEvent.change(screen.getByLabelText('Giá sản phẩm'), { target: { value: '420' } });
+  fireEvent.change(screen.getByPlaceholderText(/Nữ 22-35 tuổi/), { target: { value: 'Da dầu mụn nhạy cảm 20-30 tuổi' } });
+  fireEvent.change(screen.getByTestId('product-description'), {
+    target: { value: 'Serum B5 5% cấp ẩm sâu, làm dịu da mẩn đỏ nhanh sau treatment.' },
+  });
+  const benefitInput = screen.getByPlaceholderText('Cấp ẩm sâu, Phục hồi da...');
+  fireEvent.change(benefitInput, { target: { value: 'Giảm mẩn đỏ sau 24h' } });
+  fireEvent.keyDown(benefitInput, { key: 'Enter' });
+
+  expect(screen.getByLabelText('Giá sản phẩm')).toHaveValue('420.000 vnđ');
+
+  // Step 1 submit -> Review screen displays user's entered product (not hardcoded Nuvia)
+  fireEvent.click(screen.getByTestId('product-submit'));
+  await screen.findByTestId('product-profile-heading');
+  expect(window.location.pathname + window.location.search).toBe('/app/projects/demo/product?review=legacy');
+  expect(screen.getByText('Serum B5 Phục Hồi Da')).toBeInTheDocument();
+  expect(screen.getByText('SkinLab VN')).toBeInTheDocument();
+  expect(screen.getByText('420.000 vnđ')).toBeInTheDocument();
+  expect(screen.getByText('Giảm mẩn đỏ sau 24h')).toBeInTheDocument();
+
+  // Review -> Step 2 (Creative Settings)
+  fireEvent.click(screen.getByRole('button', { name: /Xác nhận sản phẩm & tiếp tục/ }));
+  await screen.findByTestId('setup-heading');
+  expect(window.location.pathname).toBe('/app/projects/demo/creative-settings');
+
+  // Step 2 -> Back to Step 1
+  fireEvent.click(screen.getByRole('button', { name: /Quay lại Sản phẩm/ }));
+  await screen.findByTestId('product-name');
+  expect(window.location.pathname).toBe('/app/projects/demo/product');
+  expect(screen.getByTestId('product-name')).toHaveValue('Serum B5 Phục Hồi Da');
+  expect(screen.getByTestId('product-brand')).toHaveValue('SkinLab VN');
+  expect(screen.getByPlaceholderText('Kem dưỡng ẩm / Serum')).toHaveValue('Serum');
+  expect(screen.getByLabelText('Giá sản phẩm')).toHaveValue('420.000 vnđ');
+  expect(screen.getByPlaceholderText(/Nữ 22-35 tuổi/)).toHaveValue('Da dầu mụn nhạy cảm 20-30 tuổi');
+  expect(screen.getByTestId('product-description')).toHaveValue(
+    'Serum B5 5% cấp ẩm sâu, làm dịu da mẩn đỏ nhanh sau treatment.',
+  );
+  expect(screen.getByText('Giảm mẩn đỏ sau 24h')).toBeInTheDocument();
+  expect(requests).toEqual([]);
+});
+
+it('demo Step 1 preserves entered draft when switching via Stepper to Step 2 and back, and reset clears it', async () => {
+  const { requests } = mockPublicTransport();
+  mountApp('/app/projects/demo/product');
+
+  fireEvent.change(screen.getByTestId('product-name'), { target: { value: 'Kem chống nắng UV Pro' } });
+  fireEvent.change(screen.getByTestId('product-brand'), { target: { value: 'SunCare' } });
+  fireEvent.change(screen.getByLabelText('Giá sản phẩm'), { target: { value: '285' } });
+
+  // Jump directly to Step 2 via Stepper
+  const stepper = () => within(screen.getByRole('navigation', { name: 'Quy trình tạo creative' }));
+  fireEvent.click(stepper().getByRole('button', { name: /Thiết lập creative/ }));
+  await screen.findByTestId('setup-heading');
+  expect(window.location.pathname).toBe('/app/projects/demo/creative-settings');
+
+  // Jump back to Step 1 via Stepper
+  fireEvent.click(stepper().getByRole('button', { name: /Sản phẩm/ }));
+  await screen.findByTestId('product-name');
+  expect(screen.getByTestId('product-name')).toHaveValue('Kem chống nắng UV Pro');
+  expect(screen.getByTestId('product-brand')).toHaveValue('SunCare');
+  expect(screen.getByLabelText('Giá sản phẩm')).toHaveValue('285.000 vnđ');
+
+  // Explicit reset clears persisted draft
+  fireEvent.click(screen.getByRole('button', { name: 'Đặt lại form sản phẩm' }));
+  expect(screen.getByTestId('product-name')).toHaveValue('');
+
+  fireEvent.click(stepper().getByRole('button', { name: /Thiết lập creative/ }));
+  await screen.findByTestId('setup-heading');
+  fireEvent.click(stepper().getByRole('button', { name: /Sản phẩm/ }));
+  await screen.findByTestId('product-name');
+  expect(screen.getByTestId('product-name')).toHaveValue('');
+  expect(requests).toEqual([]);
 });

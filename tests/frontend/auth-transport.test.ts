@@ -172,6 +172,51 @@ describe('Supabase access JWT → ReCut public API', () => {
     unsubscribe();
   });
 
+  it('PMF-001 authenticated multipart writes retain the body and never replay automatically on 401', async () => {
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(json(errorBody('UNAUTHORIZED'), 401));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+    const body = new FormData(); body.append('file', new File(['png'], 'image.png', { type: 'image/png' }));
+    await expect(publicClient('post', '/api/v1/projects/{projectId}/product-media', {
+      params: { projectId: 'project-a' }, body, idempotencyKey: 'image-fixture',
+    })).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0][1]!;
+    expect(init.body).toBe(body);
+    expect(new Headers(init.headers).get('content-type')).toBeNull();
+    expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+  });
+
+  it('PMF-002 authenticated image reads refresh once on 401 and still return binary bytes', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
+      .mockResolvedValueOnce(new Response('png', { headers: { 'Content-Type': 'image/png' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+    const result = await publicClient('get', '/api/v1/product-media/{mediaId}/content', {
+      params: { mediaId: 'media-a' }, responseType: 'blob',
+    });
+    expect(result.size).toBe(3);
+    expect(result.type).toBe('image/png');
+    expect(fakeAuth.refreshSession).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bearer(fetchMock.mock.calls[0][1])).toBeTruthy();
+  });
+
+  it('PMF-002 identity changes discard a late protected image response', async () => {
+    let subject = 'user-a';
+    fakeAuth.getSession.mockImplementation(async () => ({ subject, expiresAt: 1234567890 }));
+    const pendingResponse = deferred<Response>();
+    const fetchMock = vi.fn().mockReturnValue(pendingResponse.promise);
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+    const request = publicClient('get', '/api/v1/product-media/{mediaId}/content', { params: { mediaId: 'media-a' }, responseType: 'blob' });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    subject = 'user-b';
+    pendingResponse.resolve(new Response('png', { headers: { 'Content-Type': 'image/png' } }));
+    await expect(request).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
+  });
+
   it('never sends a request aborted while awaiting the provider token', async () => {
     const pendingToken = deferred<string>();
     fakeAuth.getAccessToken.mockReturnValue(pendingToken.promise);
@@ -189,5 +234,47 @@ describe('Supabase access JWT → ReCut public API', () => {
 
     await expect(request).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('AIC-A06 DELETE uses shared auth/transport, parses 200 JSON, never replays on 401, and aborts on identity switch or cancel', async () => {
+    const okProvider = {
+      provider: 'gemini',
+      label: 'Google Gemini',
+      configured: false,
+      source: 'none',
+      last4: null,
+      updatedAt: null,
+      updatedBy: null,
+      health: null,
+      usedBy: [],
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(okProvider, 200))
+      .mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
+      .mockResolvedValueOnce(json(errorBody('FORBIDDEN'), 403));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+
+    await expect(publicClient('delete', '/api/v1/admin/ai-providers/{provider}/key', {
+      params: { provider: 'gemini' },
+    })).resolves.toMatchObject({ provider: 'gemini', source: 'none' });
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+    expect(bearer(fetchMock.mock.calls[0][1])).toBe('Bearer supabase-access-jwt');
+
+    await expect(publicClient('delete', '/api/v1/admin/ai-providers/{provider}/key', {
+      params: { provider: 'gemini' },
+    })).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+    expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+
+    await expect(publicClient('delete', '/api/v1/admin/ai-providers/{provider}/key', {
+      params: { provider: 'gemini' },
+    })).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(publicClient('delete', '/api/v1/admin/ai-providers/{provider}/key', {
+      params: { provider: 'gemini' },
+      signal: controller.signal,
+    })).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
   });
 });

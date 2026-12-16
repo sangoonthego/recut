@@ -45,6 +45,46 @@ export interface ExtractedProductInfo {
   targetAudience?: string;
 }
 
+export interface DemoProductDraft {
+  name: string;
+  brand: string;
+  category: string;
+  family: 'Skincare' | 'Cosmetics';
+  price: string;
+  targetAudience: string;
+  description: string;
+  benefits: string[];
+  ingredients: string[];
+  claims: string[];
+  selectedImage: string;
+  customImageUrl: string;
+}
+
+export const emptyDemoProductDraft: DemoProductDraft = {
+  name: '',
+  brand: '',
+  category: '',
+  family: 'Skincare',
+  price: '',
+  targetAudience: '',
+  description: '',
+  benefits: [],
+  ingredients: [],
+  claims: [],
+  selectedImage: '/mock-media/generation/nuvia-cream.jpg',
+  customImageUrl: '',
+};
+
+export function createEmptyManualForm(demo: boolean): DemoProductDraft {
+  return {
+    ...emptyDemoProductDraft,
+    benefits: [],
+    ingredients: [],
+    claims: [],
+    selectedImage: demo ? emptyDemoProductDraft.selectedImage : '',
+  };
+}
+
 export interface CreativeSettings {
   tone: 'Chuyên nghiệp' | 'Luxury' | 'Thân thiện' | 'Clinical' | 'Năng động' | 'Tối giản';
   language: string;
@@ -159,10 +199,81 @@ export const demoNuviaProductAnalysis: ExtractedProductInfo = {
   },
 };
 
+export function buildDemoProductProfile(draft: DemoProductDraft): ExtractedProductInfo {
+  const hasDraftContent = Boolean(
+    draft.name.trim()
+      || draft.brand.trim()
+      || draft.category.trim()
+      || draft.price.trim()
+      || draft.targetAudience.trim()
+      || draft.description.trim()
+      || draft.benefits.length > 0
+      || draft.ingredients.length > 0
+      || draft.claims.length > 0
+      || draft.customImageUrl.trim(),
+  );
+
+  if (!hasDraftContent) {
+    return {
+      ...demoNuviaProductAnalysis,
+      benefits: [...demoNuviaProductAnalysis.benefits],
+      claims: [...demoNuviaProductAnalysis.claims],
+      ingredients: [...demoNuviaProductAnalysis.ingredients],
+      assets: demoNuviaProductAnalysis.assets.map((a) => ({ ...a })),
+    };
+  }
+
+  const name = draft.name.trim() || demoNuviaProductAnalysis.name;
+  const brand = draft.brand.trim() || demoNuviaProductAnalysis.brand;
+  const category = draft.category.trim() || demoNuviaProductAnalysis.category;
+  const price = draft.price.trim() || demoNuviaProductAnalysis.price;
+  const targetAudience = draft.targetAudience.trim() || demoNuviaProductAnalysis.targetAudience;
+  const description = draft.description.trim() || demoNuviaProductAnalysis.description;
+  const benefits = draft.benefits.length > 0 ? [...draft.benefits] : [...demoNuviaProductAnalysis.benefits];
+  const ingredients = draft.ingredients.length > 0 ? [...draft.ingredients] : [...demoNuviaProductAnalysis.ingredients];
+  const claims = draft.claims.length > 0 ? [...draft.claims] : [...demoNuviaProductAnalysis.claims];
+  const heroSrc = draft.customImageUrl.trim() || draft.selectedImage || demoNuviaProductAnalysis.assets[0].src;
+  const existingHero = demoNuviaProductAnalysis.assets.find((a) => a.src === heroSrc);
+  const assets = existingHero
+    ? demoNuviaProductAnalysis.assets.map((a) => ({
+        ...a,
+        isHero: a.src === heroSrc,
+        selected: a.selected || a.src === heroSrc,
+      }))
+    : [
+        { id: 'asset-user-hero', title: name, src: heroSrc, selected: true, isHero: true },
+        ...demoNuviaProductAnalysis.assets.map((a) => ({ ...a, isHero: false })),
+      ];
+
+  return {
+    ...demoNuviaProductAnalysis,
+    name,
+    brand,
+    category,
+    price,
+    targetAudience,
+    description,
+    benefits,
+    ingredients,
+    claims,
+    assets,
+    signals: {
+      ...demoNuviaProductAnalysis.signals,
+      images: assets.length,
+      benefits: benefits.length,
+      claims: claims.length,
+      ingredients: ingredients.length,
+    },
+    sourceType: 'manual',
+    sourcePlatform: 'manual',
+    sourceUrl: undefined,
+  };
+}
+
 export const defaultCreativeSettings: CreativeSettings = {
   tone: 'Luxury',
   language: 'Tiếng Việt',
-  duration: '30s',
+  duration: '15s',
   format: '9:16',
   objective: 'Chuyển đổi',
   platform: 'TikTok',

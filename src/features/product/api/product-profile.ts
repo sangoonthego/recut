@@ -15,7 +15,10 @@ export function productProfileView(profile: components['schemas']['ProductProfil
 }
 
 /** Authoritative Profile DTO -> existing Product Profile workspace view model. */
-export function productProfileWorkspaceView(state: components['schemas']['ProductProfileState']): ProductReviewView | undefined {
+export function productProfileWorkspaceView(
+  state: components['schemas']['ProductProfileState'],
+  priceDisplay = '—',
+): ProductReviewView | undefined {
   if (!state.profile) return undefined;
   const { product, profile } = state;
   const facts = profile.facts;
@@ -24,7 +27,7 @@ export function productProfileWorkspaceView(state: components['schemas']['Produc
     name: facts.name,
     brand: facts.brand,
     category: product.productType ?? facts.category,
-    price: '—',
+    price: priceDisplay,
     description: facts.summary,
     benefits: facts.benefits,
     claims: facts.claims,
@@ -43,5 +46,10 @@ export function productProfileWorkspaceView(state: components['schemas']['Produc
   };
 }
 
-export const persistedForm = (product: components['schemas']['Product']) => ({ name: product.name, brand: product.brand,
-  category: product.productType ?? '', price: '—', description: product.description });
+export const persistedForm = (product: components['schemas']['Product'], priceInput = '') => ({
+  name: product.name,
+  brand: product.brand,
+  category: product.productType ?? '',
+  price: priceInput,
+  description: product.description,
+});

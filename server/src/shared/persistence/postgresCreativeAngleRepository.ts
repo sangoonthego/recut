@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, or, sql } from 'drizzle-orm';
 import { validateContract } from '../../../../contracts/runtime';
 import type { RecutDatabase } from '../database/client';
 import { aiRuns, creativeAngles, creativeSetupVersions, jobs, productProfileVersions, products, projects } from '../database/schema';
@@ -34,6 +34,12 @@ async function lockProject(tx: Tx, projectId: string, ownerId?: string) {
   return row;
 }
 
+async function assertOwnedProject(tx: Tx, projectId: string, ownerId: string) {
+  const [row] = await tx.select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerId))).limit(1);
+  if (!row) throw new CreativeAngleStateError('NOT_FOUND');
+}
+
 async function context(tx: Tx, projectId: string) {
   const [profile] = await tx.select({ row: productProfileVersions }).from(productProfileVersions)
     .innerJoin(products, eq(products.id, productProfileVersions.productId))
@@ -53,10 +59,15 @@ async function latestJob(tx: Tx, projectId: string) {
 const matches = (input: AngleInput, ctx: Awaited<ReturnType<typeof context>>) =>
   input.profile.id === ctx.profile.id && input.setup.id === ctx.setup.id;
 
-export async function mapAngles(tx: Tx, projectId: string) {
+export async function mapAngles(tx: Tx, projectId: string, activeJobId?: string | null) {
+  const filter = activeJobId === undefined
+    ? eq(creativeAngles.projectId, projectId)
+    : activeJobId === null
+      ? and(eq(creativeAngles.projectId, projectId), eq(creativeAngles.status, 'selected'))
+      : and(eq(creativeAngles.projectId, projectId), or(eq(creativeAngles.status, 'selected'), eq(aiRuns.jobId, activeJobId)));
   const rows = await tx.select({ angle: creativeAngles, run: aiRuns }).from(creativeAngles)
     .innerJoin(aiRuns, eq(aiRuns.id, creativeAngles.aiRunId))
-    .where(eq(creativeAngles.projectId, projectId)).orderBy(desc(creativeAngles.batchNo), asc(creativeAngles.rankNo));
+    .where(filter).orderBy(desc(creativeAngles.batchNo), asc(creativeAngles.rankNo));
   return rows.map(({ angle, run }): AngleDto['CreativeAngle'] => {
     const input = run.inputSnapshot as AngleInput;
     const output = run.outputSnapshot as AngleOutput;
@@ -75,21 +86,22 @@ export async function mapAngles(tx: Tx, projectId: string) {
 
 export class PostgresCreativeAngleRepository implements CreativeAngleRepository {
   constructor(private readonly database: RecutDatabase,
-    private readonly scriptWorkActive: (tx: Tx, projectId: string) => Promise<boolean> = async () => false) {}
+    private readonly scriptWorkActive: (tx: Tx, projectId: string) => Promise<boolean> = async () => false,
+    private readonly pinJob?: (tx: Tx, jobId: string, projectId: string) => Promise<void>) {}
 
   async getState(projectId: string, ownerId: string): Promise<AngleDto['CreativeAngleState']> {
     return this.database.transaction(async tx => {
-      await lockProject(tx, projectId, ownerId);
+      await assertOwnedProject(tx, projectId, ownerId);
       const ctx = await context(tx, projectId);
       const row = await latestJob(tx, projectId);
       const job = row ? angleJob(row) : undefined;
-      const all = await mapAngles(tx, projectId);
+      const all = await mapAngles(tx, projectId, row?.id ?? null);
       const candidates = job ? all.filter(a => a.generationId === job.snapshot.id) : [];
       const contextCurrent = Boolean(job && matches(job.input, ctx));
       return { projectId, ...ctx, candidates, history: all.filter(a => a.status === 'selected' && a.generationId !== job?.snapshot.id),
         ...(job ? { job: job.snapshot } : {}), contextCurrent,
         controlScriptReady: Boolean(contextCurrent && job?.snapshot.state === 'SUCCEEDED' && candidates.some(a => a.status === 'selected')) };
-    });
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
   }
 
   async start(projectId: string, ownerId: string, key: string): Promise<AngleJob> {
@@ -119,6 +131,7 @@ export class PostgresCreativeAngleRepository implements CreativeAngleRepository 
       const [row] = await tx.insert(jobs).values({ id, projectId, jobType, targetType: 'creative-setup',
         targetId: ctx.setup.id, status: 'QUEUED', idempotencyKey: key, payload: { input, batch },
         maxAttempts: 3, createdAt: timestamp, updatedAt: timestamp }).returning();
+      await this.pinJob?.(tx, id, projectId);
       await tx.update(projects).set({ status: 'SETUP_READY', currentStage: '4', updatedAt: timestamp }).where(eq(projects.id, projectId));
       return angleJob(row);
     });
@@ -139,7 +152,7 @@ export class PostgresCreativeAngleRepository implements CreativeAngleRepository 
       if (!row || row.status !== 'SUCCEEDED') throw new CreativeAngleStateError('ANGLE_NOT_CONFIRMABLE');
       const job = angleJob(row);
       if (!matches(job.input, ctx)) throw new CreativeAngleStateError('ANGLE_CONTEXT_STALE');
-      const active = (await mapAngles(tx, owned.projectId)).filter(a => a.generationId === row.id);
+      const active = (await mapAngles(tx, owned.projectId, row.id)).filter(a => a.generationId === row.id);
       const chosen = active.find(a => a.id === angleId);
       if (!chosen || active.length !== 3 || chosen.status === 'rejected') throw new CreativeAngleStateError('ANGLE_NOT_CONFIRMABLE');
       if (chosen.status === 'selected') return chosen;

@@ -1,0 +1,809 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiConnectionsV1",
+  "description": "AIC-CONTRACT-01 additive REVIEW candidate; not frozen or implemented. Active-admin custom HTTPS connection versions, model observations/selections, per-project capability config. Legacy four-provider contracts unchanged. Object-level schema validation cannot prove runtime endpoint security, authorization, reference identity, persistence or model compatibility.",
+  "$defs": {
+    "AiConnectionProtocol": {
+      "type": "string",
+      "enum": [
+        "openai_chat_completions",
+        "openai_responses"
+      ]
+    },
+    "AiConnectionCapability": {
+      "type": "string",
+      "enum": [
+        "product_profile",
+        "creative_angle",
+        "control_script"
+      ]
+    },
+    "AiConnectionBaseUrl": {
+      "type": "string",
+      "minLength": 9,
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https://[^\\s/?#@\\\\]+(?:/[^\\s?#@\\\\]*)?$",
+      "description": "Canonical HTTPS public base prefix. No userinfo/query/fragment/backslash. This lexical schema is NOT SSRF protection. Server rejects encoded traversal/separators and non-public IPv4/IPv6/DNS destinations on every request; pins validated DNS to socket, validates TLS hostname, never follows redirects. Append only /models, /chat/completions or /responses; never add a second /v1."
+    },
+    "AiConnectionSecret": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 512,
+      "pattern": "^[\\x21-\\x7E]+$",
+      "writeOnly": true,
+      "description": "Write-only, encrypted server-side; never persisted in request logs, idempotency raw bodies or frontend storage. Mandatory re-entry for every connection version."
+    },
+    "AiConnectionReason": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "AiConnectionName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "AiConnectionModelId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[\\x21-\\x7E]+$",
+      "description": "Exact opaque upstream ID; never infer protocol/capability or construct URLs from this value."
+    },
+    "AiConnectionCreateInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/AiConnectionName"
+        },
+        "baseUrl": {
+          "$ref": "#/$defs/AiConnectionBaseUrl"
+        },
+        "protocol": {
+          "$ref": "#/$defs/AiConnectionProtocol"
+        },
+        "apiKey": {
+          "$ref": "#/$defs/AiConnectionSecret"
+        },
+        "reason": {
+          "$ref": "#/$defs/AiConnectionReason"
+        }
+      },
+      "required": [
+        "name",
+        "baseUrl",
+        "protocol",
+        "apiKey",
+        "reason"
+      ]
+    },
+    "AiConnectionVersionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baseUrl": {
+          "$ref": "#/$defs/AiConnectionBaseUrl"
+        },
+        "protocol": {
+          "$ref": "#/$defs/AiConnectionProtocol"
+        },
+        "apiKey": {
+          "$ref": "#/$defs/AiConnectionSecret"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "reason": {
+          "$ref": "#/$defs/AiConnectionReason"
+        }
+      },
+      "required": [
+        "baseUrl",
+        "protocol",
+        "apiKey",
+        "expectedRevision",
+        "reason"
+      ]
+    },
+    "AiConnectionVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "connectionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "baseUrl": {
+          "$ref": "#/$defs/AiConnectionBaseUrl"
+        },
+        "protocol": {
+          "$ref": "#/$defs/AiConnectionProtocol"
+        },
+        "last4": {
+          "type": "string",
+          "pattern": "^[\\x21-\\x7E]{4}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "connectionId",
+        "revision",
+        "baseUrl",
+        "protocol",
+        "last4",
+        "createdAt"
+      ],
+      "description": "Immutable endpoint/protocol/credential version. No secret retrieval; updating latest does not change existing selections or Jobs."
+    },
+    "AiConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "name": {
+          "$ref": "#/$defs/AiConnectionName"
+        },
+        "latestVersion": {
+          "$ref": "#/$defs/AiConnectionVersion"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "latestVersion",
+        "createdAt"
+      ]
+    },
+    "AiConnectionCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Opaque keyset cursor bound to resource and filters. Invalid/mismatched cursor is422."
+    },
+    "AiConnectionList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiConnection"
+          },
+          "maxItems": 100
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "storeEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor",
+        "storeEnabled"
+      ]
+    },
+    "AiConnectionVersionList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiConnectionVersion"
+          },
+          "maxItems": 100
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ]
+    },
+    "AiModelCatalogInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "AiCatalogModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/AiConnectionModelId"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "AiModelCatalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "connectionVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "fetchedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "auth_rejected",
+            "quota_limited",
+            "upstream_unavailable",
+            "upstream_invalid",
+            "timeout",
+            "endpoint_blocked"
+          ]
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiCatalogModel"
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "connectionVersionId",
+        "fetchedAt",
+        "result",
+        "models"
+      ],
+      "description": "One persisted observation for one immutable connection/key version. One GET /models only,10s,1MiB/500IDs; nonterminal pagination or partial/truncated body is upstream_invalid, not a selectable partial catalog. Listed does not imply inference permission. On failure models is empty. Successful observation must be <=24h old when saving a selection.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "not": {
+                  "const": "ok"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "models": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AiModelSelectionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/AiConnectionName"
+        },
+        "catalogId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "modelId": {
+          "$ref": "#/$defs/AiConnectionModelId"
+        },
+        "reason": {
+          "$ref": "#/$defs/AiConnectionReason"
+        }
+      },
+      "required": [
+        "name",
+        "catalogId",
+        "modelId",
+        "reason"
+      ],
+      "description": "Model must occur in successful catalog no older than24h. Server derives immutable connection version and protocol from catalog, never accepts caller-supplied compatibility flags."
+    },
+    "AiModelTestInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "smoke",
+            "capability"
+          ]
+        },
+        "capability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCapability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "consentToProviderRequest": {
+          "const": true,
+          "type": "boolean"
+        },
+        "maxOutputTokens": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 4096,
+          "default": 1024
+        }
+      },
+      "required": [
+        "mode",
+        "capability",
+        "consentToProviderRequest"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "mode": {
+              "const": "smoke"
+            },
+            "capability": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "capability"
+            },
+            "capability": {
+              "$ref": "#/$defs/AiConnectionCapability"
+            }
+          }
+        }
+      ],
+      "description": "Explicit potentially billable user action: exactly one provider request,60s/1MiB, synthetic fixture only. No automatic retry, fallback, user prompt or project content. Default1024 output tokens."
+    },
+    "AiModelTestResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "selectionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "smoke",
+            "capability"
+          ]
+        },
+        "capability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCapability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "auth_rejected",
+            "quota_limited",
+            "upstream_unavailable",
+            "timeout",
+            "endpoint_blocked",
+            "protocol_unsupported",
+            "output_invalid"
+          ]
+        },
+        "testedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "adapterVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "maxOutputTokens": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "id",
+        "selectionId",
+        "mode",
+        "capability",
+        "result",
+        "testedAt",
+        "adapterVersion",
+        "maxOutputTokens"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "mode": {
+              "const": "smoke"
+            },
+            "capability": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "capability"
+            },
+            "capability": {
+              "$ref": "#/$defs/AiConnectionCapability"
+            }
+          }
+        }
+      ],
+      "description": "Safe persisted observation scoped to exact selection/adapter/capability. No raw provider data. ok for smoke proves only tested inference. ok for capability means canonical schema and semantic fixture validators passed; no future reliability guarantee."
+    },
+    "AiModelCapabilityTests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "product_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiModelTestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "creative_angle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiModelTestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control_script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiModelTestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "product_profile",
+        "creative_angle",
+        "control_script"
+      ],
+      "description": "Latest result for each named capability. Non-null value must have mode=capability, matching capability and selectionId. Backend checks these cross-field invariants."
+    },
+    "AiModelSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "name": {
+          "$ref": "#/$defs/AiConnectionName"
+        },
+        "connectionVersionId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "modelId": {
+          "$ref": "#/$defs/AiConnectionModelId"
+        },
+        "protocol": {
+          "$ref": "#/$defs/AiConnectionProtocol"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "smokeTest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiModelTestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capabilityTests": {
+          "$ref": "#/$defs/AiModelCapabilityTests"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "connectionVersionId",
+        "modelId",
+        "protocol",
+        "createdAt",
+        "smokeTest",
+        "capabilityTests"
+      ],
+      "description": "Selection identity/version/model immutable. smokeTest must have mode=smoke and matching selectionId; capabilityTests are separately scoped. New key/base/protocol requires new selection; no latest-version indirection."
+    },
+    "AiModelSelectionList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiModelSelection"
+          },
+          "maxItems": 100
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ]
+    },
+    "AiConfigurationProject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "ownerId": {
+          "$ref": "foundation.json#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ownerId"
+      ]
+    },
+    "AiConfigurationProjectList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiConfigurationProject"
+          },
+          "maxItems": 100
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiConnectionCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ]
+    },
+    "AiProjectBindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "product_profile": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "creative_angle": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control_script": {
+          "anyOf": [
+            {
+              "$ref": "foundation.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "product_profile",
+        "creative_angle",
+        "control_script"
+      ],
+      "description": "Complete replacement map; values are immutable selection IDs. null explicitly uses unchanged legacy env/global-key routing for future jobs only. Only these three capabilities; Setup/Variants/video unavailable."
+    },
+    "AiProjectConfigInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "bindings": {
+          "$ref": "#/$defs/AiProjectBindings"
+        },
+        "reason": {
+          "$ref": "#/$defs/AiConnectionReason"
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "bindings",
+        "reason"
+      ],
+      "description": "Atomic revision comparison, bindings update and audit after active-admin recheck. Binding requires latest successful test for exact capability/current adapter, <=24h old, available secret and supported protocol. No smoke-based admission. No auto-probe or inference during save."
+    },
+    "AiProjectConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "foundation.json#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "bindings": {
+          "$ref": "#/$defs/AiProjectBindings"
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "projectId",
+        "revision",
+        "bindings",
+        "updatedAt"
+      ],
+      "description": "Before first apply revision0, updatedAt=null and all bindings null; persisted revisions>=1 have timestamp. Future managed Jobs atomically pin endpoint/protocol/adapter/model/credential version/config revision. Existing queued/running/retried Jobs keep their snapshot. Missing/revoked managed credentials fail closed; no legacy fallback.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "revision": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "updatedAt": {
+                "type": "null"
+              },
+              "bindings": {
+                "properties": {
+                  "product_profile": {
+                    "type": "null"
+                  },
+                  "creative_angle": {
+                    "type": "null"
+                  },
+                  "control_script": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

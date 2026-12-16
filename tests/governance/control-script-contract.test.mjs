@@ -40,6 +40,7 @@ function runIsolatedCli(options = {}) {
     copyFileSync(join(root, 'contracts/schemas/product-media-v1.json'), join(tempDir, 'contracts/schemas/product-media-v1.json'));
     copyFileSync(join(root, 'contracts/schemas/generation-context-export-v1.json'), join(tempDir, 'contracts/schemas/generation-context-export-v1.json'));
     copyFileSync(join(root, 'contracts/schemas/ai-provider-keys-v1.json'), join(tempDir, 'contracts/schemas/ai-provider-keys-v1.json'));
+    copyFileSync(join(root, 'contracts/schemas/ai-connections-v1.json'), join(tempDir, 'contracts/schemas/ai-connections-v1.json'));
     copyFileSync(join(root, 'contracts/delivery-registry.json'), join(tempDir, 'contracts/delivery-registry.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-v1.json'), join(tempDir, 'contracts/frozen/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/auth-contract-v1.json'), join(tempDir, 'contracts/frozen/auth-contract-v1.json'));

@@ -103,7 +103,14 @@ export function getCompletedStep(stage: PipelineStage): number {
   }
 }
 
-import { defaultCreativeSettings, type CreativeSettings, type ExtractedProductInfo, demoNuviaProductAnalysis } from '@/data/demoGeneration';
+import {
+  defaultCreativeSettings,
+  type CreativeSettings,
+  type DemoProductDraft,
+  type ExtractedProductInfo,
+  demoNuviaProductAnalysis,
+  createEmptyManualForm,
+} from '@/data/demoGeneration';
 
 /* ------------------------------------------------------------------ */
 /*  State interface                                                    */
@@ -118,6 +125,11 @@ interface ReCutState {
   creativeMetadata: CreativeMetadata | null;
   productProfile: ExtractedProductInfo | null;
   setProductProfile: (profile: ExtractedProductInfo | null) => void;
+  demoProductDraft: DemoProductDraft;
+  setDemoProductDraft: (
+    updater: DemoProductDraft | ((prev: DemoProductDraft) => DemoProductDraft),
+  ) => void;
+  resetDemoProductDraft: () => void;
   scenes: Scene[];
   functionalTimeline: TimelineSegment[];
   performanceData: PerformanceData | null;
@@ -192,6 +204,7 @@ const initialState = {
   project: null,
   creativeMetadata: null,
   productProfile: demoNuviaProductAnalysis,
+  demoProductDraft: createEmptyManualForm(true),
   scenes: [],
   functionalTimeline: [],
   performanceData: null,
@@ -226,6 +239,12 @@ export const useReCutStore = create<ReCutState>()(
 
       setProjectMode: (mode) => set({ projectMode: mode }),
       setProductProfile: (profile) => set({ productProfile: profile }),
+      setDemoProductDraft: (updater) =>
+        set((state) => ({
+          demoProductDraft:
+            typeof updater === 'function' ? updater(state.demoProductDraft) : updater,
+        })),
+      resetDemoProductDraft: () => set({ demoProductDraft: createEmptyManualForm(true) }),
       setCreativeSettings: (settings) =>
         set((state) => ({
           creativeSettings: { ...state.creativeSettings, ...settings },
@@ -258,6 +277,7 @@ export const useReCutStore = create<ReCutState>()(
           project: demoProject,
           creativeMetadata: demoCreativeMetadata,
           productProfile: demoNuviaProductAnalysis,
+          demoProductDraft: createEmptyManualForm(true),
           scenes: [],
           functionalTimeline: [],
           performanceData: null,
@@ -478,6 +498,16 @@ export const useReCutStore = create<ReCutState>()(
         currentStep: state.currentStep,
         project: state.project,
         creativeMetadata: state.creativeMetadata,
+        productProfile: state.productProfile,
+        demoProductDraft: {
+          ...state.demoProductDraft,
+          customImageUrl: state.demoProductDraft.customImageUrl.startsWith('blob:')
+            ? ''
+            : state.demoProductDraft.customImageUrl,
+          selectedImage: state.demoProductDraft.selectedImage.startsWith('blob:')
+            ? createEmptyManualForm(true).selectedImage
+            : state.demoProductDraft.selectedImage,
+        },
         scenes: state.scenes,
         functionalTimeline: state.functionalTimeline,
         performanceData: state.performanceData,

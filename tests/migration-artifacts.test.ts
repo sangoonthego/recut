@@ -15,13 +15,13 @@ const folder = resolve('database/migrations');
 const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8'));
 const migrations = readMigrationFiles({ migrationsFolder: folder });
 
-test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migrations (admin audit 0006, product media 0007 and ai provider keys 0008)', () => {
+test('AIK-T21 / ADM-D04: a clean package includes exactly ten ordered migrations (admin audit 0006, product media 0007 and ai provider keys 0008)', () => {
   assert.equal(journal.version, '7');
   assert.equal(journal.dialect, 'postgresql');
   assert.deepEqual(journal.entries.map((entry: { tag: string }) => entry.tag), [
     '0000_001_foundation', '0001_002_product', '0002_003_creative',
     '0003_004_pattern_reasoning', '0004_005_controlled_variant', '0005_006_export',
-    '0006_007_admin_audit_log', '0007_product_media', '0008_ai_provider_keys',
+    '0006_007_admin_audit_log', '0007_product_media', '0008_ai_provider_keys', '0009_ai_connections',
   ]);
   const root = resolve(tmpdir());
   const cleanFolder = mkdtempSync(join(root, 'recut-migration-test-'));
@@ -30,7 +30,7 @@ test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migration
     copyFileSync(join(folder, 'meta', '_journal.json'), join(cleanFolder, 'meta', '_journal.json'));
     for (const entry of journal.entries) copyFileSync(join(folder, entry.tag + '.sql'), join(cleanFolder, entry.tag + '.sql'));
     assert.deepEqual(readMigrationFiles({ migrationsFolder: cleanFolder }), migrations);
-    assert.equal(migrations.length, 9);
+    assert.equal(migrations.length, 10);
     for (let index = 0; index < journal.entries.length; index++) {
       assert.equal(journal.entries[index].idx, index);
       assert.ok(Number.isSafeInteger(journal.entries[index].when));
@@ -46,7 +46,7 @@ test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migration
 test('Git includes required journal and snapshot metadata for newly pulled checkouts', () => {
   for (const path of ['database/migrations/meta/_journal.json', 'database/migrations/meta/0005_snapshot.json',
     'database/migrations/meta/0006_snapshot.json', 'database/migrations/meta/0007_snapshot.json',
-    'database/migrations/meta/0008_snapshot.json']) {
+    'database/migrations/meta/0008_snapshot.json', 'database/migrations/meta/0009_snapshot.json']) {
     const result = spawnSync('git', ['-c', 'safe.directory=' + resolve('.').replace(/\\/g, '/'),
       'check-ignore', '--no-index', '--quiet', path], { encoding: 'utf8' });
     assert.equal(result.status, 1, result.stderr || 'Migration metadata is still ignored: ' + path);
@@ -70,9 +70,9 @@ test('ADM-D04: snapshot 0006 matches the 24-table Drizzle schema without replace
   // so the full schema comparison belongs to the latest snapshot below.
 });
 
-test('AIK-T21: latest snapshot (0008 after the forward ai provider keys migration) matches the 27-table schema without replacement tables', async () => {
-  const snapshot = JSON.parse(readFileSync(join(folder, 'meta', '0008_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
-  assert.equal(Object.keys(snapshot.tables).length, 27);
+test('AIK-T21: latest snapshot (0009 custom AI connections) matches the 36-table schema without replacement tables', async () => {
+  const snapshot = JSON.parse(readFileSync(join(folder, 'meta', '0009_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
+  assert.equal(Object.keys(snapshot.tables).length, 36);
   for (const table of [
     'public.ai_provider_credentials',
     'public.ai_provider_credential_events',
@@ -127,19 +127,21 @@ test('AIK-T21: 0008_ai_provider_keys trigger function remains whole across state
   }
 });
 
-test('AIK-T21: scripts/db/inspect.ts expects exact 27 tables and legacy 0000-0007 SQL/snapshots retain baseline bytes', () => {
+test('AIK-T21: scripts/db/inspect.ts expects exact 36 tables and legacy 0000-0007 SQL/snapshots retain baseline bytes', () => {
   const inspectSource = readFileSync(resolve('scripts/db/inspect.ts'), 'utf8');
   const match = inspectSource.match(/const expectedTables = \[([\s\S]*?)\]\.sort\(\);/);
   assert.ok(match, 'Could not find expectedTables in scripts/db/inspect.ts');
   const inspectTables = [...match[1]!.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
-  assert.equal(inspectTables.length, 27);
+  assert.equal(inspectTables.length, 36);
   assert.deepEqual(inspectTables, [
+    'ai_connections','ai_connection_versions','ai_model_catalogs','ai_model_selections','ai_model_tests',
+    'ai_project_configs','ai_job_execution_configs','ai_connection_commands','ai_connection_audit',
     'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
     'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
     'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
     'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
     'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
-  ]);
+  ].sort());
 
   const legacyBaselineLfHashes: Record<string, string> = {
     '0000_001_foundation.sql': '2223c7b1693de09389dfa5e72e064c7abb04643e99e453260668164817a76d1f',

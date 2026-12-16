@@ -6,6 +6,7 @@ export interface TransportOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   allowEmptySuccess?: boolean;
+  responseType?: 'json' | 'blob';
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -29,8 +30,12 @@ function responseError(code: string, response: Response, requestId: string | und
   });
 }
 
-async function parseResponse(response: Response, allowEmptySuccess: boolean): Promise<unknown> {
+async function parseResponse(response: Response, allowEmptySuccess: boolean, responseType?: 'json' | 'blob'): Promise<unknown> {
   const requestId = safeRequestId(response.headers.get('x-request-id'));
+  if (response.ok && responseType === 'blob') {
+    try { return await response.blob(); }
+    catch (cause) { throw responseError('BAD_RESPONSE', response, requestId, cause); }
+  }
   let body: string;
   try {
     body = await response.text();
@@ -82,17 +87,18 @@ export async function requestJson(method: string, url: string, token: string | u
       if (controller.signal.aborted) {
         throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
       }
+      const multipart = typeof FormData !== 'undefined' && options.body instanceof FormData;
       const response = await fetch(url, {
         method: method.toUpperCase(),
         signal: controller.signal,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.body && !multipart ? { 'Content-Type': 'application/json' } : {}),
           ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
         },
-        body: options.body ? JSON.stringify(options.body) : undefined,
+        body: multipart ? options.body as FormData : options.body ? JSON.stringify(options.body) : undefined,
       });
-      const parsed = await parseResponse(response, options.allowEmptySuccess === true);
+      const parsed = await parseResponse(response, options.allowEmptySuccess === true, options.responseType);
       // Some fetch/test adapters resolve after abort. Such a result must never
       // commit a cancelled query or mutation into the next identity's UI.
       if (controller.signal.aborted) {

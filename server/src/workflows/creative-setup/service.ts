@@ -20,16 +20,15 @@ export class CreativeSetupApplicationService {
     const project = await this.foundation.findOwnedProject(projectId, ownerUserId);
     if (!project) throw new AppError(404, 'NOT_FOUND', 'Project not found.');
 
-    const isProfileApproved = await this.repository.isProjectProfileApproved(projectId, ownerUserId);
+    const [isProfileApproved, all] = await Promise.all([
+      this.repository.isProjectProfileApproved(projectId, ownerUserId),
+      this.repository.getAllSetupsByProject(projectId, ownerUserId),
+    ]);
     if (!isProfileApproved) {
       throw new AppError(409, 'PROFILE_NOT_CONFIRMED', 'Product Profile must be confirmed before Creative Setup.');
     }
 
-    const [latest, all] = await Promise.all([
-      this.repository.getLatestSetupByProject(projectId, ownerUserId),
-      this.repository.getAllSetupsByProject(projectId, ownerUserId),
-    ]);
-
+    const latest = all[0];
     const creativeAngleReady = latest?.status === 'approved';
 
     return {

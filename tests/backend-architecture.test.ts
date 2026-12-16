@@ -72,14 +72,14 @@ test('BA-TC-003: composition reuses supplied database and unchanged fake provide
     const composition = composeBackend(database.db, foundation, {});
     assert.equal(database.pool.totalCount, 0);
     assert.deepEqual(composition.workers.map(worker => worker.jobType), ['PRODUCT_PROFILE', 'CREATIVE_ANGLE', 'CONTROL_SCRIPT']);
-    const profile = composition.services.productProfile as unknown as { foundation: unknown; profiles: { database: unknown }; provider: { descriptor: { simulated: boolean } } };
+    const profile = composition.services.productProfile as unknown as { foundation: unknown; profiles: { database: unknown }; provider: { simulated: boolean } };
     const setup = composition.services.creativeSetup as unknown as { foundation: unknown; repository: { database: unknown } };
-    const angle = composition.services.creativeAngle as unknown as { repository: { database: unknown }; provider: { descriptor: { simulated: boolean } } };
+    const angle = composition.services.creativeAngle as unknown as { repository: { database: unknown }; provider: { simulated: boolean } };
     assert.equal(profile.foundation, foundation);
     assert.equal(setup.foundation, foundation);
     for (const actual of [profile.profiles.database, setup.repository.database, angle.repository.database]) assert.equal(actual, database.db);
-    assert.equal(profile.provider.descriptor.simulated, true);
-    assert.equal(angle.provider.descriptor.simulated, true);
+    assert.equal(profile.provider.simulated, true);
+    assert.equal(angle.provider.simulated, true);
     assert.throws(() => composeBackend(database.db, foundation, { RECUT_AI_PROVIDER: 'invalid' }), /Unsupported RECUT_AI_PROVIDER/);
     assert.equal(database.pool.totalCount, 0);
   } finally { await database.close(); }
@@ -231,4 +231,121 @@ test('BA-TC-008: kernel canonical JSON retains nested key ordering, primitive an
   assert.notEqual(canonicalJson([2, 1]), canonicalJson([1, 2]));
   assert.equal(canonicalJson({ b: 2, a: 1 }), canonicalJson({ a: 1, b: 2 }));
   assert.equal(canonicalJson({ a: undefined }), '{"a":undefined}'); // Preserve existing non-JSON edge, do not silently repair.
+});
+
+test('BE-PERF-TC-001: dispatcher backs off on consecutive idle ticks and resets immediately on work or nudge', async () => {
+  const { startDispatcher } = await scaffold<typeof import('../server/src/infrastructure/queue/dispatcher')>('infrastructure/queue/dispatcher');
+  const scheduler = manualScheduler();
+  let runs = 0;
+  let hasWork = false;
+  const dispatcher = startDispatcher([
+    { jobType: 'PRODUCT_PROFILE', run: async () => { runs++; return hasWork; } },
+  ], () => undefined, scheduler.schedule) as ReturnType<typeof startDispatcher> & { nudge?: () => void };
+
+  // Tick 1 & Tick 2 run, then idle backoff skips redundant DB polls
+  scheduler.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runs, 1);
+
+  scheduler.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runs, 2);
+
+  // Tick 3 is skipped due to consecutive idle streak
+  scheduler.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runs, 2);
+
+  // Explicit nudge() resets idle backoff so the very next tick runs immediately
+  assert.equal(typeof dispatcher.nudge, 'function');
+  dispatcher.nudge!();
+  hasWork = true;
+  scheduler.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runs, 3);
+
+  // Because previous tick returned true (work processed), next tick also runs without skipping
+  scheduler.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runs, 4);
+
+  await dispatcher.stop();
+});
+
+test('BE-PERF-TC-002: job lookup checks script and angle ownership concurrently rather than sequentially', async () => {
+  const started: string[] = [];
+  let releaseScript!: () => void;
+  const scriptGate = new Promise<void>(resolve => { releaseScript = resolve; });
+  const app = buildFastifyApp({
+    productProfile: {
+      getJob: async () => ({
+        id: 'job-1', projectId: 'proj-1', state: 'QUEUED', attempt: 0,
+        createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
+      }),
+    } as unknown as FastifyAppServices['productProfile'],
+    controlScript: {
+      handlesJob: async () => { started.push('script'); await scriptGate; return false; },
+    } as unknown as FastifyAppServices['controlScript'],
+    creativeAngle: {
+      handlesJob: async () => { started.push('angle'); return false; },
+    } as unknown as FastifyAppServices['creativeAngle'],
+  }, new Map([['test-token', 'owner-1']]), false);
+
+  try {
+    const pending = app.inject({
+      method: 'GET',
+      url: '/api/v1/jobs/job-1',
+      headers: { authorization: 'Bearer test-token' },
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(started, ['script', 'angle'], 'Both handlesJob checks must start concurrently before scriptGate resolves');
+    releaseScript();
+    const res = await pending;
+    assert.equal(res.statusCode, 200);
+  } finally {
+    releaseScript();
+    await app.close();
+  }
+});
+
+test('BE-PERF-TC-004: ProductProfile and CreativeSetup Postgres read methods issue single JOIN queries instead of pre-reading projects', async () => {
+  const { PostgresProductProfileRepository } = await import('../server/src/shared/persistence/postgresProductProfileRepository');
+  const { PostgresCreativeSetupRepository } = await import('../server/src/shared/persistence/postgresCreativeSetupRepository');
+  let selectCalls = 0;
+  let joinCalls = 0;
+  const fakeDb = {
+    select: () => {
+      selectCalls++;
+      const chain = {
+        from: () => chain,
+        innerJoin: () => { joinCalls++; return chain; },
+        where: () => chain,
+        orderBy: () => chain,
+        limit: () => Promise.resolve([]),
+        then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      };
+      return chain;
+    },
+  };
+  const profileRepo = new PostgresProductProfileRepository(fakeDb as never);
+  assert.equal(await profileRepo.getLatestProfileByProject('proj-1', 'owner-1'), undefined);
+  assert.equal(selectCalls, 1, 'getLatestProfileByProject must issue 1 joined query instead of 4');
+  assert.equal(joinCalls, 2);
+
+  selectCalls = 0; joinCalls = 0;
+  assert.equal(await profileRepo.getLatestProductProfileJob('proj-1', 'owner-1'), undefined);
+  assert.equal(selectCalls, 1, 'getLatestProductProfileJob must issue 1 joined query instead of 2');
+  assert.equal(joinCalls, 1);
+
+  const setupRepo = new PostgresCreativeSetupRepository(fakeDb as never);
+  selectCalls = 0; joinCalls = 0;
+  assert.equal(await setupRepo.isProjectProfileApproved('proj-1', 'owner-1'), false);
+  assert.equal(selectCalls, 1, 'isProjectProfileApproved must issue 1 joined query instead of 2');
+  assert.equal(joinCalls, 2);
+
+  selectCalls = 0; joinCalls = 0;
+  assert.deepEqual(await setupRepo.getAllSetupsByProject('proj-1', 'owner-1'), []);
+  assert.equal(selectCalls, 1, 'getAllSetupsByProject must issue 1 joined query instead of 2');
+  assert.equal(joinCalls, 1);
 });

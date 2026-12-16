@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 const checkoutKey = createHash('sha256').update(fileURLToPath(new URL('../..', import.meta.url))).digest('hex').slice(0, 24);
 
 export default defineConfig({
-  testDir: '.', testMatch: ['frontend-baseline.spec.ts', 'remediation.spec.ts', 'project-list.spec.ts', 'product-recovery.spec.ts'], workers: 1,
+  testDir: '.', testMatch: ['frontend-baseline.spec.ts', 'remediation.spec.ts', 'project-list.spec.ts', 'product-recovery.spec.ts', 'product-media.spec.ts'], workers: 1,
   timeout: 120_000, expect: { timeout: 10_000 },
   outputDir: join(tmpdir(), 'recut-ui-evidence', checkoutKey),
   globalTeardown: './baseline-teardown.ts',

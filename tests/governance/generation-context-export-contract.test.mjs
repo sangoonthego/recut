@@ -80,6 +80,7 @@ test('GCE-TC-001: standalone schema validates, is closed everywhere, and exposes
     { url: href('contracts/schemas/product-media-v1.json'), document: readJson('contracts/schemas/product-media-v1.json') },
     { url: exportUrl, document: exportSchema },
     { url: href('contracts/schemas/ai-provider-keys-v1.json'), document: readJson('contracts/schemas/ai-provider-keys-v1.json') },
+    { url: href('contracts/schemas/ai-connections-v1.json'), document: readJson('contracts/schemas/ai-connections-v1.json') },
   ]));
   assert.deepEqual(Object.keys(exportSchema.$defs).sort(), [...componentNames].sort());
   for (const [name, def] of Object.entries(exportSchema.$defs)) {

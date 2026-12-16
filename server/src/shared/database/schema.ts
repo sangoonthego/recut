@@ -567,3 +567,179 @@ export type JobRow = InferSelectModel<typeof jobs>;
 export type NewJobRow = InferInsertModel<typeof jobs>;
 export type AiRunRow = InferSelectModel<typeof aiRuns>;
 export type NewAiRunRow = InferInsertModel<typeof aiRuns>;
+
+// AIC-CONTRACT-02 approved additive physical mappings; old definitions unchanged.
+export const aiConnections = pgTable("ai_connections", {
+  id: uuid("id").notNull().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_connections_check_1", sql.raw("length(btrim(\"name\")) BETWEEN 1 AND 100")),
+  foreignKey({ name: "ai_connections_fk_1", columns: [table.createdBy], foreignColumns: [users.id] }).onDelete('restrict'),
+  index("ai_connections_idx_1").on(table.createdAt, table.id),
+]);
+
+export const aiConnectionVersions = pgTable("ai_connection_versions", {
+  id: uuid("id").notNull().primaryKey(),
+  connectionId: uuid("connection_id").notNull(),
+  revision: integer("revision").notNull(),
+  baseUrl: varchar("base_url", { length: 2048 }).notNull(),
+  protocol: varchar("protocol", { length: 32 }).notNull(),
+  ciphertext: bytea("ciphertext").notNull(),
+  iv: bytea("iv").notNull(),
+  authTag: bytea("auth_tag").notNull(),
+  keyVersion: integer("key_version").notNull(),
+  last4: varchar("last4", { length: 4 }).notNull(),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_connection_versions_check_1", sql.raw("\"revision\" > 0")),
+  check("ai_connection_versions_check_2", sql.raw("\"protocol\" IN ('openai_chat_completions', 'openai_responses')")),
+  check("ai_connection_versions_check_3", sql.raw("\"key_version\" > 0")),
+  check("ai_connection_versions_check_4", sql.raw("octet_length(\"iv\") = 12")),
+  check("ai_connection_versions_check_5", sql.raw("octet_length(\"auth_tag\") = 16")),
+  check("ai_connection_versions_check_6", sql.raw("octet_length(\"ciphertext\") BETWEEN 8 AND 512")),
+  check("ai_connection_versions_check_7", sql.raw("length(\"last4\") = 4")),
+  check("ai_connection_versions_check_8", sql.raw("\"base_url\" LIKE 'https://%'")),
+  unique("ai_connection_versions_unique_1").on(table.connectionId, table.revision),
+  foreignKey({ name: "ai_connection_versions_fk_1", columns: [table.connectionId], foreignColumns: [aiConnections.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_connection_versions_fk_2", columns: [table.createdBy], foreignColumns: [users.id] }).onDelete('restrict'),
+  index("ai_connection_versions_idx_1").on(table.connectionId, table.createdAt, table.id),
+]);
+
+export const aiModelCatalogs = pgTable("ai_model_catalogs", {
+  id: uuid("id").notNull().primaryKey(),
+  connectionVersionId: uuid("connection_version_id").notNull(),
+  result: varchar("result", { length: 32 }).notNull(),
+  models: jsonb("models").notNull(),
+  fetchedAt: timestampUtc("fetched_at").notNull(),
+}, table => [
+  check("ai_model_catalogs_check_1", sql.raw("\"result\" IN ('ok','auth_rejected','quota_limited','upstream_unavailable','upstream_invalid','timeout','endpoint_blocked')")),
+  check("ai_model_catalogs_check_2", sql.raw("jsonb_typeof(\"models\") = 'array'")),
+  check("ai_model_catalogs_check_3", sql.raw("jsonb_array_length(\"models\") <= 500")),
+  check("ai_model_catalogs_check_4", sql.raw("\"result\" = 'ok' OR \"models\" = '[]'::jsonb")),
+  unique("ai_model_catalogs_unique_1").on(table.id, table.connectionVersionId),
+  foreignKey({ name: "ai_model_catalogs_fk_1", columns: [table.connectionVersionId], foreignColumns: [aiConnectionVersions.id] }).onDelete('restrict'),
+  index("ai_model_catalogs_idx_1").on(table.connectionVersionId, table.fetchedAt, table.id),
+]);
+
+export const aiModelSelections = pgTable("ai_model_selections", {
+  id: uuid("id").notNull().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  connectionVersionId: uuid("connection_version_id").notNull(),
+  catalogId: uuid("catalog_id").notNull(),
+  modelId: varchar("model_id", { length: 200 }).notNull(),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_model_selections_check_1", sql.raw("length(btrim(\"name\")) BETWEEN 1 AND 100")),
+  check("ai_model_selections_check_2", sql.raw("length(\"model_id\") BETWEEN 1 AND 200")),
+  unique("ai_model_selections_unique_1").on(table.id, table.connectionVersionId, table.modelId),
+  foreignKey({ name: "ai_model_selections_fk_1", columns: [table.connectionVersionId], foreignColumns: [aiConnectionVersions.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_model_selections_fk_2", columns: [table.catalogId,table.connectionVersionId], foreignColumns: [aiModelCatalogs.id,aiModelCatalogs.connectionVersionId] }).onDelete('restrict'),
+  foreignKey({ name: "ai_model_selections_fk_3", columns: [table.createdBy], foreignColumns: [users.id] }).onDelete('restrict'),
+  index("ai_model_selections_idx_1").on(table.createdAt, table.id),
+]);
+
+export const aiModelTests = pgTable("ai_model_tests", {
+  id: uuid("id").notNull().primaryKey(),
+  selectionId: uuid("selection_id").notNull(),
+  mode: varchar("mode", { length: 16 }).notNull(),
+  capability: varchar("capability", { length: 32 }),
+  result: varchar("result", { length: 32 }).notNull(),
+  adapterVersion: varchar("adapter_version", { length: 100 }).notNull(),
+  maxOutputTokens: integer("max_output_tokens").notNull(),
+  testedAt: timestampUtc("tested_at").notNull(),
+}, table => [
+  check("ai_model_tests_check_1", sql.raw("(\"mode\" = 'smoke' AND \"capability\" IS NULL) OR (\"mode\" = 'capability' AND \"capability\" IS NOT NULL AND \"capability\" IN ('product_profile', 'creative_angle', 'control_script'))")),
+  check("ai_model_tests_check_2", sql.raw("\"result\" IN ('ok','auth_rejected','quota_limited','upstream_unavailable','timeout','endpoint_blocked','protocol_unsupported','output_invalid')")),
+  check("ai_model_tests_check_3", sql.raw("\"max_output_tokens\" BETWEEN 128 AND 4096")),
+  foreignKey({ name: "ai_model_tests_fk_1", columns: [table.selectionId], foreignColumns: [aiModelSelections.id] }).onDelete('restrict'),
+  index("ai_model_tests_idx_1").on(table.selectionId, table.testedAt, table.id),
+]);
+
+export const aiProjectConfigs = pgTable("ai_project_configs", {
+  id: uuid("id").notNull().primaryKey(),
+  projectId: uuid("project_id").notNull(),
+  revision: integer("revision").notNull(),
+  productProfileSelectionId: uuid("product_profile_selection_id"),
+  creativeAngleSelectionId: uuid("creative_angle_selection_id"),
+  controlScriptSelectionId: uuid("control_script_selection_id"),
+  updatedBy: uuid("updated_by").notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_project_configs_check_1", sql.raw("\"revision\" > 0")),
+  unique("ai_project_configs_unique_1").on(table.projectId, table.revision),
+  unique("ai_project_configs_unique_2").on(table.id, table.projectId),
+  foreignKey({ name: "ai_project_configs_fk_1", columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_project_configs_fk_2", columns: [table.productProfileSelectionId], foreignColumns: [aiModelSelections.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_project_configs_fk_3", columns: [table.creativeAngleSelectionId], foreignColumns: [aiModelSelections.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_project_configs_fk_4", columns: [table.controlScriptSelectionId], foreignColumns: [aiModelSelections.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_project_configs_fk_5", columns: [table.updatedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+]);
+
+export const aiJobExecutionConfigs = pgTable("ai_job_execution_configs", {
+  jobId: uuid("job_id").notNull().primaryKey(),
+  projectId: uuid("project_id").notNull(),
+  configId: uuid("config_id").notNull(),
+  capability: varchar("capability", { length: 32 }).notNull(),
+  selectionId: uuid("selection_id").notNull(),
+  connectionVersionId: uuid("connection_version_id").notNull(),
+  modelId: varchar("model_id", { length: 200 }).notNull(),
+  protocol: varchar("protocol", { length: 32 }).notNull(),
+  baseUrl: varchar("base_url", { length: 2048 }).notNull(),
+  adapterVersion: varchar("adapter_version", { length: 100 }).notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_job_execution_configs_check_1", sql.raw("\"capability\" IN ('product_profile', 'creative_angle', 'control_script')")),
+  check("ai_job_execution_configs_check_2", sql.raw("\"protocol\" IN ('openai_chat_completions', 'openai_responses')")),
+  foreignKey({ name: "ai_job_execution_configs_fk_1", columns: [table.jobId], foreignColumns: [jobs.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_job_execution_configs_fk_2", columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_job_execution_configs_fk_3", columns: [table.configId,table.projectId], foreignColumns: [aiProjectConfigs.id,aiProjectConfigs.projectId] }).onDelete('restrict'),
+  foreignKey({ name: "ai_job_execution_configs_fk_4", columns: [table.selectionId,table.connectionVersionId,table.modelId], foreignColumns: [aiModelSelections.id,aiModelSelections.connectionVersionId,aiModelSelections.modelId] }).onDelete('restrict'),
+]);
+
+export const aiConnectionCommands = pgTable("ai_connection_commands", {
+  id: uuid("id").notNull().primaryKey(),
+  actorId: uuid("actor_id").notNull(),
+  operation: varchar("operation", { length: 64 }).notNull(),
+  resource: varchar("resource", { length: 128 }).notNull(),
+  requestKey: varchar("request_key", { length: 128 }).notNull(),
+  requestDigest: varchar("request_digest", { length: 64 }).notNull(),
+  state: varchar("state", { length: 16 }).notNull(),
+  connectionVersionId: uuid("connection_version_id"),
+  response: jsonb("response"),
+  responseStatus: integer("response_status"),
+  reservedAt: timestampUtc("reserved_at").notNull(),
+  outboundStartedAt: timestampUtc("outbound_started_at"),
+  finishedAt: timestampUtc("finished_at"),
+  expiresAt: timestampUtc("expires_at").notNull(),
+}, table => [
+  check("ai_connection_commands_check_1", sql.raw("\"state\" IN ('pending','completed','in_doubt')")),
+  check("ai_connection_commands_check_2", sql.raw("\"request_digest\" ~ '^[a-f0-9]{64}$'")),
+  check("ai_connection_commands_check_3", sql.raw("length(\"request_key\") BETWEEN 8 AND 128")),
+  check("ai_connection_commands_check_4", sql.raw("\"expires_at\" > \"reserved_at\"")),
+  check("ai_connection_commands_check_5", sql.raw("(\"state\" = 'completed' AND \"response\" IS NOT NULL AND \"response_status\" IS NOT NULL AND \"response_status\" BETWEEN 200 AND 599 AND \"finished_at\" IS NOT NULL) OR (\"state\" IN ('pending','in_doubt') AND \"response\" IS NULL AND \"response_status\" IS NULL)")),
+  unique("ai_connection_commands_unique_1").on(table.actorId, table.operation, table.resource, table.requestKey),
+  foreignKey({ name: "ai_connection_commands_fk_1", columns: [table.actorId], foreignColumns: [users.id] }).onDelete('restrict'),
+  foreignKey({ name: "ai_connection_commands_fk_2", columns: [table.connectionVersionId], foreignColumns: [aiConnectionVersions.id] }).onDelete('restrict'),
+  index("ai_connection_commands_idx_1").on(table.actorId, table.reservedAt),
+  index("ai_connection_commands_idx_2").on(table.connectionVersionId, table.reservedAt),
+]);
+
+export const aiConnectionAudit = pgTable("ai_connection_audit", {
+  id: uuid("id").notNull().primaryKey(),
+  actorId: uuid("actor_id").notNull(),
+  action: varchar("action", { length: 64 }).notNull(),
+  resourceId: uuid("resource_id").notNull(),
+  reason: varchar("reason", { length: 500 }).notNull(),
+  metadata: jsonb("metadata").notNull(),
+  createdAt: timestampUtc("created_at").notNull(),
+}, table => [
+  check("ai_connection_audit_check_1", sql.raw("\"action\" IN ('connection.created','connection.version_created','model.selected','project.config_applied')")),
+  check("ai_connection_audit_check_2", sql.raw("length(btrim(\"reason\")) BETWEEN 10 AND 500")),
+  check("ai_connection_audit_check_3", sql.raw("jsonb_typeof(\"metadata\") = 'object'")),
+  foreignKey({ name: "ai_connection_audit_fk_1", columns: [table.actorId], foreignColumns: [users.id] }).onDelete('restrict'),
+  index("ai_connection_audit_idx_1").on(table.createdAt, table.id),
+]);

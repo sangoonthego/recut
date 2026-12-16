@@ -1,14 +1,18 @@
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '@/layout/Sidebar';
 import { RightPanelHeader } from '@/layout/RightPanelHeader';
 import { PipelineStepper } from '@/layout/PipelineStepper';
 import { MobilePipelineProgress } from '@/layout/MobilePipelineProgress';
-import { GenerationWorkflowShell } from './GenerationWorkflowShell';
 import { useReCutStore } from '@/store/useReCutStore';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { FadeContent, RECUT_FADE_PRESETS } from '@/shared/ui';
+
+const GenerationWorkflowShell = lazy(() =>
+  import('./GenerationWorkflowShell').then((m) => ({ default: m.GenerationWorkflowShell })),
+);
 
 const pipelineRoutes = [
   '/app/projects/demo/upload',
@@ -45,11 +49,6 @@ export function AppShell() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-canvas p-1 sm:p-[5px] flex gap-[5px]">
-      {/* Panel 1: Desktop Left Sidebar (Floating Island) */}
-      <div className="hidden lg:flex h-full shrink-0">
-        <Sidebar />
-      </div>
-
       {/* Mobile Navigation Drawer */}
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent
@@ -60,8 +59,18 @@ export function AppShell() {
         </SheetContent>
       </Sheet>
 
-      {/* Panel 2: Right Main Content Panel (Floating Island with distinct background) */}
-      <div className="flex min-w-0 flex-1 flex-col rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative lg:mt-[2px] lg:mr-[4px] lg:mb-[3px]">
+      <FadeContent
+        {...RECUT_FADE_PRESETS.appShell}
+        data-fade-zone="app-shell"
+        className="flex min-w-0 flex-1 h-full gap-[5px]"
+      >
+        {/* Panel 1: Desktop Left Sidebar (Floating Island) */}
+        <div className="hidden lg:flex h-full shrink-0">
+          <Sidebar />
+        </div>
+
+        {/* Panel 2: Right Main Content Panel (Floating Island with distinct background) */}
+        <div className="flex min-w-0 flex-1 flex-col rounded-xl sm:rounded-2xl border border-border/70 bg-[#F8F9FA] dark:bg-[#0E0E0E] shadow-xs overflow-hidden relative lg:mt-[2px] lg:mr-[4px] lg:mb-[3px]">
         {/* Desktop Top Header Bar (Magnific style) */}
         <RightPanelHeader isScrolled={headerScrolled} />
 
@@ -98,16 +107,19 @@ export function AppShell() {
           )}
 
           <div className="min-h-full bg-transparent">
-            {workflow ? (
-              <GenerationWorkflowShell projectId={workflow[1]} slug={workflow[2]}>
+            <Suspense fallback={<div className="min-h-[240px]" aria-busy="true" />}>
+              {workflow ? (
+                <GenerationWorkflowShell projectId={workflow[1]} slug={workflow[2]}>
+                  <Outlet />
+                </GenerationWorkflowShell>
+              ) : (
                 <Outlet />
-              </GenerationWorkflowShell>
-            ) : (
-              <Outlet />
-            )}
+              )}
+            </Suspense>
           </div>
         </main>
-      </div>
+        </div>
+      </FadeContent>
     </div>
   );
 }

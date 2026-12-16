@@ -7,15 +7,17 @@ import { requestJson } from '../infrastructure/http/transport';
 export { PublicApiError } from '../infrastructure/http/errors';
 export type { ApiErrorDto } from '../infrastructure/http/errors';
 
-type HttpMethod = 'get' | 'post' | 'put' | 'patch';
+type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type PathFor<M extends HttpMethod> = { [P in keyof paths]: paths[P][M] extends { responses: unknown } ? P : never }[keyof paths];
 type Operation<P extends keyof paths, M extends HttpMethod> = paths[P][M];
-type RequestBody<O> = O extends { requestBody: { content: { 'application/json': infer B } } } ? B : never;
-type ResponseBody<O> = O extends { responses: infer R } ? {
+type RequestBody<O> = O extends { requestBody: { content: { 'application/json': infer B } } } ? B
+  : O extends { requestBody: { content: { 'multipart/form-data': unknown } } } ? FormData : never;
+type ResponseType = 'json' | 'blob';
+type ResponseBody<O, T extends ResponseType = 'json'> = T extends 'blob' ? Blob : O extends { responses: infer R } ? {
   [S in keyof R]: S extends 200 | 201 | 202 ? R[S] extends { content: { 'application/json': infer B } } ? B : never : never
 }[keyof R] : never;
 
-export interface PublicClientOptions<TBody> {
+export interface PublicClientOptions<TBody, T extends ResponseType = 'json'> {
   params?: Record<string, string>;
   query?: Record<string, string | undefined>;
   body?: TBody;
@@ -23,6 +25,7 @@ export interface PublicClientOptions<TBody> {
   signal?: AbortSignal;
   timeoutMs?: number;
   allowEmptySuccess?: boolean;
+  responseType?: T;
 }
 
 export interface BackendAuthEvent {
@@ -50,7 +53,7 @@ type TokenGetter = () => string | null | undefined | Promise<string | null | und
 
 /** Public-contract typed facade, with one technical HTTP implementation. */
 export function createPublicClient(getToken: TokenGetter, baseUrl = '') {
-  return async <M extends HttpMethod, P extends PathFor<M>>(method: M, path: P, options: PublicClientOptions<RequestBody<Operation<P, M>>> = {}): Promise<ResponseBody<Operation<P, M>>> => {
+  return async <M extends HttpMethod, P extends PathFor<M>, T extends ResponseType = 'json'>(method: M, path: P, options: PublicClientOptions<RequestBody<Operation<P, M>>, T> = {}): Promise<ResponseBody<Operation<P, M>, T>> => {
     const url = path.replace(/\{(\w+)\}/g, (_, key: string) => {
       if (!options.params?.[key]) throw new PublicApiError({ code: 'INTERNAL_ERROR', message: `Missing API path parameter: ${key}` });
       return encodeURIComponent(options.params[key]);
@@ -61,7 +64,7 @@ export function createPublicClient(getToken: TokenGetter, baseUrl = '') {
     }
     const suffix = query.size ? `?${query.toString()}` : '';
     const token = await getToken();
-    return await requestJson(method, `${baseUrl}${url}${suffix}`, token ?? undefined, options) as ResponseBody<Operation<P, M>>;
+    return await requestJson(method, `${baseUrl}${url}${suffix}`, token ?? undefined, options) as ResponseBody<Operation<P, M>, T>;
   };
 }
 
@@ -95,11 +98,11 @@ function publishResult(subject: string, error?: PublicApiError) {
 }
 
 /** Browser client: explicit dev proxy mode or a Supabase access JWT. */
-export async function publicClient<M extends HttpMethod, P extends PathFor<M>>(
+export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T extends ResponseType = 'json'>(
   method: M,
   path: P,
-  options: PublicClientOptions<RequestBody<Operation<P, M>>> = {},
-): Promise<ResponseBody<Operation<P, M>>> {
+  options: PublicClientOptions<RequestBody<Operation<P, M>>, T> = {},
+): Promise<ResponseBody<Operation<P, M>, T>> {
   // Health is the single public Backend operation and cannot prove identity.
   if (path === '/api/v1/health') return devClient(method, path, options);
   const mode = import.meta.env.VITE_AUTH_MODE;

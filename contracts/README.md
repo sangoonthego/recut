@@ -170,6 +170,8 @@ feature G1 remain unapproved. Historical in-memory witnesses are not the active 
 
 ## Lifecycle and mutation policy
 
+Custom AI connections (`AIC-CONTRACT-01`, revision `ai-connections-v1-r1`) are **FROZEN**, and their eleven operations are **delivered** under [AIC-CONTRACT-03](../tasks/AIC-CONTRACT-03.md). The validator reconstructs the original approved planned bundle in memory and checks its unchanged semantic digest; only delivery markers/operation digests changed. [Public OpenAPI](openapi/public.json) and [ai-connections-v1](schemas/ai-connections-v1.json) cover immutable Base URL/key/protocol versions, explicit model catalog/testing, saved selections and project bindings for Product Profile/Creative Angle/Control Script. AIC-CONTRACT-02 records explicit nine-table design approval. AIC-INTEGRATION-01 records owned PostgreSQL/HTTP/browser evidence, with fake upstreams; existing four-provider APIs remain unchanged. Model discovery is not inference entitlement and smoke success is not capability compatibility. Deployment requires forward migration0009, the existing valid credential master key and `RECUT_MANAGED_AI_ENABLED=true`; shared-dev activation and live-provider reliability are separate, unperformed gates.
+
 **DRAFT → REVIEW → FROZEN → SUPERSEDED**.
 
 - DRAFT: exploratory proposal, not a safe independent implementation dependency.

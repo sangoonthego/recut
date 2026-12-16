@@ -92,26 +92,28 @@ describe('PostgreSQL foundation', { concurrency: false }, () => {
     await container?.stop();
   });
 
-  it('ADM-T65 / AIK-T21: applies exactly 27 approved business tables and nine migrations to PostgreSQL 18', async () => {
+  it('ADM-T65 / AIK-T21 / AICI08: applies exactly 36 approved business tables and ten migrations to PostgreSQL 18', async () => {
     const version = await context.pool.query<{ version: string }>('select version()');
     assert.match(version.rows[0]!.version, /PostgreSQL 18/);
     const tables = await context.pool.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'",
     );
-    assert.equal(tables.rowCount, 27);
+    assert.equal(tables.rowCount, 36);
     assert.deepEqual(tables.rows.map(row => row.table_name).sort(), [
+      'ai_connections', 'ai_connection_versions', 'ai_model_catalogs', 'ai_model_selections', 'ai_model_tests',
+      'ai_project_configs', 'ai_job_execution_configs', 'ai_connection_commands', 'ai_connection_audit',
       'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
       'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
       'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
       'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
       'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
-    ]);
+    ].sort());
     const extension = await context.pool.query("select 1 from pg_extension where extname='vector'");
     assert.equal(extension.rowCount, 1);
     const migrations = await context.pool.query('select count(*)::int as count from drizzle.__drizzle_migrations');
-    assert.equal(migrations.rows[0].count, 9);
+    assert.equal(migrations.rows[0].count, 10);
     const packaged = readMigrationFiles({ migrationsFolder: 'database/migrations' });
-    assert.equal(packaged.length, 9);
+    assert.equal(packaged.length, 10);
     const applied = await context.pool.query('select hash from drizzle.__drizzle_migrations order by id');
     assert.deepEqual(applied.rows.map(row => row.hash), packaged.map(migration => migration.hash));
   });

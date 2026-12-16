@@ -1,6 +1,7 @@
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { AccountMenu } from '@/app/layouts/AccountMenu';
 import { useEffect, useState, type ComponentType } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Brain,
   FolderKanban,
@@ -8,18 +9,15 @@ import {
   Grid2X2,
   Home,
   LayoutGrid,
-  MoreHorizontal,
   PanelLeftClose,
-  Plug,
   Plus,
   Search,
-  Settings,
+  ShieldCheck,
   TestTube2,
-  LogOut,
-  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/app/providers/AppProviders';
+import { isActiveAdminMe, useMe } from '@/features/admin';
 import {
   CommandDialog,
   CommandEmpty,
@@ -28,14 +26,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 const mainNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
@@ -49,7 +39,7 @@ const extraNav = [
   { to: "/app/projects", label: "Tất cả công cụ", icon: LayoutGrid },
 ];
 
-const searchItems = [...mainNav, ...extraNav];
+const baseSearchItems = [...mainNav, ...extraNav];
 
 interface SidebarProps {
   onNavigate?: () => void;
@@ -58,8 +48,16 @@ interface SidebarProps {
 
 export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
   const navigate = useNavigate();
-  const { status: authStatus, subject, logoutPending, signOut } = useAuth();
+  const location = useLocation();
+  const { status: authStatus } = useAuth();
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const isExplicitDemo = /^\/app\/projects\/demo(?:\/|$)/.test(location.pathname);
+  const meQuery = useMe({ enabled: !isExplicitDemo && authStatus === 'AUTHENTICATED' });
+  const isAdmin = isActiveAdminMe(meQuery.data);
+  const searchItems = isAdmin
+    ? [...baseSearchItems, { to: "/app/admin", label: "Quản trị", icon: ShieldCheck }]
+    : baseSearchItems;
 
   // User preference for pinning collapsed vs expanded (Magnific style)
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(() => {
@@ -103,10 +101,6 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
       setSearchOpen(false);
       navigate(to);
     });
-  };
-
-  const handleSignOut = () => {
-    void signOut().then(success => { if (success) goTo('/auth'); });
   };
 
   return (
@@ -246,25 +240,24 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
               onClick={() => handleItemClick()}
             />
           ))}
+
+          {/* Admin Console Nav Item — visible only for active admins (D14; BE remains authoritative guard) */}
+          {isAdmin && (
+            <NavItem
+              to="/app/admin"
+              label="Quản trị"
+              icon={ShieldCheck}
+              isExpanded={isExpanded}
+              onClick={() => handleItemClick()}
+            />
+          )}
         </nav>
 
-        {/* Bottom Toolbar (Magnific style 4-icon row) */}
+        {/* Bottom Toolbar */}
         <div className="mt-auto px-2.5 pb-4 pt-2 shrink-0">
           {isExpanded ? (
             <div className="flex items-center justify-between px-1">
-              {/* Tool 1: Plug / API integration with pink dot */}
-              <button
-                type="button"
-                onClick={() => goTo("/app/projects")}
-                className="relative flex h-7.5 w-7.5 items-center justify-center rounded-lg text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-colors cursor-pointer"
-                title="Tích hợp & API"
-                aria-label="Tích hợp & API"
-              >
-                <Plug className="h-[18px] w-[18px]" />
-                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-primary" />
-              </button>
-
-              {/* Tool 2: GraduationCap / Tutorials */}
+              {/* Tool 1: GraduationCap / Tutorials */}
               <button
                 type="button"
                 onClick={() => goTo("/app")}
@@ -275,52 +268,21 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                 <GraduationCap className="h-[18px] w-[18px]" />
               </button>
 
-              {/* Tool 3: Theme Toggle */}
+              {/* Tool 2: Theme Toggle */}
               <ThemeToggle
                 className="h-7.5 w-7.5 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none [&>div]:scale-[1.125]"
                 showLabel={false}
               />
 
-              {/* Tool 4: More options / User Account */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex h-7.5 w-7.5 items-center justify-center rounded-lg text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-colors cursor-pointer"
-                    title="Tài khoản & Cài đặt"
-                    aria-label="Tài khoản & Cài đặt"
-                  >
-                    <MoreHorizontal className="h-[18px] w-[18px]" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
-                  <DropdownMenuLabel className="font-normal px-2 py-1.5">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white text-[10px] font-bold">
-                        RC
-                      </div>
-                      <div className="min-w-0 flex flex-col">
-                        <span className="text-xs font-bold text-foreground truncate">{authStatus === 'AUTHENTICATED' ? 'Tài khoản ReCut' : 'Bản demo ReCut'}</span>
-                        <span className="text-[10px] text-muted-foreground truncate">{subject ? 'Phiên riêng tư' : 'Dữ liệu demo'}</span>
-                      </div>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => goTo("/app/settings")} className="cursor-pointer gap-2 rounded-lg text-xs">
-                    <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                    Cài đặt tài khoản
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => goTo("/app/projects")} className="cursor-pointer gap-2 rounded-lg text-xs">
-                    <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
-                    Quản lý gói & Bảng giá
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem disabled={authStatus !== 'AUTHENTICATED' || !subject || logoutPending || import.meta.env.VITE_AUTH_MODE === 'dev'} onClick={handleSignOut} className="cursor-pointer gap-2 rounded-lg text-xs text-destructive">
-                    <LogOut className="h-3.5 w-3.5" />
-                    {logoutPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* Mobile Drawer Account Menu (Desktop uses RightPanelHeader) */}
+              {isMobileDrawer && (
+                <AccountMenu
+                  onNavigate={onNavigate}
+                  align="end"
+                  side="top"
+                  triggerClassName="h-7.5 w-7.5 text-[11px]"
+                />
+              )}
             </div>
           ) : (
             /* Collapsed Column */
@@ -329,27 +291,6 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                 className="h-8 w-8 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none"
                 showLabel={false}
               />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-muted/60 text-muted-foreground hover:text-foreground text-[10px] font-bold border border-border/60"
-                    title="Tài khoản ReCut"
-                  >
-                    RC
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" side="right" className="w-48 rounded-xl p-1.5 ml-2">
-                  <DropdownMenuLabel className="text-xs font-bold">Tài khoản ReCut</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => goTo("/app/settings")} className="text-xs cursor-pointer">
-                    Cài đặt
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={authStatus !== 'AUTHENTICATED' || !subject || logoutPending || import.meta.env.VITE_AUTH_MODE === 'dev'} onClick={handleSignOut} className="text-xs text-destructive cursor-pointer">
-                    {logoutPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
           )}
         </div>
@@ -363,7 +304,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             {searchItems.map((item) => {
               const Icon = item.icon;
               return (
-                <CommandItem key={item.to} onSelect={() => goTo(item.to)}>
+                <CommandItem key={`${item.to}-${item.label}`} onSelect={() => goTo(item.to)}>
                   <Icon className="mr-2 h-4 w-4" />
                   {item.label}
                 </CommandItem>

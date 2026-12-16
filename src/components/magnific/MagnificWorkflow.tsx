@@ -89,6 +89,8 @@ export function MagnificWorkflow() {
                   <img
                     src="/magnific/workflow/swirl-marble.jpg"
                     alt={translate("Image Generator Swirl")}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Top Right Heart Favorite Icon */}
@@ -109,6 +111,8 @@ export function MagnificWorkflow() {
                   <img
                     src="/magnific/workflow/sculpture-portrait.jpg"
                     alt={translate("Video Generator Sculpture")}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Bottom Tool Label */}
@@ -125,6 +129,8 @@ export function MagnificWorkflow() {
                   <img
                     src="/magnific/workflow/boxer.jpg"
                     alt={translate("Video Editor Boxer")}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   {/* Bottom Tool Label */}
@@ -208,6 +214,8 @@ export function MagnificWorkflow() {
                     <img
                       src="/magnific/workflow/red-car.jpg"
                       alt={translate("Sports Car Node")}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1.5 left-1.5 p-1 rounded bg-black/50 text-white">
@@ -234,6 +242,8 @@ export function MagnificWorkflow() {
                     <img
                       src="/magnific/workflow/cyclist.jpg"
                       alt={translate("Cyclist Node")}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1.5 left-1.5 p-1 rounded bg-black/50 text-white">
@@ -277,6 +287,8 @@ export function MagnificWorkflow() {
                       <img
                         src="/magnific/workflow/brand-coast.jpg"
                         alt={translate("Brand Project Coast")}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute top-2 left-2 p-1 rounded-full bg-black/50 text-white">
@@ -292,6 +304,8 @@ export function MagnificWorkflow() {
                       <img
                         src="/magnific/workflow/campaign-dove.jpg"
                         alt={translate("Campaign Assets Dove")}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                     </div>
@@ -316,6 +330,8 @@ export function MagnificWorkflow() {
                   <img
                     src="/magnific/workflow/basketball.jpg"
                     alt={translate("Workflow in One Click Basketball")}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />

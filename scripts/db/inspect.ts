@@ -1,6 +1,7 @@
 import { createDatabaseContext, databaseConfig, describeDatabase } from '../../server/src/shared/database';
 
 const expectedTables = [
+  'ai_connections', 'ai_connection_versions', 'ai_model_catalogs', 'ai_model_selections', 'ai_model_tests', 'ai_project_configs', 'ai_job_execution_configs', 'ai_connection_commands', 'ai_connection_audit',
   'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
   'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
   'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings',
