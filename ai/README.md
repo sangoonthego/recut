@@ -458,3 +458,124 @@ the3 synthetic prompt-mode outputs; a larger measurement requires a new explicit
 schema vendor-projection fix design is optional if schema mode is revisited, with canonical
 bounds unchanged and paired AI/BE approval for an honest pinned config-version bump. No
 implementation or additional live call is authorized; reliability remains unproven.
+## Design Generation S2.4 Colab handoff
+
+The [FLUX.3 Image Klein INT8 ConvRot profile](design-worker/flux3-int8-convrot-profile.json)
+pins the [S2.3 report](design-worker/evidence/flux3_worker_evidence_20261216_082312.json)
+and [raw Hero export](design-worker/workflows/historical/01_hero.workflow.json) separately
+from the executable one- and two-reference templates. Both templates passed offline schema
+validation. GPU inference and the remote Worker round trip are **NOT RUN**.
+
+### Worker bootstrap for an approved S3 run
+
+Copy `ai/design-worker/` and the following four files into an operator checkout on Colab,
+preserving their relative paths. The Worker entry point is `ai/design-worker/runtime.py`.
+
+- `contracts/schemas/foundation.json`
+- `contracts/schemas/design-generation-v1.json`
+- `contracts/schemas/design-generation-ai-v1.json`
+- `contracts/schemas/design-generation-worker-v1.json`
+
+Use a clean ComfyUI checkout at `d01a94788a03b30ee1772a764e438686dcdc0408` with its own
+pinned-runtime dependencies installed and Git and `nvidia-smi` available. Select the
+S2.3 environment with Python 3.13.18 (reported in the task), Torch 2.14.1+cu130, CUDA
+build 13.0, and the Tesla T4. Install the Worker dependencies into that same interpreter
+with `python -m pip install -r ai/design-worker/requirements.in`. The launcher verifies
+the three already staged models in their `diffusion_models/`, `text_encoders/`, and
+`vae/` subdirectories using the manifest's byte counts and SHA-256 hashes. The model root
+is used in place. Use a checkout without an adjacent `extra_model_paths.yaml` and a model
+root without a competing checkpoint under `unet/`. Free port 8188 if an earlier ComfyUI
+process owns it so that the Worker can start and validate its own process.
+
+Set `RECUT_DESIGN_WORKER_TOKEN` from a secret store in the shell that launches the
+Worker. Use a high-entropy secret of 24–512 characters drawn from letters, digits,
+`.`, `_`, `~`, and `-`. Already staged models require no Hugging Face credential at
+Worker start. Run from the operator checkout.
+
+```bash
+install -d -m 700 /content/recut_design_runtime/worker-state
+python -B ai/design-worker/runtime.py live \
+  --profile ai/design-worker/flux3-int8-convrot-profile.json \
+  --comfy-root /content/recut_design_runtime/ComfyUI \
+  --model-root /content/recut_design_runtime/models \
+  --state /content/recut_design_runtime/worker-state/flux3-s24.sqlite \
+  --port 8189 --comfy-port 8188 --gpu 0
+```
+
+The Worker listens on `127.0.0.1:8189`, with private ComfyUI at `127.0.0.1:8188`.
+Authenticated `GET /worker/v1/health` and `GET /worker/v1/capabilities` report the
+Worker epoch and selected profile. `client.py capabilities` queries both. An approved
+transport may publish only the Worker port through TLS. This milestone configured no
+remote transport.
+
+Use a state directory outside the checkout on a private filesystem with SQLite locking.
+Keep the SQLite state and its related files through a restart, including the `.owner`
+lock database. Allow only one Worker to own the state. The example uses Colab's local
+disk, which may be lost when the VM resets. Use storage that survives VM replacement
+if that recovery is required. ComfyUI queue/history also has a separate lifetime.
+After a graceful restart with the same state, use the original epoch and attempt ID
+to inspect an ambiguous request. An unknown outcome is a reconciliation case. Keep
+the original attempt ID and receipt and avoid resubmission with a regenerated deadline.
+
+### Prepare and run one Hero from Windows
+
+Run from the local ReCut checkout with Node, the project's npm dependencies, and
+`python -m pip install -r ai/design-worker/requirements.in` already installed. Set
+`RECUT_DESIGN_WORKER_TOKEN` from the same secret store. For an approved remote run, set
+`RECUT_DESIGN_WORKER_URL` to the HTTPS Worker origin and `RECUT_DESIGN_WORKER_HOST` to
+that exact hostname, without a scheme or port. Use the existing fixture reference files
+at their checked-in paths. The preparation is local and also works before transport is ready.
+
+```powershell
+$run = Join-Path ([IO.Path]::GetTempPath()) ("recut-flux3-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $run | Out-Null
+Get-Content -Raw ai/design-worker/flux3-int8-convrot-profile.json |
+  node --import tsx ai/src/design-generation/prepare-baseline.ts --profile-stdin |
+  Set-Content -Encoding utf8NoBOM (Join-Path $run prepared.json)
+if ($LASTEXITCODE -ne 0) { throw "Hero preparation failed" }
+$caps = python -B ai/design-worker/client.py capabilities | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Worker capability check failed" }
+$attempt = "flux3-hero-" + [guid]::NewGuid().ToString("N")
+$output = Join-Path $run hero.png
+$result = python -B ai/design-worker/client.py run --prepared (Join-Path $run prepared.json) `
+  --slot hero --attempt $attempt --output $output --timeout 600 | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Inspect the attempt before retrying" }
+if ($result.mode -ne "REMOTE" -or $result.output.width -ne 1024 -or $result.output.height -ne 1024) {
+  throw "Unexpected Hero mode or dimensions"
+}
+if ((Get-FileHash -Algorithm SHA256 $output).Hash.ToLowerInvariant() -ne $result.output.sha256) {
+  throw "Hero checksum mismatch"
+}
+$result
+```
+
+The client retrieves and verifies the PNG, then writes it to the new output file. Save
+the receipt and checksum with the artifact. For an ambiguous response or interrupted
+download, query the same attempt. If it succeeded and the output is still within its
+download window, retrieve it from the same Worker by output ID and verify its SHA-256
+against the returned status.
+
+```powershell
+$status = python -B ai/design-worker/client.py status --attempt $attempt --epoch $caps.workerEpoch |
+  ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Worker status check failed" }
+if ($status.state -eq "SUCCEEDED") {
+  $recovered = Join-Path $run recovered-hero.png
+  Invoke-WebRequest -MaximumRedirection 0 -Uri (
+    "$env:RECUT_DESIGN_WORKER_URL/worker/v1/jobs/$attempt/outputs/$($status.output.id)") -Headers @{
+    Authorization = "Bearer $env:RECUT_DESIGN_WORKER_TOKEN"
+    "X-Worker-Epoch" = $caps.workerEpoch
+  } -OutFile $recovered
+  if ((Get-FileHash -Algorithm SHA256 $recovered).Hash.ToLowerInvariant() -ne $status.output.sha256) {
+    throw "Recovered Hero checksum mismatch"
+  }
+}
+```
+
+Black Forest Labs publishes the checkpoint under its FLUX Kommunity License v1.0.
+Commercial generation is subject to the Qualifying User threshold (under US$5 million
+in gross annualized revenue including affiliates) and its output review or filtering
+and applicable disclosure conditions. Confirm the organization's entitlement, gated
+access, and intended hosted use before release.
+[Model card](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy)
+[Pinned license](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51/LICENSE.md)
