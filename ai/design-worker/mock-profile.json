@@ -1,0 +1,604 @@
+{
+  "evidence": "SYNTHETIC",
+  "source": "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_flux2_klein_image_edit_4b_distilled.json",
+  "comfyRevision": "synthetic-no-gpu",
+  "workflowVersion": "mock-comfy-flux2-image.v1",
+  "minFreeMiB": 1,
+  "capabilities": {
+    "id": "mock-flux-image-v1",
+    "runtimeRevision": "mock-comfy-flux2-image-v1",
+    "maxReferences": 2,
+    "maxConcurrency": 1,
+    "maxPromptBytes": 2800,
+    "maxReferenceBytes": 2097152,
+    "maxTotalReferenceBytes": 4194304,
+    "maxOutputBytes": 16777216,
+    "sizes": [
+      {
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "cancellation": "QUEUED",
+    "workflowDigest": "18b902538682071acc15f2f0d2688a308e3feab372b1e0be0b13c530b5b3c44a",
+    "modelDigest": "8f62c363a88d64efbf98d743bebfc0ae52b90628c6826c3858acffb137d6a2ad"
+  },
+  "settings": {
+    "steps": 4,
+    "guidance": 1,
+    "sampler": "euler",
+    "scheduler": "flux2"
+  },
+  "models": {
+    "diffusion": {
+      "path": "diffusion_models/synthetic-diffusion.safetensors",
+      "sizeBytes": 1,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": "synthetic-only",
+      "quantization": "none"
+    },
+    "text_encoder": {
+      "path": "text_encoders/synthetic-encoder.safetensors",
+      "sizeBytes": 1,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "revision": "synthetic-only",
+      "quantization": "none"
+    },
+    "vae": {
+      "path": "vae/synthetic-vae.safetensors",
+      "sizeBytes": 1,
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "revision": "synthetic-only",
+      "quantization": "none"
+    }
+  },
+  "templates": {
+    "1": {
+      "graph": {
+        "1": {
+          "class_type": "UNETLoader",
+          "inputs": {
+            "unet_name": "synthetic-diffusion.safetensors",
+            "weight_dtype": "default"
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "synthetic-encoder.safetensors",
+            "type": "flux2",
+            "device": "default"
+          }
+        },
+        "3": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "synthetic-vae.safetensors"
+          }
+        },
+        "4": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "5": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "4",
+              0
+            ]
+          }
+        },
+        "6": {
+          "class_type": "RandomNoise",
+          "inputs": {
+            "noise_seed": 42
+          }
+        },
+        "7": {
+          "class_type": "KSamplerSelect",
+          "inputs": {
+            "sampler_name": "euler"
+          }
+        },
+        "8": {
+          "class_type": "Flux2Scheduler",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "steps": 4
+          }
+        },
+        "9": {
+          "class_type": "EmptyFlux2LatentImage",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "batch_size": 1
+          }
+        },
+        "10": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "fixture1.jpg"
+          }
+        },
+        "11": {
+          "class_type": "VAEEncode",
+          "inputs": {
+            "pixels": [
+              "10",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "12": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "4",
+              0
+            ],
+            "latent": [
+              "11",
+              0
+            ]
+          }
+        },
+        "13": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "5",
+              0
+            ],
+            "latent": [
+              "11",
+              0
+            ]
+          }
+        },
+        "18": {
+          "class_type": "CFGGuider",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "positive": [
+              "12",
+              0
+            ],
+            "negative": [
+              "13",
+              0
+            ],
+            "cfg": 1
+          }
+        },
+        "19": {
+          "class_type": "SamplerCustomAdvanced",
+          "inputs": {
+            "noise": [
+              "6",
+              0
+            ],
+            "guider": [
+              "18",
+              0
+            ],
+            "sampler": [
+              "7",
+              0
+            ],
+            "sigmas": [
+              "8",
+              0
+            ],
+            "latent_image": [
+              "9",
+              0
+            ]
+          }
+        },
+        "20": {
+          "class_type": "VAEDecode",
+          "inputs": {
+            "samples": [
+              "19",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "21": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "20",
+              0
+            ],
+            "filename_prefix": "recut_fixture"
+          }
+        }
+      },
+      "output": "21",
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "6",
+            "noise_seed"
+          ]
+        ],
+        "width": [
+          [
+            "8",
+            "width"
+          ],
+          [
+            "9",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "8",
+            "height"
+          ],
+          [
+            "9",
+            "height"
+          ]
+        ],
+        "steps": [
+          [
+            "8",
+            "steps"
+          ]
+        ],
+        "sampler": [
+          [
+            "7",
+            "sampler_name"
+          ]
+        ],
+        "guidance": [
+          [
+            "18",
+            "cfg"
+          ]
+        ],
+        "output": [
+          [
+            "21",
+            "filename_prefix"
+          ]
+        ],
+        "reference1": [
+          [
+            "10",
+            "image"
+          ]
+        ]
+      }
+    },
+    "2": {
+      "graph": {
+        "1": {
+          "class_type": "UNETLoader",
+          "inputs": {
+            "unet_name": "synthetic-diffusion.safetensors",
+            "weight_dtype": "default"
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "synthetic-encoder.safetensors",
+            "type": "flux2",
+            "device": "default"
+          }
+        },
+        "3": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "synthetic-vae.safetensors"
+          }
+        },
+        "4": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "5": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "4",
+              0
+            ]
+          }
+        },
+        "6": {
+          "class_type": "RandomNoise",
+          "inputs": {
+            "noise_seed": 42
+          }
+        },
+        "7": {
+          "class_type": "KSamplerSelect",
+          "inputs": {
+            "sampler_name": "euler"
+          }
+        },
+        "8": {
+          "class_type": "Flux2Scheduler",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "steps": 4
+          }
+        },
+        "9": {
+          "class_type": "EmptyFlux2LatentImage",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "batch_size": 1
+          }
+        },
+        "10": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "fixture1.jpg"
+          }
+        },
+        "11": {
+          "class_type": "VAEEncode",
+          "inputs": {
+            "pixels": [
+              "10",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "12": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "4",
+              0
+            ],
+            "latent": [
+              "11",
+              0
+            ]
+          }
+        },
+        "13": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "5",
+              0
+            ],
+            "latent": [
+              "11",
+              0
+            ]
+          }
+        },
+        "14": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "fixture2.jpg"
+          }
+        },
+        "15": {
+          "class_type": "VAEEncode",
+          "inputs": {
+            "pixels": [
+              "14",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "16": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "12",
+              0
+            ],
+            "latent": [
+              "15",
+              0
+            ]
+          }
+        },
+        "17": {
+          "class_type": "ReferenceLatent",
+          "inputs": {
+            "conditioning": [
+              "13",
+              0
+            ],
+            "latent": [
+              "15",
+              0
+            ]
+          }
+        },
+        "18": {
+          "class_type": "CFGGuider",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "positive": [
+              "16",
+              0
+            ],
+            "negative": [
+              "17",
+              0
+            ],
+            "cfg": 1
+          }
+        },
+        "19": {
+          "class_type": "SamplerCustomAdvanced",
+          "inputs": {
+            "noise": [
+              "6",
+              0
+            ],
+            "guider": [
+              "18",
+              0
+            ],
+            "sampler": [
+              "7",
+              0
+            ],
+            "sigmas": [
+              "8",
+              0
+            ],
+            "latent_image": [
+              "9",
+              0
+            ]
+          }
+        },
+        "20": {
+          "class_type": "VAEDecode",
+          "inputs": {
+            "samples": [
+              "19",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "21": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "20",
+              0
+            ],
+            "filename_prefix": "recut_fixture"
+          }
+        }
+      },
+      "output": "21",
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "6",
+            "noise_seed"
+          ]
+        ],
+        "width": [
+          [
+            "8",
+            "width"
+          ],
+          [
+            "9",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "8",
+            "height"
+          ],
+          [
+            "9",
+            "height"
+          ]
+        ],
+        "steps": [
+          [
+            "8",
+            "steps"
+          ]
+        ],
+        "sampler": [
+          [
+            "7",
+            "sampler_name"
+          ]
+        ],
+        "guidance": [
+          [
+            "18",
+            "cfg"
+          ]
+        ],
+        "output": [
+          [
+            "21",
+            "filename_prefix"
+          ]
+        ],
+        "reference1": [
+          [
+            "10",
+            "image"
+          ]
+        ],
+        "reference2": [
+          [
+            "14",
+            "image"
+          ]
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,329 @@
+{
+  "evidence": "SYNTHETIC_PLAN_FROM_REPOSITORY_DEMO_LABELS",
+  "historicalRun": "The Cell 13/14 configuration is unverified. This fixture has independently authored inputs.",
+  "primaryMediaId": "fixture-serum031",
+  "context": {
+    "generationId": "fixture-good-molecules-botanical",
+    "snapshotDigest": "6127171637fdb5c200cf82148ae70c404a4f4cc00e6252785b6c10d850116f36",
+    "profile": {
+      "id": "fixture-gm-profile",
+      "projectId": "p_1",
+      "productId": "prd_1",
+      "version": 1,
+      "facts": {
+        "name": "Discoloration Correcting Serum",
+        "brand": "Good Molecules",
+        "category": "Skincare",
+        "summary": "Serum skincare for the local visual fixture.",
+        "benefits": [],
+        "usps": [],
+        "ingredients": [],
+        "claims": [],
+        "useCases": [],
+        "evidence": [],
+        "missingFields": []
+      },
+      "provenance": {
+        "provider": "fake",
+        "modelVersion": "synthetic-fixture",
+        "promptVersion": "template_1",
+        "configurationVersion": "design-local-baseline-v1",
+        "inputDigest": "6127171637fdb5c200cf82148ae70c404a4f4cc00e6252785b6c10d850116f36",
+        "simulated": true,
+        "createdAt": "2026-12-15T10:00:00Z"
+      },
+      "status": "approved",
+      "confirmedAt": "2026-12-15T10:00:00Z"
+    },
+    "visualProfileId": "vp_1",
+    "visualFacts": [
+      {
+        "factId": "visual-1",
+        "field": "container",
+        "value": "amber dropper bottle"
+      },
+      {
+        "factId": "visual-2",
+        "field": "cap",
+        "value": "white dropper cap"
+      }
+    ],
+    "approvedFacts": [],
+    "settings": {
+      "themeId": "botanical-editorial",
+      "requestedRoles": [
+        "hero",
+        "packaging",
+        "lifestyle",
+        "artistic",
+        "texture"
+      ],
+      "includeContent": true,
+      "locale": "vi-VN",
+      "platform": "instagram",
+      "objective": "awareness"
+    }
+  },
+  "plan": {
+    "generationId": "fixture-good-molecules-botanical",
+    "concept": "Quiet editorial product photography with a botanical light treatment.",
+    "theme": {
+      "themeId": "botanical-editorial",
+      "themeRevision": 1,
+      "mood": "Warm daylight",
+      "palette": [
+        "#F5E9D6",
+        "#59694C"
+      ],
+      "materials": [
+        "limestone",
+        "ceramic"
+      ],
+      "lighting": "Filtered daylight",
+      "composition": "Keep shadows clear of the product label."
+    },
+    "assets": [
+      {
+        "slotId": "hero",
+        "requestedRole": "hero",
+        "effectiveRole": "hero",
+        "scene": "Place one upright bottle on a limestone pedestal.",
+        "framing": "Frontal medium close-up.",
+        "lighting": "Soft window sidelight.",
+        "requiredObjects": [
+          {
+            "name": "bottle",
+            "count": 1
+          }
+        ],
+        "props": [],
+        "preferredReferences": [
+          "ALTERNATE"
+        ],
+        "requiredReferences": [
+          "FRONT"
+        ]
+      },
+      {
+        "slotId": "packaging",
+        "requestedRole": "packaging",
+        "effectiveRole": "packaging",
+        "scene": "Place one bottle beside the verified matching retail carton.",
+        "framing": "Three-quarter tabletop composition.",
+        "lighting": "Diffused morning light.",
+        "requiredObjects": [
+          {
+            "name": "bottle",
+            "count": 1
+          },
+          {
+            "name": "retail carton",
+            "count": 1
+          }
+        ],
+        "props": [],
+        "preferredReferences": [
+          "PACKAGING"
+        ],
+        "requiredReferences": [
+          "FRONT",
+          "PACKAGING"
+        ]
+      },
+      {
+        "slotId": "lifestyle",
+        "requestedRole": "lifestyle",
+        "effectiveRole": "lifestyle",
+        "scene": "Frame one natural hand near the upright bottle without implying application.",
+        "framing": "Shelf-height composition.",
+        "lighting": "Soft window light.",
+        "requiredObjects": [
+          {
+            "name": "bottle",
+            "count": 1
+          },
+          {
+            "name": "hand",
+            "count": 1
+          }
+        ],
+        "props": [],
+        "preferredReferences": [
+          "HUMAN_SCALE"
+        ],
+        "requiredReferences": [
+          "FRONT",
+          "HUMAN_SCALE"
+        ]
+      },
+      {
+        "slotId": "artistic",
+        "requestedRole": "artistic",
+        "effectiveRole": "artistic",
+        "scene": "Stage the bottle within sculptural leaf shadows.",
+        "framing": "Off-center view.",
+        "lighting": "Defined leaf shadows.",
+        "requiredObjects": [
+          {
+            "name": "bottle",
+            "count": 1
+          }
+        ],
+        "props": [],
+        "preferredReferences": [
+          "ALTERNATE"
+        ],
+        "requiredReferences": [
+          "FRONT"
+        ]
+      },
+      {
+        "slotId": "texture",
+        "requestedRole": "texture",
+        "effectiveRole": "texture",
+        "scene": "Photograph one bottle beside one verified serum swipe on ceramic.",
+        "framing": "Oblique macro view.",
+        "lighting": "Raking light.",
+        "requiredObjects": [
+          {
+            "name": "bottle",
+            "count": 1
+          },
+          {
+            "name": "swipe",
+            "count": 1
+          }
+        ],
+        "props": [],
+        "preferredReferences": [
+          "TEXTURE"
+        ],
+        "requiredReferences": [
+          "FRONT",
+          "TEXTURE"
+        ]
+      }
+    ]
+  },
+  "references": [
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum031.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 57889,
+      "derivativeAssetId": "fixture-serum031",
+      "derivativeSha256": "a3a188008bde09c0423625bf3d889026720bce7bf19853f651c4e55662604110",
+      "metadata": {
+        "mediaId": "fixture-serum031",
+        "sha256": "a3a188008bde09c0423625bf3d889026720bce7bf19853f651c4e55662604110",
+        "roles": [
+          "FRONT"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum032.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 221394,
+      "derivativeAssetId": "fixture-serum032",
+      "derivativeSha256": "be8021d809f3d448f694805948c4ef3cd46e3cf6ddf1ac2836284730c6d16455",
+      "metadata": {
+        "mediaId": "fixture-serum032",
+        "sha256": "be8021d809f3d448f694805948c4ef3cd46e3cf6ddf1ac2836284730c6d16455",
+        "roles": [
+          "APPLICATOR"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum033.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 26044,
+      "derivativeAssetId": "fixture-serum033",
+      "derivativeSha256": "32c580e80885811d18492121345d9ca509072420cc88aaae803962bd32b97648",
+      "metadata": {
+        "mediaId": "fixture-serum033",
+        "sha256": "32c580e80885811d18492121345d9ca509072420cc88aaae803962bd32b97648",
+        "roles": [
+          "TEXTURE"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum034.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 74272,
+      "derivativeAssetId": "fixture-serum034",
+      "derivativeSha256": "2b30a21ebf8751163c041fba2657080dbeb5f68620d044f229fbef193359a028",
+      "metadata": {
+        "mediaId": "fixture-serum034",
+        "sha256": "2b30a21ebf8751163c041fba2657080dbeb5f68620d044f229fbef193359a028",
+        "roles": [
+          "UNCLASSIFIED"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum035.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 47130,
+      "derivativeAssetId": "fixture-serum035",
+      "derivativeSha256": "07e1c6903605a7a6bb58589fe6b5b8786884c84fd1a494175a5ef3a38c2c3a33",
+      "metadata": {
+        "mediaId": "fixture-serum035",
+        "sha256": "07e1c6903605a7a6bb58589fe6b5b8786884c84fd1a494175a5ef3a38c2c3a33",
+        "roles": [
+          "ALTERNATE"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum036.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 32902,
+      "derivativeAssetId": "fixture-serum036",
+      "derivativeSha256": "a23600749a4a3514a2069269bfe867afedc161a0350f779f785d8b64849350b2",
+      "metadata": {
+        "mediaId": "fixture-serum036",
+        "sha256": "a23600749a4a3514a2069269bfe867afedc161a0350f779f785d8b64849350b2",
+        "roles": [
+          "PACKAGING"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    },
+    {
+      "path": "public/mock-media/design-generation/good-molecules/refs/serum037.jpg",
+      "mime": "image/jpeg",
+      "sizeBytes": 127569,
+      "derivativeAssetId": "fixture-serum037",
+      "derivativeSha256": "f176862e0cdd3f3b9abe65d29865c0e5818083b1f57321baabe4022b62cc01bd",
+      "metadata": {
+        "mediaId": "fixture-serum037",
+        "sha256": "f176862e0cdd3f3b9abe65d29865c0e5818083b1f57321baabe4022b62cc01bd",
+        "roles": [
+          "HUMAN_SCALE"
+        ],
+        "identityMatch": "MATCH",
+        "quality": "USABLE",
+        "evidence": []
+      }
+    }
+  ]
+}
