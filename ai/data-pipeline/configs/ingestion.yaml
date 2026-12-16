@@ -1,0 +1,32 @@
+# ReCut Incremental Dataset Engineering Pipeline (IDEP) — Phase 2 Ingestion Configuration
+# IMPORTANT: Never store API keys, tokens, passwords, or secrets in this file.
+
+ingestion_version: "1.0.0"
+bundle_schema_version: "1.0.0"
+
+sources:
+  codex:
+    default_root: "outputs/design-generation-d2/codex_acquisition_v1"
+    default_namespace: "codex_acquisition_v1"
+  colab:
+    default_namespace_prefix: "colab"
+  manual:
+    default_namespace_prefix: "manual"
+
+bronze_storage:
+  objects_dir: "bronze/objects/sha256"
+  manifests_dir: "bronze/ingestion_manifests"
+  receipts_dir: "bronze/receipts"
+  min_free_disk_bytes: 536870912 # 512 MiB safety floor beyond batch payload
+
+validation:
+  verify_image_decode: true
+  verify_image_dimensions: true
+  require_success_marker_for_colab: true
+  allow_partial_ingestion: false
+
+reconciliation:
+  # Never silently overwrite conflicting canonical records or auto-merge on brand+name alone
+  conflict_policy: "record_and_preserve"
+  auto_merge_on_brand_name: false
+
