@@ -1,0 +1,451 @@
+# ReCut Incremental Dataset Engineering Pipeline (IDEP)
+# Annotation Taxonomy V1 — 3 Levels, 10 Groups
+# Strictly separates dataset_management fields from training_conditioning fields.
+
+taxonomy_version: "1.0.0"
+supported_major_versions:
+  - 1
+
+levels:
+  level_1_product:
+    entity_type: product
+    description: "SKU- and product-level classification, identity, and physical attributes."
+    groups:
+      group_01_product_classification:
+        field_purpose: training_conditioning
+        fields:
+          category:
+            controlled_vocabulary:
+              - serum
+              - moisturizer
+              - sunscreen
+              - cleanser
+              - toner
+              - essence
+              - oil
+              - mask
+              - eye_cream
+              - other
+              - unknown
+          subtype:
+            extensible_normalized: true
+            examples:
+              - vitamin_c_serum
+              - niacinamide_serum
+              - hyaluronic_serum
+              - retinol_serum
+              - gel_moisturizer
+              - barrier_cream
+              - fluid_sunscreen
+              - mineral_sunscreen
+          formulation:
+            extensible_normalized: true
+            examples:
+              - water_based
+              - oil_based
+              - emulsion
+              - gel
+              - cream
+              - milk
+              - mist
+              - balm
+      group_02_product_identity:
+        field_purpose: dataset_management
+        fields:
+          brand:
+            type: string
+          product_name:
+            type: string
+          sku:
+            type: string
+          product_family:
+            type: string
+          volume:
+            type: string
+          packaging_version:
+            type: string
+      group_03_physical_attributes:
+        field_purpose: training_conditioning
+        fields:
+          container_type:
+            extensible_normalized: true
+            examples:
+              - dropper_bottle
+              - pump_bottle
+              - airless_pump
+              - squeeze_tube
+              - jar
+              - spray_bottle
+              - ampoule
+              - stick
+          geometry:
+            extensible_normalized: true
+            examples:
+              - cylindrical
+              - pear_shaped
+              - rectangular
+              - tapered
+              - spherical
+              - oval
+          material:
+            extensible_normalized: true
+            examples:
+              - clear_glass
+              - frosted_glass
+              - amber_glass
+              - tinted_glass
+              - matte_plastic
+              - glossy_plastic
+              - aluminum
+              - paperboard
+          color:
+            extensible_normalized: true
+            examples:
+              - clear
+              - white
+              - amber
+              - pink
+              - blue
+              - green
+              - gold
+              - silver
+              - beige
+          label_attributes:
+            extensible_normalized: true
+            examples:
+              - minimalist_typography
+              - serif_typography
+              - bilingual_label
+              - metallic_foil
+              - wrapped_paper_label
+              - direct_screen_print
+              - clinical_grid_label
+          cap_and_applicator:
+            extensible_normalized: true
+            examples:
+              - glass_pipette_dropper
+              - pump_nozzle
+              - screw_cap
+              - flip_top_cap
+              - twist_cap
+              - spatula
+              - rollerball
+
+  level_2_image:
+    entity_type: asset
+    description: "Image-level view, semantic role, creative theme, visual/object attributes, and quality gates."
+    groups:
+      group_04_reference_view_and_product_state:
+        field_purpose: training_conditioning
+        fields:
+          reference_view:
+            controlled_vocabulary:
+              - front
+              - angled
+              - side
+              - back
+              - top
+              - detail
+              - packaging
+              - open_state
+              - texture
+              - unknown
+          camera_angle:
+            controlled_vocabulary:
+              - eye_level
+              - slightly_high
+              - high_angle
+              - top_down
+              - low_angle
+              - macro_closeup
+              - unknown
+          shot_scale:
+            controlled_vocabulary:
+              - extreme_closeup
+              - closeup
+              - medium_closeup
+              - medium
+              - wide
+              - unknown
+          product_visibility:
+            controlled_vocabulary:
+              - full_unobstructed
+              - partial_occluded
+              - label_cropped
+              - texture_only
+              - packaging_only
+              - unknown
+      group_05_semantic_role:
+        field_purpose: training_conditioning
+        fields:
+          primary_role:
+            controlled_vocabulary:
+              - hero
+              - packaging
+              - human_cameo
+              - artistic
+              - texture
+          secondary_roles:
+            list_of_controlled_vocabulary:
+              - hero
+              - packaging
+              - human_cameo
+              - artistic
+              - texture
+      group_06_creative_theme:
+        field_purpose: training_conditioning
+        fields:
+          primary_theme:
+            controlled_vocabulary:
+              - sculptural_luxury
+              - optical_art
+              - botanical_editorial
+              - abstract_liquid
+              - clinical_science
+              - modern_bold
+              - hybrid
+              - other
+              - unclassified
+          secondary_themes:
+            list_of_controlled_vocabulary:
+              - sculptural_luxury
+              - optical_art
+              - botanical_editorial
+              - abstract_liquid
+              - clinical_science
+              - modern_bold
+              - hybrid
+              - other
+              - unclassified
+      group_07_visual_attributes:
+        field_purpose: training_conditioning
+        extensible_normalized_vocabularies:
+          background:
+            - seamless_white
+            - studio_neutral
+            - stone_pedestal
+            - marble_surface
+            - water_surface
+            - frosted_acrylic
+            - botanical_backdrop
+            - bathroom_vanity
+            - gradient_studio
+            - shadow_play_wall
+          materials:
+            - travertine
+            - marble
+            - clear_acrylic
+            - brushed_metal
+            - satin_fabric
+            - ceramic
+            - water_droplets
+            - gel_swatch
+            - glass_prism
+          props:
+            - botanical_leaves
+            - citrus_slice
+            - water_ripples
+            - geometric_plinth
+            - glass_blocks
+            - mirror_slab
+            - silk_ribbon
+            - laboratory_glassware
+            - none
+          lighting:
+            - soft_diffused_studio
+            - hard_directional_sunlight
+            - caustic_refraction
+            - rim_backlit
+            - high_key_clinical
+            - warm_golden_hour
+            - dramatic_chiaroscuro
+          composition:
+            - centered_hero
+            - rule_of_thirds
+            - diagonal_dynamic
+            - flat_lay
+            - symmetrical_pedestal
+            - floating_levitation
+            - macro_detail
+          color_palette:
+            - clinical_white_silver
+            - warm_neutrals
+            - pastel_pink
+            - botanical_green
+            - ocean_blue
+            - amber_gold
+            - monochrome_dark
+            - vibrant_citrus
+          visual_effects:
+            - water_splash
+            - serum_droplet_trail
+            - prism_caustics
+            - condensation_beads
+            - soft_shadow_projection
+            - reflective_surface
+            - motion_blur_subtle
+            - none
+          depth_of_field:
+            - shallow_bokeh
+            - medium_product_sharp
+            - deep_everything_sharp
+          style_tags:
+            - luxury_editorial
+            - clean_beauty
+            - dermatological_clinical
+            - glossy_commercial
+            - minimalist_korean
+            - avant_garde_still_life
+      group_08_object_and_human_attributes:
+        field_purpose: training_conditioning
+        fields:
+          product_count:
+            type: integer
+            minimum: 0
+          box_count:
+            type: integer
+            minimum: 0
+          applicator_count:
+            type: integer
+            minimum: 0
+          product_state:
+            controlled_vocabulary:
+              - sealed_closed
+              - cap_removed
+              - dropper_drawn
+              - dispensing_liquid
+              - boxed
+              - swatch_displayed
+              - mixed
+              - unknown
+          human_presence:
+            controlled_vocabulary:
+              - none
+              - hand_only
+              - partial_face_or_body
+              - full_portrait
+              - unknown
+          face_visibility:
+            controlled_vocabulary:
+              - none
+              - partial
+              - full
+              - unknown
+          hand_visibility:
+            controlled_vocabulary:
+              - none
+              - holding_product
+              - applying_product
+              - background_hand
+              - unknown
+          product_interaction:
+            controlled_vocabulary:
+              - none
+              - holding_bottle
+              - squeezing_dropper
+              - applying_to_skin
+              - unboxing
+              - unknown
+      group_09_quality_annotations:
+        field_purpose: dataset_management
+        fields:
+          domain_validity:
+            controlled_vocabulary:
+              - valid
+              - borderline
+              - invalid
+              - unknown
+          promotional_overlay:
+            controlled_vocabulary:
+              - none
+              - minor_badge
+              - heavy_text_overlay
+              - unknown
+          external_watermark:
+            controlled_vocabulary:
+              - none
+              - present
+              - unknown
+          label_readability:
+            controlled_vocabulary:
+              - crisp_legible
+              - partially_legible
+              - illegible
+              - not_applicable
+              - unknown
+          sharpness:
+            controlled_vocabulary:
+              - sharp
+              - acceptable
+              - soft_blurry
+              - unknown
+          aesthetic_suitability:
+            controlled_vocabulary:
+              - high
+              - medium
+              - low
+              - unknown
+          commercial_suitability:
+            controlled_vocabulary:
+              - suitable
+              - borderline
+              - unsuitable
+              - unknown
+          duplicate_status:
+            controlled_vocabulary:
+              - unique
+              - exact_duplicate
+              - near_duplicate
+              - unknown
+          synthetic_status:
+            controlled_vocabulary:
+              - real_photo
+              - cgi_render
+              - ai_generated
+              - unverified
+              - unknown
+          quality_decision:
+            controlled_vocabulary:
+              - accept
+              - review_required
+              - quarantine
+              - reject
+              - pending
+
+  level_3_pair:
+    entity_type: pair
+    description: "Reference-to-target relationship, identity preservation constraints, and training conditioning text."
+    groups:
+      group_10_reference_target_relationship:
+        management_fields:
+          - identity_consistency
+        conditioning_fields:
+          - preserved_attributes
+          - changed_attributes
+          - identity_constraints
+          - object_relationships
+          - product_state_transitions
+          - target_caption
+          - training_instruction
+        fields:
+          identity_consistency:
+            controlled_vocabulary:
+              - exact_sku_match
+              - same_family_minor_variant
+              - uncertain
+              - mismatch
+              - unknown
+          preserved_attributes:
+            extensible_normalized_list: true
+          changed_attributes:
+            extensible_normalized_list: true
+          identity_constraints:
+            extensible_normalized_list: true
+          object_relationships:
+            extensible_normalized_list: true
+          product_state_transitions:
+            extensible_normalized_list: true
+          target_caption:
+            type: string
+          training_instruction:
+            type: string

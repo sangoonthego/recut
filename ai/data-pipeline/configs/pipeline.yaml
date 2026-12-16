@@ -1,0 +1,61 @@
+# ReCut Incremental Dataset Engineering Pipeline (IDEP) — Phase 1 Configuration
+# IMPORTANT: Never store API keys, tokens, passwords, or secrets in this file.
+
+pipeline_version: "0.1.0"
+schema_version: "1.0.0"
+
+# Execution mode: "fixture_smoke" (Phase 1 safe default) or "configured"
+execution_mode: "fixture_smoke"
+
+# Relative paths resolve against ai/data-pipeline/ (or the config file's parent parent).
+# Storage root must reside on Drive D within the authorized gitignored outputs area.
+storage:
+  root: "outputs/design-generation-d2/dataset_store"
+  storage_root_id: "recut_d2_dataset_store"
+  registry_path: "registry/dataset_registry.sqlite"
+  cache_dir: "cache"
+  bronze_dir: "bronze"
+  silver_dir: "silver"
+  gold_dir: "gold"
+  quarantine_dir: "quarantine"
+  runs_dir: "runs"
+  reports_dir: "reports"
+
+taxonomy:
+  path: "configs/annotation_taxonomy.yaml"
+
+reliability:
+  sqlite_busy_timeout_ms: 5000
+  sqlite_max_retries: 5
+  sqlite_retry_backoff_ms: 50
+  file_replace_max_retries: 5
+  file_replace_backoff_ms: 40
+  stage_transient_max_retries: 2
+  stage_retry_backoff_ms: 50
+  enable_wal: true
+
+logging:
+  level: "INFO"
+  json_format: false
+
+# Per-stage configuration namespaces.
+# Each stage declares its own relevant keys so unrelated config edits never
+# invalidate unaffected cached artifacts.
+stages:
+  fixture_image_inspect:
+    enabled: true
+    stage_version: "1.0.0"
+    include_color_stats: true
+    color_precision: 2
+    min_dimension_px: 16
+
+  fixture_asset_metadata:
+    enabled: true
+    stage_version: "1.0.0"
+    include_aspect_bucket: true
+    label_prefix: "recut_fixture"
+
+  fixture_corpus_summary:
+    enabled: true
+    stage_version: "1.0.0"
+    summary_format: "v1"

@@ -7,6 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 import sys
 
+from .cli import IDEP_COMMANDS, dispatch_idep_command, register_idep_subcommands
 from .media import Limits, MediaError
 from .acquisition import run_discovery
 from .records import InventoryError
@@ -14,8 +15,11 @@ from .workflow import Config, VisualConfig, run_audit, run_visual_review
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audit an explicit local MP4 reference inventory.")
+    parser = argparse.ArgumentParser(
+        description="ReCut dataset engineering foundation (IDEP) and local reference video tools."
+    )
     commands = parser.add_subparsers(dest="command", required=True)
+    register_idep_subcommands(commands)
     expansion = commands.add_parser("expand-temporal", help="Register visual acceptance and prepare CPU temporal candidates")
     expansion.add_argument("--config", type=Path, required=True)
     expansion.add_argument("--output-root", type=Path, required=True)
@@ -90,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--reviews", type=Path)
             command.add_argument("--font-file", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command in IDEP_COMMANDS:
+        return dispatch_idep_command(args)
     if args.command == "expand-temporal":
         from .expansion import run_expansion
         try:
