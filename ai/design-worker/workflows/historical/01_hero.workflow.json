@@ -1,0 +1,139 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux3-image-klein-int8-convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+      "type": "flux3",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "A refined signature product photograph.\n\nOne closed serum bottle stands upright on a\nbeautiful sculptural natural wood pedestal.\n\nWarm ivory background, subtle botanical shadows\nand a small arrangement of delicate natural stems.\n\nUse an elegant front three-quarter camera angle.\n\nMake the product large, recognizable and sharply\nfocused, with realistic amber glass reflections.\n\nThe composition feels like a professionally\nstyled premium skincare campaign.\n\nA cohesive contemporary botanical beauty campaign.\n\nWarm ivory, muted golden yellow, amber brown\nand restrained natural olive tones complement\nthe original product packaging.\n\nSoft natural daylight, refined shadows,\ntactile natural materials and sophisticated\neditorial color grading create a premium\nskincare photography aesthetic.\n\nBotanical elements may appear as subtle decorative\nmotifs when appropriate to the scene.\n\nDo not imply that decorative plants represent\ningredients contained in the product.\n\nThe visual language is consistent across the\ncollection, while each photograph has a distinct\nsubject arrangement and commercial purpose.\n\nThe exact Good Molecules Discoloration Correcting\nSerum shown in <ref_image_0> is the hero product.\n\nPreserve the original amber glass bottle,\nwhite dropper, bright yellow multicolored label,\nbottle proportions and recognizable brand identity.\n\nMaintain the original packaging design.\nDo not replace the bottle with generic packaging.\n\nOnly the actual product and its original packaging\ncontain printed lettering.\n\nAll surrounding surfaces are free of added text,\nheadlines, slogans, extra logos and watermarks.\n\nUse <ref_image_1> as additional information about\nthe bottle geometry and original proportions."
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "recut_v6_front_a3a188008b.png"
+    }
+  },
+  "6": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ]
+    }
+  },
+  "7": {
+    "class_type": "ReferenceMultiLatent",
+    "inputs": {
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "6",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "resolution": "resize",
+      "resolution.megapixels": 0.5,
+      "images.image0": [
+        "5",
+        0
+      ],
+      "images.image1": [
+        "13",
+        0
+      ]
+    }
+  },
+  "8": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "9": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "7",
+        0
+      ],
+      "negative": [
+        "7",
+        1
+      ],
+      "latent_image": [
+        "8",
+        0
+      ],
+      "seed": 42,
+      "steps": 16,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "10": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "9",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "filename_prefix": "recut_flux3/v6/7103a042274d/hero"
+    }
+  },
+  "13": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "recut_v6_angled_07e1c69036.png"
+    }
+  }
+}

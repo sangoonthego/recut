@@ -1,0 +1,1066 @@
+{
+  "stage": "S2.3",
+  "status": "STATIC_COMPATIBILITY_PASS",
+  "created_at": "2026-12-16T08:23:12.639721+00:00",
+  "comfy_revision": "d01a94788a03b30ee1772a764e438686dcdc0408",
+  "torch": {
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "available": true,
+    "gpu": "Tesla T4"
+  },
+  "model_integrity": {
+    "repo_id": "black-forest-labs/flux-3-image-klein-comfy",
+    "revision": "09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51",
+    "created_at": "2026-12-16T08:09:04.924111+00:00",
+    "upstream_metadata_status": "AVAILABLE",
+    "upstream_verified_count": 3,
+    "model_count": 3,
+    "models": {
+      "diffusion_models/flux3-image-klein-int8-convrot.safetensors": {
+        "source": "/content/drive/MyDrive/Recut/creative_generation/cache/flux3_klein_int8/diffusion_models/flux3-image-klein-int8-convrot.safetensors",
+        "runtime_path": "/content/recut_design_runtime/models/diffusion_models/flux3-image-klein-int8-convrot.safetensors",
+        "size_bytes": 5827874779,
+        "sha256": "847d8933548afd93df4af2cac2498e70891bf28d9dae06d695f536992e168fe2",
+        "upstream_sha256": "847d8933548afd93df4af2cac2498e70891bf28d9dae06d695f536992e168fe2",
+        "status": "UPSTREAM_HASH_VERIFIED",
+        "elapsed_seconds": 154.07
+      },
+      "text_encoders/qwen3vl_4b_int8_convrot.safetensors": {
+        "source": "/content/drive/MyDrive/Recut/creative_generation/cache/flux3_klein_int8/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+        "runtime_path": "/content/recut_design_runtime/models/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+        "size_bytes": 4858559240,
+        "sha256": "32de113cbf8282b02cbff0794b637b9d6676da09314a1db5a30bcea9bf4ee01c",
+        "upstream_sha256": "32de113cbf8282b02cbff0794b637b9d6676da09314a1db5a30bcea9bf4ee01c",
+        "status": "UPSTREAM_HASH_VERIFIED",
+        "elapsed_seconds": 118.55
+      },
+      "vae/flux2-vae.safetensors": {
+        "source": "/content/drive/MyDrive/Recut/creative_generation/cache/flux3_klein_int8/vae/flux2-vae.safetensors",
+        "runtime_path": "/content/recut_design_runtime/models/vae/flux2-vae.safetensors",
+        "size_bytes": 336211292,
+        "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+        "upstream_sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+        "status": "UPSTREAM_HASH_VERIFIED",
+        "elapsed_seconds": 12.89
+      }
+    },
+    "elapsed_seconds": 298.75
+  },
+  "workflow_sha256": "80214b5624fd2a3043e92fac633e7763e21fcc7445c8c6799c5b8cee1062f3a8",
+  "historical_graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux3-image-klein-int8-convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+        "type": "flux3",
+        "device": "default"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "4": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "2",
+          0
+        ],
+        "text": "A refined signature product photograph.\n\nOne closed serum bottle stands upright on a\nbeautiful sculptural natural wood pedestal.\n\nWarm ivory background, subtle botanical shadows\nand a small arrangement of delicate natural stems.\n\nUse an elegant front three-quarter camera angle.\n\nMake the product large, recognizable and sharply\nfocused, with realistic amber glass reflections.\n\nThe composition feels like a professionally\nstyled premium skincare campaign.\n\nA cohesive contemporary botanical beauty campaign.\n\nWarm ivory, muted golden yellow, amber brown\nand restrained natural olive tones complement\nthe original product packaging.\n\nSoft natural daylight, refined shadows,\ntactile natural materials and sophisticated\neditorial color grading create a premium\nskincare photography aesthetic.\n\nBotanical elements may appear as subtle decorative\nmotifs when appropriate to the scene.\n\nDo not imply that decorative plants represent\ningredients contained in the product.\n\nThe visual language is consistent across the\ncollection, while each photograph has a distinct\nsubject arrangement and commercial purpose.\n\nThe exact Good Molecules Discoloration Correcting\nSerum shown in <ref_image_0> is the hero product.\n\nPreserve the original amber glass bottle,\nwhite dropper, bright yellow multicolored label,\nbottle proportions and recognizable brand identity.\n\nMaintain the original packaging design.\nDo not replace the bottle with generic packaging.\n\nOnly the actual product and its original packaging\ncontain printed lettering.\n\nAll surrounding surfaces are free of added text,\nheadlines, slogans, extra logos and watermarks.\n\nUse <ref_image_1> as additional information about\nthe bottle geometry and original proportions."
+      }
+    },
+    "5": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "recut_v6_front_a3a188008b.png"
+      }
+    },
+    "6": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "4",
+          0
+        ]
+      }
+    },
+    "7": {
+      "class_type": "ReferenceMultiLatent",
+      "inputs": {
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "6",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ],
+        "resolution": "resize",
+        "resolution.megapixels": 0.5,
+        "images.image0": [
+          "5",
+          0
+        ],
+        "images.image1": [
+          "13",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    "9": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "7",
+          0
+        ],
+        "negative": [
+          "7",
+          1
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 42,
+        "steps": 16,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "9",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "10",
+          0
+        ],
+        "filename_prefix": "recut_flux3/v6/7103a042274d/hero"
+      }
+    },
+    "13": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "recut_v6_angled_07e1c69036.png"
+      }
+    }
+  },
+  "reference_bindings": [
+    {
+      "index": 0,
+      "input": "images.image0",
+      "source_node": "5",
+      "filename": "recut_v6_front_a3a188008b.png"
+    },
+    {
+      "index": 1,
+      "input": "images.image1",
+      "source_node": "13",
+      "filename": "recut_v6_angled_07e1c69036.png"
+    }
+  ],
+  "required_node_schemas": {
+    "CLIPLoader": {
+      "input": {
+        "required": {
+          "clip_name": [
+            [
+              "qwen3vl_4b_int8_convrot.safetensors"
+            ]
+          ],
+          "type": [
+            [
+              "stable_diffusion",
+              "stable_cascade",
+              "sd3",
+              "stable_audio",
+              "mochi",
+              "ltxv",
+              "pixart",
+              "cosmos",
+              "lumina2",
+              "wan",
+              "hidream",
+              "chroma",
+              "ace",
+              "omnigen2",
+              "qwen_image",
+              "hunyuan_image",
+              "flux2",
+              "ovis",
+              "longcat_image",
+              "cogvideox",
+              "lens",
+              "pixeldit",
+              "ideogram4",
+              "boogu",
+              "krea2",
+              "joyimage",
+              "mage",
+              "minimax",
+              "yue2",
+              "flux3",
+              "moss_image",
+              "fibo2",
+              "pan2"
+            ]
+          ]
+        },
+        "optional": {
+          "device": [
+            [
+              "default",
+              "cpu"
+            ],
+            {
+              "advanced": true
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "clip_name",
+          "type"
+        ],
+        "optional": [
+          "device"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "CLIP"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "CLIP"
+      ],
+      "name": "CLIPLoader",
+      "display_name": "Load CLIP",
+      "description": "Recipes:\nsd: clip-l\nstable cascade: clip-g\nsd3: t5 xxl / clip-g / clip-l\nstable audio: t5 base\nmochi: t5 xxl\ncogvideox: t5 xxl (226-token padding)\ncosmos: old t5 xxl\nlumina2: gemma 2 2B\nwan: umt5 xxl\nhidream: llama-3.1 (Recommend) or t5\nomnigen2: qwen vl 2.5 3B\njoyimage: qwen3-vl 8B\nlens: gpt-oss-20b\npixeldit: gemma 2 2B elm\nminimax: MiniMax H3 Qwen3-VL or Music3 Qwen/RVQ\nflux3: qwen3-vl 4B\nfibo2: qwen3-vl 4B",
+      "python_module": "nodes",
+      "category": "model/loaders",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "search_aliases": []
+    },
+    "CLIPTextEncode": {
+      "input": {
+        "required": {
+          "text": [
+            "STRING",
+            {
+              "multiline": true,
+              "dynamicPrompts": true,
+              "tooltip": "The text to be encoded."
+            }
+          ],
+          "clip": [
+            "CLIP",
+            {
+              "tooltip": "The CLIP model used for encoding the text."
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "text",
+          "clip"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "CONDITIONING"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "CONDITIONING"
+      ],
+      "name": "CLIPTextEncode",
+      "display_name": "CLIP Text Encode (Prompt)",
+      "description": "Encodes a text prompt using a CLIP model into an embedding that can be used to guide the diffusion model towards generating specific images.",
+      "python_module": "nodes",
+      "category": "model/conditioning",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "output_tooltips": [
+        "A conditioning containing the embedded text used to guide the diffusion model."
+      ],
+      "search_aliases": [
+        "text",
+        "prompt",
+        "text prompt",
+        "positive prompt",
+        "negative prompt",
+        "encode text",
+        "text encoder",
+        "encode prompt"
+      ]
+    },
+    "ConditioningZeroOut": {
+      "input": {
+        "required": {
+          "conditioning": [
+            "CONDITIONING"
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "conditioning"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "CONDITIONING"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "CONDITIONING"
+      ],
+      "name": "ConditioningZeroOut",
+      "display_name": "Conditioning Zero Out",
+      "description": "",
+      "python_module": "nodes",
+      "category": "model/conditioning/transform",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "search_aliases": [
+        "null conditioning",
+        "clear conditioning"
+      ]
+    },
+    "EmptyFlux2LatentImage": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "default": 1024,
+              "min": 16,
+              "max": 16384,
+              "step": 16
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "default": 1024,
+              "min": 16,
+              "max": 16384,
+              "step": 16
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "default": 1,
+              "min": 1,
+              "max": 4096
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "width",
+          "height",
+          "batch_size"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "LATENT"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "LATENT"
+      ],
+      "output_tooltips": [
+        null
+      ],
+      "output_matchtypes": null,
+      "name": "EmptyFlux2LatentImage",
+      "display_name": "Empty Flux 2 Latent",
+      "description": "",
+      "python_module": "comfy_extras.nodes_flux",
+      "category": "model/latent/flux",
+      "output_node": false,
+      "deprecated": false,
+      "experimental": false,
+      "dev_only": false,
+      "api_node": false,
+      "price_badge": null,
+      "search_aliases": null,
+      "essentials_category": null,
+      "has_intermediate_output": false
+    },
+    "KSampler": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL",
+            {
+              "tooltip": "The model used for denoising the input latent."
+            }
+          ],
+          "seed": [
+            "INT",
+            {
+              "default": 0,
+              "min": 0,
+              "max": 18446744073709551615,
+              "control_after_generate": true,
+              "tooltip": "The random seed used for creating the noise."
+            }
+          ],
+          "steps": [
+            "INT",
+            {
+              "default": 20,
+              "min": 1,
+              "max": 10000,
+              "tooltip": "The number of steps used in the denoising process."
+            }
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "default": 8.0,
+              "min": 0.0,
+              "max": 100.0,
+              "step": 0.1,
+              "round": 0.01,
+              "tooltip": "The Classifier-Free Guidance scale balances creativity and adherence to the prompt. Higher values result in images more closely matching the prompt however too high values will negatively impact quality."
+            }
+          ],
+          "sampler_name": [
+            [
+              "euler",
+              "euler_cfg_pp",
+              "euler_ancestral",
+              "euler_ancestral_cfg_pp",
+              "heun",
+              "heunpp2",
+              "exp_heun_2_x0",
+              "exp_heun_2_x0_sde",
+              "dpm_2",
+              "dpm_2_ancestral",
+              "lms",
+              "ab3",
+              "dpm_fast",
+              "dpm_adaptive",
+              "dpmpp_2s_ancestral",
+              "dpmpp_2s_ancestral_cfg_pp",
+              "dpmpp_sde",
+              "dpmpp_sde_gpu",
+              "dpmpp_2m",
+              "dpmpp_2m_cfg_pp",
+              "dpmpp_2m_sde",
+              "dpmpp_2m_sde_gpu",
+              "dpmpp_2m_sde_heun",
+              "dpmpp_2m_sde_heun_gpu",
+              "dpmpp_3m_sde",
+              "dpmpp_3m_sde_gpu",
+              "ddpm",
+              "lcm",
+              "ipndm",
+              "ipndm_v",
+              "deis",
+              "cfgpp_ud10_ab",
+              "res_multistep",
+              "res_multistep_cfg_pp",
+              "res_multistep_ancestral",
+              "res_multistep_ancestral_cfg_pp",
+              "gradient_estimation",
+              "gradient_estimation_cfg_pp",
+              "er_sde",
+              "seeds_2",
+              "seeds_3",
+              "sa_solver",
+              "sa_solver_pece",
+              "ddim",
+              "uni_pc",
+              "uni_pc_bh2"
+            ],
+            {
+              "tooltip": "The algorithm used when sampling, this can affect the quality, speed, and style of the generated output."
+            }
+          ],
+          "scheduler": [
+            [
+              "simple",
+              "sgm_uniform",
+              "karras",
+              "exponential",
+              "ddim_uniform",
+              "beta",
+              "normal",
+              "linear_quadratic",
+              "kl_optimal"
+            ],
+            {
+              "tooltip": "The scheduler controls how noise is gradually removed to form the image."
+            }
+          ],
+          "positive": [
+            "CONDITIONING",
+            {
+              "tooltip": "The conditioning describing the attributes you want to include in the image."
+            }
+          ],
+          "negative": [
+            "CONDITIONING",
+            {
+              "tooltip": "The conditioning describing the attributes you want to exclude from the image."
+            }
+          ],
+          "latent_image": [
+            "LATENT",
+            {
+              "tooltip": "The latent image to denoise."
+            }
+          ],
+          "denoise": [
+            "FLOAT",
+            {
+              "default": 1.0,
+              "min": 0.0,
+              "max": 1.0,
+              "step": 0.01,
+              "tooltip": "The amount of denoising applied, lower values will maintain the structure of the initial image allowing for image to image sampling."
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "model",
+          "seed",
+          "steps",
+          "cfg",
+          "sampler_name",
+          "scheduler",
+          "positive",
+          "negative",
+          "latent_image",
+          "denoise"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "LATENT"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "LATENT"
+      ],
+      "name": "KSampler",
+      "display_name": "KSampler",
+      "description": "Uses the provided model, positive and negative conditioning to denoise the latent image.",
+      "python_module": "nodes",
+      "category": "model/sampling",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "output_tooltips": [
+        "The denoised latent."
+      ],
+      "search_aliases": [
+        "sampler",
+        "sample",
+        "generate",
+        "denoise",
+        "diffuse",
+        "txt2img",
+        "img2img"
+      ]
+    },
+    "LoadImage": {
+      "input": {
+        "required": {
+          "image": [
+            [
+              "example.png"
+            ],
+            {
+              "image_upload": true
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "image"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "IMAGE",
+        "MASK"
+      ],
+      "output_is_list": [
+        false,
+        false
+      ],
+      "output_name": [
+        "IMAGE",
+        "MASK"
+      ],
+      "name": "LoadImage",
+      "display_name": "Load Image",
+      "description": "",
+      "python_module": "nodes",
+      "category": "image",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "search_aliases": [
+        "load image",
+        "open image",
+        "import image",
+        "image input",
+        "upload image",
+        "read image",
+        "image loader"
+      ],
+      "essentials_category": "Basics"
+    },
+    "ReferenceMultiLatent": {
+      "input": {
+        "required": {
+          "positive": [
+            "CONDITIONING",
+            {}
+          ],
+          "resolution": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "keep resolution",
+                  "inputs": {
+                    "required": {}
+                  }
+                },
+                {
+                  "key": "resize",
+                  "inputs": {
+                    "required": {
+                      "megapixels": [
+                        "FLOAT",
+                        {
+                          "tooltip": "Target size of each reference image, preserving aspect ratio. 1.0 is about 1024 x 1024 pixels.",
+                          "default": 1.0,
+                          "min": 0.01,
+                          "max": 16.0,
+                          "step": 0.01
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "optional": {
+          "negative": [
+            "CONDITIONING",
+            {}
+          ],
+          "vae": [
+            "VAE",
+            {
+              "tooltip": "Reference images are ignored when no VAE is connected."
+            }
+          ],
+          "images": [
+            "COMFY_AUTOGROW_V3",
+            {
+              "template": {
+                "input": {
+                  "required": {},
+                  "optional": {
+                    "image": [
+                      "IMAGE",
+                      {}
+                    ]
+                  }
+                },
+                "prefix": "image",
+                "min": 1,
+                "max": 100
+              }
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "positive",
+          "resolution"
+        ],
+        "optional": [
+          "negative",
+          "vae",
+          "images"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "CONDITIONING",
+        "CONDITIONING",
+        "LATENT"
+      ],
+      "output_is_list": [
+        false,
+        false,
+        false
+      ],
+      "output_name": [
+        "positive",
+        "negative",
+        "empty_latent"
+      ],
+      "output_tooltips": [
+        null,
+        "Returns the positive output when negative conditioning is not connected.",
+        "First reference latent multiplied by 0.0, or a square empty latent at the selected resolution."
+      ],
+      "output_matchtypes": null,
+      "name": "ReferenceMultiLatent",
+      "display_name": "Set Reference Multi Latent",
+      "description": "Encodes reference images and appends their latents to positive and optional negative conditioning for edit models.",
+      "python_module": "comfy_extras.nodes_edit_model",
+      "category": "model/conditioning",
+      "output_node": false,
+      "deprecated": false,
+      "experimental": false,
+      "dev_only": false,
+      "api_node": false,
+      "price_badge": null,
+      "search_aliases": null,
+      "essentials_category": null,
+      "has_intermediate_output": false
+    },
+    "SaveImage": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE",
+            {
+              "tooltip": "The images to save."
+            }
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "ComfyUI",
+              "tooltip": "The prefix for the file to save. This may include formatting information such as %date:yyyy-MM-dd% or %Empty Latent Image.width% to include values from nodes."
+            }
+          ]
+        },
+        "hidden": {
+          "prompt": "PROMPT",
+          "extra_pnginfo": "EXTRA_PNGINFO"
+        }
+      },
+      "input_order": {
+        "required": [
+          "images",
+          "filename_prefix"
+        ],
+        "hidden": [
+          "prompt",
+          "extra_pnginfo"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "IMAGE"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "images"
+      ],
+      "name": "SaveImage",
+      "display_name": "Save Image",
+      "description": "Saves the input images to your ComfyUI output directory.",
+      "python_module": "nodes",
+      "category": "image",
+      "output_node": true,
+      "has_intermediate_output": false,
+      "search_aliases": [
+        "save",
+        "save image",
+        "export image",
+        "output image",
+        "write image",
+        "download"
+      ],
+      "essentials_category": "Basics"
+    },
+    "UNETLoader": {
+      "input": {
+        "required": {
+          "unet_name": [
+            [
+              "flux3-image-klein-int8-convrot.safetensors"
+            ]
+          ],
+          "weight_dtype": [
+            [
+              "default",
+              "fp8_e4m3fn",
+              "fp8_e4m3fn_fast",
+              "fp8_e5m2"
+            ],
+            {
+              "advanced": true
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "unet_name",
+          "weight_dtype"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "MODEL"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "MODEL"
+      ],
+      "name": "UNETLoader",
+      "display_name": "Load Diffusion Model",
+      "description": "",
+      "python_module": "nodes",
+      "category": "model/loaders",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "search_aliases": []
+    },
+    "VAEDecode": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT",
+            {
+              "tooltip": "The latent to be decoded."
+            }
+          ],
+          "vae": [
+            "VAE",
+            {
+              "tooltip": "The VAE model used for decoding the latent."
+            }
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "samples",
+          "vae"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "IMAGE"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "IMAGE"
+      ],
+      "name": "VAEDecode",
+      "display_name": "VAE Decode",
+      "description": "Decodes latent images back into pixel space images.",
+      "python_module": "nodes",
+      "category": "model/latent",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "output_tooltips": [
+        "The decoded image."
+      ],
+      "search_aliases": [
+        "decode",
+        "decode latent",
+        "latent to image",
+        "render latent"
+      ]
+    },
+    "VAELoader": {
+      "input": {
+        "required": {
+          "vae_name": [
+            [
+              "flux2-vae.safetensors",
+              "pixel_space"
+            ]
+          ]
+        }
+      },
+      "input_order": {
+        "required": [
+          "vae_name"
+        ]
+      },
+      "is_input_list": false,
+      "output": [
+        "VAE"
+      ],
+      "output_is_list": [
+        false
+      ],
+      "output_name": [
+        "VAE"
+      ],
+      "name": "VAELoader",
+      "display_name": "Load VAE",
+      "description": "",
+      "python_module": "nodes",
+      "category": "model/loaders",
+      "output_node": false,
+      "has_intermediate_output": false,
+      "search_aliases": []
+    }
+  },
+  "dynamic_input_checks": [
+    {
+      "name": "Resolution schema type",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Resolution mode",
+      "passed": true,
+      "detail": "resize"
+    },
+    {
+      "name": "resolution.megapixels",
+      "passed": true,
+      "detail": {
+        "value": 0.5,
+        "min": 0.01,
+        "max": 16.0
+      }
+    },
+    {
+      "name": "Images schema type",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "images.image0",
+      "passed": true,
+      "detail": {
+        "source_node": "5",
+        "output_type": "IMAGE"
+      }
+    },
+    {
+      "name": "images.image1",
+      "passed": true,
+      "detail": {
+        "source_node": "13",
+        "output_type": "IMAGE"
+      }
+    },
+    {
+      "name": "Contiguous reference indexes",
+      "passed": true,
+      "detail": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Runtime reference count",
+      "passed": true,
+      "detail": 2
+    },
+    {
+      "name": "ReCut baseline reference count",
+      "passed": true,
+      "detail": {
+        "runtime_schema_max": 100,
+        "historical_count": 2,
+        "recut_baseline_max": 2
+      }
+    },
+    {
+      "name": "Reference VAE connection",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "Remaining unresolved inputs",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "remaining_unresolved_inputs": [],
+  "gpu_inference_verified": false,
+  "worker_protocol_verified_live": false
+}
