@@ -101,52 +101,68 @@ function deferred<T = void>() {
   return { promise, resolve, reject };
 }
 
-async function applyCandidateMigrationWithAssertions() {
+async function verifyNeonUpgradeAndMigrations() {
   const active = resolve('database/migrations');
-  const candidateDir = resolve('database/candidates/design-generation');
   const readJournal = (path: string) =>
     JSON.parse(readFileSync(join(path, 'meta/_journal.json'), 'utf8')) as MigrationJournal;
+  const journal = readJournal(active);
+  assert.equal(journal.entries.length, 12);
+  assert.equal(journal.entries[9]?.tag, '0009_ai_connections');
+  assert.equal(journal.entries[10]?.tag, '0010_control_video_runtime');
+  assert.equal(journal.entries[11]?.tag, '0011_design_generation_runtime');
 
-  const baseJournal = readJournal(active);
-  const overlayJournal = readJournal(candidateDir);
+  const applied = await database.pool.query('select hash, created_at from drizzle.__drizzle_migrations order by id');
+  assert.equal(applied.rows.length, 12);
 
-  assert.equal(overlayJournal.version, baseJournal.version);
-  assert.equal(overlayJournal.dialect, baseJournal.dialect);
-  assert.equal(overlayJournal.entries.length, 1);
-
-  const entry = overlayJournal.entries[0]!;
-  assert.equal(entry.idx, 9);
-  assert.equal(entry.idx, baseJournal.entries.length);
-  assert.equal(entry.tag, '0009_design_generation_runtime');
-  assert.ok(entry.when > baseJournal.entries.at(-1)!.when);
+  // Rehearsal: simulate Neon shared-dev's exact 10-row state (0000-0008 + reconciled 0009 hash f7701181...)
+  // and verify migrateDatabase(rehearsal) upgrades to 0010 + 0011 leaving rows 1..10 untouched.
+  await database.pool.query('create database recut_design_neon_rehearsal');
+  const rehearsalUrl = new URL(container!.getConnectionUri());
+  rehearsalUrl.pathname = '/recut_design_neon_rehearsal';
+  const rehearsalDb = createDatabaseContext({
+    connectionString: rehearsalUrl.toString(),
+    poolMax: 4,
+    idleTimeoutMs: 5_000,
+    statementTimeoutMs: 20_000,
+  });
 
   const tempRoot = realpathSync(tmpdir());
   const folder = mkdtempSync(join(tempRoot, 'recut-design-migrations-'));
   try {
     mkdirSync(join(folder, 'meta'));
+    const prefixEntries = journal.entries.slice(0, 10);
     writeFileSync(
       join(folder, 'meta/_journal.json'),
-      JSON.stringify({
-        ...baseJournal,
-        entries: [...baseJournal.entries, entry],
-      }),
+      JSON.stringify({ ...journal, entries: prefixEntries }),
     );
-    for (const migration of baseJournal.entries) {
+    for (const migration of prefixEntries) {
       copyFileSync(join(active, `${migration.tag}.sql`), join(folder, `${migration.tag}.sql`));
     }
-    copyFileSync(join(candidateDir, `${entry.tag}.sql`), join(folder, `${entry.tag}.sql`));
 
-    const history = () =>
-      database.pool.query('select hash, created_at from drizzle.__drizzle_migrations order by id');
-    const before = await history();
-    assert.equal(before.rows.length, 9);
+    await migrateDatabase(rehearsalDb, folder);
+    await rehearsalDb.pool.query(
+      `update drizzle.__drizzle_migrations
+       set hash = 'f770118177e6c28d85d109a6fdb796a148a44e57f6a3cb254b4010c1a8233745',
+           created_at = '1795496269672'
+       where id = 10`,
+    );
+    const beforeUpgrade = await rehearsalDb.pool.query('select id, hash, created_at from drizzle.__drizzle_migrations order by id');
+    assert.equal(beforeUpgrade.rows.length, 10);
 
-    await migrateDatabase(database, folder);
+    await migrateDatabase(rehearsalDb);
+    await migrateDatabase(rehearsalDb);
 
-    const afterRows = await history();
-    assert.equal(afterRows.rows.length, before.rows.length + 1);
-    assert.deepEqual(afterRows.rows.slice(0, -1), before.rows);
+    const afterUpgrade = await rehearsalDb.pool.query('select id, hash, created_at from drizzle.__drizzle_migrations order by id');
+    assert.equal(afterUpgrade.rows.length, 12);
+    assert.deepEqual(afterUpgrade.rows.slice(0, 10), beforeUpgrade.rows);
+
+    const rehearsalTables = await rehearsalDb.pool.query<{ n: number }>(
+      "select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
+    );
+    assert.equal(rehearsalTables.rows[0]?.n, 49);
   } finally {
+    await rehearsalDb.close();
+    await database.pool.query('drop database if exists recut_design_neon_rehearsal');
     assert.equal(dirname(realpathSync(folder)), tempRoot);
     assert.match(basename(folder), /^recut-design-migrations-/);
     rmSync(folder, { recursive: true, force: true });
@@ -314,7 +330,7 @@ describe('Design Generation candidate Phase 2 DB & HTTP contract tests', { concu
     });
 
     await migrateDatabase(database);
-    await applyCandidateMigrationWithAssertions();
+    await verifyNeonUpgradeAndMigrations();
 
     const users = new PostgresFoundationRepository(database.db);
     await users.createUser({ id: owner, email: 'design-owner@recut.test' });
@@ -398,6 +414,10 @@ describe('Design Generation candidate Phase 2 DB & HTTP contract tests', { concu
       tablesResult.rows.map((row) => row.table_name),
       expectedTables,
     );
+    const totalTablesResult = await database.pool.query<{ n: number }>(
+      "select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
+    );
+    assert.equal(totalTablesResult.rows[0]?.n, 49);
 
     const fkResult = await database.pool.query<{
       table_name: string;
@@ -3555,5 +3575,97 @@ describe('Design Generation candidate Phase 2 DB & HTTP contract tests', { concu
       await stopChild();
       rmSync(scratchDir, { recursive: true, force: true });
     }
+  });
+
+  it('DG-B11-runtime-activation: composeApp mounts Design routes, shares product-media blobStore, and registers DESIGN_GENERATION worker', async () => {
+    const dgWorker = upstream.composition.workers.find((w) => w.jobType === 'DESIGN_GENERATION');
+    assert.ok(dgWorker, 'composeApp().composition.workers must include DESIGN_GENERATION');
+    assert.ok(upstream.designGenerationService, 'composeApp() must expose designGenerationService');
+
+    const projectRes = await upstream.app.inject({
+      method: 'POST',
+      url: '/api/v1/projects',
+      headers: { ...auth, 'idempotency-key': `b11-proj-${randomUUID()}` },
+      payload: { name: `Runtime Activation Project ${randomUUID().slice(0, 8)}` },
+    });
+    assert.equal(projectRes.statusCode, 201, projectRes.body);
+    const projectId = (projectRes.json() as { id: string }).id;
+
+    const putProdRes = await upstream.app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/product`,
+      headers: auth,
+      payload: {
+        name: 'Serum VitC Glow',
+        brand: 'Lumina',
+        category: 'Skincare',
+        description: 'Gentle daily serum.',
+        benefits: ['Bright appearance'],
+        ingredients: ['Vitamin C'],
+        claims: [],
+      },
+    });
+    assert.equal(putProdRes.statusCode, 200, putProdRes.body);
+
+    const pngBytes = await sharp({
+      create: { width: 32, height: 32, channels: 3, background: '#f5e9d6' },
+    })
+      .png()
+      .toBuffer();
+    const uploaded = await upstream.productMediaService.upload(owner, projectId, {
+      idempotencyKey: `b11-media-${randomUUID()}`,
+      bytes: pngBytes,
+      originalFilename: 'serum-live.png',
+    });
+
+    // Unauthenticated call on live upstream.app returns 401
+    const unauthRes = await upstream.app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/design-campaign`,
+    });
+    assert.equal(unauthRes.statusCode, 401);
+
+    // Authenticated ensure + attach media + analyze runs against upstream.app & shared blobStore
+    const ensureRes = await upstream.app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/design-campaign`,
+      headers: auth,
+      payload: {},
+    });
+    assert.equal(ensureRes.statusCode, 201, ensureRes.body);
+    const campaign = ensureRes.json<DesignCampaignView>();
+
+    const patchRes = await upstream.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/design-campaigns/${campaign.draft.id}`,
+      headers: auth,
+      payload: {
+        expectedRevision: campaign.draft.revision,
+        referenceIds: [uploaded.media.id],
+        primaryMediaId: uploaded.media.id,
+      },
+    });
+    assert.equal(patchRes.statusCode, 200, patchRes.body);
+    const patched = patchRes.json<{ revision: number }>();
+
+    const analyzeRes = await upstream.app.inject({
+      method: 'POST',
+      url: `/api/v1/design-campaigns/${campaign.draft.id}/analyses`,
+      headers: { ...auth, 'idempotency-key': `b11-ana-${randomUUID()}` },
+      payload: { expectedRevision: patched.revision },
+    });
+    assert.equal(analyzeRes.statusCode, 202, analyzeRes.body);
+    const analysisJobId = (analyzeRes.json() as { jobId: string }).jobId;
+
+    assert.equal(await dgWorker.recoverInterruptedJobs(), 0);
+    assert.equal(await dgWorker.processNext(), true);
+
+    const jobRes = await upstream.app.inject({
+      method: 'GET',
+      url: `/api/v1/design-jobs/${analysisJobId}`,
+      headers: auth,
+    });
+    assert.equal(jobRes.statusCode, 200, jobRes.body);
+    assert.equal(jobRes.json<DesignJobView>().state, 'SUCCEEDED');
   });
 });

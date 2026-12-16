@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, readFile, realpath } from 'node:fs/promises';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -83,41 +83,16 @@ const compose = (db = database.db) => composeControlVideoCandidate(db, adapters)
 
 async function applyCandidateMigration() {
   const active = resolve('database/migrations');
-  const candidate = resolve('database/candidates/control-video');
-  const readJournal = (path: string) => JSON.parse(readFileSync(join(path, 'meta/_journal.json'), 'utf8')) as {
+  const journal = JSON.parse(readFileSync(join(active, 'meta/_journal.json'), 'utf8')) as {
     version: string; dialect: string; entries: { idx: number; tag: string; when: number }[];
   };
-  const baseJournal = readJournal(active);
-  const overlay = readJournal(candidate);
-  assert.equal(overlay.version, baseJournal.version);
-  assert.equal(overlay.dialect, baseJournal.dialect);
-  assert.equal(overlay.entries.length, 1);
-  const entry = overlay.entries[0]!;
-  assert.equal(entry.idx, baseJournal.entries.length);
-  assert.equal(entry.tag, '0009_control_video_runtime');
-  assert.ok(entry.when > baseJournal.entries.at(-1)!.when);
-  const tempRoot = realpathSync(tmpdir());
-  const folder = mkdtempSync(join(tempRoot, 'recut-video-migrations-'));
-  try {
-    mkdirSync(join(folder, 'meta'));
-    writeFileSync(join(folder, 'meta/_journal.json'), JSON.stringify({
-      ...baseJournal, entries: [...baseJournal.entries, entry],
-    }));
-    for (const migration of baseJournal.entries) {
-      copyFileSync(join(active, migration.tag + '.sql'), join(folder, migration.tag + '.sql'));
-    }
-    copyFileSync(join(candidate, entry.tag + '.sql'), join(folder, entry.tag + '.sql'));
-    const history = () => database.pool.query('select hash, created_at from drizzle.__drizzle_migrations order by id');
-    const before = await history();
-    await migrateDatabase(database, folder);
-    const after = await history();
-    assert.equal(after.rows.length, before.rows.length + 1);
-    assert.deepEqual(after.rows.slice(0, -1), before.rows);
-  } finally {
-    assert.equal(dirname(realpathSync(folder)), tempRoot);
-    assert.match(basename(folder), /^recut-video-migrations-/);
-    rmSync(folder, { recursive: true, force: true });
-  }
+  assert.equal(journal.entries[10]?.tag, '0010_control_video_runtime');
+  const history = () => database.pool.query('select hash, created_at from drizzle.__drizzle_migrations order by id');
+  const before = await history();
+  assert.equal(before.rows.length, 12);
+  await migrateDatabase(database);
+  const after = await history();
+  assert.deepEqual(after.rows, before.rows);
 }
 
 function http(allowAdmission: boolean, candidate = compose()) {

@@ -1976,6 +1976,7 @@ export class DesignCampaignService implements DesignGenerationService {
 
     const bytes = await this.media.readAndVerifyPrivateBlob({
       storageKey: record.storageKey,
+      mimeType: record.mimeType,
       expectedSha256: record.sha256,
     });
     if (bytes.byteLength !== record.sizeBytes) {

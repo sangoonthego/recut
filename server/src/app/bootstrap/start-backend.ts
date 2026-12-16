@@ -65,6 +65,10 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     const composition = composeBackend(database.db, foundation, env, {
       controlScript: options.controlScript,
       productMedia: productMedia.productMedia,
+      designGeneration: {
+        blobStore: productMedia.blobStore,
+        storageEnvironment: productMedia.storageEnvironment,
+      },
     });
     const verifier = options.verifier ?? (authConfig.mode === 'supabase'
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
@@ -82,6 +86,7 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       service: composition.services.productProfile,
       creativeSetupService: composition.services.creativeSetup,
       creativeAngleService: composition.services.creativeAngle,
+      designGenerationService: composition.services.designGeneration,
       productMediaService: productMedia.productMedia,
       generationContext: composition.generationContext,
     };

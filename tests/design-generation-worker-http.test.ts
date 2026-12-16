@@ -9,15 +9,17 @@ import {
   type ProviderHealthState,
 } from '../server/src/modules/ai-credentials';
 import {
-  canonicalDigest,
-  createStructuredDesignAiCapabilities,
   DesignAiDigestCache,
   DesignCapabilityError,
+  DesignDomainError,
+  DesignMediaAdapter,
   DesignWorkerError,
   GuardedDesignAiCapabilities,
   HttpDesignWorkerAdapter,
   loadDesignRuntimeConfig,
   MockDesignAiCapabilities,
+  canonicalDigest,
+  createStructuredDesignAiCapabilities,
   readDesignWorkerToken,
   sha256Hex,
   workerRequestDigest,
@@ -34,6 +36,11 @@ import {
   type QualityAssessmentInput,
   type QualityAssessmentResult,
 } from '../server/src/modules/design-generation';
+import {
+  CloudinaryMediaBlobStore,
+  type CloudinaryClient,
+  type ProductMediaStore,
+} from '../server/src/modules/product-media';
 import {
   startDesignWorkerHttpFixture,
   type DesignWorkerHttpFixture,
@@ -1128,5 +1135,113 @@ describe('Phase 4 HTTP Worker Transport & AI Runtime Guardrails (DG-W01..DG-W03,
     const afterExpiry = await fakeGuarded.writeMarketingContent(copyIn, { ownerScope: 'owner_A' });
     assert.equal(copyCalls, 7);
     assert.equal(afterExpiry.fields.headline, 'Generated copy #7');
+  });
+
+  it('DG-CLD-01: DesignMediaAdapter round-trips private blobs via CloudinaryMediaBlobStore with exact image formats and SHA-256 verification', async () => {
+    const uploadedBlobs = new Map<string, Buffer>();
+    const downloadCalls: Array<{ publicId: string; format: string; type: string }> = [];
+    let tamperNextDownload = false;
+
+    const mockClient: CloudinaryClient = {
+      async uploadStream(options, bytes) {
+        assert.equal(options.resource_type, 'image');
+        assert.equal(options.type, 'authenticated');
+        assert.equal(options.overwrite, false);
+        uploadedBlobs.set(options.public_id, Buffer.from(bytes));
+        return {
+          public_id: options.public_id,
+          bytes: bytes.byteLength,
+        };
+      },
+      privateDownloadUrl(publicId, format, options) {
+        downloadCalls.push({ publicId, format, type: options.type });
+        assert.equal(options.resource_type, 'image');
+        assert.equal(options.type, 'authenticated');
+        return `https://api.cloudinary.test/download/${encodeURIComponent(publicId)}.${format}`;
+      },
+      async destroy(publicId, options) {
+        assert.equal(options.resource_type, 'image');
+        assert.equal(options.type, 'authenticated');
+        assert.equal(options.invalidate, true);
+        uploadedBlobs.delete(publicId);
+        return { result: 'ok' };
+      },
+    };
+
+    const blobStore = new CloudinaryMediaBlobStore({
+      cloudName: 'test-cloud',
+      apiKey: 'test-api-key',
+      apiSecret: 'test-api-secret',
+      environment: 'dev',
+      client: mockClient,
+      async fetchBytes(url) {
+        const prefix = 'https://api.cloudinary.test/download/';
+        const withoutPrefix = url.slice(prefix.length);
+        const dotIdx = withoutPrefix.lastIndexOf('.');
+        const publicId = decodeURIComponent(withoutPrefix.slice(0, dotIdx));
+        const stored = uploadedBlobs.get(publicId);
+        if (!stored) return { status: 404, bytes: Buffer.alloc(0) };
+        if (tamperNextDownload) {
+          const corrupted = Buffer.from(stored);
+          corrupted[0] = (corrupted[0] ?? 0) ^ 0xff;
+          return { status: 200, bytes: corrupted };
+        }
+        return { status: 200, bytes: stored };
+      },
+    });
+
+    const adapter = new DesignMediaAdapter({} as unknown as ProductMediaStore, blobStore, {
+      storageEnvironment: 'dev',
+    });
+
+    const projectId = '00000000-0000-4000-8000-000000000123';
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const pngSha = sha256Hex(pngBytes);
+    const storedPng = await adapter.storePrivateBlob({
+      projectId,
+      kind: 'IMAGE',
+      mime: 'image/png',
+      bytes: pngBytes,
+      expectedSha256: pngSha,
+    });
+    assert.ok(storedPng.storageKey.startsWith(`recut/dev/${projectId}/design/image/`));
+    assert.ok(uploadedBlobs.has(storedPng.storageKey));
+
+    const roundTripPng = await adapter.readAndVerifyPrivateBlob({
+      storageKey: storedPng.storageKey,
+      mimeType: 'image/png',
+      expectedSha256: pngSha,
+    });
+    assert.deepEqual(roundTripPng, pngBytes);
+    assert.equal(downloadCalls.at(-1)?.format, 'png');
+    assert.equal(downloadCalls.at(-1)?.type, 'authenticated');
+
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7, 6]);
+    const jpegSha = sha256Hex(jpegBytes);
+    const storedJpeg = await adapter.storePrivateBlob({
+      projectId,
+      kind: 'DERIVATIVE',
+      mime: 'image/jpeg',
+      bytes: jpegBytes,
+      expectedSha256: jpegSha,
+    });
+    const roundTripJpeg = await adapter.readAndVerifyPrivateBlob({
+      storageKey: storedJpeg.storageKey,
+      mimeType: 'image/jpeg',
+      expectedSha256: jpegSha,
+    });
+    assert.deepEqual(roundTripJpeg, jpegBytes);
+    assert.equal(downloadCalls.at(-1)?.format, 'jpg');
+
+    tamperNextDownload = true;
+    await assert.rejects(
+      () =>
+        adapter.readAndVerifyPrivateBlob({
+          storageKey: storedPng.storageKey,
+          mimeType: 'image/png',
+          expectedSha256: pngSha,
+        }),
+      (err: unknown) => err instanceof DesignDomainError && err.code === 'DESIGN_INTEGRITY_FAILED',
+    );
   });
 });

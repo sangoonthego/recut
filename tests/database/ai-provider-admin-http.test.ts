@@ -169,7 +169,9 @@ async function resetMutableTables() {
   capturedDbSnapshots.push(await snapshotSafeDbColumns());
   await runtime.pool.query('delete from ai_provider_health');
   await runtime.pool.query('delete from ai_provider_credentials');
-  await runtime.pool.query('truncate table projects cascade');
+  await runtime.pool.query(
+    'delete from script_scenes; delete from scripts; delete from creative_angles; delete from creative_setup_versions; delete from product_profile_versions; delete from product_media; delete from product_sources; delete from products; delete from ai_runs; delete from jobs; delete from assets; delete from projects',
+  );
 }
 
 describe('AI provider admin HTTP routes on owned PostgreSQL (Testcontainers)', { concurrency: false, timeout: 120_000 }, () => {

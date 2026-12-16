@@ -16,6 +16,14 @@ interface AppliedMigration { hash: string; created_at: string | number }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
+/**
+ * Approved checksum reconciliation for historical shared-dev migrations whose SQL DDL was
+ * preserved on Neon before being extracted verbatim into canonical repository SQL.
+ */
+const RECONCILED_LEGACY_HASHES: Readonly<Record<string, readonly string[]>> = {
+  '0009_ai_connections': ['f770118177e6c28d85d109a6fdb796a148a44e57f6a3cb254b4010c1a8233745'],
+};
+
 /** Restore missing packaging without rewriting SQL or the timestamps of already-applied rows. */
 export function reconcileMigrationJournal(
   journal: MigrationJournal,
@@ -30,7 +38,8 @@ export function reconcileMigrationJournal(
   for (let index = 0; index < applied.length; index++) {
     const migration = migrations[index];
     const sql = migration.sql.join('--> statement-breakpoint').replace(/\r\n/g, '\n');
-    const hashes = new Set([migration.hash, hash(sql), hash(sql.replace(/\n/g, '\r\n'))]);
+    const legacyHashes = RECONCILED_LEGACY_HASHES[journal.entries[index]?.tag] ?? [];
+    const hashes = new Set([migration.hash, hash(sql), hash(sql.replace(/\n/g, '\r\n')), ...legacyHashes]);
     const row = applied[index];
     const when = Number(row.created_at);
     if (!hashes.has(row.hash)) {

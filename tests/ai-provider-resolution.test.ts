@@ -527,10 +527,10 @@ describe('AI provider runtime resolution, health observation and D6 startup unit
 
       const okOff = composeBackend(db, foundation, baseEnv) as { aiCredentials?: unknown; workers: readonly unknown[] };
       assert.equal(okOff.aiCredentials, undefined);
-      assert.equal(okOff.workers.length, 3);
+      assert.equal(okOff.workers.length, 4);
     }
 
-    // (b) Store enabled: missing provider keys do NOT block startup, 3 workers and aiCredentials returned
+    // (b) Store enabled: missing provider keys do NOT block startup, 4 workers and aiCredentials returned
     const masterKey = randomMasterBase64();
     for (const env of [
       { RECUT_CREDENTIAL_KEY: masterKey, RECUT_AI_PROVIDER: 'qwen' },
@@ -550,7 +550,7 @@ describe('AI provider runtime resolution, health observation and D6 startup unit
         workers: readonly unknown[];
         aiCredentials?: { service: unknown; resolver: unknown };
       };
-      assert.equal(composed.workers.length, 3);
+      assert.equal(composed.workers.length, 4);
       assert.ok(composed.aiCredentials, 'aiCredentials must be defined when RECUT_CREDENTIAL_KEY is enabled');
       assert.ok(composed.aiCredentials!.service);
       assert.ok(composed.aiCredentials!.resolver);

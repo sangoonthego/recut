@@ -1,9 +1,9 @@
 {
   "revision": "design-generation-v1-r1",
-  "status": "REVIEW",
+  "status": "DELIVERED",
   "workerProtocol": "design-worker.v1",
   "provenanceVersion": "design-provenance.v1",
-  "publicRegistrationDigest": "f9ec4299083b5662299371dcfa81546ecfbe98c37b15f52fb385ac55573c2782",
+  "publicRegistrationDigest": "2180ab7a445623174be877c25390b1a870dd8be4b1f2022ad24f61502e50247b",
   "publicErrorResponseDigest": "d1367e342e6e08ab655f8c3fa562e788e28d69bb8d705b934c8786d644216014",
   "sources": {
     "contracts/schemas/design-generation-v1.json": "a6f1e8b195dace531fcd61abd511e2bb2906a2d575f6ff0ef47ebfda4bd6e623",

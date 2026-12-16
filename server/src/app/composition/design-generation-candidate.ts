@@ -36,6 +36,7 @@ export interface DesignGenerationCandidateOptions {
   readonly wrapAi?: (inner: DesignAiCapabilitiesPort) => DesignAiCapabilitiesPort;
   readonly wrapWorker?: (inner: DesignWorkerPort) => DesignWorkerPort;
   readonly blobStore?: MediaBlobStore;
+  readonly storageEnvironment?: string;
   readonly media?: DesignMediaPort;
   readonly clock?: () => Date;
   readonly workerPolicy?: WorkerEligibilityPolicy;
@@ -105,8 +106,7 @@ function resolveBaseAi(options: DesignGenerationCandidateOptions): DesignAiCapab
 }
 
 /**
- * Isolated candidate-only composition factory for Design Generation.
- * Never imported by fastify-app.ts, composeBackend or startBackend.
+ * Composition factory for Design Generation used by composeBackend and test harnesses.
  */
 export function composeDesignGenerationCandidate(
   database: RecutDatabase,
@@ -117,7 +117,7 @@ export function composeDesignGenerationCandidate(
   const media =
     options.media
     ?? new DesignMediaAdapter(new PostgresProductMediaStore(database), blobStore, {
-      storageEnvironment: 'test',
+      storageEnvironment: options.storageEnvironment ?? 'test',
     });
 
   const baseAi = resolveBaseAi(options);

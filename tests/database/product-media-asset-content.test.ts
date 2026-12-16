@@ -121,8 +121,10 @@ describe('BE-ASSET-CONTENT-01: asset content route on owned PostgreSQL', { concu
   beforeEach(async () => {
     assert.ok(container);
     assert.equal(new URL(container.getConnectionUri()).pathname, '/recut_asset_content_test');
-    // Only the suite-owned container database is ever truncated.
-    await database.pool.query('truncate projects cascade');
+    // Delete mutable per-test project fixtures without cascading TRUNCATE onto immutable ai_* tables.
+    await database.pool.query(
+      'delete from script_scenes; delete from scripts; delete from creative_angles; delete from creative_setup_versions; delete from product_profile_versions; delete from product_media; delete from product_sources; delete from products; delete from ai_runs; delete from jobs; delete from assets; delete from projects',
+    );
   });
 
 

@@ -41,6 +41,7 @@ export interface StoredPrivateDesignBlob {
 
 export interface ReadPrivateDesignBlobInput {
   readonly storageKey: string;
+  readonly mimeType: SupportedDesignArtifactMime | SupportedReferenceMime;
   readonly expectedSha256: string;
 }
 

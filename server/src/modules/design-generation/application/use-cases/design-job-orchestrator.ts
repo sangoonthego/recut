@@ -699,6 +699,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       for (const ref of pinnedRefs) {
         const bytes = await this.media.readAndVerifyPrivateBlob({
           storageKey: ref.storageKey,
+          mimeType: ref.mimeType,
           expectedSha256: ref.derivativeSha256,
         });
         const attachmentId = `att_${ref.ordinal}_${ref.mediaId.slice(0, 8)}`;
@@ -837,6 +838,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       for (const ref of pinnedRefs) {
         const bytes = await this.media.readAndVerifyPrivateBlob({
           storageKey: ref.storageKey,
+          mimeType: ref.mimeType,
           expectedSha256: ref.derivativeSha256,
         });
         refBytesByMediaId.set(ref.mediaId, bytes);
@@ -1123,6 +1125,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         for (const ref of pinnedRefs) {
           const bytes = await this.media.readAndVerifyPrivateBlob({
             storageKey: ref.storageKey,
+            mimeType: ref.mimeType,
             expectedSha256: ref.derivativeSha256,
           });
           refBytesByMediaId.set(ref.mediaId, bytes);

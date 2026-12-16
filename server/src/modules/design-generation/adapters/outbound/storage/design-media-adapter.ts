@@ -300,7 +300,7 @@ export class DesignMediaAdapter implements DesignMediaPort {
   async readAndVerifyPrivateBlob(input: ReadPrivateDesignBlobInput): Promise<Uint8Array> {
     let buffer: Buffer;
     try {
-      buffer = await this.blobStore.get(input.storageKey, 'application/octet-stream');
+      buffer = await this.blobStore.get(input.storageKey, input.mimeType);
     } catch (error) {
       if (error instanceof MediaBlobNotFoundError) {
         throw new DesignDomainError(
