@@ -18,7 +18,9 @@ import type {
   VerifiedGeneratedImage,
 } from '../../../application/ports/media';
 import { sha256Hex } from '../../../domain/digests';
+import { DesignMediaError } from '../../../domain/errors';
 import { DesignDomainError } from '../../../domain/model';
+import { verifyGeneratedPngBytes } from '../image/generated-png-verifier';
 
 const MAX_DERIVATIVE_EDGE = 1536;
 const MAX_DERIVATIVE_BYTES = 2_097_152;
@@ -223,12 +225,34 @@ export class DesignMediaAdapter implements DesignMediaPort {
     }
 
     const buffer = Buffer.from(bytes);
+    if (sniffed === 'image/png') {
+      try {
+        const verifiedPng = await verifyGeneratedPngBytes(buffer, {
+          expectedWidth: expected.width,
+          expectedHeight: expected.height,
+          maxOutputBytes: expected.maxBytes,
+          expectedSha256: expected.expectedSha256,
+        });
+        return {
+          mime: verifiedPng.mime,
+          width: verifiedPng.width,
+          height: verifiedPng.height,
+          sizeBytes: verifiedPng.sizeBytes,
+          sha256: verifiedPng.sha256,
+        };
+      } catch (error) {
+        if (error instanceof DesignMediaError) {
+          throw new DesignDomainError('DESIGN_INTEGRITY_FAILED', error.message, false);
+        }
+        throw error;
+      }
+    }
+
     try {
       const meta = await sharp(buffer, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS }).metadata();
       await sharp(buffer, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS }).stats();
-      const expectedFormat = sniffed === 'image/png' ? 'png' : 'webp';
       if (
-        meta.format !== expectedFormat
+        meta.format !== 'webp'
         || meta.width !== expected.width
         || meta.height !== expected.height
       ) {

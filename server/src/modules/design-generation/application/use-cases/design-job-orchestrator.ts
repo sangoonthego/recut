@@ -123,6 +123,12 @@ export interface DesignJobOrchestratorOptions {
   readonly workerPollIntervalMs?: number;
   readonly workerMaxPollAttempts?: number;
   readonly maxOutputDownloadRetries?: number;
+  readonly inferenceDefaults?: {
+    readonly steps: number;
+    readonly sampler: string;
+    readonly scheduler: string;
+    readonly guidance: number;
+  };
 }
 
 class FencedJobError extends Error {
@@ -398,6 +404,12 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
   private readonly workerPollIntervalMs: number;
   private readonly workerMaxPollAttempts: number;
   private readonly maxOutputDownloadRetries: number;
+  private readonly inferenceDefaults: {
+    readonly steps: number;
+    readonly sampler: string;
+    readonly scheduler: string;
+    readonly guidance: number;
+  };
   private readonly planningEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
   private readonly copyEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
 
@@ -417,6 +429,12 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       0,
       options.maxOutputDownloadRetries ?? DEFAULT_MAX_OUTPUT_DOWNLOAD_RETRIES,
     );
+    this.inferenceDefaults = options.inferenceDefaults ?? {
+      steps: 4,
+      sampler: 'euler',
+      scheduler: 'simple',
+      guidance: 1,
+    };
   }
 
   async processNext(): Promise<boolean> {
@@ -1413,10 +1431,10 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       width: size.width,
       height: size.height,
       seed: input.seed,
-      steps: 4,
-      sampler: 'euler',
-      scheduler: 'simple',
-      guidance: 1,
+      steps: this.inferenceDefaults.steps,
+      sampler: this.inferenceDefaults.sampler,
+      scheduler: this.inferenceDefaults.scheduler,
+      guidance: this.inferenceDefaults.guidance,
     };
 
     const compilerInputBase = {
@@ -1426,7 +1444,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       bindings,
       limits: {
         maxPromptBytes: input.profile.maxPromptBytes,
-        maxPromptTokens: 600,
+        maxPromptTokens: input.profile.maxPromptBytes,
         constraintsVersion: CONSTRAINTS_VERSION,
       },
       modelProfileId: input.profile.id,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   copyFileSync,
@@ -25,6 +26,7 @@ import { createHttpServer } from '../../server/src/app/server/http';
 import { createDatabaseContext, type DatabaseContext } from '../../server/src/infrastructure/database/client';
 import { DevIdentityVerifier } from '../../server/src/modules/auth/infrastructure/adapters/devIdentityVerifier';
 import {
+  DesignAiBaselineAdapter,
   DesignAiDigestCache,
   DesignCapabilityError,
   DesignWorkerError,
@@ -3341,6 +3343,217 @@ describe('Design Generation candidate Phase 2 DB & HTTP contract tests', { concu
       );
     } finally {
       await fixture.close();
+    }
+  });
+
+  it('DG-B10-real-ai-python-worker-e2e: full Fastify 15-route flow over Postgres 18 + ai/src/design-generation + real Python ai/design-worker/runtime.py mock', async () => {
+    const tempRoot = realpathSync(tmpdir());
+    const scratchDir = mkdtempSync(join(tempRoot, 'recut-dg-b10-py-'));
+    const workerToken = 'recut-dg-b10-python-worker-token-0123456789';
+    const child = spawn(
+      'uv',
+      [
+        'run',
+        '--no-project',
+        '--with',
+        'jsonschema==4.24.0',
+        '--with',
+        'Pillow==11.2.1',
+        '--with',
+        'rfc8785==0.1.4',
+        'python',
+        '-B',
+        resolve('ai/design-worker/runtime.py'),
+        'mock',
+        '--state',
+        join(scratchDir, 'state.sqlite'),
+        '--port',
+        '0',
+      ],
+      {
+        env: { ...process.env, RECUT_DESIGN_WORKER_TOKEN: workerToken },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    const stopChild = async () => {
+      if (child.exitCode !== null) return;
+      if (process.platform === 'win32' && child.pid) {
+        spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      } else {
+        child.kill('SIGKILL');
+      }
+      await new Promise<void>((done) => {
+        const force = setTimeout(() => {
+          if (child.exitCode === null) child.kill('SIGKILL');
+          done();
+        }, 5_000);
+        child.once('exit', () => {
+          clearTimeout(force);
+          done();
+        });
+      });
+    };
+
+    const port = await new Promise<number>((resolvePort, rejectPort) => {
+      let stdout = '';
+      let stderr = '';
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        void stopChild();
+        rejectPort(new Error(`Python worker startup timeout. stderr=${stderr}`));
+      }, 30_000);
+
+      void (async () => {
+        if (!child.stdout) return;
+        for await (const chunk of child.stdout) {
+          stdout += (Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)).toString('utf8');
+          const match = /SIMULATED worker on loopback port (\d+)/.exec(stdout);
+          if (match && !settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolvePort(Number(match[1]));
+            break;
+          }
+        }
+      })();
+      void (async () => {
+        if (!child.stderr) return;
+        for await (const chunk of child.stderr) {
+          stderr += (Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)).toString('utf8');
+        }
+      })();
+      child.on('exit', (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        rejectPort(new Error(`Python worker exited prematurely (${String(code)}). stderr=${stderr}`));
+      });
+    });
+
+    try {
+      const runtimeConfig = loadDesignRuntimeConfig({
+        RECUT_DESIGN_AI_MODE: 'fake',
+        RECUT_DESIGN_WORKER_MODE: 'http',
+        RECUT_DESIGN_WORKER_URL: `http://127.0.0.1:${port}`,
+        RECUT_DESIGN_WORKER_EXPECTED_HOST: '127.0.0.1',
+        RECUT_DESIGN_WORKER_TOKEN: workerToken,
+        RECUT_DESIGN_WORKER_ALLOW_LOOPBACK_HTTP: 'true',
+      });
+      const baselineAi = new DesignAiBaselineAdapter();
+      await withIsolatedCandidate(
+        {
+          runtimeConfig,
+          ai: baselineAi,
+          aiCache: new DesignAiDigestCache(),
+          orchestratorOptions: {
+            workerPollIntervalMs: 50,
+            workerMaxPollAttempts: 60,
+            inferenceDefaults: {
+              steps: 4,
+              guidance: 1,
+              sampler: 'euler',
+              scheduler: 'flux2',
+            },
+          },
+        },
+        async ({ app, candidate: iso }) => {
+          const setup = await setupConfirmedCampaign(app, iso.orchestrator, {
+            requestedRoles: ['hero'],
+            includeContent: true,
+          });
+
+          const genRes = await app.inject({
+            method: 'POST',
+            url: `/api/v1/design-campaigns/${setup.campaignId}/generate`,
+            headers: { ...auth, 'idempotency-key': `b10-gen-${randomUUID()}` },
+            payload: {
+              expectedRevision: setup.campaign.draft.revision,
+              eligibilityDigest: setup.campaign.eligibility.digest,
+              acceptedFallbackRoles: [],
+            },
+          });
+          assert.equal(genRes.statusCode, 202, genRes.body);
+          const generationId = genRes.json().generationId as string;
+          const jobId = genRes.json().jobId as string;
+
+          assert.equal(await iso.orchestrator.processNext(), true);
+
+          const jobView = (
+            await app.inject({ method: 'GET', url: `/api/v1/design-jobs/${jobId}`, headers: auth })
+          ).json<DesignJobView>();
+          assert.equal(jobView.state, 'SUCCEEDED');
+          assert.equal(jobView.outcome, 'REVIEW_REQUIRED');
+          assert.equal(jobView.contentStatus, 'READY');
+
+          const campaignView = (
+            await app.inject({
+              method: 'GET',
+              url: `/api/v1/projects/${setup.fixture.projectId}/design-campaign`,
+              headers: auth,
+            })
+          ).json<DesignCampaignView>();
+          const slot = campaignView.generation?.assets[0];
+          assert.ok(slot?.candidate, 'Expected candidate asset version from Python worker');
+          assert.equal(slot.candidate.reviewState, 'PENDING');
+          assert.equal(slot.candidate.exportEligible, false);
+          assert.equal(campaignView.generation?.content?.source, 'MODEL');
+
+          const reviewRes = await app.inject({
+            method: 'POST',
+            url: `/api/v1/design-campaigns/${setup.campaignId}/generations/${generationId}/assets/${slot.id}/review`,
+            headers: { ...auth, 'idempotency-key': `b10-rev-${randomUUID()}` },
+            payload: {
+              decision: 'APPROVE',
+              assetVersionId: slot.candidate.id,
+              expectedSlotRevision: slot.revision,
+            },
+          });
+          assert.equal(reviewRes.statusCode, 200, reviewRes.body);
+          const reviewedSlot = reviewRes.json<DesignAssetSlotView>();
+          assert.equal(reviewedSlot.current?.exportEligible, true);
+
+          const artRes = await app.inject({
+            method: 'GET',
+            url: `/api/v1/design-artifacts/${reviewedSlot.current!.artifact.id}/content`,
+            headers: auth,
+          });
+          assert.equal(artRes.statusCode, 200);
+          assert.equal(artRes.headers['content-type'], 'image/png');
+          const imgMeta = await sharp(artRes.rawPayload).metadata();
+          assert.equal(imgMeta.format, 'png');
+          assert.equal(imgMeta.width, 1024);
+          assert.equal(imgMeta.height, 1024);
+
+          const exportRes = await app.inject({
+            method: 'POST',
+            url: `/api/v1/design-campaigns/${setup.campaignId}/generations/${generationId}/export`,
+            headers: auth,
+            payload: {
+              assetVersionIds: [reviewedSlot.current!.id],
+              contentVersionId: campaignView.generation!.content!.id,
+            },
+          });
+          assert.equal(exportRes.statusCode, 200, exportRes.body);
+          const manifest = exportRes.json<DesignExportManifest>();
+          assert.equal(manifest.version, 1);
+          assert.equal(manifest.assets.length, 1);
+          assert.ok(manifest.copy, 'Expected approved Vietnamese marketing copy in export manifest');
+
+          // Confirm ai/src/design-generation compiler & baseline planner provenance persisted in DB
+          const attempts = await database.pool.query<{ compiled_spec_json: Record<string, unknown> }>(
+            'select compiled_spec_json from design_asset_attempts where slot_id = $1',
+            [slot.id],
+          );
+          const promptObj = attempts.rows[0]?.compiled_spec_json?.prompt as { compilerVersion?: string } | undefined;
+          assert.equal(promptObj?.compilerVersion, 'design-image-compiler.v1');
+        },
+      );
+    } finally {
+      await stopChild();
+      rmSync(scratchDir, { recursive: true, force: true });
     }
   });
 });

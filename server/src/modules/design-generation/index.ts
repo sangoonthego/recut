@@ -29,6 +29,10 @@ export type {
   MockDesignAiCallCounters,
   MockDesignAiOptions,
 } from './adapters/outbound/ai/mock-design-ai';
+export { DesignAiBaselineAdapter } from './adapters/outbound/ai/design-ai-baseline-adapter';
+export type { DesignAiBaselineAdapterOptions } from './adapters/outbound/ai/design-ai-baseline-adapter';
+export { SharpReferenceProcessor } from './adapters/outbound/image/reference-normalizer';
+export { verifyGeneratedPngBytes } from './adapters/outbound/image/generated-png-verifier';
 export { createStructuredDesignAiCapabilities } from './adapters/outbound/ai/structured-provider-bridge';
 export type {
   CreateStructuredDesignAiCapabilitiesOptions,
