@@ -113,6 +113,38 @@ const THEME_SPECS: Record<DesignThemeId, DesignThemeSpec> = {
   },
 };
 
+const PROFILE_INFERENCE_DEFAULTS: Readonly<
+  Record<
+    string,
+    {
+      readonly steps: number;
+      readonly sampler: string;
+      readonly scheduler: string;
+      readonly guidance: number;
+    }
+  >
+> = {
+  'mock-flux-image-v1': {
+    steps: 4,
+    sampler: 'euler',
+    scheduler: 'flux2',
+    guidance: 1,
+  },
+  'flux3-klein-int8-convrot-s2-4': {
+    steps: 16,
+    sampler: 'euler',
+    scheduler: 'simple',
+    guidance: 1,
+  },
+};
+
+const FALLBACK_INFERENCE_DEFAULTS = {
+  steps: 4,
+  sampler: 'euler',
+  scheduler: 'simple',
+  guidance: 1,
+} as const;
+
 const FACT_FIELD_SET = new Set<string>(DESIGN_FACT_FIELDS);
 const REF_CLASS_SET = new Set<string>(REFERENCE_CLASSIFICATIONS);
 
@@ -404,7 +436,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
   private readonly workerPollIntervalMs: number;
   private readonly workerMaxPollAttempts: number;
   private readonly maxOutputDownloadRetries: number;
-  private readonly inferenceDefaults: {
+  private readonly inferenceDefaultsOverride?: {
     readonly steps: number;
     readonly sampler: string;
     readonly scheduler: string;
@@ -429,12 +461,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       0,
       options.maxOutputDownloadRetries ?? DEFAULT_MAX_OUTPUT_DOWNLOAD_RETRIES,
     );
-    this.inferenceDefaults = options.inferenceDefaults ?? {
-      steps: 4,
-      sampler: 'euler',
-      scheduler: 'simple',
-      guidance: 1,
-    };
+    this.inferenceDefaultsOverride = options.inferenceDefaults;
   }
 
   async processNext(): Promise<boolean> {
@@ -1430,14 +1457,18 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
 
     const size = input.profile.sizes.find((s) => s.width === 1024 && s.height === 1024)
       ?? input.profile.sizes[0]!;
+    const resolvedInferenceDefaults =
+      this.inferenceDefaultsOverride
+      ?? PROFILE_INFERENCE_DEFAULTS[input.profile.id]
+      ?? FALLBACK_INFERENCE_DEFAULTS;
     const inference = {
       width: size.width,
       height: size.height,
       seed: input.seed,
-      steps: this.inferenceDefaults.steps,
-      sampler: this.inferenceDefaults.sampler,
-      scheduler: this.inferenceDefaults.scheduler,
-      guidance: this.inferenceDefaults.guidance,
+      steps: resolvedInferenceDefaults.steps,
+      sampler: resolvedInferenceDefaults.sampler,
+      scheduler: resolvedInferenceDefaults.scheduler,
+      guidance: resolvedInferenceDefaults.guidance,
     };
 
     const compilerInputBase = {
@@ -1951,7 +1982,9 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         expectedSha256: verified.sha256,
       });
 
-      const published = await this.store.transaction(async (tx) => {
+      let published: 'published' | 'cancelled' | 'fenced';
+      try {
+        published = await this.store.transaction(async (tx) => {
         const lockedJob = await tx.lockJob(input.jobId);
         const now = this.now();
         if (!lockedJob || lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
@@ -2063,7 +2096,11 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         }
 
         return 'published' as const;
-      });
+        });
+      } catch (txError) {
+        await this.media.deletePrivateBlobIfUnpinned(storedBlob.storageKey).catch(() => undefined);
+        throw txError;
+      }
 
       if (published !== 'published') {
         await this.media.deletePrivateBlobIfUnpinned(storedBlob.storageKey).catch(() => undefined);
