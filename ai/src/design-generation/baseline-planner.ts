@@ -1,12 +1,30 @@
 import type { components } from '../../../contracts/generated/internal-ai-design-generation-ai-v1';
 import { freeze, GenerationError } from '../generation-preparation/generation-spec';
 import { getBaselineThemeProfile } from './baseline-themes';
-import { designDigest, validateDesign, type AssetSpec } from './contract';
+import { designDigest, validateDesign, type AssetSpec, type WorkerProfile } from './contract';
+import type { ValidatedProductEvidencePool } from './evidence/evidence-pool';
 import {
-  buildAdaptiveAssetSpec,
+  resolveAssetCreativeDirection,
+  type AssetCreativeDirection,
+} from './planning/asset-creative-direction';
+import {
   cleanDesignText,
   deriveProductSubject,
 } from './planning/adaptive-role-policy';
+import {
+  buildConceptCandidatesForRole,
+  projectConceptToAssetSpec,
+  type CreativeConcept,
+} from './planning/creative-concept';
+import {
+  resolveCreativeIntent,
+  type ResolvedCreativeIntent,
+  type UserCreativePreferences,
+} from './planning/creative-intent';
+import {
+  selectDiverseCampaignConcepts,
+  type CampaignDiversityReport,
+} from './planning/diversity-evaluator';
 import {
   evaluateBaselineEligibility,
   validateEligibilityAndFallbacks,
@@ -35,8 +53,12 @@ export type InvocationEvidence = components['schemas']['InvocationEvidence'];
 export {
   assessReferenceEvidence,
   evaluateBaselineEligibility,
+  resolveAssetCreativeDirection,
+  type AssetCreativeDirection,
   type BaselineEligibilityInput,
   type BaselineEligibilityResult,
+  type CampaignDiversityReport,
+  type CreativeConcept,
   type DesignWireEligibility,
   type DesignWireEligibilityReason,
   type DesignWireRoleAssignment,
@@ -47,6 +69,8 @@ export {
   type ReferenceQualityAdvisory,
   type ReferenceRole,
   type RequestedRole,
+  type ResolvedCreativeIntent,
+  type UserCreativePreferences,
 };
 
 export interface BaselineCampaignPlanInput {
@@ -55,8 +79,19 @@ export interface BaselineCampaignPlanInput {
   acknowledgedFallbackRoles: readonly RequestedRole[];
   availableRoles?: readonly ReferenceRole[];
   evidence?: ReferenceEvidenceAssessment;
+  evidencePool?: ValidatedProductEvidencePool;
+  profile?: WorkerProfile;
+  userIntent?: UserCreativePreferences;
   executionId?: string;
   startedAt?: string;
+}
+
+export interface DiverseBaselinePlanBundle {
+  readonly plan: CampaignPlan;
+  readonly provenance: InvocationEvidence;
+  readonly intent: ResolvedCreativeIntent;
+  readonly selectedConcepts: readonly CreativeConcept[];
+  readonly diversityReport: CampaignDiversityReport;
 }
 
 function unwrapEligibility(input: BaselineEligibilityResult | DesignWireEligibility): {
@@ -80,6 +115,7 @@ function buildBaselineProvenance(params: {
   eligibilityDigest: string;
   acknowledged: ReadonlySet<RequestedRole>;
   roleSet: ReadonlySet<ReferenceRole>;
+  userIntent?: UserCreativePreferences;
   executionId?: string;
   startedAt?: string;
 }): InvocationEvidence {
@@ -90,28 +126,29 @@ function buildBaselineProvenance(params: {
     eligibilityDigest: params.eligibilityDigest,
     acknowledgedFallbackRoles: [...params.acknowledged].sort(),
     availableRoles: [...params.roleSet].sort(),
+    ...(params.userIntent ? { userIntent: params.userIntent } : {}),
   });
   return validateDesign<InvocationEvidence>('InvocationEvidence', {
     executionId: params.executionId ?? `baseline-plan-${inputDigest.slice(0, 24)}`,
     provider: 'baseline',
     model: 'deterministic-six-theme-planner',
-    modelRevision: 'baseline-planner.v1',
-    adapterVersion: 'design-baseline-planner.v1',
-    templateVersion: 'design-six-theme-templates.v1',
+    modelRevision: 'baseline-planner.v2',
+    adapterVersion: 'design-baseline-planner.v2',
+    templateVersion: 'design-six-theme-diverse-concepts.v2',
     inputDigest,
     outputDigest: designDigest(params.plan),
     startedAt: params.startedAt ?? params.context.profile.confirmedAt ?? params.context.profile.provenance.createdAt,
     latencyMs: 0,
     simulated: true,
-    configurationVersion: 'design-baseline-planner.v1',
+    configurationVersion: 'design-baseline-planner.v2',
   });
 }
 
 /**
- * Deterministically builds a schema-valid CampaignPlan and honest baseline InvocationEvidence
- * interchangeable with a future LLM Campaign Planner output.
+ * Full P03 diversity-aware baseline planning returning the validated CampaignPlan,
+ * InvocationEvidence, ResolvedCreativeIntent, selected CreativeConcepts, and CampaignDiversityReport.
  */
-export function buildBaselineCampaignPlan(input: BaselineCampaignPlanInput): CampaignPlannerResult {
+export function planDiverseBaselineCampaign(input: BaselineCampaignPlanInput): DiverseBaselinePlanBundle {
   const context = validateDesign<CreativeContext>('CreativeContext', input.context);
   const theme = getBaselineThemeProfile(context.settings.themeId);
   const { eligibility, availableRoles: fromResult, evidence: fromEvidence } = unwrapEligibility(input.eligibility);
@@ -123,23 +160,39 @@ export function buildBaselineCampaignPlan(input: BaselineCampaignPlanInput): Cam
 
   const roleSet = new Set<ReferenceRole>(input.availableRoles ?? fromResult ?? ['FRONT']);
   const evidence = input.evidence ?? fromEvidence;
+  const intent = resolveCreativeIntent({
+    context,
+    theme: theme.dna,
+    availableRoles: roleSet,
+    acknowledgedFallbackRoles: input.acknowledgedFallbackRoles,
+    evidence,
+    evidencePool: input.evidencePool,
+    profile: input.profile,
+    userIntent: input.userIntent,
+  });
+
   const subject = deriveProductSubject(context);
   const brand = cleanDesignText(context.profile.facts.brand);
   const name = cleanDesignText(context.profile.facts.name);
 
-  const assets: AssetSpec[] = eligibility.assignments.map(assignment => {
+  const candidatesBySlot = eligibility.assignments.map(assignment => {
     if (assignment.effectiveRole === null) {
       throw new GenerationError('DESIGN_ROLE_INELIGIBLE', false, [assignment.requestedRole]);
     }
-    return buildAdaptiveAssetSpec({
+    return buildConceptCandidatesForRole({
       requestedRole: assignment.requestedRole,
       effectiveRole: assignment.effectiveRole,
       subject,
-      theme,
+      theme: theme.dna,
+      intent,
       availableRoles: roleSet,
-      evidence,
     });
   });
+
+  const { selected, diversityReport } = selectDiverseCampaignConcepts({ candidatesBySlot, intent });
+  const assets: AssetSpec[] = selected.map(concept =>
+    projectConceptToAssetSpec(concept, subject, intent.evidenceConstraints.packagingInsidePrimaryOnly),
+  );
 
   const concept = cleanDesignText(
     `${theme.conceptLead} for ${brand} ${name}, preserving authentic product appearance across ${assets.length} distinct campaign ${assets.length === 1 ? 'shot' : 'shots'}.`,
@@ -158,11 +211,30 @@ export function buildBaselineCampaignPlan(input: BaselineCampaignPlanInput): Cam
     eligibilityDigest: eligibility.digest,
     acknowledged,
     roleSet,
+    userIntent: input.userIntent,
     executionId: input.executionId,
     startedAt: input.startedAt,
   });
 
+  return freeze({
+    plan: structuredClone(plan),
+    provenance: structuredClone(provenance),
+    intent,
+    selectedConcepts: selected,
+    diversityReport,
+  });
+}
+
+/**
+ * Backward-compatible contract-validated entrypoint returning CampaignPlannerResult ({ plan, provenance })
+ * interchangeable with a future external LLM Campaign Planner.
+ */
+export function buildBaselineCampaignPlan(input: BaselineCampaignPlanInput): CampaignPlannerResult {
+  const bundle = planDiverseBaselineCampaign(input);
   return freeze(
-    validateDesign<CampaignPlannerResult>('CampaignPlannerResult', structuredClone({ plan, provenance })),
+    validateDesign<CampaignPlannerResult>('CampaignPlannerResult', structuredClone({
+      plan: bundle.plan,
+      provenance: bundle.provenance,
+    })),
   );
 }
