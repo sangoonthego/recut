@@ -163,3 +163,82 @@ def test_conflicting_observations_and_explicit_revision_remain_traceable(pilot, 
     row, = read_jsonl(agent.reports / "phase_04b_agent_semantic_decisions.jsonl")
     assert row["decision"] == "REVIEW" and row["training_approved"] is False
 
+
+def test_neon_batch_profile_cache_and_compiler_are_isolated(pilot, tmp_path):
+    from recut_dataset.annotation.agent_assisted import plan_digest
+    from recut_dataset.annotation.profiles import DEFAULT_PRODUCTION_PLAN_FILENAME, ExecutionProvenance, ReleaseGateError
+    from recut_dataset.core.hashing import hash_bytes_sha256, hash_file_sha256
+
+    sol, sol_tasks, gold = pilot
+    batch_id = "04d-batch-01"
+    neon = AgentAnnotation.for_profile(
+        sol.service, "production_v2", batch_id=batch_id,
+        execution_provenance=ExecutionProvenance(execution_agent_id="neon"),
+    )
+    pilot_path = sol.reports / "phase_04_pilot_manifest.jsonl"
+    phase3_path = sol.reports / "phase_03_annotation_input_manifest.jsonl"
+    records = read_jsonl(pilot_path)
+    write_jsonl(pilot_path, [records[0]])
+    first_task = sol_tasks[1]
+
+    def write_plan():
+        prompt_digest = hash_bytes_sha256(neon.prompt.read_bytes().replace(b"\r\n", b"\n"))
+        phase3_digest = hash_file_sha256(phase3_path)
+        with sol.open(write=False) as registry:
+            population = sol.service._load_population(registry, [first_task["ingestion_batch_id"]])
+        pair_id = first_task["pair_id"]
+        phase3 = next(row for row in read_jsonl(phase3_path) if row["pair_id"] == pair_id)
+        spec = {
+            **{k: first_task[k] for k in ("pair_id", "sku_id", "reference_asset_ids", "target_asset_id", "risk_category")},
+            "image_bindings": [{k: a[k] for k in ("asset_id", "image_path", "content_sha256")}
+                               for a in [*phase3["references"], phase3["target"]]],
+            "producer_metadata_digest": plan_digest(population["product_meta_by_sku"][first_task["sku_id"]]),
+        }
+        spec["planned_input_digest"] = plan_digest({
+            "snapshot": SNAPSHOT, "input": spec, "prompt_sha256": prompt_digest, "phase3_manifest_sha256": phase3_digest,
+        })
+        atomic_write_json(neon.reports / DEFAULT_PRODUCTION_PLAN_FILENAME, {
+            "snapshot_id": SNAPSHOT, "calibration_prompt": {"version": "2.0.0", "sha256": prompt_digest},
+            "instruction_template_version": "3.0.0", "phase3_manifest_sha256": phase3_digest,
+            "pilot_manifest_sha256": hash_file_sha256(pilot_path),
+            "excluded_completed_pilot_pairs": [records[0]["pair_id"]],
+            "batches": [{"batch_id": batch_id, "pairs": [spec], "pair_count": 1}],
+        })
+
+    write_plan()
+    assert neon.readiness()["task_profile_status"] == "PASS"
+    assert neon.run("export", render_contact_sheets=False)["pending"] == 1
+    task, = read_jsonl(neon.root / "tasks" / neon.task_manifest_name)
+    assert task["annotation_profile_id"] == "production_v2" and task["prompt_version"] == "2.0.0"
+    assert task["task_fingerprint"] != first_task["task_fingerprint"]
+    assert task["reference_asset_ids"] == first_task["reference_asset_ids"]
+    path = tmp_path / "fixture_observation.json"
+    atomic_write_json(path, submission(first_task))
+    with pytest.raises(ReleaseGateError, match="PENDING_RELEASE_GATE"):
+        neon.run("import", path=path)
+    neon.enforce_release_gate = False  # This isolated tmp_path fixture has no human observations.
+    assert neon.run("import", path=path)["errors"]
+    atomic_write_json(path, submission(task))
+    assert neon.run("import", path=path)["import_activity"] == {"imported": 1}
+    assert neon.run("import", path=path)["import_activity"] == {"cache_hit": 1}
+    exported, = read_jsonl(neon.root / "instructions" / "instructions.jsonl")
+    assert exported["template_version"] == "3.0.0" and not exported["training_approved"]
+    result_path, = (neon.root / "results").glob("*.json")
+    result = json.loads(result_path.read_bytes())
+    assert result["provenance"]["annotation_agent"] == "neon"
+    assert not list((sol.root / "results").glob("*.json"))
+    assert gold.read_bytes() == b'{"identity":null}\n'
+    original = neon.prompt
+    changed = tmp_path / "prompt_v2.md"
+    changed.write_bytes(original.read_bytes() + b"\nChanged prompt.\n")
+    neon.prompt = changed
+    with pytest.raises(ValueError, match="lineage"):
+        neon.readiness()
+    write_plan()
+    assert neon.run("status")["pending"] == 1
+    new_task, = read_jsonl((neon.root / "tasks" / neon.task_manifest_name))
+    assert new_task["task_fingerprint"] == task["task_fingerprint"]
+    assert neon.run("resume")["pending"] == 1
+    new_task, = read_jsonl((neon.root / "tasks" / neon.task_manifest_name))
+    assert new_task["task_fingerprint"] != task["task_fingerprint"]
+    assert result_path.exists()

@@ -568,12 +568,14 @@ class ProcessingRegistry:
         retry_backoff_ms: int = 50,
         enable_wal: bool = True,
         migrations: Sequence[SchemaMigration] = DEFAULT_MIGRATIONS,
+        read_only: bool = False,
     ) -> None:
         self.db_path = Path(db_path)
         self.busy_timeout_ms = busy_timeout_ms
         self.max_retries = max_retries
         self.retry_backoff_ms = retry_backoff_ms
         self.enable_wal = enable_wal
+        self.read_only = read_only
         self.migrations = tuple(sorted(migrations, key=lambda m: m.version))
         self._conn: sqlite3.Connection | None = None
         self.journal_mode: str = "unknown"
@@ -581,16 +583,22 @@ class ProcessingRegistry:
     def connect(self) -> sqlite3.Connection:
         if self._conn is not None:
             return self._conn
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.read_only:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        location = self.db_path.resolve().as_uri() + "?mode=ro" if self.read_only else str(self.db_path)
         conn = sqlite3.connect(
-            str(self.db_path),
+            location,
+            uri=self.read_only,
             timeout=self.busy_timeout_ms / 1000.0,
             isolation_level=None,  # Explicit transaction control
         )
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute(f"PRAGMA busy_timeout = {int(self.busy_timeout_ms)}")
-        if self.enable_wal:
+        if self.read_only:
+            conn.execute("PRAGMA query_only = ON")
+            self.journal_mode = str(conn.execute("PRAGMA journal_mode").fetchone()[0])
+        elif self.enable_wal:
             try:
                 row = conn.execute("PRAGMA journal_mode = WAL").fetchone()
                 self.journal_mode = str(row[0]).lower() if row else "unknown"
@@ -599,7 +607,8 @@ class ProcessingRegistry:
         else:
             row = conn.execute("PRAGMA journal_mode").fetchone()
             self.journal_mode = str(row[0]).lower() if row else "unknown"
-        conn.execute("PRAGMA synchronous = NORMAL")
+        if not self.read_only:
+            conn.execute("PRAGMA synchronous = NORMAL")
         self._conn = conn
         return conn
 
@@ -611,6 +620,14 @@ class ProcessingRegistry:
     def __enter__(self) -> ProcessingRegistry:
         self.connect()
         return self
+
+    @classmethod
+    @contextmanager
+    def read_snapshot(cls, db_path: Path | str) -> Iterator[ProcessingRegistry]:
+        """Read a single transaction view of the live WAL without taking the writer lock."""
+        with cls(db_path, read_only=True) as registry:
+            registry.connect().execute("BEGIN")
+            yield registry
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.close()
