@@ -77,6 +77,7 @@ export interface ComposeBackendOptions {
   readonly productMedia?: GenerationImageReader;
   readonly designGeneration?: {
     readonly blobStore?: MediaBlobStore;
+    readonly blobProvider?: string;
     readonly storageEnvironment?: string;
   };
   readonly aiProviders?: {
@@ -250,6 +251,7 @@ export function composeBackend(
     providerKeyResolver: designKeyResolver,
     providerHealthRecorder: designHealthRecorder,
     blobStore: options.designGeneration?.blobStore,
+    blobProvider: options.designGeneration?.blobProvider,
     storageEnvironment: options.designGeneration?.storageEnvironment,
     clock: clockFn,
   });

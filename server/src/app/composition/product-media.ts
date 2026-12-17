@@ -13,6 +13,7 @@ import { SharpImageInspector } from '../../modules/product-media/adapters/outbou
 export interface ProductMediaComposition {
   productMedia: ProductMediaService;
   readonly blobStore: MediaBlobStore;
+  readonly blobProvider: 'memory' | 'cloudinary' | 'local';
   readonly storageEnvironment: string;
 }
 
@@ -112,6 +113,7 @@ export function composeProductMedia(
       storageEnvironment,
     }),
     blobStore: blobs,
+    blobProvider: mode,
     storageEnvironment,
   };
 }

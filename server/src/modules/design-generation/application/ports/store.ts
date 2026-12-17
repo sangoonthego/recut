@@ -310,6 +310,8 @@ export interface DesignGenerationTransaction {
     readonly height: number;
     readonly sha256: string;
     readonly kind: 'design-derivative' | 'design-artifact';
+    readonly provider?: string;
+    readonly expectPending?: boolean;
     readonly createdAt: Date;
   }): Promise<void>;
   insertPinnedReferences(records: readonly StoredPinnedReferenceRecord[]): Promise<void>;
@@ -393,9 +395,29 @@ export interface DesignGenerationTransaction {
   }): Promise<boolean>;
 
   insertAttempt(attempt: StoredAttemptRecord): Promise<void>;
-  lockAttempt(attemptId: string): Promise<StoredAttemptRecord | undefined>;
+  lockAttempt?(attemptId: string): Promise<StoredAttemptRecord | undefined>;
   listAttemptsBySlot(slotId: string): Promise<readonly StoredAttemptRecord[]>;
   listAttemptsByJob(jobId: string): Promise<readonly StoredAttemptRecord[]>;
+  findAttemptById?(attemptId: string): Promise<StoredAttemptRecord | undefined>;
+  findAssetVersionByAttemptId?(attemptId: string): Promise<StoredAssetVersionRecord | undefined>;
+  insertPendingDesignAsset?(input: {
+    readonly assetId: string;
+    readonly projectId: string;
+    readonly uploadedBy: string;
+    readonly storageKey: string;
+    readonly mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    readonly sizeBytes: number;
+    readonly width: number;
+    readonly height: number;
+    readonly sha256: string;
+    readonly kind: 'design-derivative' | 'design-artifact';
+    readonly provider: string;
+    readonly operationId?: string;
+    readonly createdAt: Date;
+  }): Promise<void>;
+  markPendingDesignAssetFailed?(assetId: string): Promise<boolean>;
+  deleteUnreferencedDesignAsset?(assetId: string): Promise<void>;
+  findAssetStatusById?(assetId: string): Promise<string | undefined>;
   listAssetVersionsBySlot(slotId: string): Promise<readonly StoredAssetVersionRecord[]>;
   findAssetVersionForSlot(slotId: string, versionId: string): Promise<StoredAssetVersionRecord | undefined>;
   findAssetsByIds(assetIds: readonly string[]): Promise<ReadonlyMap<string, DesignStoredAssetMeta>>;
@@ -431,6 +453,8 @@ export interface DesignGenerationTransaction {
     readonly width: number;
     readonly height: number;
     readonly sha256: string;
+    readonly provider?: string;
+    readonly expectPending?: boolean;
     readonly thumbnail?: {
       readonly assetId: string;
       readonly storageKey: string;
@@ -488,6 +512,26 @@ export interface DesignGenerationStore {
   findAssetVersionWithContext(versionId: string): Promise<AssetVersionExportContext | undefined>;
   listAttemptsBySlot(slotId: string): Promise<readonly StoredAttemptRecord[]>;
   listAttemptsByJob(jobId: string): Promise<readonly StoredAttemptRecord[]>;
+  findAttemptById?(attemptId: string): Promise<StoredAttemptRecord | undefined>;
+  findAssetVersionByAttemptId?(attemptId: string): Promise<StoredAssetVersionRecord | undefined>;
+  insertPendingDesignAsset?(input: {
+    readonly assetId: string;
+    readonly projectId: string;
+    readonly uploadedBy: string;
+    readonly storageKey: string;
+    readonly mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    readonly sizeBytes: number;
+    readonly width: number;
+    readonly height: number;
+    readonly sha256: string;
+    readonly kind: 'design-derivative' | 'design-artifact';
+    readonly provider: string;
+    readonly operationId?: string;
+    readonly createdAt: Date;
+  }): Promise<void>;
+  markPendingDesignAssetFailed?(assetId: string): Promise<boolean>;
+  deleteUnreferencedDesignAsset?(assetId: string): Promise<void>;
+  findAssetStatusById?(assetId: string): Promise<string | undefined>;
   findLatestContentVersion(generationId: string): Promise<StoredContentVersionRecord | undefined>;
   findContentVersionById(
     generationId: string,

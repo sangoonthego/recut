@@ -31,6 +31,8 @@ export interface StorePrivateDesignBlobInput {
   readonly mime: SupportedReferenceMime;
   readonly bytes: Uint8Array;
   readonly expectedSha256: string;
+  /** Optional pre-allocated stable storage key persisted before external upload. */
+  readonly storageKey?: string;
 }
 
 export interface StoredPrivateDesignBlob {
@@ -71,6 +73,14 @@ export interface DesignMediaPort {
     bytes: Uint8Array,
     expected: { readonly width: number; readonly height: number; readonly maxBytes: number; readonly expectedSha256: string },
   ): Promise<VerifiedGeneratedImage>;
+  /** Returns the configured blob provider tag (`cloudinary`, `memory`, `local`) for durable asset metadata. */
+  getBlobProvider?(): string;
+  /** Builds a deterministic, collision-free private storage key before persisting upload intent. */
+  buildPrivateStorageKey?(
+    projectId: string,
+    kind: 'DERIVATIVE' | 'IMAGE' | 'THUMBNAIL',
+    assetId: string,
+  ): string;
   storePrivateBlob(input: StorePrivateDesignBlobInput): Promise<StoredPrivateDesignBlob>;
   readAndVerifyPrivateBlob(input: ReadPrivateDesignBlobInput): Promise<Uint8Array>;
   deletePrivateBlobIfUnpinned(storageKey: string): Promise<void>;

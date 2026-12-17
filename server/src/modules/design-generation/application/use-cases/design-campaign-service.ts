@@ -64,6 +64,13 @@ import type {
   StoredVisualProfileRecord,
 } from '../ports/store';
 
+import {
+  createPendingDesignAssetIntent,
+  reconcileAndCleanupPendingAsset,
+  type DesignAssetLifecycleLogger,
+  type DurableDesignAssetIntent,
+} from './asset-intent-reconciler';
+
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_DERIVATIVE_BYTES = 2_097_152;
 const MAX_AGGREGATE_DERIVATIVE_BYTES = 12_582_912;
@@ -74,6 +81,7 @@ export interface DesignCampaignServiceOptions {
   readonly clock?: () => Date;
   readonly workerPolicy?: WorkerEligibilityPolicy;
   readonly simulated?: boolean;
+  readonly logger?: DesignAssetLifecycleLogger;
 }
 
 interface PreparedDerivative {
@@ -81,8 +89,7 @@ interface PreparedDerivative {
   readonly ordinal: number;
   readonly isPrimary: boolean;
   readonly derivative: NormalizedDerivative;
-  readonly assetId: string;
-  readonly storageKey: string;
+  readonly intent: DurableDesignAssetIntent;
 }
 
 function defaultSettings(): DesignSettings {
@@ -289,6 +296,7 @@ export class DesignCampaignService implements DesignGenerationService {
   private readonly now: () => Date;
   private readonly workerPolicy: WorkerEligibilityPolicy;
   private readonly simulated: boolean;
+  private readonly logger?: DesignAssetLifecycleLogger;
 
   constructor(
     private readonly store: DesignGenerationStore,
@@ -298,6 +306,7 @@ export class DesignCampaignService implements DesignGenerationService {
     this.now = options.clock ?? (() => new Date());
     this.workerPolicy = options.workerPolicy ?? { available: true };
     this.simulated = options.simulated ?? true;
+    this.logger = options.logger;
   }
 
   async ensureDesignCampaign(
@@ -2335,25 +2344,39 @@ export class DesignCampaignService implements DesignGenerationService {
           );
         }
 
-        const stored = await this.media.storePrivateBlob({
+        const intent = await createPendingDesignAssetIntent({
+          store: this.store,
+          media: this.media,
           projectId,
-          kind: 'DERIVATIVE',
-          mime: derivative.mime,
-          bytes: derivative.bytes,
-          expectedSha256: derivative.derivativeSha256,
+          uploadedBy: ownerUserId,
+          blobKind: 'DERIVATIVE',
+          assetKind: 'design-derivative',
+          mimeType: derivative.mime,
+          sizeBytes: derivative.sizeBytes,
+          width: derivative.width,
+          height: derivative.height,
+          sha256: derivative.derivativeSha256,
+          createdAt: this.now(),
         });
         prepared.push({
           media: loaded.media,
           ordinal: index + 1,
           isPrimary: mediaId === primaryMediaId,
           derivative,
-          assetId: randomUUID(),
-          storageKey: stored.storageKey,
+          intent,
+        });
+        await this.media.storePrivateBlob({
+          projectId,
+          kind: 'DERIVATIVE',
+          mime: derivative.mime,
+          bytes: derivative.bytes,
+          expectedSha256: derivative.derivativeSha256,
+          storageKey: intent.storageKey,
         });
       }
       return prepared;
     } catch (error) {
-      await this.cleanupPreparedBlobs(prepared);
+      await this.cleanupPreparedBlobs(prepared, 'prepare_derivative_failed');
       throw error;
     }
   }
@@ -2370,16 +2393,18 @@ export class DesignCampaignService implements DesignGenerationService {
     const records: StoredPinnedReferenceRecord[] = [];
     for (const item of prepared) {
       await tx.insertDesignAsset({
-        assetId: item.assetId,
+        assetId: item.intent.assetId,
         projectId,
         uploadedBy,
-        storageKey: item.storageKey,
+        storageKey: item.intent.storageKey,
         mimeType: item.derivative.mime,
         sizeBytes: item.derivative.sizeBytes,
         width: item.derivative.width,
         height: item.derivative.height,
         sha256: item.derivative.derivativeSha256,
         kind: 'design-derivative',
+        provider: item.intent.provider,
+        expectPending: item.intent.durable,
         createdAt,
       });
       records.push({
@@ -2388,7 +2413,7 @@ export class DesignCampaignService implements DesignGenerationService {
         scopeId,
         ordinal: item.ordinal,
         mediaId: item.media.id,
-        assetId: item.assetId,
+        assetId: item.intent.assetId,
         sourceSha256: item.derivative.sourceSha256,
         derivativeSha256: item.derivative.derivativeSha256,
         mimeType: item.derivative.mime,
@@ -2396,16 +2421,25 @@ export class DesignCampaignService implements DesignGenerationService {
         height: item.derivative.height,
         sizeBytes: item.derivative.sizeBytes,
         isPrimary: item.isPrimary,
-        storageKey: item.storageKey,
+        storageKey: item.intent.storageKey,
         createdAt,
       });
     }
     await tx.insertPinnedReferences(records);
   }
 
-  private async cleanupPreparedBlobs(prepared: readonly PreparedDerivative[]): Promise<void> {
+  private async cleanupPreparedBlobs(
+    prepared: readonly PreparedDerivative[],
+    reason = 'derivative_admission_aborted',
+  ): Promise<void> {
     for (const item of prepared) {
-      await this.media.deletePrivateBlobIfUnpinned(item.storageKey).catch(() => undefined);
+      await reconcileAndCleanupPendingAsset({
+        store: this.store,
+        media: this.media,
+        intent: item.intent,
+        reason,
+        logger: this.logger,
+      });
     }
   }
 }

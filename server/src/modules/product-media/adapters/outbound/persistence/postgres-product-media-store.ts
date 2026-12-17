@@ -1,6 +1,7 @@
 import { and, asc, count, eq, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import { assets, productMedia, products, projects } from '../../../../../shared/database/schema';
+import { ProductMediaError } from '../../../domain/errors';
 import type {
   MediaAssetStatus, MediaRecord, NewMediaRow, OrphanCriteria, OrphanedAssetRecord, PendingAssetRecord, ProductMediaStore,
   ProductMediaTransaction, ProductRecord, PurgeFailure,
@@ -72,6 +73,45 @@ function toMedia(row: MediaRow): MediaRecord {
   };
 }
 
+const PINNED_MEDIA_CONSTRAINTS = new Set<string>([
+  'design_campaigns_primary_media_id_product_media_id_fk',
+  'design_pinned_references_asset_id_assets_id_fk',
+  'design_asset_versions_artifact_asset_id_assets_id_fk',
+  'design_asset_versions_thumbnail_asset_id_assets_id_fk',
+]);
+
+function extractPgConstraintError(error: unknown): { readonly code?: string; readonly constraint?: string } {
+  const visited = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === 'object' && !visited.has(current)) {
+    visited.add(current);
+    const rec = current as Record<string, unknown>;
+    if (typeof rec.code === 'string') {
+      return {
+        code: rec.code,
+        constraint: typeof rec.constraint === 'string' ? rec.constraint : undefined,
+      };
+    }
+    current = rec.cause;
+  }
+  return {};
+}
+
+function isPinnedMediaReferenceError(error: unknown): { readonly matched: boolean; readonly constraint?: string } {
+  const { code, constraint } = extractPgConstraintError(error);
+  if ((code !== '23001' && code !== '23503') || !constraint) {
+    return { matched: false };
+  }
+  if (
+    PINNED_MEDIA_CONSTRAINTS.has(constraint)
+    || constraint.endsWith('_product_media_id_fk')
+    || constraint.endsWith('_assets_id_fk')
+  ) {
+    return { matched: true, constraint };
+  }
+  return { matched: false };
+}
+
 /** Transaction-scoped operations. Read-then-write methods rely on the product row lock taken first. */
 class SqlProductMediaOperations implements ProductMediaTransaction {
   constructor(protected readonly executor: Executor) {}
@@ -139,8 +179,20 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
   }
 
   async removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void> {
-    await this.executor.delete(productMedia).where(eq(productMedia.id, mediaId));
-    await this.executor.update(assets).set({ status: 'deleted' }).where(eq(assets.id, assetId));
+    try {
+      await this.executor.delete(productMedia).where(eq(productMedia.id, mediaId));
+      await this.executor.update(assets).set({ status: 'deleted' }).where(eq(assets.id, assetId));
+    } catch (error) {
+      const refErr = isPinnedMediaReferenceError(error);
+      if (refErr.matched) {
+        throw new ProductMediaError(
+          'MEDIA_IN_USE',
+          'Media is referenced by an active campaign and cannot be deleted.',
+          refErr.constraint ? { constraint: refErr.constraint } : {},
+        );
+      }
+      throw error;
+    }
   }
 
   async lockNextOrphanedAsset(criteria: OrphanCriteria): Promise<OrphanedAssetRecord | undefined> {
@@ -157,6 +209,8 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
         ),
         sql`coalesce((${assets.metadata}->'purge'->>'attempts')::int, 0) < ${criteria.maxAttempts}`,
         sql`not exists (select 1 from ${productMedia} where ${productMedia.assetId} = ${assets.id})`,
+        sql`not exists (select 1 from design_pinned_references dpr where dpr.asset_id = ${assets.id})`,
+        sql`not exists (select 1 from design_asset_versions dav where dav.artifact_asset_id = ${assets.id} or dav.thumbnail_asset_id = ${assets.id})`,
         criteria.excludeAssetIds.length > 0 ? notInArray(assets.id, [...criteria.excludeAssetIds]) : undefined,
       ))
       .orderBy(asc(assets.createdAt), asc(assets.id))
@@ -180,11 +234,13 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
   }
 }
 
-/** Guard shared by every asset-row removal: never a `ready` asset, never one a product_media row still references. */
+/** Guard shared by every asset-row removal: never a `ready` asset, never one still referenced by product media or Design Generation. */
 function unreferencedNonReady(assetId: string) {
   return and(
     or(eq(assets.status, 'pending'), eq(assets.status, 'failed'), eq(assets.status, 'deleted')),
     sql`not exists (select 1 from ${productMedia} where ${productMedia.assetId} = ${assetId})`,
+    sql`not exists (select 1 from design_pinned_references dpr where dpr.asset_id = ${assetId})`,
+    sql`not exists (select 1 from design_asset_versions dav where dav.artifact_asset_id = ${assetId} or dav.thumbnail_asset_id = ${assetId})`,
   );
 }
 

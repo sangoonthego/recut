@@ -27,6 +27,7 @@ function toAppError(error: ProductMediaError): AppError {
     case 'IDEMPOTENCY_KEY_REQUIRED': return new AppError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Supply a valid Idempotency-Key.');
     case 'VALIDATION_ERROR': return new AppError(422, 'VALIDATION_ERROR', error.message, error.details);
     case 'MEDIA_LIMIT_REACHED': return new AppError(409, 'MEDIA_LIMIT_REACHED', error.message, error.details);
+    case 'MEDIA_IN_USE': return new AppError(409, 'MEDIA_IN_USE', error.message, error.details);
     case 'IDEMPOTENCY_CONFLICT': return new AppError(409, 'IDEMPOTENCY_CONFLICT', error.message, error.details);
     case 'MEDIA_TOO_LARGE': return new AppError(413, 'MEDIA_TOO_LARGE', error.message, error.details);
     case 'UNSUPPORTED_MEDIA_TYPE': return new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', error.message, error.details);

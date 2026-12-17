@@ -47,6 +47,12 @@ import type {
   DesignWorkerReceipt,
   DesignWorkerStatus,
 } from '../ports/worker';
+import {
+  createPendingDesignAssetIntent,
+  reconcileAndCleanupPendingAsset,
+  type DesignAssetLifecycleLogger,
+  type DurableDesignAssetIntent,
+} from './asset-intent-reconciler';
 
 const LEASE_DURATION_MS = 120_000;
 const WORKER_DEADLINE_MS = 300_000;
@@ -161,6 +167,7 @@ export interface DesignJobOrchestratorOptions {
     readonly scheduler: string;
     readonly guidance: number;
   };
+  readonly logger?: DesignAssetLifecycleLogger;
 }
 
 class FencedJobError extends Error {
@@ -442,6 +449,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     readonly scheduler: string;
     readonly guidance: number;
   };
+  private readonly logger?: DesignAssetLifecycleLogger;
   private readonly planningEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
   private readonly copyEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
 
@@ -462,6 +470,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       options.maxOutputDownloadRetries ?? DEFAULT_MAX_OUTPUT_DOWNLOAD_RETRIES,
     );
     this.inferenceDefaultsOverride = options.inferenceDefaults;
+    this.logger = options.logger;
   }
 
   async processNext(): Promise<boolean> {
@@ -491,6 +500,8 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       let inspectionOutcome:
         | { readonly kind: 'outcome_unknown'; readonly attemptId: string }
         | { readonly kind: 'worker_failed'; readonly attemptId: string; readonly code: string; readonly retryable: boolean }
+        | { readonly kind: 'resume_worker_attempt'; readonly attemptId: string; readonly receipt: DesignWorkerReceipt }
+        | { readonly kind: 'reconcile_unavailable'; readonly attemptId: string; readonly code: string; readonly retryable: boolean }
         | { readonly kind: 'pre_submit' }
         | undefined;
 
@@ -516,6 +527,16 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
 
             if (!receiptValid) {
               inspectionOutcome = { kind: 'outcome_unknown', attemptId: inflight.id };
+            } else if (
+              status.state === 'QUEUED'
+              || status.state === 'RUNNING'
+              || status.state === 'SUCCEEDED'
+            ) {
+              inspectionOutcome = {
+                kind: 'resume_worker_attempt',
+                attemptId: inflight.id,
+                receipt: status.receipt,
+              };
             } else if (status.state === 'FAILED') {
               inspectionOutcome = {
                 kind: 'worker_failed',
@@ -532,7 +553,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
               inspectionOutcome = { kind: 'outcome_unknown', attemptId: inflight.id };
             } else {
               inspectionOutcome = {
-                kind: 'worker_failed',
+                kind: 'reconcile_unavailable',
                 attemptId: inflight.id,
                 code: meta.code,
                 retryable: meta.retryable,
@@ -580,6 +601,54 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         }
 
         const attempts = await tx.listAttemptsByJob(locked.id);
+        if (inspectionOutcome?.kind === 'resume_worker_attempt') {
+          const targetAttempt = attempts.find((a) => a.id === inspectionOutcome.attemptId);
+          const canResume = locked.attempt < locked.maxAttempts;
+          if (targetAttempt && canResume) {
+            await tx.updateAttemptState({
+              attemptId: targetAttempt.id,
+              state: 'RUNNING',
+              workerRemoteId: inspectionOutcome.receipt.remoteId,
+              receiptExpiresAt: new Date(inspectionOutcome.receipt.receiptExpiresAt),
+              leaseToken: null,
+              leaseExpiresAt: null,
+              updatedAt: now,
+            });
+            await tx.transitionJobState({
+              jobId: locked.id,
+              expectedRevision: locked.revision,
+              state: 'QUEUED',
+              stage: null,
+              leaseToken: null,
+              leaseExpiresAt: null,
+              nextRunAt: null,
+              errorCode: null,
+              errorMessage: null,
+              errorRetryable: null,
+              updatedAt: now,
+            });
+            return true;
+          }
+        }
+
+        if (inspectionOutcome?.kind === 'reconcile_unavailable') {
+          const canRetryReconcile = locked.attempt < locked.maxAttempts;
+          await tx.transitionJobState({
+            jobId: locked.id,
+            expectedRevision: locked.revision,
+            state: canRetryReconcile ? 'FAILED_RETRYABLE' : 'FAILED_FINAL',
+            stage: null,
+            leaseToken: null,
+            leaseExpiresAt: null,
+            errorCode: inspectionOutcome.code,
+            errorMessage: 'Worker unavailable during expired-lease reconciliation; existing attempt retained.',
+            errorRetryable: canRetryReconcile,
+            completedAt: canRetryReconcile ? null : now,
+            updatedAt: now,
+          });
+          return true;
+        }
+
         if (inspectionOutcome?.kind === 'outcome_unknown') {
           const targetAttempt = attempts.find((a) => a.id === inspectionOutcome.attemptId);
           const jobState = locked.attempt < locked.maxAttempts ? 'FAILED_RETRYABLE' : 'FAILED_FINAL';
@@ -1135,9 +1204,13 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         throw new DesignDomainError('DESIGN_CAPABILITY_INVALID_OUTPUT', 'Generation plan missing.', false);
       }
 
-      // Stage 2: Image branch for unsettled slots
+      // Stage 2: Image branch for unsettled slots (including RUNNING/VERIFYING slots with a resumable worker attempt)
       const unsettledSlots = slots.filter(
-        (slot) => slot.jobState === 'QUEUED' || slot.jobState === 'FAILED_RETRYABLE',
+        (slot) =>
+          slot.jobState === 'QUEUED'
+          || slot.jobState === 'FAILED_RETRYABLE'
+          || slot.jobState === 'RUNNING'
+          || slot.jobState === 'VERIFYING',
       );
       if (unsettledSlots.length > 0) {
         const [health, capabilities] = await Promise.all([
@@ -1422,261 +1495,331 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     readonly orderedRefs: readonly StoredPinnedReferenceRecord[];
     readonly refBytesByMediaId: ReadonlyMap<string, Uint8Array>;
   }): Promise<void> {
-    const startOk = await this.store.transaction(async (tx) => {
-      const lockedJob = await tx.lockJob(input.jobId);
-      if (!lockedJob) return 'fenced' as const;
-      const now = this.now();
-      if (lockedJob.state === 'CANCEL_PENDING') {
-        await this.settleCancelledInTx(tx, lockedJob, now);
-        return 'cancelled' as const;
-      }
-      if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
-        return 'fenced' as const;
-      }
-      await tx.transitionJobState({
-        jobId: lockedJob.id,
-        expectedRevision: lockedJob.revision,
-        state: 'RUNNING',
-        stage: 'COMPILING',
-        updatedAt: now,
-      });
-      return 'ok' as const;
-    });
-
-    if (startOk !== 'ok') {
-      throw new FencedJobError(startOk === 'cancelled');
-    }
-
-    const bindings: DesignReferenceBinding[] = input.orderedRefs.map((ref, idx) => ({
-      slot: idx + 1,
-      mediaId: ref.mediaId,
-      derivativeAssetId: ref.assetId,
-      sha256: ref.derivativeSha256,
-      role: idx === 0 ? 'FRONT' : 'ALTERNATE',
-    }));
-
-    const size = input.profile.sizes.find((s) => s.width === 1024 && s.height === 1024)
-      ?? input.profile.sizes[0]!;
-    const resolvedInferenceDefaults =
-      this.inferenceDefaultsOverride
-      ?? PROFILE_INFERENCE_DEFAULTS[input.profile.id]
-      ?? FALLBACK_INFERENCE_DEFAULTS;
-    const inference = {
-      width: size.width,
-      height: size.height,
-      seed: input.seed,
-      steps: resolvedInferenceDefaults.steps,
-      sampler: resolvedInferenceDefaults.sampler,
-      scheduler: resolvedInferenceDefaults.scheduler,
-      guidance: resolvedInferenceDefaults.guidance,
-    };
-
-    const compilerInputBase = {
-      context: input.generation.frozenContext,
-      plan: input.plan,
-      slotId: input.slot.id,
-      bindings,
-      limits: {
-        maxPromptBytes: input.profile.maxPromptBytes,
-        maxPromptTokens: input.profile.maxPromptBytes,
-        constraintsVersion: CONSTRAINTS_VERSION,
-      },
-      modelProfileId: input.profile.id,
-      inference,
-      workflowDigest: input.profile.workflowDigest,
-      modelDigest: input.profile.modelDigest,
-    };
-    const spec = await this.ai.compileImagePrompt(
-      {
-        ...compilerInputBase,
-        inputDigest: canonicalDigest(compilerInputBase),
-      },
-      { ownerScope: input.campaign.projectId, signal: undefined },
-    );
-    validateCompiledSpec(spec, input.generation.id, input.slot, input.profile.maxPromptBytes);
-
-    const attemptId = randomUUID();
     let currentSlotRevision = input.slot.revision;
     const cancelSlotState: DesignSlotState =
       input.mode === 'ASSET_REGEN' && input.slot.currentVersionId ? 'READY' : 'CANCELLED';
 
-    const stagingOk = await this.store.transaction(async (tx) => {
-      const lockedJob = await tx.lockJob(input.jobId);
-      if (!lockedJob) return 'fenced' as const;
-      const now = this.now();
-      if (lockedJob.state === 'CANCEL_PENDING') {
-        await this.settleCancelledInTx(tx, lockedJob, now);
-        return 'cancelled' as const;
-      }
-      if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
-        return 'fenced' as const;
-      }
+    // Check whether an existing in-flight worker attempt (SUBMITTING / RUNNING) for this job+slot
+    // can be resumed without issuing a duplicate worker submission.
+    const existingSlotAttempts = await this.store.listAttemptsBySlot(input.slot.id);
+    const resumableAttempt = [...existingSlotAttempts]
+      .reverse()
+      .find((a) => a.jobId === input.jobId && (a.state === 'SUBMITTING' || a.state === 'RUNNING'));
 
-      const existingAttempts = await tx.listAttemptsBySlot(input.slot.id);
-      const attemptNo = existingAttempts.length + 1;
-      await tx.insertAttempt({
-        id: attemptId,
-        slotId: input.slot.id,
-        jobId: input.jobId,
-        attemptNo,
-        state: 'STAGING',
-        specDigest: spec.specDigest,
-        requestDigest: null,
-        compiledSpec: spec,
-        workerEpoch: input.workerEpoch,
-        workerRemoteId: null,
-        stagedRefs: null,
-        receiptExpiresAt: null,
-        downloadExpiresAt: null,
-        leaseToken: input.leaseToken,
-        leaseExpiresAt: lockedJob.leaseExpiresAt,
-        provenance: null,
-        errorCode: null,
-        errorRetryable: null,
-        createdAt: now,
-        updatedAt: now,
-      });
+    let attemptId: string;
+    let spec: ImageGenerationSpec;
+    let reqDigest: string;
+    let workerRequest: DesignWorkerRequest | undefined;
+    let resumeExistingAttempt = false;
 
-      await tx.updateSlotState({
-        slotId: input.slot.id,
-        expectedRevision: currentSlotRevision,
-        jobState: 'RUNNING',
-        updatedAt: now,
-      });
-      currentSlotRevision += 1;
-
-      await tx.transitionJobState({
-        jobId: lockedJob.id,
-        expectedRevision: lockedJob.revision,
-        state: 'RUNNING',
-        stage: 'GENERATING',
-        updatedAt: now,
-      });
-      return 'ok' as const;
-    });
-
-    if (stagingOk !== 'ok') {
-      throw new FencedJobError(stagingOk === 'cancelled');
-    }
-
-    const stagedRefs: {
-      readonly slot: 1 | 2;
-      readonly stageId: string;
-      readonly sha256: string;
-      readonly sizeBytes: number;
-      readonly mime: 'image/jpeg' | 'image/png' | 'image/webp';
-    }[] = [];
-
-    try {
-      for (const binding of bindings) {
-        const bytes = input.refBytesByMediaId.get(binding.mediaId);
-        const ref = input.orderedRefs.find((r) => r.mediaId === binding.mediaId);
-        if (!bytes || !ref) {
-          throw new DesignDomainError('DESIGN_INTEGRITY_FAILED', 'Reference bytes missing.', false);
-        }
-        const slotIndex = binding.slot === 2 ? 2 : 1;
-        const stageReceipt = await this.worker.stageReference({
+    if (resumableAttempt) {
+      attemptId = resumableAttempt.id;
+      if (
+        resumableAttempt.workerEpoch !== input.workerEpoch
+        || !resumableAttempt.compiledSpec
+        || !resumableAttempt.requestDigest
+      ) {
+        await this.recordSlotFailure(
+          input.mode,
+          input.jobId,
+          input.leaseToken,
+          input.slot.id,
+          currentSlotRevision,
           attemptId,
-          slot: slotIndex,
-          workerEpoch: input.workerEpoch,
-          sha256: binding.sha256,
-          mime: ref.mimeType,
-          bytes,
-        });
-        stagedRefs.push({
-          slot: slotIndex,
-          stageId: stageReceipt.staged.stageId,
-          sha256: stageReceipt.staged.sha256,
-          sizeBytes: stageReceipt.staged.sizeBytes,
-          mime: stageReceipt.staged.mime,
-        });
+          new DesignDomainError(
+            'DESIGN_WORKER_OUTCOME_UNKNOWN',
+            'Worker epoch or attempt state changed before resumable attempt could be reconciled.',
+            false,
+          ),
+        );
+        return;
       }
-    } catch (error) {
-      await this.recordSlotFailure(
-        input.mode,
-        input.jobId,
-        input.leaseToken,
-        input.slot.id,
-        currentSlotRevision,
-        attemptId,
-        error,
-      );
-      return;
-    }
+      spec = resumableAttempt.compiledSpec;
+      reqDigest = resumableAttempt.requestDigest;
+      resumeExistingAttempt = true;
 
-    const deadlineAt = new Date(this.now().getTime() + WORKER_DEADLINE_MS).toISOString();
-    const requestWithoutDigest: Omit<DesignWorkerRequest, 'requestDigest'> = {
-      protocol: 'design-worker.v1',
-      attemptId,
-      generationId: input.generation.id,
-      slotId: input.slot.id,
-      effectiveRole: input.slot.effectiveRole,
-      specDigest: spec.specDigest,
-      expectedWorkerEpoch: input.workerEpoch,
-      profileId: input.profile.id,
-      workflowDigest: input.profile.workflowDigest,
-      modelDigest: input.profile.modelDigest,
-      prompt: spec.prompt.text,
-      inference: spec.inference,
-      references: stagedRefs,
-      deadlineAt,
-    };
-    const reqDigest = workerRequestDigest(requestWithoutDigest);
-    const workerRequest: DesignWorkerRequest = {
-      ...requestWithoutDigest,
-      requestDigest: reqDigest,
-    };
-
-    const submitAuthorized = await this.store.transaction(async (tx) => {
-      const lockedJob = await tx.lockJob(input.jobId);
-      if (!lockedJob) return 'fenced' as const;
-      const now = this.now();
-      if (lockedJob.state === 'CANCEL_PENDING') {
+      const resumeAuthorized = await this.store.transaction(async (tx) => {
+        const lockedJob = await tx.lockJob(input.jobId);
+        if (!lockedJob) return 'fenced' as const;
+        const now = this.now();
+        if (lockedJob.state === 'CANCEL_PENDING') {
+          await tx.updateAttemptState({ attemptId, state: 'CANCELLED', updatedAt: now });
+          await tx.updateSlotState({
+            slotId: input.slot.id,
+            expectedRevision: currentSlotRevision,
+            jobState: cancelSlotState,
+            updatedAt: now,
+          });
+          await this.settleCancelledInTx(tx, lockedJob, now);
+          return 'cancelled' as const;
+        }
+        if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
+          return 'fenced' as const;
+        }
         await tx.updateAttemptState({
           attemptId,
-          state: 'CANCELLED',
+          state: resumableAttempt.state,
+          leaseToken: input.leaseToken,
+          leaseExpiresAt: lockedJob.leaseExpiresAt,
           updatedAt: now,
         });
+        await tx.transitionJobState({
+          jobId: lockedJob.id,
+          expectedRevision: lockedJob.revision,
+          state: 'RUNNING',
+          stage: 'GENERATING',
+          updatedAt: now,
+        });
+        return 'ok' as const;
+      });
+      if (resumeAuthorized !== 'ok') {
+        throw new FencedJobError(resumeAuthorized === 'cancelled');
+      }
+    } else {
+      const startOk = await this.store.transaction(async (tx) => {
+        const lockedJob = await tx.lockJob(input.jobId);
+        if (!lockedJob) return 'fenced' as const;
+        const now = this.now();
+        if (lockedJob.state === 'CANCEL_PENDING') {
+          await this.settleCancelledInTx(tx, lockedJob, now);
+          return 'cancelled' as const;
+        }
+        if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
+          return 'fenced' as const;
+        }
+        await tx.transitionJobState({
+          jobId: lockedJob.id,
+          expectedRevision: lockedJob.revision,
+          state: 'RUNNING',
+          stage: 'COMPILING',
+          updatedAt: now,
+        });
+        return 'ok' as const;
+      });
+
+      if (startOk !== 'ok') {
+        throw new FencedJobError(startOk === 'cancelled');
+      }
+
+      const bindings: DesignReferenceBinding[] = input.orderedRefs.map((ref, idx) => ({
+        slot: idx + 1,
+        mediaId: ref.mediaId,
+        derivativeAssetId: ref.assetId,
+        sha256: ref.derivativeSha256,
+        role: idx === 0 ? 'FRONT' : 'ALTERNATE',
+      }));
+
+      const size = input.profile.sizes.find((s) => s.width === 1024 && s.height === 1024)
+        ?? input.profile.sizes[0]!;
+      const resolvedInferenceDefaults =
+        this.inferenceDefaultsOverride
+        ?? PROFILE_INFERENCE_DEFAULTS[input.profile.id]
+        ?? FALLBACK_INFERENCE_DEFAULTS;
+      const inference = {
+        width: size.width,
+        height: size.height,
+        seed: input.seed,
+        steps: resolvedInferenceDefaults.steps,
+        sampler: resolvedInferenceDefaults.sampler,
+        scheduler: resolvedInferenceDefaults.scheduler,
+        guidance: resolvedInferenceDefaults.guidance,
+      };
+
+      const compilerInputBase = {
+        context: input.generation.frozenContext,
+        plan: input.plan,
+        slotId: input.slot.id,
+        bindings,
+        limits: {
+          maxPromptBytes: input.profile.maxPromptBytes,
+          maxPromptTokens: input.profile.maxPromptBytes,
+          constraintsVersion: CONSTRAINTS_VERSION,
+        },
+        modelProfileId: input.profile.id,
+        inference,
+        workflowDigest: input.profile.workflowDigest,
+        modelDigest: input.profile.modelDigest,
+      };
+      spec = await this.ai.compileImagePrompt(
+        {
+          ...compilerInputBase,
+          inputDigest: canonicalDigest(compilerInputBase),
+        },
+        { ownerScope: input.campaign.projectId, signal: undefined },
+      );
+      validateCompiledSpec(spec, input.generation.id, input.slot, input.profile.maxPromptBytes);
+
+      attemptId = randomUUID();
+
+      const stagingOk = await this.store.transaction(async (tx) => {
+        const lockedJob = await tx.lockJob(input.jobId);
+        if (!lockedJob) return 'fenced' as const;
+        const now = this.now();
+        if (lockedJob.state === 'CANCEL_PENDING') {
+          await this.settleCancelledInTx(tx, lockedJob, now);
+          return 'cancelled' as const;
+        }
+        if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
+          return 'fenced' as const;
+        }
+
+        const existingAttempts = await tx.listAttemptsBySlot(input.slot.id);
+        const attemptNo = existingAttempts.length + 1;
+        await tx.insertAttempt({
+          id: attemptId,
+          slotId: input.slot.id,
+          jobId: input.jobId,
+          attemptNo,
+          state: 'STAGING',
+          specDigest: spec.specDigest,
+          requestDigest: null,
+          compiledSpec: spec,
+          workerEpoch: input.workerEpoch,
+          workerRemoteId: null,
+          stagedRefs: null,
+          receiptExpiresAt: null,
+          downloadExpiresAt: null,
+          leaseToken: input.leaseToken,
+          leaseExpiresAt: lockedJob.leaseExpiresAt,
+          provenance: null,
+          errorCode: null,
+          errorRetryable: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+
         await tx.updateSlotState({
           slotId: input.slot.id,
           expectedRevision: currentSlotRevision,
-          jobState: cancelSlotState,
+          jobState: 'RUNNING',
           updatedAt: now,
         });
-        await this.settleCancelledInTx(tx, lockedJob, now);
-        return 'cancelled' as const;
-      }
-      if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
-        return 'fenced' as const;
-      }
-      await tx.updateAttemptState({
-        attemptId,
-        state: 'SUBMITTING',
-        requestDigest: reqDigest,
-        stagedRefs,
-        updatedAt: now,
-      });
-      return 'ok' as const;
-    });
+        currentSlotRevision += 1;
 
-    if (submitAuthorized !== 'ok') {
-      throw new FencedJobError(submitAuthorized === 'cancelled');
+        await tx.transitionJobState({
+          jobId: lockedJob.id,
+          expectedRevision: lockedJob.revision,
+          state: 'RUNNING',
+          stage: 'GENERATING',
+          updatedAt: now,
+        });
+        return 'ok' as const;
+      });
+
+      if (stagingOk !== 'ok') {
+        throw new FencedJobError(stagingOk === 'cancelled');
+      }
+
+      const stagedRefs: {
+        readonly slot: 1 | 2;
+        readonly stageId: string;
+        readonly sha256: string;
+        readonly sizeBytes: number;
+        readonly mime: 'image/jpeg' | 'image/png' | 'image/webp';
+      }[] = [];
+
+      try {
+        for (const binding of bindings) {
+          const bytes = input.refBytesByMediaId.get(binding.mediaId);
+          const ref = input.orderedRefs.find((r) => r.mediaId === binding.mediaId);
+          if (!bytes || !ref) {
+            throw new DesignDomainError('DESIGN_INTEGRITY_FAILED', 'Reference bytes missing.', false);
+          }
+          const slotIndex = binding.slot === 2 ? 2 : 1;
+          const stageReceipt = await this.worker.stageReference({
+            attemptId,
+            slot: slotIndex,
+            workerEpoch: input.workerEpoch,
+            sha256: binding.sha256,
+            mime: ref.mimeType,
+            bytes,
+          });
+          stagedRefs.push({
+            slot: slotIndex,
+            stageId: stageReceipt.staged.stageId,
+            sha256: stageReceipt.staged.sha256,
+            sizeBytes: stageReceipt.staged.sizeBytes,
+            mime: stageReceipt.staged.mime,
+          });
+        }
+      } catch (error) {
+        await this.recordSlotFailure(
+          input.mode,
+          input.jobId,
+          input.leaseToken,
+          input.slot.id,
+          currentSlotRevision,
+          attemptId,
+          error,
+        );
+        return;
+      }
+
+      const deadlineAt = new Date(this.now().getTime() + WORKER_DEADLINE_MS).toISOString();
+      const requestWithoutDigest: Omit<DesignWorkerRequest, 'requestDigest'> = {
+        protocol: 'design-worker.v1',
+        attemptId,
+        generationId: input.generation.id,
+        slotId: input.slot.id,
+        effectiveRole: input.slot.effectiveRole,
+        specDigest: spec.specDigest,
+        expectedWorkerEpoch: input.workerEpoch,
+        profileId: input.profile.id,
+        workflowDigest: input.profile.workflowDigest,
+        modelDigest: input.profile.modelDigest,
+        prompt: spec.prompt.text,
+        inference: spec.inference,
+        references: stagedRefs,
+        deadlineAt,
+      };
+      reqDigest = workerRequestDigest(requestWithoutDigest);
+      workerRequest = {
+        ...requestWithoutDigest,
+        requestDigest: reqDigest,
+      };
+
+      const submitAuthorized = await this.store.transaction(async (tx) => {
+        const lockedJob = await tx.lockJob(input.jobId);
+        if (!lockedJob) return 'fenced' as const;
+        const now = this.now();
+        if (lockedJob.state === 'CANCEL_PENDING') {
+          await tx.updateAttemptState({
+            attemptId,
+            state: 'CANCELLED',
+            updatedAt: now,
+          });
+          await tx.updateSlotState({
+            slotId: input.slot.id,
+            expectedRevision: currentSlotRevision,
+            jobState: cancelSlotState,
+            updatedAt: now,
+          });
+          await this.settleCancelledInTx(tx, lockedJob, now);
+          return 'cancelled' as const;
+        }
+        if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
+          return 'fenced' as const;
+        }
+        await tx.updateAttemptState({
+          attemptId,
+          state: 'SUBMITTING',
+          requestDigest: reqDigest,
+          stagedRefs,
+          updatedAt: now,
+        });
+        return 'ok' as const;
+      });
+
+      if (submitAuthorized !== 'ok') {
+        throw new FencedJobError(submitAuthorized === 'cancelled');
+      }
     }
 
     try {
       let receipt: DesignWorkerReceipt;
       let initialStatus: DesignWorkerStatus | undefined;
 
-      try {
-        receipt = await this.worker.submitJob({
-          workerEpoch: input.workerEpoch,
-          request: workerRequest,
-        });
-      } catch (submitError) {
-        if (!isAmbiguousSubmitError(submitError)) {
-          throw submitError;
-        }
-
+      if (resumeExistingAttempt) {
         let reconciledStatus: DesignWorkerStatus;
         try {
           reconciledStatus = await this.worker.readJob({
@@ -1687,30 +1830,60 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           if (isUnreconcilableReadError(reconcileError)) {
             throw new DesignDomainError(
               'DESIGN_WORKER_OUTCOME_UNKNOWN',
-              'Worker receipt or epoch could not be reconciled after ambiguous submit.',
+              'Worker receipt or epoch could not be reconciled while resuming attempt.',
               false,
             );
           }
           throw reconcileError;
         }
-
-        if (
-          !receiptMatchesAttempt(reconciledStatus.receipt, {
-            attemptId,
-            workerEpoch: input.workerEpoch,
-            requestDigest: reqDigest,
-            specDigest: spec.specDigest,
-          })
-        ) {
-          throw new DesignDomainError(
-            'DESIGN_WORKER_OUTCOME_UNKNOWN',
-            'Worker receipt or epoch could not be reconciled after ambiguous submit.',
-            false,
-          );
-        }
-
         receipt = reconciledStatus.receipt;
         initialStatus = reconciledStatus;
+      } else {
+        try {
+          receipt = await this.worker.submitJob({
+            workerEpoch: input.workerEpoch,
+            request: workerRequest!,
+          });
+        } catch (submitError) {
+          if (!isAmbiguousSubmitError(submitError)) {
+            throw submitError;
+          }
+
+          let reconciledStatus: DesignWorkerStatus;
+          try {
+            reconciledStatus = await this.worker.readJob({
+              attemptId,
+              workerEpoch: input.workerEpoch,
+            });
+          } catch (reconcileError) {
+            if (isUnreconcilableReadError(reconcileError)) {
+              throw new DesignDomainError(
+                'DESIGN_WORKER_OUTCOME_UNKNOWN',
+                'Worker receipt or epoch could not be reconciled after ambiguous submit.',
+                false,
+              );
+            }
+            throw reconcileError;
+          }
+
+          if (
+            !receiptMatchesAttempt(reconciledStatus.receipt, {
+              attemptId,
+              workerEpoch: input.workerEpoch,
+              requestDigest: reqDigest,
+              specDigest: spec.specDigest,
+            })
+          ) {
+            throw new DesignDomainError(
+              'DESIGN_WORKER_OUTCOME_UNKNOWN',
+              'Worker receipt or epoch could not be reconciled after ambiguous submit.',
+              false,
+            );
+          }
+
+          receipt = reconciledStatus.receipt;
+          initialStatus = reconciledStatus;
+        }
       }
 
       if (
@@ -1974,136 +2147,212 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         expectedSha256: status.output.sha256,
       });
 
-      const storedBlob = await this.media.storePrivateBlob({
+      const pendingIntent: DurableDesignAssetIntent = await createPendingDesignAssetIntent({
+        store: this.store,
+        media: this.media,
         projectId: input.campaign.projectId,
-        kind: 'IMAGE',
-        mime: verified.mime,
-        bytes: outputBytes.bytes,
-        expectedSha256: verified.sha256,
+        uploadedBy: input.campaign.ownerUserId,
+        blobKind: 'IMAGE',
+        assetKind: 'design-artifact',
+        mimeType: verified.mime,
+        sizeBytes: verified.sizeBytes,
+        width: verified.width,
+        height: verified.height,
+        sha256: verified.sha256,
+        operationId: attemptId,
+        createdAt: this.now(),
       });
+
+      try {
+        await this.media.storePrivateBlob({
+          projectId: input.campaign.projectId,
+          kind: 'IMAGE',
+          mime: verified.mime,
+          bytes: outputBytes.bytes,
+          expectedSha256: verified.sha256,
+          storageKey: pendingIntent.storageKey,
+        });
+      } catch (uploadError) {
+        await reconcileAndCleanupPendingAsset({
+          store: this.store,
+          media: this.media,
+          intent: pendingIntent,
+          reason: 'artifact_upload_failed',
+          logger: this.logger,
+        });
+        throw uploadError;
+      }
 
       let published: 'published' | 'cancelled' | 'fenced';
       try {
         published = await this.store.transaction(async (tx) => {
-        const lockedJob = await tx.lockJob(input.jobId);
-        const now = this.now();
-        if (!lockedJob || lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
-          if (lockedJob?.state === 'CANCEL_PENDING') {
-            await tx.updateAttemptState({ attemptId, state: 'CANCELLED', updatedAt: now });
-            await tx.updateSlotState({
-              slotId: input.slot.id,
-              expectedRevision: currentSlotRevision,
-              jobState: cancelSlotState,
-              updatedAt: now,
-            });
-            await this.settleCancelledInTx(tx, lockedJob, now);
-            return 'cancelled' as const;
+          const lockedJob = await tx.lockJob(input.jobId);
+          const now = this.now();
+          if (!lockedJob || lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== input.leaseToken) {
+            if (lockedJob?.state === 'CANCEL_PENDING') {
+              await tx.updateAttemptState({ attemptId, state: 'CANCELLED', updatedAt: now });
+              await tx.updateSlotState({
+                slotId: input.slot.id,
+                expectedRevision: currentSlotRevision,
+                jobState: cancelSlotState,
+                updatedAt: now,
+              });
+              await this.settleCancelledInTx(tx, lockedJob, now);
+              return 'cancelled' as const;
+            }
+            return 'fenced' as const;
           }
-          return 'fenced' as const;
-        }
 
-        const nextVersion = await tx.nextAssetVersionNo(input.slot.id);
-        const assetId = randomUUID();
-        const versionId = randomUUID();
+          if (tx.lockAttempt) {
+            const lockedAttempt = await tx.lockAttempt(attemptId);
+            if (
+              !lockedAttempt
+              || (lockedAttempt.state !== 'RUNNING' && lockedAttempt.state !== 'SUBMITTING')
+            ) {
+              return 'fenced' as const;
+            }
+          }
+          if (tx.findAssetVersionByAttemptId) {
+            const existingVersion = await tx.findAssetVersionByAttemptId(attemptId);
+            if (existingVersion) {
+              return 'fenced' as const;
+            }
+          }
 
-        const planningProv =
-          this.planningEvidenceByGeneration.get(input.generation.id)
-          ?? buildFallbackEvidence(input.generation, 'plan');
-        const understandingProv = buildFallbackEvidence(input.generation, 'understand');
+          const nextVersion = await tx.nextAssetVersionNo(input.slot.id);
+          const assetId = pendingIntent.assetId;
+          const versionId = randomUUID();
 
-        const provenance = {
-          schemaVersion: 'design-provenance.v1',
-          generationId: input.generation.id,
-          slotId: input.slot.id,
-          attemptId,
-          snapshotDigest: input.generation.snapshotDigest,
-          planDigest: input.planDigest,
-          plan: input.plan,
-          providers: {
-            understanding: understandingProv,
-            planning: planningProv,
-          },
-          imageSpec: spec,
-          workerRequestDigest: reqDigest,
-          workerEpoch: receipt.workerEpoch,
-          workerRuntimeRevision: input.workerRuntimeRevision,
-          workerRemoteId: receipt.remoteId,
-          outputDigest: verified.sha256,
-          observedAt: now.toISOString(),
-          latency: {
-            queueMs: 0,
-            inferenceMs: status.output.inferenceMs,
-            transferMs,
-          },
-        };
+          const planningProv =
+            this.planningEvidenceByGeneration.get(input.generation.id)
+            ?? buildFallbackEvidence(input.generation, 'plan');
+          const understandingProv = buildFallbackEvidence(input.generation, 'understand');
 
-        await tx.insertAssetAndVersion({
-          projectId: input.campaign.projectId,
-          uploadedBy: input.campaign.ownerUserId,
-          assetId,
-          storageKey: storedBlob.storageKey,
-          mimeType: verified.mime,
-          sizeBytes: verified.sizeBytes,
-          width: verified.width,
-          height: verified.height,
-          sha256: verified.sha256,
-          version: {
-            id: versionId,
+          const provenance = {
+            schemaVersion: 'design-provenance.v1',
+            generationId: input.generation.id,
             slotId: input.slot.id,
             attemptId,
-            version: nextVersion,
-            outputKind: 'IMAGE',
-            artifactAssetId: assetId,
-            thumbnailAssetId: null,
-            reviewState: 'PENDING',
-            exportEligible: false,
-            provenance,
-            createdAt: now,
-          },
-        });
+            snapshotDigest: input.generation.snapshotDigest,
+            planDigest: input.planDigest,
+            plan: input.plan,
+            providers: {
+              understanding: understandingProv,
+              planning: planningProv,
+            },
+            imageSpec: spec,
+            workerRequestDigest: reqDigest,
+            workerEpoch: receipt.workerEpoch,
+            workerRuntimeRevision: input.workerRuntimeRevision,
+            workerRemoteId: receipt.remoteId,
+            outputDigest: verified.sha256,
+            observedAt: now.toISOString(),
+            latency: {
+              queueMs: 0,
+              inferenceMs: status.output.inferenceMs,
+              transferMs,
+            },
+          };
 
-        await tx.updateAttemptState({
-          attemptId,
-          state: 'SUCCEEDED',
-          downloadExpiresAt: new Date(status.output.downloadExpiresAt),
-          provenance,
-          updatedAt: now,
-        });
+          await tx.insertAssetAndVersion({
+            projectId: input.campaign.projectId,
+            uploadedBy: input.campaign.ownerUserId,
+            assetId,
+            storageKey: pendingIntent.storageKey,
+            mimeType: verified.mime,
+            sizeBytes: verified.sizeBytes,
+            width: verified.width,
+            height: verified.height,
+            sha256: verified.sha256,
+            provider: pendingIntent.provider,
+            expectPending: pendingIntent.durable,
+            version: {
+              id: versionId,
+              slotId: input.slot.id,
+              attemptId,
+              version: nextVersion,
+              outputKind: 'IMAGE',
+              artifactAssetId: assetId,
+              thumbnailAssetId: null,
+              reviewState: 'PENDING',
+              exportEligible: false,
+              provenance,
+              createdAt: now,
+            },
+          });
 
-        await tx.updateSlotState({
-          slotId: input.slot.id,
-          expectedRevision: currentSlotRevision,
-          jobState: 'REVIEW_REQUIRED',
-          candidateVersionId: versionId,
-          updatedAt: now,
-        });
-
-        if (input.mode === 'ASSET_REGEN') {
-          await tx.transitionJobState({
-            jobId: lockedJob.id,
-            expectedRevision: lockedJob.revision,
+          await tx.updateAttemptState({
+            attemptId,
             state: 'SUCCEEDED',
-            stage: null,
-            leaseToken: null,
-            leaseExpiresAt: null,
-            resultVersionId: versionId,
-            errorCode: null,
-            errorMessage: null,
-            errorRetryable: null,
-            completedAt: now,
+            downloadExpiresAt: new Date(status.output.downloadExpiresAt),
+            provenance,
             updatedAt: now,
           });
-        }
 
-        return 'published' as const;
+          const slotUpdated = await tx.updateSlotState({
+            slotId: input.slot.id,
+            expectedRevision: currentSlotRevision,
+            jobState: 'REVIEW_REQUIRED',
+            candidateVersionId: versionId,
+            updatedAt: now,
+          });
+          if (!slotUpdated) {
+            throw new DesignDomainError(
+              'DESIGN_REVISION_CONFLICT',
+              'Slot revision changed before generated artifact could be published.',
+              false,
+            );
+          }
+
+          if (input.mode === 'ASSET_REGEN') {
+            await tx.transitionJobState({
+              jobId: lockedJob.id,
+              expectedRevision: lockedJob.revision,
+              state: 'SUCCEEDED',
+              stage: null,
+              leaseToken: null,
+              leaseExpiresAt: null,
+              resultVersionId: versionId,
+              errorCode: null,
+              errorMessage: null,
+              errorRetryable: null,
+              completedAt: now,
+              updatedAt: now,
+            });
+          }
+
+          return 'published' as const;
         });
       } catch (txError) {
-        await this.media.deletePrivateBlobIfUnpinned(storedBlob.storageKey).catch(() => undefined);
+        const reconcile = await reconcileAndCleanupPendingAsset({
+          store: this.store,
+          media: this.media,
+          intent: pendingIntent,
+          reason: 'artifact_publish_tx_error',
+          logger: this.logger,
+        });
+        if (reconcile === 'preserved_committed') {
+          try {
+            const committedVersion = await this.store.findAssetVersionByAttemptId?.(attemptId);
+            const committedAttempt = await this.store.findAttemptById?.(attemptId);
+            if (committedVersion && committedAttempt?.state === 'SUCCEEDED') {
+              return;
+            }
+          } catch {
+            // Fall through to rethrow txError without touching the committed blob.
+          }
+        }
         throw txError;
       }
 
       if (published !== 'published') {
-        await this.media.deletePrivateBlobIfUnpinned(storedBlob.storageKey).catch(() => undefined);
+        await reconcileAndCleanupPendingAsset({
+          store: this.store,
+          media: this.media,
+          intent: pendingIntent,
+          reason: published === 'cancelled' ? 'job_cancelled_before_publish' : 'job_fenced_before_publish',
+          logger: this.logger,
+        });
         throw new FencedJobError(published === 'cancelled');
       }
     } catch (error) {

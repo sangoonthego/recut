@@ -67,6 +67,7 @@ export async function composeApp(options: ComposeAppOptions = {}) {
       productMedia: productMedia.productMedia,
       designGeneration: {
         blobStore: productMedia.blobStore,
+        blobProvider: productMedia.blobProvider,
         storageEnvironment: productMedia.storageEnvironment,
       },
     });

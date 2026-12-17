@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, lte, max, or, sql } from 'drizz
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import {
   assets,
+  productMedia,
   productProfileVersions,
   productSources,
   products,
@@ -718,6 +719,33 @@ class SqlDesignGenerationQueries {
     return rows.map(mapAttemptRow);
   }
 
+  async findAttemptById(attemptId: string): Promise<StoredAttemptRecord | undefined> {
+    const [row] = await this.executor
+      .select()
+      .from(designAssetAttempts)
+      .where(eq(designAssetAttempts.id, attemptId))
+      .limit(1);
+    return row ? mapAttemptRow(row) : undefined;
+  }
+
+  async findAssetVersionByAttemptId(attemptId: string): Promise<StoredAssetVersionRecord | undefined> {
+    const [row] = await this.executor
+      .select()
+      .from(designAssetVersions)
+      .where(eq(designAssetVersions.attemptId, attemptId))
+      .limit(1);
+    return row ? mapAssetVersionRow(row) : undefined;
+  }
+
+  async findAssetStatusById(assetId: string): Promise<string | undefined> {
+    const [row] = await this.executor
+      .select({ status: assets.status })
+      .from(assets)
+      .where(eq(assets.id, assetId))
+      .limit(1);
+    return row?.status ?? undefined;
+  }
+
   async findLatestContentVersion(generationId: string): Promise<StoredContentVersionRecord | undefined> {
     const [row] = await this.executor
       .select()
@@ -1092,8 +1120,34 @@ class SqlDesignGenerationTransaction
     readonly height: number;
     readonly sha256: string;
     readonly kind: 'design-derivative' | 'design-artifact';
+    readonly provider?: string;
+    readonly expectPending?: boolean;
     readonly createdAt: Date;
   }): Promise<void> {
+    if (input.expectPending) {
+      const promoted = await this.trx
+        .update(assets)
+        .set({
+          status: 'ready',
+          mimeType: input.mimeType,
+          sizeBytes: BigInt(input.sizeBytes),
+          width: input.width,
+          height: input.height,
+          checksum: input.sha256,
+        })
+        .where(and(eq(assets.id, input.assetId), eq(assets.status, 'pending')))
+        .returning({ id: assets.id });
+      if (promoted.length === 0) {
+        throw new DesignDomainError(
+          'DESIGN_INTEGRITY_FAILED',
+          'Pending asset intent is no longer active for publication.',
+          false,
+        );
+      }
+      return;
+    }
+
+    const providerTag = input.provider ?? 'design';
     await this.trx.insert(assets).values({
       id: input.assetId,
       projectId: input.projectId,
@@ -1107,7 +1161,7 @@ class SqlDesignGenerationTransaction
       height: input.height,
       checksum: input.sha256,
       status: 'ready',
-      metadata: { provider: 'design', kind: input.kind },
+      metadata: { provider: providerTag, kind: input.kind },
       createdAt: input.createdAt,
     });
   }
@@ -1592,6 +1646,8 @@ class SqlDesignGenerationTransaction
     readonly width: number;
     readonly height: number;
     readonly sha256: string;
+    readonly provider?: string;
+    readonly expectPending?: boolean;
     readonly thumbnail?: {
       readonly assetId: string;
       readonly storageKey: string;
@@ -1614,6 +1670,8 @@ class SqlDesignGenerationTransaction
       height: input.height,
       sha256: input.sha256,
       kind: 'design-artifact',
+      provider: input.provider,
+      expectPending: input.expectPending,
       createdAt: input.version.createdAt,
     });
 
@@ -1629,6 +1687,7 @@ class SqlDesignGenerationTransaction
         height: input.thumbnail.height,
         sha256: input.thumbnail.sha256,
         kind: 'design-artifact',
+        provider: input.provider,
         createdAt: input.version.createdAt,
       });
     }
@@ -1718,6 +1777,67 @@ export class PostgresDesignGenerationStore
 {
   constructor(private readonly database: RecutDatabase) {
     super(database);
+  }
+
+  async insertPendingDesignAsset(input: {
+    readonly assetId: string;
+    readonly projectId: string;
+    readonly uploadedBy: string;
+    readonly storageKey: string;
+    readonly mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    readonly sizeBytes: number;
+    readonly width: number;
+    readonly height: number;
+    readonly sha256: string;
+    readonly kind: 'design-derivative' | 'design-artifact';
+    readonly provider: string;
+    readonly operationId?: string;
+    readonly createdAt: Date;
+  }): Promise<void> {
+    await this.database.insert(assets).values({
+      id: input.assetId,
+      projectId: input.projectId,
+      uploadedBy: input.uploadedBy,
+      assetType: 'image',
+      storageProvider: 'other',
+      storageKey: input.storageKey,
+      mimeType: input.mimeType,
+      sizeBytes: BigInt(input.sizeBytes),
+      width: input.width,
+      height: input.height,
+      checksum: input.sha256,
+      status: 'pending',
+      metadata: {
+        provider: input.provider,
+        kind: input.kind,
+        ...(input.provider === 'cloudinary' ? { publicId: input.storageKey } : {}),
+        ...(input.operationId ? { operationId: input.operationId } : {}),
+      },
+      createdAt: input.createdAt,
+    });
+  }
+
+  async markPendingDesignAssetFailed(assetId: string): Promise<boolean> {
+    const updated = await this.database
+      .update(assets)
+      .set({ status: 'failed' })
+      .where(and(eq(assets.id, assetId), eq(assets.status, 'pending')))
+      .returning({ id: assets.id });
+    return updated.length > 0;
+  }
+
+  async deleteUnreferencedDesignAsset(assetId: string): Promise<void> {
+    await this.database
+      .delete(assets)
+      .where(
+        and(
+          eq(assets.id, assetId),
+          or(eq(assets.status, 'pending'), eq(assets.status, 'failed'), eq(assets.status, 'deleted')),
+          sql`not exists (select 1 from ${productMedia} where ${productMedia.assetId} = ${assetId})`,
+          sql`not exists (select 1 from ${designPinnedReferences} where ${designPinnedReferences.assetId} = ${assetId})`,
+          sql`not exists (select 1 from ${designAssetVersions} where ${designAssetVersions.artifactAssetId} = ${assetId} or ${designAssetVersions.thumbnailAssetId} = ${assetId})`,
+        ),
+      );
   }
 
   async claimNextDueJob(
