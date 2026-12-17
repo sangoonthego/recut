@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -45,16 +45,25 @@ import {
 import { cn } from '@/lib/utils';
 import { validateProductStep } from '../model/planner';
 import type { ProductReference } from '../model/types';
-import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
+import { useDesignGenerationStore, type AddFilesOutcome } from '../store/useDesignGenerationStore';
+
+export interface ProductReferenceStepLiveMode {
+  readonly isBackendMode: boolean;
+  readonly busy: boolean;
+  readonly liveBanner: ReactNode;
+  readonly onUploadFiles: (files: File[]) => Promise<AddFilesOutcome>;
+}
 
 export interface ProductReferenceStepProps {
   showValidationErrors: boolean;
   onContinueToDirection: () => void;
+  liveMode?: ProductReferenceStepLiveMode;
 }
 
 export function ProductReferenceStep({
   showValidationErrors,
   onContinueToDirection,
+  liveMode,
 }: ProductReferenceStepProps) {
   const product = useDesignGenerationStore((s) => s.product);
   const references = useDesignGenerationStore((s) => s.references);
@@ -88,10 +97,12 @@ export function ProductReferenceStep({
     [product, references],
   );
 
-  const handleIncomingFiles = (fileList: FileList | File[]) => {
+  const handleIncomingFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
-    const outcome = addReferenceFiles(files);
+    const outcome = liveMode?.isBackendMode
+      ? await liveMode.onUploadFiles(files)
+      : addReferenceFiles(files);
     setUploadErrors(outcome.rejected);
 
     if (outcome.added.length > 0) {
@@ -205,6 +216,7 @@ export function ProductReferenceStep({
         </div>
 
         {/* 2. Lightweight Multi-Perspective Upload Guidance (above gallery) */}
+        {liveMode?.liveBanner}
         <div
           data-testid="reference-guidance-banner"
           className="flex items-start gap-3 rounded-xl border border-border/70 bg-surface-raised/60 px-4 py-3"
@@ -215,10 +227,10 @@ export function ProductReferenceStep({
           />
           <div className="min-w-0 max-w-4xl">
             <p className="text-xs font-semibold text-foreground">
-              Nhiều góc chụp, hình ảnh chất lượng hơn.
+              Chỉ cần 1 ảnh sản phẩm để bắt đầu — Nhiều góc chụp, hình ảnh chất lượng hơn.
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Để AI hiểu rõ sản phẩm và tạo ra bộ ảnh chính xác, đa dạng hơn, bạn nên tải lên những hình ảnh rõ nét của cùng một sản phẩm từ nhiều góc chụp. Có thể bổ sung ảnh bao bì, chi tiết sản phẩm và kết cấu nếu có.
+              Một ảnh sản phẩm rõ nét là đủ để tạo chiến dịch. Bổ sung thêm nhiều góc chụp, ảnh bao bì hoặc kết cấu là tùy chọn và có thể giúp tăng độ nhất quán về dáng chai và nhãn.
             </p>
           </div>
         </div>
@@ -287,20 +299,22 @@ export function ProductReferenceStep({
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
                   Tải ảnh lên
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid="restore-demo-references"
-                  onClick={() => {
-                    restoreDemoReferences();
-                    toast.success('Đã khôi phục bộ ảnh mẫu Good Molecules.');
-                  }}
-                  className="h-9 gap-1.5 rounded-lg text-xs font-medium"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Dùng bộ ảnh mẫu Good Molecules
-                </Button>
+                {!liveMode?.isBackendMode && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="restore-demo-references"
+                    onClick={() => {
+                      restoreDemoReferences();
+                      toast.success('Đã khôi phục bộ ảnh mẫu Good Molecules.');
+                    }}
+                    className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Dùng bộ ảnh mẫu Good Molecules
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -478,7 +492,12 @@ export function ProductReferenceStep({
               variant="secondary"
               size="sm"
               data-testid="analyze-product-button"
-              disabled={analyzingProduct}
+              disabled={analyzingProduct || Boolean(liveMode?.isBackendMode)}
+              title={
+                liveMode?.isBackendMode
+                  ? 'Phân tích tự động VLM chưa bật ở giai đoạn tích hợp tạm thời; hệ thống dùng xác nhận thủ công.'
+                  : undefined
+              }
               onClick={() => void analyzeProductMock()}
               className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
             >
@@ -805,10 +824,11 @@ export function ProductReferenceStep({
             type="button"
             size="sm"
             data-testid="design-primary-action"
+            disabled={Boolean(liveMode?.busy)}
             onClick={onContinueToDirection}
             className="h-9 rounded-lg bg-primary px-5 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
           >
-            <span>Tiếp tục chọn phong cách</span>
+            <span>{liveMode?.busy ? 'Đang xử lý…' : 'Tiếp tục chọn phong cách'}</span>
             <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

@@ -1,0 +1,71 @@
+# ReCut Incremental Dataset Engineering Pipeline (IDEP) — Phase 3 CPU Preprocessing Configuration
+# IMPORTANT: Never store API keys, tokens, passwords, or secrets in this file.
+
+preprocessing_version: "1.0.0"
+schema_version: "1.0.0"
+
+supported_formats:
+  - JPEG
+  - PNG
+  - WEBP
+
+resource_limits:
+  max_file_bytes: 52428800        # 50 MiB safety ceiling per image
+  max_pixels: 89478485            # Pillow default DecompressionBomb safe ceiling
+  max_dimension: 16384
+  reject_animated: true
+
+resolution_policies:
+  reference_min_short_edge: 512
+  target_min_short_edge: 768
+  max_aspect_ratio: 4.0
+
+pixel_hash:
+  version: "1.0.0"
+  canonical_mode_opaque: "RGB"
+  canonical_mode_alpha: "RGBA"
+  apply_exif_orientation: true
+
+perceptual_hash:
+  algorithm: "dhash"              # Supported: "dhash", "phash"
+  hash_size: 8                    # 8 -> 64-bit hash
+  implementation_version: "1.0.0"
+  apply_exif_orientation: true
+
+deduplication:
+  threshold_version: "1.0.0"
+  near_duplicate_max_distance: 5
+  strict_duplicate_max_distance: 2
+  max_cluster_size_report: 50
+
+normalization:
+  profile_name: "srgb_lossless_v1"
+  profile_version: "1.0.0"
+  target_color_space: "sRGB"
+  # Explicit alpha handling:
+  #   "preserve_rgba_png": keep truly transparent pixels lossless as RGBA PNG; opaque -> RGB PNG
+  #   "flatten_white": composite alpha over solid white RGB PNG
+  alpha_strategy: "preserve_rgba_png"
+  output_format: "PNG"
+  reuse_compatible_original: true
+
+quality_signals:
+  version: "1.0.0"
+  analysis_max_edge: 512
+  low_sharpness_review_threshold: 18.0
+  dark_brightness_review_threshold: 22.0
+  overexposure_fraction_review_threshold: 0.45
+  underexposure_fraction_review_threshold: 0.45
+  low_contrast_review_threshold: 12.0
+  uniform_border_fraction_review_threshold: 0.30
+
+ocr:
+  enabled: false
+  engine: "auto"
+
+reporting:
+  contact_sheet_cols: 4
+  contact_sheet_rows: 4
+  contact_sheet_thumb_size: 256
+  max_contact_sheets_per_category: 5
+

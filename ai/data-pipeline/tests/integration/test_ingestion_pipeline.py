@@ -13,6 +13,7 @@ from recut_dataset.core.config import PipelineConfig
 from recut_dataset.core.fixtures import make_test_pipeline_config
 from recut_dataset.core.registry import (
     ConcurrentExecutionError,
+    DEFAULT_MIGRATIONS,
     MIGRATION_0001,
     ProcessingRegistry,
 )
@@ -173,11 +174,12 @@ def test_migration_0001_to_0002_creates_backup_and_preserves_phase1_data(tmp_pat
             )
         )
 
-    # Open with Phase 2 DEFAULT_MIGRATIONS -> creates pre-v1 backup and applies migration 2 cleanly
+    # Open with DEFAULT_MIGRATIONS -> creates pre-v1 backup and applies forward migrations cleanly
     with ProcessingRegistry(db_path) as reg_v2:
+        expected_new = [m.version for m in DEFAULT_MIGRATIONS if m.version > 1]
         applied = reg_v2.initialize(backup_on_upgrade=True)
-        assert applied == [2]
-        assert reg_v2.get_schema_version() == 2
+        assert applied == expected_new
+        assert reg_v2.get_schema_version() == max(m.version for m in DEFAULT_MIGRATIONS)
         assert reg_v2.get_batch("phase1_batch") is not None
         backups = list((db_path.parent / "backups").glob("dataset_registry_pre_v1_*.sqlite"))
         assert len(backups) == 1
