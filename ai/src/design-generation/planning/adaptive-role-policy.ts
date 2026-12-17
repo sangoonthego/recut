@@ -1,6 +1,11 @@
 import type { components } from '../../../../contracts/generated/internal-ai-design-generation-ai-v1';
-import type { BaselineThemeProfile, EffectiveRole } from '../baseline-themes';
+import type { EffectiveRole } from '../baseline-themes';
 import type { AssetSpec } from '../contract';
+import type { ThemeVisualDna } from '../theme-dna';
+import {
+  resolveAssetCreativeDirection,
+  type AssetCreativeDirection,
+} from './asset-creative-direction';
 import type { ReferenceEvidenceAssessment, ReferenceRole } from './reference-evidence';
 
 export type CreativeContext = components['schemas']['CreativeContext'];
@@ -15,9 +20,10 @@ export interface AdaptiveAssetSpecInput {
   readonly requestedRole: RequestedRole;
   readonly effectiveRole: EffectiveRole;
   readonly subject: DerivedProductSubject;
-  readonly theme: BaselineThemeProfile;
+  readonly theme: ThemeVisualDna;
   readonly availableRoles: ReadonlySet<ReferenceRole>;
   readonly evidence?: ReferenceEvidenceAssessment;
+  readonly direction?: AssetCreativeDirection;
 }
 
 const CONTAINER_KEYWORDS: readonly { readonly pattern: RegExp; readonly noun: string }[] = [
@@ -60,7 +66,7 @@ export function cleanDesignText(value: string): string {
 }
 
 export function deriveProductSubject(context: CreativeContext): DerivedProductSubject {
-  const containerFact = context.visualFacts.find(fact => fact.field === 'container');
+  const containerFact = context.visualFacts.find((fact) => fact.field === 'container');
   if (containerFact) {
     const confirmed = cleanDesignText(containerFact.value).slice(0, 60);
     if (confirmed.length > 0) {
@@ -71,8 +77,8 @@ export function deriveProductSubject(context: CreativeContext): DerivedProductSu
   const sourceText = cleanDesignText(
     [context.profile.facts.productType ?? '', context.profile.facts.name].filter(Boolean).join(' '),
   );
-  const containerMatch = CONTAINER_KEYWORDS.find(item => item.pattern.test(sourceText));
-  const formMatch = PRODUCT_FORM_KEYWORDS.find(item => item.pattern.test(sourceText));
+  const containerMatch = CONTAINER_KEYWORDS.find((item) => item.pattern.test(sourceText));
+  const formMatch = PRODUCT_FORM_KEYWORDS.find((item) => item.pattern.test(sourceText));
 
   if (containerMatch) {
     if (
@@ -121,105 +127,24 @@ function resolveEvidenceFlags(
 
 type EvidenceFlags = ReturnType<typeof resolveEvidenceFlags>;
 
-function buildHeroAndAlternateSpec(
-  input: AdaptiveAssetSpecInput,
+function resolveRoleReferences(
+  effectiveRole: EffectiveRole,
   flags: EvidenceFlags,
-): AssetSpec {
-  const { requestedRole, effectiveRole, subject, theme } = input;
-  if (effectiveRole === 'hero') {
-    return {
-      slotId: requestedRole,
-      requestedRole,
-      effectiveRole,
-      scene: flags.singleReferenceOnly
-        ? `Place one ${subject.displaySubject} upright as the primary hero on a ${theme.surface}, preserving visible front features without revealing unseen sides.`
-        : `Place one ${subject.displaySubject} upright as the primary hero on a ${theme.surface}.`,
-      framing: 'Centered eye-level studio framing with clean editorial breathing room',
-      lighting: theme.roleLighting.hero,
-      requiredObjects: [{ name: subject.objectNoun, count: 1 }],
-      props: [...theme.defaultProps],
-      preferredReferences: flags.hasAlternateView ? ['FRONT', 'ALTERNATE'] : ['FRONT'],
-      requiredReferences: flags.baseRequired,
-    };
-  }
-  return {
-    slotId: requestedRole,
-    requestedRole,
-    effectiveRole: 'alternate-hero',
-    scene: flags.singleReferenceOnly
-      ? `Present one ${subject.displaySubject} in a fresh editorial composition on a ${theme.surface} without added retail packaging or unseen back labels.`
-      : `Present one ${subject.displaySubject} from an alternate editorial angle on a ${theme.surface} without added retail packaging.`,
-    framing: 'Three-quarter angled hero framing with generous negative space and crisp silhouette',
-    lighting: theme.roleLighting['alternate-hero'],
-    requiredObjects: [{ name: subject.objectNoun, count: 1 }],
-    props: [...theme.defaultProps],
-    preferredReferences: flags.hasAlternateView ? ['FRONT', 'ALTERNATE'] : ['FRONT'],
-    requiredReferences: flags.baseRequired,
-  };
-}
-
-function buildPackagingAndTextureSpec(
-  input: AdaptiveAssetSpecInput,
-  flags: EvidenceFlags,
-): AssetSpec {
-  const { requestedRole, effectiveRole, subject, theme } = input;
+): { readonly preferredReferences: ReferenceRole[]; readonly requiredReferences: ReferenceRole[] } {
   if (effectiveRole === 'packaging') {
     return {
-      slotId: requestedRole,
-      requestedRole,
-      effectiveRole,
-      scene: flags.packagingInsidePrimaryOnly
-        ? `Stage one ${subject.displaySubject} highlighting its verified visible packaging on a ${theme.surface}.`
-        : `Stage one ${subject.displaySubject} beside its verified packaging on a ${theme.surface}.`,
-      framing: 'Balanced three-quarter studio composition keeping both product and packaging fully legible',
-      lighting: theme.roleLighting.packaging,
-      requiredObjects: flags.packagingInsidePrimaryOnly
-        ? [{ name: subject.objectNoun, count: 1 }]
-        : [
-            { name: subject.objectNoun, count: 1 },
-            { name: 'product packaging', count: 1 },
-          ],
-      props: [],
       preferredReferences: ['PACKAGING', 'FRONT'],
       requiredReferences: flags.packagingNeedsSeparateFront ? ['FRONT', 'PACKAGING'] : ['PACKAGING'],
     };
   }
-  return {
-    slotId: requestedRole,
-    requestedRole,
-    effectiveRole: 'texture',
-    scene: `Photograph one ${subject.displaySubject} beside one verified formula texture swatch on a ${theme.textureSurface}.`,
-    framing: 'Oblique macro close-up showing both product identity and authentic swatch texture',
-    lighting: theme.roleLighting.texture,
-    requiredObjects: [
-      { name: subject.objectNoun, count: 1 },
-      { name: 'formula texture swatch', count: 1 },
-    ],
-    props: [],
-    preferredReferences: ['TEXTURE', 'FRONT'],
-    requiredReferences: flags.textureNeedsSeparateFront ? ['FRONT', 'TEXTURE'] : ['TEXTURE'],
-  };
-}
-
-function buildLifestyleAndArtisticSpec(
-  input: AdaptiveAssetSpecInput,
-  flags: EvidenceFlags,
-): AssetSpec {
-  const { requestedRole, effectiveRole, subject, theme } = input;
+  if (effectiveRole === 'texture') {
+    return {
+      preferredReferences: ['TEXTURE', 'FRONT'],
+      requiredReferences: flags.textureNeedsSeparateFront ? ['FRONT', 'TEXTURE'] : ['TEXTURE'],
+    };
+  }
   if (effectiveRole === 'lifestyle') {
     return {
-      slotId: requestedRole,
-      requestedRole,
-      effectiveRole,
-      scene: flags.hasHumanScale
-        ? `Photograph one ${subject.displaySubject} in a realistic scale-accurate daily routine setting on a ${theme.surface}.`
-        : `Photograph one ${subject.displaySubject} in a calm, hand-free daily vanity setting on a ${theme.surface} with no hands or people.`,
-      framing: flags.hasHumanScale
-        ? 'Natural lifestyle close-up preserving true product proportions and label clarity'
-        : 'Medium hand-free lifestyle tabletop view with calm environmental depth',
-      lighting: theme.roleLighting.lifestyle,
-      requiredObjects: [{ name: subject.objectNoun, count: 1 }],
-      props: [...theme.defaultProps],
       preferredReferences: flags.hasHumanScale
         ? flags.hasAlternateView
           ? ['HUMAN_SCALE', 'ALTERNATE']
@@ -230,34 +155,66 @@ function buildLifestyleAndArtisticSpec(
       requiredReferences: flags.baseRequired,
     };
   }
+  if (effectiveRole === 'artistic') {
+    return {
+      preferredReferences: flags.hasAlternateView ? ['ALTERNATE', 'FRONT'] : ['FRONT'],
+      requiredReferences: flags.baseRequired,
+    };
+  }
   return {
-    slotId: requestedRole,
-    requestedRole,
-    effectiveRole: 'artistic',
-    scene: flags.singleReferenceOnly
-      ? `Compose one ${subject.displaySubject} framed by ${theme.artisticBackdrop} on a ${theme.surface}, transforming light and environment while preserving visible product identity.`
-      : `Compose one ${subject.displaySubject} framed by ${theme.artisticBackdrop} on a ${theme.surface}.`,
-    framing: 'Off-center artistic editorial composition emphasizing form, shadow, and material contrast',
-    lighting: theme.roleLighting.artistic,
-    requiredObjects: [{ name: subject.objectNoun, count: 1 }],
-    props: [],
-    preferredReferences: flags.hasAlternateView ? ['ALTERNATE', 'FRONT'] : ['FRONT'],
+    preferredReferences: flags.hasAlternateView ? ['FRONT', 'ALTERNATE'] : ['FRONT'],
     requiredReferences: flags.baseRequired,
   };
 }
 
+function resolveRequiredObjects(
+  effectiveRole: EffectiveRole,
+  subject: DerivedProductSubject,
+  flags: EvidenceFlags,
+): AssetSpec['requiredObjects'] {
+  if (effectiveRole === 'packaging' && !flags.packagingInsidePrimaryOnly) {
+    return [
+      { name: subject.objectNoun, count: 1 },
+      { name: 'product packaging', count: 1 },
+    ];
+  }
+  if (effectiveRole === 'texture') {
+    return [
+      { name: subject.objectNoun, count: 1 },
+      { name: 'formula texture swatch', count: 1 },
+    ];
+  }
+  return [{ name: subject.objectNoun, count: 1 }];
+}
+
 /**
- * Builds an evidence-adaptive AssetSpec for any contract-supported effective role.
- * Preserves product identity and adapts scene framing and reference requirements
- * to single-reference vs multi-reference evidence without inventing unseen attributes.
+ * Composes an evidence-adaptive AssetSpec from ThemeVisualDna and independent
+ * AssetCreativeDirection without forcing one shared scene across asset roles.
  */
 export function buildAdaptiveAssetSpec(input: AdaptiveAssetSpecInput): AssetSpec {
-  const flags = resolveEvidenceFlags(input.availableRoles, input.evidence);
-  if (input.effectiveRole === 'hero' || input.effectiveRole === 'alternate-hero') {
-    return buildHeroAndAlternateSpec(input, flags);
-  }
-  if (input.effectiveRole === 'packaging' || input.effectiveRole === 'texture') {
-    return buildPackagingAndTextureSpec(input, flags);
-  }
-  return buildLifestyleAndArtisticSpec(input, flags);
+  const { requestedRole, effectiveRole, subject, theme, availableRoles, evidence } = input;
+  const flags = resolveEvidenceFlags(availableRoles, evidence);
+  const direction =
+    input.direction
+    ?? resolveAssetCreativeDirection({
+      effectiveRole,
+      theme,
+      singleReferenceOnly: flags.singleReferenceOnly,
+      hasHumanScale: flags.hasHumanScale,
+      packagingInsidePrimaryOnly: flags.packagingInsidePrimaryOnly,
+    });
+  const refs = resolveRoleReferences(effectiveRole, flags);
+
+  return {
+    slotId: requestedRole,
+    requestedRole,
+    effectiveRole,
+    scene: `Photograph one ${subject.displaySubject} ${direction.productPresentation}, set in ${direction.environment}.`,
+    framing: `${direction.shotScale}; ${direction.cameraAngle}; ${direction.composition}`,
+    lighting: direction.lightingArrangement,
+    requiredObjects: resolveRequiredObjects(effectiveRole, subject, flags),
+    props: [...direction.props],
+    preferredReferences: refs.preferredReferences,
+    requiredReferences: refs.requiredReferences,
+  };
 }
