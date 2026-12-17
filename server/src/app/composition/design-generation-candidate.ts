@@ -24,7 +24,7 @@ import {
   type HttpDesignWorkerAdapterOptions,
   type WorkerEligibilityPolicy,
 } from '../../modules/design-generation';
-import { type MediaBlobStore } from '../../modules/product-media';
+import { CloudinaryMediaBlobStore, type MediaBlobStore } from '../../modules/product-media';
 import { PostgresProductMediaStore } from '../../modules/product-media/adapters/outbound/persistence/postgres-product-media-store';
 import { MemoryMediaBlobStore } from '../../modules/product-media/adapters/outbound/storage/memory-media-blob-store';
 
@@ -36,6 +36,7 @@ export interface DesignGenerationCandidateOptions {
   readonly wrapAi?: (inner: DesignAiCapabilitiesPort) => DesignAiCapabilitiesPort;
   readonly wrapWorker?: (inner: DesignWorkerPort) => DesignWorkerPort;
   readonly blobStore?: MediaBlobStore;
+  readonly blobProvider?: string;
   readonly storageEnvironment?: string;
   readonly media?: DesignMediaPort;
   readonly clock?: () => Date;
@@ -114,10 +115,14 @@ export function composeDesignGenerationCandidate(
 ): DesignGenerationCandidateComposition {
   const store = new PostgresDesignGenerationStore(database);
   const blobStore = options.blobStore ?? new MemoryMediaBlobStore();
+  const blobProvider =
+    options.blobProvider
+    ?? (blobStore instanceof CloudinaryMediaBlobStore ? 'cloudinary' : 'memory');
   const media =
     options.media
     ?? new DesignMediaAdapter(new PostgresProductMediaStore(database), blobStore, {
       storageEnvironment: options.storageEnvironment ?? 'test',
+      blobProvider,
     });
 
   const baseAi = resolveBaseAi(options);

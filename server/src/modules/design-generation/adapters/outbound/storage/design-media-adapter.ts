@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import {
+  CloudinaryMediaBlobStore,
   MediaBlobNotFoundError,
   type MediaBlobStore,
   type MediaRecord,
@@ -29,6 +30,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
 export interface DesignMediaAdapterOptions {
   readonly storageEnvironment?: string;
+  readonly blobProvider?: string;
 }
 
 function sniffArtifactMime(bytes: Uint8Array): SupportedDesignArtifactMime | undefined {
@@ -66,6 +68,7 @@ function toOwnedRecord(record: MediaRecord): OwnedProductMediaRecord {
  */
 export class DesignMediaAdapter implements DesignMediaPort {
   private readonly storageEnvironment: string;
+  private readonly blobProvider: string;
 
   constructor(
     private readonly productMediaStore: ProductMediaStore,
@@ -74,6 +77,23 @@ export class DesignMediaAdapter implements DesignMediaPort {
   ) {
     const trimmed = options.storageEnvironment?.trim();
     this.storageEnvironment = trimmed && trimmed.length > 0 ? trimmed : 'test';
+    const trimmedProvider = options.blobProvider?.trim();
+    this.blobProvider =
+      trimmedProvider && trimmedProvider.length > 0
+        ? trimmedProvider
+        : (blobStore instanceof CloudinaryMediaBlobStore ? 'cloudinary' : 'memory');
+  }
+
+  getBlobProvider(): string {
+    return this.blobProvider;
+  }
+
+  buildPrivateStorageKey(
+    projectId: string,
+    kind: 'DERIVATIVE' | 'IMAGE' | 'THUMBNAIL',
+    assetId: string,
+  ): string {
+    return `recut/${this.storageEnvironment}/${projectId}/design/${kind.toLowerCase()}/${assetId}`;
   }
 
   async listOwnedProductMedia(
@@ -288,7 +308,9 @@ export class DesignMediaAdapter implements DesignMediaPort {
         false,
       );
     }
-    const storageKey = `recut/${this.storageEnvironment}/${input.projectId}/design/${input.kind.toLowerCase()}/${randomUUID()}`;
+    const storageKey =
+      input.storageKey
+      ?? this.buildPrivateStorageKey(input.projectId, input.kind, randomUUID());
     await this.blobStore.put(storageKey, Buffer.from(input.bytes), input.mime);
     return {
       storageKey,

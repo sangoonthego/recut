@@ -67,17 +67,28 @@ export interface ProductMediaSweepOptions {
 export interface OrphanSweepInput {
   readonly now?: Date;
   readonly limit?: number;
+  /** Inspect eligible orphaned rows without deleting provider blobs or DB rows. */
+  readonly dryRun?: boolean;
   /** Checked between rows so shutdown never waits for a whole batch. */
   readonly shouldStop?: () => boolean;
 }
 
+export interface OrphanSweepCandidate {
+  readonly assetId: string;
+  readonly storageKey: string;
+  readonly status: 'pending' | 'failed' | 'deleted';
+  readonly purgeAttempts: number;
+}
+
 export interface OrphanSweepResult {
-  /** Rows picked up (purged or failed). */
+  /** Rows picked up (purged, failed, or inspected in dryRun). */
   readonly examined: number;
   readonly purged: number;
   readonly failed: number;
   /** Rows that reached the attempt limit in this sweep. */
   readonly gaveUp: number;
+  /** Populated when `dryRun: true` to inspect eligible orphans safely. */
+  readonly candidates?: readonly OrphanSweepCandidate[];
 }
 
 export interface ProductMediaServiceOptions {
@@ -412,7 +423,9 @@ export class ProductMediaService {
     const limit = Math.max(1, Math.floor(input.limit ?? this.sweepOptions.batchLimit));
     const maxAttempts = this.sweepOptions.maxPurgeAttempts;
     const pendingBefore = new Date(now.getTime() - this.sweepOptions.pendingThresholdMs);
+    const dryRun = input.dryRun === true;
     const handled = new Set<string>();
+    const candidates: OrphanSweepCandidate[] = [];
     const result = { examined: 0, purged: 0, failed: 0, gaveUp: 0 };
 
     while (result.examined < limit && !input.shouldStop?.()) {
@@ -425,6 +438,9 @@ export class ProductMediaService {
           });
           if (!row) return { kind: 'none' };
           handled.add(row.assetId);
+          if (dryRun) {
+            return { kind: 'dry_run', candidate: row };
+          }
           try {
             await this.blobs.delete(row.storageKey);
           } catch {
@@ -445,6 +461,10 @@ export class ProductMediaService {
       }
       if (outcome.kind === 'none') break;
       result.examined += 1;
+      if (outcome.kind === 'dry_run') {
+        candidates.push(outcome.candidate);
+        continue;
+      }
       if (outcome.kind === 'purged') {
         result.purged += 1;
         continue;
@@ -457,7 +477,7 @@ export class ProductMediaService {
         });
       }
     }
-    return result;
+    return dryRun ? { ...result, candidates } : result;
   }
 
   private async requireProduct(ownerUserId: string, projectId: string): Promise<ProductRecord> {
@@ -505,6 +525,7 @@ export class ProductMediaService {
 
 type SweepRowOutcome =
   | { readonly kind: 'none' }
+  | { readonly kind: 'dry_run'; readonly candidate: OrphanSweepCandidate }
   | { readonly kind: 'purged' }
   | { readonly kind: 'failed'; readonly assetId: string; readonly storageKey: string; readonly attempts: number };
 
