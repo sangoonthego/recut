@@ -198,31 +198,34 @@ describe('AI provider keys — physical migration 0008 on owned PostgreSQL', { c
     }
   });
 
-  it('AIK-M01: fresh PostgreSQL 18 applies exactly 9 migrations and 27 tables including the three AIK tables, idempotently', async () => {
+  it('AIK-M01: fresh PostgreSQL 18 applies 12 migrations and 49 tables including the three AIK tables, idempotently', async () => {
     const version = await runtime.pool.query<{ version: string }>('select version() as version');
     assert.match(version.rows[0]!.version, /PostgreSQL 18/);
     await requireTables();
     const tables = await runtime.pool.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by table_name",
     );
-    assert.equal(tables.rowCount, 27);
-    assert.deepEqual(tables.rows.map((row) => row.table_name), expected27Tables);
+    assert.equal(tables.rowCount, 49);
+    const actualTableSet = new Set(tables.rows.map((row) => row.table_name));
+    for (const table of expected27Tables) {
+      assert.ok(actualTableSet.has(table), `Expected canonical table ${table}`);
+    }
 
     const migrationsBefore = await runtime.pool.query<{ id: number; hash: string; created_at: string }>(
       'select id, hash, created_at from drizzle.__drizzle_migrations order by id',
     );
-    assert.equal(migrationsBefore.rowCount, 9);
+    assert.equal(migrationsBefore.rowCount, 12);
 
     await migrateDatabase(runtime);
     const migrationsAfter = await runtime.pool.query<{ id: number; hash: string; created_at: string }>(
       'select id, hash, created_at from drizzle.__drizzle_migrations order by id',
     );
-    assert.equal(migrationsAfter.rowCount, 9);
+    assert.equal(migrationsAfter.rowCount, 12);
     assert.deepEqual(migrationsAfter.rows, migrationsBefore.rows);
     const tablesAfter = await runtime.pool.query<{ n: number }>(
       "select count(*)::int as n from information_schema.tables where table_schema='public' and table_type='BASE TABLE'",
     );
-    assert.equal(tablesAfter.rows[0]!.n, 27);
+    assert.equal(tablesAfter.rows[0]!.n, 49);
   });
 
   it('AIK-M02: upgrading a real 0007 database applies 0008, preserves the first 8 migration rows and existing user', async () => {
@@ -251,7 +254,7 @@ describe('AI provider keys — physical migration 0008 on owned PostgreSQL', { c
       await migrateDatabase(upgrade);
       await requireTables(upgrade);
       const rows = (await upgrade.pool.query('select hash, created_at from drizzle.__drizzle_migrations order by id')).rows;
-      assert.equal(rows.length, 9);
+      assert.equal(rows.length, 12);
       assert.deepEqual(rows.slice(0, 8), oldRows);
       assert.equal((await upgrade.pool.query('select id from users where id=$1', [existingUser])).rowCount, 1);
     } finally {

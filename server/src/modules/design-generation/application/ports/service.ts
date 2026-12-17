@@ -1,0 +1,294 @@
+import type {
+  DesignAnalysis,
+  DesignArtifact,
+  DesignContentStatus,
+  DesignCopyFields,
+  DesignEffectiveRole,
+  DesignEligibility,
+  DesignFactDecision,
+  DesignJobOperation,
+  DesignJobStage,
+  DesignJobState,
+  DesignOutcome,
+  DesignProfilePin,
+  DesignProgress,
+  DesignRequestedRole,
+  DesignReviewState,
+  DesignSettings,
+  DesignSlotState,
+} from '../../domain/model';
+import type { OwnedProductMediaRecord } from './media';
+
+export interface DesignDraftView {
+  readonly id: string;
+  readonly projectId: string;
+  readonly productId: string;
+  readonly revision: number;
+  readonly state: 'DRAFT' | 'READY';
+  readonly title: string;
+  readonly referenceIds: readonly string[];
+  readonly primaryMediaId: string | null;
+  readonly settings: DesignSettings;
+  readonly profile: DesignProfilePin | null;
+}
+
+export interface DesignAssetVersionView {
+  readonly id: string;
+  readonly version: number;
+  readonly artifact: DesignArtifact;
+  readonly thumbnail?: DesignArtifact;
+  readonly reviewState: DesignReviewState;
+  readonly exportEligible: boolean;
+  readonly createdAt: string;
+}
+
+export interface DesignAssetSlotView {
+  readonly id: string;
+  readonly requestedRole: DesignRequestedRole;
+  readonly effectiveRole: DesignEffectiveRole;
+  readonly revision: number;
+  readonly jobState: DesignSlotState;
+  readonly current: DesignAssetVersionView | null;
+  readonly candidate: DesignAssetVersionView | null;
+}
+
+export interface DesignContentView {
+  readonly id: string;
+  readonly generationId: string;
+  readonly version: number;
+  readonly source: 'MODEL' | 'USER';
+  readonly locale: 'vi-VN';
+  readonly platform: 'instagram';
+  readonly objective: 'awareness' | 'consideration';
+  readonly headline: string;
+  readonly caption: string;
+  readonly cta: string;
+  readonly hashtags: readonly string[];
+  readonly factIds: readonly string[];
+  readonly createdAt: string;
+}
+
+export interface DesignDeliveryView {
+  readonly id: string;
+  readonly jobId: string;
+  readonly revision: number;
+  readonly outcome: DesignOutcome | null;
+  readonly title: string;
+  readonly settings: DesignSettings;
+  readonly assets: readonly DesignAssetSlotView[];
+  readonly content: DesignContentView | null;
+  readonly contentStatus: DesignContentStatus;
+}
+
+export interface DesignCampaignView {
+  readonly draft: DesignDraftView;
+  readonly references: readonly OwnedProductMediaRecord[];
+  readonly analysis: DesignAnalysis | null;
+  readonly analysisJobId: string | null;
+  readonly eligibility: DesignEligibility;
+  readonly activeJobIds: readonly string[];
+  readonly generation: DesignDeliveryView | null;
+}
+
+export interface DesignAcceptedView {
+  readonly campaignId: string;
+  readonly jobId: string;
+  readonly generationId: string | null;
+  readonly statusUrl: string;
+  readonly simulated: boolean;
+}
+
+export interface DesignConfirmedView {
+  readonly profile: DesignProfilePin;
+  readonly draftRevision: number;
+}
+
+export interface DesignAssetWorkView {
+  readonly id: string;
+  readonly slotId: string;
+  readonly attempt: number;
+  readonly state: DesignSlotState;
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+    readonly details: Record<string, unknown>;
+    readonly requestId: string;
+    readonly retryable?: boolean;
+  };
+}
+
+export interface DesignJobView {
+  readonly id: string;
+  readonly campaignId: string;
+  readonly operation: DesignJobOperation;
+  readonly generationId: string | null;
+  readonly state: DesignJobState;
+  readonly stage: DesignJobStage | null;
+  readonly attempt: number;
+  readonly revision: number;
+  readonly simulated: boolean;
+  readonly updatedAt: string;
+  readonly progress?: DesignProgress;
+  readonly assets?: readonly DesignAssetWorkView[];
+  readonly contentStatus?: DesignContentStatus;
+  readonly outcome?: DesignOutcome;
+  readonly analysisId?: string;
+  readonly resultVersionId?: string;
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+    readonly details: Record<string, unknown>;
+    readonly requestId: string;
+    readonly retryable?: boolean;
+  };
+}
+
+export interface DesignExportSelection {
+  readonly assetVersionIds: readonly string[];
+  readonly contentVersionId: string | null;
+}
+
+export interface DesignExportManifest {
+  readonly version: 1;
+  readonly campaignId: string;
+  readonly generationId: string;
+  readonly generatedAt: string;
+  readonly assets: readonly {
+    readonly assetVersionId: string;
+    readonly artifactId: string;
+    readonly requestedRole: DesignRequestedRole;
+    readonly effectiveRole: DesignEffectiveRole;
+    readonly filename: string;
+    readonly sha256: string;
+  }[];
+  readonly copy: {
+    readonly contentVersionId: string;
+    readonly filename: string;
+    readonly text: string;
+  } | null;
+}
+
+export interface PatchDesignDraftInput {
+  readonly expectedRevision: number;
+  readonly title?: string;
+  readonly referenceIds?: readonly string[];
+  readonly primaryMediaId?: string | null;
+  readonly settings?: DesignSettings;
+}
+
+export interface ConfirmDesignProductInput {
+  readonly expectedRevision: number;
+  readonly analysisId: string;
+  readonly decisions: readonly DesignFactDecision[];
+}
+
+export interface GenerateDesignCampaignInput {
+  readonly expectedRevision: number;
+  readonly eligibilityDigest: string;
+  readonly acceptedFallbackRoles: readonly DesignRequestedRole[];
+}
+
+export interface DesignArtifactBytesView {
+  readonly mime: 'image/png' | 'image/webp';
+  readonly sha256: string;
+  readonly bytes: Uint8Array;
+  readonly filename?: string;
+}
+
+/**
+ * Inbound HTTP service port covering all 15 Design Generation public operations.
+ */
+export interface DesignGenerationService {
+  ensureDesignCampaign(
+    ownerUserId: string,
+    projectId: string,
+  ): Promise<{ readonly created: boolean; readonly campaign: DesignCampaignView }>;
+  readDesignCampaign(
+    ownerUserId: string,
+    projectId: string,
+    generationId?: string,
+  ): Promise<DesignCampaignView>;
+  updateDesignDraft(
+    ownerUserId: string,
+    campaignId: string,
+    input: PatchDesignDraftInput,
+  ): Promise<DesignDraftView>;
+  analyzeDesignProduct(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: { readonly expectedRevision: number },
+  ): Promise<DesignAcceptedView>;
+  confirmDesignProduct(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ConfirmDesignProductInput,
+  ): Promise<DesignConfirmedView>;
+  generateDesignCampaign(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: GenerateDesignCampaignInput,
+  ): Promise<DesignAcceptedView>;
+  readDesignJob(ownerUserId: string, jobId: string): Promise<DesignJobView>;
+  retryDesignJob(
+    ownerUserId: string,
+    jobId: string,
+    idempotencyKey: string,
+  ): Promise<DesignAcceptedView>;
+  cancelDesignJob(
+    ownerUserId: string,
+    jobId: string,
+    idempotencyKey: string,
+  ): Promise<{ readonly alreadyCancelled: boolean; readonly accepted: DesignAcceptedView }>;
+  regenerateDesignAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: { readonly expectedSlotRevision: number },
+  ): Promise<DesignAcceptedView>;
+  reviewDesignAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: {
+      readonly expectedSlotRevision: number;
+      readonly assetVersionId: string;
+      readonly decision: 'APPROVE' | 'REJECT';
+    },
+  ): Promise<DesignAssetSlotView>;
+  updateDesignContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: { readonly expectedContentVersion: number; readonly fields: DesignCopyFields },
+  ): Promise<DesignContentView>;
+  regenerateDesignContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: { readonly expectedContentVersion: number },
+  ): Promise<DesignAcceptedView>;
+  readDesignArtifact(ownerUserId: string, artifactId: string): Promise<DesignArtifactBytesView>;
+  prepareDesignExport(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    input: DesignExportSelection,
+  ): Promise<DesignExportManifest>;
+}
+
+/**
+ * Background orchestrator & recovery port for Design Generation jobs.
+ */
+export interface DesignJobOrchestratorPort {
+  processNext(): Promise<boolean>;
+  recoverInterruptedJobs(now?: Date): Promise<number>;
+}

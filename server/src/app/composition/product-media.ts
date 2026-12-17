@@ -12,6 +12,8 @@ import { SharpImageInspector } from '../../modules/product-media/adapters/outbou
 /** Separate from BackendComposition: product media is assembled alongside, not inside, the existing services. */
 export interface ProductMediaComposition {
   productMedia: ProductMediaService;
+  readonly blobStore: MediaBlobStore;
+  readonly storageEnvironment: string;
 }
 
 export interface ProductMediaCompositionOptions {
@@ -104,5 +106,7 @@ export function composeProductMedia(
       blobProvider: mode,
       storageEnvironment,
     }),
+    blobStore: blobs,
+    storageEnvironment,
   };
 }

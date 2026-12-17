@@ -1,0 +1,2430 @@
+import { randomUUID } from 'node:crypto';
+import { validateAndResolveConfirmation } from '../../domain/confirmation';
+import {
+  canonicalDigest,
+  identityDigest,
+  snapshotDigest,
+} from '../../domain/digests';
+import {
+  computeDesignEligibility,
+  validateGenerationAdmission,
+  type WorkerEligibilityPolicy,
+} from '../../domain/eligibility';
+import { assertMarketingCopyGrounded } from '../../domain/grounding';
+import {
+  DesignDomainError,
+  REQUESTED_ROLES,
+  type DesignApprovedProfile,
+  type DesignBaseProduct,
+  type DesignCopyFields,
+  type DesignCreativeContext,
+  type DesignReviewState,
+  type DesignSettings,
+} from '../../domain/model';
+import {
+  aggregateCampaignOutcome,
+  computeProgress,
+  deriveParentStage,
+  REGENERABLE_COPY_STATUSES,
+  REGENERABLE_SLOT_STATES,
+} from '../../domain/state-machine';
+import type { DesignMediaPort, NormalizedDerivative, OwnedProductMediaRecord } from '../ports/media';
+import type {
+  ConfirmDesignProductInput,
+  DesignAcceptedView,
+  DesignArtifactBytesView,
+  DesignAssetSlotView,
+  DesignAssetVersionView,
+  DesignAssetWorkView,
+  DesignCampaignView,
+  DesignConfirmedView,
+  DesignContentView,
+  DesignDeliveryView,
+  DesignDraftView,
+  DesignExportManifest,
+  DesignExportSelection,
+  DesignGenerationService,
+  DesignJobView,
+  GenerateDesignCampaignInput,
+  PatchDesignDraftInput,
+} from '../ports/service';
+import type {
+  DesignGenerationStore,
+  DesignGenerationTransaction,
+  DesignStoredAssetMeta,
+  StoredAnalysisRecord,
+  StoredAssetVersionRecord,
+  StoredAttemptRecord,
+  StoredCampaignRecord,
+  StoredContentVersionRecord,
+  StoredGenerationRecord,
+  StoredJobRecord,
+  StoredPinnedReferenceRecord,
+  StoredSlotRecord,
+  StoredVisualProfileRecord,
+} from '../ports/store';
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_DERIVATIVE_BYTES = 2_097_152;
+const MAX_AGGREGATE_DERIVATIVE_BYTES = 12_582_912;
+const MAX_DESIGN_ARTIFACT_BYTES = 16_777_216;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+
+export interface DesignCampaignServiceOptions {
+  readonly clock?: () => Date;
+  readonly workerPolicy?: WorkerEligibilityPolicy;
+  readonly simulated?: boolean;
+}
+
+interface PreparedDerivative {
+  readonly media: OwnedProductMediaRecord;
+  readonly ordinal: number;
+  readonly isPrimary: boolean;
+  readonly derivative: NormalizedDerivative;
+  readonly assetId: string;
+  readonly storageKey: string;
+}
+
+function defaultSettings(): DesignSettings {
+  return {
+    themeId: 'botanical-editorial',
+    requestedRoles: [...REQUESTED_ROLES],
+    includeContent: true,
+    locale: 'vi-VN',
+    platform: 'instagram',
+    objective: 'awareness',
+  };
+}
+
+function acceptedUrl(jobId: string): string {
+  return `/api/v1/design-jobs/${jobId}`;
+}
+
+function assertValidIdempotencyKey(key: string): void {
+  if (!IDEMPOTENCY_KEY_PATTERN.test(key)) {
+    throw new DesignDomainError('IDEMPOTENCY_KEY_REQUIRED', 'Supply a valid Idempotency-Key.');
+  }
+}
+
+function computeLiveIdentity(
+  campaign: Pick<StoredCampaignRecord, 'referenceIds' | 'primaryMediaId' | 'settings'>,
+  product: DesignBaseProduct,
+  readyMedia: readonly OwnedProductMediaRecord[],
+): {
+  readonly allReady: boolean;
+  readonly resolvedMedia: readonly OwnedProductMediaRecord[];
+  readonly digest: string;
+} {
+  const byId = new Map(readyMedia.map((item) => [item.id, item]));
+  const resolvedMedia: OwnedProductMediaRecord[] = [];
+  let allReady = true;
+
+  for (const mediaId of campaign.referenceIds) {
+    const found = byId.get(mediaId);
+    if (!found) {
+      allReady = false;
+      continue;
+    }
+    resolvedMedia.push(found);
+  }
+
+  if (campaign.primaryMediaId !== null && !byId.has(campaign.primaryMediaId)) {
+    allReady = false;
+  }
+
+  const digest = allReady
+    ? identityDigest({
+      product,
+      primaryMediaId: campaign.primaryMediaId,
+      references: resolvedMedia.map((item) => ({ mediaId: item.id, sha256: item.sha256 })),
+      locale: campaign.settings.locale,
+    })
+    : canonicalDigest({ stale: true, referenceIds: campaign.referenceIds, missingCount: campaign.referenceIds.length - resolvedMedia.length });
+
+  return { allReady, resolvedMedia, digest };
+}
+
+function toDraftView(
+  campaign: StoredCampaignRecord,
+  visualProfile: StoredVisualProfileRecord | undefined,
+): DesignDraftView {
+  return {
+    id: campaign.id,
+    projectId: campaign.projectId,
+    productId: campaign.productId,
+    revision: campaign.revision,
+    state: campaign.state,
+    title: campaign.title,
+    referenceIds: [...campaign.referenceIds],
+    primaryMediaId: campaign.primaryMediaId,
+    settings: campaign.settings,
+    profile:
+      campaign.approvedProfileId && campaign.approvedVisualProfileId && visualProfile
+        ? {
+          id: campaign.approvedProfileId,
+          version: visualProfile.profileVersionNo,
+          visualProfileId: visualProfile.id,
+          confirmedAt: visualProfile.confirmedAt.toISOString(),
+        }
+        : null,
+  };
+}
+
+function toAnalysisView(analysis: StoredAnalysisRecord) {
+  return {
+    id: analysis.id,
+    sourceDraftRevision: analysis.sourceDraftRevision,
+    identityDigest: analysis.identityDigest,
+    facts: analysis.facts,
+    missingFields: analysis.missingFields,
+  };
+}
+
+function toAssetVersionView(
+  version: StoredAssetVersionRecord,
+  assetById: ReadonlyMap<string, DesignStoredAssetMeta>,
+): DesignAssetVersionView {
+  const mainAsset = assetById.get(version.artifactAssetId);
+  if (!mainAsset) {
+    throw new DesignDomainError('DESIGN_INTEGRITY_FAILED', 'Artifact metadata missing.', false);
+  }
+  const thumbAsset = version.thumbnailAssetId ? assetById.get(version.thumbnailAssetId) : undefined;
+  return {
+    id: version.id,
+    version: version.version,
+    artifact: {
+      id: mainAsset.id,
+      kind: version.outputKind,
+      mime: mainAsset.mimeType,
+      sizeBytes: mainAsset.sizeBytes,
+      sha256: mainAsset.sha256,
+      width: mainAsset.width,
+      height: mainAsset.height,
+    },
+    ...(thumbAsset
+      ? {
+        thumbnail: {
+          id: thumbAsset.id,
+          kind: 'THUMBNAIL' as const,
+          mime: thumbAsset.mimeType,
+          sizeBytes: thumbAsset.sizeBytes,
+          sha256: thumbAsset.sha256,
+          width: thumbAsset.width,
+          height: thumbAsset.height,
+        },
+      }
+      : {}),
+    reviewState: version.reviewState,
+    exportEligible: version.exportEligible,
+    createdAt: version.createdAt.toISOString(),
+  };
+}
+
+function toContentView(content: StoredContentVersionRecord): DesignContentView {
+  return {
+    id: content.id,
+    generationId: content.generationId,
+    version: content.version,
+    source: content.source,
+    locale: content.locale,
+    platform: content.platform,
+    objective: content.objective,
+    headline: content.fields.headline,
+    caption: content.fields.caption,
+    cta: content.fields.cta,
+    hashtags: [...content.fields.hashtags],
+    factIds: [...content.factIds],
+    createdAt: content.createdAt.toISOString(),
+  };
+}
+
+function toSlotView(
+  slot: StoredSlotRecord,
+  versionById: ReadonlyMap<string, StoredAssetVersionRecord>,
+  assetById: ReadonlyMap<string, DesignStoredAssetMeta>,
+): DesignAssetSlotView {
+  const currentVersion = slot.currentVersionId ? versionById.get(slot.currentVersionId) : undefined;
+  const candidateVersion = slot.candidateVersionId ? versionById.get(slot.candidateVersionId) : undefined;
+  return {
+    id: slot.id,
+    requestedRole: slot.requestedRole,
+    effectiveRole: slot.effectiveRole,
+    revision: slot.revision,
+    jobState: slot.jobState,
+    current: currentVersion ? toAssetVersionView(currentVersion, assetById) : null,
+    candidate: candidateVersion ? toAssetVersionView(candidateVersion, assetById) : null,
+  };
+}
+
+function slugifyFilenameBase(title: string): string {
+  const normalized = title
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+  return normalized || 'design-campaign';
+}
+
+function formatExportCopyText(content: StoredContentVersionRecord): string {
+  const lines = [
+    content.fields.headline,
+    '',
+    content.fields.caption,
+    '',
+    content.fields.cta,
+    ...(content.fields.hashtags.length > 0 ? ['', content.fields.hashtags.join(' ')] : []),
+  ];
+  return lines.join('\n').slice(0, 4096);
+}
+
+/**
+ * Application service for Design Generation lifecycle, idempotency,
+ * canonical ProductProfile confirmation, campaign admission, review, regen, copy, and export.
+ */
+export class DesignCampaignService implements DesignGenerationService {
+  private readonly now: () => Date;
+  private readonly workerPolicy: WorkerEligibilityPolicy;
+  private readonly simulated: boolean;
+
+  constructor(
+    private readonly store: DesignGenerationStore,
+    private readonly media: DesignMediaPort,
+    options: DesignCampaignServiceOptions = {},
+  ) {
+    this.now = options.clock ?? (() => new Date());
+    this.workerPolicy = options.workerPolicy ?? { available: true };
+    this.simulated = options.simulated ?? true;
+  }
+
+  async ensureDesignCampaign(
+    ownerUserId: string,
+    projectId: string,
+  ): Promise<{ readonly created: boolean; readonly campaign: DesignCampaignView }> {
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, projectId);
+    const { created, campaign } = await this.store.transaction(async (tx) => {
+      const ownedProject = await tx.lockOwnedProject(ownerUserId, projectId);
+      if (!ownedProject) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const product = await tx.findOwnedProduct(ownerUserId, projectId);
+      if (!product) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const existing = await tx.findCampaignByProject(ownerUserId, projectId);
+      if (existing) {
+        return { created: false, campaign: existing };
+      }
+
+      const settings = defaultSettings();
+      const timestamp = this.now();
+      const initialTitle = product.name.trim().slice(0, 120) || 'Design Campaign';
+      const initialIdentityDigest = identityDigest({
+        product,
+        primaryMediaId: null,
+        references: [],
+        locale: settings.locale,
+      });
+
+      const createdRecord: StoredCampaignRecord = {
+        id: randomUUID(),
+        projectId,
+        productId: product.id,
+        ownerUserId,
+        revision: 1,
+        state: 'DRAFT',
+        title: initialTitle,
+        referenceIds: [],
+        primaryMediaId: null,
+        settings,
+        approvedProfileId: null,
+        approvedVisualProfileId: null,
+        identityDigest: initialIdentityDigest,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await tx.insertCampaign(createdRecord);
+      return { created: true, campaign: createdRecord };
+    });
+
+    const view = await this.buildCampaignView(ownerUserId, campaign, readyMedia, undefined);
+    return { created, campaign: view };
+  }
+
+  async readDesignCampaign(
+    ownerUserId: string,
+    projectId: string,
+    generationId?: string,
+  ): Promise<DesignCampaignView> {
+    const campaign = await this.store.findCampaignByProject(ownerUserId, projectId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, projectId);
+    return this.buildCampaignView(ownerUserId, campaign, readyMedia, generationId);
+  }
+
+  async updateDesignDraft(
+    ownerUserId: string,
+    campaignId: string,
+    input: PatchDesignDraftInput,
+  ): Promise<DesignDraftView> {
+    if (input.title !== undefined && input.title.trim().length === 0) {
+      throw new DesignDomainError('VALIDATION_ERROR', 'Campaign title must not be blank.');
+    }
+
+    const existing = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existing) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existing.projectId);
+    const mediaById = new Map(readyMedia.map((item) => [item.id, item]));
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+
+      const product = await tx.findOwnedProduct(ownerUserId, campaign.projectId);
+      if (!product) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const nextTitle = input.title !== undefined ? input.title.trim() : campaign.title;
+      const nextSettings = input.settings ?? campaign.settings;
+      const nextReferenceIds =
+        input.referenceIds !== undefined ? [...input.referenceIds] : [...campaign.referenceIds];
+      const nextPrimaryMediaId =
+        input.referenceIds !== undefined ? (input.primaryMediaId ?? null) : campaign.primaryMediaId;
+
+      if (input.referenceIds !== undefined) {
+        if (nextReferenceIds.length === 0 && nextPrimaryMediaId !== null) {
+          throw new DesignDomainError(
+            'VALIDATION_ERROR',
+            'primaryMediaId must be null when referenceIds is empty.',
+          );
+        }
+        if (nextReferenceIds.length > 0 && (!nextPrimaryMediaId || !nextReferenceIds.includes(nextPrimaryMediaId))) {
+          throw new DesignDomainError(
+            'VALIDATION_ERROR',
+            'primaryMediaId must be one of the selected referenceIds.',
+          );
+        }
+        for (const mediaId of nextReferenceIds) {
+          if (!mediaById.has(mediaId)) {
+            throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+          }
+        }
+      }
+
+      const resolvedRefs: { readonly mediaId: string; readonly sha256: string }[] = [];
+      for (const mediaId of nextReferenceIds) {
+        const found = mediaById.get(mediaId);
+        if (!found) {
+          throw new DesignDomainError('DESIGN_REFERENCE_REQUIRED', 'Selected reference is unavailable.');
+        }
+        resolvedRefs.push({ mediaId: found.id, sha256: found.sha256 });
+      }
+
+      const nextIdentityDigest = identityDigest({
+        product,
+        primaryMediaId: nextPrimaryMediaId,
+        references: resolvedRefs,
+        locale: nextSettings.locale,
+      });
+
+      const identityChanged =
+        input.referenceIds !== undefined
+        && (nextPrimaryMediaId !== campaign.primaryMediaId
+          || nextReferenceIds.length !== campaign.referenceIds.length
+          || nextReferenceIds.some((id, index) => id !== campaign.referenceIds[index])
+          || nextIdentityDigest !== campaign.identityDigest);
+
+      const nextState = identityChanged ? 'DRAFT' : campaign.state;
+      const nextApprovedProfileId = identityChanged ? null : campaign.approvedProfileId;
+      const nextApprovedVisualProfileId = identityChanged ? null : campaign.approvedVisualProfileId;
+      const nextRevision = campaign.revision + 1;
+      const updatedAt = this.now();
+
+      const updated = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision,
+        state: nextState,
+        title: nextTitle,
+        referenceIds: nextReferenceIds,
+        primaryMediaId: nextPrimaryMediaId,
+        settings: nextSettings,
+        approvedProfileId: nextApprovedProfileId,
+        approvedVisualProfileId: nextApprovedVisualProfileId,
+        identityDigest: nextIdentityDigest,
+        updatedAt,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision changed concurrently.',
+        );
+      }
+
+      const visualProfile = nextApprovedVisualProfileId
+        ? await tx.findVisualProfileById(nextApprovedVisualProfileId)
+        : undefined;
+
+      return toDraftView(
+        {
+          ...campaign,
+          revision: nextRevision,
+          state: nextState,
+          title: nextTitle,
+          referenceIds: nextReferenceIds,
+          primaryMediaId: nextPrimaryMediaId,
+          settings: nextSettings,
+          approvedProfileId: nextApprovedProfileId,
+          approvedVisualProfileId: nextApprovedVisualProfileId,
+          identityDigest: nextIdentityDigest,
+          updatedAt,
+        },
+        visualProfile,
+      );
+    });
+  }
+
+  async analyzeDesignProduct(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: { readonly expectedRevision: number },
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ expectedRevision: input.expectedRevision });
+
+    const preflight = await this.store.transaction(async (tx) => {
+      const campaign = await tx.findOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'ANALYZE',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return { kind: 'replay' as const, accepted: replay };
+
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+      if (campaign.referenceIds.length < 1) {
+        throw new DesignDomainError(
+          'DESIGN_REFERENCE_REQUIRED',
+          'Select at least one product reference before analyzing.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'ANALYSIS')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active analysis job already exists for this campaign.',
+        );
+      }
+
+      return { kind: 'proceed' as const, campaign };
+    });
+
+    if (preflight.kind === 'replay') {
+      return preflight.accepted;
+    }
+
+    const prepared = await this.prepareReferenceDerivatives(
+      ownerUserId,
+      preflight.campaign.projectId,
+      preflight.campaign.referenceIds,
+      preflight.campaign.primaryMediaId,
+    );
+
+    try {
+      return await this.store.transaction(async (tx) => {
+        const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+        if (!campaign) {
+          throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+        }
+
+        const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+          tx,
+          ownerUserId,
+          'ANALYZE',
+          campaignId,
+          idempotencyKey,
+          requestDigest,
+        );
+        if (replay) {
+          await this.cleanupPreparedBlobs(prepared);
+          return replay;
+        }
+
+        if (input.expectedRevision !== campaign.revision) {
+          throw new DesignDomainError(
+            'DESIGN_REVISION_CONFLICT',
+            'Draft revision does not match the current revision.',
+          );
+        }
+        if (campaign.referenceIds.length < 1) {
+          throw new DesignDomainError(
+            'DESIGN_REFERENCE_REQUIRED',
+            'Select at least one product reference before analyzing.',
+          );
+        }
+        if (
+          prepared.length !== campaign.referenceIds.length
+          || prepared.some((item, idx) => item.media.id !== campaign.referenceIds[idx])
+        ) {
+          throw new DesignDomainError(
+            'DESIGN_REVISION_CONFLICT',
+            'Selected references changed during analysis admission.',
+          );
+        }
+
+        const activeJobs = await tx.findActiveJobs(campaign.id);
+        if (activeJobs.some((job) => job.operation === 'ANALYSIS')) {
+          throw new DesignDomainError(
+            'DESIGN_JOB_ACTIVE',
+            'An active analysis job already exists for this campaign.',
+          );
+        }
+
+        const now = this.now();
+        const jobId = randomUUID();
+        const job: StoredJobRecord = {
+          id: jobId,
+          campaignId: campaign.id,
+          generationId: null,
+          slotId: null,
+          operation: 'ANALYSIS',
+          state: 'QUEUED',
+          stage: null,
+          attempt: 0,
+          maxAttempts: 3,
+          revision: 1,
+          simulated: this.simulated,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          nextRunAt: null,
+          resultAnalysisId: null,
+          resultVersionId: null,
+          errorCode: null,
+          errorMessage: null,
+          errorRetryable: null,
+          requestId: null,
+          createdAt: now,
+          updatedAt: now,
+          startedAt: null,
+          completedAt: null,
+        };
+        await tx.insertJob(job);
+
+        await this.persistPinnedDerivatives(
+          tx,
+          'ANALYSIS',
+          jobId,
+          campaign.projectId,
+          ownerUserId,
+          prepared,
+          now,
+        );
+
+        const accepted: DesignAcceptedView = {
+          campaignId: campaign.id,
+          jobId,
+          generationId: null,
+          statusUrl: acceptedUrl(jobId),
+          simulated: this.simulated,
+        };
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'ANALYZE',
+          targetId: campaignId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 202,
+          responseBody: accepted,
+          locationHeader: accepted.statusUrl,
+          createdAt: now,
+        });
+        return accepted;
+      });
+    } catch (error) {
+      await this.cleanupPreparedBlobs(prepared);
+      throw error;
+    }
+  }
+
+  async confirmDesignProduct(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ConfirmDesignProductInput,
+  ): Promise<DesignConfirmedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest(input);
+    const existing = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existing) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existing.projectId);
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignConfirmedView>(
+        tx,
+        ownerUserId,
+        'CONFIRM',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      const analysis = await tx.findAnalysisById(campaign.id, input.analysisId);
+      if (!analysis) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const baseProduct = await tx.findOwnedProduct(ownerUserId, campaign.projectId);
+      if (!baseProduct) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const liveIdentity = computeLiveIdentity(campaign, baseProduct, readyMedia);
+      const resolved = validateAndResolveConfirmation({
+        expectedRevision: input.expectedRevision,
+        currentDraftRevision: campaign.revision,
+        currentIdentityDigest: liveIdentity.digest,
+        analysis,
+        analysisId: input.analysisId,
+        baseProduct,
+        decisions: input.decisions,
+      });
+
+      const confirmedAt = this.now();
+      const profileId = randomUUID();
+      const visualProfileId = randomUUID();
+
+      const { profileVersionNo } = await tx.createApprovedProfileAndVisualProfile({
+        productId: campaign.productId,
+        profileId,
+        canonicalFacts: resolved.canonicalFacts,
+        provenance: {
+          provider: analysis.invocationEvidence.provider,
+          modelVersion: analysis.invocationEvidence.modelRevision,
+          promptVersion: analysis.invocationEvidence.templateVersion,
+          configurationVersion: analysis.invocationEvidence.configurationVersion,
+          inputDigest: analysis.invocationEvidence.inputDigest,
+          simulated: analysis.invocationEvidence.simulated,
+          createdAt: confirmedAt.toISOString(),
+        },
+        visualProfileId,
+        campaignId: campaign.id,
+        analysisId: analysis.id,
+        decisions: resolved.resolvedDecisions,
+        visualFacts: resolved.visualFacts,
+        approvedFacts: resolved.approvedFacts,
+        confirmedBy: ownerUserId,
+        confirmedAt,
+      });
+
+      const nextRevision = campaign.revision + 1;
+      const updated = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision,
+        state: 'READY',
+        title: campaign.title,
+        referenceIds: campaign.referenceIds,
+        primaryMediaId: campaign.primaryMediaId,
+        settings: campaign.settings,
+        approvedProfileId: profileId,
+        approvedVisualProfileId: visualProfileId,
+        identityDigest: liveIdentity.digest,
+        updatedAt: confirmedAt,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision changed concurrently.',
+        );
+      }
+
+      const confirmedView: DesignConfirmedView = {
+        profile: {
+          id: profileId,
+          version: profileVersionNo,
+          visualProfileId,
+          confirmedAt: confirmedAt.toISOString(),
+        },
+        draftRevision: nextRevision,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CONFIRM',
+        targetId: campaignId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: confirmedView,
+        locationHeader: null,
+        createdAt: confirmedAt,
+      });
+
+      return confirmedView;
+    });
+  }
+
+  async generateDesignCampaign(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: GenerateDesignCampaignInput,
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest(input);
+    const existingCampaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existingCampaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existingCampaign.projectId);
+
+    const preflight = await this.store.transaction(async (tx) => {
+      const campaign = await tx.findOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'GENERATE',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return { kind: 'replay' as const, accepted: replay };
+
+      await this.validateGenerationPreconditions(tx, ownerUserId, campaign, input, readyMedia);
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'CAMPAIGN')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active campaign generation job already exists.',
+        );
+      }
+
+      return { kind: 'proceed' as const, campaign };
+    });
+
+    if (preflight.kind === 'replay') {
+      return preflight.accepted;
+    }
+
+    const prepared = await this.prepareReferenceDerivatives(
+      ownerUserId,
+      preflight.campaign.projectId,
+      preflight.campaign.referenceIds,
+      preflight.campaign.primaryMediaId,
+    );
+
+    try {
+      return await this.store.transaction(async (tx) => {
+        const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+        if (!campaign) {
+          throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+        }
+
+        const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+          tx,
+          ownerUserId,
+          'GENERATE',
+          campaignId,
+          idempotencyKey,
+          requestDigest,
+        );
+        if (replay) {
+          await this.cleanupPreparedBlobs(prepared);
+          return replay;
+        }
+
+        const {
+          admittedSlots,
+          approvedProfile,
+          visualProfile,
+          eligibilityDigest: currentEligDigest,
+        } = await this.validateGenerationPreconditions(tx, ownerUserId, campaign, input, readyMedia);
+
+        if (
+          prepared.length !== campaign.referenceIds.length
+          || prepared.some((item, idx) => item.media.id !== campaign.referenceIds[idx])
+        ) {
+          throw new DesignDomainError(
+            'DESIGN_ANALYSIS_STALE',
+            'Selected references changed during generation admission.',
+          );
+        }
+
+        const activeJobs = await tx.findActiveJobs(campaign.id);
+        if (activeJobs.some((job) => job.operation === 'CAMPAIGN')) {
+          throw new DesignDomainError(
+            'DESIGN_JOB_ACTIVE',
+            'An active campaign generation job already exists.',
+          );
+        }
+
+        const now = this.now();
+        const generationId = randomUUID();
+        const jobId = randomUUID();
+        const generationNo = await tx.nextGenerationNo(campaign.id);
+
+        const contextWithoutDigest: Omit<DesignCreativeContext, 'snapshotDigest'> = {
+          generationId,
+          profile: approvedProfile,
+          visualProfileId: visualProfile.id,
+          visualFacts: visualProfile.visualFacts,
+          approvedFacts: visualProfile.approvedFacts,
+          settings: campaign.settings,
+        };
+        const snapDigest = snapshotDigest(contextWithoutDigest);
+        const frozenContext: DesignCreativeContext = {
+          ...contextWithoutDigest,
+          snapshotDigest: snapDigest,
+        };
+
+        const generationRecord: StoredGenerationRecord = {
+          id: generationId,
+          campaignId: campaign.id,
+          generationNo,
+          revision: 1,
+          title: campaign.title,
+          settings: campaign.settings,
+          frozenContext,
+          snapshotDigest: snapDigest,
+          plan: null,
+          planDigest: null,
+          eligibilityDigest: currentEligDigest,
+          acceptedFallbacks: [...input.acceptedFallbackRoles],
+          initialOutcome: null,
+          contentStatus: campaign.settings.includeContent ? 'QUEUED' : 'DISABLED',
+          createdAt: now,
+          updatedAt: now,
+        };
+        await tx.insertGeneration(generationRecord);
+
+        const slots: StoredSlotRecord[] = admittedSlots.map((slot) => ({
+          id: randomUUID(),
+          generationId,
+          ordinal: slot.ordinal,
+          requestedRole: slot.requestedRole,
+          effectiveRole: slot.effectiveRole,
+          revision: 1,
+          jobState: 'QUEUED',
+          currentVersionId: null,
+          candidateVersionId: null,
+          createdAt: now,
+          updatedAt: now,
+        }));
+        await tx.insertSlots(slots);
+
+        await this.persistPinnedDerivatives(
+          tx,
+          'GENERATION',
+          generationId,
+          campaign.projectId,
+          ownerUserId,
+          prepared,
+          now,
+        );
+
+        const job: StoredJobRecord = {
+          id: jobId,
+          campaignId: campaign.id,
+          generationId,
+          slotId: null,
+          operation: 'CAMPAIGN',
+          state: 'QUEUED',
+          stage: null,
+          attempt: 0,
+          maxAttempts: 3,
+          revision: 1,
+          simulated: this.simulated,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          nextRunAt: null,
+          resultAnalysisId: null,
+          resultVersionId: null,
+          errorCode: null,
+          errorMessage: null,
+          errorRetryable: null,
+          requestId: null,
+          createdAt: now,
+          updatedAt: now,
+          startedAt: null,
+          completedAt: null,
+        };
+        await tx.insertJob(job);
+
+        const accepted: DesignAcceptedView = {
+          campaignId: campaign.id,
+          jobId,
+          generationId,
+          statusUrl: acceptedUrl(jobId),
+          simulated: this.simulated,
+        };
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'GENERATE',
+          targetId: campaignId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 202,
+          responseBody: accepted,
+          locationHeader: accepted.statusUrl,
+          createdAt: now,
+        });
+        return accepted;
+      });
+    } catch (error) {
+      await this.cleanupPreparedBlobs(prepared);
+      throw error;
+    }
+  }
+
+  async readDesignJob(ownerUserId: string, jobId: string): Promise<DesignJobView> {
+    const job = await this.store.findOwnedJob(ownerUserId, jobId);
+    if (!job) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    const stage =
+      job.state === 'RUNNING' || job.state === 'CANCEL_PENDING'
+        ? (job.stage ?? deriveParentStage({ operation: job.operation, state: job.state }))
+        : null;
+
+    let generation: StoredGenerationRecord | undefined;
+    let slots: readonly StoredSlotRecord[] = [];
+    let attempts: readonly StoredAttemptRecord[] = [];
+
+    if (job.operation === 'CAMPAIGN' && job.generationId) {
+      generation = await this.store.findGenerationById(job.campaignId, job.generationId);
+      slots = await this.store.listSlotsByGeneration(job.generationId);
+      attempts = await this.store.listAttemptsByJob(job.id);
+    }
+
+    const attemptsBySlot = new Map<string, StoredAttemptRecord>();
+    for (const attempt of attempts) {
+      attemptsBySlot.set(attempt.slotId, attempt);
+    }
+
+    const assetsWork: DesignAssetWorkView[] = slots.map((slot) => {
+      const latestAttempt = attemptsBySlot.get(slot.id);
+      const showSlotError =
+        (slot.jobState === 'FAILED_RETRYABLE' || slot.jobState === 'FAILED_FINAL')
+        && Boolean(latestAttempt?.errorCode);
+      return {
+        id: latestAttempt?.id ?? slot.id,
+        slotId: slot.id,
+        attempt: latestAttempt?.attemptNo ?? 0,
+        state: slot.jobState,
+        ...(showSlotError && latestAttempt?.errorCode
+          ? {
+            error: {
+              code: latestAttempt.errorCode,
+              message: 'Asset generation failed.',
+              details: {},
+              requestId: `attempt_${latestAttempt.id}`,
+              retryable: latestAttempt.errorRetryable ?? (slot.jobState === 'FAILED_RETRYABLE'),
+            },
+          }
+          : {}),
+      };
+    });
+
+    const isSettledCampaign =
+      job.operation === 'CAMPAIGN'
+      && (job.state === 'SUCCEEDED' || job.state === 'FAILED_FINAL' || job.state === 'CANCELLED');
+
+    const settledOutcome = isSettledCampaign && generation
+      ? (generation.initialOutcome
+        ?? aggregateCampaignOutcome({
+          cancelledRun: job.state === 'CANCELLED',
+          slots,
+          contentStatus: generation.contentStatus,
+        })
+        ?? (job.state === 'CANCELLED' ? 'CANCELLED' : 'FAILED'))
+      : undefined;
+
+    const showJobError = job.state === 'FAILED_RETRYABLE' || job.state === 'FAILED_FINAL';
+
+    return {
+      id: job.id,
+      campaignId: job.campaignId,
+      operation: job.operation,
+      generationId: job.generationId,
+      state: job.state,
+      stage,
+      attempt: job.attempt,
+      revision: job.revision,
+      simulated: job.simulated,
+      updatedAt: job.updatedAt.toISOString(),
+      ...(job.operation === 'CAMPAIGN' && generation
+        ? {
+          progress: computeProgress(slots.map((slot) => slot.jobState)),
+          assets: assetsWork,
+          contentStatus: generation.contentStatus,
+          ...(settledOutcome ? { outcome: settledOutcome } : {}),
+        }
+        : {}),
+      ...(job.operation === 'ANALYSIS' && job.state === 'SUCCEEDED' && job.resultAnalysisId
+        ? { analysisId: job.resultAnalysisId }
+        : {}),
+      ...((job.operation === 'ASSET_REGEN' || job.operation === 'CONTENT_REGEN')
+      && job.state === 'SUCCEEDED'
+      && job.resultVersionId
+        ? { resultVersionId: job.resultVersionId }
+        : {}),
+      ...(showJobError
+        ? {
+          error: {
+            code: job.errorCode ?? 'DESIGN_WORKER_UNAVAILABLE',
+            message: job.errorMessage ?? 'Design job failed.',
+            details: {},
+            requestId: job.requestId ?? `job_${job.id}`,
+            retryable: job.errorRetryable ?? (job.state === 'FAILED_RETRYABLE'),
+          },
+        }
+        : {}),
+    };
+  }
+
+  async retryDesignJob(
+    ownerUserId: string,
+    jobId: string,
+    idempotencyKey: string,
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ jobId });
+
+    return this.store.transaction(async (tx) => {
+      const job = await tx.lockOwnedJob(ownerUserId, jobId);
+      if (!job) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'RETRY',
+        jobId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (job.state !== 'FAILED_RETRYABLE' || job.attempt >= job.maxAttempts) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_NOT_RETRYABLE',
+          `Job in state ${job.state} cannot be retried.`,
+        );
+      }
+
+      const attempts = await tx.listAttemptsByJob(job.id);
+      if (attempts.some((attempt) => attempt.state === 'OUTCOME_UNKNOWN')) {
+        throw new DesignDomainError(
+          'DESIGN_WORKER_OUTCOME_UNKNOWN',
+          'Worker outcome is unknown; automatic retry is blocked pending reconciliation.',
+          false,
+        );
+      }
+
+      const now = this.now();
+      const transitioned = await tx.transitionJobState({
+        jobId: job.id,
+        expectedRevision: job.revision,
+        state: 'QUEUED',
+        stage: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        nextRunAt: null,
+        errorCode: null,
+        errorMessage: null,
+        errorRetryable: null,
+        completedAt: null,
+        updatedAt: now,
+      });
+      if (!transitioned) {
+        throw new DesignDomainError('DESIGN_JOB_NOT_RETRYABLE', 'Job state changed concurrently.');
+      }
+
+      if (job.operation === 'CAMPAIGN' && job.generationId) {
+        const generation = await tx.lockGeneration(job.generationId);
+        const slots = await tx.listSlotsByGeneration(job.generationId);
+        for (const slot of slots) {
+          if (slot.jobState === 'FAILED_RETRYABLE') {
+            await tx.updateSlotState({
+              slotId: slot.id,
+              expectedRevision: slot.revision,
+              jobState: 'QUEUED',
+              updatedAt: now,
+            });
+          }
+        }
+        if (generation && generation.contentStatus === 'FAILED_RETRYABLE') {
+          await tx.updateGenerationOutcome({
+            generationId: generation.id,
+            initialOutcome: generation.initialOutcome,
+            contentStatus: 'QUEUED',
+            updatedAt: now,
+          });
+        }
+      } else if (job.operation === 'ASSET_REGEN' && job.slotId) {
+        const slot = await tx.findSlotById(job.slotId);
+        if (slot && slot.jobState === 'FAILED_RETRYABLE') {
+          await tx.updateSlotState({
+            slotId: slot.id,
+            expectedRevision: slot.revision,
+            jobState: 'QUEUED',
+            updatedAt: now,
+          });
+        }
+      } else if (job.operation === 'CONTENT_REGEN' && job.generationId) {
+        const generation = await tx.lockGeneration(job.generationId);
+        if (generation && generation.contentStatus === 'FAILED_RETRYABLE') {
+          await tx.updateGenerationOutcome({
+            generationId: generation.id,
+            initialOutcome: generation.initialOutcome,
+            contentStatus: 'QUEUED',
+            updatedAt: now,
+          });
+        }
+      }
+
+      const accepted: DesignAcceptedView = {
+        campaignId: job.campaignId,
+        jobId: job.id,
+        generationId: job.generationId,
+        statusUrl: acceptedUrl(job.id),
+        simulated: job.simulated,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'RETRY',
+        targetId: jobId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return accepted;
+    });
+  }
+
+  async cancelDesignJob(
+    ownerUserId: string,
+    jobId: string,
+    idempotencyKey: string,
+  ): Promise<{ readonly alreadyCancelled: boolean; readonly accepted: DesignAcceptedView }> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ jobId });
+
+    return this.store.transaction(async (tx) => {
+      const job = await tx.lockOwnedJob(ownerUserId, jobId);
+      if (!job) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const existingIdem = await tx.findIdempotencyKey(ownerUserId, 'CANCEL', jobId, idempotencyKey);
+      if (existingIdem) {
+        if (existingIdem.requestDigest !== requestDigest) {
+          throw new DesignDomainError(
+            'IDEMPOTENCY_CONFLICT',
+            'Idempotency-Key was already used with a different request payload.',
+          );
+        }
+        return {
+          alreadyCancelled: existingIdem.responseStatus === 200,
+          accepted: existingIdem.responseBody as DesignAcceptedView,
+        };
+      }
+
+      const now = this.now();
+      const accepted: DesignAcceptedView = {
+        campaignId: job.campaignId,
+        jobId: job.id,
+        generationId: job.generationId,
+        statusUrl: acceptedUrl(job.id),
+        simulated: job.simulated,
+      };
+
+      if (job.state === 'CANCELLED') {
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'CANCEL',
+          targetId: jobId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 200,
+          responseBody: accepted,
+          locationHeader: null,
+          createdAt: now,
+        });
+        return { alreadyCancelled: true, accepted };
+      }
+
+      if (job.state === 'SUCCEEDED' || job.state === 'FAILED_FINAL') {
+        throw new DesignDomainError(
+          'DESIGN_JOB_NOT_CANCELLABLE',
+          `Job in terminal state ${job.state} cannot be cancelled.`,
+        );
+      }
+
+      if (job.state === 'QUEUED' || job.state === 'FAILED_RETRYABLE') {
+        await tx.transitionJobState({
+          jobId: job.id,
+          expectedRevision: job.revision,
+          state: 'CANCELLED',
+          stage: null,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          errorCode: null,
+          errorMessage: null,
+          errorRetryable: null,
+          completedAt: now,
+          updatedAt: now,
+        });
+
+        if (job.operation === 'CAMPAIGN' && job.generationId) {
+          const generation = await tx.lockGeneration(job.generationId);
+          const slots = await tx.listSlotsByGeneration(job.generationId);
+          const updatedSlots: { jobState: StoredSlotRecord['jobState'] }[] = [];
+          for (const slot of slots) {
+            if (
+              slot.jobState === 'QUEUED'
+              || slot.jobState === 'RUNNING'
+              || slot.jobState === 'VERIFYING'
+              || slot.jobState === 'FAILED_RETRYABLE'
+            ) {
+              await tx.updateSlotState({
+                slotId: slot.id,
+                expectedRevision: slot.revision,
+                jobState: 'CANCELLED',
+                updatedAt: now,
+              });
+              updatedSlots.push({ jobState: 'CANCELLED' });
+            } else {
+              updatedSlots.push({ jobState: slot.jobState });
+            }
+          }
+          if (generation) {
+            const nextContentStatus =
+              generation.contentStatus === 'QUEUED'
+              || generation.contentStatus === 'RUNNING'
+              || generation.contentStatus === 'FAILED_RETRYABLE'
+                ? 'CANCELLED'
+                : generation.contentStatus;
+            const outcome =
+              aggregateCampaignOutcome({
+                cancelledRun: true,
+                slots: updatedSlots,
+                contentStatus: nextContentStatus,
+              }) ?? 'CANCELLED';
+            await tx.updateGenerationOutcome({
+              generationId: generation.id,
+              initialOutcome: outcome,
+              contentStatus: nextContentStatus,
+              updatedAt: now,
+            });
+          }
+        } else if (job.operation === 'ASSET_REGEN' && job.slotId) {
+          const slot = await tx.findSlotById(job.slotId);
+          if (
+            slot
+            && (slot.jobState === 'QUEUED'
+              || slot.jobState === 'RUNNING'
+              || slot.jobState === 'VERIFYING'
+              || slot.jobState === 'FAILED_RETRYABLE')
+          ) {
+            await tx.updateSlotState({
+              slotId: slot.id,
+              expectedRevision: slot.revision,
+              jobState: slot.currentVersionId ? 'READY' : 'CANCELLED',
+              updatedAt: now,
+            });
+          }
+        } else if (job.operation === 'CONTENT_REGEN' && job.generationId) {
+          const generation = await tx.lockGeneration(job.generationId);
+          if (
+            generation
+            && (generation.contentStatus === 'QUEUED'
+              || generation.contentStatus === 'RUNNING'
+              || generation.contentStatus === 'FAILED_RETRYABLE')
+          ) {
+            const latestContent = await tx.findLatestContentVersion(generation.id);
+            await tx.updateGenerationOutcome({
+              generationId: generation.id,
+              initialOutcome: generation.initialOutcome,
+              contentStatus: latestContent ? 'READY' : 'CANCELLED',
+              updatedAt: now,
+            });
+          }
+        }
+      } else if (job.state === 'RUNNING') {
+        await tx.transitionJobState({
+          jobId: job.id,
+          expectedRevision: job.revision,
+          state: 'CANCEL_PENDING',
+          stage: job.stage ?? deriveParentStage({ operation: job.operation, state: 'CANCEL_PENDING' }),
+          updatedAt: now,
+        });
+      }
+
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CANCEL',
+        targetId: jobId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return { alreadyCancelled: false, accepted };
+    });
+  }
+
+  async regenerateDesignAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: { readonly expectedSlotRevision: number },
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ expectedSlotRevision: input.expectedSlotRevision });
+
+    return this.store.transaction(async (tx) => {
+      const slot = await tx.lockOwnedSlot(ownerUserId, campaignId, generationId, slotId);
+      if (!slot) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'ASSET_REGEN',
+        slotId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (input.expectedSlotRevision !== slot.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision does not match the current revision.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaignId);
+      if (
+        !REGENERABLE_SLOT_STATES.includes(slot.jobState)
+        || activeJobs.some(
+          (job) => job.operation === 'CAMPAIGN' || (job.operation === 'ASSET_REGEN' && job.slotId === slot.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is already modifying this slot or campaign.',
+        );
+      }
+
+      const generation = await tx.findGenerationById(campaignId, generationId);
+      if (!generation || !generation.plan || !generation.planDigest) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Generation plan is unavailable for slot regeneration.',
+        );
+      }
+
+      const now = this.now();
+      const updated = await tx.updateSlotState({
+        slotId: slot.id,
+        expectedRevision: slot.revision,
+        jobState: 'QUEUED',
+        updatedAt: now,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision changed concurrently.',
+        );
+      }
+
+      const jobId = randomUUID();
+      const job: StoredJobRecord = {
+        id: jobId,
+        campaignId,
+        generationId,
+        slotId: slot.id,
+        operation: 'ASSET_REGEN',
+        state: 'QUEUED',
+        stage: null,
+        attempt: 0,
+        maxAttempts: 2,
+        revision: 1,
+        simulated: this.simulated,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        nextRunAt: null,
+        resultAnalysisId: null,
+        resultVersionId: null,
+        errorCode: null,
+        errorMessage: null,
+        errorRetryable: null,
+        requestId: null,
+        createdAt: now,
+        updatedAt: now,
+        startedAt: null,
+        completedAt: null,
+      };
+      await tx.insertJob(job);
+
+      const accepted: DesignAcceptedView = {
+        campaignId,
+        jobId,
+        generationId,
+        statusUrl: acceptedUrl(jobId),
+        simulated: this.simulated,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'ASSET_REGEN',
+        targetId: slotId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return accepted;
+    });
+  }
+
+  async reviewDesignAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: {
+      readonly expectedSlotRevision: number;
+      readonly assetVersionId: string;
+      readonly decision: 'APPROVE' | 'REJECT';
+    },
+  ): Promise<DesignAssetSlotView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({
+      expectedSlotRevision: input.expectedSlotRevision,
+      assetVersionId: input.assetVersionId,
+      decision: input.decision,
+    });
+
+    return this.store.transaction(async (tx) => {
+      const slot = await tx.lockOwnedSlot(ownerUserId, campaignId, generationId, slotId);
+      if (!slot) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAssetSlotView>(
+        tx,
+        ownerUserId,
+        'REVIEW',
+        slotId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (input.expectedSlotRevision !== slot.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision does not match the current revision.',
+        );
+      }
+
+      const version = await tx.findAssetVersionForSlot(slot.id, input.assetVersionId);
+      if (!version) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      if (slot.jobState === 'QUEUED' || slot.jobState === 'RUNNING' || slot.jobState === 'VERIFYING') {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is modifying this asset slot.',
+        );
+      }
+
+      if (version.id !== slot.candidateVersionId || version.reviewState !== 'PENDING') {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Only the pending candidate asset version can be reviewed.',
+        );
+      }
+
+      const now = this.now();
+      const approved = input.decision === 'APPROVE';
+      const nextReviewState: DesignReviewState = approved ? 'APPROVED' : 'REJECTED';
+      const nextCurrentVersionId = approved ? version.id : slot.currentVersionId;
+      const nextJobState = approved ? 'READY' : (slot.currentVersionId ? 'READY' : 'FAILED_FINAL');
+      const nextRevision = slot.revision + 1;
+
+      await tx.updateAssetVersionReview({
+        assetVersionId: version.id,
+        reviewState: nextReviewState,
+        exportEligible: approved,
+      });
+
+      const slotUpdated = await tx.updateSlotState({
+        slotId: slot.id,
+        expectedRevision: slot.revision,
+        jobState: nextJobState,
+        currentVersionId: nextCurrentVersionId,
+        candidateVersionId: null,
+        updatedAt: now,
+      });
+      if (!slotUpdated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision changed concurrently.',
+        );
+      }
+
+      await tx.insertReviewEvent({
+        id: randomUUID(),
+        slotId: slot.id,
+        assetVersionId: version.id,
+        actorUserId: ownerUserId,
+        decision: input.decision,
+        slotRevisionBefore: slot.revision,
+        slotRevisionAfter: nextRevision,
+        createdAt: now,
+      });
+
+      const versionById = new Map<string, StoredAssetVersionRecord>();
+      const assetIds: string[] = [];
+      if (nextCurrentVersionId) {
+        const currentVersionRecord: StoredAssetVersionRecord | undefined = approved
+          ? { ...version, reviewState: 'APPROVED', exportEligible: true }
+          : await tx.findAssetVersionForSlot(slot.id, nextCurrentVersionId);
+        if (currentVersionRecord) {
+          versionById.set(currentVersionRecord.id, currentVersionRecord);
+          assetIds.push(currentVersionRecord.artifactAssetId);
+          if (currentVersionRecord.thumbnailAssetId) {
+            assetIds.push(currentVersionRecord.thumbnailAssetId);
+          }
+        }
+      }
+      const assetById = await tx.findAssetsByIds(assetIds);
+      const updatedSlotRecord: StoredSlotRecord = {
+        ...slot,
+        revision: nextRevision,
+        jobState: nextJobState,
+        currentVersionId: nextCurrentVersionId,
+        candidateVersionId: null,
+        updatedAt: now,
+      };
+      const view = toSlotView(updatedSlotRecord, versionById, assetById);
+
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'REVIEW',
+        targetId: slotId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: view,
+        locationHeader: null,
+        createdAt: now,
+      });
+
+      return view;
+    });
+  }
+
+  async updateDesignContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: { readonly expectedContentVersion: number; readonly fields: DesignCopyFields },
+  ): Promise<DesignContentView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({
+      expectedContentVersion: input.expectedContentVersion,
+      fields: input.fields,
+    });
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const ownedGeneration = await tx.findOwnedGeneration(ownerUserId, campaignId, generationId);
+      if (!ownedGeneration) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const generation = await tx.lockGeneration(ownedGeneration.id);
+      if (!generation) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignContentView>(
+        tx,
+        ownerUserId,
+        'CONTENT_WRITE',
+        generationId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (!generation.settings.includeContent || generation.contentStatus === 'DISABLED') {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Marketing content is disabled for this generation.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (
+        generation.contentStatus === 'QUEUED'
+        || generation.contentStatus === 'RUNNING'
+        || activeJobs.some(
+          (job) =>
+            job.operation === 'CAMPAIGN'
+            || (job.operation === 'CONTENT_REGEN' && job.generationId === generation.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is modifying marketing content.',
+        );
+      }
+
+      const latest = await tx.findLatestContentVersion(generation.id);
+      const currentVersion = latest?.version ?? 0;
+      if (input.expectedContentVersion !== currentVersion) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Content version does not match the current version.',
+        );
+      }
+
+      const factIds = latest ? [...latest.factIds] : [];
+      assertMarketingCopyGrounded({
+        fields: input.fields,
+        factIds,
+        approvedFacts: generation.frozenContext.approvedFacts,
+        approvedProfile: generation.frozenContext.profile.facts,
+      });
+
+      const now = this.now();
+      const nextVersion = await tx.nextContentVersionNo(generation.id);
+      const contentRecord: StoredContentVersionRecord = {
+        id: randomUUID(),
+        generationId: generation.id,
+        version: nextVersion,
+        source: 'USER',
+        locale: generation.settings.locale,
+        platform: generation.settings.platform,
+        objective: generation.settings.objective,
+        fields: {
+          headline: input.fields.headline,
+          caption: input.fields.caption,
+          cta: input.fields.cta,
+          hashtags: [...input.fields.hashtags],
+        },
+        factIds,
+        promptDigest: null,
+        invocationEvidence: null,
+        createdBy: ownerUserId,
+        createdAt: now,
+      };
+      await tx.insertContentVersion(contentRecord);
+      await tx.updateGenerationOutcome({
+        generationId: generation.id,
+        initialOutcome: generation.initialOutcome,
+        contentStatus: 'READY',
+        updatedAt: now,
+      });
+
+      const view = toContentView(contentRecord);
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CONTENT_WRITE',
+        targetId: generationId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: view,
+        locationHeader: null,
+        createdAt: now,
+      });
+
+      return view;
+    });
+  }
+
+  async regenerateDesignContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: { readonly expectedContentVersion: number },
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ expectedContentVersion: input.expectedContentVersion });
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const ownedGeneration = await tx.findOwnedGeneration(ownerUserId, campaignId, generationId);
+      if (!ownedGeneration) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const generation = await tx.lockGeneration(ownedGeneration.id);
+      if (!generation) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'CONTENT_REGEN',
+        generationId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (!generation.settings.includeContent || generation.contentStatus === 'DISABLED') {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Marketing content is disabled for this generation.',
+        );
+      }
+      if (!generation.plan || !generation.planDigest) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Generation plan is unavailable for content regeneration.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (
+        !REGENERABLE_COPY_STATUSES.includes(generation.contentStatus)
+        || activeJobs.some(
+          (job) =>
+            job.operation === 'CAMPAIGN'
+            || (job.operation === 'CONTENT_REGEN' && job.generationId === generation.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is already modifying marketing content.',
+        );
+      }
+
+      const latest = await tx.findLatestContentVersion(generation.id);
+      const currentVersion = latest?.version ?? 0;
+      if (input.expectedContentVersion !== currentVersion) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Content version does not match the current version.',
+        );
+      }
+
+      const now = this.now();
+      await tx.updateGenerationOutcome({
+        generationId: generation.id,
+        initialOutcome: generation.initialOutcome,
+        contentStatus: 'QUEUED',
+        updatedAt: now,
+      });
+
+      const jobId = randomUUID();
+      const job: StoredJobRecord = {
+        id: jobId,
+        campaignId: campaign.id,
+        generationId: generation.id,
+        slotId: null,
+        operation: 'CONTENT_REGEN',
+        state: 'QUEUED',
+        stage: null,
+        attempt: 0,
+        maxAttempts: 2,
+        revision: 1,
+        simulated: this.simulated,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        nextRunAt: null,
+        resultAnalysisId: null,
+        resultVersionId: null,
+        errorCode: null,
+        errorMessage: null,
+        errorRetryable: null,
+        requestId: null,
+        createdAt: now,
+        updatedAt: now,
+        startedAt: null,
+        completedAt: null,
+      };
+      await tx.insertJob(job);
+
+      const accepted: DesignAcceptedView = {
+        campaignId: campaign.id,
+        jobId,
+        generationId: generation.id,
+        statusUrl: acceptedUrl(jobId),
+        simulated: this.simulated,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CONTENT_REGEN',
+        targetId: generationId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return accepted;
+    });
+  }
+
+  async readDesignArtifact(ownerUserId: string, artifactId: string): Promise<DesignArtifactBytesView> {
+    const record = await this.store.findOwnedDesignArtifact(ownerUserId, artifactId);
+    if (!record) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    if (record.reviewState === 'REJECTED' || record.assetStatus !== 'ready') {
+      throw new DesignDomainError(
+        'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+        'Rejected or unavailable artifact cannot be streamed.',
+      );
+    }
+
+    if (
+      !SHA256_PATTERN.test(record.sha256)
+      || record.sizeBytes < 1
+      || record.sizeBytes > MAX_DESIGN_ARTIFACT_BYTES
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_INTEGRITY_FAILED',
+        'Design artifact metadata failed integrity validation.',
+        false,
+      );
+    }
+
+    const bytes = await this.media.readAndVerifyPrivateBlob({
+      storageKey: record.storageKey,
+      mimeType: record.mimeType,
+      expectedSha256: record.sha256,
+    });
+    if (bytes.byteLength !== record.sizeBytes) {
+      throw new DesignDomainError(
+        'DESIGN_INTEGRITY_FAILED',
+        'Design artifact byte length does not match recorded size.',
+        false,
+      );
+    }
+
+    const ext = record.mimeType === 'image/webp' ? 'webp' : 'png';
+    return {
+      mime: record.mimeType,
+      sha256: record.sha256,
+      bytes,
+      filename: `design-${record.effectiveRole}-v${record.version}.${ext}`,
+    };
+  }
+
+  async prepareDesignExport(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    input: DesignExportSelection,
+  ): Promise<DesignExportManifest> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const generation = await this.store.findGenerationById(campaign.id, generationId);
+    if (!generation) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    const slug = slugifyFilenameBase(generation.title);
+    const exportedAssets: {
+      readonly assetVersionId: string;
+      readonly artifactId: string;
+      readonly requestedRole: StoredSlotRecord['requestedRole'];
+      readonly effectiveRole: StoredSlotRecord['effectiveRole'];
+      readonly filename: string;
+      readonly sha256: string;
+    }[] = [];
+
+    for (const assetVersionId of input.assetVersionIds) {
+      const ctx = await this.store.findAssetVersionWithContext(assetVersionId);
+      if (!ctx || ctx.ownerUserId !== ownerUserId) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      if (ctx.campaignId !== campaign.id || ctx.generationId !== generation.id) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Selected asset version does not belong to this generation.',
+        );
+      }
+      if (
+        ctx.version.reviewState !== 'APPROVED'
+        || !ctx.version.exportEligible
+        || ctx.assetStatus !== 'ready'
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Only explicitly approved export-eligible assets can be exported.',
+        );
+      }
+
+      const ext = ctx.assetMeta.mimeType === 'image/webp' ? 'webp' : 'png';
+      exportedAssets.push({
+        assetVersionId: ctx.version.id,
+        artifactId: ctx.assetMeta.id,
+        requestedRole: ctx.requestedRole,
+        effectiveRole: ctx.effectiveRole,
+        filename: `${slug}-${ctx.effectiveRole}-v${ctx.version.version}.${ext}`,
+        sha256: ctx.assetMeta.sha256,
+      });
+    }
+
+    let exportedCopy: DesignExportManifest['copy'] = null;
+    if (input.contentVersionId !== null) {
+      const contentCtx = await this.store.findContentVersionWithContext(input.contentVersionId);
+      if (!contentCtx || contentCtx.ownerUserId !== ownerUserId) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      if (contentCtx.campaignId !== campaign.id || contentCtx.content.generationId !== generation.id) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Selected content version does not belong to this generation.',
+        );
+      }
+      exportedCopy = {
+        contentVersionId: contentCtx.content.id,
+        filename: `${slug}-copy-v${contentCtx.content.version}.txt`,
+        text: formatExportCopyText(contentCtx.content),
+      };
+    }
+
+    return {
+      version: 1,
+      campaignId: campaign.id,
+      generationId: generation.id,
+      generatedAt: this.now().toISOString(),
+      assets: exportedAssets,
+      copy: exportedCopy,
+    };
+  }
+
+  private async buildCampaignView(
+    ownerUserId: string,
+    campaign: StoredCampaignRecord,
+    readyMedia: readonly OwnedProductMediaRecord[],
+    requestedGenerationId: string | undefined,
+  ): Promise<DesignCampaignView> {
+    const product = await this.store.findOwnedProduct(ownerUserId, campaign.projectId);
+    if (!product) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    const latestAnalysis = await this.store.findLatestAnalysisForCampaign(campaign.id);
+    const visualProfile = campaign.approvedVisualProfileId
+      ? await this.store.findVisualProfileById(campaign.approvedVisualProfileId)
+      : undefined;
+    const confirmedAnalysis = visualProfile
+      ? await this.store.findAnalysisById(campaign.id, visualProfile.analysisId)
+      : undefined;
+
+    const liveIdentity = computeLiveIdentity(campaign, product, readyMedia);
+    const isCurrentConfirmation =
+      campaign.state === 'READY'
+      && visualProfile !== undefined
+      && confirmedAnalysis !== undefined
+      && liveIdentity.allReady
+      && liveIdentity.digest === campaign.identityDigest
+      && liveIdentity.digest === confirmedAnalysis.identityDigest;
+
+    const eligibility = computeDesignEligibility({
+      draftRevision: campaign.revision,
+      identityDigest: liveIdentity.digest,
+      confirmed: isCurrentConfirmation,
+      analysisId: confirmedAnalysis?.id ?? latestAnalysis?.id ?? null,
+      visualProfileId: isCurrentConfirmation ? visualProfile.id : null,
+      settings: campaign.settings,
+      selectedReferenceCount: liveIdentity.resolvedMedia.length,
+      analyzedReferences: isCurrentConfirmation ? confirmedAnalysis.privateReferences : null,
+      workerPolicy: this.workerPolicy,
+    });
+
+    const activeJobs = await this.store.findActiveJobs(campaign.id);
+    const activeAnalysisJob = activeJobs.find((job) => job.operation === 'ANALYSIS');
+
+    let generation: StoredGenerationRecord | undefined;
+    if (requestedGenerationId !== undefined) {
+      generation = await this.store.findGenerationById(campaign.id, requestedGenerationId);
+      if (!generation) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+    } else {
+      generation = await this.store.findLatestGenerationForCampaign(campaign.id);
+    }
+
+    let deliveryView: DesignDeliveryView | null = null;
+    if (generation) {
+      deliveryView = await this.buildDeliveryView(generation);
+    }
+
+    return {
+      draft: toDraftView(campaign, visualProfile),
+      references: readyMedia,
+      analysis: latestAnalysis ? toAnalysisView(latestAnalysis) : null,
+      analysisJobId: activeAnalysisJob?.id ?? null,
+      eligibility,
+      activeJobIds: activeJobs.map((job) => job.id),
+      generation: deliveryView,
+    };
+  }
+
+  private async buildDeliveryView(generation: StoredGenerationRecord): Promise<DesignDeliveryView> {
+    const [primaryJob, slots, latestContent] = await Promise.all([
+      this.store.findPrimaryJobForGeneration(generation.id),
+      this.store.listSlotsByGeneration(generation.id),
+      this.store.findLatestContentVersion(generation.id),
+    ]);
+    if (!primaryJob) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    const versionIds: string[] = [];
+    for (const slot of slots) {
+      if (slot.currentVersionId) versionIds.push(slot.currentVersionId);
+      if (slot.candidateVersionId) versionIds.push(slot.candidateVersionId);
+    }
+    const versions = await Promise.all(
+      [...new Set(versionIds)].map((versionId) => this.store.findAssetVersionById(versionId)),
+    );
+    const versionById = new Map<string, StoredAssetVersionRecord>();
+    const assetIds: string[] = [];
+    for (const version of versions) {
+      if (!version) continue;
+      versionById.set(version.id, version);
+      assetIds.push(version.artifactAssetId);
+      if (version.thumbnailAssetId) assetIds.push(version.thumbnailAssetId);
+    }
+    const assetById = await this.store.findAssetsByIds(assetIds);
+
+    const slotViews: DesignAssetSlotView[] = slots.map((slot) =>
+      toSlotView(slot, versionById, assetById),
+    );
+
+    const liveOutcome = aggregateCampaignOutcome({
+      cancelledRun: primaryJob.state === 'CANCELLED',
+      slots: slots.map((slot) => ({
+        jobState: slot.jobState,
+        hasApprovedVersion: slot.currentVersionId !== null,
+      })),
+      contentStatus: generation.contentStatus,
+    });
+
+    return {
+      id: generation.id,
+      jobId: primaryJob.id,
+      revision: generation.revision,
+      outcome: liveOutcome,
+      title: generation.title,
+      settings: generation.settings,
+      assets: slotViews,
+      content: latestContent ? toContentView(latestContent) : null,
+      contentStatus: generation.contentStatus,
+    };
+  }
+
+  private async validateGenerationPreconditions(
+    tx: DesignGenerationTransaction,
+    ownerUserId: string,
+    campaign: StoredCampaignRecord,
+    input: GenerateDesignCampaignInput,
+    readyMedia: readonly OwnedProductMediaRecord[],
+  ): Promise<{
+    readonly admittedSlots: ReturnType<typeof validateGenerationAdmission>;
+    readonly approvedProfile: DesignApprovedProfile;
+    readonly visualProfile: StoredVisualProfileRecord;
+    readonly eligibilityDigest: string;
+  }> {
+    if (input.expectedRevision !== campaign.revision) {
+      throw new DesignDomainError(
+        'DESIGN_REVISION_CONFLICT',
+        'Draft revision does not match the current revision.',
+      );
+    }
+    if (
+      campaign.state !== 'READY'
+      || !campaign.approvedProfileId
+      || !campaign.approvedVisualProfileId
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_CONFIRMATION_INCOMPLETE',
+        'Confirm product information and analysis before generating.',
+      );
+    }
+
+    const visualProfile = await tx.findVisualProfileById(campaign.approvedVisualProfileId);
+    const approvedProfile = await tx.findApprovedProfileById(campaign.approvedProfileId);
+    const baseProduct = await tx.findOwnedProduct(ownerUserId, campaign.projectId);
+    if (!visualProfile || !approvedProfile || !baseProduct) {
+      throw new DesignDomainError(
+        'DESIGN_CONFIRMATION_INCOMPLETE',
+        'Confirmed profile is incomplete or unavailable.',
+      );
+    }
+
+    const confirmedAnalysis = await tx.findAnalysisById(campaign.id, visualProfile.analysisId);
+    if (!confirmedAnalysis) {
+      throw new DesignDomainError(
+        'DESIGN_ANALYSIS_STALE',
+        'Confirmed analysis is unavailable.',
+      );
+    }
+
+    if (campaign.referenceIds.length < 1) {
+      throw new DesignDomainError(
+        'DESIGN_REFERENCE_REQUIRED',
+        'Select at least one product reference before generating.',
+      );
+    }
+
+    const liveIdentity = computeLiveIdentity(campaign, baseProduct, readyMedia);
+    if (
+      !liveIdentity.allReady
+      || liveIdentity.digest !== campaign.identityDigest
+      || liveIdentity.digest !== confirmedAnalysis.identityDigest
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_ANALYSIS_STALE',
+        'Product information or selected references changed after analysis.',
+      );
+    }
+
+    const eligibility = computeDesignEligibility({
+      draftRevision: campaign.revision,
+      identityDigest: liveIdentity.digest,
+      confirmed: true,
+      analysisId: confirmedAnalysis.id,
+      visualProfileId: visualProfile.id,
+      settings: campaign.settings,
+      selectedReferenceCount: liveIdentity.resolvedMedia.length,
+      analyzedReferences: confirmedAnalysis.privateReferences,
+      workerPolicy: this.workerPolicy,
+    });
+
+    const admittedSlots = validateGenerationAdmission({
+      draftRevision: campaign.revision,
+      draftState: campaign.state,
+      eligibility,
+      request: input,
+    });
+
+    return {
+      admittedSlots,
+      approvedProfile,
+      visualProfile,
+      eligibilityDigest: eligibility.digest,
+    };
+  }
+
+  private async prepareReferenceDerivatives(
+    ownerUserId: string,
+    projectId: string,
+    referenceIds: readonly string[],
+    primaryMediaId: string | null,
+  ): Promise<readonly PreparedDerivative[]> {
+    const prepared: PreparedDerivative[] = [];
+    let aggregateBytes = 0;
+
+    try {
+      for (const [index, mediaId] of referenceIds.entries()) {
+        const loaded = await this.media.readOwnedMediaBytes(ownerUserId, mediaId);
+        if (!loaded) {
+          throw new DesignDomainError(
+            'DESIGN_REFERENCE_REQUIRED',
+            `Reference media ${mediaId} is missing or not ready.`,
+          );
+        }
+        const derivative = await this.media.normalizeAnalysisDerivative(
+          loaded.bytes,
+          loaded.media.mediaType,
+        );
+        if (derivative.sizeBytes > MAX_DERIVATIVE_BYTES) {
+          throw new DesignDomainError(
+            'VALIDATION_ERROR',
+            'Normalized reference exceeds 2 MiB limit.',
+          );
+        }
+        aggregateBytes += derivative.sizeBytes;
+        if (aggregateBytes > MAX_AGGREGATE_DERIVATIVE_BYTES) {
+          throw new DesignDomainError(
+            'VALIDATION_ERROR',
+            'Aggregate normalized references exceed 12 MiB limit.',
+          );
+        }
+
+        const stored = await this.media.storePrivateBlob({
+          projectId,
+          kind: 'DERIVATIVE',
+          mime: derivative.mime,
+          bytes: derivative.bytes,
+          expectedSha256: derivative.derivativeSha256,
+        });
+        prepared.push({
+          media: loaded.media,
+          ordinal: index + 1,
+          isPrimary: mediaId === primaryMediaId,
+          derivative,
+          assetId: randomUUID(),
+          storageKey: stored.storageKey,
+        });
+      }
+      return prepared;
+    } catch (error) {
+      await this.cleanupPreparedBlobs(prepared);
+      throw error;
+    }
+  }
+
+  private async persistPinnedDerivatives(
+    tx: DesignGenerationTransaction,
+    scopeKind: 'ANALYSIS' | 'GENERATION',
+    scopeId: string,
+    projectId: string,
+    uploadedBy: string,
+    prepared: readonly PreparedDerivative[],
+    createdAt: Date,
+  ): Promise<void> {
+    const records: StoredPinnedReferenceRecord[] = [];
+    for (const item of prepared) {
+      await tx.insertDesignAsset({
+        assetId: item.assetId,
+        projectId,
+        uploadedBy,
+        storageKey: item.storageKey,
+        mimeType: item.derivative.mime,
+        sizeBytes: item.derivative.sizeBytes,
+        width: item.derivative.width,
+        height: item.derivative.height,
+        sha256: item.derivative.derivativeSha256,
+        kind: 'design-derivative',
+        createdAt,
+      });
+      records.push({
+        id: randomUUID(),
+        scopeKind,
+        scopeId,
+        ordinal: item.ordinal,
+        mediaId: item.media.id,
+        assetId: item.assetId,
+        sourceSha256: item.derivative.sourceSha256,
+        derivativeSha256: item.derivative.derivativeSha256,
+        mimeType: item.derivative.mime,
+        width: item.derivative.width,
+        height: item.derivative.height,
+        sizeBytes: item.derivative.sizeBytes,
+        isPrimary: item.isPrimary,
+        storageKey: item.storageKey,
+        createdAt,
+      });
+    }
+    await tx.insertPinnedReferences(records);
+  }
+
+  private async cleanupPreparedBlobs(prepared: readonly PreparedDerivative[]): Promise<void> {
+    for (const item of prepared) {
+      await this.media.deletePrivateBlobIfUnpinned(item.storageKey).catch(() => undefined);
+    }
+  }
+}
+
+async function checkIdempotencyReplay<T>(
+  tx: DesignGenerationTransaction,
+  ownerUserId: string,
+  operation: string,
+  targetId: string,
+  idempotencyKey: string,
+  requestDigest: string,
+): Promise<T | undefined> {
+  const existing = await tx.findIdempotencyKey(ownerUserId, operation, targetId, idempotencyKey);
+  if (!existing) return undefined;
+  if (existing.requestDigest !== requestDigest) {
+    throw new DesignDomainError(
+      'IDEMPOTENCY_CONFLICT',
+      'Idempotency-Key was already used with a different request payload.',
+    );
+  }
+  return existing.responseBody as T;
+}

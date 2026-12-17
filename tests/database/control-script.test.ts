@@ -230,13 +230,15 @@ describe('CS-MVP-M1: Script persistence, lifecycle and serialization on owned Po
   beforeEach(async () => {
     assert.ok(container);
     assert.equal(new URL(container.getConnectionUri()).pathname, '/recut_cs_persistence_test');
-    // Only the suite-owned container database is ever truncated.
-    await database.pool.query('truncate projects cascade');
+    // Delete mutable per-test project fixtures without cascading TRUNCATE onto immutable ai_* tables.
+    await database.pool.query(
+      'delete from script_scenes; delete from scripts; delete from creative_angles; delete from creative_setup_versions; delete from product_profile_versions; delete from product_media; delete from product_sources; delete from products; delete from ai_runs; delete from jobs; delete from assets; delete from projects',
+    );
   });
 
-  it('CONTROL: PostgreSQL 18/pgvector, nine migrations (six accepted, admin 0006, 0007_product_media and 0008_ai_provider_keys), two owners and a real upstream chain', async () => {
+  it('CONTROL: PostgreSQL 18/pgvector, twelve migrations (six accepted, admin 0006, 0007_product_media, 0008_ai_provider_keys, 0009_ai_connections, 0010_control_video_runtime, 0011_design_generation_runtime), two owners and a real upstream chain', async () => {
     assert.match((await database.pool.query('select version()')).rows[0].version, /PostgreSQL 18/);
-    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 9);
+    assert.equal((await database.pool.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n, 12);
     await readyProject(); await readyProject(owners[1]);
   });
   it('ROUTE-002: records each actual model on the same Job through Profile, Angle and Script failover', async t => {

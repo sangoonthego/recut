@@ -135,8 +135,8 @@ describe('Job Regression — owned PostgreSQL / real service and HTTP', { concur
     assert.ok(container, 'Never reset a database without an owned container');
     const owned = await context.pool.query<{ name: string }>('select current_database() as name');
     assert.equal(owned.rows[0].name, 'recut_job_regression_test');
-    // Actors/workers are awaited in each test's finally; every fixture belongs to this suite.
-    await context.pool.query('truncate product_profile_versions, ai_runs, jobs, product_sources, products, projects cascade');
+    // Delete mutable per-test fixtures without cascading TRUNCATE onto immutable ai_* tables.
+    await context.pool.query('delete from product_profile_versions; delete from ai_runs; delete from jobs; delete from product_sources; delete from products; delete from projects');
     providerCalls.length = 0;
     const queued = await context.pool.query<{ count: number }>("select count(*)::int as count from jobs where status = 'QUEUED'");
     assert.equal(queued.rows[0].count, 0, 'JRR-TC-003: prior ownership fixtures must not reach the next worker');
