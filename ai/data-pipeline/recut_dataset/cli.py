@@ -57,12 +57,14 @@ from .ingestion.contracts import IngestionState
 from .ingestion.service import IngestionService
 from .annotation.agent_assisted import AgentAnnotation
 from .annotation.contracts import AnnotationStrategy, load_annotation_config
+from .annotation.profiles import ExecutionProvenance, ReleaseGateError
 from .annotation.evaluation.gold_labels import GoldLabelImportError
 from .annotation.providers.base import VLMProviderError
 from .annotation.service import AnnotationService
 from .preprocessing.contracts import load_preprocessing_config
 from .preprocessing.service import PreprocessingError, PreprocessingService
 from .storage.object_store import BronzeObjectStore, InsufficientDiskSpaceError, ObjectIntegrityError
+from .dataset.commands import PREP_COMMANDS, execute as execute_preparation, register as register_preparation
 
 IDEP_COMMANDS = frozenset(
     {
@@ -78,7 +80,7 @@ IDEP_COMMANDS = frozenset(
         "agent-annotation",
         "annotation-evaluate",
     }
-)
+) | PREP_COMMANDS
 
 
 def _add_common_args(parser: argparse.ArgumentParser) -> None:
@@ -240,17 +242,79 @@ def register_idep_subcommands(subparsers: argparse._SubParsersAction) -> None:
     )
 
     p_agent = subparsers.add_parser(
-        "agent-annotation", help="Export, import, or resume the frozen offline visual annotation pilot.",
+        "agent-annotation",
+        help="Export, inspect, import, or resume offline visual annotation tasks across versioned profiles.",
     )
     _add_common_args(p_agent)
     p_agent.add_argument("--annotation-config", type=Path)
+    p_agent.add_argument(
+        "--profile",
+        choices=("legacy_pilot_v1", "production_v2"),
+        default="legacy_pilot_v1",
+        help="Versioned annotation profile (default: legacy_pilot_v1).",
+    )
+    p_agent.add_argument(
+        "--batch",
+        dest="batch_id",
+        default=None,
+        help="Frozen production batch ID (required for --profile production_v2, e.g. 04d-batch-01).",
+    )
+    p_agent.add_argument(
+        "--plan-file",
+        dest="plan_file",
+        default="phase_04c_production_annotation_plan.json",
+        help="Production or research plan JSON filename inside dataset_store/reports/.",
+    )
+    p_agent.add_argument(
+        "--agent",
+        dest="execution_agent_id",
+        default=None,
+        help="Configurable execution agent identifier (required on production_v2 import unless embedded in submission).",
+    )
+    p_agent.add_argument(
+        "--provider",
+        dest="execution_provider",
+        default="unknown",
+        help="Optional execution provider identifier (default: unknown).",
+    )
+    p_agent.add_argument(
+        "--model",
+        dest="model_identifier",
+        default="unknown",
+        help="Optional reliable model identifier (default: unknown; never inferred from agent ID).",
+    )
+    p_agent.add_argument(
+        "--model-revision",
+        dest="model_revision",
+        default="unknown",
+        help="Optional reliable model revision identifier (default: unknown).",
+    )
+    p_agent.add_argument(
+        "--compiler-version",
+        default=None,
+        help="Optional TrainingInstructionCompiler template semver override (e.g. 3.0.0).",
+    )
+    p_agent.add_argument(
+        "--allow-provisional-execution",
+        action="store_true",
+        help="Explicitly authorize provisional import while independent Human Gold evaluation is incomplete (training_approved stays false).",
+    )
     agent_commands = p_agent.add_subparsers(dest="agent_action", required=True)
     for name in ("export", "resume"):
         command = agent_commands.add_parser(name)
-        command.add_argument("--pilot-count", type=int, choices=range(1, 31), default=30)
+        command.add_argument("--pilot-count", type=int, choices=range(1, 31), default=None)
+        command.add_argument("--limit", type=int, default=None, help="Optional pending task limit for staged checkpoints.")
+        if name == "export":
+            command.add_argument(
+                "--no-contact-sheets",
+                action="store_true",
+                help="Skip rendering batch contact sheets during production export.",
+            )
     agent_commands.add_parser("status")
+    agent_commands.add_parser("readiness")
     agent_commands.add_parser("import").add_argument("--path", type=Path, required=True)
     agent_commands.add_parser("review-sheets")
+    register_preparation(subparsers, _add_common_args)
 
     p_ann = subparsers.add_parser(
         "annotate",
@@ -929,20 +993,70 @@ def dispatch_idep_command(args: argparse.Namespace) -> int:
         elif args.command == "annotate":
             code, payload = cmd_annotate(cfg, args)
         elif args.command == "agent-annotation":
-            agent = AgentAnnotation(_build_annotation_service(cfg, args))
+            has_explicit_prov = any(
+                (
+                    getattr(args, "execution_agent_id", None) is not None,
+                    getattr(args, "execution_provider", "unknown") != "unknown",
+                    getattr(args, "model_identifier", "unknown") != "unknown",
+                    getattr(args, "model_revision", "unknown") != "unknown",
+                )
+            )
+            exec_prov = (
+                ExecutionProvenance(
+                    execution_agent_id=args.execution_agent_id,
+                    execution_provider=args.execution_provider,
+                    model_identifier=args.model_identifier,
+                    model_revision=args.model_revision,
+                )
+                if has_explicit_prov
+                else None
+            )
+            service = _build_annotation_service(cfg, args)
+            agent = AgentAnnotation.for_profile(
+                service,
+                profile_id=args.profile,
+                batch_id=args.batch_id,
+                execution_provenance=exec_prov,
+                compiler_version=args.compiler_version,
+                plan_filename=args.plan_file,
+                allow_provisional=bool(args.allow_provisional_execution),
+            )
             if args.agent_action == "review-sheets":
                 code, payload = 0, {"review_sheets": agent.review_sheets()}
+            elif args.agent_action == "readiness":
+                code, payload = 0, agent.readiness()
             else:
-                payload = agent.run(args.agent_action, path=getattr(args, "path", None),
-                                    pilot_count=getattr(args, "pilot_count", 30))
+                limit = getattr(args, "limit", None)
+                if limit is None:
+                    limit = getattr(args, "pilot_count", None)
+                payload = agent.run(
+                    args.agent_action,
+                    path=getattr(args, "path", None),
+                    pilot_count=limit,
+                    render_contact_sheets=not bool(getattr(args, "no_contact_sheets", False)),
+                )
                 code = 2 if payload["errors"] else 0
         elif args.command == "annotation-status":
             code, payload = cmd_annotation_status(cfg, args)
         elif args.command == "annotation-evaluate":
             code, payload = cmd_annotation_evaluate(cfg, args)
+        elif args.command in PREP_COMMANDS:
+            code, payload = execute_preparation(cfg, args, _build_annotation_service)
         else:
             print(f"Unknown IDEP command: {args.command}", file=sys.stderr)
             return 2
+    except ReleaseGateError as exc:
+        print(
+            json.dumps(
+                {
+                    "command": getattr(args, "command", "unknown"),
+                    "status": "PENDING_RELEASE_GATE",
+                    "error": str(exc),
+                }
+            ),
+            file=sys.stderr,
+        )
+        return 2
     except (
         ConfigError,
         RegistryError,
