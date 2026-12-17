@@ -23,8 +23,12 @@ try {
     "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
   );
   const actualTables = tables.rows.map((row) => row.table_name);
-  if (JSON.stringify(actualTables) !== JSON.stringify(expectedTables)) {
-    throw new Error(`Public table inventory mismatch. Expected ${expectedTables.join(', ')}, found ${actualTables.join(', ')}.`);
+  const extensionTables = ['design_ai_configs', 'design_ai_job_pins', 'design_ai_model_tests'];
+  if (actualTables.includes('ai_system_defaults')) extensionTables.push('ai_system_defaults');
+  const designAi = extensionTables.some(table => actualTables.includes(table));
+  const inventory = designAi ? [...expectedTables, ...extensionTables].sort() : expectedTables;
+  if (JSON.stringify(actualTables) !== JSON.stringify(inventory)) {
+    throw new Error(`Public table inventory mismatch. Expected ${inventory.join(', ')}, found ${actualTables.join(', ')}.`);
   }
   if (extension.rowCount !== 1) throw new Error('pgvector extension is not installed.');
   console.log(JSON.stringify({

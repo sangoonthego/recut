@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   deriveCampaignTitle,
@@ -12,7 +12,13 @@ import type { DesignStep, SemanticAssetRoleId } from '../model/types';
 import { useDesignLiveController } from '../hooks/use-design-live-controller';
 import { getExportableAssets } from '../services/export-service';
 import { normalizeRequestedWireRoles, type RequestedWireRole } from '../services/live/workflow-actions';
-import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
+import { useAuth } from '@/app/providers/AppProviders';
+import { StudioContext, useStudio as useDesignGenerationStore } from '../store/studio-context';
+import { createLiveStudio } from '../store/useDesignGenerationStore';
+import { clearPersistedLiveDesignIds, isDesignBackendMode, isSafeServerId } from '../services/live/mode-config';
+import { isRunning } from '../hooks/use-design-generation-job';
+import { LiveFactReview } from '../ui/LiveFactReview';
+import { Button } from '@/components/ui/button';
 import { ArtDirectionStep } from '../ui/ArtDirectionStep';
 import { CampaignProductionStep } from '../ui/CampaignProductionStep';
 import { DesignWorkspaceShell } from '../ui/DesignWorkspaceShell';
@@ -33,6 +39,35 @@ function isValidStep(value: string | undefined): value is DesignStep {
 }
 
 export function DesignGenerationPage() {
+  const { subject } = useAuth();
+  const [params] = useSearchParams();
+  const [session, setSession] = useState(0);
+  const navigate = useNavigate();
+  if (!isDesignBackendMode()) return <Studio subject="demo" projectId={null} generationId={null} />;
+  const projectId = params.get('projectId');
+  const generationId = params.get('generationId');
+  if (!subject) return null;
+  if ((projectId !== null && !isSafeServerId(projectId)) ||
+      (generationId !== null && (!projectId || !isSafeServerId(generationId)))) {
+    return <p role="alert">Liên kết chiến dịch không hợp lệ.</p>;
+  }
+  const startNew = () => {
+    clearPersistedLiveDesignIds(subject);
+    setSession(n => n + 1);
+    navigate('/app/design-generation/product', { replace: true });
+  };
+  return <LiveWorkspace key={JSON.stringify([subject, projectId, generationId, session])} startNew={startNew}
+    subject={subject} projectId={projectId} generationId={generationId} />;
+}
+
+type StudioProps = { startNew?: () => void; subject: string; projectId: string | null; generationId: string | null };
+
+function LiveWorkspace(props: StudioProps) {
+  const [store] = useState(createLiveStudio);
+  return <StudioContext.Provider value={store}><Studio {...props} /></StudioContext.Provider>;
+}
+
+function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const navigate = useNavigate();
   const { step } = useParams<{ step?: string }>();
 
@@ -46,9 +81,7 @@ export function DesignGenerationPage() {
 
   const confirmProductProfile = useDesignGenerationStore((s) => s.confirmProductProfile);
   const startCampaignGeneration = useDesignGenerationStore((s) => s.startCampaignGeneration);
-  const replaceServerReferences = useDesignGenerationStore((s) => s.replaceServerReferences);
   const setCustomAssetRoles = useDesignGenerationStore((s) => s.setCustomAssetRoles);
-  const setIncludeMarketingContent = useDesignGenerationStore((s) => s.setIncludeMarketingContent);
 
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -66,33 +99,8 @@ export function DesignGenerationPage() {
     selectedThemeId,
     requestedRoles: requestedWireRoles,
     customTitle: customCampaignTitle,
-    onServerMediaSynced: replaceServerReferences,
+    subject, projectId, generationId, step, includeContent: spec.includeMarketingContent,
   });
-
-  // In backend mode, clear seeded demo-only references and disable deferred marketing copy on entry.
-  const backendInitRef = useRef(false);
-  useEffect(() => {
-    if (!live.isBackendMode || backendInitRef.current) return;
-    backendInitRef.current = true;
-    if (references.length > 0 && references.every((r) => r.source === 'demo') && !live.ids.projectId) {
-      replaceServerReferences([]);
-    }
-    if (spec.includeMarketingContent) {
-      setIncludeMarketingContent(false);
-    }
-  }, [live.isBackendMode, live.ids.projectId, references, spec.includeMarketingContent, replaceServerReferences, setIncludeMarketingContent]);
-
-  // Keep backend draft theme & requested roles synchronized while editing Step 02.
-  const { syncDirection } = live;
-  const lastSyncedDirRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!live.isBackendMode || step !== 'direction' || !live.campaign) return;
-    const serverSig = `${live.campaign.draft.settings.themeId}:${live.campaign.draft.settings.requestedRoles.join(',')}`;
-    const desiredSig = `${selectedThemeId}:${requestedWireRoles.join(',')}`;
-    if (desiredSig === serverSig || desiredSig === lastSyncedDirRef.current) return;
-    lastSyncedDirRef.current = desiredSig;
-    void syncDirection(selectedThemeId, requestedWireRoles);
-  }, [live.isBackendMode, step, live.campaign, selectedThemeId, requestedWireRoles, syncDirection]);
 
   const productValidation = useMemo(
     () => validateProductStep(product, references),
@@ -100,15 +108,13 @@ export function DesignGenerationPage() {
   );
   const activeDraftTheme = useMemo(() => getCreativeThemeById(selectedThemeId), [selectedThemeId]);
 
-  const hasUploadedRef = references.some((r) => r.source === 'upload');
   const canAccessDirection = live.isBackendMode
-    ? live.isHydrating || Boolean(live.campaign?.draft.primaryMediaId) || (productValidation.canContinue && hasUploadedRef)
+    ? live.ready
     : productValidation.canContinue;
 
   const activeSnapshot = live.isBackendMode ? live.liveSnapshot : snapshot;
-  const activeAssets = live.isBackendMode ? live.liveAssets : assets;
   const hasCampaign = live.isBackendMode
-    ? Boolean(live.ids.activeJobId || live.campaign?.generation || activeAssets.length > 0)
+    ? Boolean(live.ids.activeGenerationId || live.campaign?.generation)
     : Boolean(snapshot && assets.length > 0);
   const canAccessCampaign = live.isBackendMode
     ? live.isHydrating || hasCampaign
@@ -122,7 +128,7 @@ export function DesignGenerationPage() {
   );
 
   const isGenerating = live.isBackendMode
-    ? live.submitting || progress.status === 'generating' || progress.status === 'queued'
+    ? live.active || live.busy || live.syncing
     : progress.status === 'generating' || progress.status === 'queued';
 
   useEffect(() => {
@@ -131,16 +137,24 @@ export function DesignGenerationPage() {
     }
   }, [productValidation.canContinue, showProductValidation]);
 
+  if (live.isBackendMode && live.isHydrating && !live.campaign) {
+    return <p className="p-6" role="status">Đang tải chiến dịch…</p>;
+  }
+  if (live.isBackendMode && live.ids.projectId && !live.campaign && live.liveError) {
+    return <div className="space-y-3 p-6" role="alert">{live.liveError}
+      <Button onClick={() => void live.reload()}>Tải lại</Button>
+      <Button variant="outline" onClick={startNew}>Bắt đầu chiến dịch khác</Button></div>;
+  }
   if (!step || !isValidStep(step)) {
-    return <Navigate to="/app/design-generation/product" replace />;
+    return <Navigate to={live.link('product')} replace />;
   }
   if (step === 'direction' && !canAccessDirection) {
-    return <Navigate to="/app/design-generation/product" replace />;
+    return <Navigate to={live.link('product')} replace />;
   }
   if (step === 'campaign' && !canAccessCampaign) {
     return (
       <Navigate
-        to={canAccessDirection ? '/app/design-generation/direction' : '/app/design-generation/product'}
+        to={live.link(canAccessDirection ? 'direction' : 'product')}
         replace
       />
     );
@@ -153,6 +167,7 @@ export function DesignGenerationPage() {
       : deriveCampaignTitle(product, activeDraftTheme, customCampaignTitle);
 
   const handleNavigateStep = (target: DesignStep) => {
+    if (live.isBackendMode && live.busy) return;
     if (target === 'direction' && !canAccessDirection) {
       setShowProductValidation(true);
       toast.error('Vui lòng hoàn thiện thông tin sản phẩm và giữ ít nhất một hình ảnh sản phẩm trước khi tiếp tục.');
@@ -162,7 +177,7 @@ export function DesignGenerationPage() {
       toast('Hãy tạo bộ ảnh quảng cáo từ bước Phong cách trước.');
       return;
     }
-    navigate(`/app/design-generation/${target}`);
+    navigate(live.link(target));
   };
 
   const handleContinueFromProduct = () => {
@@ -176,14 +191,9 @@ export function DesignGenerationPage() {
       navigate('/app/design-generation/direction');
       return;
     }
-    void live.confirmProduct(references).then((ok) => {
-      if (ok) {
-        confirmProductProfile();
-        navigate('/app/design-generation/direction');
-      } else {
-        toast.error('Không thể xác nhận thông tin sản phẩm trên máy chủ.');
-      }
-    });
+    if (live.ready) navigate(live.link('direction'));
+    else if (!live.analysis) void live.analyze();
+    else void live.confirm().then(ok => { if (ok) navigate(live.link('direction')); });
   };
 
   const handlePrimaryAction = () => {
@@ -195,8 +205,7 @@ export function DesignGenerationPage() {
       if (isGenerating) return;
       if (live.isBackendMode) {
         void live.generateCampaign().then((ok) => {
-          if (ok) navigate('/app/design-generation/campaign');
-          else toast.error('Chưa thể bắt đầu tạo ảnh. Vui lòng kiểm tra điều kiện hợp lệ ở trên.');
+          if (ok) navigate(live.link('campaign', ok.generationId));
         });
         return;
       }
@@ -208,9 +217,8 @@ export function DesignGenerationPage() {
       navigate('/app/design-generation/campaign');
       return;
     }
-    if (!live.isBackendMode) {
-      setExportDialogOpen(true);
-    }
+    live.delivery?.clearManifest();
+    setExportDialogOpen(true);
   };
 
   const plannedCount = live.isBackendMode ? requestedWireRoles.length : planned.plannedAssets.length;
@@ -219,7 +227,7 @@ export function DesignGenerationPage() {
       ? 'Tiếp tục chọn phong cách'
       : activeStep === 'direction'
         ? isGenerating
-          ? 'Đang tạo ảnh…'
+          ? live.syncing ? 'Đang lưu phong cách…' : 'Đang tạo ảnh…'
           : `Tạo ${plannedCount} ảnh quảng cáo`
         : exportableAssets.length > 0
           ? `Xuất chiến dịch (${exportableAssets.length})`
@@ -231,7 +239,7 @@ export function DesignGenerationPage() {
         ? !live.canGenerate || isGenerating
         : !canAccessDirection || isGenerating
       : activeStep === 'campaign'
-        ? live.isBackendMode || (exportableAssets.length === 0 && !spec.includeMarketingContent)
+        ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
         : false;
 
   return (
@@ -240,9 +248,9 @@ export function DesignGenerationPage() {
       campaignName={displayCampaignName}
       canAccessDirection={canAccessDirection}
       canAccessCampaign={canAccessCampaign}
-      productCompleted={product.confirmed && canAccessDirection}
+      productCompleted={live.isBackendMode ? live.ready : product.confirmed && canAccessDirection}
       directionCompleted={hasCampaign}
-      campaignCompleted={progress.status === 'completed'}
+      campaignCompleted={live.isBackendMode ? live.delivery?.delivery.outcome === 'COMPLETED' : progress.status === 'completed'}
       showHeaderPrimaryAction={activeStep !== 'product'}
       primaryActionLabel={primaryActionLabel}
       primaryActionDisabled={primaryActionDisabled}
@@ -250,6 +258,20 @@ export function DesignGenerationPage() {
       onPrimaryAction={handlePrimaryAction}
       onNavigateStep={handleNavigateStep}
     >
+      {live.isBackendMode && live.onHold && <div role="alert" className="border-b border-border p-3 text-sm">
+        Chưa xác minh được kết quả. Vui lòng liên hệ người vận hành trước khi tạo lại.
+      </div>}
+      {live.isBackendMode && live.isPollingError && <div role="status" className="p-3 text-sm">
+        Chưa thể cập nhật tiến độ. <Button size="sm" variant="outline" onClick={() => void live.reload()}>Kiểm tra lại</Button>
+      </div>}
+      {live.isBackendMode && (live.conflict || live.liveError || Object.values(live.states).some(image => image.error)) && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-sm" role="alert">
+          {live.liveError ?? 'Có ảnh chưa tải được.'}
+          <Button variant="outline" size="sm" onClick={() => { void live.reload(); live.dismiss(); }}>
+            {live.conflict ? 'Tiếp tục với lựa chọn của tôi' : 'Tải lại'}
+          </Button>
+        </div>
+      )}
       {activeStep === 'product' && (
         <ProductReferenceStep
           showValidationErrors={showProductValidation}
@@ -258,16 +280,31 @@ export function DesignGenerationPage() {
             live.isBackendMode
               ? {
                   isBackendMode: true,
-                  busy: live.uploadingCount > 0 || live.confirming,
+                  busy: live.busy || isRunning(live.analysisJob) || live.onHold,
+                  onAnalyze: () => void live.analyze(),
+                  onEdit: live.markEdited,
+                  changeReference: live.changeReference,
+                  needsReview: Boolean(live.analysis),
+                  reviewIncomplete: !!live.analysis && (live.decisions.length !== live.analysis.facts.length
+                    || live.decisions.some(d => d.action === 'CORRECT' && !d.value.trim())),
+                  actionLabel: live.ready ? 'Tiếp tục chọn phong cách' : live.analysis ? 'Xác nhận và tiếp tục' : 'Phân tích sản phẩm',
+                  review: <>
+                    {live.retryFiles.length > 0 && <Button type="button" variant="outline" disabled={live.busy}
+                      onClick={() => void live.uploadFiles(live.retryFiles)}>Tải ảnh đã chọn ({live.retryFiles.length})</Button>}
+                    {live.analysisJob && <JobActions live={live} analysis />}
+                    {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis} busy={live.busy}
+                      decisions={live.decisions} change={live.setDecisions} references={live.campaign.references} />}
+                  </>,
                   onUploadFiles: live.uploadFiles,
                   liveBanner: (
                     <LiveProductStatusBar
                       uploadingCount={live.uploadingCount}
                       uploadErrors={live.uploadErrors}
-                      confirming={live.confirming}
-                      confirmed={Boolean(live.campaign?.draft.primaryMediaId)}
+                      confirming={live.busy && !live.uploadingCount}
+                      onStartNew={live.ids.projectId && !live.busy ? startNew : undefined}
+                      confirmed={live.ready}
                       uploadedCount={references.filter((r) => r.source === 'upload').length}
-                      liveError={live.liveError}
+                      liveError={null}
                     />
                   ),
                 }
@@ -277,7 +314,7 @@ export function DesignGenerationPage() {
       )}
       {activeStep === 'direction' && (
         <ArtDirectionStep
-          onBackToProduct={() => navigate('/app/design-generation/product')}
+          onBackToProduct={() => navigate(live.link('product'))}
           liveMode={
             live.isBackendMode
               ? {
@@ -291,7 +328,7 @@ export function DesignGenerationPage() {
                       onSelectEligibleOneRole={() => setCustomAssetRoles(ELIGIBLE_ONE_ROLE)}
                       onSelectEligibleThreeRoles={() => setCustomAssetRoles(ELIGIBLE_THREE_ROLES)}
                       onSelectEligibleFourRoles={() => setCustomAssetRoles(ELIGIBLE_FOUR_ROLES)}
-                      liveError={live.liveError}
+                      liveError={null}
                     />
                   ),
                 }
@@ -301,27 +338,34 @@ export function DesignGenerationPage() {
       )}
       {activeStep === 'campaign' && (
         <CampaignProductionStep
+          key={activeSnapshot?.snapshotId}
           exportDialogOpen={exportDialogOpen}
           onExportDialogOpenChange={setExportDialogOpen}
-          onBackToDirection={() => navigate('/app/design-generation/direction')}
+          onBackToDirection={() => navigate(live.link('direction'))}
           liveMode={
             live.isBackendMode
               ? {
                   isBackendMode: true,
                   liveAssets: live.liveAssets,
+                  actions: live.delivery,
+                  states: live.states,
+                  busy: live.busy || live.active || live.onHold,
+                  error: live.liveError,
                   liveSnapshot: live.liveSnapshot,
                   liveProgress: live.liveProgress,
+                  cancelling: live.busy || live.job?.state === 'CANCEL_PENDING',
                   onCancelLiveJob: () => void live.cancelActiveJob(),
                   liveBanner: (
-                    <LiveDeliveryStatusBar
+                    <><JobActions live={live} /><LiveDeliveryStatusBar
+                      outcome={live.campaign?.generation?.outcome}
                       job={live.job}
                       progress={live.liveProgress}
-                      isSimulated={live.isSimulatedRun}
+                      isSimulated={live.job?.simulated ?? false}
                       isPollingError={live.isPollingError}
-                      cancelling={live.cancelling}
-                      liveError={live.liveError}
+                      cancelling={live.busy}
+                      liveError={null}
                       onCancel={() => void live.cancelActiveJob()}
-                    />
+                    /></>
                   ),
                 }
               : undefined
@@ -330,4 +374,20 @@ export function DesignGenerationPage() {
       )}
     </DesignWorkspaceShell>
   );
+}
+
+function JobActions({ live, analysis = false }: { live: ReturnType<typeof useDesignLiveController>; analysis?: boolean }) {
+  const job = analysis ? live.analysisJob : live.job;
+  if (!job) return null;
+  const hold = job.error?.code === 'DESIGN_WORKER_OUTCOME_UNKNOWN';
+  const failed = job.state === 'FAILED_RETRYABLE' || job.state === 'FAILED_FINAL';
+  return <div className="space-y-2 text-sm" role="status">
+    {analysis && isRunning(job) && <p>Đang phân tích ảnh…</p>}
+    {analysis && job.simulated && <p>Phân tích mô phỏng</p>}
+    {failed && <p>{hold ? 'Cần người vận hành kiểm tra kết quả trước khi thử lại.' : 'Tác vụ chưa hoàn tất.'}</p>}
+    {job.state === 'FAILED_RETRYABLE' && !hold && job.error?.retryable !== false &&
+      <Button disabled={live.busy} onClick={() => void live.changeJob(job, true)}>Thử lại tác vụ</Button>}
+    {analysis && isRunning(job) && job.state !== 'CANCEL_PENDING' &&
+      <Button disabled={live.busy} onClick={() => void live.changeJob(job, false)}>Hủy phân tích</Button>}
+  </div>;
 }

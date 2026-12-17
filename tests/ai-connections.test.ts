@@ -86,6 +86,7 @@ class MemoryStore implements ConnectionStore,ConnectionUnit {
   async insert<K extends keyof Records>(kind:K,row:Records[K]){this.rows.set(kind,[...this.rows.get(kind)??[],row]);}
   async updateCommand(commandId:string,patch:Partial<CommandRecord>){Object.assign((await this.find('commands',{id:commandId}))[0],patch);}
   async removeCommand(commandId:string){this.rows.set('commands',(await this.find('commands')).filter(c=>c.id!==commandId));}
+  async defaultsAvailable(){return true;}
   async assertAdmin(actorId:string){assert.equal(actorId,'admin');}
   async lockProject(){/* Not used by command tests. */}
   async projects(){return [];}
@@ -120,4 +121,72 @@ test('AICI05 unknown test completion remains fail-closed on replay after restart
   time+=71000;
   await assert.rejects(service.testModel(command('testing-001'),selection.id,input),{code:'AI_REQUEST_IN_DOUBT'});
   assert.equal(calls,1);
+});
+
+test('DGA-01 Design bindings require fresh, step-specific tests; saves are audited, revisioned and separate from Video', async () => {
+  const store = new MemoryStore();
+  let time = Date.parse('2026-12-17T00:00:00Z');
+  const service = new AiConnectionsService(store, cipher, { request: async () => { throw new Error('No request on save'); } },
+    { test: async () => 'ok' }, normalizeEndpoint, () => new Date(time), true);
+  const projectId = randomUUID(), selectionId = randomUUID();
+  await store.insert('versions', { ...version, ...cipher.seal(version.id, 'synthetic-secret') });
+  await store.insert('selections', { id: selectionId, name: 'Design', modelId: 'design-model',
+    connectionVersionId: version.id, catalogId: randomUUID(), createdBy: 'admin', createdAt: new Date(time).toISOString() });
+  const bindings = { product_understanding: selectionId, campaign_planner: null, marketing_content: null };
+  const input = { expectedRevision: 0, bindings, reason: 'Configure the design VLM' };
+  const write = { actor: 'admin', key: 'design-config-key' };
+  assert.equal((await service.getDesignConfig('admin', projectId)).revision, 0);
+  await assert.rejects(service.getDesignConfig('marketer', projectId));
+  await assert.rejects(service.putDesignConfig(write, projectId, input), { code: 'AI_CAPABILITY_NOT_VERIFIED' });
+  assert.equal((await store.find('designConfigs')).length, 0);
+  const result = await service.testDesignModel({ actor: 'admin', key: 'design-test-key' }, selectionId,
+    { capability: 'product_understanding', consentToProviderRequest: true });
+  assert.equal(result.result, 'ok');
+  await assert.rejects(service.putDesignConfig(write, projectId, {
+    ...input, bindings: { ...bindings, campaign_planner: selectionId },
+  }), { code: 'AI_CAPABILITY_NOT_VERIFIED' });
+  const config = await service.putDesignConfig(write, projectId, input);
+  assert.deepEqual(config.bindings, bindings);
+  assert.deepEqual(await service.putDesignConfig(write, projectId, input), config);
+  assert.equal((await service.getConfig('admin', projectId)).revision, 0);
+  assert.equal((await store.find('audit')).length, 1);
+  await assert.rejects(service.putDesignConfig({ ...write, key: 'other-key' }, projectId, input), { code: 'REVISION_CONFLICT' });
+  time += 86_400_001;
+  await assert.rejects(service.putDesignConfig({ ...write, key: 'expired-key' }, randomUUID(), input), { code: 'AI_CAPABILITY_NOT_VERIFIED' });
+  const cleared = await service.putDesignConfig({ ...write, key: 'clear-config' }, projectId, {
+    ...input, expectedRevision: 1, bindings: { ...bindings, product_understanding: null },
+  });
+  assert.equal(cleared.revision, 2);
+  assert.equal(cleared.bindings.product_understanding, null);
+});
+
+test('AID-02 defaults before any project, separate revisions, verified steps, replay and conflict', async () => {
+  const store = new MemoryStore();
+  store.lockProject = async () => { throw new Error('No project exists'); };
+  let time = Date.parse('2026-12-17T01:00:00Z');
+  const service = new AiConnectionsService(store, cipher, { request: async () => { throw new Error('Unexpected request'); } },
+    { test: async () => 'ok' }, normalizeEndpoint, () => new Date(time), true);
+  const write = () => ({ actor: 'admin', key: randomUUID() });
+  const selectionId = randomUUID();
+  await store.insert('versions', { ...version, ...cipher.seal(version.id, 'synthetic-secret') });
+  await store.insert('selections', { id: selectionId, name: 'Default', modelId: 'test-model',
+    connectionVersionId: version.id, catalogId: randomUUID(), createdBy: 'admin', createdAt: new Date(time).toISOString() });
+  const bindings = { product_understanding: selectionId, campaign_planner: null, marketing_content: null };
+  const input = { expectedRevision: 0, bindings, reason: 'Configure default model' };
+  assert.equal((await service.getDefaults('admin', 'design')).revision, 0);
+  await assert.rejects(service.putDefaults(write(), 'design', input), {code:'AI_CAPABILITY_NOT_VERIFIED'});
+  await service.testDesignModel(write(), selectionId, { capability:'product_understanding', consentToProviderRequest:true });
+  const key = write();
+  const result = await service.putDefaults(key, 'design', input);
+  assert.deepEqual(result.bindings, bindings);
+  assert.deepEqual(await service.putDefaults(key, 'design', input), result);
+  assert.deepEqual(await service.getDefaults('admin','design'), result);
+  assert.equal((await service.getDefaults('admin','video')).revision, 0);
+  await assert.rejects(service.putDefaults(write(), 'design', input), {code:'REVISION_CONFLICT'});
+  await assert.rejects(service.putDefaults(write(), 'video', {...input,
+    bindings: { product_profile: selectionId, creative_angle: null, control_script: null }}), {code:'AI_CAPABILITY_NOT_VERIFIED'});
+  time += 86_400_001;
+  await assert.rejects(service.putDefaults(write(), 'design', {...input, expectedRevision:1}), {code:'AI_CAPABILITY_NOT_VERIFIED'});
+  assert.equal((await store.find('designConfigs')).length, 0);
+  assert.equal((await store.find('configs')).length, 0);
 });

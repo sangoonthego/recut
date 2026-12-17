@@ -80,7 +80,7 @@ function triggerAnchorDownload(href: string, filename: string): void {
   document.body.removeChild(anchor);
 }
 
-function triggerBlobDownload(blob: Blob, filename: string): void {
+export function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   try {
     triggerAnchorDownload(url, filename);

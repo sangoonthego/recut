@@ -401,6 +401,87 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "DGA-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-projects/{projectId}/design-config",
+          "operationId": "readDesignAiConfig",
+          "digest": "71eb5ffb968a1c02b2d289a3ed0d575975a0e6073cb71b6c6b8e1fdf348e2bc2"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-projects/{projectId}/design-config",
+          "operationId": "applyDesignAiConfig",
+          "digest": "28671f04106169e0b782a3594cb3618b4e7a74b0f37c6772311760d32e6f8abe"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-model-selections/{selectionId}/design-tests",
+          "operationId": "readDesignAiChecks",
+          "digest": "b8060007267d4e15c5763b459765c0d0b0e6efcd7b066462ad30436f90e56c19"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-model-selections/{selectionId}/design-tests",
+          "operationId": "testDesignAiModel",
+          "digest": "160a70727a3114a62c210c8c7217501bafe5eec19ba1fb23147abaaad5236b32"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAiConfig": "d38e4949d54e240a9ce17fab8ccc005341a2b3c9e4f2c4aff715555632a1597d",
+          "DesignAiConfigInput": "22a0e00287e320d6669e9062e2829dec5c982cd5734a9479fec0916d21a2e433",
+          "DesignAiTestInput": "b785dd06500bd9c08a15aafa6bcf6bd0d18c7d3bdf2a159b4722e43de15b9298",
+          "DesignAiTestResult": "8510c0545bdce6a77ce47b374d3207336033baefe54c8aebf8fdc37640f999da",
+          "DesignAiChecks": "15555eba468e072f4e98e6ba27b2a585ca225ad06feac7345293a41daa2a61c1"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "AID-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-defaults/video",
+          "operationId": "readVideoAiDefaults",
+          "digest": "ecf411566924c38c180685f8bfee0a34db2dcd33f61b1dff7c0f23b0f1c355a3"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-defaults/video",
+          "operationId": "applyVideoAiDefaults",
+          "digest": "8e57dbfa709f6bcda87c050b2c32bff106178b4b58f057bca633edd856924007"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-defaults/design",
+          "operationId": "readDesignAiDefaults",
+          "digest": "fa5a40fd220cd99285f9bd93e2389275c264d966dca77b874456d56474f4bb00"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-defaults/design",
+          "operationId": "applyDesignAiDefaults",
+          "digest": "73083e12956947f7a37cb57857f1ca4a14efc1a7c71bade67564b2a54c65631e"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "VideoAiDefaults": "555a76db4a6ffcc0e011a6893ab89f6fbdbe05ccd4390cc5191a2e9fe324d453",
+          "VideoAiDefaultsInput": "6e5edd78f60a6d1ae1519c50a7c1b0b29010644935cafacba4b3961d99a68deb",
+          "DesignAiDefaults": "af01800a49baa1e104ccb940fbd1e8311bc561bea6d43a9c6ef6f4ffb228fd16",
+          "DesignAiDefaultsInput": "22a0e00287e320d6669e9062e2829dec5c982cd5734a9479fec0916d21a2e433"
+        },
+        "internal": {}
+      }
     }
   ]
 }

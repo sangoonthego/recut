@@ -28,6 +28,7 @@ export interface SocialPostPreviewProps {
   onCopyCaption: () => void;
   copiedJustNow: boolean;
   onEditCopy: () => void;
+  canEdit?: boolean;
 }
 
 function getBrandInitials(brand: string): string {
@@ -61,6 +62,7 @@ export function SocialPostPreview({
   onCopyCaption,
   copiedJustNow,
   onEditCopy,
+  canEdit = true,
 }: SocialPostPreviewProps) {
   const slides = useMemo(
     () =>
@@ -158,6 +160,7 @@ export function SocialPostPreview({
             type="button"
             variant="ghost"
             size="sm"
+            disabled={!canEdit}
             onClick={onEditCopy}
             className="h-7 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground"
           >

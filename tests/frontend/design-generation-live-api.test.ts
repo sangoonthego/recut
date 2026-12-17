@@ -21,7 +21,7 @@ import {
 } from '../../src/features/design-generation/services/live/response-mapper';
 import { deriveLiveReferenceGuidance } from '../../src/features/design-generation/services/live/reference-advisories';
 import {
-  confirmLiveBaselineProduct,
+  confirmReviewedProduct,
   ensureLiveProjectAndCampaign,
   normalizeRequestedWireRoles,
   syncLiveDirectionDraft,
@@ -52,9 +52,7 @@ function makeCampaign(overrides: Partial<DesignCampaignDto> = {}): DesignCampaig
       },
       profile: {
         id: 'prof_1',
-        name: 'Serum',
-        brand: 'Good Molecules',
-        category: 'Serum',
+        visualProfileId: 'vp_1', version: 1,
         confirmedAt: '2026-12-16T00:00:00Z',
       },
     },
@@ -65,28 +63,25 @@ function makeCampaign(overrides: Partial<DesignCampaignDto> = {}): DesignCampaig
         sizeBytes: 1024,
         originalFilename: 'bottle.png',
         createdAt: '2026-12-16T00:00:00Z',
-        verified: true,
-        tags: ['FRONT'],
-        identityMatch: 'MATCH',
+        projectId: 'proj_1', productId: 'prod_1', role: 'hero', sha256: '1'.repeat(64), width: 512, height: 512,
       },
     ],
     eligibility: {
-      digest: 'elig_digest_1',
+      digest: 'e'.repeat(64),
       assignments: [
-        { requestedRole: 'hero', effectiveRole: 'hero', status: 'ELIGIBLE', reason: null },
+        { requestedRole: 'hero', effectiveRole: 'hero', status: 'ELIGIBLE' },
         { requestedRole: 'packaging', effectiveRole: 'alternate-hero', status: 'FALLBACK', reason: 'MISSING_PACKAGING' },
-        { requestedRole: 'lifestyle', effectiveRole: 'lifestyle', status: 'ELIGIBLE', reason: null },
-        { requestedRole: 'artistic', effectiveRole: 'artistic', status: 'ELIGIBLE', reason: null },
+        { requestedRole: 'lifestyle', effectiveRole: 'lifestyle', status: 'ELIGIBLE' },
+        { requestedRole: 'artistic', effectiveRole: 'artistic', status: 'ELIGIBLE' },
       ],
     },
-    activeJobIds: ['job_1'],
+    activeJobIds: [], analysis: null, analysisJobId: null,
     generation: {
       id: 'gen_1',
       jobId: 'job_1',
-      campaignId: 'dc_1',
       revision: 3,
       title: 'Serum Campaign',
-      status: 'COMPLETED',
+      outcome: 'REVIEW_REQUIRED', contentStatus: 'DISABLED', content: null,
       settings: {
         themeId: 'botanical-editorial',
         requestedRoles: ['hero', 'packaging', 'lifestyle', 'artistic'],
@@ -95,54 +90,53 @@ function makeCampaign(overrides: Partial<DesignCampaignDto> = {}): DesignCampaig
         platform: 'instagram',
         objective: 'awareness',
       },
-      createdAt: '2026-12-16T00:00:00Z',
       assets: [
         {
           id: 'da_1',
           requestedRole: 'hero',
           effectiveRole: 'hero',
-          jobState: 'READY',
-          current: {
-            version: 1,
+          revision: 1, jobState: 'REVIEW_REQUIRED',
+          current: null,
+          candidate: {
+            id: 'v1', version: 1,
             reviewState: 'PENDING',
             exportEligible: false,
             createdAt: '2026-12-16T00:00:10Z',
             artifact: {
               id: 'art_1',
-              mediaType: 'image/png',
+              kind: 'IMAGE', mime: 'image/png',
               width: 1024,
               height: 1024,
               sizeBytes: 2048,
               sha256: 'a'.repeat(64),
             },
           },
-          candidate: null,
         },
         {
           id: 'da_2',
           requestedRole: 'packaging',
           effectiveRole: 'alternate-hero',
-          jobState: 'READY',
-          current: {
-            version: 1,
+          revision: 1, jobState: 'REVIEW_REQUIRED',
+          current: null,
+          candidate: {
+            id: 'v2', version: 1,
             reviewState: 'PENDING',
             exportEligible: false,
             createdAt: '2026-12-16T00:00:20Z',
             artifact: {
               id: 'art_2',
-              mediaType: 'image/png',
+              kind: 'IMAGE', mime: 'image/png',
               width: 1024,
               height: 1024,
               sizeBytes: 2048,
               sha256: 'b'.repeat(64),
             },
           },
-          candidate: null,
         },
       ],
     },
     ...overrides,
-  } as unknown as DesignCampaignDto;
+  };
 }
 
 describe('Design Generation S7.5 live API, mode config, artifact loader & mappers', () => {
@@ -223,15 +217,16 @@ describe('Design Generation S7.5 live API, mode config, artifact loader & mapper
     const campaign = makeCampaign();
     const job: DesignJobDto = {
       id: 'job_1',
-      projectId: 'proj_1',
-      kind: 'DESIGN_CAMPAIGN_GENERATE',
+      campaignId: 'dc_1', operation: 'CAMPAIGN', generationId: 'gen_1',
+      attempt: 1, revision: 2, outcome: 'REVIEW_REQUIRED', contentStatus: 'DISABLED',
+      assets: [{id: 'w1', slotId: 'da_1', state: 'REVIEW_REQUIRED', attempt: 1},
+        {id: 'w2', slotId: 'da_2', state: 'REVIEW_REQUIRED', attempt: 1}],
       state: 'SUCCEEDED',
-      stage: 'COMPLETED',
+      stage: null,
       simulated: true,
-      progress: { total: 2, ready: 2, reviewRequired: 0, failed: 0, cancelled: 0, pending: 0 },
-      createdAt: '2026-12-16T00:00:00Z',
+      progress: { total: 2, ready: 0, reviewRequired: 2, failed: 0, cancelled: 0, pending: 0 },
       updatedAt: '2026-12-16T00:01:00Z',
-    } as unknown as DesignJobDto;
+    };
 
     const assets = mapLiveDeliveryToAssets({
       campaign,
@@ -272,7 +267,7 @@ describe('Design Generation S7.5 live API, mode config, artifact loader & mapper
     expect(normalizeRequestedWireRoles([])).toEqual(['hero']);
   });
 
-  it('retries direction draft PATCH once after a 409 DESIGN_REVISION_CONFLICT', async () => {
+  it('does not overwrite another editor after a 409 DESIGN_REVISION_CONFLICT', async () => {
     let patchCount = 0;
     const campaign = makeCampaign();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -303,130 +298,23 @@ describe('Design Generation S7.5 live API, mode config, artifact loader & mapper
       throw new Error(`Unexpected fetch ${method} ${url}`);
     });
 
-    const updated = await syncLiveDirectionDraft({
+    await expect(syncLiveDirectionDraft({
       projectId: 'proj_1',
       campaign,
       themeId: 'clinical-science',
       requestedRoles: ['hero', 'packaging', 'lifestyle', 'artistic'],
-    });
-    expect(patchCount).toBe(2);
-    expect(updated.draft.revision).toBe(5);
+    })).rejects.toMatchObject({ status: 409 });
+    expect(patchCount).toBe(1);
   });
 
-  it('executes full baseline product confirmation sequence (PUT product -> PATCH draft -> POST analyses -> GET job -> POST confirm)', async () => {
-    const calls: string[] = [];
-    const campaign = makeCampaign();
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
-      const method = (init?.method ?? 'GET').toUpperCase();
-      calls.push(`${method} ${new URL(url, 'http://localhost').pathname}`);
-      if (method === 'PUT' && url.endsWith('/product')) {
-        return new Response(JSON.stringify({ id: 'prod_1', projectId: 'proj_1', name: 'Serum' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'PATCH' && url.includes('/design-campaigns/dc_1')) {
-        return new Response(JSON.stringify({ ...campaign.draft, revision: 4 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'POST' && url.endsWith('/analyses')) {
-        return new Response(JSON.stringify({ campaignId: 'dc_1', jobId: 'job_ana_1', generationId: null }), {
-          status: 202,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'GET' && url.endsWith('/design-jobs/job_ana_1')) {
-        return new Response(
-          JSON.stringify({
-            id: 'job_ana_1',
-            projectId: 'proj_1',
-            kind: 'DESIGN_PRODUCT_ANALYSIS',
-            state: 'SUCCEEDED',
-            simulated: true,
-            analysisId: 'ana_1',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (method === 'POST' && url.endsWith('/confirm')) {
-        const body = JSON.parse(String(init?.body ?? '{}'));
-        expect(body.analysisId).toBe('ana_1');
-        expect(body.expectedRevision).toBe(4);
-        expect(body.decisions).toEqual([]);
-        return new Response(JSON.stringify({ confirmed: true, draftRevision: 5 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'GET' && url.includes('/design-campaign')) {
-        return new Response(JSON.stringify({ ...campaign, draft: { ...campaign.draft, revision: 5 } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      throw new Error(`Unexpected call ${method} ${url}`);
-    });
-
-    const result = await confirmLiveBaselineProduct({
-      projectId: 'proj_1',
-      campaign,
-      product: DEMO_PRODUCT_PROFILE,
-      referenceIds: ['med_1'],
-      primaryMediaId: 'med_1',
-    });
-
-    expect(result.draft.revision).toBe(5);
-    expect(calls).toEqual([
-      'PUT /api/v1/projects/proj_1/product',
-      'PATCH /api/v1/design-campaigns/dc_1',
-      'POST /api/v1/design-campaigns/dc_1/analyses',
-      'GET /api/v1/design-jobs/job_ana_1',
-      'POST /api/v1/design-campaigns/dc_1/confirm',
-      'GET /api/v1/projects/proj_1/design-campaign',
-    ]);
-  });
-
-  it('recovers once by creating a fresh project when a persisted projectId returns 404 NOT_FOUND', async () => {
-    const campaign = makeCampaign();
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (method === 'PUT' && url.includes('/projects/stale_proj/product')) {
-        return new Response(
-          JSON.stringify({ code: 'NOT_FOUND', message: 'Project not found.', details: {}, requestId: 'req_1', retryable: false }),
-          { status: 404, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (method === 'POST' && url.endsWith('/api/v1/projects')) {
-        return new Response(JSON.stringify({ id: 'fresh_proj', name: 'Fresh' }), {
-          status: 201,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'PUT' && url.includes('/projects/fresh_proj/product')) {
-        return new Response(JSON.stringify({ id: 'prod_fresh', projectId: 'fresh_proj' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'PUT' && url.includes('/projects/fresh_proj/design-campaign')) {
-        return new Response(
-          JSON.stringify({ ...campaign, draft: { ...campaign.draft, projectId: 'fresh_proj' } }),
-          { status: 201, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      throw new Error(`Unexpected call ${method} ${url}`);
-    });
-
-    const recovered = await ensureLiveProjectAndCampaign({
-      existingProjectId: 'stale_proj',
-      product: DEMO_PRODUCT_PROFILE,
-    });
-    expect(recovered.projectId).toBe('fresh_proj');
-    expect(recovered.campaign.draft.projectId).toBe('fresh_proj');
+  it('does not silently create an unrelated project on a denied or stale link', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      code: 'NOT_FOUND', message: 'Missing project', details: {}, requestId: 'mock', retryable: false,
+    }), { status: 404, headers: { 'content-type': 'application/json' } }));
+    await expect(ensureLiveProjectAndCampaign({ existingProjectId: 'stale_proj', product: DEMO_PRODUCT_PROFILE }))
+      .rejects.toMatchObject({ status: 404 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1]?.method).toBe('GET');
   });
 
   it('derives qualitative reference coverage tiers and separates hard constraints from quality advisories without fake percentages', () => {
@@ -471,92 +359,26 @@ describe('Design Generation S7.5 live API, mode config, artifact loader & mapper
     expect(rich.hardConstraints).toHaveLength(0);
   });
 
-  it('polls async analysis job until SUCCEEDED and submits ACCEPT decisions when backend returns DESIGN_CONFIRMATION_INCOMPLETE', async () => {
-    let jobPollCount = 0;
-    let confirmCount = 0;
-    const campaign = makeCampaign({
-      analysis: {
-        id: 'ana_async',
-        sourceDraftRevision: 4,
-        identityDigest: 'd1',
-        facts: [
-          { factId: 'fact_name', field: 'name', value: 'Serum', origin: 'OBSERVED', evidence: [] },
-          { factId: 'fact_brand', field: 'brand', value: 'ReCut', origin: 'OBSERVED', evidence: [] },
-        ],
-        missingFields: [],
-      },
-    });
-
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input);
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (method === 'PUT' && url.endsWith('/product')) {
-        return new Response(JSON.stringify({ id: 'prod_1', projectId: 'proj_1', name: 'Serum' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'PATCH' && url.includes('/design-campaigns/dc_1')) {
-        return new Response(JSON.stringify({ ...campaign.draft, revision: 4 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'POST' && url.endsWith('/analyses')) {
-        return new Response(JSON.stringify({ campaignId: 'dc_1', jobId: 'job_ana_async', generationId: null }), {
-          status: 202,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'GET' && url.endsWith('/design-jobs/job_ana_async')) {
-        jobPollCount += 1;
-        return new Response(
-          JSON.stringify(
-            jobPollCount === 1
-              ? { id: 'job_ana_async', campaignId: 'dc_1', operation: 'ANALYSIS', generationId: null, state: 'QUEUED', stage: null, attempt: 0, revision: 1, simulated: true, updatedAt: new Date().toISOString() }
-              : { id: 'job_ana_async', campaignId: 'dc_1', operation: 'ANALYSIS', generationId: null, state: 'SUCCEEDED', stage: null, attempt: 1, revision: 2, simulated: true, updatedAt: new Date().toISOString(), analysisId: 'ana_async' },
-          ),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (method === 'POST' && url.endsWith('/confirm')) {
-        confirmCount += 1;
-        const body = JSON.parse(String(init?.body ?? '{}'));
-        if (confirmCount === 1) {
-          expect(body.decisions).toEqual([]);
-          return new Response(
-            JSON.stringify({ code: 'DESIGN_CONFIRMATION_INCOMPLETE', message: 'Missing decisions', details: {}, requestId: 'req_c1', retryable: false }),
-            { status: 422, headers: { 'content-type': 'application/json' } },
-          );
-        }
-        expect(body.decisions).toEqual([
-          { factId: 'fact_name', action: 'ACCEPT' },
-          { factId: 'fact_brand', action: 'ACCEPT' },
-        ]);
-        return new Response(JSON.stringify({ profile: { id: 'prof_1', version: 1, visualProfileId: 'vp_1', confirmedAt: new Date().toISOString() }, draftRevision: 5 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (method === 'GET' && url.includes('/design-campaign')) {
-        return new Response(JSON.stringify({ ...campaign, draft: { ...campaign.draft, revision: confirmCount < 2 ? 4 : 5 } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      throw new Error(`Unexpected call ${method} ${url}`);
-    });
-
-    const result = await confirmLiveBaselineProduct({
-      projectId: 'proj_1',
-      campaign,
-      product: DEMO_PRODUCT_PROFILE,
-      referenceIds: ['med_1'],
-      primaryMediaId: 'med_1',
-    });
-
-    expect(jobPollCount).toBe(2);
-    expect(confirmCount).toBe(2);
-    expect(result.draft.revision).toBe(5);
+  it('requires one explicit decision per candidate and never retries with automatic acceptance', async () => {
+    const campaign = makeCampaign({ analysis: {
+      id: 'analysis', sourceDraftRevision: 3, identityDigest: 'a'.repeat(64), missingFields: [],
+      facts: ['brand','name','container'].map((field, index) => ({
+        field: field as 'brand' | 'name' | 'container', factId: String(index), value: field, origin: 'OBSERVED',
+        evidence: [{ mediaId: 'med_1', observation: 'Label' }],
+      })),
+    } });
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      code: 'DESIGN_CONFIRMATION_INCOMPLETE', message: 'Incomplete', details: {}, requestId: 'req', retryable: false,
+    }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
+    await expect(confirmReviewedProduct(campaign, [], 'invalid')).rejects.toMatchObject({ code: 'DESIGN_CONFIRMATION_INCOMPLETE' });
+    expect(fetch).not.toHaveBeenCalled();
+    const decisions = [{ factId: '0', action: 'REJECT' as const }, { factId: '1', action: 'ACCEPT' as const },
+      { factId: '2', action: 'CORRECT' as const, value: 'Chai' }];
+    await expect(confirmReviewedProduct(campaign, decisions, 'test-key')).rejects.toMatchObject({ status: 422 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [path, options] = fetch.mock.calls[0];
+    expect(path).toBe('/api/v1/design-campaigns/dc_1/confirm');
+    expect(JSON.parse(String(options?.body))).toEqual({ expectedRevision: campaign.draft.revision, analysisId: 'analysis', decisions });
+    expect(new Headers(options?.headers).get('Idempotency-Key')).toBe('test-key');
   });
 });

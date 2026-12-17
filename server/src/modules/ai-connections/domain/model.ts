@@ -7,3 +7,7 @@ export class ConnectionError extends Error {
     super(code); this.name = 'ConnectionError';
   }
 }
+
+export const designCapabilities = ['product_understanding', 'campaign_planner', 'marketing_content'] as const;
+export type DesignCapability = typeof designCapabilities[number];
+export const DESIGN_ADAPTER_VERSION = 'managed-design-v1';

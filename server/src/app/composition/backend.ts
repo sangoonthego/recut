@@ -51,6 +51,7 @@ import {
   DesignAiDigestCache,
   loadDesignRuntimeConfig,
 } from '../../modules/design-generation';
+import { withManagedDesign } from './managed-design-ai';
 import { composeDesignGenerationCandidate } from './design-generation-candidate';
 import { AiConnectionsService, EncryptedConnectionCipher, PostgresConnectionStore, PostgresConnectionUnit,
   SafeEndpointTransport, normalizeEndpoint, ManagedModelRunner, guardDisabledManagedExecution, type Capability, type ConnectionTransport } from '../../modules/ai-connections';
@@ -134,8 +135,12 @@ export function composeBackend(
   if (managedEnabled && !masterKey) throw new Error('RECUT_MANAGED_AI_ENABLED requires RECUT_CREDENTIAL_KEY.');
   const managedTransport = options.managedAi?.transport ?? new SafeEndpointTransport();
   const managedRunner = new ManagedModelRunner(managedTransport);
-  const managed = managedEnabled ? new AiConnectionsService(new PostgresConnectionStore(database),
-    masterKey ? new EncryptedConnectionCipher(masterKey) : null, managedTransport, managedRunner, normalizeEndpoint, options.aiProviders?.clock) : undefined;
+  const designExecutionEnabled = env.RECUT_MANAGED_DESIGN_AI_ENABLED === 'true';
+  if (designExecutionEnabled && !managedEnabled) throw new Error('Managed Design requires managed AI connections.');
+  const connections = new AiConnectionsService(new PostgresConnectionStore(database),
+    managedEnabled && masterKey ? new EncryptedConnectionCipher(masterKey) : null, managedTransport, managedRunner,
+    normalizeEndpoint, options.aiProviders?.clock, designExecutionEnabled);
+  const managed = managedEnabled ? connections : undefined;
   type Tx = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
   const pin = (capability: Capability) => managed
     ? (tx: Tx, jobId: string, projectId: string) => managed.pin(new PostgresConnectionUnit(tx), jobId, projectId, capability)
@@ -281,6 +286,7 @@ export function composeBackend(
   const designGeneration = composeDesignGenerationCandidate(database, {
     runtimeConfig: loadDesignRuntimeConfig(env),
     ai: new DesignAiBaselineAdapter({ clock: clockFn }),
+    wrapAi: base => withManagedDesign(base, connections, managedTransport),
     aiCache: new DesignAiDigestCache(),
     providerKeyResolver: designKeyResolver,
     providerHealthRecorder: designHealthRecorder,

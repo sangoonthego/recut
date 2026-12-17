@@ -7794,6 +7794,1614 @@
           }
         }
       }
+    },
+    "/api/v1/admin/ai-projects/{projectId}/design-config": {
+      "get": {
+        "operationId": "readDesignAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read the independent Design bindings",
+        "description": "Active admin only. No-store. Read the independent Design bindings. Revision zero indicates no overrides.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyDesignAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Design bindings only",
+        "description": "Active admin only. No-store. Replace Design bindings only. Each selected model requires a successful capability test within 24 hours. Null restores the system default. New jobs only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiConfigInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-model-selections/{selectionId}/design-tests": {
+      "get": {
+        "operationId": "readDesignAiChecks",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read the latest compatibility result per Design capability",
+        "description": "Active admin only. No-store. Read the latest compatibility result per Design capability. No inference.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiChecks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "post": {
+        "operationId": "testDesignAiModel",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Explicitly authorize one bounded test using synthetic inputs only",
+        "description": "Active admin only. No-store. Explicitly authorize one bounded test using synthetic inputs only. May incur a provider charge.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiTestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "429": {
+            "description": "Request limit exceeded",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-defaults/video": {
+      "get": {
+        "operationId": "readVideoAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read Video defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyVideoAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Video defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoAiDefaultsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-defaults/design": {
+      "get": {
+        "operationId": "readDesignAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read Design defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyDesignAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Design defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiDefaultsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9034,6 +10642,689 @@
       },
       "AiProjectConfig": {
         "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfig"
+      },
+      "DesignAiConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectId",
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "DesignAiConfigInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
+        ]
+      },
+      "DesignAiTestInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "type": "string",
+            "enum": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "consentToProviderRequest": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "capability",
+          "consentToProviderRequest"
+        ]
+      },
+      "DesignAiTestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capability": {
+            "type": "string",
+            "enum": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "auth_rejected",
+              "quota_limited",
+              "upstream_unavailable",
+              "timeout",
+              "endpoint_blocked",
+              "protocol_unsupported",
+              "output_invalid"
+            ]
+          },
+          "adapterVersion": {
+            "type": "string",
+            "const": "managed-design-v1"
+          },
+          "testedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "selectionId",
+          "capability",
+          "result",
+          "adapterVersion",
+          "testedAt"
+        ]
+      },
+      "DesignAiChecks": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "product_understanding": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign_planner": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marketing_content": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_understanding",
+          "campaign_planner",
+          "marketing_content"
+        ]
+      },
+      "VideoAiDefaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_profile": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creative_angle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "control_script": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_profile",
+              "creative_angle",
+              "control_script"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "VideoAiDefaultsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_profile": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creative_angle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "control_script": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_profile",
+              "creative_angle",
+              "control_script"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
+        ]
+      },
+      "DesignAiDefaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "DesignAiDefaultsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
+        ]
       }
     }
   }

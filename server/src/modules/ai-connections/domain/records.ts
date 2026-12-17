@@ -1,4 +1,4 @@
-import type { Capability, Protocol } from './model';
+import type { Capability, DesignCapability, Protocol } from './model';
 export interface ConnectionRecord { id: string; name: string; createdBy: string; createdAt: string }
 export interface VersionRecord {
   id: string; connectionId: string; revision: number; baseUrl: string; protocol: Protocol;
@@ -15,6 +15,22 @@ export interface ExecutionRecord { jobId: string; projectId: string; configId: s
 export interface CommandRecord { id: string; actorId: string; operation: string; resource: string; requestKey: string; requestDigest: string; state: 'pending' | 'completed' | 'in_doubt'; connectionVersionId: string | null; response: unknown; responseStatus: number | null; reservedAt: string; outboundStartedAt: string | null; finishedAt: string | null; expiresAt: string }
 export interface AuditRecord { id: string; actorId: string; action: 'connection.created' | 'connection.version_created' | 'model.selected' | 'project.config_applied'; resourceId: string; reason: string; metadata: Record<string, string | number | null>; createdAt: string }
 export interface ProjectRecord { id: string; name: string; ownerId: string; createdAt: string }
-export interface Records { connections: ConnectionRecord; versions: VersionRecord; catalogs: CatalogRecord; selections: SelectionRecord; tests: TestRecord; configs: ConfigRecord; executions: ExecutionRecord; commands: CommandRecord; audit: AuditRecord }
+export interface DesignTestRecord {
+  id: string; selectionId: string; capability: DesignCapability; result: TestOutcome;
+  adapterVersion: string; testedAt: string;
+}
+export interface DesignConfigRecord {
+  id: string; projectId: string; revision: number;
+  understandingId: string | null; plannerId: string | null; contentId: string | null;
+  updatedBy: string; createdAt: string;
+}
+export type DesignBindings = Record<DesignCapability, string | null>;
+export interface DesignPin { jobId: string; projectId: string; configId: string }
+export type DefaultWorkflow = 'video' | 'design';
+export type DefaultsRecord = Omit<ConfigRecord & DesignConfigRecord, 'projectId'> & {
+  workflow: DefaultWorkflow;
+  reason: string;
+};
+export interface Records { defaults: DefaultsRecord; designTests: DesignTestRecord; designConfigs: DesignConfigRecord; designPins: DesignPin; connections: ConnectionRecord; versions: VersionRecord; catalogs: CatalogRecord; selections: SelectionRecord; tests: TestRecord; configs: ConfigRecord; executions: ExecutionRecord; commands: CommandRecord; audit: AuditRecord }
 export type Bindings = Record<Capability, string | null>;
 export const bindingColumns = { product_profile: 'productProfileSelectionId', creative_angle: 'creativeAngleSelectionId', control_script: 'controlScriptSelectionId' } as const;

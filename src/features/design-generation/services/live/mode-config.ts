@@ -46,16 +46,16 @@ const EMPTY_LIVE_IDS: PersistedLiveDesignIds = Object.freeze({
   activeGenerationId: null,
 });
 
-function isSafeServerId(value: unknown): value is string {
+export function isSafeServerId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
 }
 
-export function readPersistedLiveDesignIds(): PersistedLiveDesignIds {
+export function readPersistedLiveDesignIds(subject = 'dev-local'): PersistedLiveDesignIds {
   try {
     if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') {
       return EMPTY_LIVE_IDS;
     }
-    const raw = window.localStorage.getItem(LIVE_SESSION_STORAGE_KEY);
+    const raw = window.localStorage.getItem(`${LIVE_SESSION_STORAGE_KEY}:${subject}`);
     if (!raw) return EMPTY_LIVE_IDS;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     return Object.freeze({
@@ -69,19 +69,19 @@ export function readPersistedLiveDesignIds(): PersistedLiveDesignIds {
   }
 }
 
-export function writePersistedLiveDesignIds(ids: PersistedLiveDesignIds): void {
+export function writePersistedLiveDesignIds(ids: PersistedLiveDesignIds, subject = 'dev-local'): void {
   try {
     if (typeof window === 'undefined' || typeof window.localStorage?.setItem !== 'function') return;
-    window.localStorage.setItem(LIVE_SESSION_STORAGE_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(`${LIVE_SESSION_STORAGE_KEY}:${subject}`, JSON.stringify(ids));
   } catch {
     // Ignore restricted storage environments.
   }
 }
 
-export function clearPersistedLiveDesignIds(): void {
+export function clearPersistedLiveDesignIds(subject = 'dev-local'): void {
   try {
     if (typeof window === 'undefined' || typeof window.localStorage?.removeItem !== 'function') return;
-    window.localStorage.removeItem(LIVE_SESSION_STORAGE_KEY);
+    window.localStorage.removeItem(`${LIVE_SESSION_STORAGE_KEY}:${subject}`);
   } catch {
     // Ignore restricted storage environments.
   }

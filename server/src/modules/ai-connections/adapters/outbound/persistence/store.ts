@@ -6,8 +6,11 @@ import { aiConnections, aiConnectionVersions, aiModelCatalogs, aiModelSelections
 import type { ConnectionStore, ConnectionUnit, QueryOptions } from '../../../application/ports/store';
 import type { Records, CommandRecord, ProjectRecord } from '../../../domain/records';
 import { ConnectionError } from '../../../domain/model';
+import { defaults } from './defaults-schema';
+import { designTests, designConfigs, designPins } from './design-schema';
+
 export type ConnectionTransaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
-const tables = { connections: aiConnections, versions: aiConnectionVersions, catalogs: aiModelCatalogs,
+const tables = { defaults, designTests, designConfigs, designPins, connections: aiConnections, versions: aiConnectionVersions, catalogs: aiModelCatalogs,
   selections: aiModelSelections, tests: aiModelTests, configs: aiProjectConfigs, executions: aiJobExecutionConfigs,
   commands: aiConnectionCommands, audit: aiConnectionAudit };
 const camel = (key: string) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -52,6 +55,22 @@ export class PostgresConnectionUnit implements ConnectionUnit {
     await this.db.execute(sql`update ${aiConnectionCommands} set ${sql.join(values, sql`, `)} where id=${id}`);
   }
   async removeCommand(id: string) { await this.db.execute(sql`delete from ${aiConnectionCommands} where id=${id}`); }
+  async defaultsAvailable() {
+    const result = await this.db.execute(sql`
+      select to_regclass('public.ai_system_defaults') is not null
+        and exists(select 1 from pg_trigger where tgname='ai_defaults_on_project'
+          and tgrelid=to_regclass('public.projects') and tgenabled in ('O','A')) as ready`);
+    return result.rows[0]?.ready === true;
+  }
+  async designAvailable() {
+    const result = await this.db.execute(sql`
+      select to_regclass('public.design_ai_model_tests') is not null
+        and to_regclass('public.design_ai_configs') is not null
+        and to_regclass('public.design_ai_job_pins') is not null
+        and exists(select 1 from pg_trigger where tgname='design_ai_snapshot'
+          and tgrelid=to_regclass('public.design_jobs') and tgenabled in ('O','A')) as ready`);
+    return result.rows[0]?.ready === true;
+  }
   async assertAdmin(actorId: string) {
     const result = await this.db.execute(sql`select id from users where id=${actorId} and role='admin' and coalesce(status,'active')='active' for share`);
     if (!result.rows.length) throw new ConnectionError(403, 'FORBIDDEN');

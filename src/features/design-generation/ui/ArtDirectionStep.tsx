@@ -54,7 +54,7 @@ import type {
   CreativeThemeId,
   SemanticAssetRoleId,
 } from '../model/types';
-import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
+import { useStudio as useDesignGenerationStore } from '../store/studio-context';
 
 const COLLECTION_PRESETS: Array<{ value: CollectionSizePreset; label: string; hint: string }> = [
   { value: 1, label: '1 ảnh', hint: 'Chủ đạo' },
@@ -428,7 +428,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </div>
             <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-border bg-surface-raised p-2.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-white p-1 dark:bg-[#171717]">
-                {primaryRef ? (
+                {primaryRef?.imageUrl ? (
                   <img
                     src={primaryRef.imageUrl}
                     alt={product.name}
@@ -590,8 +590,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
               <Switch
                 id="include-marketing-switch"
                 data-testid="include-marketing-switch"
-                disabled={Boolean(liveMode?.isBackendMode)}
-                checked={liveMode?.isBackendMode ? false : spec.includeMarketingContent}
+                checked={spec.includeMarketingContent}
                 onCheckedChange={setIncludeMarketingContent}
                 className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
               />
@@ -706,7 +705,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </Collapsible>
 
             {/* Dev/QA-only failure trigger — hidden from normal marketer workflow unless ?simDebug=1 */}
-            {showDevSimControls && (
+            {!liveMode && showDevSimControls && (
               <div
                 data-testid="dev-simulation-controls"
                 className="space-y-2 rounded-lg border border-dashed border-border-strong bg-surface-raised p-2.5"

@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Cpu,
-  FolderKanban,
   Info,
   PlugZap,
   RefreshCw,
-  Search,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
@@ -18,9 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { aiConnectionsApi as api, type ConfigDto } from '../api/ai-connections-api';
 import { canBind, connectionError, stepLabels, type Capability } from '../model/ai-connections';
-import { managedAiKey, useAiConfig, useAiProjects, useModelSelections } from '../queries/use-ai-connections';
+import { videoConfigKey, useAiConfig, useModelSelections } from '../queries/use-ai-connections';
 import { useAdminAuthErrorHandler, useAdminQueryAuthSync } from '../queries/use-admin-auth-effect';
-import { AdminEmptyState, AdminErrorState, AdminLoadingState } from '../ui/AdminStates';
+import { AdminErrorState, AdminLoadingState } from '../ui/AdminStates';
+import { DesignAiEditor } from '../ui/DesignAiEditor';
 import { AdminSelect, type AdminSelectOption } from '../ui/AdminSelect';
 
 const STEP_DESCRIPTIONS: Record<Capability, string> = {
@@ -31,7 +29,11 @@ const STEP_DESCRIPTIONS: Record<Capability, string> = {
 
 const CAPABILITIES = Object.keys(stepLabels) as Capability[];
 
-function ConfigEditor({ config }: { config: ConfigDto }) {
+function ConfigEditor({ config: latest, projectId }: { config: ConfigDto; projectId?: string }) {
+  const [config, setConfig] = useState(latest);
+  const [saved, setSaved] = useState(false);
+  const stale = latest.revision !== config.revision;
+  const enabled = !('executionEnabled' in latest) || latest.executionEnabled;
   const [bindings, setBindings] = useState(config.bindings);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,7 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
 
   const markDirty = () => {
     key.current = crypto.randomUUID();
+    setSaved(false);
     setError('');
   };
 
@@ -64,7 +67,7 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
       const opts: AdminSelectOption[] = [
         {
           value: '',
-          label: 'Dùng cấu hình hệ thống hiện có',
+          label: 'Dùng cấu hình máy chủ',
           description: 'Mặc định theo biến môi trường / routing của máy chủ',
           badge: 'Mặc định',
         },
@@ -87,14 +90,25 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
             : `Chưa vượt qua kiểm tra bước ${stepLabels[capability]} trong 24 giờ gần nhất`,
           badge: eligible ? 'Sẵn sàng' : 'Chưa kiểm tra',
           badgeTone: eligible ? 'success' : 'warning',
-          disabled: !eligible,
+          disabled: !eligible || !enabled,
           icon: <Cpu className="h-3.5 w-3.5" />,
         });
       }
       map[capability] = opts;
     }
     return map;
-  }, [bindings, selections]);
+  }, [bindings, selections, enabled]);
+
+  const verified = CAPABILITIES.every(step => !bindings[step] ||
+    selections.some(model => model.id === bindings[step] && canBind(model, step)));
+  const canSave = enabled && verified && !busy && !stale && !models.isPending && !models.error
+    && changedSteps.length > 0 && reason.trim().length >= 10;
+  const sync = (next: ConfigDto) => {
+    setConfig(next);
+    setBindings(next.bindings);
+    setReason('');
+    markDirty();
+  };
 
   return (
     <form
@@ -102,20 +116,22 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
       onChange={markDirty}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (active.current) return;
+        if (active.current || !canSave) return;
         active.current = true;
         setBusy(true);
         setError('');
         controller.current = new AbortController();
         try {
-          await api.apply(
-            config.projectId,
-            { expectedRevision: config.revision, bindings, reason },
+          const next = await api.apply(
+            projectId,
+            { expectedRevision: config.revision, bindings, reason: reason.trim() },
             key.current,
             controller.current.signal,
           );
           if (!controller.current.signal.aborted) {
-            await cache.invalidateQueries({ queryKey: [...managedAiKey, 'config', config.projectId] });
+            cache.setQueryData(videoConfigKey(projectId), next);
+            sync(next);
+            setSaved(true);
           }
         } catch (err) {
           if (!controller.current.signal.aborted && authError(err) === 'other') {
@@ -136,15 +152,13 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
             </span>
           </div>
           <p className="text-xs leading-relaxed text-text-secondary">
-            Áp dụng cho Job mới. Job đã tạo và lượt retry giữ nguyên cấu hình đã chốt.
+            {projectId ? 'Lượt đã tạo và lượt thử lại giữ nguyên cấu hình.' : 'Chọn model đã kiểm tra đạt cho từng bước trong 24 giờ qua.'}
           </p>
         </div>
-        <span className="rounded-lg border border-border bg-surface-raised px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
-          Project: {config.projectId}
-        </span>
+        {projectId && <span className="break-all font-mono text-xs text-muted-foreground">{projectId}</span>}
       </div>
 
-      {/* Capability Binding Rows */}
+      {!enabled && <p role="status">Máy chủ chưa bật quản lý model AI. Kiểm tra cấu hình máy chủ trước khi lưu.</p>}
       <div className="space-y-3.5">
         {CAPABILITIES.map((capability) => {
           const isModified = bindings[capability] !== config.bindings[capability];
@@ -227,7 +241,7 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
         <Input
           id="admin-project-reason"
           aria-label="Lý do thay đổi"
-          placeholder="Ghi rõ lý do đổi model cho các bước của dự án này…"
+          placeholder="Ví dụ: Dùng model mới để phân tích sản phẩm"
           required
           minLength={10}
           maxLength={500}
@@ -247,6 +261,9 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
         </p>
       </div>
 
+      {saved && <p role="status" className="text-sm">Đã lưu cấu hình Video phiên bản {config.revision}.</p>}
+      {stale && <p role="alert">Cấu hình đã thay đổi ở phiên khác. Tải lại trước khi lưu.</p>}
+      {!verified && !models.isPending && <p role="status">Cần kiểm tra lại model đã chọn hoặc chuyển về cấu hình máy chủ trước khi lưu.</p>}
       {error ? (
         <div
           role="alert"
@@ -260,16 +277,24 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3.5">
         <Button
           type="submit"
-          disabled={busy || models.isPending || !!models.error || reason.trim().length < 10}
+          disabled={!canSave}
           className="min-h-[44px] bg-primary text-primary-foreground hover:bg-primary-hover sm:min-h-10"
         >
-          Áp dụng cho lượt chạy mới
+          {busy ? 'Đang lưu…' : projectId ? 'Áp dụng cho lượt chạy mới' : 'Lưu mặc định Video'}
         </Button>
         <Button
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={() => void cache.invalidateQueries({ queryKey: [...managedAiKey, 'config', config.projectId] })}
+          onClick={async () => {
+            try {
+              const next = await cache.fetchQuery({ queryKey: videoConfigKey(projectId), staleTime: 0,
+                queryFn: ({signal}) => api.config(projectId, signal), retry: false });
+              sync(next);
+            } catch (err) {
+              if (authError(err) === 'other') setError(connectionError(err));
+            }
+          }}
           className="min-h-[44px] gap-1.5 sm:min-h-10"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -281,13 +306,12 @@ function ConfigEditor({ config }: { config: ConfigDto }) {
 }
 
 export function AdminAiProjectsPage() {
-  const { projectId = '' } = useParams();
-  const [q, setQ] = useState('');
-  const projects = useAiProjects(q, !projectId);
-  const config = useAiConfig(projectId);
-  useAdminQueryAuthSync(projects.error ?? config.error);
-
-  const projectItems = projects.data?.pages.flatMap((p) => p.items) ?? [];
+  const { projectId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const design = params.get('module') === 'design';
+  const config = useAiConfig(projectId, !design);
+  const suffix = design ? '?module=design' : '';
+  useAdminQueryAuthSync(config.error);
 
   return (
     <div data-testid="admin-ai-projects-page" className="space-y-5">
@@ -298,10 +322,11 @@ export function AdminAiProjectsPage() {
           </span>
           <div>
             <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
-              Cấu hình model theo dự án
+              {projectId ? 'Cấu hình riêng của dự án' : 'Model mặc định cho dự án mới'}
             </h2>
             <p className="text-xs text-text-secondary">
-              Gán model đã xác minh tương thích cho từng bước sinh nội dung của từng dự án.
+              {projectId ? 'Chỉ áp dụng cho các lượt chạy mới của dự án này.' :
+                'Chọn model cho từng bước trước khi người dùng tạo dự án. Dự án mới tự nhận cấu hình khi tạo. Dự án cũ giữ nguyên.'}
             </p>
           </div>
         </div>
@@ -314,102 +339,35 @@ export function AdminAiProjectsPage() {
         </Link>
       </div>
 
-      {!projectId ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                aria-label="Tìm dự án"
-                placeholder="Tên hoặc ID dự án"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="min-h-[44px] rounded-xl border-border bg-surface-interactive pl-9 text-sm sm:min-h-10"
-              />
-            </div>
-          </div>
-
-          {projects.isPending ? <AdminLoadingState label="Đang tải dự án…" rows={4} /> : null}
-          {projects.error ? (
-            <AdminErrorState
-              error={projects.error}
-              title="Không thể tải danh sách dự án"
-              fallbackMessage={connectionError(projects.error)}
-              onRetry={() => void projects.refetch()}
-            />
-          ) : null}
-
-          {projects.isSuccess && projectItems.length === 0 ? (
-            <AdminEmptyState
-              title="Chưa tìm thấy dự án nào"
-              description="Thử thay đổi từ khóa tìm kiếm theo tên hoặc UUID của dự án."
-            />
-          ) : null}
-
-          {projectItems.length > 0 ? (
-            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-              {projectItems.map((project) => (
-                <Link
-                  key={project.id}
-                  to={`/app/admin/ai/projects/${project.id}`}
-                  className="group flex items-center justify-between gap-4 p-4 transition-colors hover:bg-surface-raised"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-raised text-muted-foreground group-hover:border-border-strong group-hover:text-foreground">
-                      <FolderKanban className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="block break-all text-sm font-semibold text-foreground">{project.name}</span>
-                      <span className="mt-0.5 block break-all font-mono text-[11px] text-muted-foreground">
-                        {project.id}
-                      </span>
-                    </div>
-                  </div>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                    aria-hidden="true"
-                  />
-                </Link>
-              ))}
-            </div>
-          ) : null}
-
-          {projects.hasNextPage ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void projects.fetchNextPage()}
-              className="min-h-[44px] sm:min-h-9"
-            >
-              Thêm dự án
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div>
-            <Link
-              to="/app/admin/ai/projects"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-hover sm:min-h-9"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              ← Danh sách dự án
-            </Link>
-          </div>
+      <div className="inline-flex max-w-full gap-1 rounded-xl border border-border bg-card p-1" role="group" aria-label="Chọn quy trình AI">
+        {['Video', 'Thiết kế quảng cáo'].map((label, index) => (
+          <Button key={label} type="button" aria-pressed={design === Boolean(index)}
+            variant={design === Boolean(index) ? 'default' : 'ghost'} className="min-h-10 px-3 text-xs sm:text-sm"
+            onClick={() => setParams(index ? { module: 'design' } : {})}>{label}</Button>
+        ))}
+      </div>
+      {projectId && (
+        <Link
+          to={'/app/admin/ai/projects' + suffix}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-hover sm:min-h-9"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          AI mặc định
+        </Link>
+      )}
+      {design ? <DesignAiEditor key={projectId} projectId={projectId} /> : (
+        <>
           {config.isPending ? <AdminLoadingState label="Đang tải cấu hình…" rows={4} /> : null}
           {config.error ? (
             <AdminErrorState
               error={config.error}
-              title="Không thể tải cấu hình AI của dự án"
+              title="Không thể tải cấu hình Video"
               fallbackMessage={connectionError(config.error)}
               onRetry={() => void config.refetch()}
             />
           ) : null}
-          {config.data ? <ConfigEditor key={`${projectId}:${config.data.revision}`} config={config.data} /> : null}
-        </div>
+          {config.data ? <ConfigEditor key={projectId} projectId={projectId} config={config.data} /> : null}
+        </>
       )}
     </div>
   );

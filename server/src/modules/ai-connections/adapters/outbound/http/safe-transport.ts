@@ -63,7 +63,7 @@ export class SafeEndpointTransport implements ConnectionTransport {
   } = {}) {}
 
   async request(baseUrl: string, apiKey: string, suffix: '/models' | '/responses' | '/chat/completions',
-    body?: unknown, outerSignal?: AbortSignal): Promise<ProviderResponse> {
+    body?: unknown, outerSignal?: AbortSignal, payloadKind?: 'design-images'): Promise<ProviderResponse> {
     if (!['/models', '/responses', '/chat/completions'].includes(suffix)) throw blocked();
     if (!/^[\x21-\x7e]{8,512}$/.test(apiKey)) throw new ConnectionError(503, 'AI_CREDENTIAL_UNAVAILABLE');
     const base = normalizeEndpoint(baseUrl), url = new URL(base + suffix);
@@ -86,7 +86,9 @@ export class SafeEndpointTransport implements ConnectionTransport {
       if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) throw blocked();
       const address = addresses[0];
       const payload = body === undefined ? undefined : JSON.stringify(body);
-      if (payload && Buffer.byteLength(payload) > MAX_BYTES) throw new ConnectionError(422, 'VALIDATION_ERROR');
+      // Up to 12 MiB of validated Design attachments after base64 encoding, plus bounded JSON.
+      const requestLimit = payloadKind === 'design-images' && suffix !== '/models' ? 17 * MAX_BYTES : MAX_BYTES;
+      if (payload && Buffer.byteLength(payload) > requestLimit) throw new ConnectionError(422, 'VALIDATION_ERROR');
       const result = await (this.dependencies.execute ?? executeHttps)(url, {
         method: body === undefined ? 'GET' : 'POST', agent: false, rejectUnauthorized: true,
         servername: isIP(hostname) ? undefined : hostname,

@@ -1,3 +1,5 @@
+import { probeDesignModel } from './design-model';
+import type { DesignCapability } from '../../../domain/model';
 import type { components } from '../../../../../../../contracts/generated/internal-ai';
 import { validateContract } from '../../../../../../../contracts/runtime';
 import fixture from '../../../../../../../contracts/fixtures/control-script-v1.json';
@@ -91,7 +93,7 @@ export class ManagedModelRunner implements ModelRunner {
     const descriptor=annotate(raw,version);
     return wrapControlScriptProvider({descriptor,generate:async(input:AI['ControlScriptGenerationInput'])=>provenance(await raw.generate(input),descriptor)});
   }
-  async test(version:VersionRecord,key:string,selection:SelectionRecord,mode:'smoke'|'capability',capability:Capability|null,max:number):Promise<TestOutcome> {
+  async test(version:VersionRecord,key:string,selection:SelectionRecord,mode:'smoke'|'capability',capability:Capability|DesignCapability|null,max:number):Promise<TestOutcome> {
     let observed:TestOutcome='output_invalid';const observe=(result:TestOutcome)=>{observed=result;};
     try {
       if(mode==='smoke') {
@@ -104,6 +106,9 @@ export class ManagedModelRunner implements ModelRunner {
         return 'ok';
       }
       if(selection.modelId.length>128) return 'protocol_unsupported';
+      if (capability === 'product_understanding' || capability === 'campaign_planner' || capability === 'marketing_content') {
+        return probeDesignModel(this.transport, version, key, selection.modelId, capability);
+      }
       const scriptInput=structuredClone(fixture.input) as AI['ControlScriptGenerationInput'];
       if(capability==='creative_angle') {
         await executeValidatedCreativeAngles(this.angle(version,key,selection.modelId,max,observe),{

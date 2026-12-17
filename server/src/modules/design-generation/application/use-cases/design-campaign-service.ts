@@ -648,7 +648,7 @@ export class DesignCampaignService implements DesignGenerationService {
           startedAt: null,
           completedAt: null,
         };
-        await tx.insertJob(job);
+        const inserted = await tx.insertJob(job);
 
         await this.persistPinnedDerivatives(
           tx,
@@ -665,7 +665,7 @@ export class DesignCampaignService implements DesignGenerationService {
           jobId,
           generationId: null,
           statusUrl: acceptedUrl(jobId),
-          simulated: this.simulated,
+          simulated: inserted?.simulated ?? job.simulated,
         };
         await tx.recordIdempotencyKey({
           id: randomUUID(),
@@ -1002,14 +1002,14 @@ export class DesignCampaignService implements DesignGenerationService {
           startedAt: null,
           completedAt: null,
         };
-        await tx.insertJob(job);
+        const inserted = await tx.insertJob(job);
 
         const accepted: DesignAcceptedView = {
           campaignId: campaign.id,
           jobId,
           generationId,
           statusUrl: acceptedUrl(jobId),
-          simulated: this.simulated,
+          simulated: inserted?.simulated ?? job.simulated,
         };
         await tx.recordIdempotencyKey({
           id: randomUUID(),
@@ -1535,14 +1535,14 @@ export class DesignCampaignService implements DesignGenerationService {
         startedAt: null,
         completedAt: null,
       };
-      await tx.insertJob(job);
+      const inserted = await tx.insertJob(job);
 
       const accepted: DesignAcceptedView = {
         campaignId,
         jobId,
         generationId,
         statusUrl: acceptedUrl(jobId),
-        simulated: this.simulated,
+        simulated: inserted?.simulated ?? job.simulated,
       };
       await tx.recordIdempotencyKey({
         id: randomUUID(),
@@ -1933,14 +1933,14 @@ export class DesignCampaignService implements DesignGenerationService {
         startedAt: null,
         completedAt: null,
       };
-      await tx.insertJob(job);
+      const inserted = await tx.insertJob(job);
 
       const accepted: DesignAcceptedView = {
         campaignId: campaign.id,
         jobId,
         generationId: generation.id,
         statusUrl: acceptedUrl(jobId),
-        simulated: this.simulated,
+        simulated: inserted?.simulated ?? job.simulated,
       };
       await tx.recordIdempotencyKey({
         id: randomUUID(),

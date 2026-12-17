@@ -25,12 +25,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { aiConnectionsApi as api, type CatalogDto, type ConnectionDto } from '../api/ai-connections-api';
-import { connectionError, outcomeLabel, stepLabels, type Capability } from '../model/ai-connections';
+import { aiConnectionsApi as api, type CatalogDto, type ConnectionDto, type DesignStep } from '../api/ai-connections-api';
+import { connectionError, outcomeLabel, stepLabels, designSteps, designKeys, isDesignStep, type Capability } from '../model/ai-connections';
 import { managedAiKey, useConnections, useModelSelections } from '../queries/use-ai-connections';
 import { useAdminAuthErrorHandler, useAdminQueryAuthSync } from '../queries/use-admin-auth-effect';
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from '../ui/AdminStates';
 import { AdminSelect, type AdminSelectOption } from '../ui/AdminSelect';
+import { DesignModelChecks } from '../ui/DesignAiEditor';
 import { AiConnectionForm } from '../ui/AiConnectionForm';
 
 function outcomeTone(result?: string | null): 'neutral' | 'success' | 'warning' | 'destructive' {
@@ -51,7 +52,7 @@ const WORKFLOW_STEPS = [
   { num: '1', label: 'Thêm Base URL & key' },
   { num: '2', label: 'Lấy danh sách model' },
   { num: '3', label: 'Chạy thử tương thích' },
-  { num: '4', label: 'Gán cho dự án' },
+  { num: '4', label: 'Đặt mặc định' },
 ] as const;
 
 export function AdminAiConnectionsPage() {
@@ -67,7 +68,7 @@ export function AdminAiConnectionsPage() {
   const [chosen, setChosen] = useState('');
   const [name, setName] = useState('');
   const [reason, setReason] = useState('');
-  const [capability, setCapability] = useState<Capability | 'smoke'>('smoke');
+  const [capability, setCapability] = useState<Capability | DesignStep | 'smoke'>('smoke');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -141,6 +142,13 @@ export function AdminAiConnectionsPage() {
       badge: 'Smoke',
       icon: <PlugZap className="h-3.5 w-3.5" />,
     },
+    ...designKeys.map(key => ({
+      value: key,
+      label: 'Thiết kế · ' + designSteps[key].title,
+      description: designSteps[key].description,
+      badge: designSteps[key].type,
+      icon: <Sparkles className="h-3.5 w-3.5" />,
+    })),
     ...(Object.entries(stepLabels) as [Capability, string][]).map(([key, label]) => ({
       value: key,
       label: `Tương thích ${label}`,
@@ -178,7 +186,7 @@ export function AdminAiConnectionsPage() {
               ) : null}
             </div>
             <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
-              Thêm Base URL và key → lấy model → chạy thử → áp dụng cho dự án.
+              Thêm Base URL và key → lấy model → chạy thử → đặt mặc định cho dự án mới.
             </p>
 
             {/* Step pills */}
@@ -226,7 +234,7 @@ export function AdminAiConnectionsPage() {
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface-raised px-3 py-1.5 font-medium text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-foreground"
           >
             <Layers className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            Cấu hình AI dự án →
+            AI mặc định →
           </Link>
         </div>
       </section>
@@ -584,7 +592,7 @@ export function AdminAiConnectionsPage() {
               value={capability}
               options={capabilityOptions}
               onChange={(next) => {
-                setCapability(next as Capability | 'smoke');
+                setCapability(next as Capability | DesignStep | 'smoke');
                 setConsent(false);
               }}
             />
@@ -610,6 +618,12 @@ export function AdminAiConnectionsPage() {
           </div>
         </div>
 
+        {isDesignStep(capability) && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {capability === 'product_understanding' ? 'Dùng ảnh màu mẫu để kiểm tra khả năng đọc ảnh.' : 'Dùng dữ liệu mẫu để kiểm tra đầu ra JSON.'}
+            {' '}Không gửi dữ liệu dự án. Kết quả đạt có hiệu lực 24 giờ cho đúng bước đã chọn.
+          </p>
+        )}
         {/* Saved Model Cards */}
         {selections.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-raised/40 px-6 py-8 text-center">
@@ -654,7 +668,9 @@ export function AdminAiConnectionsPage() {
                       disabled={busy || !consent}
                       onClick={() =>
                         void action(`test:${model.id}:${capability}`, async (key, signal) => {
-                          const result = await api.test(
+                          const result = isDesignStep(capability)
+                            ? await api.testDesign(model.id, capability, key, signal)
+                            : await api.test(
                             model.id,
                             {
                               ...(capability === 'smoke'
@@ -683,7 +699,7 @@ export function AdminAiConnectionsPage() {
                   <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3 text-xs">
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      Tương thích bước:
+                      Video:
                     </span>
                     {(Object.entries(stepLabels) as [Capability, string][]).map(([cap, label]) => {
                       const capResult = model.capabilityTests[cap]?.result ?? null;
@@ -701,6 +717,7 @@ export function AdminAiConnectionsPage() {
                       );
                     })}
                   </div>
+                  {isDesignStep(capability) && <DesignModelChecks selectionId={model.id} />}
                 </article>
               );
             })}

@@ -19,7 +19,7 @@ const ADMIN_SECTIONS = [
   { to: '/app/admin/audit', label: 'Nhật ký', icon: FileClock, end: false },
   { to: '/app/admin/ai/providers', label: 'Nhà cung cấp & API key', icon: KeyRound, end: false },
   { to: '/app/admin/ai/connections', label: 'Kết nối & model', icon: PlugZap, end: false },
-  { to: '/app/admin/ai/projects', label: 'Cấu hình AI dự án', icon: SlidersHorizontal, end: false, badge: '' },
+  { to: '/app/admin/ai/projects', label: 'AI mặc định', icon: SlidersHorizontal, end: false, badge: '' },
 ] as const;
 
 function currentSectionLabel(pathname: string): string {
@@ -28,7 +28,7 @@ function currentSectionLabel(pathname: string): string {
   if (pathname.startsWith('/app/admin/operations')) return 'Vận hành';
   if (pathname.startsWith('/app/admin/audit')) return 'Nhật ký quản trị';
   if (pathname.startsWith('/app/admin/ai/providers')) return 'Nhà cung cấp & API key';
-  if (pathname.startsWith('/app/admin/ai/projects')) return 'Cấu hình AI dự án';
+  if (pathname.startsWith('/app/admin/ai/projects')) return 'AI mặc định';
   if (pathname.startsWith('/app/admin/ai/connections')) return 'Kết nối & model';
   return 'Tổng quan';
 }

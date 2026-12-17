@@ -45,12 +45,20 @@ import {
 import { cn } from '@/lib/utils';
 import { validateProductStep } from '../model/planner';
 import type { ProductReference } from '../model/types';
-import { useDesignGenerationStore, type AddFilesOutcome } from '../store/useDesignGenerationStore';
+import { useStudio as useDesignGenerationStore } from '../store/studio-context';
+import { type AddFilesOutcome } from '../store/useDesignGenerationStore';
 
 export interface ProductReferenceStepLiveMode {
   readonly isBackendMode: boolean;
   readonly busy: boolean;
   readonly liveBanner: ReactNode;
+  readonly review: ReactNode;
+  readonly needsReview: boolean;
+  readonly reviewIncomplete: boolean;
+  readonly actionLabel: string;
+  readonly onAnalyze: () => void;
+  readonly onEdit: () => void;
+  readonly changeReference: (id: string, remove: boolean) => void;
   readonly onUploadFiles: (files: File[]) => Promise<AddFilesOutcome>;
 }
 
@@ -71,7 +79,8 @@ export function ProductReferenceStep({
   const analyzingProduct = useDesignGenerationStore((s) => s.analyzingProduct);
   const analysisNotice = useDesignGenerationStore((s) => s.analysisNotice);
 
-  const updateProduct = useDesignGenerationStore((s) => s.updateProduct);
+  const editProduct = useDesignGenerationStore((s) => s.updateProduct);
+  const updateProduct: typeof editProduct = patch => { liveMode?.onEdit(); editProduct(patch); };
   const addProductBenefit = useDesignGenerationStore((s) => s.addProductBenefit);
   const removeProductBenefit = useDesignGenerationStore((s) => s.removeProductBenefit);
   const addVisualAttribute = useDesignGenerationStore((s) => s.addVisualAttribute);
@@ -99,10 +108,11 @@ export function ProductReferenceStep({
 
   const handleIncomingFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
-    if (files.length === 0) return;
+    if (liveMode?.busy || files.length === 0) return;
     const outcome = liveMode?.isBackendMode
       ? await liveMode.onUploadFiles(files)
       : addReferenceFiles(files);
+    if (liveMode) return;
     setUploadErrors(outcome.rejected);
 
     if (outcome.added.length > 0) {
@@ -134,6 +144,7 @@ export function ProductReferenceStep({
 
   const handleBenefitSubmit = () => {
     if (!benefitDraft.trim()) return;
+    liveMode?.onEdit();
     addProductBenefit(benefitDraft);
     setBenefitDraft('');
   };
@@ -167,6 +178,7 @@ export function ProductReferenceStep({
         ref={fileInputRef}
         type="file"
         data-testid="reference-file-input"
+        disabled={liveMode?.busy}
         accept="image/jpeg,image/png,image/webp"
         multiple
         onChange={handleFileChange}
@@ -206,6 +218,7 @@ export function ProductReferenceStep({
               variant="secondary"
               size="sm"
               data-testid="add-reference-button"
+              disabled={liveMode?.busy}
               onClick={() => fileInputRef.current?.click()}
               className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
             >
@@ -236,7 +249,7 @@ export function ProductReferenceStep({
         </div>
 
         {/* Upload / Validation Feedback */}
-        {uploadErrors.length > 0 && (
+        {!liveMode && uploadErrors.length > 0 && (
           <div
             role="alert"
             data-testid="reference-upload-errors"
@@ -345,11 +358,11 @@ export function ProductReferenceStep({
                         aria-label={`Chọn ảnh ${ref.name}`}
                         className="flex h-full w-full items-center justify-center p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
                       >
-                        <img
+                        {ref.imageUrl ? <img
                           src={ref.imageUrl}
                           alt={ref.name}
                           className="max-h-full max-w-full rounded-md object-contain transition-transform duration-200 group-hover:scale-[1.02]"
-                        />
+                        /> : <span className="text-xs text-muted-foreground">Đang tải ảnh…</span>}
                       </button>
 
                       {/* Main Photo Indicator */}
@@ -379,8 +392,10 @@ export function ProductReferenceStep({
                           <DropdownMenuContent align="end" className="w-48 rounded-xl p-1">
                             {!ref.isPrimary && (
                               <DropdownMenuItem
+                                disabled={liveMode?.busy}
                                 data-testid={`set-primary-${ref.id}`}
                                 onClick={() => {
+                                  if (liveMode) return liveMode.changeReference(ref.id, false);
                                   setPrimaryReference(ref.id);
                                   toast.success(`Đã đặt "${ref.name}" làm ảnh chính.`);
                                 }}
@@ -391,6 +406,7 @@ export function ProductReferenceStep({
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem
+                              disabled={!ref.imageUrl}
                               data-testid={`preview-reference-${ref.id}`}
                               onClick={() => {
                                 // Open after DropdownMenu completes its close & focus-return cycle
@@ -403,15 +419,17 @@ export function ProductReferenceStep({
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
+                              disabled={liveMode?.busy}
                               data-testid={`remove-reference-${ref.id}`}
                               onClick={() => {
+                                if (liveMode) return liveMode.changeReference(ref.id, true);
                                 removeReference(ref.id);
                                 toast('Đã xóa ảnh sản phẩm.');
                               }}
                               className="cursor-pointer gap-2 rounded-lg text-xs text-destructive focus:text-destructive"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              Xóa ảnh
+                              {liveMode ? 'Gỡ khỏi chiến dịch' : 'Xóa ảnh'}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -492,13 +510,8 @@ export function ProductReferenceStep({
               variant="secondary"
               size="sm"
               data-testid="analyze-product-button"
-              disabled={analyzingProduct || Boolean(liveMode?.isBackendMode)}
-              title={
-                liveMode?.isBackendMode
-                  ? 'Phân tích tự động VLM chưa bật ở giai đoạn tích hợp tạm thời; hệ thống dùng xác nhận thủ công.'
-                  : undefined
-              }
-              onClick={() => void analyzeProductMock()}
+              disabled={analyzingProduct || Boolean(liveMode && (liveMode.busy || !validation.canContinue))}
+              onClick={() => liveMode ? liveMode.onAnalyze() : void analyzeProductMock()}
               className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
             >
               {analyzingProduct ? (
@@ -510,7 +523,7 @@ export function ProductReferenceStep({
             </Button>
           </div>
 
-          <div className="space-y-5 p-5">
+          <fieldset disabled={liveMode?.busy} className="min-w-0 space-y-5 p-5">
             {analysisNotice && (
               <div
                 role="status"
@@ -641,7 +654,7 @@ export function ProductReferenceStep({
                         <span className="truncate">{benefit}</span>
                         <button
                           type="button"
-                          onClick={() => removeProductBenefit(index)}
+                          onClick={() => { liveMode?.onEdit(); removeProductBenefit(index); }}
                           aria-label={`Xóa công dụng ${benefit}`}
                           className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
@@ -680,8 +693,9 @@ export function ProductReferenceStep({
               </div>
             </div>
 
+            {liveMode?.review}
             {/* Additional Visual Attributes & Product Palette (Collapsible) */}
-            <Collapsible
+            {!liveMode && <Collapsible
               open={visualDetailsOpen}
               onOpenChange={setVisualDetailsOpen}
               className="border-t border-border/70 pt-4"
@@ -779,8 +793,8 @@ export function ProductReferenceStep({
                   </div>
                 </div>
               </CollapsibleContent>
-            </Collapsible>
-          </div>
+            </Collapsible>}
+          </fieldset>
         </section>
       </div>
 
@@ -798,7 +812,7 @@ export function ProductReferenceStep({
                   aria-hidden="true"
                 />
                 <span className="truncate font-medium text-foreground">
-                  Sản phẩm đã sẵn sàng
+                  {liveMode ? liveMode.needsReview ? 'Cần kiểm tra thông tin' : 'Đã nhập thông tin bắt buộc' : 'Sản phẩm đã sẵn sàng'}
                 </span>
                 <span className="hidden sm:inline text-muted-foreground">
                   · {references.length} ảnh · {product.brand} {product.name}
@@ -824,11 +838,11 @@ export function ProductReferenceStep({
             type="button"
             size="sm"
             data-testid="design-primary-action"
-            disabled={Boolean(liveMode?.busy)}
+            disabled={Boolean(liveMode?.busy || liveMode?.reviewIncomplete)}
             onClick={onContinueToDirection}
             className="h-9 rounded-lg bg-primary px-5 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
           >
-            <span>{liveMode?.busy ? 'Đang xử lý…' : 'Tiếp tục chọn phong cách'}</span>
+            <span>{liveMode?.busy ? 'Đang xử lý…' : liveMode?.actionLabel ?? 'Tiếp tục chọn phong cách'}</span>
             <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

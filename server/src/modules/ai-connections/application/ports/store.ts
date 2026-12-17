@@ -9,6 +9,8 @@ export interface ConnectionUnit {
   insert<K extends keyof Records>(kind: K, value: Records[K]): Promise<void>;
   updateCommand(id: string, value: Partial<CommandRecord>): Promise<void>;
   removeCommand(id: string): Promise<void>;
+  defaultsAvailable(): Promise<boolean>;
+  designAvailable?(): Promise<boolean>;
   assertAdmin(actorId: string): Promise<void>;
   lockProject(projectId: string): Promise<void>;
   projects(query: { q?: string; ownerId?: string; limit: number; after?: { value: string; id: string } }): Promise<ProjectRecord[]>;

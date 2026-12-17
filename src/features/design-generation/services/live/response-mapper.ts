@@ -3,6 +3,7 @@ import type {
   DesignCampaignDto,
   DesignJobDto,
 } from '../../../../api/design-generation';
+import { pending, published } from './asset-access';
 import { SEMANTIC_ROLE_CATALOG } from '../../model/planner';
 import { getCreativeThemeById } from '../../model/theme-registry';
 import type {
@@ -75,22 +76,22 @@ export function mapLiveDeliveryToAssets(input: {
 
   return delivery.assets.map((asset) => {
     const work = workBySlot.get(asset.id);
-    const effectiveState = work?.state ?? asset.jobState;
+    const effectiveState = asset.jobState;
     const mappedStatus = mapWireAssetStatus(effectiveState);
-    const version = asset.current ?? asset.candidate;
+    const version = published(asset) ?? pending(asset);
     const artifact = version?.artifact;
     const artState = artifact ? input.artifactStates[artifact.id] : undefined;
     const status: AssetGenerationStatus =
-      mappedStatus === 'completed' && artState?.error ? 'failed' : mappedStatus;
+      artState?.error ? 'failed' : version ? 'completed' : mappedStatus;
     const roleMeta = resolveRoleLabel(asset.effectiveRole);
     const isFallback = asset.requestedRole !== asset.effectiveRole;
 
     const provenanceLabel = input.isSimulated
-      ? 'SIMULATED Worker output (không phải ảnh FLUX GPU thực)'
-      : 'Live FLUX Worker output — đang chờ duyệt (reviewState: PENDING)';
+      ? 'Ảnh mô phỏng'
+      : 'Kết quả từ máy chủ';
 
     const reviewPendingNote = version?.reviewState === 'PENDING'
-      ? `${provenanceLabel} · Chưa duyệt xuất bản (exportEligible: false).`
+      ? `${provenanceLabel} · Chờ duyệt, chưa thể xuất.`
       : provenanceLabel;
 
     return {
@@ -102,18 +103,18 @@ export function mapLiveDeliveryToAssets(input: {
       description: roleMeta.description,
       status,
       imageUrl: status === 'completed' ? (artState?.objectUrl ?? null) : null,
-      fixtureOrigin: 'custom-product-placeholder',
+      fixtureOrigin: 'server',
       placeholderNote: reviewPendingNote,
       width: artifact?.width ?? 1024,
       height: artifact?.height ?? 1024,
-      format: 'PNG',
+      format: artifact?.mime === 'image/webp' ? 'WebP' : 'PNG',
       // Unreviewed outputs are never automatically export-eligible.
-      includedInExport: Boolean(version?.exportEligible),
-      generationCount: work?.attempt ?? (status === 'completed' ? 1 : 0),
+      includedInExport: Boolean(published(asset)),
+      generationCount: Math.max(version?.version ?? 0, work?.attempt ?? 0),
       lastGeneratedAt: version?.createdAt,
-      errorMessage: artState?.error ?? work?.error?.message,
+      errorMessage: artState?.error ?? (work?.error ? 'Chưa tạo được ảnh này.' : undefined),
       simulationNote: input.isSimulated
-        ? 'Ảnh mô phỏng từ SIMULATED Python mock Worker (chưa chạy FLUX GPU).'
+        ? 'SIMULATED · Chưa chạy trên GPU thật.'
         : undefined,
       isFallback,
       fallbackReason: isFallback
@@ -131,7 +132,7 @@ export function mapLiveJobProgress(
   assets: readonly CampaignAsset[],
 ): DerivedGenerationProgress {
   const total = job?.progress?.total ?? assets.length;
-  const completed = (job?.progress?.ready ?? 0) + (job?.progress?.reviewRequired ?? 0);
+  const completed = job?.progress ? job.progress.ready + job.progress.reviewRequired : assets.filter(a => a.status === 'completed').length;
   const failed = job?.progress?.failed ?? assets.filter(a => a.status === 'failed').length;
   const cancelled = job?.progress?.cancelled ?? assets.filter(a => a.status === 'cancelled').length;
   const pending = job?.progress?.pending ?? assets.filter(a => a.status === 'queued' || a.status === 'generating').length;
@@ -183,7 +184,7 @@ export function mapLiveCampaignSnapshot(
     themeDisplayName: theme.displayName,
     collectionSize: presetCount,
     dimensions: { width: 1024, height: 1024 },
-    includeMarketingContent: false,
+    includeMarketingContent: delivery.settings.includeContent,
     plannedAssets: assets.map(a => ({
       id: a.id,
       roleId: a.roleId,

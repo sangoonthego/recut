@@ -175,8 +175,14 @@ test('AIK-D04: preserve the 4861f52 wire and sources alongside Control Video, De
   const connections = liveRegistry.entries.find(entry => entry.taskId === 'AIC-CONTRACT-01');
   assert.equal(design?.status, 'delivered');
   assert.equal(connections?.status, 'delivered');
-  const successors = [video, design, connections];
-  assert.deepEqual(successors.map(entry => entry.operations.length), [2, 15, 11]);
+  const designBindings = liveRegistry.entries.find(entry => entry.taskId === 'DGA-CONTRACT-01');
+  assert.equal(designBindings?.status, 'delivered');
+  assert.equal(contractDigest(designBindings), 'ec3be9433d0d73edc230927cbfbbaa07abf639c0812e6be435111b19b8479cf1');
+  const defaults = liveRegistry.entries.find(entry => entry.taskId === 'AID-CONTRACT-01');
+  assert.equal(defaults?.status, 'delivered');
+  assert.equal(contractDigest(defaults), '4cf22ed07c9b83ddbf80ccc5436ad1812a5e024ddee3cc1689b960974f5dfeaa');
+  const successors = [video, design, connections, designBindings, defaults];
+  assert.deepEqual(successors.map(entry => entry.operations.length), [2, 15, 11, 4, 4]);
 
   const liveOps = collectOperations(livePublic);
   const baseOps = collectOperations(basePublic);

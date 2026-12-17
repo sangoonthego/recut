@@ -172,6 +172,7 @@ export type CampaignGenerationStatus =
   | 'cancelled';
 
 export type AssetFixtureOrigin =
+  | 'server'
   | 'experiment-botanical-editorial'
   | 'theme-illustrative-placeholder'
   | 'custom-product-placeholder';
@@ -190,7 +191,7 @@ export interface CampaignAsset {
   placeholderNote: string;
   width: number;
   height: number;
-  format: 'PNG' | 'JPEG' | 'SVG';
+  format: 'PNG' | 'JPEG' | 'SVG' | 'WebP';
   includedInExport: boolean;
   generationCount: number;
   lastGeneratedAt?: string;

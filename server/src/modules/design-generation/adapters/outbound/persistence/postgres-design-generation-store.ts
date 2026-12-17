@@ -1426,9 +1426,9 @@ class SqlDesignGenerationTransaction
     return updated.length > 0;
   }
 
-  async insertJob(job: StoredJobRecord): Promise<void> {
+  async insertJob(job: StoredJobRecord): Promise<{ simulated: boolean }> {
     try {
-      await this.trx.insert(designJobs).values({
+      const [accepted] = await this.trx.insert(designJobs).values({
         id: job.id,
         campaignId: job.campaignId,
         generationId: job.generationId,
@@ -1453,7 +1453,8 @@ class SqlDesignGenerationTransaction
         updatedAt: job.updatedAt,
         startedAt: job.startedAt,
         completedAt: job.completedAt,
-      });
+      }).returning({ simulated: designJobs.simulated });
+      return accepted;
     } catch (error) {
       const pg = extractPgError(error);
       if (pg.code === '23505' && pg.constraint?.startsWith('design_jobs_one_active_')) {

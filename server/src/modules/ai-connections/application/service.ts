@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ADAPTER_VERSION, capabilities, ConnectionError, type Capability, type Protocol } from '../domain/model';
-import { bindingColumns, type AuditRecord, type Bindings, type CatalogOutcome, type CommandRecord,
-  type ConfigRecord, type SelectionRecord, type VersionRecord, type TestRecord } from '../domain/records';
+import { ADAPTER_VERSION, DESIGN_ADAPTER_VERSION, designCapabilities, type DesignCapability, capabilities, ConnectionError, type Capability, type Protocol } from '../domain/model';
+import { bindingColumns, type DesignBindings, type DesignConfigRecord, type DesignTestRecord, type AuditRecord, type Bindings, type CatalogOutcome, type CommandRecord,
+  type ConfigRecord, type DefaultWorkflow, type DefaultsRecord, type SelectionRecord, type VersionRecord, type TestRecord } from '../domain/records';
 import type { ConnectionStore, ConnectionUnit } from './ports/store';
 import type { ConnectionCipher } from './ports/cipher';
 import type { ConnectionTransport } from './ports/transport';
@@ -13,8 +13,13 @@ const fail = (status: number, code: string): never => { throw new ConnectionErro
 const first = <T>(rows: T[]): T => rows[0] ?? fail(404, 'NOT_FOUND');
 export const publicVersion = (v: VersionRecord) => ({ id:v.id, connectionId:v.connectionId, revision:v.revision,
   baseUrl:v.baseUrl, protocol:v.protocol, last4:v.last4, createdAt:v.createdAt });
-const bindingsOf = (record?: ConfigRecord): Bindings => ({ product_profile:record?.productProfileSelectionId ?? null,
+const bindingsOf = (record?: ConfigRecord | DefaultsRecord): Bindings => ({ product_profile:record?.productProfileSelectionId ?? null,
   creative_angle:record?.creativeAngleSelectionId ?? null, control_script:record?.controlScriptSelectionId ?? null });
+const designBindingsOf = (record?: DesignConfigRecord | DefaultsRecord): DesignBindings => ({
+  product_understanding: record?.understandingId ?? null,
+  campaign_planner: record?.plannerId ?? null,
+  marketing_content: record?.contentId ?? null,
+});
 const configView = (projectId: string, record?: ConfigRecord) => ({ projectId, revision:record?.revision ?? 0, bindings:bindingsOf(record), updatedAt:record?.createdAt ?? null });
 const scopeDigest=(scope:string)=>createHash('sha256').update(scope).digest('hex');
 function cursor(query: PageQuery, scope: string) {
@@ -40,7 +45,8 @@ export function providerOutcome(status: number): CatalogOutcome {
 export class AiConnectionsService {
   constructor(readonly store: ConnectionStore, private readonly cipher: ConnectionCipher | null,
     private readonly transport: ConnectionTransport, private readonly runner: ModelRunner,
-    private readonly normalizeUrl: (value:string)=>string, private readonly clock=()=>new Date()) {}
+    private readonly normalizeUrl: (value:string)=>string, private readonly clock=()=>new Date(),
+    private readonly designExecutionEnabled = false) {}
   private now() { return this.clock().toISOString(); }
   private requiredCipher() { return this.cipher ?? fail(503,'CREDENTIAL_STORE_DISABLED'); }
   private async read<T>(actor:string, action:(u:ConnectionUnit)=>Promise<T>):Promise<T> {
@@ -199,6 +205,167 @@ export class AiConnectionsService {
       return {id:randomUUID(),selectionId,mode:input.mode,capability:input.capability,result,adapterVersion:ADAPTER_VERSION,maxOutputTokens,testedAt:this.now()};
     },(u,result)=>u.insert('tests',result));
   }
+  private async requireDesign(u: ConnectionUnit) {
+    if (u.designAvailable && !await u.designAvailable()) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+  }
+
+  private designView(projectId: string, record?: DesignConfigRecord) {
+    return {
+      projectId, revision: record?.revision ?? 0, updatedAt: record?.createdAt ?? null,
+      executionEnabled: this.designExecutionEnabled,
+      bindings: designBindingsOf(record),
+    };
+  }
+
+  private async lastDesignTest(u: ConnectionUnit, selectionId: string, capability: DesignCapability) {
+    return (await u.find('designTests', { selectionId, capability },
+      { orderBy: 'testedAt', descending: true, limit: 1 }))[0] ?? null;
+  }
+
+  async getDesignChecks(actor: string, selectionId: string) {
+    return this.read(actor, async u => {
+      await this.requireDesign(u);
+      first(await u.find('selections', { id: selectionId }));
+      return Object.fromEntries(await Promise.all(designCapabilities.map(async capability =>
+        [capability, await this.lastDesignTest(u, selectionId, capability)])));
+    });
+  }
+
+  async testDesignModel(c: WriteContext, selectionId: string, input: {
+    capability: DesignCapability; consentToProviderRequest: true;
+  }) {
+    if (!designCapabilities.includes(input.capability) || input.consentToProviderRequest !== true) fail(422, 'VALIDATION_ERROR');
+    const selection = await this.read(c.actor, async u => {
+      await this.requireDesign(u);
+      return first(await u.find('selections', { id: selectionId }));
+    });
+    if (selection.modelId.length > 128) fail(422, 'AI_MODEL_INCOMPATIBLE');
+    return this.outbound(c, 'designModelTest', selectionId, input, selection.connectionVersionId,
+      async (version, key): Promise<DesignTestRecord> => {
+        const result = await this.runner.test(version, key, selection, 'capability', input.capability, 4096);
+        return { id: randomUUID(), selectionId, capability: input.capability, result,
+          adapterVersion: DESIGN_ADAPTER_VERSION, testedAt: this.now() };
+      }, (u, result) => u.insert('designTests', result));
+  }
+
+  private async verifyDesignBindings(u: ConnectionUnit, bindings: DesignBindings) {
+    for (const capability of designCapabilities) {
+      const selectionId = bindings[capability];
+      if (!selectionId) continue;
+      const model = first(await u.find('selections', { id: selectionId }));
+      if (model.modelId.length > 128) fail(422, 'AI_MODEL_INCOMPATIBLE');
+      const version = first(await u.find('versions', { id: model.connectionVersionId }));
+      this.requiredCipher().open(version);
+      const test = await this.lastDesignTest(u, selectionId, capability);
+      if (test?.result !== 'ok' || test.adapterVersion !== DESIGN_ADAPTER_VERSION
+        || !(Date.parse(test.testedAt) + 86_400_000 > this.clock().getTime())) fail(422, 'AI_CAPABILITY_NOT_VERIFIED');
+    }
+  }
+
+  private async latestDefaults(u: ConnectionUnit, workflow: DefaultWorkflow) {
+    if (!await u.defaultsAvailable()) fail(503, 'AI_DEFAULTS_UNAVAILABLE');
+    if (workflow === 'design') await this.requireDesign(u);
+    const [row] = await u.find('defaults', { workflow }, { orderBy: 'revision', descending: true, limit: 1 });
+    return row;
+  }
+
+  private defaultsView(workflow: DefaultWorkflow, row?: DefaultsRecord) {
+    return {
+      revision: row?.revision ?? 0, updatedAt: row?.createdAt ?? null,
+      executionEnabled: !!this.cipher && (workflow === 'video' || this.designExecutionEnabled),
+      bindings: workflow === 'video' ? bindingsOf(row) : designBindingsOf(row),
+    };
+  }
+
+  getDefaults(actor: string, workflow: DefaultWorkflow) {
+    return this.read(actor, async u => this.defaultsView(workflow, await this.latestDefaults(u, workflow)));
+  }
+
+  putDefaults(c: WriteContext, workflow: DefaultWorkflow, input: {
+    expectedRevision: number; bindings: Bindings | DesignBindings; reason: string;
+  }) {
+    return this.write(c, 'putDefaults', workflow, input, ['defaults:' + workflow], async u => {
+      const current = await this.latestDefaults(u, workflow);
+      if ((current?.revision ?? 0) !== input.expectedRevision) fail(409, 'REVISION_CONFLICT');
+      const { bindings } = input;
+      const video = 'product_profile' in bindings;
+      if (video !== (workflow === 'video')) fail(422, 'VALIDATION_ERROR');
+      if (video) {
+        for (const capability of capabilities) {
+          const id = bindings[capability];
+          if (id) await this.verifySelection(u, id, capability, true);
+        }
+      } else {
+        if (!this.designExecutionEnabled && Object.values(bindings).some(Boolean)) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+        await this.verifyDesignBindings(u, bindings);
+      }
+      // The immutable row records actor, reason and bindings in the same transaction as the replay key.
+      const row: DefaultsRecord = {
+        id: randomUUID(), workflow, revision: input.expectedRevision + 1,
+        reason: input.reason.trim(), updatedBy: c.actor, createdAt: this.now(),
+        productProfileSelectionId: video ? bindings.product_profile : null,
+        creativeAngleSelectionId: video ? bindings.creative_angle : null,
+        controlScriptSelectionId: video ? bindings.control_script : null,
+        understandingId: video ? null : bindings.product_understanding,
+        plannerId: video ? null : bindings.campaign_planner,
+        contentId: video ? null : bindings.marketing_content,
+      };
+      await u.insert('defaults', row);
+      return this.defaultsView(workflow, row);
+    }, 200);
+  }
+
+  async getDesignConfig(actor: string, projectId: string) {
+    return this.read(actor, async u => {
+      await this.requireDesign(u);
+      await u.lockProject(projectId);
+      return this.designView(projectId, (await u.find('designConfigs', { projectId },
+        { orderBy: 'revision', descending: true, limit: 1 }))[0]);
+    });
+  }
+
+  async putDesignConfig(c: WriteContext, projectId: string, input: {
+    expectedRevision: number; bindings: DesignBindings; reason: string;
+  }) {
+    return this.write(c, 'putDesignConfig', projectId, input, [], async u => {
+      await this.requireDesign(u);
+      await u.lockProject(projectId);
+      if (!this.designExecutionEnabled && Object.values(input.bindings).some(Boolean)) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+      const [previous] = await u.find('designConfigs', { projectId }, { orderBy: 'revision', descending: true, limit: 1 });
+      if ((previous?.revision ?? 0) !== input.expectedRevision) fail(409, 'REVISION_CONFLICT');
+      await this.verifyDesignBindings(u, input.bindings);
+      const row: DesignConfigRecord = {
+        id: randomUUID(), projectId, revision: input.expectedRevision + 1, updatedBy: c.actor, createdAt: this.now(),
+        understandingId: input.bindings.product_understanding,
+        plannerId: input.bindings.campaign_planner, contentId: input.bindings.marketing_content,
+      };
+      await u.insert('designConfigs', row);
+      await this.audit(u, c, 'project.config_applied', projectId, input.reason,
+        { module: 'design', revision: row.revision, configId: row.id });
+      return this.designView(projectId, row);
+    }, 200);
+  }
+
+  // The database snapshots a config during admission. Never look up the latest project settings here.
+  async designExecution(jobId: string, projectId: string, capability: DesignCapability) {
+    return this.store.read(async u => {
+      if (u.designAvailable && !await u.designAvailable()) {
+        if (this.designExecutionEnabled) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+        return null;
+      }
+      const [pin] = await u.find('designPins', { jobId });
+      if (!pin) return null;
+      if (pin.projectId !== projectId) fail(404, 'NOT_FOUND');
+      const config = first(await u.find('designConfigs', { projectId, id: pin.configId }));
+      const selectionId = this.designView(projectId, config).bindings[capability];
+      if (!selectionId) return null;
+      if (!this.designExecutionEnabled) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+      const selection = first(await u.find('selections', { id: selectionId }));
+      const version = first(await u.find('versions', { id: selection.connectionVersionId }));
+      return { selection, version, key: this.requiredCipher().open(version), configId: config.id };
+    });
+  }
+
   async listProjects(actor:string,query:PageQuery & {q?:string;ownerId?:string}) {
     const scope=`projects:${query.q??''}:${query.ownerId??''}`,p=cursor(query,scope);
     return this.read(actor,async u=>{

@@ -150,6 +150,34 @@ describe('Supabase access JWT → ReCut public API', () => {
     unsubscribe();
   });
 
+  it('DGA-10 keeps Design and defaults configuration 503 local while other outages still block the workspace', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(json(errorBody('AI_DEFAULTS_UNAVAILABLE'), 503))
+      .mockResolvedValueOnce(json(errorBody('DESIGN_CONFIG_UNAVAILABLE'), 503))
+      .mockResolvedValueOnce(json(errorBody('DESIGN_CONFIG_UNAVAILABLE'), 503))
+      .mockResolvedValueOnce(json(errorBody('SERVICE_UNAVAILABLE', true), 503)));
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+    try {
+      await expect(publicClient('get', '/api/v1/admin/ai-defaults/video', {}))
+        .rejects.toMatchObject({ status: 503, code: 'AI_DEFAULTS_UNAVAILABLE' });
+      await expect(publicClient('get', '/api/v1/admin/ai-projects/{projectId}/design-config', {
+        params: { projectId: '5eab91f3-5887-412f-8ea1-9f304e89657a' },
+      })).rejects.toMatchObject({ status: 503, code: 'DESIGN_CONFIG_UNAVAILABLE' });
+      await expect(publicClient('get', '/api/v1/admin/ai-model-selections/{selectionId}/design-tests', {
+        params: { selectionId: 'model' },
+      })).rejects.toMatchObject({ status: 503, code: 'DESIGN_CONFIG_UNAVAILABLE' });
+      expect(observer).not.toHaveBeenCalled();
+      await expect(publicClient('get', '/api/v1/admin/ai-projects/{projectId}/design-config', {
+        params: { projectId: 'project' },
+      })).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+      expect(observer).toHaveBeenCalledTimes(1);
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({ kind: 'unavailable', status: 503 }));
+      expect(fakeAuth.signOut).not.toHaveBeenCalled();
+    } finally { unsubscribe(); }
+  });
+
   it('drops an A response that arrives after the provider switches to B', async () => {
     let subject = 'user-a';
     fakeAuth.getSession.mockImplementation(async () => ({ subject, expiresAt: 1234567890 }));

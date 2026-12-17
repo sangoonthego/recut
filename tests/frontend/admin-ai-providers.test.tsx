@@ -206,11 +206,15 @@ describe('Mốc A / AIK-FE — Admin AI Providers & Global API Key management', 
     expect(updateButtons.every(btn => (btn as HTMLButtonElement).disabled)).toBe(true);
   });
 
-  it('Managed project list reads public metadata without fake save controls or provider calls', async () => {
+  it('AID-06 defaults open without project metadata, implicit writes or provider calls', async () => {
     const { requests } = mockPublicTransport(r => r.path === '/api/v1/me' ? jsonResponse(adminMe)
-      : r.path === '/api/v1/admin/ai-projects' ? jsonResponse({items:[],nextCursor:null}) : undefined);
+      : r.path === '/api/v1/admin/ai-defaults/video' ? jsonResponse({
+        revision:0, updatedAt:null, executionEnabled:true, bindings:{product_profile:null,creative_angle:null,control_script:null},
+      }) : r.path === '/api/v1/admin/ai-model-selections' ? jsonResponse({items:[],nextCursor:null}) : undefined);
     mountApp('/app/admin/ai/projects');
-    expect(await screen.findByLabelText('Tìm dự án')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Lưu mặc định Video' })).toBeDisabled();
+    expect(screen.queryByLabelText('Tìm dự án')).not.toBeInTheDocument();
+    expect(requests.some(r => r.path.includes('ai-projects'))).toBe(false);
     expect(screen.queryByRole('button', { name: /Áp dụng cho lượt chạy mới/i })).not.toBeInTheDocument();
     expect(requests.filter(r=>r.method==='POST'||r.method==='PUT')).toHaveLength(0);
   });

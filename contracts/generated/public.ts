@@ -1226,6 +1226,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai-projects/{projectId}/design-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the independent Design bindings
+         * @description Active admin only. No-store. Read the independent Design bindings. Revision zero indicates no overrides.
+         */
+        get: operations["readDesignAiConfig"];
+        /**
+         * Replace Design bindings only
+         * @description Active admin only. No-store. Replace Design bindings only. Each selected model requires a successful capability test within 24 hours. Null restores the system default. New jobs only.
+         */
+        put: operations["applyDesignAiConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-model-selections/{selectionId}/design-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the latest compatibility result per Design capability
+         * @description Active admin only. No-store. Read the latest compatibility result per Design capability. No inference.
+         */
+        get: operations["readDesignAiChecks"];
+        put?: never;
+        /**
+         * Explicitly authorize one bounded test using synthetic inputs only
+         * @description Active admin only. No-store. Explicitly authorize one bounded test using synthetic inputs only. May incur a provider charge.
+         */
+        post: operations["testDesignAiModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-defaults/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Video defaults for future projects
+         * @description Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.
+         */
+        get: operations["readVideoAiDefaults"];
+        /**
+         * Replace Video defaults for future projects
+         * @description Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.
+         */
+        put: operations["applyVideoAiDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-defaults/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Design defaults for future projects
+         * @description Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.
+         */
+        get: operations["readDesignAiDefaults"];
+        /**
+         * Replace Design defaults for future projects
+         * @description Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.
+         */
+        put: operations["applyDesignAiDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2268,6 +2364,129 @@ export interface components {
             bindings: components["schemas"]["AiProjectBindings"];
             updatedAt: string | null;
         } & unknown;
+        DesignAiConfig: {
+            /** Format: uuid */
+            projectId: string;
+            revision: number;
+            bindings: {
+                product_understanding: string | null;
+                campaign_planner: string | null;
+                marketing_content: string | null;
+            };
+            updatedAt: string | null;
+            executionEnabled: boolean;
+        };
+        DesignAiConfigInput: {
+            expectedRevision: number;
+            bindings: {
+                product_understanding: string | null;
+                campaign_planner: string | null;
+                marketing_content: string | null;
+            };
+            reason: string;
+        };
+        DesignAiTestInput: {
+            /** @enum {string} */
+            capability: "product_understanding" | "campaign_planner" | "marketing_content";
+            /** @constant */
+            consentToProviderRequest: true;
+        };
+        DesignAiTestResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            selectionId: string;
+            /** @enum {string} */
+            capability: "product_understanding" | "campaign_planner" | "marketing_content";
+            /** @enum {string} */
+            result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "timeout" | "endpoint_blocked" | "protocol_unsupported" | "output_invalid";
+            /** @constant */
+            adapterVersion: "managed-design-v1";
+            /** Format: date-time */
+            testedAt: string;
+        };
+        DesignAiChecks: {
+            product_understanding: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                selectionId: string;
+                /** @enum {string} */
+                capability: "product_understanding" | "campaign_planner" | "marketing_content";
+                /** @enum {string} */
+                result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "timeout" | "endpoint_blocked" | "protocol_unsupported" | "output_invalid";
+                /** @constant */
+                adapterVersion: "managed-design-v1";
+                /** Format: date-time */
+                testedAt: string;
+            } | null;
+            campaign_planner: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                selectionId: string;
+                /** @enum {string} */
+                capability: "product_understanding" | "campaign_planner" | "marketing_content";
+                /** @enum {string} */
+                result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "timeout" | "endpoint_blocked" | "protocol_unsupported" | "output_invalid";
+                /** @constant */
+                adapterVersion: "managed-design-v1";
+                /** Format: date-time */
+                testedAt: string;
+            } | null;
+            marketing_content: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                selectionId: string;
+                /** @enum {string} */
+                capability: "product_understanding" | "campaign_planner" | "marketing_content";
+                /** @enum {string} */
+                result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "timeout" | "endpoint_blocked" | "protocol_unsupported" | "output_invalid";
+                /** @constant */
+                adapterVersion: "managed-design-v1";
+                /** Format: date-time */
+                testedAt: string;
+            } | null;
+        };
+        VideoAiDefaults: {
+            revision: number;
+            bindings: {
+                product_profile: string | null;
+                creative_angle: string | null;
+                control_script: string | null;
+            };
+            updatedAt: string | null;
+            executionEnabled: boolean;
+        };
+        VideoAiDefaultsInput: {
+            expectedRevision: number;
+            bindings: {
+                product_profile: string | null;
+                creative_angle: string | null;
+                control_script: string | null;
+            };
+            reason: string;
+        };
+        DesignAiDefaults: {
+            revision: number;
+            bindings: {
+                product_understanding: string | null;
+                campaign_planner: string | null;
+                marketing_content: string | null;
+            };
+            updatedAt: string | null;
+            executionEnabled: boolean;
+        };
+        DesignAiDefaultsInput: {
+            expectedRevision: number;
+            bindings: {
+                product_understanding: string | null;
+                campaign_planner: string | null;
+                marketing_content: string | null;
+            };
+            reason: string;
+        };
         Id: string;
         DesignWireRevision: number;
         /** @enum {string} */
@@ -7047,6 +7266,797 @@ export interface operations {
                 };
             };
             /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readDesignAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiConfig"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyDesignAiConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAiConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiConfig"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readDesignAiChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiChecks"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testDesignAiModel: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                selectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAiTestInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiTestResult"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request limit exceeded */
+            429: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readVideoAiDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoAiDefaults"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyVideoAiDefaults: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoAiDefaultsInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoAiDefaults"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readDesignAiDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiDefaults"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyDesignAiDefaults: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAiDefaultsInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAiDefaults"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Managed configuration or migration not available. */
             503: {
                 headers: {
                     /** @description Always no-store */

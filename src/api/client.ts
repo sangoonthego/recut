@@ -149,7 +149,15 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
         await assertIdentity(port, subject);
       }
     }
-    publishResult(subject, error);
+    // Design configuration can be unavailable while the authenticated workspace is healthy.
+    // Let the admin panel handle this specific response without changing global auth state.
+    const designConfigUnavailable = error.status === 503 && error.code === 'DESIGN_CONFIG_UNAVAILABLE'
+      && (path === '/api/v1/admin/ai-projects/{projectId}/design-config'
+        || path === '/api/v1/admin/ai-model-selections/{selectionId}/design-tests');
+    const defaultsUnavailable = error.status === 503
+      && (path === '/api/v1/admin/ai-defaults/video' || path === '/api/v1/admin/ai-defaults/design')
+      && ['AI_DEFAULTS_UNAVAILABLE', 'CREDENTIAL_STORE_DISABLED', 'DESIGN_CONFIG_UNAVAILABLE'].includes(error.code);
+    if (!designConfigUnavailable && !defaultsUnavailable) publishResult(subject, error);
     throw error;
   }
 }

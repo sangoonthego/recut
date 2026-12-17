@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -111,10 +112,14 @@ export function AdminAiProvidersPage() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="space-y-1 text-xs leading-relaxed text-text-secondary">
             <p className="font-semibold text-foreground">
-              Quản lý API key dùng chung toàn hệ thống (Mốc A)
+              API key dùng chung cho hệ thống
             </p>
             <p>
-              Thứ tự ưu tiên: <strong>DB mã hóa → .env → Chưa cấu hình</strong>. Job AI mới tự lấy key mới nhất khi bắt đầu mà không cần restart; chọn model và chế độ routing vẫn cấu hình qua biến môi trường máy chủ.
+              Thứ tự ưu tiên: <strong>DB mã hóa → .env → Chưa cấu hình</strong>. Các khóa này dùng cho cấu hình mặc định.
+            </p>
+            <p>
+              Để chọn AI cho Thiết kế quảng cáo, hãy <Link className="font-semibold text-primary hover:underline" to="/app/admin/ai/connections">thêm kết nối và kiểm tra model</Link>,
+              sau đó <Link className="font-semibold text-primary hover:underline" to="/app/admin/ai/projects?module=design">đặt model mặc định cho dự án mới</Link>.
             </p>
           </div>
         </div>
