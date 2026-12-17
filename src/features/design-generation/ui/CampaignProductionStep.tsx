@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -43,7 +43,12 @@ import {
   deriveGenerationProgress,
   normalizeProductionViewMode,
 } from '../model/planner';
-import type { AssetGenerationStatus, CampaignAsset } from '../model/types';
+import type {
+  AssetGenerationStatus,
+  CampaignAsset,
+  CampaignInputSnapshot,
+  DerivedGenerationProgress,
+} from '../model/types';
 import {
   copyMarketingContentToClipboard,
   downloadAssetImage,
@@ -57,10 +62,20 @@ import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
 import { CampaignImageLightbox } from './CampaignImageLightbox';
 import { SocialPostPreview } from './SocialPostPreview';
 
+export interface CampaignProductionStepLiveMode {
+  readonly isBackendMode: boolean;
+  readonly liveBanner: ReactNode;
+  readonly liveAssets: CampaignAsset[];
+  readonly liveSnapshot: CampaignInputSnapshot | null;
+  readonly liveProgress: DerivedGenerationProgress;
+  readonly onCancelLiveJob: () => void;
+}
+
 export interface CampaignProductionStepProps {
   exportDialogOpen: boolean;
   onExportDialogOpenChange: (open: boolean) => void;
   onBackToDirection: () => void;
+  liveMode?: CampaignProductionStepLiveMode;
 }
 
 function AssetStatusBadge({
@@ -152,14 +167,18 @@ export function CampaignProductionStep({
   exportDialogOpen,
   onExportDialogOpenChange,
   onBackToDirection,
+  liveMode,
 }: CampaignProductionStepProps) {
   const customCampaignTitle = useDesignGenerationStore((s) => s.customCampaignTitle);
   const product = useDesignGenerationStore((s) => s.product);
   const references = useDesignGenerationStore((s) => s.references);
   const selectedThemeId = useDesignGenerationStore((s) => s.selectedThemeId);
   const spec = useDesignGenerationStore((s) => s.spec);
-  const snapshot = useDesignGenerationStore((s) => s.snapshot);
-  const assets = useDesignGenerationStore((s) => s.assets);
+  const storeSnapshot = useDesignGenerationStore((s) => s.snapshot);
+  const storeAssets = useDesignGenerationStore((s) => s.assets);
+  const isBackendMode = Boolean(liveMode?.isBackendMode);
+  const snapshot = isBackendMode ? liveMode!.liveSnapshot : storeSnapshot;
+  const assets = isBackendMode ? liveMode!.liveAssets : storeAssets;
   const selectedAssetId = useDesignGenerationStore((s) => s.selectedAssetId);
   const rawViewMode = useDesignGenerationStore((s) => s.productionViewMode);
   const inspectorTab = useDesignGenerationStore((s) => s.inspectorTab);
@@ -225,8 +244,12 @@ export function CampaignProductionStep({
     marketingContent.version,
   ]);
 
-  const progress = useMemo(() => deriveGenerationProgress(assets), [assets]);
-  const exportableAssets = useMemo(() => getExportableAssets(assets), [assets]);
+  const storeProgress = useMemo(() => deriveGenerationProgress(storeAssets), [storeAssets]);
+  const progress = isBackendMode ? liveMode!.liveProgress : storeProgress;
+  const exportableAssets = useMemo(
+    () => (isBackendMode ? [] : getExportableAssets(assets)),
+    [assets, isBackendMode],
+  );
 
   const previewableAssets = useMemo(
     () =>
@@ -410,6 +433,7 @@ export function CampaignProductionStep({
         aria-label="Không gian bộ ảnh quảng cáo"
         className="flex min-w-0 flex-1 flex-col p-4 sm:p-5"
       >
+        {liveMode?.liveBanner}
         {/* Top Studio Toolbar: Gallery | Post Preview + Live Derived Progress */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 pb-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -502,6 +526,10 @@ export function CampaignProductionStep({
                 size="sm"
                 data-testid="cancel-generation-button"
                 onClick={() => {
+                  if (isBackendMode) {
+                    liveMode!.onCancelLiveJob();
+                    return;
+                  }
                   cancelCampaignGeneration();
                   toast('Đã hủy các ảnh đang chờ trong hàng đợi mô phỏng.');
                 }}
@@ -511,7 +539,7 @@ export function CampaignProductionStep({
               </Button>
             )}
 
-            {!isGeneratingCampaign && (progress.failed > 0 || progress.cancelled > 0) && (
+            {!isBackendMode && !isGeneratingCampaign && (progress.failed > 0 || progress.cancelled > 0) && (
               <Button
                 type="button"
                 variant="secondary"
@@ -528,7 +556,7 @@ export function CampaignProductionStep({
         </div>
 
         {/* Stale Inputs Disclosure Banner */}
-        {inputsAreStale && (
+        {!isBackendMode && inputsAreStale && (
           <div
             role="status"
             data-testid="stale-campaign-banner"
@@ -699,7 +727,8 @@ export function CampaignProductionStep({
                         </div>
                         <Switch
                           data-testid={`gallery-export-switch-${asset.roleId}`}
-                          checked={asset.includedInExport}
+                          disabled={isBackendMode}
+                          checked={isBackendMode ? false : asset.includedInExport}
                           onCheckedChange={(checked) =>
                             toggleAssetExportInclusion(asset.id, checked)
                           }
@@ -714,7 +743,12 @@ export function CampaignProductionStep({
                           variant="outline"
                           size="sm"
                           data-testid={`gallery-regenerate-${asset.roleId}`}
-                          disabled={isGeneratingCampaign || asset.status === 'generating'}
+                          disabled={isBackendMode || isGeneratingCampaign || asset.status === 'generating'}
+                          title={
+                            isBackendMode
+                              ? 'Tạo lại từng ảnh sẽ được bật khi API backend tương ứng sẵn sàng.'
+                              : undefined
+                          }
                           onClick={() => {
                             selectAsset(asset.id);
                             void regenerateAsset(asset.id);
@@ -843,6 +877,27 @@ export function CampaignProductionStep({
                 {activeAsset.description}
               </p>
 
+              {activeAsset.isFallback && (
+                <div
+                  data-testid="inspector-fallback-notice"
+                  className="space-y-0.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] text-foreground"
+                >
+                  <p className="font-semibold text-amber-700 dark:text-amber-300">
+                    Vai trò đã được thay thế có xác nhận
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Yêu cầu:</span>{' '}
+                    <strong>{activeAsset.roleId === 'alternate-hero' ? 'Packaging' : activeAsset.shortLabel}</strong>
+                    {' · '}
+                    <span className="text-muted-foreground">Đã tạo:</span>{' '}
+                    <strong>{activeAsset.title}</strong> (<code>{activeAsset.roleId}</code>)
+                  </p>
+                  {activeAsset.fallbackReason && (
+                    <p className="text-muted-foreground">Lý do: {activeAsset.fallbackReason}</p>
+                  )}
+                </div>
+              )}
+
               {activeAsset.status === 'failed' && (
                 <div
                   role="alert"
@@ -931,7 +986,8 @@ export function CampaignProductionStep({
                 <Switch
                   id="asset-export-toggle"
                   data-testid="asset-export-toggle"
-                  checked={activeAsset.includedInExport}
+                  disabled={isBackendMode}
+                  checked={isBackendMode ? false : activeAsset.includedInExport}
                   onCheckedChange={(checked) =>
                     toggleAssetExportInclusion(activeAsset.id, checked)
                   }
@@ -988,6 +1044,12 @@ export function CampaignProductionStep({
                   type="button"
                   variant="secondary"
                   size="sm"
+                  disabled={isBackendMode}
+                  title={
+                    isBackendMode
+                      ? 'Nội dung tiếp thị AI chưa bật ở giai đoạn tích hợp tạm thời.'
+                      : undefined
+                  }
                   onClick={() => setIncludeMarketingContent(true)}
                   className="mt-3 h-8 rounded-lg text-xs font-semibold"
                 >

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from 'react';
+import { useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -71,11 +71,17 @@ const ROLE_ICONS: Record<SemanticAssetRoleId, ComponentType<{ className?: string
   'alternate-hero': Layers,
 };
 
-export interface ArtDirectionStepProps {
-  onBackToProduct: () => void;
+export interface ArtDirectionStepLiveMode {
+  readonly isBackendMode: boolean;
+  readonly eligibilityPanel: ReactNode;
 }
 
-export function ArtDirectionStep({ onBackToProduct }: ArtDirectionStepProps) {
+export interface ArtDirectionStepProps {
+  onBackToProduct: () => void;
+  liveMode?: ArtDirectionStepLiveMode;
+}
+
+export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStepProps) {
   const [searchParams] = useSearchParams();
   const showDevSimControls = searchParams.get('simDebug') === '1';
 
@@ -244,6 +250,7 @@ export function ArtDirectionStep({ onBackToProduct }: ArtDirectionStepProps) {
         data-testid="creative-moodboard"
         className="flex min-w-0 flex-1 flex-col p-4 sm:p-6"
       >
+        {liveMode?.eligibilityPanel}
         <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
@@ -583,7 +590,8 @@ export function ArtDirectionStep({ onBackToProduct }: ArtDirectionStepProps) {
               <Switch
                 id="include-marketing-switch"
                 data-testid="include-marketing-switch"
-                checked={spec.includeMarketingContent}
+                disabled={Boolean(liveMode?.isBackendMode)}
+                checked={liveMode?.isBackendMode ? false : spec.includeMarketingContent}
                 onCheckedChange={setIncludeMarketingContent}
                 className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
               />
