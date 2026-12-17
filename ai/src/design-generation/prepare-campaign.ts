@@ -1,15 +1,22 @@
 import { freeze, GenerationError } from '../generation-preparation/generation-spec';
 import {
-  buildBaselineCampaignPlan,
   evaluateBaselineEligibility,
+  type CampaignDiversityReport,
   type CampaignPlan,
+  type CreativeConcept,
   type CreativeContext,
   type DesignWireEligibility,
   type InvocationEvidence,
   type RequestedRole,
+  type ResolvedCreativeIntent,
+  type UserCreativePreferences,
 } from './baseline-planner';
-import { type EffectiveRole } from './baseline-themes';
-import { compileImagePrompt, compilerInputDigest } from './compiler';
+import { type DesignThemeId, type EffectiveRole } from './baseline-themes';
+import {
+  compileImagePromptWithTrace,
+  compilerInputDigest,
+  type PromptCompilationTrace,
+} from './compiler';
 import {
   designDigest,
   validateDesign,
@@ -18,7 +25,27 @@ import {
   type ImageSpec,
   type WorkerProfile,
 } from './contract';
-import { selectReferences, type AvailableReference } from './references';
+import {
+  evaluatePoolEligibility,
+  type ValidatedProductEvidencePool,
+} from './evidence/evidence-pool';
+import {
+  attachBindingsToCoverageLedger,
+  buildTextualInputCoverage,
+  summarizeCoverageFromAvailableReferences,
+  type FactProvenance,
+  type InputCoverageLedger,
+} from './evidence/input-coverage';
+import type { CampaignValidationResult } from './planning/campaign-validator';
+import { resolveAndValidateCampaignPlan } from './planning/plan-pipeline';
+import type { PlanRepairResult } from './planning/plan-repair';
+import type { ReferenceQualityAdvisory } from './planning/reference-evidence';
+import {
+  selectReferencesWithTrace,
+  type AvailableReference,
+  type ReferenceSelectionTrace,
+} from './references';
+import { getThemeVisualDna } from './theme-dna';
 
 export type BaselineSamplingSettings = Pick<
   CompilerInput['inference'],
@@ -43,6 +70,10 @@ export interface PrepareDesignCampaignInput {
   references: readonly AvailableReference[];
   primaryMediaId: string;
   profile: WorkerProfile;
+  evidencePool?: ValidatedProductEvidencePool;
+  userIntent?: UserCreativePreferences;
+  enableBoundedRepair?: boolean;
+  preferredMediaIds?: readonly string[];
   sampling?: BaselineSamplingSettings;
   size?: { width: number; height: number };
   baseSeed?: number;
@@ -60,6 +91,8 @@ export interface PreparedDesignSlot {
   readonly effectiveRole: EffectiveRole;
   readonly spec: ImageSpec;
   readonly bindings: readonly Binding[];
+  readonly selectionTrace: ReferenceSelectionTrace;
+  readonly compilationTrace: PromptCompilationTrace;
 }
 
 export interface PreparedDesignCampaign {
@@ -72,6 +105,13 @@ export interface PreparedDesignCampaign {
   readonly modelDigest: string;
   readonly workflowDigest: string;
   readonly slots: readonly PreparedDesignSlot[];
+  readonly inputCoverage: InputCoverageLedger;
+  readonly advisories: readonly ReferenceQualityAdvisory[];
+  readonly creativeIntent: ResolvedCreativeIntent;
+  readonly selectedConcepts: readonly CreativeConcept[];
+  readonly diversityReport: CampaignDiversityReport;
+  readonly campaignValidation: CampaignValidationResult;
+  readonly repairReport: PlanRepairResult;
   readonly preparationDigest: string;
 }
 
@@ -104,21 +144,12 @@ function validateSamplingAndSize(options: {
     throw new GenerationError('DESIGN_INFERENCE_INVALID');
   }
 
-  if (
-    !Number.isSafeInteger(baseSeed)
-    || baseSeed < 0
-    || baseSeed + Math.max(assetCount - 1, 0) > MAX_UINT32_SEED
-  ) {
+  if (!Number.isSafeInteger(baseSeed) || baseSeed < 0 || baseSeed + Math.max(assetCount - 1, 0) > MAX_UINT32_SEED) {
     throw new GenerationError('DESIGN_INFERENCE_INVALID');
   }
 
   const targetSize = size ?? profile.sizes[0];
-  if (
-    !targetSize
-    || !profile.sizes.some(
-      supported => supported.width === targetSize.width && supported.height === targetSize.height,
-    )
-  ) {
+  if (!targetSize || !profile.sizes.some(s => s.width === targetSize.width && s.height === targetSize.height)) {
     throw new GenerationError('DESIGN_INFERENCE_INVALID');
   }
 
@@ -130,24 +161,42 @@ function validateSamplingAndSize(options: {
   });
 
   return {
-    sampling: {
-      steps: sampling.steps,
-      guidance: sampling.guidance,
-      sampler: sampling.sampler,
-      scheduler: sampling.scheduler,
-    },
-    size: {
-      width: targetSize.width,
-      height: targetSize.height,
-    },
+    sampling: { steps: sampling.steps, guidance: sampling.guidance, sampler: sampling.sampler, scheduler: sampling.scheduler },
+    size: { width: targetSize.width, height: targetSize.height },
   };
 }
 
+function buildBaseCoverageLedger(
+  context: CreativeContext,
+  references: readonly AvailableReference[],
+  primaryMediaId: string,
+  profile: WorkerProfile,
+  acknowledgedFallbackRoles: readonly RequestedRole[],
+  evidencePool?: ValidatedProductEvidencePool,
+): InputCoverageLedger {
+  if (evidencePool) return evidencePool.coverageLedger;
+  const facts = context.profile.facts;
+  const textual = buildTextualInputCoverage({
+    brand: facts.brand,
+    name: facts.name,
+    category: facts.category,
+    productType: facts.productType,
+    description: facts.summary,
+    confirmedVisualFactFields: context.visualFacts.map(item => item.field),
+    themeId: context.settings.themeId as DesignThemeId,
+    requestedRoles: context.settings.requestedRoles,
+    acknowledgedFallbackRoles,
+    includeContent: context.settings.includeContent,
+    locale: context.settings.locale,
+    platform: context.settings.platform,
+    objective: context.settings.objective,
+  });
+  return summarizeCoverageFromAvailableReferences(references, primaryMediaId, textual, profile.maxReferenceBytes);
+}
+
 /**
- * Pure runtime campaign preparation boundary.
- * Accepts dynamic Product/CreativeContext, optional upstream CampaignPlan (or invokes the
- * deterministic six-theme baseline planner), validated ReferenceMetadata, and WorkerProfile,
- * then reuses selectReferences() and compileImagePrompt() to emit validated ImageGenerationSpecs.
+ * Pure runtime campaign preparation boundary unifying P01 Theme DNA, P02 Evidence & Reference Ranking,
+ * P03 Diversity-Aware Planning & Shared Validation/Repair, and P04 Provider-Neutral Prompt Compiler v2.
  */
 export function prepareDesignCampaign(input: PrepareDesignCampaignInput): PreparedDesignCampaign {
   const context = validateDesign<CreativeContext>('CreativeContext', input.context);
@@ -166,13 +215,22 @@ export function prepareDesignCampaign(input: PrepareDesignCampaignInput): Prepar
     throw new GenerationError('DESIGN_LIMITS_INVALID');
   }
 
-  const eligibilityResult = evaluateBaselineEligibility({
-    requestedRoles: context.settings.requestedRoles,
-    references: input.references,
-    primaryMediaId: input.primaryMediaId,
-    profile,
-    requestedSize: input.size,
-  });
+  const effectiveReferences = input.evidencePool?.availableReferences ?? input.references;
+  const effectivePrimaryMediaId = input.evidencePool?.primaryMediaId ?? input.primaryMediaId;
+  const eligibilityResult = input.evidencePool
+    ? evaluatePoolEligibility({
+      pool: input.evidencePool,
+      requestedRoles: context.settings.requestedRoles,
+      profile,
+      requestedSize: input.size,
+    })
+    : evaluateBaselineEligibility({
+      requestedRoles: context.settings.requestedRoles,
+      references: effectiveReferences,
+      primaryMediaId: effectivePrimaryMediaId,
+      profile,
+      requestedSize: input.size,
+    });
 
   const { sampling, size } = validateSamplingAndSize({
     profile,
@@ -182,75 +240,70 @@ export function prepareDesignCampaign(input: PrepareDesignCampaignInput): Prepar
     assetCount: context.settings.requestedRoles.length,
   });
 
-  let plan: CampaignPlan;
-  let planningProvenance: InvocationEvidence | null = null;
+  const {
+    plan,
+    planningProvenance,
+    creativeIntent,
+    selectedConcepts,
+    diversityReport,
+    campaignValidation,
+    repairReport,
+  } = resolveAndValidateCampaignPlan({
+    context,
+    plan: input.plan,
+    profile,
+    eligibilityResult,
+    acknowledgedFallbackRoles,
+    evidencePool: input.evidencePool,
+    userIntent: input.userIntent,
+    enableBoundedRepair: input.enableBoundedRepair,
+    executionId: input.executionId,
+    startedAt: input.startedAt,
+  });
 
-  if (input.plan !== undefined) {
-    plan = validateDesign<CampaignPlan>('CampaignPlan', structuredClone(input.plan));
-    if (eligibilityResult.hasIneligible) {
-      const reasons = eligibilityResult.eligibility.assignments
-        .filter(entry => entry.status === 'INELIGIBLE')
-        .map(entry => `${entry.requestedRole}:${entry.reason}`);
-      throw new GenerationError('DESIGN_ROLE_INELIGIBLE', false, reasons);
-    }
-    const planMatchesEligibility =
-      plan.assets.length === eligibilityResult.eligibility.assignments.length
-      && plan.assets.every((asset, index) => {
-        const assigned = eligibilityResult.eligibility.assignments[index];
-        return (
-          asset.requestedRole === assigned.requestedRole
-          && asset.effectiveRole === assigned.effectiveRole
-        );
-      });
-    if (!planMatchesEligibility) {
-      throw new GenerationError('DESIGN_PLAN_MISMATCH');
-    }
-  } else {
-    const planned = buildBaselineCampaignPlan({
-      context,
-      eligibility: eligibilityResult,
-      acknowledgedFallbackRoles,
-      executionId: input.executionId,
-      startedAt: input.startedAt,
-    });
-    plan = planned.plan;
-    planningProvenance = planned.provenance;
-  }
+  const themeVisualDna = getThemeVisualDna(context.settings.themeId);
+  const provenanceByMediaId = input.evidencePool
+    ? new Map<string, FactProvenance>(
+      input.evidencePool.coverageLedger.entries.map(entry => [entry.mediaId, entry.evidenceProvenance]),
+    )
+    : undefined;
 
   const baseSeed = input.baseSeed ?? DEFAULT_BASE_SEED;
   const slots: PreparedDesignSlot[] = plan.assets.map((asset, index) => {
-    const bindings = selectReferences({
+    const { bindings, trace: selectionTrace } = selectReferencesWithTrace({
       asset,
-      references: input.references,
-      primaryMediaId: input.primaryMediaId,
+      references: effectiveReferences,
+      primaryMediaId: effectivePrimaryMediaId,
       profile,
       acknowledgedFallbackRoles,
+      preferredMediaIds: input.preferredMediaIds,
+      provenanceByMediaId,
     });
 
     const payload: Omit<CompilerInput, 'inputDigest'> = {
       context,
       plan,
-      bindings,
+      bindings: [...bindings],
       slotId: asset.slotId,
       modelProfileId: profile.id,
       workflowDigest: profile.workflowDigest,
       modelDigest: profile.modelDigest,
-      limits: {
-        maxPromptBytes: profile.maxPromptBytes,
-        maxPromptTokens,
-        constraintsVersion,
-      },
-      inference: {
-        ...sampling,
-        width: size.width,
-        height: size.height,
-        seed: baseSeed + index,
-      },
+      limits: { maxPromptBytes: profile.maxPromptBytes, maxPromptTokens, constraintsVersion },
+      inference: { ...sampling, width: size.width, height: size.height, seed: baseSeed + index },
     };
 
-    const spec = compileImagePrompt(
+    const { spec, trace: compilationTrace } = compileImagePromptWithTrace(
       { ...payload, inputDigest: compilerInputDigest(payload) },
       input.countTokens,
+      {
+        themeVisualDna,
+        evidencePool: input.evidencePool,
+        resolvedCreativeIntent: creativeIntent,
+        validatedConcept: selectedConcepts[index],
+        selectionTrace,
+        campaignValidation,
+        workerProfile: profile,
+      },
     );
 
     return {
@@ -259,8 +312,23 @@ export function prepareDesignCampaign(input: PrepareDesignCampaignInput): Prepar
       effectiveRole: asset.effectiveRole,
       spec,
       bindings: spec.bindings,
+      selectionTrace,
+      compilationTrace,
     };
   });
+
+  const baseLedger = buildBaseCoverageLedger(
+    context,
+    effectiveReferences,
+    effectivePrimaryMediaId,
+    profile,
+    acknowledgedFallbackRoles,
+    input.evidencePool,
+  );
+  const inputCoverage = attachBindingsToCoverageLedger(
+    baseLedger,
+    slots.map(slot => ({ slotId: slot.slotId, effectiveRole: slot.effectiveRole, bindings: slot.bindings })),
+  );
 
   const planDigest = designDigest(plan);
   const unsignedResult = {
@@ -273,12 +341,14 @@ export function prepareDesignCampaign(input: PrepareDesignCampaignInput): Prepar
     modelDigest: profile.modelDigest,
     workflowDigest: profile.workflowDigest,
     slots,
+    inputCoverage,
+    advisories: eligibilityResult.advisories,
+    creativeIntent,
+    selectedConcepts,
+    diversityReport,
+    campaignValidation,
+    repairReport,
   };
 
-  return freeze(
-    structuredClone({
-      ...unsignedResult,
-      preparationDigest: designDigest(unsignedResult),
-    }),
-  );
+  return freeze(structuredClone({ ...unsignedResult, preparationDigest: designDigest(unsignedResult) }));
 }
