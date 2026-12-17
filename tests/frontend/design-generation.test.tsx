@@ -285,7 +285,7 @@ describe('Design Generation simplified 3-step studio workflow inside actual App'
 
     await screen.findByTestId('step-direction-studio');
     expect(window.location.pathname).toBe('/app/design-generation/direction');
-    expect(requests).toEqual([]);
+    expect(requests.map(({ method, path }) => [method, path])).toEqual([['GET', '/api/v1/me']]);
 
     fireEvent.click(screen.getByTestId('design-step-product'));
     await screen.findByTestId('step-product-studio');
@@ -319,7 +319,7 @@ describe('Design Generation simplified 3-step studio workflow inside actual App'
     expect(screen.getByTestId('reference-count-badge')).toHaveTextContent(
       'Đã tải lên 7 ảnh',
     );
-    expect(requests).toEqual([]);
+    expect(requests.map(({ method, path }) => [method, path])).toEqual([['GET', '/api/v1/me']]);
   });
 
   it('assigns unclassified role to new uploads, supports preview/primary/remove & URL revocation, and preserves mock analysis honesty', async () => {
@@ -410,7 +410,7 @@ describe('Design Generation simplified 3-step studio workflow inside actual App'
       expect(screen.getByTestId('design-product-name')).toHaveValue(
         'Custom Essence Mist',
       );
-      expect(requests).toEqual([]);
+      expect(requests.map(({ method, path }) => [method, path])).toEqual([['GET', '/api/v1/me']]);
     } finally {
       Object.defineProperty(URL, 'createObjectURL', {
         configurable: true,
@@ -579,7 +579,7 @@ describe('Design Generation simplified 3-step studio workflow inside actual App'
     expect(screen.getByTestId('export-zip-deferred-notice')).toHaveTextContent(
       /Chưa hỗ trợ/i,
     );
-    expect(requests).toEqual([]);
+    expect(requests.map(({ method, path }) => [method, path])).toEqual([['GET', '/api/v1/me']]);
   });
 
   it('prevents broken lightbox previews on failed assets, skips failed assets in Lightbox navigation, and recovers cleanly', async () => {

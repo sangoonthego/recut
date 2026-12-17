@@ -23,6 +23,14 @@ function runIsolatedCli(options = {}) {
     mkdirSync(join(tempDir, 'contracts/frozen'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/generated'), { recursive: true });
     mkdirSync(join(tempDir, 'contracts/fixtures'), { recursive: true });
+    mkdirSync(join(tempDir, 'contracts/candidates'), { recursive: true });
+    for (const file of [
+      'candidates/design-generation-v1-r1.json', 'fixtures/design-generation-v1.json',
+      'schemas/design-generation-v1.json', 'schemas/design-generation-ai-v1.json',
+      'schemas/design-generation-worker-v1.json', 'openapi/design-generation-ai-v1.json',
+      'openapi/design-generation-worker-v1.json', 'generated/internal-ai-design-generation-ai-v1.ts',
+      'generated/internal-ai-design-generation-worker-v1.ts',
+    ]) copyFileSync(join(root, 'contracts', file), join(tempDir, 'contracts', file));
     copyFileSync(join(root, 'contracts/fixtures/control-script-v1.json'), join(tempDir, 'contracts/fixtures/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-cancellation-v1.1.json'), join(tempDir, 'contracts/frozen/control-script-cancellation-v1.1.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-mvp-v1.2.json'), join(tempDir, 'contracts/frozen/control-script-mvp-v1.2.json'));
@@ -41,6 +49,7 @@ function runIsolatedCli(options = {}) {
     copyFileSync(join(root, 'contracts/schemas/product-media-v1.json'), join(tempDir, 'contracts/schemas/product-media-v1.json'));
     copyFileSync(join(root, 'contracts/schemas/generation-context-export-v1.json'), join(tempDir, 'contracts/schemas/generation-context-export-v1.json'));
     copyFileSync(join(root, 'contracts/schemas/ai-provider-keys-v1.json'), join(tempDir, 'contracts/schemas/ai-provider-keys-v1.json'));
+    copyFileSync(join(root, 'contracts/schemas/ai-connections-v1.json'), join(tempDir, 'contracts/schemas/ai-connections-v1.json'));
     copyFileSync(join(root, 'contracts/delivery-registry.json'), join(tempDir, 'contracts/delivery-registry.json'));
     copyFileSync(join(root, 'contracts/frozen/control-script-v1.json'), join(tempDir, 'contracts/frozen/control-script-v1.json'));
     copyFileSync(join(root, 'contracts/frozen/auth-contract-v1.json'), join(tempDir, 'contracts/frozen/auth-contract-v1.json'));

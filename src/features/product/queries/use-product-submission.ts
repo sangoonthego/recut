@@ -5,10 +5,11 @@ import { publicClient, PublicApiError } from '@/api/client';
 import { productProfileKeys, useCreateProductProfile } from './product-profile-hooks';
 import { supportReference, toUserFacingError } from '@/api/errors';
 import { profileMatchesJob, sameApprovedProfile } from '../api/profile-readiness';
+import { productMediaError, type PendingProductImage } from '../api/product-media';
 
 type Input = components['schemas']['ProductInput'];
 type Created = Awaited<ReturnType<ReturnType<typeof useCreateProductProfile>['mutateAsync']>>;
-type Status = 'idle' | 'submitting' | 'polling' | 'confirming' | 'waiting' | 'retryable' | 'failed' | 'cancelled' | 'error' | 'succeeded';
+type Status = 'idle' | 'submitting' | 'polling' | 'confirming' | 'waiting' | 'retryable' | 'failed' | 'cancelled' | 'error' | 'image-error' | 'succeeded';
 const busyStates: Status[] = ['submitting', 'polling', 'confirming'];
 
 /** Owns one submitted intent and its requests; timeout/navigation never manufacture approval. */
@@ -20,7 +21,7 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
   const active = useRef<AbortController>();
   const contextRef = useRef(context); contextRef.current = context;
   const mounted = useRef(false);
-  const intent = useRef<{ key: string; nonce: string; input: Input; imageFile?: File | null; projectId?: string; created?: Created }>();
+  const intent = useRef<{ key: string; nonce: string; input: Input; priceAmount?: number; image?: PendingProductImage; projectId?: string; created?: Created }>();
   const busy = useRef(false);
   const confirmedCallback = useRef(onConfirmed); confirmedCallback.current = onConfirmed;
   const projectCallback = useRef(onProject); projectCallback.current = onProject;
@@ -30,14 +31,13 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
     return () => { mounted.current = false; active.current?.abort(); busy.current = false; intent.current = undefined; };
   }, [context]);
 
-  async function execute(input?: Input, imageFile?: File | null) {
+  async function execute(input?: Input, image?: PendingProductImage, priceAmount?: number) {
     if (busy.current) return;
     const originalContext = context;
     if (input) {
-      const imageKey = imageFile ? { name: imageFile.name, size: imageFile.size, lastModified: imageFile.lastModified, type: imageFile.type } : null;
-      const key = JSON.stringify({ input, imageKey });
+      const key = JSON.stringify({ input, priceAmount, imageKey: image?.key });
       if (intent.current?.key !== key || status === 'failed' || status === 'cancelled') {
-        intent.current = { key, nonce: crypto.randomUUID(), input, imageFile: imageFile ?? null,
+        intent.current = { key, nonce: crypto.randomUUID(), input, priceAmount, image,
           projectId: intent.current?.projectId ?? intent.current?.created?.project.id };
       }
     }
@@ -54,10 +54,13 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
       const timer = setTimeout(() => { controller.signal.removeEventListener('abort', abort); resolve(); }, 200);
       controller.signal.addEventListener('abort', abort, { once: true });
     });
+    let uploadingImage = false;
     try {
       if (!current.created) {
-        show('submitting', current.imageFile ? 'Đang lưu thông tin và tải ảnh sản phẩm…' : 'Đang lưu thông tin sản phẩm…');
-        const created = await create.mutateAsync({ input: current.input, imageFile: current.imageFile, nonce: current.nonce, signal: controller.signal,
+        show('submitting', 'Đang lưu thông tin sản phẩm…');
+        const created = await create.mutateAsync({ input: current.input, priceAmount: current.priceAmount, image: current.image, nonce: current.nonce, signal: controller.signal,
+          onUploading: () => { uploadingImage = true; show('submitting', 'Đang lưu ảnh sản phẩm…'); },
+          onImageSaved: () => { uploadingImage = false; show('submitting', 'Ảnh đã được lưu. Đang tạo Hồ sơ sản phẩm…'); },
           ...(current.projectId ? { projectId: current.projectId }
             : originalContext !== 'new' && originalContext !== 'demo' ? { projectId: originalContext } : {}),
           onProject: (id) => { assertCurrent(); projectCallback.current?.(id); } });
@@ -104,6 +107,7 @@ export function useProductSubmission(context: string, onConfirmed: (projectId: s
       show('waiting', 'Tiến trình chưa hoàn tất trong thời gian chờ. Công việc vẫn được lưu; hãy kiểm tra lại, không cần tạo dự án mới.');
     } catch (error) {
       if (!isCurrent()) return;
+      if (uploadingImage) { show('image-error', `${productMediaError(error)} Ảnh chưa được xác nhận lưu; hãy thử tải lại ảnh để tiếp tục.`); return; }
       const safe = toUserFacingError(error, 'create-product-profile');
       show('error', [safe.message, supportReference(safe)].filter(Boolean).join(' '));
     } finally { if (active.current === controller) busy.current = false; }

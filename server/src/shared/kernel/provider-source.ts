@@ -6,7 +6,8 @@ export interface ProviderSelection<T> {
 
 export interface ProviderSource<T> {
   readonly simulated: boolean;
-  acquire(): Promise<ProviderSelection<T>>;
+  acquire(jobId?: string): Promise<ProviderSelection<T>>;
+  simulationFor?(jobId: string): Promise<boolean>;
 }
 
 export class ProviderNotConfiguredError extends Error {

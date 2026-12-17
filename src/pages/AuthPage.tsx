@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/app/providers/AppProviders';
 import { safeReturnPath } from '@/infrastructure/auth/supabase-auth';
+import { FadeContent, RECUT_FADE_PRESETS } from '@/shared/ui';
 
 interface BeautySlide {
   id: string;
@@ -210,7 +211,12 @@ export function AuthPage() {
     setSlideProgress(0);
   };
 
-  const enterLocalWorkspace = () => navigate(returnPath, { replace: true });
+  const enterLocalWorkspace = () => {
+    // Local sign-in restores identity synchronously. Update browser history in
+    // this event before the identity boundary remounts the workspace router.
+    void signInWithGoogle(returnPath).catch(() => {});
+    navigate(returnPath, { replace: true });
+  };
   const startGoogleSignIn = () => {
     if (localDemo) { enterLocalWorkspace(); return; }
     void signInWithGoogle(returnPath).catch(() => {});
@@ -225,7 +231,11 @@ export function AuthPage() {
       <div className="relative hidden h-full overflow-hidden rounded-2xl lg:flex lg:w-1/2 bg-black select-none">
         
         {/* Full-bleed media container */}
-        <div className="relative h-full w-full overflow-hidden">
+        <FadeContent
+          {...RECUT_FADE_PRESETS.authShowcase}
+          data-fade-zone="auth-showcase"
+          className="relative h-full w-full overflow-hidden"
+        >
           {BEAUTY_SLIDES.map((slide, idx) => (
             <div
               key={slide.id}
@@ -301,7 +311,7 @@ export function AuthPage() {
             </div>
 
           </div>
-        </div>
+        </FadeContent>
 
       </div>
 
@@ -333,7 +343,11 @@ export function AuthPage() {
         {/* Vertically centered form container */}
         <div className="relative flex w-full flex-1 flex-col items-center justify-center px-6 py-12">
           
-          <div className="flex w-full max-w-[360px] flex-col items-stretch gap-6">
+          <FadeContent
+            {...RECUT_FADE_PRESETS.authForm}
+            data-fade-zone="auth-form"
+            className="flex w-full max-w-[360px] flex-col items-stretch gap-6"
+          >
 
             {/* Brand Logo Link */}
             <Link
@@ -469,7 +483,7 @@ export function AuthPage() {
               This site is protected by reCAPTCHA
             </p>
 
-          </div>
+          </FadeContent>
 
         </div>
 

@@ -1,7 +1,7 @@
 # Phase 3 Preprocessing & Silver Output Contract (V1)
 
 **Contract Version:** `1.0.0` (`PREPROCESSING_SCHEMA_VERSION = "1.0.0"`)
-**Configuration:** [configs/preprocessing.yaml](file:///d:/saves/PBL/PBL6/recut/ai/data-pipeline/configs/preprocessing.yaml)
+**Configuration:** [configs/preprocessing.yaml](../configs/preprocessing.yaml)
 
 ---
 

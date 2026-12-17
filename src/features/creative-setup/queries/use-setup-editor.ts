@@ -41,7 +41,7 @@ export function useSetupEditor() {
 
   // Form model
   const [model, setModel] = useState<CreativeSetupWorkspaceModel>(() => ({
-    ...(isServerSetup ? { platform: 'TikTok', objective: 'Chuyển đổi', format: '9:16', duration: '30s', tone: 'Chuyên nghiệp', language: 'vi' } as const : localCreativeSettings),
+    ...(isServerSetup ? { platform: 'TikTok', objective: 'Chuyển đổi', format: '9:16', duration: '15s', tone: 'Chuyên nghiệp', language: 'vi' } as const : localCreativeSettings),
     cta: isServerSetup ? '' : 'Mua ngay nhận ưu đãi 30%',
     creativeConstraints: isServerSetup ? [] : [...DEFAULT_CREATIVE_CONSTRAINTS],
     claimSafetyConstraints: isServerSetup ? [] : [...DEFAULT_CLAIM_CONSTRAINTS],

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AccountMenu } from '@/app/layouts/AccountMenu';
 import {
   MessageSquare,
   Settings,
@@ -114,14 +115,8 @@ export function RightPanelHeader({ className, isScrolled = false }: RightPanelHe
             </span>
           </button>
 
-          {/* User Profile Avatar */}
-          <div
-            onClick={() => navigate('/app/settings')}
-            title="Hồ sơ người dùng (Ngọc Tuấn)"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-raised text-xs font-bold text-foreground border border-border shadow-2xs cursor-pointer hover:ring-2 hover:ring-primary/20 transition-all ml-1"
-          >
-            NT
-          </div>
+          {/* User Profile Avatar & Account Dropdown */}
+          <AccountMenu triggerClassName="ml-1" />
         </div>
       </header>
 

@@ -81,12 +81,12 @@ export function jobState(state: components['schemas']['JobState'], id = 'project
 export const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-export type RequestRecord = { path: string; method: string; body: unknown; headers: Headers; signal?: AbortSignal | null };
+export type RequestRecord = { path: string; url: string; method: string; body: unknown; headers: Headers; signal?: AbortSignal | null };
 export function requestRecord(url: RequestInfo | URL, init?: RequestInit): RequestRecord {
   const rawBody = init?.body;
   const body = typeof FormData !== 'undefined' && rawBody instanceof FormData
     ? rawBody
     : rawBody ? JSON.parse(String(rawBody)) : undefined;
-  return { path: new URL(String(url), 'http://localhost').pathname, method: init?.method ?? 'GET',
+  return { url: String(url), path: new URL(String(url), 'http://localhost').pathname, method: init?.method ?? 'GET',
     body, headers: new Headers(init?.headers), signal: init?.signal };
 }

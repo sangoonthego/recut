@@ -1070,6 +1070,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Ai Connections
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. List connections without secret access, provider calls or config changes.
+         */
+        get: operations["listAiConnections"];
+        put?: never;
+        /**
+         * create Ai Connection
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Create connection and first immutable encrypted credential version atomically with audit. Does not call provider or bind any project. Missing/invalid master key fails closed.
+         */
+        post: operations["createAiConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-connections/{connectionId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Ai Connection Versions
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Read immutable version metadata. Missing connection404.
+         */
+        get: operations["listAiConnectionVersions"];
+        put?: never;
+        /**
+         * create Ai Connection Version
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Append version using expectedRevision under connection lock, mandatory newly entered key, audit and active-admin recheck. Base URL/key/protocol never mutate old versions or selections. Missing connection404; stale revision409. No provider call.
+         */
+        post: operations["createAiConnectionVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-connection-versions/{versionId}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * discover Ai Connection Models
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Outbound only on explicit POST, never read/save/mount. Shared limit5requests/60s per admin AND connection version across catalog/tests; one in-flight outbound per version. HTTPS public only: canonicalize and reject userinfo/query/fragment/ambiguous encoded traversal; revalidate all DNS/IP destinations and pin validated address to TLS socket, block private/local/reserved/metadata IPv4/IPv6, no redirects. Fixed suffix only; no URLs from upstream body. No automatic retries or fallback. One GET at normalized base prefix + /models,10s,1MiB,500models. Reject incomplete upstream pagination/truncation/invalid schema as upstream_invalid with empty models. Persist safe outcome; no global vendor catalog substitution. HTTP200 outcomes do not prove inference entitlement; missing version404.
+         */
+        post: operations["discoverAiConnectionModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-model-selections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Ai Model Selections
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. List saved models and latest persisted smoke/capability observations. No provider calls; each observation must match exact selection and capability. Never expose generated text.
+         */
+        get: operations["listAiModelSelections"];
+        put?: never;
+        /**
+         * create Ai Model Selection
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Create immutable selection from successful catalog <=24h old and exact listed modelId. Derive connection version/protocol server-side. Missing catalog404, stale catalog409, model absent422. No provider call; saving does not bind any step.
+         */
+        post: operations["createAiModelSelection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-model-selections/{selectionId}/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * test Ai Model Selection
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Outbound only on explicit POST, never read/save/mount. Shared limit5requests/60s per admin AND connection version across catalog/tests; one in-flight outbound per version. HTTPS public only: canonicalize and reject userinfo/query/fragment/ambiguous encoded traversal; revalidate all DNS/IP destinations and pin validated address to TLS socket, block private/local/reserved/metadata IPv4/IPv6, no redirects. Fixed suffix only; no URLs from upstream body. No automatic retries or fallback. Explicit consentToProviderRequest=true acknowledges potentially billable synthetic test. Exactly one inference request via selected protocol,60s,1MiB,maxOutputTokens default1024 bounded128..4096. Never send project content. Smoke ok proves only inference; capability ok requires canonical IO and semantic validators. Persist result and adapter version; no artifact or Job. Missing selection404.
+         */
+        post: operations["testAiModelSelection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Ai Configuration Projects
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Search minimal project metadata (id/name/ownerId) only for selecting configuration target. No project content, prompts, media, snapshots, Job retry/cancel authority. q matches name or exact ID; ownerId filter optional.
+         */
+        get: operations["listAiConfigurationProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-projects/{projectId}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * get Project Ai Config
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Read config; existing unconfigured project yields revision0/all-null bindings/updatedAt null. Unknown project404. No provider call.
+         */
+        get: operations["getProjectAiConfig"];
+        /**
+         * put Project Ai Config
+         * @description Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Apply complete three-capability map under project lock, expectedRevision and active-admin recheck; atomic with audit. Missing project/selection404; stale revision409. Each managed selection requires latest successful exact-capability/current-adapter test <=24h old and usable secret; incompatible/unverified422. No provider call. null explicitly returns that future capability to legacy env routing. Managed enqueue must atomically pin base URL/protocol/adapter/model/key version/config revision; retries/restart/queued Jobs retain snapshot. No managed-to-legacy/fake/model fallback. This contract does not modify public Job DTO or existing Jobs.
+         */
+        put: operations["putProjectAiConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1943,6 +2099,175 @@ export interface components {
          * @enum {string}
          */
         AdminVideoJobsTypeFilterReview: "PRODUCT_PROFILE" | "CREATIVE_ANGLE" | "CONTROL_SCRIPT" | "CONTROL_VIDEO_GENERATION";
+        /** @enum {string} */
+        AiConnectionProtocol: "openai_chat_completions" | "openai_responses";
+        /** @enum {string} */
+        AiConnectionCapability: "product_profile" | "creative_angle" | "control_script";
+        /**
+         * Format: uri
+         * @description Canonical HTTPS public base prefix. No userinfo/query/fragment/backslash. This lexical schema is NOT SSRF protection. Server rejects encoded traversal/separators and non-public IPv4/IPv6/DNS destinations on every request; pins validated DNS to socket, validates TLS hostname, never follows redirects. Append only /models, /chat/completions or /responses; never add a second /v1.
+         */
+        AiConnectionBaseUrl: string;
+        /** @description Write-only, encrypted server-side; never persisted in request logs, idempotency raw bodies or frontend storage. Mandatory re-entry for every connection version. */
+        AiConnectionSecret: string;
+        AiConnectionReason: string;
+        AiConnectionName: string;
+        /** @description Exact opaque upstream ID; never infer protocol/capability or construct URLs from this value. */
+        AiConnectionModelId: string;
+        AiConnectionCreateInput: {
+            name: components["schemas"]["AiConnectionName"];
+            baseUrl: components["schemas"]["AiConnectionBaseUrl"];
+            protocol: components["schemas"]["AiConnectionProtocol"];
+            apiKey: components["schemas"]["AiConnectionSecret"];
+            reason: components["schemas"]["AiConnectionReason"];
+        };
+        AiConnectionVersionInput: {
+            baseUrl: components["schemas"]["AiConnectionBaseUrl"];
+            protocol: components["schemas"]["AiConnectionProtocol"];
+            apiKey: components["schemas"]["AiConnectionSecret"];
+            expectedRevision: number;
+            reason: components["schemas"]["AiConnectionReason"];
+        };
+        /** @description Immutable endpoint/protocol/credential version. No secret retrieval; updating latest does not change existing selections or Jobs. */
+        AiConnectionVersion: {
+            id: components["schemas"]["Id"];
+            connectionId: components["schemas"]["Id"];
+            revision: number;
+            baseUrl: components["schemas"]["AiConnectionBaseUrl"];
+            protocol: components["schemas"]["AiConnectionProtocol"];
+            last4: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AiConnection: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["AiConnectionName"];
+            latestVersion: components["schemas"]["AiConnectionVersion"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Opaque keyset cursor bound to resource and filters. Invalid/mismatched cursor is422. */
+        AiConnectionCursor: string;
+        AiConnectionList: {
+            items: components["schemas"]["AiConnection"][];
+            nextCursor: components["schemas"]["AiConnectionCursor"] | null;
+            storeEnabled: boolean;
+        };
+        AiConnectionVersionList: {
+            items: components["schemas"]["AiConnectionVersion"][];
+            nextCursor: components["schemas"]["AiConnectionCursor"] | null;
+        };
+        AiModelCatalogInput: Record<string, never>;
+        AiCatalogModel: {
+            id: components["schemas"]["AiConnectionModelId"];
+        };
+        /** @description One persisted observation for one immutable connection/key version. One GET /models only,10s,1MiB/500IDs; nonterminal pagination or partial/truncated body is upstream_invalid, not a selectable partial catalog. Listed does not imply inference permission. On failure models is empty. Successful observation must be <=24h old when saving a selection. */
+        AiModelCatalog: {
+            id: components["schemas"]["Id"];
+            connectionVersionId: components["schemas"]["Id"];
+            /** Format: date-time */
+            fetchedAt: string;
+            /** @enum {string} */
+            result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "upstream_invalid" | "timeout" | "endpoint_blocked";
+            models: components["schemas"]["AiCatalogModel"][];
+        } & unknown;
+        /** @description Model must occur in successful catalog no older than24h. Server derives immutable connection version and protocol from catalog, never accepts caller-supplied compatibility flags. */
+        AiModelSelectionInput: {
+            name: components["schemas"]["AiConnectionName"];
+            catalogId: components["schemas"]["Id"];
+            modelId: components["schemas"]["AiConnectionModelId"];
+            reason: components["schemas"]["AiConnectionReason"];
+        };
+        /** @description Explicit potentially billable user action: exactly one provider request,60s/1MiB, synthetic fixture only. No automatic retry, fallback, user prompt or project content. Default1024 output tokens. */
+        AiModelTestInput: {
+            /** @enum {string} */
+            mode: "smoke" | "capability";
+            capability: components["schemas"]["AiConnectionCapability"] | null;
+            /** @constant */
+            consentToProviderRequest: true;
+            /** @default 1024 */
+            maxOutputTokens: number;
+        } & ({
+            /** @constant */
+            mode?: "smoke";
+            capability?: null;
+        } | {
+            /** @constant */
+            mode?: "capability";
+            capability?: components["schemas"]["AiConnectionCapability"];
+        });
+        /** @description Safe persisted observation scoped to exact selection/adapter/capability. No raw provider data. ok for smoke proves only tested inference. ok for capability means canonical schema and semantic fixture validators passed; no future reliability guarantee. */
+        AiModelTestResult: {
+            id: components["schemas"]["Id"];
+            selectionId: components["schemas"]["Id"];
+            /** @enum {string} */
+            mode: "smoke" | "capability";
+            capability: components["schemas"]["AiConnectionCapability"] | null;
+            /** @enum {string} */
+            result: "ok" | "auth_rejected" | "quota_limited" | "upstream_unavailable" | "timeout" | "endpoint_blocked" | "protocol_unsupported" | "output_invalid";
+            /** Format: date-time */
+            testedAt: string;
+            adapterVersion: string;
+            maxOutputTokens: number;
+        } & ({
+            /** @constant */
+            mode?: "smoke";
+            capability?: null;
+        } | {
+            /** @constant */
+            mode?: "capability";
+            capability?: components["schemas"]["AiConnectionCapability"];
+        });
+        /** @description Latest result for each named capability. Non-null value must have mode=capability, matching capability and selectionId. Backend checks these cross-field invariants. */
+        AiModelCapabilityTests: {
+            product_profile: components["schemas"]["AiModelTestResult"] | null;
+            creative_angle: components["schemas"]["AiModelTestResult"] | null;
+            control_script: components["schemas"]["AiModelTestResult"] | null;
+        };
+        /** @description Selection identity/version/model immutable. smokeTest must have mode=smoke and matching selectionId; capabilityTests are separately scoped. New key/base/protocol requires new selection; no latest-version indirection. */
+        AiModelSelection: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["AiConnectionName"];
+            connectionVersionId: components["schemas"]["Id"];
+            modelId: components["schemas"]["AiConnectionModelId"];
+            protocol: components["schemas"]["AiConnectionProtocol"];
+            /** Format: date-time */
+            createdAt: string;
+            smokeTest: components["schemas"]["AiModelTestResult"] | null;
+            capabilityTests: components["schemas"]["AiModelCapabilityTests"];
+        };
+        AiModelSelectionList: {
+            items: components["schemas"]["AiModelSelection"][];
+            nextCursor: components["schemas"]["AiConnectionCursor"] | null;
+        };
+        AiConfigurationProject: {
+            id: components["schemas"]["Id"];
+            name: string;
+            ownerId: components["schemas"]["Id"];
+        };
+        AiConfigurationProjectList: {
+            items: components["schemas"]["AiConfigurationProject"][];
+            nextCursor: components["schemas"]["AiConnectionCursor"] | null;
+        };
+        /** @description Complete replacement map; values are immutable selection IDs. null explicitly uses unchanged legacy env/global-key routing for future jobs only. Only these three capabilities; Setup/Variants/video unavailable. */
+        AiProjectBindings: {
+            product_profile: components["schemas"]["Id"] | null;
+            creative_angle: components["schemas"]["Id"] | null;
+            control_script: components["schemas"]["Id"] | null;
+        };
+        /** @description Atomic revision comparison, bindings update and audit after active-admin recheck. Binding requires latest successful test for exact capability/current adapter, <=24h old, available secret and supported protocol. No smoke-based admission. No auto-probe or inference during save. */
+        AiProjectConfigInput: {
+            expectedRevision: number;
+            bindings: components["schemas"]["AiProjectBindings"];
+            reason: components["schemas"]["AiConnectionReason"];
+        };
+        /** @description Before first apply revision0, updatedAt=null and all bindings null; persisted revisions>=1 have timestamp. Future managed Jobs atomically pin endpoint/protocol/adapter/model/credential version/config revision. Existing queued/running/retried Jobs keep their snapshot. Missing/revoked managed credentials fail closed; no legacy fallback. */
+        AiProjectConfig: {
+            projectId: components["schemas"]["Id"];
+            revision: number;
+            bindings: components["schemas"]["AiProjectBindings"];
+            updatedAt: string | null;
+        } & unknown;
         Id: string;
         DesignWireRevision: number;
         /** @enum {string} */
@@ -5706,6 +6031,1026 @@ export interface operations {
             /** @description Unexpected failure with a safe error envelope. */
             500: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAiConnections: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: components["schemas"]["AiConnectionCursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAiConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConnectionCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Success. New immutable resource created. */
+            201: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnection"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAiConnectionVersions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: components["schemas"]["AiConnectionCursor"];
+            };
+            header?: never;
+            path: {
+                connectionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionVersionList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAiConnectionVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                connectionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConnectionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Success. New immutable resource created. */
+            201: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectionVersion"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    discoverAiConnectionModels: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                versionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelCatalog"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request limit exceeded */
+            429: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAiModelSelections: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: components["schemas"]["AiConnectionCursor"];
+                connectionVersionId?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelSelectionList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAiModelSelection: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelSelectionInput"];
+            };
+        };
+        responses: {
+            /** @description Success. New immutable resource created. */
+            201: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelSelection"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testAiModelSelection: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                selectionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelTestInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelTestResult"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request limit exceeded */
+            429: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAiConfigurationProjects: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: components["schemas"]["AiConnectionCursor"];
+                q?: string;
+                ownerId?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfigurationProjectList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProjectAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProjectConfig"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putProjectAiConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProjectConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Success. Safe metadata/outcome only. */
+            200: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProjectConfig"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Active admin required */
+            403: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict or uncertain request; do not automatically retry outbound work */
+            409: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input or unsupported binding */
+            422: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal error (redacted) */
+            500: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credential store unavailable */
+            503: {
+                headers: {
+                    /** @description Always no-store */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {

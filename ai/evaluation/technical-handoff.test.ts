@@ -168,7 +168,11 @@ test('C1-15: byte inventory snapshots real Uint8Array/Buffer content and rejects
 });
 test('WP4-01: Vietnamese dropper packaging and bilingual slow-motion/luxury translation pass GenerationSpec and Technical Handoff', async () => {
   const { input, row } = p0bCase('A');
-  const viContext = structuredClone(input.context) as Record<string, any>;
+  const viContext = structuredClone(input.context) as {
+    profile: { facts: { summary: string } };
+    setup: { tone: string };
+    approvedScript: { content: { scenes: Array<{ visualDirection: string }> } };
+  };
   viContext.profile.facts.summary = 'Chai serum thủy tinh trụ màu hổ phách 30 mL, nắp ống nhỏ giọt màu đen, nhãn xanh tím.';
   viContext.setup.tone = 'Luxury';
   viContext.approvedScript.content.scenes[0].visualDirection = 'Quay chậm cận cảnh chai thủy tinh hổ phách và ống nhỏ giọt màu đen với ánh sáng studio cao cấp.';

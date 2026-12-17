@@ -1,6 +1,6 @@
 # ReCut Database V1
 
-ReCut now has an executable PostgreSQL 18 physical foundation for the 27-table Beauty/Skincare
+ReCut now has an executable PostgreSQL 18 physical foundation for the 49-table Beauty/Skincare
 Generation and Optimizer domain. PostgreSQL stores business state, metadata, provenance, and
 lineage; media binaries remain outside the database.
 
@@ -9,6 +9,19 @@ lineage; media binaries remain outside the database.
 1. `schema/recut-db-v1.dbml` and `schema/recut-db-v1.sql` document the approved logical model.
 2. `server/src/shared/database/schema.ts` is the desired Drizzle physical model.
 3. `migrations/` is the ordered, immutable deployment ledger.
+
+`AIC-CONTRACT-02` adds the approved nine-table custom AI connection design in
+[`schema/ai-connections-v1.sql`](schema/ai-connections-v1.sql) and
+[`schema/ai-connections-v1.dbml`](schema/ai-connections-v1.dbml), alongside the unchanged
+27-table base. The task records the explicit 2026-11-24 approval and exact hashes.
+This logical addendum is not evidence that its physical migration has been applied.
+
+`AIC-DB-APPLY-01` explicitly authorized and applied forward `0009_ai_connections` to the verified
+Neon shared-dev endpoint `ep-noisy-snow-b36io6e9` / `neondb` on2026-11-26. The ledger then had 10 rows, and
+the first 9 rows and all 27 old-table row counts were unchanged immediately after migration.
+Read-only checks matched the9new tables,76columns and17enabled triggers. No sample keys/configs
+or test Jobs were inserted. A2026-11-27 follow-up preserved intervening legacy project activity;
+it did not roll back business data. Managed mode and credentials depend on the environment.
 
 Under `AIK-CONTRACT-02`, the logical model includes the three AI provider key tables
 (`ai_provider_credentials`, `ai_provider_credential_events`, `ai_provider_health`), physically
@@ -22,8 +35,9 @@ applied. Generate forward-only SQL, then review it manually.
 
 Commit the SQL files together with `migrations/meta/_journal.json` and the schema snapshots.
 These are deployment inputs, not disposable build caches. A fresh clone cannot run the
-Drizzle migrator without the journal. The latest `0008_snapshot.json` is the generated
-baseline for the approved 27-table model, so future generation does not recreate those tables.
+Drizzle migrator without the journal. The shared Drizzle snapshot `0009_snapshot.json` includes 36 tables. The active SQL journal also includes
+`0010_control_video_runtime` and `0011_design_generation_runtime`, which add 13 module-owned tables.
+The application migrator accepts the reviewed legacy checksum for `0009_ai_connections` only at that entry.
 
 ADMIN-DB-01 appends `0006_007_admin_audit_log` as the seventh migration. It adds the
 audit table, two indexes and database append-only triggers for UPDATE/DELETE and TRUNCATE.
@@ -50,7 +64,11 @@ approved metadata; do not reset a populated database or regenerate its historica
 | Controlled variants | `experiments`, `variants`, `variant_validations`, `renders` | 4 |
 | Export | `exports` | 1 |
 | Administration | `admin_audit_log` | 1 |
-| **Total** |  | **24** |
+| Custom AI configuration | `ai_connections`, `ai_connection_versions`, `ai_model_catalogs`, `ai_model_selections`, `ai_model_tests`, `ai_project_configs`, `ai_job_execution_configs`, `ai_connection_commands`, `ai_connection_audit` | 9 |
+| Legacy AI key management | `ai_provider_credentials`, `ai_provider_credential_events`, `ai_provider_health` | 3 |
+| Control Video | `control_video_revocations` | 1 |
+| Design Generation | `design_campaigns`, `design_analyses`, `design_visual_profiles`, `design_pinned_references`, `design_generations`, `design_asset_slots`, `design_jobs`, `design_asset_attempts`, `design_asset_versions`, `design_review_events`, `design_content_versions`, `design_idempotency_keys` | 12 |
+| **Total** |  | **49** |
 
 Drizzle's migration ledger lives in its own `drizzle` schema and is not a business table.
 

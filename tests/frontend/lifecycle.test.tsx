@@ -41,9 +41,10 @@ describe('Timer/listener/object URL ownership', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phát' })); expect(raf).toHaveBeenCalledTimes(1);
     mounted.unmount(); expect(cancel).toHaveBeenCalledWith(77);
   });
-  it('L02 KNOWN_DEFECT FE-DEFECT-012 Variants playing interval is not cleared on route removal', () => {
+  it('L02 FE-DEFECT-012 clears the Variants preview interval on route removal', async () => {
     vi.useFakeTimers(); mockPublicTransport(); const intervals = vi.spyOn(globalThis, 'setInterval');
     const clear = vi.spyOn(globalThis, 'clearInterval'); const mounted = mountApp('/app/projects/demo/variants');
+    await act(async () => { await vi.dynamicImportSettled(); });
     fireEvent.click(screen.getAllByTitle('Xem video preview')[0]);
     const dialog = screen.getByRole('dialog');
     const player = dialog.querySelector('button.absolute.inset-0');
@@ -51,18 +52,18 @@ describe('Timer/listener/object URL ownership', () => {
     const index = intervals.mock.calls.findIndex(call => call[1] === 1000);
     expect(index).toBeGreaterThanOrEqual(0);
     const timer = intervals.mock.results[index].value; mounted.unmount();
-    expect(clear).not.toHaveBeenCalledWith(timer);
-    clearInterval(timer);
+    expect(clear).toHaveBeenCalledWith(timer);
   });
-  it('L03 KNOWN_DEFECT FE-DEFECT-013 Remake writes generated variants after unmount', async () => {
+  it('L03 FE-DEFECT-013 Remake cancels pending generation after unmount', async () => {
     vi.useFakeTimers(); useReCutStore.getState().loadDemo(); useReCutStore.getState().completeAnalysis();
     useReCutStore.setState({ projectMode: 'Optimizer', pipelineStage: 'VARIANTS_READY' });
     mockPublicTransport(); const mounted = mountApp('/app/projects/demo/remake');
+    await act(async () => { await vi.dynamicImportSettled(); });
     fireEvent.click(screen.getByRole('button', { name: /Tạo.*biến thể/ })); mounted.unmount();
     expect(useReCutStore.getState().variants).toHaveLength(0);
     await act(async () => { await vi.advanceTimersByTimeAsync(1800); });
     expect(useReCutStore.getState().pipelineStage).toBe('VARIANTS_READY');
-    expect(useReCutStore.getState().variants).toHaveLength(4);
+    expect(useReCutStore.getState().variants).toHaveLength(0);
   });
   it('L04 VERIFIED_PASS Google initiation cannot simulate login after page removal', async () => {
     const signInWithGoogle = vi.fn().mockResolvedValue(undefined);

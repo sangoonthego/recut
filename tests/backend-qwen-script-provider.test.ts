@@ -1,3 +1,4 @@
+import type { ProviderSource } from '../server/src/shared/kernel/provider-source';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { composeBackend, createFoundationRepository } from '../server/src/app/composition/backend';
@@ -51,7 +52,8 @@ function fixture(t: TestContext) {
   });
   return (settings: NodeJS.ProcessEnv) => {
     const composition = composeBackend(database.db, foundation, settings);
-    return (composition.services.controlScript as unknown as { provider: ScriptProvider }).provider;
+    const { provider } = composition.services.controlScript as unknown as { provider: ProviderSource<ScriptProvider> };
+    return provider.acquire().then(({ primary }) => primary);
   };
 }
 
@@ -62,10 +64,10 @@ function chatResponse(content: string, status = 200) {
   { status, headers: { 'content-type': 'application/json' } });
 }
 
-test('QLE-002: explicit Qwen selection is bounded and requires a nonempty server key', t => {
+test('QLE-002: explicit Qwen selection is bounded and requires a nonempty server key', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected transport'); });
-  const provider = compose(env);
+  const provider = await compose(env);
   assert.equal(provider.descriptor.provider, 'xkiro-qwen');
   assert.equal(provider.descriptor.simulated, false);
   assert.equal(provider.descriptor.model, 'qwen/qwen3.8-omni-flash:free');
@@ -89,7 +91,7 @@ test('QLE-003: Qwen Script passes its frozen output and provenance through the e
     assert.equal(body.model, 'qwen/qwen3.8-omni-flash:free');
     return chatResponse(JSON.stringify(frozenScript.result.content));
   });
-  const provider = compose(env);
+  const provider = await compose(env);
   const snapshot = createScriptSnapshot(frozenScript.input);
   const raw = await provider.generate(snapshot.snapshot);
   const result = createScriptResultBoundary().parseResult(raw, { snapshot, descriptor: provider.descriptor });
@@ -103,7 +105,7 @@ test('QLE-003: Qwen Script passes its frozen output and provenance through the e
 test('QLE-004a: schema-invalid Qwen Script is rejected without a Fake fallback', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse('{}'));
-  const provider = compose(env);
+  const provider = await compose(env);
   await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot),
     (error: unknown) => error instanceof ScriptBoundaryError && error.code === 'AI_SCHEMA_INVALID');
   assert.equal(transport.mock.callCount(), 1);
@@ -112,7 +114,7 @@ test('QLE-004a: schema-invalid Qwen Script is rejected without a Fake fallback',
 test('QLE-004b: Qwen rate-limit failure remains retryable without an automatic network retry', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse('', 429));
-  const provider = compose(env);
+  const provider = await compose(env);
   await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot),
     (error: unknown) => error instanceof ScriptProviderFailure && error.code === 'AI_PROVIDER_ERROR' && error.retryable);
   assert.equal(transport.mock.callCount(), 1);
@@ -123,7 +125,7 @@ test('QLE-004c: schema-valid Qwen output can still fail the unchanged Script sem
   const invalid = structuredClone(frozenScript.result.content);
   invalid.durationSeconds += 1;
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse(JSON.stringify(invalid)));
-  const provider = compose(env);
+  const provider = await compose(env);
   const snapshot = createScriptSnapshot(frozenScript.input);
   const result = await provider.generate(snapshot.snapshot);
   assert.throws(() => createScriptResultBoundary().parseResult(result, { snapshot, descriptor: provider.descriptor }),
@@ -136,7 +138,7 @@ test('QCP-007a: HTTP 503 is retryable provider failure after exactly one transpo
   const transport = t.mock.method(globalThis, 'fetch', async () =>
     new Response(JSON.stringify({ error: { message: 'private upstream details' } }),
       { status: 503, headers: { 'content-type': 'application/json' } }));
-  const provider = compose(env);
+  const provider = await compose(env);
   await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
     assert.ok(error instanceof ScriptProviderFailure);
     assert.equal(error.code, 'AI_PROVIDER_ERROR');
@@ -161,7 +163,7 @@ test('QCP-007b: parsed required/type-invalid content is AI_SCHEMA_INVALID with n
   });
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse(JSON.stringify(invalid)));
-  const provider = compose(env);
+  const provider = await compose(env);
   await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
     assert.ok(error instanceof ScriptBoundaryError);
     assert.equal(error.code, 'AI_SCHEMA_INVALID');
@@ -174,7 +176,7 @@ test('QCP-007b: parsed required/type-invalid content is AI_SCHEMA_INVALID with n
 test('QSM-003: malformed Qwen JSON remains AI_SCHEMA_INVALID after one call', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse('{not-json'));
-  await assert.rejects(compose(env).generate(createScriptSnapshot(frozenScript.input).snapshot),
+  await assert.rejects((await compose(env)).generate(createScriptSnapshot(frozenScript.input).snapshot),
     (error: unknown) => error instanceof ScriptBoundaryError && error.code === 'AI_SCHEMA_INVALID');
   assert.equal(transport.mock.callCount(), 1);
 });
@@ -195,7 +197,7 @@ test('QSD-001: Qwen 429 carries only safe provider metadata through Backend', as
     error: { code: 'rate_limit_exceeded', message: 'private-model-text-and-key' },
   }), { status: 429, headers: { 'content-type': 'application/json',
     'x-request-id': 'req_429_safe', 'retry-after': '17', 'x-private-secret': 'never-store' } }));
-  await assert.rejects(compose(env).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
+  await assert.rejects((await compose(env)).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
     assert.ok(error instanceof ScriptProviderFailure);
     assert.equal(error.code, 'AI_PROVIDER_ERROR');
     assert.equal(error.retryable, true);
@@ -213,7 +215,7 @@ test('QSD-002: Qwen 503 drops forged identifiers and unknown provider code', asy
     error: { code: 'private_code_with_secret', message: 'private-message' },
   }), { status: 503, headers: { 'content-type': 'application/json',
     'x-request-id': 'secret token with spaces', 'retry-after': 'not-a-delay' } }));
-  await assert.rejects(compose(env).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
+  await assert.rejects((await compose(env)).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
     assert.ok(error instanceof ScriptProviderFailure);
     assert.deepEqual(error.diagnostic, { category: 'provider-http-error', httpStatus: 503 });
     return true;
@@ -227,7 +229,7 @@ test('QSD-003: parsed Qwen schema failure retains only frozen field paths and fi
   (invalid.scenes as Array<Record<string, unknown>>)[0].voiceOver = { secret: 'private-value' };
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse(JSON.stringify(invalid)));
-  await assert.rejects(compose(env).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
+  await assert.rejects((await compose(env)).generate(createScriptSnapshot(frozenScript.input).snapshot), (error: unknown) => {
     assert.ok(error instanceof ScriptBoundaryError);
     assert.equal(error.code, 'AI_SCHEMA_INVALID');
     assert.deepEqual(error.diagnostic, { category: 'schema-invalid', finishReason: 'stop',
@@ -243,7 +245,7 @@ test('QSD-004: semantic scene order failure retains a category without issue tex
   const invalid = structuredClone(frozenScript.result.content);
   invalid.scenes[0].order = 9;
   const transport = t.mock.method(globalThis, 'fetch', async () => chatResponse(JSON.stringify(invalid)));
-  const provider = compose(env);
+  const provider = await compose(env);
   const snapshot = createScriptSnapshot(frozenScript.input);
   const raw = await provider.generate(snapshot.snapshot);
   assert.throws(() => createScriptResultBoundary().parseResult(raw,

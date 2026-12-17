@@ -1,5 +1,5 @@
 import type { components, paths } from '../../contracts/generated/public';
-import { publicBinary, publicClient, PublicApiError } from './client';
+import { publicClient, PublicApiError } from './client';
 
 export type DesignCampaignDto = components['schemas']['DesignCampaign'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
@@ -143,7 +143,8 @@ export async function fetchDesignArtifactBlob(
   artifactId: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const blob = await publicBinary('/api/v1/design-artifacts/{artifactId}/content', {
+  const blob = await publicClient('get', '/api/v1/design-artifacts/{artifactId}/content', {
+    responseType: 'blob',
     params: { artifactId },
     signal,
     timeoutMs: 30_000,

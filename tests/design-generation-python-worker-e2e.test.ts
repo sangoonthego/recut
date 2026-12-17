@@ -264,7 +264,7 @@ describe('Unified Design Generation AI + Python FLUX Worker E2E', () => {
       inputDigest: canonicalDigest(compilerWithoutDigest),
     });
 
-    assert.equal(spec.prompt.compilerVersion, 'design-image-compiler.v1');
+    assert.equal(spec.prompt.compilerVersion, 'design-image-compiler.v2');
     assert.equal(spec.slotId, heroSlotId);
     assert.equal(textDigest(spec.prompt.text), spec.prompt.textDigest);
     assert.equal(specDigest(spec), spec.specDigest);

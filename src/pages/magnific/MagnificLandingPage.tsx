@@ -1,5 +1,6 @@
 import React from 'react';
 import { LandingLanguageProvider } from '@/features/landing-language';
+import { FadeContent, RECUT_FADE_PRESETS } from '@/shared/ui';
 import { MagnificNav } from '@/components/magnific/MagnificNav';
 import { MagnificHero } from '@/components/magnific/MagnificHero';
 import { MagnificOnePlace } from '@/components/magnific/MagnificOnePlace';
@@ -29,29 +30,46 @@ export function MagnificLandingPage() {
         {/* 02. Hero Section & Interactive Capability Carousel + Client Logos */}
         <MagnificHero />
 
-        {/* 03. "One place to create anything" Interactive Showcase with 6 Workspaces */}
-        <MagnificOnePlace />
+        {/* Crisp white surface backdrop prevents the dark page wrapper from showing through during editorial section reveals */}
+        <div data-fade-surface="landing-editorial-light" className="w-full bg-white">
+          {/* 03. "One place to create anything" Interactive Showcase with 6 Workspaces */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-one-place">
+            <MagnificOnePlace />
+          </FadeContent>
 
-        {/* 10. "With all the latest models" Multi-Model Grid */}
-        <MagnificModels />
+          {/* 10. "With all the latest models" Multi-Model Grid */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-models">
+            <MagnificModels />
+          </FadeContent>
 
-        {/* 11. "Start simple. Scale when you're ready" Bento Card Workflow Graph */}
-        <MagnificWorkflow />
+          {/* 11. "Start simple. Scale when you're ready" Bento Card Workflow Graph */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-workflow">
+            <MagnificWorkflow />
+          </FadeContent>
 
-        {/* 12. "Pick a tool, start creating" Interactive Tool Catalog */}
-        <MagnificToolSelector />
+          {/* 12. "Pick a tool, start creating" Interactive Tool Catalog */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-tools">
+            <MagnificToolSelector />
+          </FadeContent>
 
-        {/* 13. "From product shot to viral phenomenon" Production Impact Cases */}
-        <MagnificUseCases />
+          {/* 13. "From product shot to viral phenomenon" Production Impact Cases */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-use-cases">
+            <MagnificUseCases />
+          </FadeContent>
 
-        {/* 14. "Made with Magnific" Originals & Festival Film Showcase */}
-        <MagnificOriginals />
+          {/* 14. "Made with Magnific" Originals & Festival Film Showcase */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-originals">
+            <MagnificOriginals />
+          </FadeContent>
 
-        {/* 15. "Team plans built for creative work at scale" Dark Enterprise Studio */}
-        {/* <MagnificEnterprise /> */}
+          {/* 15. "Team plans built for creative work at scale" Dark Enterprise Studio */}
+          {/* <MagnificEnterprise /> */}
 
-        {/* 16. "Plans that cover your needs" Transparent Pricing & FAQ Accordion */}
-        <MagnificPricing />
+          {/* 16. "Plans that cover your needs" Transparent Pricing & FAQ Accordion */}
+          <FadeContent {...RECUT_FADE_PRESETS.lightSection} data-fade-zone="landing-pricing">
+            <MagnificPricing />
+          </FadeContent>
+        </div>
 
         {/* Section anchors for smooth jump links */}
         <div id="creative-suite" className="scroll-mt-20" />

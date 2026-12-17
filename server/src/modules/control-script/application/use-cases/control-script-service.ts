@@ -37,7 +37,7 @@ export class ControlScriptService {
   async generate(ownerId: string, projectId: string, key: string) {
     this.validateGenerationKey(key);
     const { jobId } = await this.repository.accept(projectId, ownerId, key);
-    return { jobId, statusUrl: '/api/v1/jobs/' + jobId, simulated: this.source.simulated };
+    return { jobId, statusUrl: '/api/v1/jobs/' + jobId, simulated: this.source.simulationFor ? await this.source.simulationFor(jobId) : this.source.simulated };
   }
   getState(ownerId: string, projectId: string) {
     return this.repository.getState(projectId, ownerId);
@@ -78,7 +78,7 @@ export class ControlScriptService {
       const expiresAt = startedAt + this.options.timeoutMs;
       const timeout = new Error('Control Script attempt timed out.');
       try {
-        const selection = await this.source.acquire();
+        const selection = await this.source.acquire(job.id);
         const route: ProviderRoute<ScriptProvider> | undefined = selection.routed
           ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
           : undefined;

@@ -1,72 +1,21 @@
 import { useParams } from 'react-router-dom';
 import {
-  Sliders,
-  Info,
-  Check,
   CheckCircle2,
   Sparkles,
-  Shield,
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
-  Plus,
-  X,
   RefreshCw,
   Loader2,
   AlertCircle,
   Save,
-  Tag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { CreativeSetupWorkspaceModel } from '../model/setup-draft';
 import { supportReference, toUserFacingError } from '@/api/errors';
 import { PublicApiError } from '@/api/client';
 import { setupStateMatchesProject } from '../api/setup-readiness';
 import { useSetupEditor } from '../queries/use-setup-editor';
-import { SETUP_NOTES_MAX_LENGTH } from '../api/creative-setup';
-
-// Platform icons
-function TikTokIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19.589 6.686a4.793 4.793 0 0 1-3.77-4.245V2h-3.445v13.672a2.896 2.896 0 0 1-2.887 2.887 2.896 2.896 0 0 1-2.887-2.887 2.896 2.896 0 0 1 2.887-2.887c.294 0 .573.045.836.126V9.421a6.347 6.347 0 0 0-.836-.056A6.34 6.34 0 0 0 3.14 15.704a6.34 6.34 0 0 0 6.347 6.348 6.34 6.34 0 0 0 6.347-6.348V8.307a8.212 8.212 0 0 0 4.755 1.503v-3.124h-1z" />
-    </svg>
-  );
-}
-
-function MetaReelsIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="2" y="2" width="20" height="20" rx="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-    </svg>
-  );
-}
-
-function YouTubeIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-    </svg>
-  );
-}
-
-const TONE_OPTIONS: Array<CreativeSetupWorkspaceModel['tone']> = [
-  'Chuyên nghiệp',
-  'Luxury',
-  'Thân thiện',
-  'Clinical',
-  'Năng động',
-  'Tối giản',
-];
-
-const DURATION_OPTIONS: Array<CreativeSetupWorkspaceModel['duration']> = ['15s', '30s', '45s'];
-const FORMAT_OPTIONS: Array<CreativeSetupWorkspaceModel['format']> = ['9:16', '1:1', '16:9'];
-const OBJECTIVE_OPTIONS: Array<CreativeSetupWorkspaceModel['objective']> = ['Chuyển đổi', 'Nhận biết', 'Click'];
+import { CreativeConfigCard, CreativeConstraintsCard } from '../ui/CreativeSetupBentoCards';
 
 export function CreativeSettingsPage() {
   const { projectId = 'demo' } = useParams();
@@ -147,33 +96,28 @@ function CreativeSettingsWorkspace() {
   const isAngleReady = !isDirty && !isInvalid && Boolean(isServerSetup ? setupState.data?.creativeAngleReady : isApproved);
 
   return (
-    <div className="min-h-screen bg-transparent pb-16">
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-10">
-
-        {/* Stage Eyebrow & Title Area */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary bg-surface-raised px-3 py-1 rounded-full border border-border">
-              Bước 2 / 5 · Generation
-            </span>
-            <h1 data-testid="setup-heading" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
+    <div className="bg-transparent pb-6">
+      <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10">
+        {/* Clean Compact Header (no step pill badge) */}
+        <div className="flex flex-col gap-2.5 pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <h1 data-testid="setup-heading" className="font-heading text-2xl font-bold text-foreground sm:text-[28px]">
               Thiết lập creative
             </h1>
-            <p className="mt-1 text-sm text-text-secondary max-w-2xl">
-              Xác định các ràng buộc, thời lượng, nền tảng và thông điệp hành động trước khi xây dựng góc nội dung.
+            <p className="text-sm text-text-secondary">
+              Xác định ràng buộc, thời lượng, định dạng và CTA trước khi xây dựng góc nội dung.
             </p>
           </div>
 
-          {/* Status and Badges */}
-          <div className="flex flex-wrap items-center gap-2 sm:self-center">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isServerSetup ? (
               <span
                 data-testid="setup-status"
                 className={cn(
-                  'text-xs font-semibold px-3 py-1 rounded-full border flex items-center gap-1.5 shadow-xs',
+                  'flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs',
                   isApproved
-                    ? 'bg-success/10 text-success border-success/20'
-                    : 'bg-warning/10 text-warning border-warning/20'
+                    ? 'border-success/20 bg-success/10 text-success'
+                    : 'border-warning/20 bg-warning/10 text-warning',
                 )}
               >
                 {isApproved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -184,7 +128,7 @@ function CreativeSettingsWorkspace() {
             {isAngleReady ? (
               <span
                 data-testid="angle-ready-badge"
-                className="text-xs font-bold px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5 shadow-xs"
+                className="flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary shadow-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Có thể chọn hướng sáng tạo
@@ -193,453 +137,70 @@ function CreativeSettingsWorkspace() {
           </div>
         </div>
 
-        {/* Creative configuration workspace */}
-        <div className="grid grid-cols-1 gap-6">
-
-          {/* ======================================================== */}
-          {/* Cấu hình creative                                     */}
-          {/* ======================================================== */}
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-              <div className="flex items-center gap-2 pb-4 border-b border-border/80">
-                <Sliders className="h-5 w-5 text-foreground" />
-                <h2 className="text-base font-bold text-foreground">Cấu hình creative</h2>
-              </div>
-
-              <div className="space-y-5 pt-4">
-
-                {/* 1. Tone giọng & Ngôn ngữ */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                  {/* Tone giọng (col-span-7) */}
-                  <div className="md:col-span-7">
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <label className="text-xs font-bold text-foreground">Tone giọng</label>
-                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[...TONE_OPTIONS, ...(TONE_OPTIONS.includes(model.tone as CreativeSetupWorkspaceModel['tone']) ? [] : [model.tone])].map((tone) => {
-                        const isSelected = model.tone === tone;
-                        return (
-                          <button
-                            key={tone}
-                            type="button"
-                            aria-pressed={isSelected}
-                            data-testid={isSelected ? 'setup-tone-current' : undefined}
-                            onClick={() => handleUpdateSetting('tone', tone)}
-                            className={cn(
-                              'relative flex min-h-11 min-w-0 break-all whitespace-normal p-2 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
-                              isSelected
-                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                            )}
-                          >
-                            {tone}
-                            {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                                <Check className="h-2.5 w-2.5 stroke-[3]" />
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Ngôn ngữ & Thời lượng (col-span-5) */}
-                  <div className="md:col-span-5 space-y-4">
-                    {/* Ngôn ngữ */}
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-2.5">
-                        <label className="text-xs font-bold text-foreground">Ngôn ngữ</label>
-                        <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                      </div>
-                      <div className="relative">
-                        <div className="flex h-11 w-full items-center justify-between rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground shadow-sm">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-4 w-5 items-center justify-center rounded text-sm">🇻🇳</span>
-                            <span>{model.language || 'Tiếng Việt'}</span>
-                          </div>
-                          <ChevronDown className="h-4 w-4 text-text-secondary" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Thời lượng video */}
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-2.5">
-                        <label id="setup-duration-label" className="text-xs font-bold text-foreground">Thời lượng video</label>
-                        <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                        {isServerSetup && (
-                          <button type="button" data-testid="setup-duration-clear" aria-label="Bỏ chọn thời lượng"
-                            disabled={!model.duration} onClick={() => handleUpdateSetting('duration', '')}
-                            className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
-                        )}
-                      </div>
-                      <div role="group" data-testid="setup-duration-group" aria-labelledby="setup-duration-label"
-                        aria-invalid={Boolean(fieldErrors.duration)} aria-describedby={fieldErrors.duration ? 'setup-duration-error' : undefined}
-                        className={cn('grid grid-cols-3 gap-2', fieldErrors.duration && 'rounded-xl ring-1 ring-destructive')}>
-                        {[...DURATION_OPTIONS, ...(!model.duration || DURATION_OPTIONS.includes(model.duration) ? [] : [model.duration])].map((dur) => {
-                          const isSelected = model.duration === dur;
-                          return (
-                            <button
-                              key={dur}
-                              type="button"
-                              aria-pressed={isSelected}
-                              data-testid={isSelected ? 'setup-duration-current' : undefined}
-                              onClick={() => handleUpdateSetting('duration', dur)}
-                              className={cn(
-                                'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
-                                isSelected
-                                  ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                                  : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                              )}
-                            >
-                              {dur}
-                              {isSelected && (
-                                <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                </div>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {fieldErrors.duration && <p id="setup-duration-error" data-testid="setup-duration-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.duration}</p>}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Định dạng & Mục tiêu */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                  {/* Định dạng */}
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <label className="text-xs font-bold text-foreground">Định dạng</label>
-                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {FORMAT_OPTIONS.map((fmt) => {
-                        const isSelected = model.format === fmt;
-                        return (
-                          <button
-                            key={fmt}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => handleUpdateSetting('format', fmt)}
-                            className={cn(
-                              'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
-                              isSelected
-                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                            )}
-                          >
-                            {fmt}
-                            {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                                <Check className="h-2.5 w-2.5 stroke-[3]" />
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Mục tiêu */}
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <label id="setup-objective-label" className="text-xs font-bold text-foreground">Mục tiêu</label>
-                      <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                      {isServerSetup && (
-                        <button type="button" data-testid="setup-objective-clear" aria-label="Bỏ chọn mục tiêu"
-                          disabled={!model.objective} onClick={() => handleUpdateSetting('objective', '')}
-                          className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
-                      )}
-                    </div>
-                    <div role="group" data-testid="setup-objective-group" aria-labelledby="setup-objective-label"
-                      aria-invalid={Boolean(fieldErrors.objective)} aria-describedby={fieldErrors.objective ? 'setup-objective-error' : undefined}
-                      className={cn('grid grid-cols-3 gap-2', fieldErrors.objective && 'rounded-xl ring-1 ring-destructive')}>
-                      {OBJECTIVE_OPTIONS.map((obj) => {
-                        const isSelected = model.objective === obj;
-                        return (
-                          <button
-                            key={obj}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => handleUpdateSetting('objective', obj)}
-                            className={cn(
-                              'relative flex h-11 items-center justify-center rounded-xl border text-xs font-semibold transition-all cursor-pointer',
-                              isSelected
-                                ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                                : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                            )}
-                          >
-                            {obj}
-                            {isSelected && (
-                              <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                                <Check className="h-2.5 w-2.5 stroke-[3]" />
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {fieldErrors.objective && <p id="setup-objective-error" data-testid="setup-objective-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.objective}</p>}
-                  </div>
-                </div>
-
-                {/* 3. Nền tảng */}
-                <div className="pt-1">
-                  <div className="flex items-center gap-1.5 mb-2.5">
-                    <label id="setup-platform-label" className="text-xs font-bold text-foreground">Nền tảng</label>
-                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                    {isServerSetup && (
-                      <button type="button" data-testid="setup-platform-clear" aria-label="Bỏ chọn nền tảng"
-                        disabled={!model.platform} onClick={() => handleUpdateSetting('platform', '')}
-                        className="ml-auto text-xs text-text-secondary underline underline-offset-2 disabled:opacity-50">Bỏ chọn</button>
-                    )}
-                  </div>
-                  <div role="group" data-testid="setup-platform-group" aria-labelledby="setup-platform-label"
-                    aria-invalid={Boolean(fieldErrors.platform)} aria-describedby={fieldErrors.platform ? 'setup-platform-error' : undefined}
-                    className={cn('grid grid-cols-1 sm:grid-cols-3 gap-2.5', fieldErrors.platform && 'rounded-xl ring-1 ring-destructive')}>
-                    {/* TikTok */}
-                    <button
-                      type="button"
-                      aria-pressed={model.platform === 'TikTok'}
-                      onClick={() => handleUpdateSetting('platform', 'TikTok')}
-                      className={cn(
-                        'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
-                        model.platform === 'TikTok'
-                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                      )}
-                    >
-                      <TikTokIcon className="h-5 w-5 text-foreground" />
-                      <span className="text-xs font-bold">TikTok</span>
-                      {model.platform === 'TikTok' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-
-                    {/* Meta Reels */}
-                    <button
-                      type="button"
-                      aria-pressed={model.platform === 'Meta Reels'}
-                      onClick={() => handleUpdateSetting('platform', 'Meta Reels')}
-                      className={cn(
-                        'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
-                        model.platform === 'Meta Reels'
-                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                      )}
-                    >
-                      <MetaReelsIcon className="h-5 w-5 text-foreground" />
-                      <span className="text-xs font-bold">Meta Reels</span>
-                      {model.platform === 'Meta Reels' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-
-                    {/* YouTube Shorts */}
-                    <button
-                      type="button"
-                      aria-pressed={model.platform === 'YouTube Shorts'}
-                      onClick={() => handleUpdateSetting('platform', 'YouTube Shorts')}
-                      className={cn(
-                        'relative flex h-13 items-center justify-center gap-2.5 rounded-xl border font-semibold transition-all py-3 cursor-pointer',
-                        model.platform === 'YouTube Shorts'
-                          ? 'border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card bg-white dark:bg-card text-primary shadow-xs font-bold ring-1 ring-primary/20'
-                          : 'border-border/80 bg-white dark:bg-card text-foreground-secondary hover:border-primary/40 hover:bg-white dark:hover:bg-card hover:text-foreground hover:shadow-xs'
-                      )}
-                    >
-                      <YouTubeIcon className="h-5 w-5 text-foreground" />
-                      <span className="text-xs font-bold">YouTube Shorts</span>
-                      {model.platform === 'YouTube Shorts' && (
-                        <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-                  </div>
-                  {fieldErrors.platform && <p id="setup-platform-error" data-testid="setup-platform-error" role="alert" className="mt-2 text-xs text-destructive">{fieldErrors.platform}</p>}
-                </div>
-
-                {/* 4. Call to Action (CTA) */}
-                <div className="pt-2 border-t border-border/80">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <label className="text-xs font-bold text-foreground">Lời kêu gọi hành động (CTA)</label>
-                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                  </div>
-                  <Input
-                    data-testid="setup-cta-input"
-                    value={model.cta ?? ''}
-                    onChange={(e) => handleUpdateSetting('cta', e.target.value)}
-                    placeholder="Ví dụ: Mua ngay để nhận ưu đãi 30%..."
-                    className="h-10 rounded-xl text-xs"
-                  />
-                </div>
-
-                {/* 5. Ràng buộc sáng tạo (Creative Constraints) */}
-                <div className="pt-2 border-t border-border/80">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-foreground">Ràng buộc sáng tạo</label>
-                    <span className="text-[11px] text-text-secondary">{model.creativeConstraints?.length ?? 0} ràng buộc</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mb-2.5">
-                    {(model.creativeConstraints ?? []).map((constraint, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground"
-                      >
-                        <Tag className="h-3 w-3 text-primary" />
-                        {constraint}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCreativeConstraint(idx)}
-                          className="ml-1 text-text-secondary hover:text-foreground cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      value={newCreativeConstraint}
-                      onChange={(e) => setNewCreativeConstraint(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCreativeConstraint(); } }}
-                      placeholder="Thêm ràng buộc sáng tạo mới..."
-                      className="h-9 rounded-xl text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddCreativeConstraint}
-                      className="h-9 shrink-0 gap-1 rounded-xl text-xs"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Thêm
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 6. Ràng buộc an toàn & cam kết (Claim Constraints) */}
-                <div className="pt-2 border-t border-border/80">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-foreground">Ràng buộc tuyên bố & an toàn (Claim Safety)</label>
-                    <span className="text-[11px] text-text-secondary">{model.claimSafetyConstraints?.length ?? 0} ràng buộc</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mb-2.5">
-                    {(model.claimSafetyConstraints ?? []).map((claim, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground"
-                      >
-                        <Shield className="h-3 w-3 text-emerald-500" />
-                        {claim}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveClaimConstraint(idx)}
-                          className="ml-1 text-text-secondary hover:text-foreground cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      value={newClaimConstraint}
-                      onChange={(e) => setNewClaimConstraint(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddClaimConstraint(); } }}
-                      placeholder="Thêm ràng buộc an toàn/tuyên bố..."
-                      className="h-9 rounded-xl text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddClaimConstraint}
-                      className="h-9 shrink-0 gap-1 rounded-xl text-xs"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Thêm
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 7. Ghi chú & Yêu cầu riêng */}
-                <div className="pt-2 border-t border-border/80">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <label htmlFor="setup-notes-input" className="text-xs font-bold text-foreground">Ghi chú & Yêu cầu định hướng</label>
-                    <Info className="h-3.5 w-3.5 text-text-secondary/60" />
-                  </div>
-                  <Textarea
-                    id="setup-notes-input"
-                    data-testid="setup-notes-input"
-                    aria-invalid={Boolean(fieldErrors.notes)}
-                    aria-describedby={fieldErrors.notes ? 'setup-notes-count setup-notes-error' : 'setup-notes-count'}
-                    value={model.notes ?? ''}
-                    onChange={(e) => handleUpdateSetting('notes', e.target.value)}
-                    placeholder="Ví dụ: Tập trung vào hiệu quả cấp ẩm mùa hanh khô, nhấn mạnh chất kem thẩm thấu nhanh..."
-                    className={cn('min-h-[72px] rounded-xl text-xs resize-none', fieldErrors.notes && 'border-destructive focus-visible:ring-destructive')}
-                  />
-                  <p id="setup-notes-count" className="mt-2 text-xs text-text-secondary">{[...(model.notes ?? '')].length.toLocaleString('vi-VN')} / {SETUP_NOTES_MAX_LENGTH.toLocaleString('vi-VN')} ký tự</p>
-                  {fieldErrors.notes && <p id="setup-notes-error" data-testid="setup-notes-error" role="alert" className="mt-1 text-xs text-destructive">{fieldErrors.notes}</p>}
-                </div>
-
-              </div>
-            </div>
+        {/* Balanced 2-Column Bento Grid */}
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <CreativeConfigCard
+              model={model}
+              isServerSetup={isServerSetup}
+              fieldErrors={fieldErrors}
+              onUpdate={handleUpdateSetting}
+            />
           </div>
 
+          <div className="lg:col-span-5">
+            <CreativeConstraintsCard
+              model={model}
+              fieldErrors={fieldErrors}
+              newCreativeConstraint={newCreativeConstraint}
+              setNewCreativeConstraint={setNewCreativeConstraint}
+              newClaimConstraint={newClaimConstraint}
+              setNewClaimConstraint={setNewClaimConstraint}
+              onAddCreative={handleAddCreativeConstraint}
+              onRemoveCreative={handleRemoveCreativeConstraint}
+              onAddClaim={handleAddClaimConstraint}
+              onRemoveClaim={handleRemoveClaimConstraint}
+              onNotesChange={(val) => handleUpdateSetting('notes', val)}
+            />
+          </div>
         </div>
 
-        {/* ======================================================== */}
-        {/* BOTTOM ACTIONS (In-flow directly on the page canvas)    */}
-        {/* ======================================================== */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border/80">
+        {/* Bottom Action Bar */}
+        <div className="mt-5 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row">
           <Button
             variant="outline"
-            onClick={() => navigate(isServerSetup ? `/app/projects/${projectId}/product` : '/app/projects/demo/upload')}
-            className="h-10 gap-2 rounded-xl border-border bg-surface px-5 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-interactive cursor-pointer"
+            onClick={() => navigate(`/app/projects/${projectId}/product`)}
+            className="h-11 cursor-pointer gap-2 rounded-xl border-border bg-surface px-5 text-sm font-semibold text-foreground shadow-sm hover:bg-surface-interactive"
           >
             <ArrowLeft className="h-4 w-4" />
             Quay lại Sản phẩm
           </Button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             {isServerSetup ? (
-              <>
-                <Button
-                  data-testid="setup-save-draft"
-                  variant="outline"
-                  onClick={handleSaveDraft}
-                  disabled={isInvalid || saveSetup.isPending || confirmSetup.isPending || (model.status === 'approved' && !isDirty)}
-                  className="h-10 gap-2 rounded-xl border-border bg-surface px-4 text-xs font-semibold text-foreground shadow-sm hover:bg-surface-interactive cursor-pointer"
-                >
-                  {saveSetup.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Lưu bản nháp
-                </Button>
-
-
-              </>
+              <Button
+                data-testid="setup-save-draft"
+                variant="outline"
+                onClick={handleSaveDraft}
+                disabled={isInvalid || saveSetup.isPending || confirmSetup.isPending || (model.status === 'approved' && !isDirty)}
+                className="h-11 cursor-pointer gap-2 rounded-xl border-border bg-surface px-5 text-sm font-semibold text-foreground shadow-sm hover:bg-surface-interactive"
+              >
+                {saveSetup.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Lưu bản nháp
+              </Button>
             ) : null}
 
             <Button
               data-testid="setup-continue"
               disabled={isInvalid || saveSetup.isPending || confirmSetup.isPending}
               onClick={handleContinue}
-              className="h-auto min-h-11 gap-2 whitespace-normal rounded-xl bg-primary hover:bg-primary-hover active:bg-primary-active px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm cursor-pointer"
+              className="h-11 cursor-pointer gap-2 whitespace-normal rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary-hover active:bg-primary-active"
             >
               {(saveSetup.isPending || confirmSetup.isPending) ? 'Đang xác nhận…' : 'Xác nhận thiết lập & tiếp tục'}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
-
       </div>
     </div>
   );

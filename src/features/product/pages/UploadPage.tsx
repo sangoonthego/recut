@@ -16,19 +16,17 @@ import {
   ShieldCheck,
   HelpCircle,
   AlertCircle,
-  ChevronDown,
-  ChevronUp,
   RotateCcw,
-  Plus,
-  X,
-  Upload,
 } from 'lucide-react';
 import { useReCutStore } from '@/store/useReCutStore';
-import { demoNuviaProductAnalysis } from '@/data/demoGeneration';
+import {
+  buildDemoProductProfile,
+  createEmptyManualForm,
+  demoNuviaProductAnalysis,
+  type DemoProductDraft,
+} from '@/data/demoGeneration';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { ProductAnalysisModal } from '@/components/projects/ProductAnalysisModal';
 import {
   Dialog,
@@ -41,7 +39,10 @@ import {
 import { toast } from 'sonner';
 import { useProductSubmission } from '../queries/use-product-submission';
 import { secureSourceUrl, validateProductDraft } from '../model/product-draft';
+import { parseVndAmount } from '../model/vnd-price';
 import { productInputFromDraft } from '../api/product-input';
+import type { PendingProductImage } from '../api/product-media';
+import { ProductCoreFormCard, ProductSignalsMediaCard } from '../ui/ProductUploadBentoCards';
 
 const pipelineSteps = [
   { step: '01', icon: FileText, title: 'Đọc nội dung trang', desc: 'Trích xuất tiêu đề, mô tả, giá, thông tin cơ bản' },
@@ -102,6 +103,8 @@ export function UploadPage() {
   const [, setSearch] = useSearchParams();
   const setProjectMode = useReCutStore((state) => state.setProjectMode);
   const setCurrentStep = useReCutStore((state) => state.setCurrentStep);
+  const demoProductDraft = useReCutStore((state) => state.demoProductDraft);
+  const setDemoProductDraft = useReCutStore((state) => state.setDemoProductDraft);
 
   // Mode Selection: 'link' (Nhập từ liên kết) vs 'manual' (Nhập thủ công)
   const linkImportEnabled = import.meta.env.VITE_PRODUCT_LINK_IMPORT === 'true';
@@ -116,38 +119,21 @@ export function UploadPage() {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
 
   // Mode B: Manual Entry States
-  const [manualForm, setManualForm] = useState({
-    name: '',
-    brand: '',
-    category: '',
-    family: 'Skincare' as 'Skincare' | 'Cosmetics',
-    price: '',
-    targetAudience: '',
-    description: '',
-    benefits: [] as string[],
-    ingredients: [] as string[],
-    claims: [] as string[],
-    selectedImage: demo ? '/mock-media/generation/nuvia-cream.jpg' : '',
-    customImageUrl: '',
-  });
+  // Demo drafts persist in Zustand across Step 1 ↔ Step 2 navigation; real projects stay isolated & fresh.
+  const [localManualForm, setLocalManualForm] = useState<DemoProductDraft>(() => createEmptyManualForm(false));
+  const manualForm = demo ? demoProductDraft : localManualForm;
+  const setManualForm = demo ? setDemoProductDraft : setLocalManualForm;
 
   // Tag input temporary values
   const [benefitInput, setBenefitInput] = useState('');
   const [ingredientInput, setIngredientInput] = useState('');
   const [claimInput, setClaimInput] = useState('');
 
-  // Progressive disclosure toggle for advanced manual details
-  const [showAdvancedDetails, setShowAdvancedDetails] = useState(false);
-
   // Form validation errors
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
-  const previewObjectUrlRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => () => {
-    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
-  }, []);
+  const [pendingImage, setPendingImage] = useState<PendingProductImage>();
   const submission = useProductSubmission(projectId, (id) => {
     setAnalysisComplete(true);
     toast.success('Hồ sơ sản phẩm đã được xác nhận. Chuyển sang Thiết lập creative.');
@@ -158,7 +144,7 @@ export function UploadPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    if (!file.type.startsWith('image/')) {
       toast.error('Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP).');
       return;
     }
@@ -168,16 +154,13 @@ export function UploadPage() {
       return;
     }
 
-    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
     const objectUrl = URL.createObjectURL(file);
-    previewObjectUrlRef.current = objectUrl;
-    setSelectedImageFile(file);
     setManualForm((prev) => ({
       ...prev,
       customImageUrl: objectUrl,
       selectedImage: objectUrl,
     }));
-    toast.success(`Đã chọn ảnh "${file.name}" — sẽ được lưu khi tạo dự án.`);
+    toast.success(`Đã chọn ảnh "${file.name}" để xem trước trong demo.`);
   };
 
   // Set mode to generation & step 1
@@ -317,9 +300,6 @@ export function UploadPage() {
   // Reset manual form
   const handleResetManualForm = () => {
     if (url === verifiedProductSource) setUrl('');
-    if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
-    setSelectedImageFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setManualForm({
       name: '',
       brand: '',
@@ -342,7 +322,11 @@ export function UploadPage() {
   const handleManualSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    if (demo) { await handleAnalysisComplete(); return; }
+    if (demo) {
+      useReCutStore.getState().setProductProfile(buildDemoProductProfile(manualForm));
+      navigate('/app/projects/demo/product?review=legacy');
+      return;
+    }
     const errors = validateProductDraft(manualForm, url.trim() || undefined);
 
     if (Object.keys(errors).length > 0) {
@@ -351,54 +335,79 @@ export function UploadPage() {
       return;
     }
 
-    await submission.submit(productInputFromDraft(manualForm, url.trim() || undefined), selectedImageFile);
+    await submission.submit(
+      productInputFromDraft(manualForm, url.trim() || undefined),
+      pendingImage,
+      parseVndAmount(manualForm.price),
+    );
   };
 
   return (
-    <div className="relative min-w-0 w-full bg-transparent min-h-full pb-16 overflow-hidden">
-      {/* Decorative Brand Typography matching Image 3 */}
-      <div className="pointer-events-none absolute top-4 right-6 lg:right-10 select-none hidden sm:block text-right">
-        <div className="text-[9px] font-bold tracking-[0.3em] text-muted-foreground/75 uppercase leading-relaxed font-mono">
-          B E A U T Y<br />I D E A S<br />T H A T<br />C O N V E R T
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 select-none hidden lg:block text-right pr-4">
-        <div className="font-serif italic text-primary/30 transform rotate-6">
-          <span className="block text-3xl leading-tight">Turn</span>
-          <span className="block text-3xl leading-tight -mt-1">Products</span>
-          <span className="block text-2xl leading-tight -mt-1">into</span>
-          <span className="block text-3xl leading-tight -mt-1">Desirable</span>
-          <span className="block text-3xl leading-tight -mt-1">Stories</span>
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute bottom-4 left-6 select-none hidden md:block">
-        <div className="font-serif italic text-primary/30 transform -rotate-12">
-          <span className="block text-2xl leading-tight">Good</span>
-          <span className="block text-2xl leading-tight -mt-1">Creative</span>
-          <span className="block text-xl leading-tight -mt-1">Brings</span>
-          <span className="block text-2xl leading-tight -mt-1">Good Beauty</span>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-4xl px-4 py-4 md:px-6 md:py-6 lg:px-8 relative z-10">
+    <div className="relative min-w-0 w-full bg-transparent pb-4">
+      <div className="relative z-10 mx-auto max-w-none px-1 pt-1 sm:px-2 lg:px-0">
         {/* Main Stage Content */}
         <div className="w-full">
+          {/* Unified Compact Stage Header (Merges Title, Subtitle, Prefill & Reset) */}
+          <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1
+                data-testid={linkImportEnabled ? undefined : 'product-manual-mode'}
+                className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[26px]"
+              >
+                Thông tin sản phẩm
+              </h1>
+              <p className="text-[13px] text-muted-foreground">
+                Nhập thông tin bên dưới để tạo hồ sơ sản phẩm; lợi ích, thành phần và claims có thể để trống.
+              </p>
+              {demo ? (
+                <Link
+                  data-testid="product-real-mode"
+                  to="/app/projects/new/product"
+                  className="text-xs font-semibold text-primary underline underline-offset-2"
+                >
+                  Dùng sản phẩm của bạn — tạo dự án thực
+                </Link>
+              ) : null}
+            </div>
 
-          {/* Stage Header */}
-          <div className="mx-auto mb-8 max-w-2xl text-center">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground bg-surface-raised px-3 py-1 rounded-full border border-border">
-              Bước 1 / 5 · Sản phẩm
-            </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground font-heading md:text-3xl">
-              Thông tin sản phẩm
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
-              Nhập thông tin bên dưới để tạo hồ sơ sản phẩm.
-            </p>
-            {demo ? <Link data-testid="product-real-mode" to="/app/projects/new/product" className="mt-3 inline-block text-sm font-semibold text-primary underline">Dùng sản phẩm của bạn — tạo dự án thực</Link>
-              : null}
+            {inputMode === 'manual' && (
+              <div className="flex shrink-0 items-center gap-2">
+                {!demo && (
+                  <Button
+                    type="button"
+                    data-testid="product-verified-prefill"
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePrefillVerifiedProduct}
+                    className="h-8 gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Điền CeraVe từ nguồn hãng
+                  </Button>
+                )}
+                {demo && (
+                  <Button
+                    type="button"
+                    data-testid="product-prefill"
+                    size="sm"
+                    onClick={handlePrefillManualSample}
+                    className="h-8 cursor-pointer rounded-xl bg-primary px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover active:bg-primary-active"
+                  >
+                    Điền mẫu Nuvia
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Đặt lại form sản phẩm"
+                  onClick={handleResetManualForm}
+                  className="h-8 w-8 rounded-xl p-0 text-muted-foreground hover:bg-surface-subtle hover:text-ink"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Dual First-Class Input Mode Selector Cards */}
@@ -725,561 +734,186 @@ export function UploadPage() {
           )}
 
           {/* ======================================================== */}
-          {/* MODE B: MANUAL ENTRY QUICK PRODUCT FORM                 */}
+          {/* MODE B: MANUAL ENTRY BENTO PRODUCT FORM                 */}
           {/* ======================================================== */}
           {inputMode === 'manual' && (
             <div className="w-full animate-in fade-in-50 duration-200">
-              <form onSubmit={handleManualSubmit} className="space-y-6">
-                {!demo && <div role="status" className="rounded-2xl border border-border bg-card p-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {url === verifiedProductSource ? <>Nguồn thông tin: <a href={verifiedProductSource} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Trang chính thức CeraVe Việt Nam</a>. Kiểm tra thông tin trước khi lưu; ReCut không tự xác minh nội dung trang.</> : url ? `Source URL: ${url}` : 'Nhập facts của sản phẩm. Lợi ích, thành phần và claims có thể để trống.'}
-                  {Object.entries(validationErrors).map(([field, message]) => <p role="alert" key={field}>{message}</p>)}
-                </div>}
-
-                {/* Form Top Banner */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-2xl bg-card border border-border shadow-xs">
-                  <div>
-                    <h3 data-testid={linkImportEnabled ? undefined : 'product-manual-mode'} className="text-sm font-bold text-ink flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-primary" />
-                      Nhập thông tin sản phẩm trực tiếp
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Dữ liệu bạn nhập sẽ được lưu và chuyển ngay sang bước <strong>Thiết lập creative</strong>.
-                    </p>
+              <form onSubmit={handleManualSubmit} className="space-y-3">
+                {!demo && (url || Object.keys(validationErrors).length > 0) && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                  >
+                    {url === verifiedProductSource ? (
+                      <>
+                        Nguồn thông tin:{' '}
+                        <a
+                          href={verifiedProductSource}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-foreground"
+                        >
+                          Trang chính thức CeraVe Việt Nam
+                        </a>
+                        . Kiểm tra thông tin trước khi lưu; ReCut không tự xác minh nội dung trang.
+                      </>
+                    ) : url ? (
+                      `Source URL: ${url}`
+                    ) : null}
+                    {Object.entries(validationErrors).map(([field, message]) => (
+                      <p role="alert" key={field}>
+                        {message}
+                      </p>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {!demo && <Button
-                      type="button"
-                      data-testid="product-verified-prefill"
-                      variant="outline"
-                      size="sm"
-                      onClick={handlePrefillVerifiedProduct}
-                      className="h-auto min-h-8 whitespace-normal text-xs font-semibold rounded-lg px-3.5"
-                    >
-                      Điền CeraVe từ nguồn hãng
-                    </Button>}
-                    {demo && <Button
-                      type="button"
-                      data-testid="product-prefill"
-                      size="sm"
-                      onClick={handlePrefillManualSample}
-                      className="h-8 text-xs font-bold bg-primary hover:bg-primary-hover active:bg-primary-active text-white rounded-lg px-3.5 shadow-xs cursor-pointer transition-colors"
-                    >
-                      Điền mẫu Nuvia
-                    </Button>}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Đặt lại form sản phẩm"
-                      onClick={handleResetManualForm}
-                      className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-ink hover:bg-surface-subtle"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
+                )}
 
-                {/* Primary Fields Card */}
-                <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4 shadow-sm">
-
-                  {/* Row 1: Tên sản phẩm & Thương hiệu */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-foreground mb-1.5">
-                        Tên sản phẩm <span className="text-primary">*</span>
-                      </label>
-                      <Input
-                        data-testid="product-name"
-                        type="text"
-                        value={manualForm.name}
-                        onChange={(e) => {
-                          setManualForm((prev) => ({ ...prev, name: e.target.value }));
-                          if (validationErrors.name) {
-                            setValidationErrors((prev) => {
-                              const next = { ...prev };
-                              delete next.name;
-                              return next;
-                            });
-                          }
-                        }}
-                        placeholder="Nuvia Ceramide Barrier Cream"
-                        className={cn(
-                          "h-10 text-sm rounded-xl",
-                          validationErrors.name && "border-red-400 focus:border-red-500 focus:ring-red-400/20 focus-visible:border-red-500 focus-visible:ring-red-400/20"
-                        )}
-                      />
-                      {validationErrors.name && (
-                        <p role="alert" className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
-                          <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.name}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-ink mb-1.5">
-                        Thương hiệu {!demo && <span className="text-primary">*</span>}
-                      </label>
-                      <Input
-                        data-testid="product-brand"
-                        type="text"
-                        value={manualForm.brand}
-                        onChange={(e) => setManualForm((prev) => ({ ...prev, brand: e.target.value }))}
-                        placeholder="Nuvia, Cocoon, La Roche-Posay"
-                        className="h-10 text-sm rounded-xl"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Danh mục & Giá */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-ink mb-1.5">
-                        Danh mục sản phẩm
-                      </label>
-                      {!demo && <select aria-label="Nhóm sản phẩm" value={manualForm.family} onChange={e => setManualForm(prev => ({ ...prev, family: e.target.value as 'Skincare' | 'Cosmetics' }))} className="mb-2 w-full rounded-xl border border-border bg-card p-2 text-sm">
-                        <option value="Skincare">Skincare</option><option value="Cosmetics">Cosmetics</option>
-                      </select>}
-                      <Input
-                        type="text"
-                        value={manualForm.category}
-                        onChange={(e) => setManualForm((prev) => ({ ...prev, category: e.target.value }))}
-                        placeholder="Kem dưỡng ẩm / Serum"
-                        className="h-10 text-sm rounded-xl mb-1.5"
-                      />
-                      <div className="flex flex-wrap gap-1">
-                        {categorySuggestions.map((cat) => (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setManualForm((prev) => ({ ...prev, category: cat }))}
-                            className="rounded-md bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-ink hover:bg-surface-alt/90 border border-border/70"
-                          >
-                            + {cat}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-ink mb-1.5">
-                        Giá sản phẩm
-                      </label>
-                      <Input
-                        type="text"
-                        value={manualForm.price}
-                        onChange={(e) => setManualForm((prev) => ({ ...prev, price: e.target.value }))}
-                        placeholder="349.000đ"
-                        className="h-10 text-sm rounded-xl"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 3: Khách hàng mục tiêu */}
-                  <div>
-                    <label className="block text-xs font-bold text-ink mb-1.5">
-                      Khách hàng mục tiêu (Target Audience)
-                    </label>
-                    <Input
-                      type="text"
-                      value={manualForm.targetAudience}
-                      onChange={(e) => setManualForm((prev) => ({ ...prev, targetAudience: e.target.value }))}
-                      placeholder="Nữ 22-35 tuổi, da nhạy cảm, da đang treatment cần phục hồi"
-                      className="h-10 text-sm rounded-xl"
-                    />
-                  </div>
-
-                  {/* Row 4: Mô tả ngắn sản phẩm */}
-                  <div>
-                    <label className="block text-xs font-bold text-ink mb-1.5">
-                      Mô tả ngắn sản phẩm <span className="text-primary">*</span>
-                    </label>
-                    <Textarea
-                      data-testid="product-description"
-                      rows={3}
-                      value={manualForm.description}
-                      onChange={(e) => {
-                        setManualForm((prev) => ({ ...prev, description: e.target.value }));
-                        if (validationErrors.description) {
+                {/* Balanced 2-Column Bento Form */}
+                <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12 xl:gap-6">
+                  <div className="lg:col-span-7">
+                    <ProductCoreFormCard
+                      demo={demo}
+                      manualForm={manualForm}
+                      validationErrors={validationErrors}
+                      categorySuggestions={categorySuggestions}
+                      onChangeField={(field, value) =>
+                        setManualForm((prev) => ({ ...prev, [field]: value }))
+                      }
+                      onClearError={(field) => {
+                        if (validationErrors[field]) {
                           setValidationErrors((prev) => {
                             const next = { ...prev };
-                            delete next.description;
+                            delete next[field];
                             return next;
                           });
                         }
                       }}
-                      placeholder="Mô tả công dụng cốt lõi, cảm giác khi dùng và điểm khác biệt của sản phẩm..."
-                      className={cn(
-                        "text-sm rounded-xl resize-none",
-                        validationErrors.description && "border-red-400 focus:border-red-500 focus:ring-red-400/20 focus-visible:border-red-500 focus-visible:ring-red-400/20"
-                      )}
                     />
-                    {validationErrors.description && (
-                      <p role="alert" className="mt-1 text-[11.5px] text-red-600 flex items-center gap-1">
-                        <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.description}
-                      </p>
-                    )}
                   </div>
 
-                  {/* Row 5: Lợi ích chính (Chips tag input) */}
-                  <div>
-                    <label className="block text-xs font-bold text-ink mb-1.5">
-                      Lợi ích chính {demo && <span className="text-primary">*</span>}
-                    </label>
-                    <div className="flex items-center gap-2 mb-2">
-                      <Input
-                        type="text"
-                        value={benefitInput}
-                        onChange={(e) => setBenefitInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addBenefit(benefitInput);
-                          }
-                        }}
-                        placeholder="Cấp ẩm sâu, Phục hồi da..."
-                        className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => addBenefit(benefitInput)}
-                        className="h-9 text-xs font-semibold rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" /> Thêm
-                      </Button>
-                    </div>
-
-                    {/* Selected benefits chips */}
-                    <div className="flex flex-wrap gap-1.5 mb-2 min-h-[30px] p-2 rounded-xl bg-surface-alt/40 border border-border/60">
-                      {manualForm.benefits.length === 0 ? (
-                        <span className="text-xs text-muted-foreground/70 italic">Chưa có lợi ích nào được thêm</span>
-                      ) : (
-                        manualForm.benefits.map((benefit, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
-                          >
-                            {benefit}
-                            <button
-                              type="button"
-                              onClick={() => removeBenefit(idx)}
-                              className="text-muted-foreground hover:text-foreground ml-0.5"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </span>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Quick Suggestions */}
-                    <div className="flex flex-wrap items-center gap-1 pt-1">
-                      <span className="text-[11px] text-muted-foreground mr-1">Gợi ý nhanh:</span>
-                      {benefitSuggestions.map((sug) => (
-                        <button
-                          key={sug}
-                          type="button"
-                          onClick={() => addBenefit(sug)}
-                          className="rounded-md bg-surface-interactive px-2 py-0.5 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground border border-border transition-colors"
-                        >
-                          + {sug}
-                        </button>
-                      ))}
-                    </div>
-                    {validationErrors.benefits && (
-                      <p role="alert" className="mt-1.5 text-[11.5px] text-red-600 flex items-center gap-1">
-                        <AlertCircle className="h-3.5 w-3.5" /> {validationErrors.benefits}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Row 6: Hình ảnh sản phẩm (Product Images) */}
-                  <div>
-                    <label className="block text-xs font-bold text-foreground mb-1.5">
-                      Hình ảnh sản phẩm {demo && <span className="text-primary">*</span>}
-                    </label>
-                    <p className="text-xs text-muted-foreground mb-3">
-                      {demo ? 'Chọn hình ảnh sản phẩm chính hoặc nhập URL ảnh chất lượng cao.' : 'Ảnh tải lên từ máy tính (PNG, JPG, WebP tối đa 10MB) sẽ được lưu làm ảnh chính của dự án; giá bán và URL ảnh ngoài chưa được lưu qua API.'}
-                    </p>
-
-                    {/* Preset Images Grid */}
-                    {demo && <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
-                      {demoProducts.map((p) => {
-                        const isChosen = manualForm.selectedImage === p.image && !manualForm.customImageUrl;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setManualForm((prev) => ({ ...prev, selectedImage: p.image, customImageUrl: '' }))}
-                            className={cn(
-                              "relative flex flex-col items-center rounded-xl border p-2 text-center transition-all cursor-pointer group",
-                              isChosen
-                                ? "border-2 border-primary bg-gradient-to-b from-primary/[0.04] to-white dark:from-primary/[0.12] dark:to-card ring-1 ring-primary/20 bg-white dark:bg-card"
-                                : "border-border/80 bg-white dark:bg-card hover:border-primary/40 hover:shadow-xs"
-                            )}
-                          >
-                            <div className="w-full aspect-square rounded-lg overflow-hidden bg-card mb-1.5">
-                              <img src={p.image} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                            </div>
-                            <span className="text-[11px] font-semibold text-foreground line-clamp-1">{p.name}</span>
-                            {isChosen && (
-                              <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5 shadow-sm">
-                                <Check className="h-3 w-3" />
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>}
-
-                    {/* Hidden file input */}
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleImageFileUpload}
+                  <div className="lg:col-span-5">
+                    <ProductSignalsMediaCard
+                      projectId={projectId}
+                      demo={demo}
+                      manualForm={manualForm}
+                      validationErrors={validationErrors}
+                      benefitInput={benefitInput}
+                      setBenefitInput={setBenefitInput}
+                      ingredientInput={ingredientInput}
+                      setIngredientInput={setIngredientInput}
+                      claimInput={claimInput}
+                      setClaimInput={setClaimInput}
+                      benefitSuggestions={benefitSuggestions}
+                      ingredientSuggestions={ingredientSuggestions}
+                      claimSuggestions={claimSuggestions}
+                      onAddBenefit={addBenefit}
+                      onRemoveBenefit={removeBenefit}
+                      onAddIngredient={addIngredient}
+                      onRemoveIngredient={removeIngredient}
+                      onAddClaim={addClaim}
+                      onRemoveClaim={removeClaim}
+                      pendingImage={pendingImage}
+                      onSelectPendingImage={setPendingImage}
+                      submissionPending={submission.isPending}
+                      demoProducts={demoProducts}
+                      fileInputRef={fileInputRef}
+                      onImageFileUpload={handleImageFileUpload}
+                      onSelectDemoImage={(image) =>
+                        setManualForm((prev) => ({ ...prev, selectedImage: image, customImageUrl: '' }))
+                      }
+                      onChangeCustomImageUrl={(customImageUrl) =>
+                        setManualForm((prev) => ({ ...prev, customImageUrl }))
+                      }
+                      onClearCustomImageUrl={() =>
+                        setManualForm((prev) => ({
+                          ...prev,
+                          customImageUrl: '',
+                          selectedImage: demo ? demoProducts[1].image : '',
+                        }))
+                      }
                     />
-
-                    {/* Upload from machine & Custom Image URL */}
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="h-9 gap-2 rounded-xl border-dashed border-primary/50 bg-primary/[0.04] text-primary hover:bg-primary/10 hover:border-primary px-3.5 text-xs font-semibold shrink-0 cursor-pointer"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        Tải ảnh từ máy tính
-                      </Button>
-
-                      <div className="relative min-w-0 flex-1 flex items-center gap-2">
-                        <Input
-                          type="url"
-                          value={manualForm.customImageUrl}
-                          onChange={(e) => {
-                            if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
-                            setSelectedImageFile(null);
-                            setManualForm((prev) => ({ ...prev, customImageUrl: e.target.value }));
-                          }}
-                          placeholder="Hoặc dán URL hình ảnh online (https://...)"
-                          className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
-                        />
-                        {manualForm.customImageUrl && (
-                          <div className="relative h-9 w-9 rounded-xl border overflow-hidden shrink-0 group">
-                            <img src={manualForm.customImageUrl} alt="Preview" className="h-full w-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (previewObjectUrlRef.current) { URL.revokeObjectURL(previewObjectUrlRef.current); previewObjectUrlRef.current = null; }
-                                setSelectedImageFile(null);
-                                if (fileInputRef.current) fileInputRef.current.value = '';
-                                setManualForm((prev) => ({ ...prev, customImageUrl: '', selectedImage: demo ? demoProducts[1].image : '' }));
-                              }}
-                              className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                              title="Xóa ảnh tùy chỉnh"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
                   </div>
-                </div>
-
-                {/* Progressive Disclosure: Thêm thông tin chi tiết */}
-                <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowAdvancedDetails(!showAdvancedDetails)}
-                    className="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-ink hover:bg-surface-alt/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-primary" />
-                      <span className="text-sm">Thêm thông tin chi tiết (Thành phần, Claims, Đánh giá)</span>
-                      <span className="text-xs font-normal text-muted-foreground">({showAdvancedDetails ? 'Thu gọn' : 'Mở rộng'})</span>
-                    </div>
-                    {showAdvancedDetails ? (
-                      <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
-
-                  {showAdvancedDetails && (
-                    <div className="p-5 sm:p-6 border-t border-border space-y-5 bg-surface-alt/20 animate-in fade-in-50 duration-200">
-
-                      {/* Thành phần nổi bật */}
-                      <div>
-                        <label className="block text-xs font-bold text-foreground mb-1.5">
-                          Thành phần nổi bật (Ingredients)
-                        </label>
-                        <div className="flex items-center gap-2 mb-2">
-                          <Input
-                            type="text"
-                            value={ingredientInput}
-                            onChange={(e) => setIngredientInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                addIngredient(ingredientInput);
-                              }
-                            }}
-                            placeholder="Nhập thành phần và nhấn Enter (Ceramide, Panthenol...)"
-                            className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => addIngredient(ingredientInput)}
-                            className="h-9 text-xs font-semibold rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" /> Thêm
-                          </Button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mb-2 min-h-[30px] p-2 rounded-xl bg-surface-alt/40 border border-border/60">
-                          {manualForm.ingredients.length === 0 ? (
-                            <span className="text-xs text-muted-foreground/70 italic">Chưa có thành phần nào</span>
-                          ) : (
-                            manualForm.ingredients.map((ing, idx) => (
-                              <span
-                                key={idx}
-                                className="inline-flex items-center gap-1 rounded-lg bg-accent/15 border border-accent/30 px-2.5 py-1 text-xs font-semibold text-[#92540A] dark:text-gold"
-                              >
-                                {ing}
-                                <button type="button" onClick={() => removeIngredient(idx)} className="text-[#92540A]/70 dark:text-gold/70 hover:text-[#92540A] dark:hover:text-gold ml-0.5">
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </span>
-                            ))
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[11px] text-muted-foreground mr-1">Gợi ý:</span>
-                          {ingredientSuggestions.map((ing) => (
-                            <button
-                              key={ing}
-                              type="button"
-                              onClick={() => addIngredient(ing)}
-                              className="rounded-md bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-ink border border-border/70"
-                            >
-                              + {ing}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Claims / Tuyên bố sản phẩm - Indian Red subtle */}
-                      <div>
-                        <label className="block text-xs font-bold text-ink mb-1.5">
-                          Claims / Tuyên bố sản phẩm
-                        </label>
-                        <div className="flex items-center gap-2 mb-2">
-                          <Input
-                            type="text"
-                            value={claimInput}
-                            onChange={(e) => setClaimInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                addClaim(claimInput);
-                              }
-                            }}
-                            placeholder="Nhập claim (Phục hồi hàng rào da sau 7 ngày...)"
-                            className="min-w-0 h-9 text-xs sm:text-sm rounded-xl flex-1"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => addClaim(claimInput)}
-                            className="h-9 text-xs font-semibold rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" /> Thêm
-                          </Button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mb-2 min-h-[30px] p-2 rounded-xl bg-surface-alt/40 border border-border/60">
-                          {manualForm.claims.length === 0 ? (
-                            <span className="text-xs text-muted-foreground/70 italic">Chưa có claim nào</span>
-                          ) : (
-                            manualForm.claims.map((claim, idx) => (
-                              <span
-                                key={idx}
-                                className="inline-flex items-center gap-1 rounded-lg bg-surface-raised border border-border px-2.5 py-1 text-xs font-medium text-foreground"
-                              >
-                                {claim}
-                                <button type="button" onClick={() => removeClaim(idx)} className="text-muted-foreground hover:text-foreground ml-0.5">
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </span>
-                            ))
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[11px] text-muted-foreground mr-1">Gợi ý:</span>
-                          {claimSuggestions.map((claim) => (
-                            <button
-                              key={claim}
-                              type="button"
-                              onClick={() => addClaim(claim)}
-                              className="rounded-md bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-ink border border-border/70"
-                            >
-                              + {claim}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {submission.status !== 'idle' && submission.status !== 'succeeded' ? (
-                  <div data-testid="product-submission-status" role="status" aria-live="polite"
-                    className="rounded-2xl border border-border bg-card p-5">
+                  <div
+                    data-testid="product-submission-status"
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-xl border border-border bg-card px-4 py-3"
+                  >
                     <p className="text-sm text-foreground">{submission.message}</p>
                     {!submission.isPending && !['failed', 'cancelled'].includes(submission.status) ? (
-                      <Button type="button" variant="outline" className="mt-3" onClick={() => { void submission.resume(); }}>
-                        {submission.status === 'waiting' ? 'Kiểm tra tiến trình' : 'Thử lại cùng công việc'}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-2.5"
+                        onClick={() => {
+                          if (submission.status === 'image-error') void handleManualSubmit();
+                          else void submission.resume();
+                        }}
+                      >
+                        {submission.status === 'image-error'
+                          ? 'Thử tải lại ảnh'
+                          : submission.status === 'waiting'
+                            ? 'Kiểm tra tiến trình'
+                            : 'Thử lại cùng công việc'}
                       </Button>
                     ) : null}
                     {submission.projectId && !submission.isPending ? (
-                      <Button type="button" variant="ghost" className="mt-3" onClick={() => navigate(`/app/projects/${submission.projectId}/product?review=legacy`)}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="mt-2.5"
+                        onClick={() => navigate(`/app/projects/${submission.projectId}/product?review=legacy`)}
+                      >
                         Xem Hồ sơ sản phẩm
                       </Button>
                     ) : null}
                   </div>
                 ) : null}
-                {/* Primary Form Submission Actions */}
-                <div className="flex flex-col lg:flex-row lg:flex-wrap items-center justify-between gap-4 pt-4 border-t border-border">
+
+                {/* Compact Bottom Submission Bar */}
+                <div className="flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                     <span>Chuyển sang Thiết lập creative sau khi Hồ sơ sản phẩm được tạo và xác nhận</span>
                   </div>
 
-                  <div className="flex min-w-0 flex-col items-center gap-3 w-full sm:w-auto sm:flex-row">
-                    {linkImportEnabled && <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setInputMode('link')}
-                      className="w-full sm:w-auto sm:flex-none h-11 rounded-xl text-xs font-semibold text-ink"
-                    >
-                      Dùng liên kết thay thế
-                    </Button>}
+                  <div className="flex w-full min-w-0 flex-col items-center gap-2.5 sm:w-auto sm:flex-row">
+                    {linkImportEnabled && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setInputMode('link')}
+                        className="h-10 w-full rounded-xl text-xs font-semibold text-ink sm:w-auto sm:flex-none"
+                      >
+                        Dùng liên kết thay thế
+                      </Button>
+                    )}
                     <Button
                       type="submit"
                       data-testid="product-submit"
                       disabled={submission.isPending}
-                      className="w-full sm:w-auto sm:flex-none min-w-0 min-h-11 h-auto whitespace-normal py-3 px-4 sm:px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/25 cursor-pointer"
+                      className="h-10 w-full min-w-0 cursor-pointer whitespace-normal rounded-xl bg-primary px-5 text-xs font-bold text-primary-foreground shadow-md shadow-primary/25 hover:bg-primary/90 sm:w-auto sm:flex-none sm:text-sm"
                     >
                       {submission.isPending ? (
                         <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                          <span>{submission.status === 'submitting' ? 'Đang lưu thông tin…' : 'Đang tạo Hồ sơ sản phẩm…'}</span>
+                          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                          <span>
+                            {submission.status === 'submitting'
+                              ? 'Đang lưu thông tin…'
+                              : 'Đang tạo Hồ sơ sản phẩm…'}
+                          </span>
                         </>
                       ) : (
                         <>
-                          <span>{submission.status === 'failed' || submission.status === 'cancelled' ? 'Tạo lại Hồ sơ sản phẩm' : 'Tiếp tục sang Thiết lập creative'}</span>
-                          <ArrowRight className="h-4 w-4 ml-1.5" />
+                          <span>
+                            {submission.status === 'failed' || submission.status === 'cancelled'
+                              ? 'Tạo lại Hồ sơ sản phẩm'
+                              : 'Tiếp tục sang Thiết lập creative'}
+                          </span>
+                          <ArrowRight className="ml-1.5 h-4 w-4" />
                         </>
                       )}
                     </Button>
