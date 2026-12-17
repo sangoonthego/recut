@@ -16,6 +16,7 @@ export interface ProductMediaComposition {
 
 export interface ProductMediaCompositionOptions {
   readonly blobStore?: MediaBlobStore;
+  readonly blobProvider?: string;
   readonly logger?: ProductMediaLogger;
 }
 
@@ -72,8 +73,10 @@ export function composeProductMedia(
   const rawSelected = env[STORAGE_VARIABLE]?.trim().toLowerCase() ?? '';
   const storageEnvironment = resolveStorageEnvironment(env);
 
-  let mode: 'memory' | 'cloudinary';
-  if (rawSelected === '') {
+  let mode: 'memory' | 'cloudinary' | 'local';
+  if (options.blobStore && options.blobProvider === 'local') {
+    mode = 'local';
+  } else if (rawSelected === '') {
     if (env.NODE_ENV?.trim() === 'test') {
       mode = 'memory';
     } else {
@@ -88,7 +91,9 @@ export function composeProductMedia(
   }
 
   let blobs: MediaBlobStore;
-  if (mode === 'cloudinary') {
+  if (mode === 'local') {
+    blobs = options.blobStore!;
+  } else if (mode === 'cloudinary') {
     const credentials = requireCloudinaryCredentials(env);
     blobs = options.blobStore ?? new CloudinaryMediaBlobStore({
       ...credentials,
