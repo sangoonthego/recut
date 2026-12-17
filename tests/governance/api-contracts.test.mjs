@@ -174,7 +174,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
     const freeze = JSON.parse(readFileSync('contracts/frozen/control-script-v1.json', 'utf8'));
     const inventory = publicOperationInventory(document, freeze);
     const planned = new Set([...inventory.contractOnly, ...inventory.adminPlanned]);
-    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, generationContext: {}, aiProviders: {} }, new Map(), false);
+    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, designGeneration: {}, generationContext: {}, aiProviders: {} }, new Map(), false);
     try {
       await app.ready();
       for (const [path, item] of Object.entries(document.paths)) {

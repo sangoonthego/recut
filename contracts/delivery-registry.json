@@ -177,97 +177,97 @@
     },
     {
       "taskId": "DG-CONTRACT-01",
-      "status": "planned",
+      "status": "delivered",
       "operations": [
         {
           "method": "PUT",
           "path": "/api/v1/projects/{projectId}/design-campaign",
           "operationId": "ensureDesignCampaign",
-          "digest": "3d57adeadb5b3e4d3eeedc7b1372156a5e1259531303fbab6e8002be0febf42a"
+          "digest": "f22e1ed2ccb1c984fbdbf1eb53f4b9206fb4655646adbd64f8ddaf40d618246d"
         },
         {
           "method": "GET",
           "path": "/api/v1/projects/{projectId}/design-campaign",
           "operationId": "readDesignCampaign",
-          "digest": "bfcacae598de4cca45f65e47e7d30186a9cf667e9d95575c8c35fb661152b4ec"
+          "digest": "6e1e87f8ef6e60a4438d748fc6b7c08a0c2858a6f318457b8e02c9554fd46727"
         },
         {
           "method": "PATCH",
           "path": "/api/v1/design-campaigns/{campaignId}",
           "operationId": "updateDesignDraft",
-          "digest": "985e5011078fbcf9afa9e4a097e10d185ce0f51d7ff3bff71e1b33e9b59acb7e"
+          "digest": "fd3a09f43968bff82b59b9376fbaafdf6b790d92f756f76e59dd61ab3afea2b1"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/analyses",
           "operationId": "analyzeDesignProduct",
-          "digest": "7a7a776614af0259410a32f4d66e2ce8782d2985edef463f7037af97e46fa64a"
+          "digest": "c4d6eac58cef14daa4e513d5be7cdee38f936e753ae7183ecb4c074cc3eaa1cb"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/confirm",
           "operationId": "confirmDesignProduct",
-          "digest": "efaf4dc57913382677ffb2f6b6e651379079c879a97d22ba342e6157fa7813c8"
+          "digest": "ffcbf93a84a4095e8c3283044fe8aee9e27178984872f93604bf8c148cbb254c"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/generate",
           "operationId": "generateDesignCampaign",
-          "digest": "157586aa838a0382d27002bd99e55ebc2b43cb4b609c96c5164074b3dde16488"
+          "digest": "d7e53fa8e459a61696e4141cae001fe502a8212c1c326eb030317054e65aa94f"
         },
         {
           "method": "GET",
           "path": "/api/v1/design-jobs/{jobId}",
           "operationId": "readDesignJob",
-          "digest": "6256edb9f81cfe3ad8979531f6b040a82374071dffe6d95ebdef063513f7cce3"
+          "digest": "a17811bc83dd83bafb52fb79b68ea1a43d6107103d61c519645249d0177e7386"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-jobs/{jobId}/retry",
           "operationId": "retryDesignJob",
-          "digest": "d2b2b95cdf7500ff675fbf08570632a66304a203b863d0ecc5da5bbe7916eb6b"
+          "digest": "d8bd9e711ab8bb7847ce57b201b9c76fdf3ef9f586f6e3948ef35ed2161670a4"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-jobs/{jobId}/cancel",
           "operationId": "cancelDesignJob",
-          "digest": "414b13344181867b5588caf992feef6bfbb5ba765217310e9f10ee6502b7cec0"
+          "digest": "e9364704c1e4dfceba68ecd7f7725df6e7baa39634cb53dcc164dade87a647e7"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/regenerate",
           "operationId": "regenerateDesignAsset",
-          "digest": "992ae5a8646e7af290b430888d96c0566e971ca1fab5ec6cb47776d0f8073c14"
+          "digest": "35b2273a080e5648bcc8d7a979e65904f9abbbc44db82e15da7f312e56ab50b7"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/review",
           "operationId": "reviewDesignAsset",
-          "digest": "344c48259a77edc80e6a86efd39a895bd079ca97eb71d906ed5227b27160f901"
+          "digest": "eda6011f20cd907b476bbe699bc8684e421ecb71da7e6b6a4462509ce8961fa4"
         },
         {
           "method": "PATCH",
           "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content",
           "operationId": "updateDesignContent",
-          "digest": "244f90f01f16803db4926cbf5a5898b3db3ce5adc68fe49cab530560662b0159"
+          "digest": "f716940c98a6d7faa8289ef84767f23aa9b85e2bb6106b0958cb326ded0ab373"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/regenerate",
           "operationId": "regenerateDesignContent",
-          "digest": "059faa9dc218eab1a03997dba13482b4c4d95cc17010ffe289b601d5a5551409"
+          "digest": "dcbd18b9cc3894b973a1ce49e0606e14db20c44b9027d638b750827b3dd811ad"
         },
         {
           "method": "GET",
           "path": "/api/v1/design-artifacts/{artifactId}/content",
           "operationId": "readDesignArtifact",
-          "digest": "cfc25edf89bf066c98e8bcc66471c91159e33183aeb0431b78256b2552977051"
+          "digest": "f2fed991d25dc1de22d279562696e8a91fc37607e8e9836e5b519af02657414d"
         },
         {
           "method": "POST",
           "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/export",
           "operationId": "prepareDesignExport",
-          "digest": "20f2842ab3233ee8a6ff314e5d108ff17754afc807d0090153176a80a4b42959"
+          "digest": "87f219a44dcb2b3993214ff0c512b0d70bb41e5e8bbc251a4172dbbf0737b788"
         }
       ],
       "definitions": {},

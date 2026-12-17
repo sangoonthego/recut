@@ -751,7 +751,7 @@ const designSchemaNames = {
 const designSchemaPaths = Object.values(designSchemaNames).map(name => 'contracts/schemas/' + name + '.json');
 
 export function validateDesignCandidate(ajv, publicDocument, candidate = JSON.parse(readCanonicalSource(designCandidatePath))) {
-  requireContract(candidate.revision === 'design-generation-v1-r1' && candidate.status === 'REVIEW'
+  requireContract(candidate.revision === 'design-generation-v1-r1' && candidate.status === 'DELIVERED'
     && candidate.workerProtocol === 'design-worker.v1' && candidate.provenanceVersion === 'design-provenance.v1',
   'Unexpected Design candidate revision or review status');
   const sourcePaths = [...designSchemaPaths, designFixturesPath,
@@ -762,9 +762,8 @@ export function validateDesignCandidate(ajv, publicDocument, candidate = JSON.pa
       'Design candidate source drift: ' + path);
   }
   const entry = canonicalDeliveryRegistry().entries.find(item => item.taskId === 'DG-CONTRACT-01');
-  requireContract(entry?.status === 'planned' && contractDigest(entry) === candidate.publicRegistrationDigest
-    && entry.operations.every(op => publicDocument.paths[op.path]?.[op.method.toLowerCase()]?.['x-recut-delivery']
-      ?.schemaVersion === candidate.revision),
+  requireContract(entry?.status === 'delivered' && contractDigest(entry) === candidate.publicRegistrationDigest
+    && entry.operations.every(op => !publicDocument.paths[op.path]?.[op.method.toLowerCase()]?.['x-recut-delivery']),
   'Design delivery registration drift');
   requireContract(contractDigest(publicDocument.components.responses.DesignErrorResponse) === candidate.publicErrorResponseDigest,
     'Design public error response drift');

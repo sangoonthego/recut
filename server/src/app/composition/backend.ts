@@ -43,6 +43,13 @@ import {
 } from '../../integrations/ai/provider-sources';
 import type { GenerationContextService, ProductImageSource } from '../../modules/generation-context';
 import { createGenerationContextService, type GenerationImageReader } from './generation-context';
+import type { MediaBlobStore } from '../../modules/product-media';
+import {
+  DesignAiBaselineAdapter,
+  DesignAiDigestCache,
+  loadDesignRuntimeConfig,
+} from '../../modules/design-generation';
+import { composeDesignGenerationCandidate } from './design-generation-candidate';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -68,6 +75,10 @@ export interface ComposeBackendOptions {
   readonly controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
   readonly images?: ProductImageSource;
   readonly productMedia?: GenerationImageReader;
+  readonly designGeneration?: {
+    readonly blobStore?: MediaBlobStore;
+    readonly storageEnvironment?: string;
+  };
   readonly aiProviders?: {
     readonly fetch?: typeof globalThis.fetch;
     readonly ttlMs?: number;
@@ -133,6 +144,8 @@ export function composeBackend(
   let productProfile: ProductProfileApplicationService;
   let creativeAngle: CreativeAngleApplicationService;
   let controlScript: ControlScriptService;
+  let designKeyResolver: ProviderKeyResolver;
+  let designHealthRecorder: PostgresProviderHealthRecorder | undefined;
 
   if (!masterKey) {
     // E1/F6: preserve the exact legacy static startup path and touch zero AIK tables when the key store is disabled.
@@ -157,6 +170,7 @@ export function composeBackend(
       envKeys,
       ttlMs: options.aiProviders?.ttlMs,
     });
+    designKeyResolver = envOnlyResolver;
     aiProviders = new AiProviderAdminService({
       credentials: null,
       store: null,
@@ -184,6 +198,8 @@ export function composeBackend(
     });
     const healthRecorder = new PostgresProviderHealthRecorder(database);
     const healthReader = new PostgresProviderHealthReader(database);
+    designKeyResolver = resolver;
+    designHealthRecorder = healthRecorder;
     const sourceDeps = { resolver, healthRecorder, fetch: options.aiProviders?.fetch, clock: clockFn };
     const productSource = createProductProviderSource(env, sourceDeps);
     const angleSource = createAngleProviderSource(env, sourceDeps);
@@ -227,12 +243,22 @@ export function composeBackend(
   }
 
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
+  const designGeneration = composeDesignGenerationCandidate(database, {
+    runtimeConfig: loadDesignRuntimeConfig(env),
+    ai: new DesignAiBaselineAdapter({ clock: clockFn }),
+    aiCache: new DesignAiDigestCache(),
+    providerKeyResolver: designKeyResolver,
+    providerHealthRecorder: designHealthRecorder,
+    blobStore: options.designGeneration?.blobStore,
+    storageEnvironment: options.designGeneration?.storageEnvironment,
+    clock: clockFn,
+  });
   const userWriter = new PostgresAdminUserWriter(database), auditRepository = new PostgresAdminAuditRepository(database);
   const userReader = new PostgresAdminUserReader(database);
   const statsReader = new PostgresAdminStatsReader(database);
   const opsReader = new PostgresAdminOpsReader(database);
   return {
-    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, aiProviders, admin: {
+    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, designGeneration: designGeneration.service, aiProviders, admin: {
       identity: new AdminIdentityService(), audit: new AdminAuditService(auditRepository),
       users: new AdminUsersService(userReader),
       userWrites: { status: new ChangeUserStatus(userWriter, auditRepository, userReader), role: new ChangeUserRole(userWriter, auditRepository, userReader) },
@@ -248,6 +274,7 @@ export function composeBackend(
       { jobType: 'PRODUCT_PROFILE', recoverInterruptedJobs: () => productProfile.recoverInterruptedJobs(), processNext: () => productProfile.processNext() },
       { jobType: 'CREATIVE_ANGLE', recoverInterruptedJobs: () => creativeAngle.recoverInterruptedJobs(), processNext: () => creativeAngle.processNext() },
       { jobType: 'CONTROL_SCRIPT', recoverInterruptedJobs: () => controlScript.recoverInterruptedJobs(), processNext: () => controlScript.processNext() },
+      { jobType: 'DESIGN_GENERATION', recoverInterruptedJobs: () => designGeneration.orchestrator.recoverInterruptedJobs(), processNext: () => designGeneration.orchestrator.processNext() },
     ],
   };
 }

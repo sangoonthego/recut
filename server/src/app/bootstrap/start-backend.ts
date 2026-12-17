@@ -76,6 +76,10 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     const composition = composeBackend(database.db, foundation, env, {
       controlScript: options.controlScript,
       productMedia: productMedia.productMedia,
+      designGeneration: {
+        blobStore: productMedia.blobStore,
+        storageEnvironment: productMedia.storageEnvironment,
+      },
     });
     const designGeneration = designConfig
       ? await composeDesignGeneration(designConfig, {

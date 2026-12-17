@@ -15,13 +15,14 @@ const folder = resolve('database/migrations');
 const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8'));
 const migrations = readMigrationFiles({ migrationsFolder: folder });
 
-test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migrations (admin audit 0006, product media 0007 and ai provider keys 0008)', () => {
+test('AIK-T21 / ADM-D04: a clean package includes all twelve ordered migrations (0006..0011)', () => {
   assert.equal(journal.version, '7');
   assert.equal(journal.dialect, 'postgresql');
   assert.deepEqual(journal.entries.map((entry: { tag: string }) => entry.tag), [
     '0000_001_foundation', '0001_002_product', '0002_003_creative',
     '0003_004_pattern_reasoning', '0004_005_controlled_variant', '0005_006_export',
     '0006_007_admin_audit_log', '0007_product_media', '0008_ai_provider_keys',
+    '0009_ai_connections', '0010_control_video_runtime', '0011_design_generation_runtime',
   ]);
   const root = resolve(tmpdir());
   const cleanFolder = mkdtempSync(join(root, 'recut-migration-test-'));
@@ -30,7 +31,7 @@ test('AIK-T21 / ADM-D04: a clean package includes exactly nine ordered migration
     copyFileSync(join(folder, 'meta', '_journal.json'), join(cleanFolder, 'meta', '_journal.json'));
     for (const entry of journal.entries) copyFileSync(join(folder, entry.tag + '.sql'), join(cleanFolder, entry.tag + '.sql'));
     assert.deepEqual(readMigrationFiles({ migrationsFolder: cleanFolder }), migrations);
-    assert.equal(migrations.length, 9);
+    assert.equal(migrations.length, 12);
     for (let index = 0; index < journal.entries.length; index++) {
       assert.equal(journal.entries[index].idx, index);
       assert.ok(Number.isSafeInteger(journal.entries[index].when));
@@ -127,18 +128,53 @@ test('AIK-T21: 0008_ai_provider_keys trigger function remains whole across state
   }
 });
 
-test('AIK-T21: scripts/db/inspect.ts expects exact 27 tables and legacy 0000-0007 SQL/snapshots retain baseline bytes', () => {
+test('0009_ai_connections keeps trigger functions whole across breakpoints and accepts the shared-dev legacy hash only at index 9', () => {
+  assert.equal(journal.entries[9]?.tag, '0009_ai_connections');
+  const statements = migrations[9].sql;
+  const functions = statements.filter(statement => /CREATE OR REPLACE FUNCTION/i.test(statement));
+  assert.equal(functions.length, 2);
+  for (const fn of functions) {
+    assert.equal((fn.match(/\$function\$/g) ?? []).length, 2, 'Function body must not split across breakpoints');
+  }
+  assert.equal(statements.filter(statement => /CREATE TRIGGER/i.test(statement)).length, 17);
+
+  const neon10Applied = migrations.slice(0, 10).map((migration, index) => ({
+    hash: index === 9
+      ? 'f770118177e6c28d85d109a6fdb796a148a44e57f6a3cb254b4010c1a8233745'
+      : migration.hash,
+    created_at: String(journal.entries[index].when),
+  }));
+  const reconciled = reconcileMigrationJournal(journal, migrations, neon10Applied);
+  assert.equal(reconciled.entries.length, 12);
+
+  // Legacy hash reconciliation MUST NOT weaken index 0..8 or arbitrary unknown hashes at index 9
+  const badIndex0 = structuredClone(neon10Applied);
+  badIndex0[0] = { ...badIndex0[0], hash: 'f770118177e6c28d85d109a6fdb796a148a44e57f6a3cb254b4010c1a8233745' };
+  assert.throws(() => reconcileMigrationJournal(journal, migrations, badIndex0), /does not match/);
+
+  const badIndex9 = structuredClone(neon10Applied);
+  badIndex9[9] = { ...badIndex9[9], hash: '0'.repeat(64) };
+  assert.throws(() => reconcileMigrationJournal(journal, migrations, badIndex9), /does not match/);
+});
+
+test('AIK-T21: scripts/db/inspect.ts expects exact 49 tables (27 canonical + 9 AI connections + 1 control video + 12 design) and legacy 0000-0007 retain baseline bytes', () => {
   const inspectSource = readFileSync(resolve('scripts/db/inspect.ts'), 'utf8');
   const match = inspectSource.match(/const expectedTables = \[([\s\S]*?)\]\.sort\(\);/);
   assert.ok(match, 'Could not find expectedTables in scripts/db/inspect.ts');
   const inspectTables = [...match[1]!.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
-  assert.equal(inspectTables.length, 27);
+  assert.equal(inspectTables.length, 49);
   assert.deepEqual(inspectTables, [
-    'admin_audit_log', 'ai_provider_credential_events', 'ai_provider_credentials', 'ai_provider_health',
-    'ai_runs', 'assets', 'creative_angles', 'creative_setup_versions', 'evidence_items',
-    'experiments', 'exports', 'intervention_candidates', 'jobs', 'pattern_embeddings', 'pattern_retrievals',
-    'patterns', 'product_media', 'product_profile_versions', 'product_sources', 'products', 'projects',
-    'renders', 'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
+    'admin_audit_log', 'ai_connection_audit', 'ai_connection_commands', 'ai_connection_versions',
+    'ai_connections', 'ai_job_execution_configs', 'ai_model_catalogs', 'ai_model_selections',
+    'ai_model_tests', 'ai_project_configs', 'ai_provider_credential_events', 'ai_provider_credentials',
+    'ai_provider_health', 'ai_runs', 'assets', 'control_video_revocations', 'creative_angles',
+    'creative_setup_versions', 'design_analyses', 'design_asset_attempts', 'design_asset_slots',
+    'design_asset_versions', 'design_campaigns', 'design_content_versions', 'design_generations',
+    'design_idempotency_keys', 'design_jobs', 'design_pinned_references', 'design_review_events',
+    'design_visual_profiles', 'evidence_items', 'experiments', 'exports', 'intervention_candidates',
+    'jobs', 'pattern_embeddings', 'pattern_retrievals', 'patterns', 'product_media',
+    'product_profile_versions', 'product_sources', 'products', 'projects', 'renders',
+    'script_scenes', 'scripts', 'users', 'variant_validations', 'variants',
   ]);
 
   const legacyBaselineLfHashes: Record<string, string> = {
