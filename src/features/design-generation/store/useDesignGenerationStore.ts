@@ -163,6 +163,7 @@ export interface DesignGenerationStoreState {
   renameReference: (referenceId: string, name: string) => void;
   removeReference: (referenceId: string) => void;
   addReferenceFiles: (files: File[], defaultRole?: ProductReferenceRole) => AddFilesOutcome;
+  replaceServerReferences: (refs: ProductReference[]) => void;
   restoreDemoReferences: () => void;
   analyzeProductMock: () => Promise<void>;
   dismissAnalysisNotice: () => void;
@@ -171,6 +172,7 @@ export interface DesignGenerationStoreState {
   selectTheme: (themeId: CreativeThemeId) => void;
   setCollectionSize: (size: CollectionSizePreset) => void;
   toggleCustomAssetRole: (roleId: SemanticAssetRoleId) => void;
+  setCustomAssetRoles: (roles: SemanticAssetRoleId[]) => void;
   resetCustomAssetRoles: () => void;
   setIncludeMarketingContent: (include: boolean) => void;
   setSimulatedFailureRole: (role: SemanticAssetRoleId | null) => void;
@@ -386,6 +388,18 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
         return { added, rejected };
       },
 
+      replaceServerReferences: (refs) => {
+        const state = get();
+        for (const ref of state.references) {
+          if (ref.source === 'upload') revokeManagedUrl(ref.imageUrl);
+        }
+        const selectedStillExists = refs.some((ref) => ref.id === state.selectedReferenceId);
+        set({
+          references: refs,
+          selectedReferenceId: selectedStillExists ? state.selectedReferenceId : (refs[0]?.id ?? null),
+        });
+      },
+
       restoreDemoReferences: () => {
         const state = get();
         for (const ref of state.references) {
@@ -474,6 +488,20 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
               ...state.spec,
               collectionSize: nextSize,
               customRoleIds: nextRoles,
+            },
+          };
+        }),
+
+      setCustomAssetRoles: (roles) =>
+        set((state) => {
+          if (roles.length === 0) return state;
+          const nextSize: CollectionSizePreset =
+            roles.length === 1 ? 1 : roles.length <= 3 ? 3 : 5;
+          return {
+            spec: {
+              ...state.spec,
+              collectionSize: nextSize,
+              customRoleIds: [...roles],
             },
           };
         }),

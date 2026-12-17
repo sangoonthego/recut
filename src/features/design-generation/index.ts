@@ -1,5 +1,10 @@
 export { DesignGenerationPage } from './pages/DesignGenerationPage';
 export {
+  getDesignGenerationMode,
+  isDesignBackendMode,
+  type DesignGenerationRuntimeMode,
+} from './services/live/mode-config';
+export {
   CREATIVE_THEME_REGISTRY,
   DEFAULT_CREATIVE_THEME_ID,
   getCreativeThemeById,
