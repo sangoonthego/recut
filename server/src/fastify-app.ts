@@ -12,7 +12,6 @@ import { registerProjectListRoutes } from './modules/foundation/adapters/inbound
 import { AppError } from './shared/errors';
 import { isActiveAdmin, registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, registerAdminJobsRoutes, registerAdminAiRunsRoutes, type AdminFeatureServices } from './modules/admin';
 import { registerAiProviderAdminRoutes, type AiProviderAdminService } from './modules/ai-credentials';
-import { registerDesignGenerationRoutes, type DesignGenerationFacade } from './modules/design-generation';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -35,7 +34,6 @@ export interface FastifyAppServices {
   generationContext?: GenerationContextService;
   admin?: AdminFeatureServices;
   aiProviders?: AiProviderAdminService;
-  designGeneration?: DesignGenerationFacade;
 }
 
 export function buildFastifyApp(
@@ -76,8 +74,6 @@ export function buildFastifyApp(
     if (adminServices.routes) await scoped.register(adminServices.routes);
   } });
   if (aiProvidersService) registerAiProviderAdminRoutes(app, { service: aiProvidersService, isAdmin: isActiveAdmin });
-  const designGenerationService = 'designGeneration' in serviceOrServices ? serviceOrServices.designGeneration : undefined;
-  if (designGenerationService) registerDesignGenerationRoutes(app, designGenerationService);
 
   app.get('/api/v1/health', async (_request, reply) => send(reply, 200, 'Health', { status: 'ok', mode: 'postgresql' }));
 

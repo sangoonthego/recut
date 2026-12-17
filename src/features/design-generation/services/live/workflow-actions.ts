@@ -122,21 +122,67 @@ export async function confirmLiveBaselineProduct(input: {
     makeClientKey('anl'),
     input.signal,
   );
-  const analysisJob = await readDesignJob(analyzed.jobId, input.signal);
-  if (!analysisJob.analysisId) {
-    throw new Error('Baseline analysis did not return an analysisId.');
+  let analysisJob = await readDesignJob(analyzed.jobId, input.signal);
+  const pollDeadline = Date.now() + 30_000;
+  while (
+    (analysisJob.state === 'QUEUED' || analysisJob.state === 'RUNNING')
+    && Date.now() < pollDeadline
+  ) {
+    await new Promise<void>((resolveDelay, rejectDelay) => {
+      const timer = setTimeout(resolveDelay, 150);
+      if (input.signal) {
+        const onAbort = () => {
+          clearTimeout(timer);
+          rejectDelay(input.signal!.reason ?? new Error('Analysis polling aborted.'));
+        };
+        if (input.signal.aborted) {
+          onAbort();
+          return;
+        }
+        input.signal.addEventListener('abort', onAbort, { once: true });
+      }
+    });
+    analysisJob = await readDesignJob(analyzed.jobId, input.signal);
+  }
+  if (analysisJob.state !== 'SUCCEEDED' || !analysisJob.analysisId) {
+    throw new Error(
+      analysisJob.error?.message
+      || 'Baseline analysis did not complete with a valid analysisId.',
+    );
   }
 
-  await confirmDesignProduct(
-    patched.id,
-    {
-      expectedRevision: patched.revision,
-      analysisId: analysisJob.analysisId,
-      decisions: [],
-    },
-    makeClientKey('cnf'),
-    input.signal,
-  );
+  try {
+    await confirmDesignProduct(
+      patched.id,
+      {
+        expectedRevision: patched.revision,
+        analysisId: analysisJob.analysisId,
+        decisions: [],
+      },
+      makeClientKey('cnf'),
+      input.signal,
+    );
+  } catch (err) {
+    if (err instanceof PublicApiError && err.code === 'DESIGN_CONFIRMATION_INCOMPLETE') {
+      const analyzedCampaign = await readDesignCampaign(input.projectId, undefined, input.signal);
+      const decisions = (analyzedCampaign.analysis?.facts ?? []).map(fact => ({
+        factId: fact.factId,
+        action: 'ACCEPT' as const,
+      }));
+      await confirmDesignProduct(
+        patched.id,
+        {
+          expectedRevision: analyzedCampaign.draft.revision,
+          analysisId: analysisJob.analysisId,
+          decisions,
+        },
+        makeClientKey('cnf'),
+        input.signal,
+      );
+    } else {
+      throw err;
+    }
+  }
 
   return readDesignCampaign(input.projectId, undefined, input.signal);
 }

@@ -6,11 +6,6 @@ import { runtimeConfig, type RuntimeConfig } from '../../infrastructure/config/r
 import { intervalScheduler, startDispatcher, type IntervalScheduler } from '../../infrastructure/queue/dispatcher';
 import type { FoundationRepository } from '../../modules/foundation';
 import { composeBackend, createFoundationRepository, type BackendComposition } from '../composition/backend';
-import {
-  composeDesignGeneration,
-  openDesignLocalProductMediaBlobStore,
-  parseDesignGenerationFeatureConfig,
-} from '../composition/design-generation';
 import { composeProductMedia } from '../composition/product-media';
 import { startProductMediaSweeper, type ProductMediaSweepTarget, type ProductMediaSweeperOptions } from './product-media-sweeper';
 import type { IdentityVerifier } from '../../modules/auth/domain/identityVerifier';
@@ -66,13 +61,7 @@ export async function composeApp(options: ComposeAppOptions = {}) {
     if (authConfig.mode === 'dev' && !await foundation.findUser(authConfig.ownerId)) {
       await foundation.createUser({ id: authConfig.ownerId, email: 'local-developer@recut.invalid', fullName: 'Local ReCut Developer' });
     }
-    const designConfig = parseDesignGenerationFeatureConfig(env);
-    const localMediaBlobStore = designConfig
-      ? await openDesignLocalProductMediaBlobStore(designConfig)
-      : undefined;
-    const productMedia = composeProductMedia(database.db, env, localMediaBlobStore
-      ? { blobStore: localMediaBlobStore, blobProvider: 'local' }
-      : undefined);
+    const productMedia = composeProductMedia(database.db, env);
     const composition = composeBackend(database.db, foundation, env, {
       controlScript: options.controlScript,
       productMedia: productMedia.productMedia,
@@ -81,40 +70,25 @@ export async function composeApp(options: ComposeAppOptions = {}) {
         storageEnvironment: productMedia.storageEnvironment,
       },
     });
-    const designGeneration = designConfig
-      ? await composeDesignGeneration(designConfig, {
-          env,
-          database: database.db,
-          pool: database.pool,
-          productMedia: productMedia.productMedia,
-        })
-      : undefined;
-    const workers = designGeneration && !composition.workers.some(w => w.jobType === designGeneration.worker.jobType)
-      ? [...composition.workers, designGeneration.worker]
-      : composition.workers;
-    const finalComposition = designGeneration
-      ? { ...composition, workers }
-      : composition;
     const verifier = options.verifier ?? (authConfig.mode === 'supabase'
       ? new SupabaseJwtVerifier({ issuer: authConfig.issuer, audience: authConfig.audience,
         jwksUrl: authConfig.jwksUrl, clockTolerance: authConfig.clockTolerance })
       : new DevIdentityVerifier(new Map([[authConfig.token, authConfig.ownerId]])));
     app = buildFastifyApp({
-      ...finalComposition.services,
+      ...composition.services,
       productMedia: productMedia.productMedia,
-      generationContext: finalComposition.generationContext,
-      ...(designGeneration ? { designGeneration: designGeneration.facade } : {}),
+      generationContext: composition.generationContext,
     },
       { verifier, mode: authConfig.mode, userRepository: foundation }, options.logger ?? true, undefined,
       { documentation: authConfig.mode === 'dev' && env.SWAGGER_ENABLED !== 'false', nodeEnv: env.NODE_ENV });
     return {
-      app, authConfig, database, foundation, verifier, composition: finalComposition,
-      service: finalComposition.services.productProfile,
-      creativeSetupService: finalComposition.services.creativeSetup,
-      creativeAngleService: finalComposition.services.creativeAngle,
+      app, authConfig, database, foundation, verifier, composition,
+      service: composition.services.productProfile,
+      creativeSetupService: composition.services.creativeSetup,
+      creativeAngleService: composition.services.creativeAngle,
+      designGenerationService: composition.services.designGeneration,
       productMediaService: productMedia.productMedia,
-      generationContext: finalComposition.generationContext,
-      ...(designGeneration ? { designGeneration } : {}),
+      generationContext: composition.generationContext,
     };
   } catch (error) {
     if (!options.database) {

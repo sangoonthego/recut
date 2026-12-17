@@ -1,37 +1,267 @@
 export { registerDesignGenerationRoutes } from './adapters/inbound/http/routes';
-export { DesignGenerationFacade } from './application/campaign/design-generation-facade';
-export type { DesignGenerationFacadeDeps } from './application/campaign/design-generation-facade';
 export {
-  createDesignCampaignDispatchActor,
-  executeNextCampaignJob,
-  type ExecuteCampaignDeps,
-} from './application/campaign/execute-campaign';
-export { recoverInterruptedCampaigns } from './application/recovery/recover-campaign';
-export { BaselineAiPreparationAdapter } from './adapters/outbound/ai/baseline-preparation-adapter';
+  DesignRuntimeConfig,
+  loadDesignRuntimeConfig,
+  readDesignWorkerToken,
+} from './adapters/outbound/ai/design-runtime-config';
+export type {
+  DesignAiMode,
+  DesignAiServiceConfig,
+  DesignAiServiceId,
+  DesignAiServicesConfig,
+  DesignHttpWorkerConfig,
+  DesignRuntimeConfigInit,
+  DesignWorkerMode,
+} from './adapters/outbound/ai/design-runtime-config';
+export {
+  DesignAiDigestCache,
+  GuardedDesignAiCapabilities,
+  resolveProviderExecutionContext,
+} from './adapters/outbound/ai/guarded-design-ai-adapter';
+export type {
+  DesignAiDigestCacheKeyInput,
+  DesignAiDigestCacheOptions,
+  GuardedDesignAiCapabilitiesOptions,
+  ResolvedProviderExecutionContext,
+} from './adapters/outbound/ai/guarded-design-ai-adapter';
+export { MockDesignAiCapabilities } from './adapters/outbound/ai/mock-design-ai';
+export type {
+  MockDesignAiCallCounters,
+  MockDesignAiOptions,
+} from './adapters/outbound/ai/mock-design-ai';
+export { DesignAiBaselineAdapter } from './adapters/outbound/ai/design-ai-baseline-adapter';
+export type { DesignAiBaselineAdapterOptions } from './adapters/outbound/ai/design-ai-baseline-adapter';
 export { SharpReferenceProcessor } from './adapters/outbound/image/reference-normalizer';
-export { ProductMediaReaderAdapter } from './adapters/outbound/media/product-media-reader-adapter';
-export { PostgresProjectProductReader } from './adapters/outbound/media/project-product-reader-adapter';
+export { verifyGeneratedPngBytes } from './adapters/outbound/image/generated-png-verifier';
+export { createStructuredDesignAiCapabilities } from './adapters/outbound/ai/structured-provider-bridge';
+export type {
+  CreateStructuredDesignAiCapabilitiesOptions,
+  StructuredProvider,
+  StructuredProviderExecutionDeps,
+  StructuredProviderImage,
+  StructuredProviderRequest,
+  StructuredProviderResponse,
+  StructuredProviderUsage,
+} from './adapters/outbound/ai/structured-provider-bridge';
+export { PostgresDesignGenerationStore } from './adapters/outbound/persistence/postgres-design-generation-store';
+export { DesignMediaAdapter } from './adapters/outbound/storage/design-media-adapter';
+export type { DesignMediaAdapterOptions } from './adapters/outbound/storage/design-media-adapter';
 export {
-  InMemoryCampaignJobRepository,
-  InProcessWorkerLease,
-} from './adapters/outbound/persistence/in-memory-campaign-store';
+  HttpDesignWorkerAdapter,
+} from './adapters/outbound/worker/http-design-worker';
+export type { HttpDesignWorkerAdapterOptions } from './adapters/outbound/worker/http-design-worker';
+export { MockDesignWorker } from './adapters/outbound/worker/mock-design-worker';
+export type { MockDesignWorkerOptions } from './adapters/outbound/worker/mock-design-worker';
+export { DesignCapabilityError } from './application/ports/ai';
+export { DesignWorkerError } from './application/ports/worker';
+export { DesignCampaignService } from './application/use-cases/design-campaign-service';
+export type { DesignCampaignServiceOptions } from './application/use-cases/design-campaign-service';
+export { DesignJobOrchestrator } from './application/use-cases/design-job-orchestrator';
+export type { DesignJobOrchestratorOptions } from './application/use-cases/design-job-orchestrator';
+export { NotImplementedDesignGenerationService } from './application/use-cases/not-implemented-service';
+
+export type {
+  CampaignPlannerInput,
+  CampaignPlannerResult,
+  CampaignPlannerSlotInput,
+  CompilerInput,
+  CompilerLimits,
+  DesignAiAttachment,
+  DesignAiAttachmentBinary,
+  DesignAiCallOptions,
+  DesignAiCapabilitiesPort,
+  DesignCapabilityErrorCategory,
+  DesignCapabilityErrorPayload,
+  DesignQualityFlag,
+  MarketingContentInput,
+  MarketingContentResult,
+  ProductUnderstandingInput,
+  ProductUnderstandingResult,
+  QualityAssessmentInput,
+  QualityAssessmentObservation,
+  QualityAssessmentResult,
+} from './application/ports/ai';
+export type {
+  DesignMediaPort,
+  NormalizedDerivative,
+  OwnedProductMediaRecord,
+  ReadPrivateDesignBlobInput,
+  StoredPrivateDesignBlob,
+  StorePrivateDesignBlobInput,
+  SupportedDesignArtifactMime,
+  SupportedReferenceMime,
+  VerifiedGeneratedImage,
+} from './application/ports/media';
+export type {
+  ConfirmDesignProductInput,
+  DesignAcceptedView,
+  DesignArtifactBytesView,
+  DesignAssetSlotView,
+  DesignAssetVersionView,
+  DesignAssetWorkView,
+  DesignCampaignView,
+  DesignConfirmedView,
+  DesignContentView,
+  DesignDeliveryView,
+  DesignDraftView,
+  DesignExportManifest,
+  DesignExportSelection,
+  DesignGenerationService,
+  DesignJobOrchestratorPort,
+  DesignJobView,
+  GenerateDesignCampaignInput,
+  PatchDesignDraftInput,
+} from './application/ports/service';
+export type {
+  AssetVersionExportContext,
+  ContentVersionExportContext,
+  DesignGenerationStore,
+  DesignGenerationTransaction,
+  DesignStoredAssetMeta,
+  OwnedDesignArtifactRecord,
+  StoredAnalysisRecord,
+  StoredAssetVersionRecord,
+  StoredAttemptRecord,
+  StoredCampaignRecord,
+  StoredContentVersionRecord,
+  StoredGenerationRecord,
+  StoredIdempotencyRecord,
+  StoredJobRecord,
+  StoredPinnedReferenceRecord,
+  StoredSlotRecord,
+  StoredVisualProfileRecord,
+} from './application/ports/store';
+export type {
+  CancelDesignWorkerJobInput,
+  DesignWorkerCapabilities,
+  DesignWorkerErrorCode,
+  DesignWorkerErrorPayload,
+  DesignWorkerHealth,
+  DesignWorkerOutputBytes,
+  DesignWorkerOutputMeta,
+  DesignWorkerPort,
+  DesignWorkerProfile,
+  DesignWorkerReceipt,
+  DesignWorkerStageReceipt,
+  DesignWorkerStatus,
+  ReadDesignWorkerJobInput,
+  ReadDesignWorkerOutputInput,
+  StageDesignWorkerReferenceInput,
+  SubmitDesignWorkerJobInput,
+} from './application/ports/worker';
+
 export {
-  InMemoryDesignDraftRepository,
-  openLocalFileDesignDraftRepository,
-} from './adapters/outbound/persistence/local-draft-repository';
-export { PostgresDesignArtifactRepository } from './adapters/outbound/persistence/postgres-artifact-repository';
-export { PostgresCampaignJobRepository } from './adapters/outbound/persistence/postgres-campaign-repository';
-export { PostgresAdvisoryWorkerLease } from './adapters/outbound/persistence/postgres-execution-lease';
-export { openLocalDesignArtifactStore } from './adapters/outbound/storage/local-artifact-store';
-export { openLocalProductMediaBlobStore } from './adapters/outbound/storage/local-product-media-blob-store';
-export { createDesignWorkerHttpClient } from './adapters/outbound/worker/design-worker-http-client';
-export { parseDesignWorkerEnv } from './adapters/outbound/worker/worker-config';
-export type { DesignWorker, WorkerProfileCapabilities } from './application/ports/design-worker';
-export type { CampaignJobRepository } from './application/ports/campaign-repository';
-export type { DesignArtifactRepository } from './application/ports/artifact-repository';
-export type { DesignArtifactStore } from './application/ports/artifact-store';
-export type { DesignDraftRepository } from './application/ports/draft-repository';
-export type { WorkerExecutionLease } from './application/ports/execution-lease';
-export type { ProductMediaReader } from './application/ports/product-media-reader';
-export type { ProjectProductReader } from './application/ports/project-product-reader';
-export { DESIGN_CAMPAIGN_JOB_TYPE } from './domain/campaign/campaign-state';
+  CAMPAIGN_STATES,
+  DESIGN_ATTEMPT_STATES,
+  DESIGN_CONTENT_STATUSES,
+  DESIGN_FACT_FIELDS,
+  DESIGN_JOB_OPERATIONS,
+  DESIGN_JOB_STAGES,
+  DESIGN_JOB_STATES,
+  DESIGN_OUTCOMES,
+  DESIGN_REVIEW_STATES,
+  DESIGN_SLOT_STATES,
+  DESIGN_THEMES,
+  DESIGN_WIRE_ERROR_CODES,
+  DesignDomainError,
+  EDITABLE_CORRECTION_FIELDS,
+  EFFECTIVE_ROLES,
+  ELIGIBILITY_REASONS,
+  REFERENCE_CLASSIFICATIONS,
+  REQUESTED_ROLES,
+  VISUAL_FACT_FIELDS,
+} from './domain/model';
+export type {
+  DesignAnalysis,
+  DesignApprovedFactItem,
+  DesignApprovedProfile,
+  DesignArtifact,
+  DesignAssetPlanSpec,
+  DesignAttemptState,
+  DesignBaseProduct,
+  DesignCampaignPlan,
+  DesignCampaignState,
+  DesignCompiledPrompt,
+  DesignContentStatus,
+  DesignCopyFields,
+  DesignCreativeContext,
+  DesignEffectiveRole,
+  DesignEligibility,
+  DesignEligibilityReason,
+  DesignErrorCode,
+  DesignFactCandidate,
+  DesignFactDecision,
+  DesignFactEvidence,
+  DesignFactField,
+  DesignInferenceSettings,
+  DesignInvocationEvidence,
+  DesignJobOperation,
+  DesignJobStage,
+  DesignJobState,
+  DesignLocale,
+  DesignObjective,
+  DesignOutcome,
+  DesignPlatform,
+  DesignProductEvidence,
+  DesignProductFacts,
+  DesignProfilePin,
+  DesignProgress,
+  DesignProvenanceStamp,
+  DesignReferenceBinding,
+  DesignRequestedRole,
+  DesignReviewState,
+  DesignRoleAssignment,
+  DesignSettings,
+  DesignSlotState,
+  DesignThemeId,
+  DesignThemeSpec,
+  DesignWireErrorCode,
+  DesignWorkerRequest,
+  DesignWorkerRequestReference,
+  EditableCorrectionField,
+  ImageGenerationSpec,
+  PrivateReferenceMetadata,
+  ReferenceClassification,
+  VisualFactField,
+} from './domain/model';
+export {
+  canonicalDigest,
+  canonicalJson,
+  eligibilityDigest,
+  identityDigest,
+  planDigest,
+  sha256Hex,
+  snapshotDigest,
+  specDigest,
+  textDigest,
+  workerRequestDigest,
+} from './domain/digests';
+export { computeDesignEligibility, validateGenerationAdmission } from './domain/eligibility';
+export type {
+  AdmittedSlotAssignment,
+  AdmitGenerationRequest,
+  ComputeEligibilityInput,
+  WorkerEligibilityPolicy,
+} from './domain/eligibility';
+export { validateAndResolveConfirmation } from './domain/confirmation';
+export {
+  aggregateCampaignOutcome,
+  ALLOWED_COPY_TRANSITIONS,
+  ALLOWED_PARENT_JOB_TRANSITIONS,
+  ALLOWED_SLOT_TRANSITIONS,
+  assertCopyTransition,
+  assertParentJobTransition,
+  assertSlotTransition,
+  canTransitionCopy,
+  canTransitionParentJob,
+  canTransitionSlot,
+  computeProgress,
+  deriveParentStage,
+  isActiveParentJobState,
+  isTerminalParentJobState,
+} from './domain/state-machine';
+export {
+  assertMarketingCopyGrounded,
+  hasForbiddenMedicalOrAbsoluteClaim,
+  validateMarketingCopyGrounding,
+} from './domain/grounding';

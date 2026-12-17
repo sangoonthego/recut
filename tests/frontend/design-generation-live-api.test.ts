@@ -470,4 +470,93 @@ describe('Design Generation S7.5 live API, mode config, artifact loader & mapper
     expect(rich.coverageTier).toBe('RICH');
     expect(rich.hardConstraints).toHaveLength(0);
   });
+
+  it('polls async analysis job until SUCCEEDED and submits ACCEPT decisions when backend returns DESIGN_CONFIRMATION_INCOMPLETE', async () => {
+    let jobPollCount = 0;
+    let confirmCount = 0;
+    const campaign = makeCampaign({
+      analysis: {
+        id: 'ana_async',
+        sourceDraftRevision: 4,
+        identityDigest: 'd1',
+        facts: [
+          { factId: 'fact_name', field: 'name', value: 'Serum', origin: 'OBSERVED', evidence: [] },
+          { factId: 'fact_brand', field: 'brand', value: 'ReCut', origin: 'OBSERVED', evidence: [] },
+        ],
+        missingFields: [],
+      },
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (method === 'PUT' && url.endsWith('/product')) {
+        return new Response(JSON.stringify({ id: 'prod_1', projectId: 'proj_1', name: 'Serum' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (method === 'PATCH' && url.includes('/design-campaigns/dc_1')) {
+        return new Response(JSON.stringify({ ...campaign.draft, revision: 4 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (method === 'POST' && url.endsWith('/analyses')) {
+        return new Response(JSON.stringify({ campaignId: 'dc_1', jobId: 'job_ana_async', generationId: null }), {
+          status: 202,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (method === 'GET' && url.endsWith('/design-jobs/job_ana_async')) {
+        jobPollCount += 1;
+        return new Response(
+          JSON.stringify(
+            jobPollCount === 1
+              ? { id: 'job_ana_async', campaignId: 'dc_1', operation: 'ANALYSIS', generationId: null, state: 'QUEUED', stage: null, attempt: 0, revision: 1, simulated: true, updatedAt: new Date().toISOString() }
+              : { id: 'job_ana_async', campaignId: 'dc_1', operation: 'ANALYSIS', generationId: null, state: 'SUCCEEDED', stage: null, attempt: 1, revision: 2, simulated: true, updatedAt: new Date().toISOString(), analysisId: 'ana_async' },
+          ),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (method === 'POST' && url.endsWith('/confirm')) {
+        confirmCount += 1;
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        if (confirmCount === 1) {
+          expect(body.decisions).toEqual([]);
+          return new Response(
+            JSON.stringify({ code: 'DESIGN_CONFIRMATION_INCOMPLETE', message: 'Missing decisions', details: {}, requestId: 'req_c1', retryable: false }),
+            { status: 422, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        expect(body.decisions).toEqual([
+          { factId: 'fact_name', action: 'ACCEPT' },
+          { factId: 'fact_brand', action: 'ACCEPT' },
+        ]);
+        return new Response(JSON.stringify({ profile: { id: 'prof_1', version: 1, visualProfileId: 'vp_1', confirmedAt: new Date().toISOString() }, draftRevision: 5 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (method === 'GET' && url.includes('/design-campaign')) {
+        return new Response(JSON.stringify({ ...campaign, draft: { ...campaign.draft, revision: confirmCount < 2 ? 4 : 5 } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected call ${method} ${url}`);
+    });
+
+    const result = await confirmLiveBaselineProduct({
+      projectId: 'proj_1',
+      campaign,
+      product: DEMO_PRODUCT_PROFILE,
+      referenceIds: ['med_1'],
+      primaryMediaId: 'med_1',
+    });
+
+    expect(jobPollCount).toBe(2);
+    expect(confirmCount).toBe(2);
+    expect(result.draft.revision).toBe(5);
+  });
 });
