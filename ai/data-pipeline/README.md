@@ -1,8 +1,8 @@
 # ReCut Incremental Dataset Engineering Pipeline (IDEP)
 
-`ai/data-pipeline/` hosts the retained local reference video utilities (`audit`, `visual-review`, `curate`, `discover`, `prepare-training`, `prepare-ltx`), the **Phase 1 IDEP Foundation** (`recut_dataset/core/`), and the **Phase 2 Unified Ingestion Layer** (`recut_dataset/ingestion/` + `recut_dataset/storage/`).
+`ai/data-pipeline/` hosts the retained local reference video utilities (`audit`, `visual-review`, `curate`, `discover`, `prepare-training`, `prepare-ltx`), the **Phase 1 IDEP Foundation** (`recut_dataset/core/`), the **Phase 2 Unified Ingestion Layer** (`recut_dataset/ingestion/` + `recut_dataset/storage/`), the **Phase 3 CPU Image Preprocessing Subsystem** (`recut_dataset/preprocessing/`), and the **Phase 4 Cost-aware Multimodal Annotation Subsystem** (`recut_dataset/annotation/`).
 
-Phase 1 + Phase 2 provide a reusable, content-addressable, SQLite-backed dataset engineering and multi-source ingestion platform for Beauty/Skincare Design Generation (FLUX Klein LoRA fine-tuning, Serum primary niche + Moisturizer & Sunscreen supporting categories) without calling external paid AI APIs or running GPU preprocessing/training.
+Phase 1–4 provide a reusable, content-addressable, SQLite-backed dataset engineering, multi-source ingestion, CPU-first Silver preprocessing, and cost-controlled multimodal annotation pipeline for Beauty/Skincare Design Generation (FLUX Klein LoRA fine-tuning, Serum primary niche + Moisturizer & Sunscreen supporting categories). Paid live VLM execution is strictly disabled by default and requires explicit authorization and spending limits.
 
 ---
 
@@ -32,6 +32,20 @@ python -m recut_dataset ingest --source codex --snapshot m2_extended_560_exact -
 python -m recut_dataset ingest --source codex --snapshot m2_extended_560_exact
 python -m recut_dataset ingest --source colab --path <colab_bundle_dir> --dry-run
 python -m recut_dataset ingest --source manual --path <manual_dataset_dir> --dry-run
+
+# Phase 3 CPU Image Preprocessing (dry-run, production run, report-only)
+python -m recut_dataset preprocess --help
+python -m recut_dataset preprocess --snapshot m2_extended_560_exact --dry-run
+python -m recut_dataset preprocess --snapshot m2_extended_560_exact
+python -m recut_dataset preprocess --snapshot m2_extended_560_exact --report-only
+
+# Phase 4 Cost-aware Multimodal Annotation (read-only planning, pilot prep, isolated mock, status, eval)
+python -m recut_dataset annotate --help
+python -m recut_dataset annotate --snapshot m2_extended_560_exact --dry-run
+python -m recut_dataset annotate --snapshot m2_extended_560_exact --pilot-count 30 --dry-run --publish-pilot-reports
+python -m recut_dataset annotate --provider mock --storage-root "<isolated_test_store>"
+python -m recut_dataset annotation-status
+python -m recut_dataset annotation-evaluate --gold-labels "<human_verified_labels.jsonl>"
 
 # Run Phase 1 synthetic fixture smoke stages in an isolated store
 python -m recut_dataset run --storage-root "<isolated_dir>" --fixture-smoke --fixture-count 3

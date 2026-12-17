@@ -24,10 +24,10 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
 def test_cli_help_lists_idep_and_preserves_legacy_without_unimplemented() -> None:
     proc = _run_cli("--help")
     assert proc.returncode == 0
-    for cmd in ("init", "doctor", "status", "plan", "run", "ingest", "audit", "curate"):
+    for cmd in ("init", "doctor", "status", "plan", "run", "ingest", "preprocess", "annotate", "annotation-status", "annotation-evaluate", "audit", "curate"):
         assert cmd in proc.stdout
-    # Future Phase 3+ commands must NOT be exposed as functional commands yet
-    for unimplemented in ("annotate", "freeze", "export", "sync"):
+    # Future Phase 5+ commands must NOT be exposed as functional commands yet
+    for unimplemented in ("freeze", "export", "sync"):
         assert f",{unimplemented}," not in proc.stdout
         assert f"{{{unimplemented}" not in proc.stdout
 
@@ -60,7 +60,7 @@ def test_cli_lifecycle_init_doctor_status_plan_run(tmp_path: Path) -> None:
     assert init_1.returncode == 0, init_1.stderr
     init_1_data = json.loads(init_1.stdout)
     assert init_1_data["status"] == "OK"
-    assert init_1_data["migrations_applied_now"] == [1, 2]
+    assert init_1_data["migrations_applied_now"] == [1, 2, 3, 4]
 
     # init (idempotent second time)
     init_2 = _run_cli("init", "--storage-root", str(store))

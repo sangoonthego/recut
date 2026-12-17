@@ -1,0 +1,118 @@
+# ReCut Incremental Dataset Engineering Pipeline (IDEP)
+# Phase 4: Cost-aware Multimodal Annotation Configuration
+# Paid live execution is DISABLED by default and requires explicit authorization.
+
+annotation_version: "1.0.0"
+schema_version: "1.0.0"
+
+execution:
+  live_execution_enabled: false
+  default_strategy: "hierarchical"  # "joint_pair" | "hierarchical"
+  default_provider: "mock"
+  default_live_provider: "gemini"
+  provider_allowlist:
+    - "mock"
+    - "gemini"
+  model_allowlist:
+    - "mock-vlm-v1"
+    - "gemini-2.5-flash"
+    - "gemini-2.5-pro"
+  concurrency: 1
+  max_retries: 2
+  retry_backoff_seconds: 1.5
+  request_timeout_seconds: 45.0
+
+providers:
+  mock:
+    model_identifier: "mock-vlm-v1"
+    model_revision: "mock-1.0.0"
+    cache_version: "mock-v1"
+    supports_multi_image: true
+    supports_structured_output: true
+    supports_batch: false
+    supports_idempotency_key: false
+    pricing:
+      currency: "USD"
+      input_per_1m_tokens_usd: 0.0
+      output_per_1m_tokens_usd: 0.0
+      tokens_per_image_estimate: 258
+      avg_prompt_text_tokens: 450
+      avg_output_tokens: 380
+      pricing_source: "offline_mock_zero_cost"
+      pricing_as_of: "2026-12-16"
+      pricing_verified_live: true
+
+  gemini:
+    api_key_env_var: "GEMINI_API_KEY"
+    model_identifier: "gemini-2.5-flash"
+    # Gemini model aliases do not guarantee immutable server-side weights;
+    # cache_version provides explicit user-controlled invalidation.
+    model_revision: null
+    cache_version: "gemini-2.5-flash-2026-12-v1"
+    supports_multi_image: true
+    supports_structured_output: true
+    supports_batch: true
+    supports_idempotency_key: false
+    generation_config:
+      temperature: 0.0
+      top_p: 1.0
+      max_output_tokens: 1400
+    pricing:
+      currency: "USD"
+      # Reference estimate only; verify against current Google AI pricing before live spend.
+      input_per_1m_tokens_usd: 0.30
+      output_per_1m_tokens_usd: 2.50
+      tokens_per_image_estimate: 258
+      avg_prompt_text_tokens: 550
+      avg_output_tokens: 450
+      pricing_source: "configured_reference_estimate_verify_before_live"
+      pricing_as_of: "2026-12-16"
+      pricing_verified_live: false
+
+budget:
+  # Safe default: 0.0 USD prevents accidental live spending until explicitly overridden.
+  max_cost_usd: 0.0
+  max_pairs: 30
+  max_requests: 150
+  max_input_tokens: 500000
+  max_output_tokens: 180000
+  reserve_safety_multiplier: 1.15
+
+image_input_policy:
+  profile_name: "aspect_preserved_1024_v1"
+  profile_version: "1.0.0"
+  max_long_edge: 1024
+  output_format: "JPEG"
+  jpeg_quality: 90
+  escalate_full_res_on_illegible_label: true
+
+prompts:
+  prompts_dir: "prompts/annotation"
+  product_template: "product_profile_v1.md"
+  image_template: "image_annotation_v1.md"
+  pair_template: "pair_annotation_v1.md"
+
+prompt_compiler:
+  template_version: "1.0.0"
+  include_secondary_themes: true
+  max_visual_attributes_per_group: 4
+
+risk_routing:
+  escalate_cross_sku_conflicts_to_review: true
+  escalate_unresolved_identity_to_review: true
+  max_duplicate_edge_api_escalations: 0
+
+pilot_sampling:
+  seed: 42
+  pilot_count: 30
+  strata_targets:
+    READY: 10
+    REFERENCE_ONLY_REVIEW: 10
+    TARGET_ONLY_REVIEW: 5
+    MULTI_RISK: 5
+
+storage:
+  annotations_dir: "silver/annotations"
+  semantic_decisions_dir: "silver/semantic_decisions"
+  annotation_manifests_dir: "silver/annotation_manifests"
+  reports_dir: "reports"

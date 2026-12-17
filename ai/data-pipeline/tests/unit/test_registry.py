@@ -57,6 +57,12 @@ def test_registry_init_and_idempotent_reinit(tmp_path: Path) -> None:
             "batch_memberships",
             "ingestion_receipts",
             "ingestion_conflicts",
+            "content_fingerprints",
+            "duplicate_candidates",
+            "readiness_decisions",
+            "annotation_requests",
+            "semantic_decisions",
+            "gold_labels",
         ):
             assert required in tables
 

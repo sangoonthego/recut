@@ -405,7 +405,155 @@ MIGRATION_0002 = SchemaMigration(
     ),
 )
 
-DEFAULT_MIGRATIONS: tuple[SchemaMigration, ...] = (MIGRATION_0001, MIGRATION_0002)
+MIGRATION_0003 = SchemaMigration(
+    version=3,
+    name="preprocessing_index_and_readiness",
+    statements=(
+        """
+        CREATE TABLE IF NOT EXISTS content_fingerprints (
+            content_sha256 TEXT NOT NULL CHECK (length(content_sha256) = 64),
+            algorithm TEXT NOT NULL,
+            hash_size INTEGER NOT NULL CHECK (hash_size >= 4),
+            implementation_version TEXT NOT NULL,
+            pixel_hash_sha256 TEXT NOT NULL CHECK (length(pixel_hash_sha256) = 64),
+            pixel_hash_mode TEXT NOT NULL,
+            pixel_hash_version TEXT NOT NULL,
+            perceptual_hash_hex TEXT NOT NULL,
+            input_fingerprint TEXT NOT NULL CHECK (length(input_fingerprint) = 64),
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (content_sha256, algorithm, hash_size, implementation_version),
+            FOREIGN KEY (content_sha256) REFERENCES content_objects(content_sha256) ON DELETE RESTRICT
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS duplicate_candidates (
+            candidate_id TEXT PRIMARY KEY,
+            content_hash_a TEXT NOT NULL CHECK (length(content_hash_a) = 64),
+            content_hash_b TEXT NOT NULL CHECK (length(content_hash_b) = 64),
+            algorithm TEXT NOT NULL,
+            hash_size INTEGER NOT NULL,
+            distance INTEGER NOT NULL CHECK (distance >= 0),
+            candidate_type TEXT NOT NULL,
+            threshold_version TEXT NOT NULL,
+            relationship_scopes_json TEXT NOT NULL,
+            evidence_json TEXT NOT NULL,
+            review_status TEXT NOT NULL DEFAULT 'pending',
+            is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+            created_at TEXT NOT NULL,
+            UNIQUE (content_hash_a, content_hash_b, algorithm, hash_size, candidate_type, threshold_version)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS readiness_decisions (
+            decision_id TEXT PRIMARY KEY,
+            batch_id TEXT NOT NULL,
+            entity_type TEXT NOT NULL CHECK (entity_type IN ('asset', 'pair')),
+            entity_id TEXT NOT NULL,
+            decision TEXT NOT NULL CHECK (decision IN ('READY_FOR_ANNOTATION', 'REVIEW', 'REJECT', 'BLOCKED')),
+            reason_codes_json TEXT NOT NULL,
+            supporting_artifacts_json TEXT NOT NULL,
+            relevant_config_hash TEXT NOT NULL CHECK (length(relevant_config_hash) = 64),
+            unresolved_checks_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (batch_id, entity_type, entity_id, relevant_config_hash)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_content_fp_pixel ON content_fingerprints(pixel_hash_sha256)",
+        "CREATE INDEX IF NOT EXISTS idx_content_fp_algo ON content_fingerprints(algorithm, hash_size, implementation_version)",
+        "CREATE INDEX IF NOT EXISTS idx_dup_cand_hashes ON duplicate_candidates(content_hash_a, content_hash_b)",
+        "CREATE INDEX IF NOT EXISTS idx_dup_cand_active ON duplicate_candidates(is_active, algorithm, hash_size, threshold_version)",
+        "CREATE INDEX IF NOT EXISTS idx_readiness_batch_entity ON readiness_decisions(batch_id, entity_type, decision)",
+    ),
+)
+
+MIGRATION_0004 = SchemaMigration(
+    version=4,
+    name="annotation_ledger_and_semantics",
+    statements=(
+        """
+        CREATE TABLE IF NOT EXISTS annotation_requests (
+            request_id TEXT PRIMARY KEY,
+            request_fingerprint TEXT NOT NULL CHECK (length(request_fingerprint) = 64),
+            stage_name TEXT NOT NULL,
+            entity_type TEXT NOT NULL CHECK (entity_type IN ('product', 'asset', 'pair')),
+            entity_id TEXT NOT NULL,
+            entity_ids_json TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            model_identifier TEXT NOT NULL,
+            model_revision TEXT,
+            status TEXT NOT NULL CHECK (
+                status IN ('PLANNED', 'SUBMITTED', 'SUCCEEDED', 'FAILED', 'UNKNOWN_OUTCOME', 'BLOCKED')
+            ),
+            provider_request_id TEXT,
+            batch_id TEXT,
+            attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+            input_image_count INTEGER NOT NULL DEFAULT 0 CHECK (input_image_count >= 0),
+            input_tokens INTEGER NOT NULL DEFAULT 0 CHECK (input_tokens >= 0),
+            output_tokens INTEGER NOT NULL DEFAULT 0 CHECK (output_tokens >= 0),
+            estimated_cost_usd REAL NOT NULL DEFAULT 0.0 CHECK (estimated_cost_usd >= 0.0),
+            reported_cost_usd REAL CHECK (reported_cost_usd IS NULL OR reported_cost_usd >= 0.0),
+            raw_response_artifact_id TEXT,
+            parsed_artifact_id TEXT,
+            error_kind TEXT,
+            error_message TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE (request_fingerprint, provider, model_identifier)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS semantic_decisions (
+            decision_id TEXT PRIMARY KEY,
+            batch_id TEXT NOT NULL,
+            entity_type TEXT NOT NULL CHECK (entity_type IN ('asset', 'pair')),
+            entity_id TEXT NOT NULL,
+            decision TEXT NOT NULL CHECK (decision IN ('PASS', 'REVIEW', 'REJECT', 'UNKNOWN')),
+            risk_category TEXT NOT NULL CHECK (
+                risk_category IN (
+                    'STANDARD', 'REFERENCE_REVIEW', 'TARGET_REVIEW',
+                    'MULTI_RISK', 'IDENTITY_CONFLICT', 'BLOCKED'
+                )
+            ),
+            reason_codes_json TEXT NOT NULL,
+            unresolved_checks_json TEXT NOT NULL,
+            supporting_annotation_ids_json TEXT NOT NULL,
+            training_approved INTEGER NOT NULL DEFAULT 0 CHECK (training_approved IN (0, 1)),
+            provider TEXT NOT NULL,
+            model_identifier TEXT NOT NULL,
+            input_fingerprint TEXT NOT NULL CHECK (length(input_fingerprint) = 64),
+            created_at TEXT NOT NULL,
+            UNIQUE (batch_id, entity_type, entity_id, provider, model_identifier, input_fingerprint)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS gold_labels (
+            gold_label_id TEXT PRIMARY KEY,
+            entity_type TEXT NOT NULL CHECK (entity_type IN ('product', 'asset', 'pair')),
+            entity_id TEXT NOT NULL,
+            label_source TEXT NOT NULL,
+            annotator_id TEXT NOT NULL,
+            labels_json TEXT NOT NULL,
+            verified_at TEXT NOT NULL,
+            imported_at TEXT NOT NULL,
+            UNIQUE (entity_type, entity_id, label_source, annotator_id)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_ann_req_fp ON annotation_requests(request_fingerprint)",
+        "CREATE INDEX IF NOT EXISTS idx_ann_req_status ON annotation_requests(status, provider, model_identifier)",
+        "CREATE INDEX IF NOT EXISTS idx_ann_req_entity ON annotation_requests(entity_type, entity_id)",
+        "CREATE INDEX IF NOT EXISTS idx_sem_dec_batch ON semantic_decisions(batch_id, entity_type, decision)",
+        "CREATE INDEX IF NOT EXISTS idx_sem_dec_entity ON semantic_decisions(entity_type, entity_id)",
+        "CREATE INDEX IF NOT EXISTS idx_gold_labels_entity ON gold_labels(entity_type, entity_id)",
+    ),
+)
+
+DEFAULT_MIGRATIONS: tuple[SchemaMigration, ...] = (
+    MIGRATION_0001,
+    MIGRATION_0002,
+    MIGRATION_0003,
+    MIGRATION_0004,
+)
 
 
 class ProcessingRegistry:
@@ -1373,6 +1521,558 @@ class ProcessingRegistry:
             "integrity_check": ic_messages,
         }
 
+    # --- Phase 3 Preprocessing Persistence Helpers ---
+
+    def upsert_content_fingerprint(
+        self,
+        *,
+        content_sha256: str,
+        algorithm: str,
+        hash_size: int,
+        implementation_version: str,
+        pixel_hash_sha256: str,
+        pixel_hash_mode: str,
+        pixel_hash_version: str,
+        perceptual_hash_hex: str,
+        input_fingerprint: str,
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO content_fingerprints (
+                    content_sha256, algorithm, hash_size, implementation_version,
+                    pixel_hash_sha256, pixel_hash_mode, pixel_hash_version,
+                    perceptual_hash_hex, input_fingerprint, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(content_sha256, algorithm, hash_size, implementation_version) DO UPDATE SET
+                    pixel_hash_sha256 = excluded.pixel_hash_sha256,
+                    pixel_hash_mode = excluded.pixel_hash_mode,
+                    pixel_hash_version = excluded.pixel_hash_version,
+                    perceptual_hash_hex = excluded.perceptual_hash_hex,
+                    input_fingerprint = excluded.input_fingerprint
+                """,
+                (
+                    content_sha256,
+                    algorithm,
+                    int(hash_size),
+                    implementation_version,
+                    pixel_hash_sha256,
+                    pixel_hash_mode,
+                    pixel_hash_version,
+                    perceptual_hash_hex,
+                    input_fingerprint,
+                    _utc_iso(),
+                ),
+            )
+
+    def list_content_fingerprints(
+        self,
+        *,
+        algorithm: str,
+        hash_size: int,
+        implementation_version: str,
+        content_hashes: Sequence[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        conn = self.connect()
+        if content_hashes is not None:
+            hashes = list(content_hashes)
+            if not hashes:
+                return []
+            placeholders = ",".join("?" * len(hashes))
+            rows = conn.execute(
+                f"""
+                SELECT * FROM content_fingerprints
+                WHERE algorithm = ? AND hash_size = ? AND implementation_version = ?
+                  AND content_sha256 IN ({placeholders})
+                ORDER BY content_sha256
+                """,
+                [algorithm, int(hash_size), implementation_version, *hashes],
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM content_fingerprints
+                WHERE algorithm = ? AND hash_size = ? AND implementation_version = ?
+                ORDER BY content_sha256
+                """,
+                (algorithm, int(hash_size), implementation_version),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def sync_duplicate_candidates(
+        self,
+        *,
+        algorithm: str,
+        hash_size: int,
+        threshold_version: str,
+        candidates: Sequence[dict[str, Any]],
+    ) -> int:
+        """Preserve historical candidate records while activating the current candidate set."""
+        now = _utc_iso()
+        with self.transaction() as conn:
+            # Soft-deactivate previous candidates for this algorithm/hash_size (history preserved!)
+            conn.execute(
+                """
+                UPDATE duplicate_candidates
+                SET is_active = 0
+                WHERE algorithm = ? AND hash_size = ? AND is_active = 1
+                """,
+                (algorithm, int(hash_size)),
+            )
+            inserted = 0
+            for cand in candidates:
+                conn.execute(
+                    """
+                    INSERT INTO duplicate_candidates (
+                        candidate_id, content_hash_a, content_hash_b, algorithm, hash_size,
+                        distance, candidate_type, threshold_version, relationship_scopes_json,
+                        evidence_json, review_status, is_active, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    ON CONFLICT(content_hash_a, content_hash_b, algorithm, hash_size, candidate_type, threshold_version)
+                    DO UPDATE SET
+                        distance = excluded.distance,
+                        relationship_scopes_json = excluded.relationship_scopes_json,
+                        evidence_json = excluded.evidence_json,
+                        is_active = 1
+                    """,
+                    (
+                        cand["candidate_id"],
+                        cand["content_hash_a"],
+                        cand["content_hash_b"],
+                        algorithm,
+                        int(hash_size),
+                        int(cand["distance"]),
+                        cand["candidate_type"],
+                        threshold_version,
+                        json.dumps(cand.get("relationship_scopes", []), sort_keys=True),
+                        json.dumps(cand.get("evidence", {}), sort_keys=True),
+                        cand.get("review_status", "pending"),
+                        now,
+                    ),
+                )
+                inserted += 1
+            return inserted
+
+    def list_active_duplicate_candidates(
+        self, *, algorithm: str | None = None, hash_size: int | None = None
+    ) -> list[dict[str, Any]]:
+        conn = self.connect()
+        clauses = ["is_active = 1"]
+        params: list[Any] = []
+        if algorithm is not None:
+            clauses.append("algorithm = ?")
+            params.append(algorithm)
+        if hash_size is not None:
+            clauses.append("hash_size = ?")
+            params.append(int(hash_size))
+        rows = conn.execute(
+            f"""
+            SELECT * FROM duplicate_candidates
+            WHERE {' AND '.join(clauses)}
+            ORDER BY distance ASC, content_hash_a ASC, content_hash_b ASC
+            """,
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_readiness_decision(
+        self,
+        *,
+        decision_id: str,
+        batch_id: str,
+        entity_type: str,
+        entity_id: str,
+        decision: str,
+        reason_codes: Sequence[str],
+        supporting_artifacts: dict[str, Any],
+        relevant_config_hash: str,
+        unresolved_checks: Sequence[str],
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO readiness_decisions (
+                    decision_id, batch_id, entity_type, entity_id, decision,
+                    reason_codes_json, supporting_artifacts_json, relevant_config_hash,
+                    unresolved_checks_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(batch_id, entity_type, entity_id, relevant_config_hash) DO UPDATE SET
+                    decision = excluded.decision,
+                    reason_codes_json = excluded.reason_codes_json,
+                    supporting_artifacts_json = excluded.supporting_artifacts_json,
+                    unresolved_checks_json = excluded.unresolved_checks_json,
+                    created_at = excluded.created_at
+                """,
+                (
+                    decision_id,
+                    batch_id,
+                    entity_type,
+                    entity_id,
+                    decision,
+                    json.dumps(list(reason_codes)),
+                    json.dumps(supporting_artifacts, sort_keys=True),
+                    relevant_config_hash,
+                    json.dumps(list(unresolved_checks)),
+                    _utc_iso(),
+                ),
+            )
+
+    # --- Phase 4 Annotation Ledger, Semantic Decisions & Gold Labels Helpers ---
+
+    def upsert_annotation_request(
+        self,
+        *,
+        request_id: str,
+        request_fingerprint: str,
+        stage_name: str,
+        entity_type: str,
+        entity_id: str,
+        entity_ids: Sequence[str],
+        provider: str,
+        model_identifier: str,
+        model_revision: str | None,
+        status: str,
+        provider_request_id: str | None = None,
+        batch_id: str | None = None,
+        attempt_count: int = 0,
+        input_image_count: int = 0,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        estimated_cost_usd: float = 0.0,
+        reported_cost_usd: float | None = None,
+        raw_response_artifact_id: str | None = None,
+        parsed_artifact_id: str | None = None,
+        error_kind: str | None = None,
+        error_message: str | None = None,
+        completed_at: str | None = None,
+    ) -> None:
+        now = _utc_iso()
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO annotation_requests (
+                    request_id, request_fingerprint, stage_name, entity_type, entity_id,
+                    entity_ids_json, provider, model_identifier, model_revision, status,
+                    provider_request_id, batch_id, attempt_count, input_image_count,
+                    input_tokens, output_tokens, estimated_cost_usd, reported_cost_usd,
+                    raw_response_artifact_id, parsed_artifact_id, error_kind, error_message,
+                    created_at, updated_at, completed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(request_fingerprint, provider, model_identifier) DO UPDATE SET
+                    status = excluded.status,
+                    provider_request_id = COALESCE(excluded.provider_request_id, annotation_requests.provider_request_id),
+                    batch_id = COALESCE(excluded.batch_id, annotation_requests.batch_id),
+                    attempt_count = excluded.attempt_count,
+                    input_image_count = excluded.input_image_count,
+                    input_tokens = excluded.input_tokens,
+                    output_tokens = excluded.output_tokens,
+                    estimated_cost_usd = excluded.estimated_cost_usd,
+                    reported_cost_usd = COALESCE(excluded.reported_cost_usd, annotation_requests.reported_cost_usd),
+                    raw_response_artifact_id = COALESCE(excluded.raw_response_artifact_id, annotation_requests.raw_response_artifact_id),
+                    parsed_artifact_id = COALESCE(excluded.parsed_artifact_id, annotation_requests.parsed_artifact_id),
+                    error_kind = excluded.error_kind,
+                    error_message = excluded.error_message,
+                    updated_at = excluded.updated_at,
+                    completed_at = COALESCE(excluded.completed_at, annotation_requests.completed_at)
+                """,
+                (
+                    request_id,
+                    request_fingerprint,
+                    stage_name,
+                    entity_type,
+                    entity_id,
+                    json.dumps(list(entity_ids)),
+                    provider,
+                    model_identifier,
+                    model_revision,
+                    status,
+                    provider_request_id,
+                    batch_id,
+                    int(attempt_count),
+                    int(input_image_count),
+                    int(input_tokens),
+                    int(output_tokens),
+                    float(estimated_cost_usd),
+                    None if reported_cost_usd is None else float(reported_cost_usd),
+                    raw_response_artifact_id,
+                    parsed_artifact_id,
+                    error_kind,
+                    error_message,
+                    now,
+                    now,
+                    completed_at,
+                ),
+            )
+
+    def get_annotation_request_by_fingerprint(
+        self,
+        *,
+        request_fingerprint: str,
+        provider: str,
+        model_identifier: str,
+    ) -> dict[str, Any] | None:
+        conn = self.connect()
+        row = conn.execute(
+            """
+            SELECT * FROM annotation_requests
+            WHERE request_fingerprint = ? AND provider = ? AND model_identifier = ?
+            """,
+            (request_fingerprint, provider, model_identifier),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def list_annotation_requests(
+        self,
+        *,
+        provider: str | None = None,
+        status: str | None = None,
+        batch_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        conn = self.connect()
+        clauses: list[str] = []
+        params: list[Any] = []
+        if provider is not None:
+            clauses.append("provider = ?")
+            params.append(provider)
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if batch_id is not None:
+            clauses.append("batch_id = ?")
+            params.append(batch_id)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = conn.execute(
+            f"SELECT * FROM annotation_requests {where} ORDER BY created_at ASC, request_id ASC",
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def summarize_annotation_ledger(self, *, provider: str | None = None) -> dict[str, Any]:
+        conn = self.connect()
+        if "annotation_requests" not in set(self.list_tables()):
+            return {
+                "total_requests": 0,
+                "status_counts": {},
+                "total_input_images": 0,
+                "total_input_tokens": 0,
+                "total_output_tokens": 0,
+                "total_estimated_cost_usd": 0.0,
+                "total_reported_cost_usd": 0.0,
+            }
+        where = "WHERE provider = ?" if provider is not None else ""
+        params = [provider] if provider is not None else []
+        status_rows = conn.execute(
+            f"SELECT status, COUNT(*) AS c FROM annotation_requests {where} GROUP BY status",
+            params,
+        ).fetchall()
+        agg = conn.execute(
+            f"""
+            SELECT
+                COUNT(*) AS total_requests,
+                COALESCE(SUM(input_image_count), 0) AS total_input_images,
+                COALESCE(SUM(input_tokens), 0) AS total_input_tokens,
+                COALESCE(SUM(output_tokens), 0) AS total_output_tokens,
+                COALESCE(SUM(estimated_cost_usd), 0.0) AS total_estimated_cost_usd,
+                COALESCE(SUM(COALESCE(reported_cost_usd, 0.0)), 0.0) AS total_reported_cost_usd
+            FROM annotation_requests {where}
+            """,
+            params,
+        ).fetchone()
+        return {
+            "total_requests": int(agg["total_requests"]) if agg else 0,
+            "status_counts": {str(r["status"]): int(r["c"]) for r in status_rows},
+            "total_input_images": int(agg["total_input_images"]) if agg else 0,
+            "total_input_tokens": int(agg["total_input_tokens"]) if agg else 0,
+            "total_output_tokens": int(agg["total_output_tokens"]) if agg else 0,
+            "total_estimated_cost_usd": round(float(agg["total_estimated_cost_usd"]), 6) if agg else 0.0,
+            "total_reported_cost_usd": round(float(agg["total_reported_cost_usd"]), 6) if agg else 0.0,
+        }
+
+    def recover_submitted_annotation_requests(self) -> list[str]:
+        """Convert interrupted SUBMITTED requests to UNKNOWN_OUTCOME so they are never blindly resubmitted."""
+        now = _utc_iso()
+        recovered: list[str] = []
+        with self.transaction() as conn:
+            if "annotation_requests" not in set(self.list_tables()):
+                return []
+            rows = conn.execute(
+                "SELECT request_id FROM annotation_requests WHERE status = 'SUBMITTED'"
+            ).fetchall()
+            for r in rows:
+                rid = str(r["request_id"])
+                recovered.append(rid)
+                conn.execute(
+                    """
+                    UPDATE annotation_requests
+                    SET status = 'UNKNOWN_OUTCOME',
+                        error_kind = COALESCE(error_kind, 'TIMEOUT_UNKNOWN_OUTCOME'),
+                        error_message = COALESCE(error_message, 'Recovered interrupted SUBMITTED request; requires explicit reconciliation or retry'),
+                        updated_at = ?
+                    WHERE request_id = ?
+                    """,
+                    (now, rid),
+                )
+        return recovered
+
+    def upsert_semantic_decision(
+        self,
+        *,
+        decision_id: str,
+        batch_id: str,
+        entity_type: str,
+        entity_id: str,
+        decision: str,
+        risk_category: str,
+        reason_codes: Sequence[str],
+        unresolved_checks: Sequence[str],
+        supporting_annotation_ids: Sequence[str],
+        training_approved: bool,
+        provider: str,
+        model_identifier: str,
+        input_fingerprint: str,
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO semantic_decisions (
+                    decision_id, batch_id, entity_type, entity_id, decision, risk_category,
+                    reason_codes_json, unresolved_checks_json, supporting_annotation_ids_json,
+                    training_approved, provider, model_identifier, input_fingerprint, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(batch_id, entity_type, entity_id, provider, model_identifier, input_fingerprint)
+                DO UPDATE SET
+                    decision = excluded.decision,
+                    risk_category = excluded.risk_category,
+                    reason_codes_json = excluded.reason_codes_json,
+                    unresolved_checks_json = excluded.unresolved_checks_json,
+                    supporting_annotation_ids_json = excluded.supporting_annotation_ids_json,
+                    training_approved = excluded.training_approved,
+                    created_at = excluded.created_at
+                """,
+                (
+                    decision_id,
+                    batch_id,
+                    entity_type,
+                    entity_id,
+                    decision,
+                    risk_category,
+                    json.dumps(list(reason_codes)),
+                    json.dumps(list(unresolved_checks)),
+                    json.dumps(list(supporting_annotation_ids)),
+                    1 if training_approved else 0,
+                    provider,
+                    model_identifier,
+                    input_fingerprint,
+                    _utc_iso(),
+                ),
+            )
+
+    def list_semantic_decisions(
+        self,
+        *,
+        batch_id: str | None = None,
+        entity_type: str | None = None,
+        provider: str | None = None,
+    ) -> list[dict[str, Any]]:
+        conn = self.connect()
+        clauses: list[str] = []
+        params: list[Any] = []
+        if batch_id is not None:
+            clauses.append("batch_id = ?")
+            params.append(batch_id)
+        if entity_type is not None:
+            clauses.append("entity_type = ?")
+            params.append(entity_type)
+        if provider is not None:
+            clauses.append("provider = ?")
+            params.append(provider)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = conn.execute(
+            f"SELECT * FROM semantic_decisions {where} ORDER BY entity_type ASC, entity_id ASC",
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_gold_label(
+        self,
+        *,
+        gold_label_id: str,
+        entity_type: str,
+        entity_id: str,
+        label_source: str,
+        annotator_id: str,
+        labels: dict[str, Any],
+        verified_at: str,
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO gold_labels (
+                    gold_label_id, entity_type, entity_id, label_source, annotator_id,
+                    labels_json, verified_at, imported_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(entity_type, entity_id, label_source, annotator_id) DO UPDATE SET
+                    labels_json = excluded.labels_json,
+                    verified_at = excluded.verified_at,
+                    imported_at = excluded.imported_at
+                """,
+                (
+                    gold_label_id,
+                    entity_type,
+                    entity_id,
+                    label_source,
+                    annotator_id,
+                    json.dumps(labels, sort_keys=True),
+                    verified_at,
+                    _utc_iso(),
+                ),
+            )
+
+    def list_gold_labels(self, *, entity_type: str | None = None) -> list[dict[str, Any]]:
+        conn = self.connect()
+        if "gold_labels" not in set(self.list_tables()):
+            return []
+        if entity_type is not None:
+            rows = conn.execute(
+                "SELECT * FROM gold_labels WHERE entity_type = ? ORDER BY entity_id ASC",
+                (entity_type,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM gold_labels ORDER BY entity_type ASC, entity_id ASC"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def list_annotations(
+        self,
+        *,
+        entity_type: str | None = None,
+        entity_id: str | None = None,
+        provider: str | None = None,
+        annotation_level: str | None = None,
+    ) -> list[dict[str, Any]]:
+        conn = self.connect()
+        clauses: list[str] = []
+        params: list[Any] = []
+        if entity_type is not None:
+            clauses.append("entity_type = ?")
+            params.append(entity_type)
+        if entity_id is not None:
+            clauses.append("entity_id = ?")
+            params.append(entity_id)
+        if provider is not None:
+            clauses.append("provider = ?")
+            params.append(provider)
+        if annotation_level is not None:
+            clauses.append("annotation_level = ?")
+            params.append(annotation_level)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = conn.execute(
+            f"SELECT * FROM annotations {where} ORDER BY created_at ASC, annotation_id ASC",
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
+
     def get_summary(self) -> dict[str, Any]:
         """Return a read-only summary of registry tables, entity counts, and recent runs."""
         conn = self.connect()
@@ -1392,6 +2092,12 @@ class ProcessingRegistry:
             "batch_memberships",
             "ingestion_receipts",
             "ingestion_conflicts",
+            "content_fingerprints",
+            "duplicate_candidates",
+            "readiness_decisions",
+            "annotation_requests",
+            "semantic_decisions",
+            "gold_labels",
         ):
             if table in existing_tables:
                 row = conn.execute(f"SELECT COUNT(*) AS c FROM {table}").fetchone()

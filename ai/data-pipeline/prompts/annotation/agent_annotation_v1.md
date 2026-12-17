@@ -1,0 +1,7 @@
+# Agent-assisted joint-pair annotation v1.0.0
+
+Inspect the ordered reference images and the target. Use the task's identified visual representations and record which ones you actually opened. Examine the individual image when the contact sheet leaves an identity or overlay question unresolved. Compare container geometry, label layout and legible text, color, finish, cap or applicator, and visible size markers. A similar silhouette does not establish identity. Keep unreadable text and hidden properties unknown.
+
+Populate the existing joint-pair payload. Describe each image's visible view, composition, materials, lighting, product state and counts, label legibility, human interaction, overlays and watermarks. Give image-specific evidence, then describe preserved and changed attributes and any conflicting details. Treat lettering physically printed on the container, carton or prop as part of the scene. Distinguish that lettering from superimposed graphics. Keep product claims out of the visual caption and the compiler's conditioning fields.
+
+Record the resulting confidence and pending checks. Use REVIEW for uncertain or variant-only identity and REJECT for a demonstrated mismatch or disqualifying graphics. A caption describes the observed target. The local compiler creates instructions only for a pair that passes the semantic gate. All visual judgements remain provisional model observations and training approval stays false.

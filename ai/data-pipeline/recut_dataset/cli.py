@@ -55,9 +55,30 @@ from .ingestion.adapters import (
 )
 from .ingestion.contracts import IngestionState
 from .ingestion.service import IngestionService
+from .annotation.agent_assisted import AgentAnnotation
+from .annotation.contracts import AnnotationStrategy, load_annotation_config
+from .annotation.evaluation.gold_labels import GoldLabelImportError
+from .annotation.providers.base import VLMProviderError
+from .annotation.service import AnnotationService
+from .preprocessing.contracts import load_preprocessing_config
+from .preprocessing.service import PreprocessingError, PreprocessingService
 from .storage.object_store import BronzeObjectStore, InsufficientDiskSpaceError, ObjectIntegrityError
 
-IDEP_COMMANDS = frozenset({"init", "doctor", "status", "plan", "run", "ingest"})
+IDEP_COMMANDS = frozenset(
+    {
+        "init",
+        "doctor",
+        "status",
+        "plan",
+        "run",
+        "ingest",
+        "preprocess",
+        "annotate",
+        "annotation-status",
+        "agent-annotation",
+        "annotation-evaluate",
+    }
+)
 
 
 def _add_common_args(parser: argparse.ArgumentParser) -> None:
@@ -176,6 +197,195 @@ def register_idep_subcommands(subparsers: argparse._SubParsersAction) -> None:
         "--dry-run",
         action="store_true",
         help="Run read-only discovery, validation, and planning without mutating registry or Bronze objects.",
+    )
+
+    p_prep = subparsers.add_parser(
+        "preprocess",
+        help="Run Phase 3 incremental CPU image preprocessing and Silver manifest publication on a registered batch.",
+    )
+    _add_common_args(p_prep)
+    p_prep.add_argument(
+        "--snapshot",
+        type=str,
+        default=None,
+        help="Registered Codex snapshot ID to preprocess (e.g. m2_extended_560_exact).",
+    )
+    p_prep.add_argument(
+        "--batch-id",
+        action="append",
+        dest="batch_ids",
+        default=None,
+        help="Explicit registered batch ID to preprocess (repeatable).",
+    )
+    p_prep.add_argument(
+        "--preprocessing-config",
+        type=Path,
+        default=None,
+        help="Optional path to preprocessing.yaml override.",
+    )
+    p_prep.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Compute read-only preprocessing execution plan without modifying registry, cache, or Silver outputs.",
+    )
+    p_prep.add_argument(
+        "--report-only",
+        action="store_true",
+        help="Republish Silver manifests and reports purely from existing cached artifacts without running stages.",
+    )
+    p_prep.add_argument(
+        "--no-contact-sheets",
+        action="store_true",
+        help="Skip generating paginated JPEG review contact sheets.",
+    )
+
+    p_agent = subparsers.add_parser(
+        "agent-annotation", help="Export, import, or resume the frozen offline visual annotation pilot.",
+    )
+    _add_common_args(p_agent)
+    p_agent.add_argument("--annotation-config", type=Path)
+    agent_commands = p_agent.add_subparsers(dest="agent_action", required=True)
+    for name in ("export", "resume"):
+        command = agent_commands.add_parser(name)
+        command.add_argument("--pilot-count", type=int, choices=range(1, 31), default=30)
+    agent_commands.add_parser("status")
+    agent_commands.add_parser("import").add_argument("--path", type=Path, required=True)
+    agent_commands.add_parser("review-sheets")
+
+    p_ann = subparsers.add_parser(
+        "annotate",
+        help="Plan, pilot-sample, or execute cost-aware multimodal annotation (live calls disabled by default).",
+    )
+    _add_common_args(p_ann)
+    p_ann.add_argument(
+        "--snapshot",
+        default=None,
+        help="Registered Codex snapshot ID to annotate (e.g. m2_extended_560_exact).",
+    )
+    p_ann.add_argument(
+        "--batch-id",
+        action="append",
+        dest="batch_ids",
+        default=None,
+        help="Explicit registered batch ID to annotate (repeatable).",
+    )
+    p_ann.add_argument(
+        "--annotation-config",
+        type=Path,
+        default=None,
+        help="Optional path to annotation.yaml override.",
+    )
+    p_ann.add_argument(
+        "--provider",
+        default=None,
+        help="Annotation provider ('mock' for isolated tests, 'gemini' for configured live provider).",
+    )
+    p_ann.add_argument(
+        "--model",
+        default=None,
+        help="Optional allowlisted model identifier override.",
+    )
+    p_ann.add_argument(
+        "--strategy",
+        choices=("joint_pair", "hierarchical"),
+        default=None,
+        help="Annotation execution strategy ('joint_pair' or 'hierarchical').",
+    )
+    p_ann.add_argument(
+        "--pilot-count",
+        type=int,
+        default=None,
+        help="Select deterministic stratified pilot subset of N candidate pairs (e.g. 30).",
+    )
+    p_ann.add_argument(
+        "--pilot-manifest",
+        type=Path,
+        default=None,
+        help="Pin execution to an exact frozen pilot manifest JSONL (e.g. phase_04_pilot_manifest.jsonl) without re-sampling.",
+    )
+    p_ann.add_argument(
+        "--pair-limit",
+        type=int,
+        default=None,
+        help="Optional staged execution checkpoint limit (e.g. 1 for smoke test, 5 for checkpoint, 30 for full pilot).",
+    )
+    p_ann.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Strictly read-only planning, risk routing, and cost estimation (zero API calls).",
+    )
+    p_ann.add_argument(
+        "--publish-pilot-reports",
+        action="store_true",
+        help="With --dry-run, write Phase 4 planning, risk, budget, pilot manifest, and visual contact sheets.",
+    )
+    p_ann.add_argument(
+        "--live",
+        action="store_true",
+        help="Explicitly authorize live paid API execution (requires --max-cost-usd > 0 and configured credentials).",
+    )
+    p_ann.add_argument(
+        "--max-cost-usd",
+        type=float,
+        default=None,
+        help="Explicit spending cap in USD for live execution.",
+    )
+    p_ann.add_argument(
+        "--max-requests",
+        type=int,
+        default=None,
+        help="Optional request count cap override.",
+    )
+    p_ann.add_argument(
+        "--allow-retry-unknown",
+        action="store_true",
+        help="Explicitly authorize retrying previously timed-out UNKNOWN_OUTCOME requests.",
+    )
+
+    p_ann_status = subparsers.add_parser(
+        "annotation-status",
+        help="Display persistent Phase 4 annotation, request ledger, semantic decision, and gold-label state.",
+    )
+    _add_common_args(p_ann_status)
+    p_ann_status.add_argument(
+        "--annotation-config",
+        type=Path,
+        default=None,
+        help="Optional path to annotation.yaml override.",
+    )
+    p_ann_status.add_argument(
+        "--provider",
+        default=None,
+        help="Optional provider filter for request ledger summary.",
+    )
+
+    p_ann_eval = subparsers.add_parser(
+        "annotation-evaluate",
+        help="Import human-verified Gold labels and evaluate annotation predictions.",
+    )
+    _add_common_args(p_ann_eval)
+    p_ann_eval.add_argument(
+        "--annotation-config",
+        type=Path,
+        default=None,
+        help="Optional path to annotation.yaml override.",
+    )
+    p_ann_eval.add_argument(
+        "--gold-labels",
+        type=Path,
+        default=None,
+        help="Path to human-verified Gold labels JSONL file to import before evaluation.",
+    )
+    p_ann_eval.add_argument(
+        "--provider",
+        default="gemini",
+        help="Provider whose VLM predictions to evaluate (default: gemini).",
+    )
+    p_ann_eval.add_argument(
+        "--export-template",
+        type=Path,
+        default=None,
+        help="Optional output path to export an empty human Gold-label annotation template JSON.",
     )
 
 
@@ -601,6 +811,94 @@ def cmd_ingest(cfg: PipelineConfig, args: argparse.Namespace) -> tuple[int, dict
     }
 
 
+def cmd_preprocess(cfg: PipelineConfig, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    prep_cfg = load_preprocessing_config(getattr(args, "preprocessing_config", None))
+    registry, cache = _open_runtime(cfg)
+    try:
+        service = PreprocessingService(cfg, registry, cache, prep_cfg)
+        if args.dry_run:
+            result = service.plan(snapshot_id=args.snapshot, batch_ids=args.batch_ids)
+            return 0, {"command": "preprocess", "mode": "dry_run", **result}
+        if args.report_only:
+            result = service.report_only(
+                snapshot_id=args.snapshot,
+                batch_ids=args.batch_ids,
+                generate_contact_sheets=not bool(args.no_contact_sheets),
+            )
+            return 0, {"command": "preprocess", **result}
+        result = service.run(
+            snapshot_id=args.snapshot,
+            batch_ids=args.batch_ids,
+            publish_reports=True,
+            generate_contact_sheets=not bool(args.no_contact_sheets),
+        )
+        exit_code = 0 if result["status"] == "SUCCESS" else 1
+        return exit_code, {"command": "preprocess", **result}
+    finally:
+        registry.close()
+
+
+def _build_annotation_service(cfg: PipelineConfig, args: argparse.Namespace) -> AnnotationService:
+    ann_cfg_path = getattr(args, "annotation_config", None) or (PACKAGE_ROOT / "configs" / "annotation.yaml")
+    ann_cfg = load_annotation_config(ann_cfg_path)
+    return AnnotationService(
+        pipeline_config=cfg,
+        annotation_config=ann_cfg,
+        package_root=PACKAGE_ROOT,
+        storage_root_override=getattr(args, "storage_root", None),
+    )
+
+
+def cmd_annotate(cfg: PipelineConfig, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    service = _build_annotation_service(cfg, args)
+    strategy = AnnotationStrategy(args.strategy) if args.strategy else None
+    if args.dry_run:
+        result = service.plan(
+            snapshot_id=args.snapshot,
+            batch_ids=args.batch_ids,
+            provider_name=args.provider,
+            model_override=args.model,
+            strategy=strategy,
+            pilot_count=args.pilot_count,
+            publish_reports=bool(args.publish_pilot_reports),
+            render_pilot_sheets=bool(args.publish_pilot_reports and args.pilot_count),
+        )
+        return 0, result
+
+    eff_provider = args.provider or service.config.execution.default_provider
+    result = service.run(
+        snapshot_id=args.snapshot,
+        batch_ids=args.batch_ids,
+        provider_name=eff_provider,
+        model_override=args.model,
+        strategy=strategy,
+        pilot_count=args.pilot_count,
+        pilot_manifest_path=args.pilot_manifest,
+        pair_limit=args.pair_limit,
+        live_authorized=bool(args.live),
+        max_cost_usd=args.max_cost_usd,
+        max_requests=args.max_requests,
+        allow_retry_unknown=bool(args.allow_retry_unknown),
+    )
+    exit_code = 0 if result.get("status") == "SUCCESS" else 1
+    return exit_code, result
+
+
+def cmd_annotation_status(cfg: PipelineConfig, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    service = _build_annotation_service(cfg, args)
+    return 0, service.status(provider_filter=args.provider)
+
+
+def cmd_annotation_evaluate(cfg: PipelineConfig, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    service = _build_annotation_service(cfg, args)
+    result = service.evaluate(
+        gold_labels_path=args.gold_labels,
+        provider_name=args.provider,
+        export_template_path=args.export_template,
+    )
+    return 0, result
+
+
 def dispatch_idep_command(args: argparse.Namespace) -> int:
     """Execute a parsed IDEP CLI subcommand and print structured JSON output."""
     try:
@@ -626,6 +924,22 @@ def dispatch_idep_command(args: argparse.Namespace) -> int:
             )
         elif args.command == "ingest":
             code, payload = cmd_ingest(cfg, args)
+        elif args.command == "preprocess":
+            code, payload = cmd_preprocess(cfg, args)
+        elif args.command == "annotate":
+            code, payload = cmd_annotate(cfg, args)
+        elif args.command == "agent-annotation":
+            agent = AgentAnnotation(_build_annotation_service(cfg, args))
+            if args.agent_action == "review-sheets":
+                code, payload = 0, {"review_sheets": agent.review_sheets()}
+            else:
+                payload = agent.run(args.agent_action, path=getattr(args, "path", None),
+                                    pilot_count=getattr(args, "pilot_count", 30))
+                code = 2 if payload["errors"] else 0
+        elif args.command == "annotation-status":
+            code, payload = cmd_annotation_status(cfg, args)
+        elif args.command == "annotation-evaluate":
+            code, payload = cmd_annotation_evaluate(cfg, args)
         else:
             print(f"Unknown IDEP command: {args.command}", file=sys.stderr)
             return 2
@@ -637,6 +951,9 @@ def dispatch_idep_command(args: argparse.Namespace) -> int:
         AdapterError,
         ObjectIntegrityError,
         InsufficientDiskSpaceError,
+        PreprocessingError,
+        VLMProviderError,
+        GoldLabelImportError,
         ValueError,
         OSError,
     ) as exc:
