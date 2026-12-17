@@ -1,0 +1,103 @@
+{
+  "manifestVersion": "recut-dg-p01-baseline.v1",
+  "capturedAt": "2026-12-17T05:32:00Z",
+  "branch": "develop",
+  "headCommit": "43906a3b346d151ae550d30af5c106c3a55c38ca",
+  "originalReferences": {
+    "classification": "ORIGINAL",
+    "workerProfile": {
+      "path": "ai/design-worker/flux3-int8-convrot-profile.json",
+      "profileId": "flux3-klein-int8-convrot-s2-4",
+      "runtimeRevision": "comfy-d01a94788a03b30ee1772a764e438686dcdc0408",
+      "modelDigest": "00ac8c4abb7621dc8307dbf22f3e088267215967a2f8c7d1725caae40020432c",
+      "workflowDigest": "b94c8621cab328f51efd3c955c1805b09fd07380ce0d80fb9385f50906001a42",
+      "sampling": {
+        "steps": 16,
+        "guidance": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple"
+      },
+      "resolution": { "width": 1024, "height": 1024 },
+      "baselineHeroSeed": 42
+    },
+    "workerEvidenceReport": {
+      "path": "ai/design-worker/evidence/flux3_worker_evidence_20261216_082312.json",
+      "reportSha256": "876c7f3182adee2994518fb7f5927ef697fdd0f88e4757cfdea63d4b630d0dcd",
+      "rawWorkflowSha256": "80214b5624fd2a3043e92fac633e7763e21fcc7445c8c6799c5b8cee1062f3a8"
+    },
+    "syntheticDemoFixture": {
+      "path": "ai/src/design-generation/good-molecules-fixture.json",
+      "generationId": "fixture-good-molecules-botanical",
+      "themeId": "botanical-editorial",
+      "snapshotDigest": "6127171637fdb5c200cf82148ae70c404a4f4cc00e6252785b6c10d850116f36"
+    }
+  },
+  "replayedPreP01ClinicalScienceBaseline": {
+    "classification": "REPLAYED",
+    "note": "Deterministically replayed prior to P01 edits using pre-P01 baseline-themes.ts, adaptive-role-policy.ts, and compiler.ts on synthetic product Solis Botanics Ceramide Cloud Moisturizer Jar (1 FRONT ref, acknowledged packaging fallback).",
+    "product": {
+      "brand": "Solis Botanics",
+      "name": "Ceramide Cloud Moisturizer Jar",
+      "category": "Skincare",
+      "productType": "moisturizer jar"
+    },
+    "themeId": "clinical-science",
+    "referenceBindings": [{ "slot": 1, "mediaId": "ref_01", "role": "FRONT", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }],
+    "sampling": { "width": 1024, "height": 1024, "steps": 16, "guidance": 1, "sampler": "euler", "scheduler": "simple" },
+    "baseSeed": 42,
+    "planDigest": "cd348cddfdd9446d6b899e7c732dd37c4cc8ebb6b8829f3ef96a85ec5ef05a8e",
+    "preparationDigest": "bf018dab187446af5ad6d5331bf0e168e5edd95370775d914019161800aa7bfe",
+    "verifiedSharedSceneConstraintsBeforeP01": {
+      "sharedSurface": "reflective cool acrylic laboratory tabletop with crisp mirror reflection",
+      "sharedDefaultProps": ["clear borosilicate glass dish"],
+      "sharedThemeLighting": "Crisp clinical studio wash with mirror-table reflection and clean glass edge highlights",
+      "sharedThemeComposition": "Balanced symmetrical layout with measured horizon line and uncluttered clinical focus"
+    },
+    "slots": [
+      {
+        "slotId": "hero",
+        "requestedRole": "hero",
+        "effectiveRole": "hero",
+        "seed": 42,
+        "promptBytes": 1493,
+        "textDigest": "ae0cd0b22643068bcf20e7b717cc9cf9fa54f0a9f316e2c85ef99336ee37a013",
+        "specDigest": "0620069b794b2bfc53771677420a5f4e7cb64492d85168475c1c6616ea61662d"
+      },
+      {
+        "slotId": "packaging",
+        "requestedRole": "packaging",
+        "effectiveRole": "alternate-hero",
+        "seed": 43,
+        "promptBytes": 1509,
+        "textDigest": "2200369cc39ce37455c933d75328ad35ce56e179129e3eb090f2b0933b41975e",
+        "specDigest": "99e442c01f0791a4de15b91a8d45f2c44f5c79e0c55f7c2720b703d3448cf94b"
+      },
+      {
+        "slotId": "lifestyle",
+        "requestedRole": "lifestyle",
+        "effectiveRole": "lifestyle",
+        "seed": 44,
+        "promptBytes": 1470,
+        "textDigest": "b07e61e5c0c3ffbf6e0ba4c76966d2fdf47fca62c0e50233048d771225d41c48",
+        "specDigest": "9ef804127cb3ff97d699e332f07fb8d7322a2f299604e671e64c579d5c2a5ac4"
+      },
+      {
+        "slotId": "artistic",
+        "requestedRole": "artistic",
+        "effectiveRole": "artistic",
+        "seed": 45,
+        "promptBytes": 1550,
+        "textDigest": "854ef115e36b140c21b26d6357c0528be2b23d405d62c467f52941537f0bedbb",
+        "specDigest": "b482e5ffd93fc506df6dda8cf03432489c1ce0967dddc84686d8a9696fb46ce2"
+      }
+    ]
+  },
+  "unavailableHistoricalArtifacts": {
+    "classification": "UNAVAILABLE",
+    "items": [
+      "Original live S6 five-image GPU PNG output digests (generated externally on Colab/local disk, not tracked in Git).",
+      "Original local browser S7.6 4-image GPU PNG output files and perceptual hashes (stored externally under C:\\temp\\recut-design-s76 outside repository).",
+      "Historical Colab Cell 13/14 exact prompt logs (noted unverified in good-molecules-fixture.json)."
+    ]
+  }
+}
