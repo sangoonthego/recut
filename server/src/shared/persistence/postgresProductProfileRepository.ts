@@ -124,7 +124,8 @@ async function ownedProject(executor: Executor, projectId: string, ownerUserId: 
 
 export class PostgresProductProfileRepository implements ProductProfileRepository {
   constructor(private readonly database: RecutDatabase,
-    private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false) {}
+    private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false,
+    private readonly pinJob?: (tx: Transaction, jobId: string, projectId: string) => Promise<void>) {}
 
   private async latestSource(executor: Executor, productId: string) {
     const [source] = await executor.select().from(productSources)
@@ -175,11 +176,12 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async getOwnedProductByProject(projectId: string, ownerUserId: string) {
-    if (!await ownedProject(this.database, projectId, ownerUserId)) return undefined;
-    const [row] = await this.database.select().from(products).where(eq(products.projectId, projectId)).limit(1);
+    const [row] = await this.database.select({ product: products }).from(products)
+      .innerJoin(projects, and(eq(projects.id, products.projectId), eq(projects.ownerUserId, ownerUserId)))
+      .where(eq(products.projectId, projectId)).limit(1);
     if (!row) return undefined;
-    const source = await this.latestSource(this.database, row.id);
-    return productRecord(row, productInputFrom(source?.rawPayload, row));
+    const source = await this.latestSource(this.database, row.product.id);
+    return productRecord(row.product, productInputFrom(source?.rawPayload, row.product));
   }
 
   async getOwnedProduct(productId: string, ownerUserId: string) {
@@ -211,11 +213,11 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async getLatestProfileByProject(projectId: string, ownerUserId: string) {
-    const product = await this.getOwnedProductByProject(projectId, ownerUserId);
-    if (!product) return undefined;
-    const [row] = await this.database.select().from(productProfileVersions)
-      .where(eq(productProfileVersions.productId, product.id)).orderBy(desc(productProfileVersions.versionNo)).limit(1);
-    return row ? profileRecord(row, projectId) : undefined;
+    const [row] = await this.database.select({ profile: productProfileVersions }).from(productProfileVersions)
+      .innerJoin(products, eq(products.id, productProfileVersions.productId))
+      .innerJoin(projects, and(eq(projects.id, products.projectId), eq(projects.ownerUserId, ownerUserId)))
+      .where(eq(products.projectId, projectId)).orderBy(desc(productProfileVersions.versionNo)).limit(1);
+    return row ? profileRecord(row.profile, projectId) : undefined;
   }
 
   async confirmProfile(profileId: string, ownerUserId: string) {
@@ -240,17 +242,23 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async createProductProfileJob(input: StartProfileJobInput) {
+    return this.database.transaction(async transaction => {
+    await transaction.execute(sql`select id from ${projects} where id=${input.projectId} for update`);
     const createdAt = now();
     const payload = { productId: input.productId, ...(input.reason ? { reason: input.reason } : {}) };
-    const [created] = await this.database.insert(jobs).values({
+    const [created] = await transaction.insert(jobs).values({
       id: randomUUID(), projectId: input.projectId, jobType: 'PRODUCT_PROFILE', targetType: 'product', targetId: input.productId,
       status: 'QUEUED', idempotencyKey: input.idempotencyKey, payload, maxAttempts: 3, createdAt, updatedAt: createdAt,
     }).onConflictDoNothing({ target: [jobs.projectId, jobs.jobType, jobs.idempotencyKey] }).returning();
-    if (created) return { value: jobRecord(created), replayed: false };
-    const [existing] = await this.database.select().from(jobs).where(and(eq(jobs.projectId, input.projectId),
+    if (created) {
+      await this.pinJob?.(transaction, created.id, input.projectId);
+      return { value: jobRecord(created), replayed: false };
+    }
+    const [existing] = await transaction.select().from(jobs).where(and(eq(jobs.projectId, input.projectId),
       eq(jobs.jobType, 'PRODUCT_PROFILE'), eq(jobs.idempotencyKey, input.idempotencyKey))).limit(1);
     if (!existing || canonical(existing.payload) !== canonical(payload)) throw new PersistenceConflictError();
     return { value: jobRecord(existing), replayed: true };
+    });
   }
 
   async getOwnedProductProfileJob(jobId: string, ownerUserId: string) {
@@ -261,10 +269,11 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async getLatestProductProfileJob(projectId: string, ownerUserId: string) {
-    if (!await ownedProject(this.database, projectId, ownerUserId)) return undefined;
-    const [row] = await this.database.select().from(jobs).where(and(eq(jobs.projectId, projectId), eq(jobs.jobType, 'PRODUCT_PROFILE')))
+    const [row] = await this.database.select({ job: jobs }).from(jobs)
+      .innerJoin(projects, and(eq(projects.id, jobs.projectId), eq(projects.ownerUserId, ownerUserId)))
+      .where(and(eq(jobs.projectId, projectId), eq(jobs.jobType, 'PRODUCT_PROFILE')))
       .orderBy(desc(jobs.createdAt)).limit(1);
-    return row ? jobRecord(row) : undefined;
+    return row ? jobRecord(row.job) : undefined;
   }
 
   async claimNextProductProfileJob() {

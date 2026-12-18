@@ -1,39 +1,32 @@
 import {
-  analyzeDesignProduct,
   confirmDesignProduct,
   createDesignProject,
   ensureDesignCampaign,
   generateDesignCampaign,
   patchDesignDraft,
   readDesignCampaign,
-  readDesignJob,
+  type DesignDecisionDto,
   saveDesignProjectProduct,
   type DesignAcceptedDto,
   type DesignCampaignDto,
   type PutProductInputDto,
 } from '../../../../api/design-generation';
+import { makeDesignIdempotencyKey as makeClientKey } from './commands';
 import { PublicApiError } from '../../../../api/client';
 import { uploadProductMedia, type ProductMediaItem } from '../../../../api/product-media';
 import type { CreativeThemeId, DesignProductProfile, SemanticAssetRoleId } from '../../model/types';
 
-export type RequestedWireRole = 'hero' | 'packaging' | 'lifestyle' | 'artistic' | 'texture';
+export type RequestedWireRole = DesignCampaignDto['draft']['settings']['requestedRoles'][number];
 
-function makeClientKey(prefix: string): string {
-  const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID().replace(/-/g, '')
-    : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-  return `${prefix}_${rand}`.slice(0, 120);
-}
-
-function normalizeProductPayload(product: DesignProductProfile): PutProductInputDto {
+export function normalizeProductPayload(product: DesignProductProfile): PutProductInputDto {
   const rawCategory = product.category.trim();
   const category: 'Skincare' | 'Cosmetics' =
     /cosmetic|makeup|son|phấn|trang điểm|compact|palette|lipstick|blush|foundation/i.test(rawCategory)
       ? 'Cosmetics'
       : 'Skincare';
   return {
-    name: product.name.trim() || 'Beauty Product',
-    brand: product.brand.trim() || 'Unspecified Brand',
+    name: product.name.trim(),
+    brand: product.brand.trim(),
     category,
     description: product.description.trim() || `${product.brand.trim()} ${product.name.trim()}`.trim() || 'Beauty product',
     ...(rawCategory ? { productType: rawCategory } : {}),
@@ -46,13 +39,14 @@ function normalizeProductPayload(product: DesignProductProfile): PutProductInput
  * reusing persisted `projectId` so refreshes never create duplicate projects.
  */
 export async function ensureLiveProjectAndCampaign(input: {
+  readonly projectKey?: string;
   readonly existingProjectId: string | null;
   readonly product: DesignProductProfile;
   readonly signal?: AbortSignal;
 }): Promise<{ readonly projectId: string; readonly campaign: DesignCampaignDto }> {
   const createFresh = async () => {
     const projectName = input.product.name.trim() || 'Design Generation Project';
-    const created = await createDesignProject(projectName, makeClientKey('proj'), input.signal);
+    const created = await createDesignProject(projectName, input.projectKey ?? makeClientKey('proj'), input.signal);
     await saveDesignProjectProduct(created.id, normalizeProductPayload(input.product), input.signal);
     const campaign = await ensureDesignCampaign(created.id, input.signal);
     return { projectId: created.id, campaign };
@@ -62,129 +56,38 @@ export async function ensureLiveProjectAndCampaign(input: {
     return createFresh();
   }
 
-  try {
-    await saveDesignProjectProduct(input.existingProjectId, normalizeProductPayload(input.product), input.signal);
-    const campaign = await ensureDesignCampaign(input.existingProjectId, input.signal);
-    return { projectId: input.existingProjectId, campaign };
-  } catch (err) {
-    if (err instanceof PublicApiError && err.status === 404 && err.code === 'NOT_FOUND') {
-      return createFresh();
-    }
-    throw err;
-  }
+  const campaign = await readDesignCampaign(input.existingProjectId, undefined, input.signal);
+  return { projectId: input.existingProjectId, campaign };
 }
 
 export async function uploadLiveProductFile(input: {
   readonly projectId: string;
   readonly file: File;
   readonly isFirst: boolean;
+  readonly key?: string;
   readonly signal?: AbortSignal;
 }): Promise<ProductMediaItem> {
   return uploadProductMedia({
     projectId: input.projectId,
     file: input.file,
     role: input.isFirst ? 'hero' : 'gallery',
-    idempotencyKey: makeClientKey('pm'),
+    idempotencyKey: input.key ?? makeClientKey('pm'),
     signal: input.signal,
   });
 }
 
-/**
- * Executes the explicit user-triggered S7.4C baseline confirmation sequence:
- * save Product -> PATCH referenceIds/primaryMediaId -> POST analyses -> read analysis job ->
- * POST confirm (decisions: []) -> read refreshed campaign with authoritative eligibility.
- */
-export async function confirmLiveBaselineProduct(input: {
-  readonly projectId: string;
-  readonly campaign: DesignCampaignDto;
-  readonly product: DesignProductProfile;
-  readonly referenceIds: readonly string[];
-  readonly primaryMediaId: string;
-  readonly title?: string;
-  readonly signal?: AbortSignal;
-}): Promise<DesignCampaignDto> {
-  await saveDesignProjectProduct(input.projectId, normalizeProductPayload(input.product), input.signal);
-
-  const patched = await patchDesignDraft(
-    input.campaign.draft.id,
-    {
-      expectedRevision: input.campaign.draft.revision,
-      ...(input.title ? { title: input.title } : {}),
-      referenceIds: [...input.referenceIds],
-      primaryMediaId: input.primaryMediaId,
-    },
-    input.signal,
-  );
-
-  const analyzed = await analyzeDesignProduct(
-    patched.id,
-    patched.revision,
-    makeClientKey('anl'),
-    input.signal,
-  );
-  let analysisJob = await readDesignJob(analyzed.jobId, input.signal);
-  const pollDeadline = Date.now() + 30_000;
-  while (
-    (analysisJob.state === 'QUEUED' || analysisJob.state === 'RUNNING')
-    && Date.now() < pollDeadline
-  ) {
-    await new Promise<void>((resolveDelay, rejectDelay) => {
-      const timer = setTimeout(resolveDelay, 150);
-      if (input.signal) {
-        const onAbort = () => {
-          clearTimeout(timer);
-          rejectDelay(input.signal!.reason ?? new Error('Analysis polling aborted.'));
-        };
-        if (input.signal.aborted) {
-          onAbort();
-          return;
-        }
-        input.signal.addEventListener('abort', onAbort, { once: true });
-      }
-    });
-    analysisJob = await readDesignJob(analyzed.jobId, input.signal);
+export async function confirmReviewedProduct(
+  campaign: DesignCampaignDto, decisions: DesignDecisionDto[], key: string, signal?: AbortSignal,
+) {
+  const { draft, analysis } = campaign;
+  if (!analysis || decisions.length !== analysis.facts.length ||
+      analysis.facts.some(f => decisions.filter(d => d.factId === f.factId).length !== 1) ||
+      decisions.some(d => d.action === 'CORRECT' && !d.value.trim())) {
+    throw new PublicApiError({ code: 'DESIGN_CONFIRMATION_INCOMPLETE' });
   }
-  if (analysisJob.state !== 'SUCCEEDED' || !analysisJob.analysisId) {
-    throw new Error(
-      analysisJob.error?.message
-      || 'Baseline analysis did not complete with a valid analysisId.',
-    );
-  }
-
-  try {
-    await confirmDesignProduct(
-      patched.id,
-      {
-        expectedRevision: patched.revision,
-        analysisId: analysisJob.analysisId,
-        decisions: [],
-      },
-      makeClientKey('cnf'),
-      input.signal,
-    );
-  } catch (err) {
-    if (err instanceof PublicApiError && err.code === 'DESIGN_CONFIRMATION_INCOMPLETE') {
-      const analyzedCampaign = await readDesignCampaign(input.projectId, undefined, input.signal);
-      const decisions = (analyzedCampaign.analysis?.facts ?? []).map(fact => ({
-        factId: fact.factId,
-        action: 'ACCEPT' as const,
-      }));
-      await confirmDesignProduct(
-        patched.id,
-        {
-          expectedRevision: analyzedCampaign.draft.revision,
-          analysisId: analysisJob.analysisId,
-          decisions,
-        },
-        makeClientKey('cnf'),
-        input.signal,
-      );
-    } else {
-      throw err;
-    }
-  }
-
-  return readDesignCampaign(input.projectId, undefined, input.signal);
+  return confirmDesignProduct(draft.id, {
+    expectedRevision: draft.revision, analysisId: analysis.id, decisions,
+  }, key, signal);
 }
 
 export function normalizeRequestedWireRoles(
@@ -206,47 +109,23 @@ export async function syncLiveDirectionDraft(input: {
   readonly campaign: DesignCampaignDto;
   readonly themeId: CreativeThemeId;
   readonly requestedRoles: readonly RequestedWireRole[];
+  readonly includeContent?: boolean;
   readonly title?: string;
   readonly signal?: AbortSignal;
 }): Promise<DesignCampaignDto> {
   const settings = {
     themeId: input.themeId,
     requestedRoles: [...input.requestedRoles],
-    // Marketing content generation is deferred in S7.4C/S7.5.
-    includeContent: false as const,
+    includeContent: input.includeContent ?? input.campaign.draft.settings.includeContent,
     locale: 'vi-VN' as const,
     platform: 'instagram' as const,
-    objective: 'awareness' as const,
+    objective: input.campaign.draft.settings.objective,
   };
-  try {
-    await patchDesignDraft(
-      input.campaign.draft.id,
-      {
-        expectedRevision: input.campaign.draft.revision,
-        ...(input.title ? { title: input.title } : {}),
-        settings,
-      },
-      input.signal,
-    );
-  } catch (err) {
-    if (
-      err instanceof PublicApiError
-      && (err.status === 409 || err.code === 'DESIGN_REVISION_CONFLICT')
-    ) {
-      const latest = await readDesignCampaign(input.projectId, undefined, input.signal);
-      await patchDesignDraft(
-        latest.draft.id,
-        {
-          expectedRevision: latest.draft.revision,
-          ...(input.title ? { title: input.title } : {}),
-          settings,
-        },
-        input.signal,
-      );
-    } else {
-      throw err;
-    }
-  }
+  await patchDesignDraft(input.campaign.draft.id, {
+    expectedRevision: input.campaign.draft.revision,
+    ...(input.title ? { title: input.title } : {}),
+    settings,
+  }, input.signal);
   return readDesignCampaign(input.projectId, undefined, input.signal);
 }
 
@@ -259,27 +138,19 @@ export async function submitLiveGeneration(input: {
   readonly campaign: DesignCampaignDto;
   readonly themeId: CreativeThemeId;
   readonly requestedRoles: readonly RequestedWireRole[];
+  readonly includeContent?: boolean;
   readonly acceptedFallbackRoles: readonly RequestedWireRole[];
   readonly idempotencyKey: string;
   readonly title?: string;
   readonly signal?: AbortSignal;
-}): Promise<{ readonly accepted: DesignAcceptedDto; readonly refreshedCampaign: DesignCampaignDto }> {
-  const needsSettingsPatch =
-    input.campaign.draft.settings.themeId !== input.themeId
-    || input.campaign.draft.settings.includeContent !== false
-    || input.campaign.draft.settings.requestedRoles.join(',') !== input.requestedRoles.join(',');
-
-  const currentCampaign = needsSettingsPatch
-    ? await syncLiveDirectionDraft({
-        projectId: input.projectId,
-        campaign: input.campaign,
-        themeId: input.themeId,
-        requestedRoles: input.requestedRoles,
-        title: input.title,
-        signal: input.signal,
-      })
-    : input.campaign;
-
+}): Promise<{ readonly accepted: DesignAcceptedDto }> {
+  const currentCampaign = input.campaign;
+  const { settings, state, profile } = currentCampaign.draft;
+  if (state !== 'READY' || !profile || settings.themeId !== input.themeId
+      || settings.requestedRoles.join(',') !== input.requestedRoles.join(',')
+      || (input.includeContent !== undefined && settings.includeContent !== input.includeContent)) {
+    throw new PublicApiError({ code: 'DESIGN_ELIGIBILITY_CHANGED' });
+  }
   const accepted = await generateDesignCampaign(
     currentCampaign.draft.id,
     {
@@ -291,11 +162,8 @@ export async function submitLiveGeneration(input: {
     input.signal,
   );
 
-  const refreshedCampaign = await readDesignCampaign(
-    input.projectId,
-    accepted.generationId ?? undefined,
-    input.signal,
-  );
-
-  return { accepted, refreshedCampaign };
+  if (accepted.campaignId !== input.campaign.draft.id || !accepted.jobId || !accepted.generationId) {
+    throw new PublicApiError({ code: 'BAD_RESPONSE' });
+  }
+  return { accepted };
 }

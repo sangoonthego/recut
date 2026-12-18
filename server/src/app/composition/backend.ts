@@ -12,6 +12,8 @@ import { ProductProfileApplicationService } from '../../workflows/generate-produ
 import { CreativeSetupApplicationService } from '../../workflows/creative-setup/service';
 import { CreativeAngleApplicationService } from '../../workflows/creative-angle/service';
 import { productIntelligenceProvider } from '../../integrations/ai/provider-factory';
+import type { ProductIntelligenceProvider } from '../../integrations/ai/product-intelligence';
+import type { CreativeAngleProvider } from '../../integrations/ai/creative-angle';
 import { modelRouteConfigs } from '../../integrations/ai/model-route';
 import { QwenProductIntelligenceProvider } from '../../integrations/ai/qwen-product-intelligence';
 import { QwenCreativeAngleProvider } from '../../../../ai/providers/creative-angle-qwen';
@@ -49,7 +51,11 @@ import {
   DesignAiDigestCache,
   loadDesignRuntimeConfig,
 } from '../../modules/design-generation';
+import { withManagedDesign } from './managed-design-ai';
 import { composeDesignGenerationCandidate } from './design-generation-candidate';
+import { AiConnectionsService, EncryptedConnectionCipher, PostgresConnectionStore, PostgresConnectionUnit,
+  SafeEndpointTransport, normalizeEndpoint, ManagedModelRunner, guardDisabledManagedExecution, type Capability, type ConnectionTransport } from '../../modules/ai-connections';
+import { fixedProviderSource, isProviderSource, type ProviderSource } from '../../shared/kernel/provider-source';
 
 export interface BackgroundWorker {
   jobType: string;
@@ -72,6 +78,7 @@ export interface GenerationContextComposition {
 }
 
 export interface ComposeBackendOptions {
+  readonly managedAi?: { transport?: ConnectionTransport };
   readonly controlScript?: { provider?: ControlScriptProvider; timeoutMs?: number };
   readonly images?: ProductImageSource;
   readonly productMedia?: GenerationImageReader;
@@ -124,6 +131,38 @@ export function composeBackend(
   options: ComposeBackendOptions = {},
 ): BackendComposition & GenerationContextComposition {
   const masterKey = loadCredentialMasterKey(env.RECUT_CREDENTIAL_KEY);
+  const managedEnabled = env.RECUT_MANAGED_AI_ENABLED === 'true';
+  if (managedEnabled && !masterKey) throw new Error('RECUT_MANAGED_AI_ENABLED requires RECUT_CREDENTIAL_KEY.');
+  const managedTransport = options.managedAi?.transport ?? new SafeEndpointTransport();
+  const managedRunner = new ManagedModelRunner(managedTransport);
+  const designExecutionEnabled = env.RECUT_MANAGED_DESIGN_AI_ENABLED === 'true';
+  if (designExecutionEnabled && !managedEnabled) throw new Error('Managed Design requires managed AI connections.');
+  const connections = new AiConnectionsService(new PostgresConnectionStore(database),
+    managedEnabled && masterKey ? new EncryptedConnectionCipher(masterKey) : null, managedTransport, managedRunner,
+    normalizeEndpoint, options.aiProviders?.clock, designExecutionEnabled);
+  const managed = managedEnabled ? connections : undefined;
+  type Tx = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
+  const pin = (capability: Capability) => managed
+    ? (tx: Tx, jobId: string, projectId: string) => managed.pin(new PostgresConnectionUnit(tx), jobId, projectId, capability)
+    : (tx: Tx, _jobId: string, projectId: string) => guardDisabledManagedExecution(tx,{projectId,capability});
+  const source = <T extends { descriptor: { simulated: boolean } }>(legacy: T | ProviderSource<T>,
+    factory: (resolved: NonNullable<Awaited<ReturnType<AiConnectionsService['execution']>>>) => T, backups?: T[]): T | ProviderSource<T> => {
+    const base = isProviderSource(legacy) ? legacy : fixedProviderSource(legacy,backups);
+    return { simulated: base.simulated,
+      simulationFor: async jobId => {
+        if(!managed){await guardDisabledManagedExecution(database,{jobId});return base.simulated;}
+        return await managed.execution(jobId) ? false : base.simulated;
+      },
+      async acquire(jobId) {
+        if(!managed){if(jobId)await guardDisabledManagedExecution(database,{jobId});return base.acquire(jobId);}
+        const resolved = jobId ? await managed.execution(jobId) : null;
+        return resolved ? { primary: factory(resolved), backups: [], routed: false } : base.acquire(jobId);
+      },
+    };
+  };
+  const managedProduct = (r: NonNullable<Awaited<ReturnType<AiConnectionsService['execution']>>>) => managedRunner.product(r.version,r.key,r.execution.modelId);
+  const managedAngle = (r: NonNullable<Awaited<ReturnType<AiConnectionsService['execution']>>>) => managedRunner.angle(r.version,r.key,r.execution.modelId);
+  const managedScript = (r: NonNullable<Awaited<ReturnType<AiConnectionsService['execution']>>>) => managedRunner.script(r.version,r.key,r.execution.modelId);
   const close = (runId: string, latencyMs: number) => closeUnavailableRun(database, runId, latencyMs);
   const envKeys = {
     xkiro: env.XKIRO_API_KEY,
@@ -157,14 +196,14 @@ export function composeBackend(
     const scripts = !options.controlScript?.provider && env.RECUT_SCRIPT_PROVIDER?.trim().toLowerCase() === 'auto'
       ? modelRouteConfigs('script', env).map(config => wrapControlScriptProvider(new QwenControlScriptProvider(config))) : [];
     productProfile = new ProductProfileApplicationService(foundation,
-      new PostgresProductProfileRepository(database, hasActiveScriptWork), products[0] ?? productIntelligenceProvider(env),
+      new PostgresProductProfileRepository(database, hasActiveScriptWork, pin('product_profile')), source<ProductIntelligenceProvider>(products[0] ?? productIntelligenceProvider(env), managedProduct, products.length?products.slice(1):undefined),
       products.length ? { backups: products.slice(1), close } : undefined);
-    creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
-      angles[0] ?? creativeAngleProviderFactory(env), angles.length ? { backups: angles.slice(1), close } : undefined);
+    creativeAngle = new CreativeAngleApplicationService(new PostgresCreativeAngleRepository(database, hasActiveScriptWork, pin('creative_angle')),
+      source<CreativeAngleProvider>(angles[0] ?? creativeAngleProviderFactory(env), managedAngle, angles.length?angles.slice(1):undefined), angles.length ? { backups: angles.slice(1), close } : undefined);
     const scriptProvider = options.controlScript?.provider
       ? wrapControlScriptProvider(options.controlScript.provider) : scripts[0] ?? environmentScriptProvider(env);
-    controlScript = new ControlScriptService(new PostgresControlScriptRepository(database),
-      scriptProvider, createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
+    controlScript = new ControlScriptService(new PostgresControlScriptRepository(database, pin('control_script')),
+      source(scriptProvider, managedScript, scripts.length?scripts.slice(1):undefined), createScriptResultBoundary(), { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
       scripts.length ? { backups: scripts.slice(1), close } : undefined);
     const envOnlyResolver = new ProviderKeyResolver({
       readStored: null,
@@ -209,20 +248,20 @@ export function composeBackend(
       : createScriptProviderSource(env, sourceDeps);
     productProfile = new ProductProfileApplicationService(
       foundation,
-      new PostgresProductProfileRepository(database, hasActiveScriptWork),
-      productSource,
+      new PostgresProductProfileRepository(database, hasActiveScriptWork, pin('product_profile')),
+      source(productSource, managedProduct),
       undefined,
       { close },
     );
     creativeAngle = new CreativeAngleApplicationService(
-      new PostgresCreativeAngleRepository(database, hasActiveScriptWork),
-      angleSource,
+      new PostgresCreativeAngleRepository(database, hasActiveScriptWork, pin('creative_angle')),
+      source(angleSource, managedAngle),
       undefined,
       { close },
     );
     controlScript = new ControlScriptService(
-      new PostgresControlScriptRepository(database),
-      scriptSource,
+      new PostgresControlScriptRepository(database, pin('control_script')),
+      source(scriptSource, managedScript),
       createScriptResultBoundary(),
       { timeoutMs: options.controlScript?.timeoutMs ?? 120000 },
       undefined,
@@ -247,6 +286,7 @@ export function composeBackend(
   const designGeneration = composeDesignGenerationCandidate(database, {
     runtimeConfig: loadDesignRuntimeConfig(env),
     ai: new DesignAiBaselineAdapter({ clock: clockFn }),
+    wrapAi: base => withManagedDesign(base, connections, managedTransport),
     aiCache: new DesignAiDigestCache(),
     providerKeyResolver: designKeyResolver,
     providerHealthRecorder: designHealthRecorder,
@@ -260,7 +300,7 @@ export function composeBackend(
   const statsReader = new PostgresAdminStatsReader(database);
   const opsReader = new PostgresAdminOpsReader(database);
   return {
-    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, designGeneration: designGeneration.service, aiProviders, admin: {
+    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, designGeneration: designGeneration.service, aiProviders, ...(managed ? {aiConnections:managed} : {}), admin: {
       identity: new AdminIdentityService(), audit: new AdminAuditService(auditRepository),
       users: new AdminUsersService(userReader),
       userWrites: { status: new ChangeUserStatus(userWriter, auditRepository, userReader), role: new ChangeUserRole(userWriter, auditRepository, userReader) },

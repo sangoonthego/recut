@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, LogOut } from 'lucide-react';
 import { GenerationStepper } from '@/components/projects/GenerationStepper';
 import { generationStages } from '@/lib/generation-workflow';
+import { preloadWorkflowStageChunk } from '@/app/router/workflow-preload';
 import { useProductProfileState } from '@/features/product';
 import { useCreativeSetupState } from '@/features/creative-setup';
 import { useCreativeAngleState } from '@/features/creative-angle';
@@ -15,14 +16,18 @@ import { confirmedAngle } from '@/features/creative-angle';
 export function GenerationWorkflowShell({ projectId, slug, children }: { projectId: string; slug: string; children: ReactNode }) {
   const demo = projectId === 'demo';
   const [search] = useSearchParams();
+  const current = generationStages.findIndex(stage => stage.slug === slug) + 1 || 1;
   const profile = useProductProfileState(demo ? undefined : projectId, search.get('profileJob'));
   const profileReady = profileStateIsCurrent(profile.data, projectId) && profile.data?.profile?.status === 'approved'
     && search.get('productChanged') !== profile.data.product.id
     && (!search.has('profileJob') || search.get('profileJob') === profile.data.job?.id);
-  const setup = useCreativeSetupState(!demo && profileReady ? projectId : undefined);
+  // Start upstream reads in parallel when entering deeper stages (angles/script), while retaining strict readiness gates.
+  const shouldLoadSetup = !demo && (profileReady || current === 3 || current === 4);
+  const setup = useCreativeSetupState(shouldLoadSetup ? projectId : undefined);
   const setupReady = profileReady && setupStateMatchesProject(setup.data, projectId)
     && setup.data?.setup?.status === 'approved' && setup.data.creativeAngleReady === true;
-  const angles = useCreativeAngleState(!demo && setupReady ? projectId : '', search.get('angleJob'));
+  const shouldLoadAngles = !demo && (setupReady || current === 4);
+  const angles = useCreativeAngleState(shouldLoadAngles ? projectId : '', search.get('angleJob'));
   const demoProfile = useReCutStore(s => s.productProfile);
   const demoStep = useReCutStore(s => s.currentStep);
   const angleReady = setupReady && Boolean(confirmedAngle(angles.data, projectId))
@@ -32,21 +37,28 @@ export function GenerationWorkflowShell({ projectId, slug, children }: { project
   const control = useControlScriptState(!demo && angleReady ? projectId : undefined, search.get('scriptJob'));
   const scriptReady = angleReady && Boolean(currentApprovedScript(control.data, projectId))
     && (!search.has('scriptJob') || search.get('scriptJob') === control.data?.job?.id);
-  const current = generationStages.findIndex(stage => stage.slug === slug) + 1 || 1;
+
+  // Preload adjacent workflow stage JS chunks so forward/backward step transitions never wait on bundle downloads.
+  useEffect(() => {
+    const nextStage = generationStages[current];
+    const prevStage = current > 1 ? generationStages[current - 2] : undefined;
+    if (nextStage) preloadWorkflowStageChunk(nextStage.slug);
+    if (prevStage) preloadWorkflowStageChunk(prevStage.slug);
+  }, [current]);
   // Local demo readiness remains separate from persisted server approval.
   const completed = demo ? [demoProfile ? 1 : 0, demoStep > 3 ? 2 : 0, demoStep > 4 ? 3 : 0, demoStep > 5 ? 4 : 0].filter(Boolean)
     : [profileReady ? 1 : 0, setupReady ? 2 : 0, angleReady ? 3 : 0, scriptReady ? 4 : 0].filter(Boolean);
   const enabled = demo ? [1, ...(demoProfile ? [2] : []), ...(demoStep >= 4 ? [3] : []), ...(demoStep >= 5 ? [4] : []), ...(demoStep >= 6 ? [5] : [])]
     : [1, ...(profileReady ? [2] : []), ...(setupReady ? [3] : []), ...(angleReady ? [4] : [])];
   return (
-    <div data-testid="generation-workflow" className="min-w-0 w-full pb-16">
+    <div data-testid="generation-workflow" className="min-w-0 w-full pb-6">
       {/* Top Header Bar inside Workflow: Breadcrumb & Back to Projects */}
-      <div className="mx-auto w-full max-w-[1520px] px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center justify-between gap-3 pb-3 border-b border-border/50">
+      <div className="mx-auto w-full max-w-[1680px] px-4 pt-3 sm:px-6 lg:px-6">
+        <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/50 pb-2.5">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <Link
               to="/app/projects"
-              className="shrink-0 text-muted-foreground hover:text-foreground font-medium transition-colors"
+              className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               Dự án
             </Link>
@@ -57,7 +69,7 @@ export function GenerationWorkflowShell({ projectId, slug, children }: { project
           </div>
           <Link
             to="/app/projects"
-            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-hover hover:border-border transition-all shadow-2xs"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-2xs transition-all hover:border-border hover:bg-surface-hover hover:text-foreground"
           >
             <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Về dự án</span>
@@ -66,19 +78,20 @@ export function GenerationWorkflowShell({ projectId, slug, children }: { project
       </div>
 
       {/* Main 2-column layout: Center Workspace + Right-Side Sticky Catalogue Rail */}
-      <div className="mx-auto w-full max-w-[1520px] px-4 sm:px-6 lg:px-8 pt-4 flex flex-col xl:flex-row gap-6 xl:gap-8 items-start relative">
+      <div className="relative mx-auto flex w-full max-w-[1680px] flex-col items-start gap-5 px-4 pt-3 sm:px-6 lg:px-6 xl:flex-row xl:gap-6">
         {/* Left/Center Workspace (Children) */}
-        <div className="min-w-0 flex-1 w-full [&>div]:max-w-none [&>div]:px-0 [&>div]:pt-0 [&>section]:max-w-none [&>section]:px-0">
+        <div className="min-w-0 w-full flex-1 [&>div]:max-w-none [&>div]:px-0 [&>div]:pt-0 [&>section]:max-w-none [&>section]:px-0">
           {children}
         </div>
 
-        {/* Right Sticky Catalogue Rail (Table of Contents style) */}
-        <aside className="w-full xl:w-[250px] 2xl:w-[270px] shrink-0 xl:sticky xl:top-4 z-10 order-first xl:order-last">
+        {/* Right Sticky Catalogue Rail (Compact width, larger readable text) */}
+        <aside className="order-first z-10 w-full shrink-0 xl:order-last xl:sticky xl:top-4 xl:w-[196px] 2xl:w-[206px]">
           <GenerationStepper
             projectId={projectId}
             currentStep={current}
             completedSteps={completed}
             enabledSteps={enabled}
+            onStageIntent={preloadWorkflowStageChunk}
           />
         </aside>
       </div>

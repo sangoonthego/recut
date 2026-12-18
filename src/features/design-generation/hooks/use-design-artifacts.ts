@@ -1,134 +1,58 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DesignCampaignDto } from '@/api/design-generation';
-import { normalizeUnknownError } from '@/api/errors';
+import { useEffect, useRef, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { fetchDesignArtifactBlob, type DesignCampaignDto } from '@/api/design-generation';
 import { fetchProductMediaBlob } from '@/api/product-media';
-import type { ProductReference } from '../model/types';
-import { LiveArtifactLoader } from '../services/live/artifact-loader';
+import { pending, published } from '../services/live/asset-access';
+import { designMessage } from '../services/live/commands';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
 
-export interface UseDesignArtifactsInput {
-  readonly enabled: boolean;
-  readonly campaign: DesignCampaignDto | null;
-  readonly onServerMediaSynced?: (refs: ProductReference[]) => void;
-}
-
-export function useDesignArtifacts(input: UseDesignArtifactsInput) {
-  const { enabled, campaign, onServerMediaSynced } = input;
-  const loaderRef = useRef<LiveArtifactLoader | null>(null);
-  if (!loaderRef.current) loaderRef.current = new LiveArtifactLoader();
-
-  const refObjectUrlsRef = useRef<Set<string>>(new Set());
-  const onSyncedRef = useRef(onServerMediaSynced);
-  onSyncedRef.current = onServerMediaSynced;
-
-  const [artifactStates, setArtifactStates] = useState<Record<string, LiveArtifactViewState>>({});
-  const [uploadedServerRefs, setUploadedServerRefs] = useState<ProductReference[]>([]);
-
-  const trackRefObjectUrl = useCallback((url: string) => {
-    if (url.startsWith('blob:')) refObjectUrlsRef.current.add(url);
+export function useDesignArtifacts(subject: string, campaign: DesignCampaignDto | null) {
+  const delivery = campaign?.generation;
+  const sources = [
+    ...(campaign?.references ?? []).filter(ref => campaign?.draft.referenceIds.includes(ref.id))
+      .map(ref => ({ id: ref.id, key: ['reference', ref.id, ref.sha256], read: fetchProductMediaBlob })),
+    ...(delivery?.assets ?? []).flatMap(asset => [published(asset), pending(asset)])
+      .flatMap(version => version ? [{
+        id: version.artifact.id, key: ['image', delivery?.id, version.id, version.artifact.id, version.artifact.sha256],
+        read: fetchDesignArtifactBlob,
+      }] : []),
+  ];
+  const blobs = useQueries({ queries: sources.map(source => ({
+    queryKey: ['design-generation', subject, campaign?.draft.projectId, 'blob', campaign?.draft.id, ...source.key],
+    queryFn: ({ signal }: { signal: AbortSignal }) => source.read(source.id, signal),
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 0,
+  })) });
+  const registry = useRef(new Map<Blob, string>());
+  const [urls, setUrls] = useState(new Map<Blob,string>());
+  useEffect(() => {
+    const owned = registry.current;
+    return () => {
+      for (const url of owned.values()) URL.revokeObjectURL(url);
+      owned.clear();
+    };
   }, []);
-
-  const revokeRefObjectUrls = useCallback(() => {
-    for (const url of refObjectUrlsRef.current) {
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // Ignore non-browser test shims
-      }
+  useEffect(() => {
+    const active = new Set(blobs.flatMap(q => q.data && !q.isError ? [q.data] : []));
+    const map = registry.current;
+    let changed = false;
+    for (const [blob, url] of map) {
+      if (!active.has(blob)) { URL.revokeObjectURL(url); map.delete(blob); changed = true; }
     }
-    refObjectUrlsRef.current.clear();
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      loaderRef.current?.revokeAll();
-      revokeRefObjectUrls();
-    };
-  }, [revokeRefObjectUrls]);
-
-  // Progressively load authenticated PNG blobs for newly completed generation artifacts.
-  useEffect(() => {
-    if (!enabled || !campaign?.generation) return;
-    const loader = loaderRef.current!;
-    const controller = new AbortController();
-
-    for (const asset of campaign.generation.assets) {
-      const artifactId = (asset.current ?? asset.candidate)?.artifact.id;
-      if (!artifactId) continue;
-      if (loader.getCachedUrl(artifactId)) continue;
-
-      setArtifactStates(prev => (prev[artifactId] ? prev : { ...prev, [artifactId]: { loading: true } }));
-      void loader
-        .load(artifactId, controller.signal)
-        .then((objectUrl) => {
-          setArtifactStates(prev => ({ ...prev, [artifactId]: { objectUrl, loading: false } }));
-        })
-        .catch((err) => {
-          if (controller.signal.aborted) return;
-          const normalized = normalizeUnknownError(err);
-          setArtifactStates(prev => ({
-            ...prev,
-            [artifactId]: {
-              loading: false,
-              error: normalized.message || 'Không thể tải ảnh từ máy chủ.',
-            },
-          }));
-        });
+    for (const blob of active) {
+      if (!map.has(blob)) { map.set(blob, URL.createObjectURL(blob)); changed = true; }
     }
-
-    return () => {
-      controller.abort();
+    if (changed) setUrls(new Map(map));
+  }, [blobs]);
+  const states: Record<string, LiveArtifactViewState> = {};
+  sources.forEach(({ id }, index) => {
+    const q = blobs[index];
+    states[id] = {
+      loading: q.isLoading,
+      objectUrl: q.data && !q.isError ? urls.get(q.data) : undefined,
+      error: q.isError ? designMessage(q.error, 'Không thể tải ảnh. Hãy thử lại.') : undefined,
     };
-  }, [enabled, campaign]);
-
-  // Hydrate server-uploaded product reference thumbnails after refresh or campaign load.
-  const refSignature = campaign
-    ? `${campaign.draft.id}:${campaign.draft.primaryMediaId ?? ''}:${campaign.references.map(r => r.id).join(',')}`
-    : '';
-
-  useEffect(() => {
-    if (!enabled || !campaign || campaign.references.length === 0) return;
-    let active = true;
-    const refs = campaign.references;
-
-    void (async () => {
-      const hydrated: ProductReference[] = [];
-      for (const item of refs) {
-        let previewUrl = '';
-        try {
-          const blob = await fetchProductMediaBlob(item.id);
-          previewUrl = URL.createObjectURL(blob);
-          trackRefObjectUrl(previewUrl);
-        } catch {
-          previewUrl = '';
-        }
-        hydrated.push({
-          id: item.id,
-          name: item.originalFilename || item.id,
-          role: 'unclassified',
-          imageUrl: previewUrl,
-          isPrimary: campaign.draft.primaryMediaId === item.id,
-          source: 'upload',
-          fileName: item.originalFilename,
-          fileSizeBytes: item.sizeBytes,
-          mimeType: item.mediaType,
-          addedAt: item.createdAt,
-        });
-      }
-      if (!active) return;
-      setUploadedServerRefs(hydrated);
-      onSyncedRef.current?.(hydrated);
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [enabled, refSignature]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return {
-    artifactStates,
-    uploadedServerRefs,
-    setUploadedServerRefs,
-    trackRefObjectUrl,
-  };
+  });
+  return states;
 }

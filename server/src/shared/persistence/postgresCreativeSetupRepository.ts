@@ -59,12 +59,6 @@ export function creativeSetupRecord(row: typeof creativeSetupVersions.$inferSele
   };
 }
 
-async function ownedProject(database: Executor, projectId: string, ownerUserId: string) {
-  const [row] = await database.select({ id: projects.id, status: projects.status })
-    .from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).limit(1);
-  return row;
-}
-
 async function hasApprovedProductProfile(database: Executor, projectId: string): Promise<boolean> {
   const [profile] = await database.select({ id: productProfileVersions.id })
     .from(productProfileVersions)
@@ -79,9 +73,13 @@ export class PostgresCreativeSetupRepository implements CreativeSetupRepository 
     private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false) {}
 
   async isProjectProfileApproved(projectId: string, ownerUserId: string): Promise<boolean> {
-    const project = await ownedProject(this.database, projectId, ownerUserId);
-    if (!project) return false;
-    return hasApprovedProductProfile(this.database, projectId);
+    const [profile] = await this.database.select({ id: productProfileVersions.id })
+      .from(productProfileVersions)
+      .innerJoin(products, and(eq(products.id, productProfileVersions.productId), eq(products.projectId, projectId)))
+      .innerJoin(projects, and(eq(projects.id, products.projectId), eq(projects.ownerUserId, ownerUserId)))
+      .where(eq(productProfileVersions.status, 'approved'))
+      .limit(1);
+    return Boolean(profile);
   }
 
   async getOwnedSetup(setupId: string, ownerUserId: string): Promise<CreativeSetupRecord | undefined> {
@@ -94,22 +92,22 @@ export class PostgresCreativeSetupRepository implements CreativeSetupRepository 
   }
 
   async getLatestSetupByProject(projectId: string, ownerUserId: string): Promise<CreativeSetupRecord | undefined> {
-    const project = await ownedProject(this.database, projectId, ownerUserId);
-    if (!project) return undefined;
-    const [row] = await this.database.select().from(creativeSetupVersions)
+    const [row] = await this.database.select({ setup: creativeSetupVersions })
+      .from(creativeSetupVersions)
+      .innerJoin(projects, and(eq(projects.id, creativeSetupVersions.projectId), eq(projects.ownerUserId, ownerUserId)))
       .where(eq(creativeSetupVersions.projectId, projectId))
       .orderBy(desc(creativeSetupVersions.versionNo))
       .limit(1);
-    return row ? creativeSetupRecord(row) : undefined;
+    return row ? creativeSetupRecord(row.setup) : undefined;
   }
 
   async getAllSetupsByProject(projectId: string, ownerUserId: string): Promise<CreativeSetupRecord[]> {
-    const project = await ownedProject(this.database, projectId, ownerUserId);
-    if (!project) return [];
-    const rows = await this.database.select().from(creativeSetupVersions)
+    const rows = await this.database.select({ setup: creativeSetupVersions })
+      .from(creativeSetupVersions)
+      .innerJoin(projects, and(eq(projects.id, creativeSetupVersions.projectId), eq(projects.ownerUserId, ownerUserId)))
       .where(eq(creativeSetupVersions.projectId, projectId))
       .orderBy(desc(creativeSetupVersions.versionNo));
-    return rows.map(creativeSetupRecord);
+    return rows.map((r) => creativeSetupRecord(r.setup));
   }
 
   async saveSetupDraft(projectId: string, ownerUserId: string, input: CreativeSetupInputRecord): Promise<CreativeSetupRecord> {

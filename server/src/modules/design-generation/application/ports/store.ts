@@ -371,7 +371,7 @@ export interface DesignGenerationTransaction {
     readonly updatedAt: Date;
   }): Promise<boolean>;
 
-  insertJob(job: StoredJobRecord): Promise<void>;
+  insertJob(job: StoredJobRecord): Promise<void | { simulated: boolean }>;
   lockJob(jobId: string): Promise<StoredJobRecord | undefined>;
   lockOwnedJob(ownerUserId: string, jobId: string): Promise<StoredJobRecord | undefined>;
   findActiveJobs(campaignId: string): Promise<readonly StoredJobRecord[]>;

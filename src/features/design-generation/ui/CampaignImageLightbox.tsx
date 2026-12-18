@@ -29,9 +29,11 @@ export interface CampaignImageLightboxProps {
   onChangePreviewAsset: (assetId: string | null) => void;
   onDownloadAsset: (asset: CampaignAsset) => void;
   onRestoreFocus?: () => void;
+  canDownload?: (asset: CampaignAsset) => boolean;
 }
 
 function getFixtureProvenanceLabel(asset: CampaignAsset): string {
+  if (asset.fixtureOrigin === 'server') return asset.placeholderNote;
   if (asset.fixtureOrigin === 'experiment-botanical-editorial') {
     return 'Bản Demo';
   }
@@ -51,6 +53,7 @@ export function CampaignImageLightbox({
   onChangePreviewAsset,
   onDownloadAsset,
   onRestoreFocus,
+  canDownload,
 }: CampaignImageLightboxProps) {
   const currentIndex = previewAssetId
     ? assets.findIndex((item) => item.id === previewAssetId)
@@ -339,6 +342,7 @@ export function CampaignImageLightbox({
                   variant="secondary"
                   size="sm"
                   data-testid="lightbox-download"
+                  disabled={canDownload && !canDownload(activeAsset)}
                   onClick={() => onDownloadAsset(activeAsset)}
                   className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
                 >

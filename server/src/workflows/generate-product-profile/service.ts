@@ -139,7 +139,7 @@ export class ProductProfileApplicationService {
       const accepted: PublicDto['JobAccepted'] = {
         jobId: value.id,
         statusUrl: `/api/v1/jobs/${value.id}`,
-        simulated: this.source.simulated,
+        simulated: this.source.simulationFor ? await this.source.simulationFor(value.id) : this.source.simulated,
       };
       return accepted;
     } catch (error) {
@@ -233,7 +233,7 @@ export class ProductProfileApplicationService {
       let runId: string | undefined;
       let startedAt = performance.now();
       try {
-        const selection = await this.source.acquire();
+        const selection = await this.source.acquire(job.id);
         const route: ProviderRoute<ProductIntelligenceProvider> | undefined = selection.routed
           ? { backups: selection.backups, close: this.closeRoute ?? (async () => {}) }
           : undefined;

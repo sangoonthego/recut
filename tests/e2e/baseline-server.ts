@@ -22,7 +22,12 @@ const server = await createServer({
     },
   }],
   resolve: { alias: { '@': path.resolve('src') } },
-  define: { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('dev') },
+  define: {
+    'import.meta.env.VITE_AUTH_MODE': JSON.stringify('dev'),
+    'import.meta.env.VITE_RECUT_DESIGN_GENERATION_MODE': JSON.stringify(
+      process.env.RECUT_TEST_DESIGN_API === '1' ? 'backend' : 'mock',
+    ),
+  },
   server: { host: '127.0.0.1', port: 4175, strictPort: true },
 });
 await server.listen();

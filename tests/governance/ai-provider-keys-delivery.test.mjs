@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -163,18 +164,30 @@ test('AIK-D03: publicOperationInventory classifies the four AIK keys as implemen
   }
 });
 
-test('AIK-D04: preserve the 4861f52 wire and sources beside the registered Control Video candidate', () => {
+test('AIK-D04: preserve the 4861f52 wire and sources alongside Control Video, Design Generation and AI Connections', () => {
   const livePublic = readJson('contracts/openapi/public.json');
   const basePublic = gitShowJson('contracts/openapi/public.json');
   const liveRegistry = readJson('contracts/delivery-registry.json');
   const baseRegistry = gitShowJson('contracts/delivery-registry.json');
   const video = liveRegistry.entries.find(entry => entry.taskId === 'CONTRACT-VIDEO-GENERATION-REGISTER-01');
   assert.equal(video?.status, 'planned');
+  const design = liveRegistry.entries.find(entry => entry.taskId === 'DG-CONTRACT-01');
+  const connections = liveRegistry.entries.find(entry => entry.taskId === 'AIC-CONTRACT-01');
+  assert.equal(design?.status, 'delivered');
+  assert.equal(connections?.status, 'delivered');
+  const designBindings = liveRegistry.entries.find(entry => entry.taskId === 'DGA-CONTRACT-01');
+  assert.equal(designBindings?.status, 'delivered');
+  assert.equal(contractDigest(designBindings), 'ec3be9433d0d73edc230927cbfbbaa07abf639c0812e6be435111b19b8479cf1');
+  const defaults = liveRegistry.entries.find(entry => entry.taskId === 'AID-CONTRACT-01');
+  assert.equal(defaults?.status, 'delivered');
+  assert.equal(contractDigest(defaults), '4cf22ed07c9b83ddbf80ccc5436ad1812a5e024ddee3cc1689b960974f5dfeaa');
+  const successors = [video, design, connections, designBindings, defaults];
+  assert.deepEqual(successors.map(entry => entry.operations.length), [2, 15, 11, 4, 4]);
 
   const liveOps = collectOperations(livePublic);
   const baseOps = collectOperations(basePublic);
   const addedOps = [...liveOps.keys()].filter(key => !baseOps.has(key));
-  assert.deepEqual(addedOps.sort(), video.operations.map(op => `${op.method} ${op.path}`).sort());
+  assert.deepEqual(addedOps.sort(), successors.flatMap(entry => entry.operations).map(op => `${op.method} ${op.path}`).sort());
 
   for (const [key, baseOp] of baseOps.entries()) {
     if (AIK_KEYS.has(key)) continue;
@@ -186,22 +199,27 @@ test('AIK-D04: preserve the 4861f52 wire and sources beside the registered Contr
   }
 
   const liveComponents = structuredClone(livePublic.components);
-  for (const name of Object.keys(video.components.public)) {
-    assert.ok(!Object.hasOwn(basePublic.components.schemas, name), `Video cannot replace ${name}`);
-    assert.ok(Object.hasOwn(liveComponents.schemas, name), `Missing Video component ${name}`);
+  for (const name of successors.flatMap(entry => Object.keys(entry.components.public))) {
+    assert.ok(!Object.hasOwn(basePublic.components.schemas, name), `Successors cannot replace ${name}`);
+    assert.ok(Object.hasOwn(liveComponents.schemas, name), `Missing successor component ${name}`);
     delete liveComponents.schemas[name];
   }
+  assert.equal(contractDigest(liveComponents.responses.DesignErrorResponse),
+    readJson('contracts/candidates/design-generation-v1-r1.json').publicErrorResponseDigest);
+  delete liveComponents.responses.DesignErrorResponse;
   assert.deepEqual(liveComponents, basePublic.components, `Public components changed relative to ${BASE_REF}`);
 
   for (const dir of ['contracts/schemas', 'contracts/frozen']) {
-    assert.deepEqual(listLiveFiles(dir), listBaseFiles(dir), `File inventory changed under ${dir} relative to ${BASE_REF}`);
+    const additions = dir === 'contracts/schemas' ? [
+      'ai-connections-v1', 'design-generation-ai-v1', 'design-generation-v1', 'design-generation-worker-v1',
+    ].map(name => dir + '/' + name + '.json') : [];
+    assert.deepEqual(listLiveFiles(dir), [...listBaseFiles(dir), ...additions].sort(), `File inventory changed under ${dir} relative to ${BASE_REF}`);
   }
 
   const unchangedFiles = [
     ...listBaseFiles('contracts/schemas'),
     ...listBaseFiles('contracts/frozen'),
     'contracts/openapi/internal-ai.json',
-    'contracts/runtime.ts',
     'contracts/generated/internal-ai.ts',
   ];
   for (const rel of unchangedFiles) {
@@ -210,10 +228,13 @@ test('AIK-D04: preserve the 4861f52 wire and sources beside the registered Contr
     assert.equal(liveNorm, baseNorm, `File differs from ${BASE_REF}: ${rel}`);
   }
 
+  // The approved AIC validator extends the runtime at b951bf8. Preserve that exact source.
+  assert.equal(createHash('sha256').update(normalizeLf(readFileSync(resolve(root, 'contracts/runtime.ts')))).digest('hex'),
+    '5b5c02226fd4e642e4bb9fa999c6b17535232cf8afa42908115db8f1517b9a9b');
   const plannedEntries = (liveRegistry.entries ?? []).filter(entry => entry.status === 'planned');
   assert.deepEqual(plannedEntries, [video], 'The Control Video candidate is the sole planned entry');
   assert.deepEqual(
-    (liveRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID && entry !== video),
+    (liveRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID && !successors.includes(entry)),
     (baseRegistry.entries ?? []).filter(entry => entry.taskId !== TASK_ID),
     `Non-AIK registry entries changed relative to ${BASE_REF}`,
   );

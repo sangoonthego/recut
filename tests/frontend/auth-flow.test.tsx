@@ -91,6 +91,23 @@ afterEach(() => {
 });
 
 describe('authoritative auth lifecycle and identity cache boundary', () => {
+  it('ends the local demo session, clears its cache and retains logout across provider remount', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_AUTH_MODE', 'dev');
+    const view = render(<AppProviders><Probe /></AppProviders>);
+    expect(screen.getByTestId('subject')).toHaveTextContent('dev-local');
+    fireEvent.click(screen.getByText('cache current user'));
+    const oldClient = currentClient;
+    fireEvent.click(screen.getByText('sign out'));
+    await waitFor(() => expect(screen.getByTestId('provider-status')).toHaveTextContent('ANONYMOUS'));
+    expect(oldClient.getQueryData(cacheKey)).toBeUndefined();
+    expect(currentClient).not.toBe(oldClient);
+    view.unmount();
+    render(<AppProviders><Probe /></AppProviders>);
+    expect(screen.getByTestId('provider-status')).toHaveTextContent('ANONYMOUS');
+    expect(screen.getByTestId('subject')).toHaveTextContent('none');
+  });
+
   it('keeps private UI hidden during bootstrap and after an anonymous result', async () => {
     let finish!: (value: AuthSessionSnapshot | null) => void;
     const pending = new Promise<AuthSessionSnapshot | null>(resolve => { finish = resolve; });

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ensureDesignCampaign,
+  ensureDesignCampaign, patchDesignDraft, analyzeDesignProduct,
   readDesignCampaign,
   readDesignJob,
 } from '../../src/api/design-generation';
@@ -18,7 +18,7 @@ import {
   mapLiveJobProgress,
 } from '../../src/features/design-generation/services/live/response-mapper';
 import {
-  confirmLiveBaselineProduct,
+  confirmReviewedProduct,
   submitLiveGeneration,
   syncLiveDirectionDraft,
   uploadLiveProductFile,
@@ -724,14 +724,16 @@ describe('Unified Design Generation FE -> Fastify (PR #38) + Adaptive AI (PR #39
 
       // 2. Ensure campaign & run real frontend confirmation sequence
       const ensured = await ensureDesignCampaign(projectId);
-      const confirmed = await confirmLiveBaselineProduct({
-        projectId,
-        campaign: ensured,
-        product: DEMO_PRODUCT_PROFILE,
-        referenceIds: [uploaded.id],
-        primaryMediaId: uploaded.id,
+      const draft = await patchDesignDraft(ensured.draft.id, {
+        expectedRevision: ensured.draft.revision, referenceIds: [uploaded.id], primaryMediaId: uploaded.id,
         title: 'Unified Bridge Campaign',
       });
+      const analysis = await analyzeDesignProduct(draft.id, draft.revision, 'bridge_analysis');
+      const analyzed = await readDesignCampaign(projectId);
+      expect((await readDesignJob(analysis.jobId)).analysisId).toBe(analyzed.analysis?.id);
+      expect(analyzed.analysis?.facts).toEqual([]);
+      await confirmReviewedProduct(analyzed, [], 'bridge_confirmation');
+      const confirmed = await readDesignCampaign(projectId);
       expect(confirmed.draft.primaryMediaId).toBe(uploaded.id);
       const textureRule = confirmed.eligibility.assignments.find(a => a.requestedRole === 'texture');
       expect(textureRule?.status).toBe('INELIGIBLE');

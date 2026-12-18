@@ -39,7 +39,50 @@ export default defineConfig(({ mode }) => {
   const devToken = process.env.RECUT_DEV_TOKEN ?? env.RECUT_DEV_TOKEN;
   const authMode = process.env.VITE_AUTH_MODE ?? env.VITE_AUTH_MODE;
   return ({
-  plugins: [reactSourceLocator({ includeComponents: true }), react()],
+  plugins: [
+    ...(mode === 'development' ? [reactSourceLocator({ includeComponents: true })] : []),
+    react(),
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('gsap') || id.includes('framer-motion')) {
+            return 'vendor-motion';
+          }
+          if (
+            id.includes('@radix-ui/') ||
+            id.includes('cmdk') ||
+            id.includes('vaul') ||
+            id.includes('sonner') ||
+            id.includes('lucide-react')
+          ) {
+            return 'vendor-ui';
+          }
+          if (
+            id.includes('@tanstack/') ||
+            id.includes('zustand') ||
+            id.includes('@supabase/')
+          ) {
+            return 'vendor-state';
+          }
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('/react-router') ||
+            id.includes('/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

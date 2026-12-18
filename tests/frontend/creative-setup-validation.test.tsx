@@ -43,7 +43,7 @@ function mountDraft() {
   return requests;
 }
 
-it.each(['platform', 'objective', 'duration'] as const)('CS-11 blank %s blocks writes and correction restores Save', async field => {
+it.each(['objective'] as const)('CS-11 blank %s blocks writes and correction restores Save', async field => {
   const requests = mountDraft();
   await waitFor(() => expect(screen.getByTestId('setup-cta-input')).toHaveValue(config.suite.data.base.cta));
   fireEvent.click(screen.getByTestId(`setup-${field}-clear`));

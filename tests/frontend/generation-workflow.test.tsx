@@ -54,6 +54,7 @@ it('shell rejects an approved Setup from another project despite a true readines
 it('DIRECT_COMPONENT synthetic Analyze→review wiring confirms once; not actual App router proof', async () => {
   let status = 'draft';
   const fetchMock = vi.fn().mockImplementation((url: string) => {
+    if (url.endsWith('/product-media')) return Promise.resolve(json({ items: [] }));
     if (url.endsWith('/confirm')) { status = 'approved'; return Promise.resolve(json({ ...profile, status })); }
     return Promise.resolve(json({ product, profile: { ...profile, status } }));
   });
@@ -68,7 +69,7 @@ it('DIRECT_COMPONENT synthetic Analyze→review wiring confirms once; not actual
   expect(screen.getAllByTestId('profile-confirm')).toHaveLength(1);
   expect(screen.queryByText('4.8 / 5.0')).not.toBeInTheDocument();
   expect(screen.getByText(/Chưa có review khách hàng/)).toBeInTheDocument();
-  expect(screen.getByText(/Chưa có hình ảnh sản phẩm được lưu/)).toBeInTheDocument();
+  expect(await screen.findByText(/Chưa có hình ảnh sản phẩm được lưu/)).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('profile-confirm'));
   await screen.findByRole('heading', { name: 'Next Setup' });
   expect(status).toBe('approved');
@@ -112,4 +113,42 @@ it('Setup keeps edits made during save/confirm and does not navigate with the ol
   await screen.findByRole('heading', { name: 'Next Angles' });
   expect(submitted).toEqual(['Submitted CTA', 'Newer CTA']);
   expect(persisted.cta).toBe('Newer CTA');
+});
+
+it('starts upstream stage reads in parallel on deep workflow entry while retaining strict readiness gates', async () => {
+  const started: string[] = [];
+  const resolvers: Array<() => void> = [];
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+    started.push(new URL(url, 'http://localhost').pathname);
+    return new Promise<Response>(resolve => {
+      resolvers.push(() => resolve(json(
+        url.endsWith('/product-profile') ? { product, profile: { ...profile, status: 'draft' } }
+          : url.endsWith('/creative-setup') ? { projectId: 'project-1', setup: { ...setup, status: 'approved' }, versions: [], creativeAngleReady: true }
+            : { projectId: 'project-1', profile, setup, candidates: [], history: [], contextCurrent: false, controlScriptReady: false },
+      )));
+    });
+  }));
+  render(<GenerationWorkflowShell projectId="project-1" slug="script"><p>Script Workspace</p></GenerationWorkflowShell>, {
+    wrapper: wrapper('/app/projects/project-1/script'),
+  });
+  await waitFor(() => expect(started).toEqual([
+    '/api/v1/projects/project-1/product-profile',
+    '/api/v1/projects/project-1/creative-setup',
+    '/api/v1/projects/project-1/creative-angles',
+  ]));
+  await act(async () => { for (const done of resolvers) done(); });
+  expect(screen.getByRole('button', { name: /Thiết lập creative/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Creative Angle/ })).toBeDisabled();
+});
+
+it('triggers stage preload intent only for enabled stepper buttons', () => {
+  const onStageIntent = vi.fn();
+  render(
+    <GenerationStepper projectId="project-1" currentStep={1} completedSteps={[1]} enabledSteps={[1, 2]} onStageIntent={onStageIntent} />,
+    { wrapper: wrapper() },
+  );
+  fireEvent.mouseEnter(screen.getByRole('button', { name: /Creative Angle/ }));
+  expect(onStageIntent).not.toHaveBeenCalled();
+  fireEvent.mouseEnter(screen.getByRole('button', { name: /Thiết lập creative/ }));
+  expect(onStageIntent).toHaveBeenCalledWith('creative-settings');
 });

@@ -48,7 +48,7 @@ export function CreativeAngleWorkspace({ projectId }: { projectId: string }) {
           </div>
         </div>
         <details className="mt-4 text-sm">
-          <summary className="w-fit cursor-pointer rounded-sm text-text-secondary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Xem đầy đủ brief</summary>
+          <summary className="w-fit cursor-pointer rounded-sm text-text-secondary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Xem đầy đủ</summary>
           <div className="mt-4 grid gap-5 border-t border-border pt-4 md:grid-cols-2">
             <div className="min-w-0 space-y-3">
               <h2 className="font-semibold">Thông tin sản phẩm đã xác nhận</h2>

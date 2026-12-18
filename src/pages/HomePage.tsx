@@ -10,6 +10,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FadeContent, RECUT_FADE_PRESETS } from "@/shared/ui";
 import {
   inspirationFilters,
   inspirationVideos,
@@ -30,6 +31,7 @@ export function HomePage() {
   return (
     <div className="flex flex-col w-full h-full bg-transparent">
       <main className="relative mx-auto w-full max-w-[1140px] px-6 pb-20 pt-6 lg:px-10">
+        <FadeContent {...RECUT_FADE_PRESETS.homeWorkspace} data-fade-zone="home-workspace">
         {/* Top Decorative Eyebrow (Left) & Cursive Script (Right) matching Image 2 */}
         <div className="pointer-events-none relative mb-2 flex items-start justify-between">
           <div className="hidden sm:block text-left select-none pt-1">
@@ -463,6 +465,7 @@ export function HomePage() {
             ))}
           </div>
         </section>
+        </FadeContent>
       </main>
     </div>
   );

@@ -6,7 +6,14 @@ import { LandingLanguageProvider, LandingLanguageSwitcher } from '@/features/lan
 
 const key = 'recut-landing-language';
 const renderPage = () => render(<MemoryRouter><MagnificLandingPage /></MemoryRouter>);
-const changeLanguage = (name: 'English' | 'Tiếng Việt') => fireEvent.click(screen.getAllByRole('button', { name, exact: true })[0]);
+const getLanguageTriggers = () =>
+  screen.getAllByRole('button', { name: /^(Interface language|Ngôn ngữ giao diện):/ });
+const changeLanguage = (name: 'English' | 'Tiếng Việt', triggerIndex = 0) => {
+  const trigger = getLanguageTriggers()[triggerIndex];
+  fireEvent.click(trigger);
+  const listbox = screen.getByRole('listbox');
+  fireEvent.click(within(listbox).getByRole('option', { name, exact: true }));
+};
 
 describe('existing landing English-Vietnamese localization', { timeout: 20_000 }, () => {
   beforeEach(() => {
@@ -25,17 +32,67 @@ describe('existing landing English-Vietnamese localization', { timeout: 20_000 }
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('From product insight to');
     expect(document.documentElement.lang).toBe('en');
-    expect(screen.getAllByRole('button', { name: 'English', pressed: true })).toHaveLength(2);
-    changeLanguage('Tiếng Việt');
+    const triggers = getLanguageTriggers();
+    expect(triggers).toHaveLength(2);
+    triggers.forEach((trigger) => {
+      expect(trigger).toHaveTextContent('English');
+      expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    // Opening header dropdown shows both native language options with active highlight.
+    fireEvent.click(triggers[0]);
+    expect(triggers[0]).toHaveAttribute('aria-expanded', 'true');
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'English', selected: true })).toBeInTheDocument();
+    const viOption = within(listbox).getByRole('option', { name: 'Tiếng Việt', selected: false });
+    fireEvent.click(viOption);
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Từ insight sản phẩm đến');
     expect(screen.getByRole('heading', { name: 'Gói dịch vụ phù hợp nhu cầu' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Đầy đủ các mô hình mới nhất' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Tiếng Việt', pressed: true })).toHaveLength(2);
+    getLanguageTriggers().forEach((trigger) => {
+      expect(trigger).toHaveTextContent('Tiếng Việt');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
     expect(screen.getByRole('button', { name: 'Mở điều hướng' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('vi');
+
     // The footer must control the same provider, not an independent locale.
-    fireEvent.click(screen.getAllByRole('button', { name: 'English' })[1]);
-    expect(screen.getAllByRole('button', { name: 'English', pressed: true })).toHaveLength(2);
+    changeLanguage('English', 1);
+    getLanguageTriggers().forEach((trigger) => {
+      expect(trigger).toHaveTextContent('English');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('supports keyboard navigation, Escape dismissal, and outside-click close', () => {
+    render(
+      <div>
+        <button type="button">Outside target</button>
+        <LandingLanguageProvider>
+          <LandingLanguageSwitcher />
+        </LandingLanguageProvider>
+      </div>,
+    );
+    const trigger = getLanguageTriggers()[0];
+    trigger.focus();
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const listbox = screen.getByRole('listbox');
+    const viOption = within(listbox).getByRole('option', { name: 'Tiếng Việt' });
+    expect(viOption).toHaveFocus();
+
+    fireEvent.keyDown(viOption, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside target' }));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('restores the preference after remount and restores host document language on exit', () => {
@@ -52,7 +109,7 @@ describe('existing landing English-Vietnamese localization', { timeout: 20_000 }
   it('falls back to English for corrupt preferences', () => {
     localStorage.setItem(key, 'not-a-locale');
     render(<LandingLanguageProvider><LandingLanguageSwitcher /></LandingLanguageProvider>);
-    expect(screen.getByRole('button', { name: 'English', pressed: true })).toBeInTheDocument();
+    expect(getLanguageTriggers()[0]).toHaveTextContent('English');
   });
 
   it('switches in memory when browser storage is unavailable', () => {
@@ -60,7 +117,7 @@ describe('existing landing English-Vietnamese localization', { timeout: 20_000 }
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError'); });
     render(<LandingLanguageProvider><LandingLanguageSwitcher /></LandingLanguageProvider>);
     changeLanguage('Tiếng Việt');
-    expect(screen.getByRole('button', { name: 'Tiếng Việt', pressed: true })).toBeInTheDocument();
+    expect(getLanguageTriggers()[0]).toHaveTextContent('Tiếng Việt');
     expect(document.documentElement.lang).toBe('vi');
   });
 

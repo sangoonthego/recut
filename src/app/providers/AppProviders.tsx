@@ -36,7 +36,7 @@ function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 15_000,
+        staleTime: 45_000,
         retry: (failureCount, error) => normalizeUnknownError(error).retryable && failureCount < 2,
         refetchOnWindowFocus: false,
       },
@@ -46,6 +46,7 @@ function createQueryClient() {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const DEV_SIGNED_OUT_KEY = 'recut-dev-signed-out';
 
 export function useAuth() {
   const context = useContext(AuthContext);
@@ -56,20 +57,25 @@ export function useAuth() {
 /** Provider identity and Backend acceptance are intentionally separate. */
 export function AppProviders({ children, authPort, queryClient }: { children: ReactNode; authPort?: AuthPort; queryClient?: QueryClient }) {
   const mode = import.meta.env.VITE_AUTH_MODE;
+  const localDemo = import.meta.env.DEV && mode === 'dev' && !authPort;
   const port = useRef<AuthPort | null>(null);
   const configError = useRef(false);
   if (!port.current && !configError.current && (authPort || mode === 'supabase')) {
     try { port.current = authPort ?? getBrowserAuthPort(); }
     catch { configError.current = true; }
   }
-  const [runtime, setRuntime] = useState<AuthRuntime>(() => ({
-    status: mode === 'dev' && !authPort ? 'AUTHENTICATED' : 'INITIALIZING',
-    backendStatus: 'UNVERIFIED',
-    subject: mode === 'dev' && !authPort ? 'dev-local' : null,
-    epoch: 0,
-    queryClient: queryClient ?? createQueryClient(),
-    error: null,
-  }));
+  const [runtime, setRuntime] = useState<AuthRuntime>(() => {
+    const devAuthenticated = mode === 'dev' && !authPort
+      && !(localDemo && sessionStorage.getItem(DEV_SIGNED_OUT_KEY) === 'true');
+    return {
+      status: devAuthenticated ? 'AUTHENTICATED' : localDemo ? 'ANONYMOUS' : 'INITIALIZING',
+      backendStatus: 'UNVERIFIED',
+      subject: devAuthenticated ? 'dev-local' : null,
+      epoch: 0,
+      queryClient: queryClient ?? createQueryClient(),
+      error: null,
+    };
+  });
   const runtimeRef = useRef(runtime);
   const [loginPending, setLoginPending] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
@@ -132,31 +138,37 @@ export function AppProviders({ children, authPort, queryClient }: { children: Re
   }), [update]);
 
   const signInWithGoogle = useCallback(async (returnPath?: string) => {
-    if (!port.current) {
+    if (!port.current && !localDemo) {
       update({ status: 'UNAVAILABLE', error: 'Cấu hình đăng nhập chưa sẵn sàng.' });
       return;
     }
     setLoginPending(true);
     update({ error: null });
-    try { await port.current.signInWithGoogle(returnPath); }
+    try {
+      if (localDemo) {
+        sessionStorage.removeItem(DEV_SIGNED_OUT_KEY);
+        applySession({ subject: 'dev-local', expiresAt: null });
+      } else if (port.current) await port.current.signInWithGoogle(returnPath);
+    }
     catch {
       update({ error: 'Không thể bắt đầu đăng nhập Google. Vui lòng thử lại.' });
       throw new Error('Google sign-in could not be started.');
     } finally { setLoginPending(false); }
-  }, [update]);
+  }, [localDemo, applySession, update]);
 
   const signOut = useCallback(async () => {
-    if (!port.current) return false;
+    if (!port.current && !localDemo) return false;
     setLogoutPending(true);
     try {
-      await port.current.signOut();
+      if (localDemo) sessionStorage.setItem(DEV_SIGNED_OUT_KEY, 'true');
+      else if (port.current) await port.current.signOut();
       applySession(null);
       return true;
     } catch {
       update({ error: 'Không thể đăng xuất. Vui lòng thử lại.' });
       return false;
     } finally { setLogoutPending(false); }
-  }, [applySession, update]);
+  }, [localDemo, applySession, update]);
 
   const retryBackend = useCallback(() => update({ backendStatus: 'UNVERIFIED', error: null }), [update]);
 

@@ -62,6 +62,7 @@ export function OnePlaceShowcase({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   // Tab indicator measurement
+  const sectionRef = useRef<HTMLElement>(null);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Map<ShowcaseCategory, HTMLButtonElement>>(new Map());
   const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number }>({
@@ -81,12 +82,34 @@ export function OnePlaceShowcase({
     return () => mediaQuery.removeEventListener('change', handler);
   }, []);
 
-  // Preload beauty assets on mount
+  // Preload alternate showcase tab assets only once #one-place actually enters the viewport (never during initial Hero load)
   useEffect(() => {
-    PRELOAD_IMAGES.forEach((src) => {
-      const img = new Image();
-      img.src = src;
-    });
+    const node = sectionRef.current;
+    if (!node || typeof window.IntersectionObserver !== 'function') return;
+
+    let loaded = false;
+    const triggerPreload = () => {
+      if (loaded) return;
+      loaded = true;
+      PRELOAD_IMAGES.forEach((src) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      });
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          triggerPreload();
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px', threshold: 0.1 },
+    );
+    observer.observe(node);
+
+    return () => observer.disconnect();
   }, []);
 
   // Update sliding indicator position
@@ -196,6 +219,7 @@ export function OnePlaceShowcase({
 
   return (
     <section
+      ref={sectionRef}
       id="one-place"
       className="w-full bg-white pt-20 sm:pt-24 lg:pt-28 pb-16 sm:pb-24 text-stone-900 overflow-x-hidden border-t border-black/5"
     >

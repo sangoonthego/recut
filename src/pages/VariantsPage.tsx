@@ -92,6 +92,10 @@ export function VariantsPage() {
       setIsPreviewPlaying(false);
       setPreviewSeconds(0);
     }
+    return () => {
+      if (playerTimerRef.current !== null) clearInterval(playerTimerRef.current);
+      playerTimerRef.current = null;
+    };
   }, [activePreviewVariant]);
 
   const handleToggleSelect = (variantId: string, variantTitle: string) => {

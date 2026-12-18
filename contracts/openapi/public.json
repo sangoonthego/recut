@@ -5668,6 +5668,3740 @@
           }
         }
       }
+    },
+    "/api/v1/admin/ai-connections": {
+      "get": {
+        "operationId": "listAiConnections",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "list Ai Connections",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. List connections without secret access, provider calls or config changes.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAiConnection",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "create Ai Connection",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Create connection and first immutable encrypted credential version atomically with audit. Does not call provider or bind any project. Missing/invalid master key fails closed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. New immutable resource created.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_ENDPOINT_BLOCKED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-connections/{connectionId}/versions": {
+      "get": {
+        "operationId": "listAiConnectionVersions",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "list Ai Connection Versions",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Read immutable version metadata. Missing connection404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAiConnectionVersion",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "create Ai Connection Version",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Append version using expectedRevision under connection lock, mandatory newly entered key, audit and active-admin recheck. Base URL/key/protocol never mutate old versions or selections. Missing connection404; stale revision409. No provider call.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. New immutable resource created.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_ENDPOINT_BLOCKED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-connection-versions/{versionId}/catalog": {
+      "post": {
+        "operationId": "discoverAiConnectionModels",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "discover Ai Connection Models",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Outbound only on explicit POST, never read/save/mount. Shared limit5requests/60s per admin AND connection version across catalog/tests; one in-flight outbound per version. HTTPS public only: canonicalize and reject userinfo/query/fragment/ambiguous encoded traversal; revalidate all DNS/IP destinations and pin validated address to TLS socket, block private/local/reserved/metadata IPv4/IPv6, no redirects. Fixed suffix only; no URLs from upstream body. No automatic retries or fallback. One GET at normalized base prefix + /models,10s,1MiB,500models. Reject incomplete upstream pagination/truncation/invalid schema as upstream_invalid with empty models. Persist safe outcome; no global vendor catalog substitution. HTTP200 outcomes do not prove inference entitlement; missing version404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelCatalogInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelCatalog"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "429": {
+            "description": "Request limit exceeded",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-model-selections": {
+      "get": {
+        "operationId": "listAiModelSelections",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "list Ai Model Selections",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. List saved models and latest persisted smoke/capability observations. No provider calls; each observation must match exact selection and capability. Never expose generated text.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCursor"
+            }
+          },
+          {
+            "name": "connectionVersionId",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelectionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAiModelSelection",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "create Ai Model Selection",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Create immutable selection from successful catalog <=24h old and exact listed modelId. Derive connection version/protocol server-side. Missing catalog404, stale catalog409, model absent422. No provider call; saving does not bind any step.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. New immutable resource created.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "AI_CATALOG_EXPIRED"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_MODEL_NOT_LISTED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-model-selections/{selectionId}/tests": {
+      "post": {
+        "operationId": "testAiModelSelection",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "test Ai Model Selection",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Outbound only on explicit POST, never read/save/mount. Shared limit5requests/60s per admin AND connection version across catalog/tests; one in-flight outbound per version. HTTPS public only: canonicalize and reject userinfo/query/fragment/ambiguous encoded traversal; revalidate all DNS/IP destinations and pin validated address to TLS socket, block private/local/reserved/metadata IPv4/IPv6, no redirects. Fixed suffix only; no URLs from upstream body. No automatic retries or fallback. Explicit consentToProviderRequest=true acknowledges potentially billable synthetic test. Exactly one inference request via selected protocol,60s,1MiB,maxOutputTokens default1024 bounded128..4096. Never send project content. Smoke ok proves only inference; capability ok requires canonical IO and semantic validators. Persist result and adapter version; no artifact or Job. Missing selection404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelTestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "429": {
+            "description": "Request limit exceeded",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-projects": {
+      "get": {
+        "operationId": "listAiConfigurationProjects",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "list Ai Configuration Projects",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Search minimal project metadata (id/name/ownerId) only for selecting configuration target. No project content, prompts, media, snapshots, Job retry/cancel authority. q matches name or exact ID; ownerId filter optional.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCursor"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConfigurationProjectList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-projects/{projectId}/config": {
+      "get": {
+        "operationId": "getProjectAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "get Project Ai Config",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Lists use stable createdAt/id keyset order, limit default25/max100. Invalid or mismatched cursor422. Read config; existing unconfigured project yields revision0/all-null bindings/updatedAt null. Unknown project404. No provider call.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "putProjectAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "put Project Ai Config",
+        "description": "Active admin only (role=admin and coalesce(status,active)=active), checked server-side; mutation rechecks actor before commit. All responses Cache-Control:no-store; redact keys, request headers and upstream bodies. Require Idempotency-Key scoped by actor/operation/resource for24h. Same payload replays result; changed payload409 IDEMPOTENCY_CONFLICT. Durable reservation before outbound dispatch; in-progress409 AI_REQUEST_IN_PROGRESS; uncertain dispatch409 AI_REQUEST_IN_DOUBT never resends. Secret-bearing match uses keyed digest, never stored raw body. Apply complete three-capability map under project lock, expectedRevision and active-admin recheck; atomic with audit. Missing project/selection404; stale revision409. Each managed selection requires latest successful exact-capability/current-adapter test <=24h old and usable secret; incompatible/unverified422. No provider call. null explicitly returns that future capability to legacy env routing. Managed enqueue must atomically pin base URL/protocol/adapter/model/key version/config revision; retries/restart/queued Jobs retain snapshot. No managed-to-legacy/fake/model fallback. This contract does not modify public Job DTO or existing Jobs.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/foundation.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfigInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Credential store unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-projects/{projectId}/design-config": {
+      "get": {
+        "operationId": "readDesignAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read the independent Design bindings",
+        "description": "Active admin only. No-store. Read the independent Design bindings. Revision zero indicates no overrides.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyDesignAiConfig",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Design bindings only",
+        "description": "Active admin only. No-store. Replace Design bindings only. Each selected model requires a successful capability test within 24 hours. Null restores the system default. New jobs only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiConfigInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-model-selections/{selectionId}/design-tests": {
+      "get": {
+        "operationId": "readDesignAiChecks",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read the latest compatibility result per Design capability",
+        "description": "Active admin only. No-store. Read the latest compatibility result per Design capability. No inference.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiChecks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "post": {
+        "operationId": "testDesignAiModel",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Explicitly authorize one bounded test using synthetic inputs only",
+        "description": "Active admin only. No-store. Explicitly authorize one bounded test using synthetic inputs only. May incur a provider charge.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "selectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiTestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "429": {
+            "description": "Request limit exceeded",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-defaults/video": {
+      "get": {
+        "operationId": "readVideoAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read Video defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyVideoAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Video defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoAiDefaultsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai-defaults/design": {
+      "get": {
+        "operationId": "readDesignAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read Design defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "put": {
+        "operationId": "applyDesignAiDefaults",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replace Design defaults for future projects",
+        "description": "Active admin only. No-store. No project required. Each assignment requires a successful step test within 24 hours when saved. New projects inherit the latest revision on creation. Null uses server routing. Existing projects and jobs are unchanged.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAiDefaultsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Safe metadata/outcome only.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAiDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "description": "Active admin required",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "Conflict or uncertain request; do not automatically retry outbound work",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "IDEMPOTENCY_CONFLICT",
+              "AI_REQUEST_IN_PROGRESS",
+              "AI_REQUEST_IN_DOUBT",
+              "REVISION_CONFLICT"
+            ]
+          },
+          "422": {
+            "description": "Invalid input or unsupported binding",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "VALIDATION_ERROR",
+              "AI_CAPABILITY_NOT_VERIFIED",
+              "AI_MODEL_INCOMPATIBLE",
+              "AI_CREDENTIAL_UNAVAILABLE"
+            ]
+          },
+          "500": {
+            "description": "Internal error (redacted)",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "INTERNAL_ERROR"
+            ]
+          },
+          "503": {
+            "description": "Managed configuration or migration not available.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always no-store",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/foundation.json#/$defs/Error"
+                }
+              }
+            },
+            "x-recut-error-codes": [
+              "CREDENTIAL_STORE_DISABLED",
+              "AI_DEFAULTS_UNAVAILABLE",
+              "DESIGN_CONFIG_UNAVAILABLE"
+            ]
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6823,6 +10557,773 @@
           "CREATIVE_ANGLE",
           "CONTROL_SCRIPT",
           "CONTROL_VIDEO_GENERATION"
+        ]
+      },
+      "AiConnectionProtocol": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionProtocol"
+      },
+      "AiConnectionCapability": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCapability"
+      },
+      "AiConnectionBaseUrl": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionBaseUrl"
+      },
+      "AiConnectionSecret": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionSecret"
+      },
+      "AiConnectionReason": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionReason"
+      },
+      "AiConnectionName": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionName"
+      },
+      "AiConnectionModelId": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionModelId"
+      },
+      "AiConnectionCreateInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCreateInput"
+      },
+      "AiConnectionVersionInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersionInput"
+      },
+      "AiConnectionVersion": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersion"
+      },
+      "AiConnection": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnection"
+      },
+      "AiConnectionCursor": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionCursor"
+      },
+      "AiConnectionList": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionList"
+      },
+      "AiConnectionVersionList": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConnectionVersionList"
+      },
+      "AiModelCatalogInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelCatalogInput"
+      },
+      "AiCatalogModel": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiCatalogModel"
+      },
+      "AiModelCatalog": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelCatalog"
+      },
+      "AiModelSelectionInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelectionInput"
+      },
+      "AiModelTestInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelTestInput"
+      },
+      "AiModelTestResult": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelTestResult"
+      },
+      "AiModelCapabilityTests": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelCapabilityTests"
+      },
+      "AiModelSelection": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelection"
+      },
+      "AiModelSelectionList": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiModelSelectionList"
+      },
+      "AiConfigurationProject": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConfigurationProject"
+      },
+      "AiConfigurationProjectList": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiConfigurationProjectList"
+      },
+      "AiProjectBindings": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectBindings"
+      },
+      "AiProjectConfigInput": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfigInput"
+      },
+      "AiProjectConfig": {
+        "$ref": "../schemas/ai-connections-v1.json#/$defs/AiProjectConfig"
+      },
+      "DesignAiConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectId",
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "DesignAiConfigInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
+        ]
+      },
+      "DesignAiTestInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "type": "string",
+            "enum": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "consentToProviderRequest": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "capability",
+          "consentToProviderRequest"
+        ]
+      },
+      "DesignAiTestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capability": {
+            "type": "string",
+            "enum": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "auth_rejected",
+              "quota_limited",
+              "upstream_unavailable",
+              "timeout",
+              "endpoint_blocked",
+              "protocol_unsupported",
+              "output_invalid"
+            ]
+          },
+          "adapterVersion": {
+            "type": "string",
+            "const": "managed-design-v1"
+          },
+          "testedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "selectionId",
+          "capability",
+          "result",
+          "adapterVersion",
+          "testedAt"
+        ]
+      },
+      "DesignAiChecks": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "product_understanding": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign_planner": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marketing_content": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "selectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "product_understanding",
+                      "campaign_planner",
+                      "marketing_content"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "auth_rejected",
+                      "quota_limited",
+                      "upstream_unavailable",
+                      "timeout",
+                      "endpoint_blocked",
+                      "protocol_unsupported",
+                      "output_invalid"
+                    ]
+                  },
+                  "adapterVersion": {
+                    "type": "string",
+                    "const": "managed-design-v1"
+                  },
+                  "testedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selectionId",
+                  "capability",
+                  "result",
+                  "adapterVersion",
+                  "testedAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_understanding",
+          "campaign_planner",
+          "marketing_content"
+        ]
+      },
+      "VideoAiDefaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_profile": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creative_angle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "control_script": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_profile",
+              "creative_angle",
+              "control_script"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "VideoAiDefaultsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_profile": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creative_angle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "control_script": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_profile",
+              "creative_angle",
+              "control_script"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
+        ]
+      },
+      "DesignAiDefaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "bindings",
+          "updatedAt",
+          "executionEnabled"
+        ]
+      },
+      "DesignAiDefaultsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_understanding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "campaign_planner": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "marketing_content": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_understanding",
+              "campaign_planner",
+              "marketing_content"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "bindings",
+          "reason"
         ]
       }
     }

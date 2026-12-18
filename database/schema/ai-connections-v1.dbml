@@ -1,0 +1,205 @@
+// AIC-CONTRACT-02 additive logical design; base recut-db-v1.dbml stays immutable.
+// Physical triggers: BEFORE UPDATE OR DELETE and BEFORE TRUNCATE reject changes
+// except ai_connection_commands; job snapshot INSERT guard matches job/config/version identity.
+// SQL addendum is authoritative for explicit CHECK expressions below.
+
+Table ai_connections {
+  id uuid [pk, not null]
+  name varchar(100) [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (created_at, id) [name: 'ai_connections_idx_1']
+  }
+  Note: '''
+length(btrim("name")) BETWEEN 1 AND 100
+'''
+}
+
+Table ai_connection_versions {
+  id uuid [pk, not null]
+  connection_id uuid [not null]
+  revision integer [not null]
+  base_url varchar(2048) [not null]
+  protocol varchar(32) [not null]
+  ciphertext bytea [not null]
+  iv bytea [not null]
+  auth_tag bytea [not null]
+  key_version integer [not null]
+  last4 varchar(4) [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (connection_id, revision) [unique, name: 'ai_connection_versions_unique_1']
+    (connection_id, created_at, id) [name: 'ai_connection_versions_idx_1']
+  }
+  Note: '''
+"revision" > 0
+"protocol" IN ('openai_chat_completions', 'openai_responses')
+"key_version" > 0
+octet_length("iv") = 12
+octet_length("auth_tag") = 16
+octet_length("ciphertext") BETWEEN 8 AND 512
+length("last4") = 4
+"base_url" LIKE 'https://%'
+'''
+}
+
+Table ai_model_catalogs {
+  id uuid [pk, not null]
+  connection_version_id uuid [not null]
+  result varchar(32) [not null]
+  models jsonb [not null]
+  fetched_at timestamptz [not null]
+  indexes {
+    (id, connection_version_id) [unique, name: 'ai_model_catalogs_unique_1']
+    (connection_version_id, fetched_at, id) [name: 'ai_model_catalogs_idx_1']
+  }
+  Note: '''
+"result" IN ('ok','auth_rejected','quota_limited','upstream_unavailable','upstream_invalid','timeout','endpoint_blocked')
+jsonb_typeof("models") = 'array'
+jsonb_array_length("models") <= 500
+"result" = 'ok' OR "models" = '[]'::jsonb
+'''
+}
+
+Table ai_model_selections {
+  id uuid [pk, not null]
+  name varchar(100) [not null]
+  connection_version_id uuid [not null]
+  catalog_id uuid [not null]
+  model_id varchar(200) [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (id, connection_version_id, model_id) [unique, name: 'ai_model_selections_unique_1']
+    (created_at, id) [name: 'ai_model_selections_idx_1']
+  }
+  Note: '''
+length(btrim("name")) BETWEEN 1 AND 100
+length("model_id") BETWEEN 1 AND 200
+'''
+}
+
+Table ai_model_tests {
+  id uuid [pk, not null]
+  selection_id uuid [not null]
+  mode varchar(16) [not null]
+  capability varchar(32)
+  result varchar(32) [not null]
+  adapter_version varchar(100) [not null]
+  max_output_tokens integer [not null]
+  tested_at timestamptz [not null]
+  indexes {
+    (selection_id, tested_at, id) [name: 'ai_model_tests_idx_1']
+  }
+  Note: '''
+("mode" = 'smoke' AND "capability" IS NULL) OR ("mode" = 'capability' AND "capability" IS NOT NULL AND "capability" IN ('product_profile', 'creative_angle', 'control_script'))
+"result" IN ('ok','auth_rejected','quota_limited','upstream_unavailable','timeout','endpoint_blocked','protocol_unsupported','output_invalid')
+"max_output_tokens" BETWEEN 128 AND 4096
+'''
+}
+
+Table ai_project_configs {
+  id uuid [pk, not null]
+  project_id uuid [not null]
+  revision integer [not null]
+  product_profile_selection_id uuid
+  creative_angle_selection_id uuid
+  control_script_selection_id uuid
+  updated_by uuid [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (project_id, revision) [unique, name: 'ai_project_configs_unique_1']
+    (id, project_id) [unique, name: 'ai_project_configs_unique_2']
+  }
+  Note: '''
+"revision" > 0
+'''
+}
+
+Table ai_job_execution_configs {
+  job_id uuid [pk, not null]
+  project_id uuid [not null]
+  config_id uuid [not null]
+  capability varchar(32) [not null]
+  selection_id uuid [not null]
+  connection_version_id uuid [not null]
+  model_id varchar(200) [not null]
+  protocol varchar(32) [not null]
+  base_url varchar(2048) [not null]
+  adapter_version varchar(100) [not null]
+  created_at timestamptz [not null]
+  Note: '''
+"capability" IN ('product_profile', 'creative_angle', 'control_script')
+"protocol" IN ('openai_chat_completions', 'openai_responses')
+'''
+}
+
+Table ai_connection_commands {
+  id uuid [pk, not null]
+  actor_id uuid [not null]
+  operation varchar(64) [not null]
+  resource varchar(128) [not null]
+  request_key varchar(128) [not null]
+  request_digest varchar(64) [not null]
+  state varchar(16) [not null]
+  connection_version_id uuid
+  response jsonb
+  response_status integer
+  reserved_at timestamptz [not null]
+  outbound_started_at timestamptz
+  finished_at timestamptz
+  expires_at timestamptz [not null]
+  indexes {
+    (actor_id, operation, resource, request_key) [unique, name: 'ai_connection_commands_unique_1']
+    (actor_id, reserved_at) [name: 'ai_connection_commands_idx_1']
+    (connection_version_id, reserved_at) [name: 'ai_connection_commands_idx_2']
+  }
+  Note: '''
+"state" IN ('pending','completed','in_doubt')
+"request_digest" ~ '^[a-f0-9]{64}$'
+length("request_key") BETWEEN 8 AND 128
+"expires_at" > "reserved_at"
+("state" = 'completed' AND "response" IS NOT NULL AND "response_status" IS NOT NULL AND "response_status" BETWEEN 200 AND 599 AND "finished_at" IS NOT NULL) OR ("state" IN ('pending','in_doubt') AND "response" IS NULL AND "response_status" IS NULL)
+'''
+}
+
+Table ai_connection_audit {
+  id uuid [pk, not null]
+  actor_id uuid [not null]
+  action varchar(64) [not null]
+  resource_id uuid [not null]
+  reason varchar(500) [not null]
+  metadata jsonb [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (created_at, id) [name: 'ai_connection_audit_idx_1']
+  }
+  Note: '''
+"action" IN ('connection.created','connection.version_created','model.selected','project.config_applied')
+length(btrim("reason")) BETWEEN 10 AND 500
+jsonb_typeof("metadata") = 'object'
+'''
+}
+
+Ref: ai_connections.created_by > users.id [delete: restrict]
+Ref: ai_connection_versions.connection_id > ai_connections.id [delete: restrict]
+Ref: ai_connection_versions.created_by > users.id [delete: restrict]
+Ref: ai_model_catalogs.connection_version_id > ai_connection_versions.id [delete: restrict]
+Ref: ai_model_selections.connection_version_id > ai_connection_versions.id [delete: restrict]
+Ref: ai_model_selections.(catalog_id, connection_version_id) > ai_model_catalogs.(id, connection_version_id) [delete: restrict]
+Ref: ai_model_selections.created_by > users.id [delete: restrict]
+Ref: ai_model_tests.selection_id > ai_model_selections.id [delete: restrict]
+Ref: ai_project_configs.project_id > projects.id [delete: restrict]
+Ref: ai_project_configs.product_profile_selection_id > ai_model_selections.id [delete: restrict]
+Ref: ai_project_configs.creative_angle_selection_id > ai_model_selections.id [delete: restrict]
+Ref: ai_project_configs.control_script_selection_id > ai_model_selections.id [delete: restrict]
+Ref: ai_project_configs.updated_by > users.id [delete: restrict]
+Ref: ai_job_execution_configs.job_id > jobs.id [delete: restrict]
+Ref: ai_job_execution_configs.project_id > projects.id [delete: restrict]
+Ref: ai_job_execution_configs.(config_id, project_id) > ai_project_configs.(id, project_id) [delete: restrict]
+Ref: ai_job_execution_configs.(selection_id, connection_version_id, model_id) > ai_model_selections.(id, connection_version_id, model_id) [delete: restrict]
+Ref: ai_connection_commands.actor_id > users.id [delete: restrict]
+Ref: ai_connection_commands.connection_version_id > ai_connection_versions.id [delete: restrict]
+Ref: ai_connection_audit.actor_id > users.id [delete: restrict]

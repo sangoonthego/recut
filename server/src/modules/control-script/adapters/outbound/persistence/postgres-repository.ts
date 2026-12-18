@@ -100,7 +100,7 @@ async function resolveContext(tx: Tx, projectId: string) {
     .where(and(eq(jobs.projectId, projectId), eq(jobs.jobType, 'CREATIVE_ANGLE')))
     .orderBy(desc(sql`(${jobs.payload}->>'batch')::int`)).limit(1);
   if (!angleJob || angleJob.status !== 'SUCCEEDED') throw new ScriptLifecycleError('CREATIVE_ANGLE_NOT_CONFIRMED');
-  const selected = (await mapAngles(tx, projectId)).filter(angle => angle.generationId === angleJob.id
+  const selected = (await mapAngles(tx, projectId, angleJob.id)).filter(angle => angle.generationId === angleJob.id
     && angle.status === 'selected' && angle.profileId === profile.row.id && angle.setupId === setup.id);
   if (selected.length !== 1) throw new ScriptLifecycleError('CREATIVE_ANGLE_NOT_CONFIRMED');
   return { profile: profileDto(profileRecord(profile.row, projectId)),
@@ -213,7 +213,8 @@ async function scriptDto(tx: Tx, row: ScriptRow): Promise<Dto['ControlScript']> 
 }
 
 export class PostgresControlScriptRepository implements ControlScriptRepository {
-  constructor(private readonly database: RecutDatabase) {}
+  constructor(private readonly database: RecutDatabase,
+    private readonly pinJob?: (tx: Tx, jobId: string, projectId: string) => Promise<void>) {}
 
   async accept(projectId: string, ownerId: string, key: string) {
     return this.database.transaction(async tx => {
@@ -240,6 +241,7 @@ export class PostgresControlScriptRepository implements ControlScriptRepository 
       await tx.insert(jobs).values({ id, projectId, jobType, targetType: 'creative-angle', targetId: ctx.angle.id,
         status: 'QUEUED', idempotencyKey: key, payload: { input: snapshot.snapshot, inputDigest: snapshot.inputDigest },
         maxAttempts: 3, createdAt: timestamp, updatedAt: timestamp });
+      await this.pinJob?.(tx, id, projectId);
       return { jobId: id };
     });
   }

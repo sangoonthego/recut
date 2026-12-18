@@ -38,6 +38,16 @@ export function mockPublicTransport(handle?: (request: RequestRecord) => Respons
     const request = requestRecord(url, init); requests.push(request);
     const custom = handle?.(request);
     if (custom !== undefined) return custom;
+    if (request.method === 'GET' && request.path === '/api/v1/me') {
+      return jsonResponse({
+        id: '00000000-0000-4000-8000-000000000099',
+        email: 'marketer@recut.local',
+        fullName: 'Marketer Local',
+        avatarUrl: null,
+        role: 'marketer',
+        status: 'active',
+      });
+    }
     const match = request.path.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles|product-media)$/);
     if (match && request.method === 'GET') {
       const [, id, resource] = match;

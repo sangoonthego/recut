@@ -1,5 +1,5 @@
 import type { components, paths } from '../../contracts/generated/public';
-import { publicBinary, publicClient, PublicApiError } from './client';
+import { publicClient, PublicApiError } from './client';
 
 export type DesignCampaignDto = components['schemas']['DesignCampaign'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
@@ -143,12 +143,13 @@ export async function fetchDesignArtifactBlob(
   artifactId: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const blob = await publicBinary('/api/v1/design-artifacts/{artifactId}/content', {
+  const blob = await publicClient('get', '/api/v1/design-artifacts/{artifactId}/content', {
+    responseType: 'blob',
     params: { artifactId },
     signal,
     timeoutMs: 30_000,
   });
-  if (blob.size < 1 || (blob.type && !blob.type.startsWith('image/'))) {
+  if (blob.size < 1 || blob.size > 16 * 1024 * 1024 || !['image/png', 'image/webp'].includes(blob.type)) {
     throw new PublicApiError({
       code: 'BAD_RESPONSE',
       message: 'Artifact endpoint returned non-image or empty binary payload.',
@@ -156,4 +157,57 @@ export async function fetchDesignArtifactBlob(
     });
   }
   return blob;
+}
+
+type Wire = components['schemas'];
+export type DesignDeliveryDto = Wire['DesignWireDelivery'];
+export type DesignContentDto = Wire['DesignContent'];
+export type DesignManifestDto = Wire['DesignExportManifest'];
+export type DesignDecisionDto = Wire['DesignConfirm']['decisions'][number];
+export type DesignSelectionDto = Wire['DesignExportSelection'];
+
+export function readDesignProduct(projectId: string, signal?: AbortSignal) {
+  return publicClient('get', '/api/v1/projects/{projectId}/product', { params: { projectId }, signal });
+}
+
+type GenerationTarget = { campaignId: string; generationId: string };
+type SlotTarget = GenerationTarget & { slotId: string };
+
+export function retryDesignJob(jobId: string, idempotencyKey: string, signal?: AbortSignal) {
+  return publicClient('post', '/api/v1/design-jobs/{jobId}/retry', {
+    params: { jobId }, body: {}, idempotencyKey, signal,
+  });
+}
+
+export function regenerateDesignAsset(
+  params: SlotTarget, body: Wire['DesignAssetCommand'], idempotencyKey: string, signal?: AbortSignal,
+) {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/regenerate',
+    { params, body, idempotencyKey, signal });
+}
+
+export function reviewDesignAsset(
+  params: SlotTarget, body: Wire['DesignReview'], idempotencyKey: string, signal?: AbortSignal,
+) {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/review',
+    { params, body, idempotencyKey, signal });
+}
+
+export function updateDesignContent(
+  params: GenerationTarget, body: Wire['DesignCopyWrite'], idempotencyKey: string, signal?: AbortSignal,
+) {
+  return publicClient('patch', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content',
+    { params, body, idempotencyKey, signal });
+}
+
+export function regenerateDesignContent(
+  params: GenerationTarget, body: Wire['DesignCopyRegenerate'], idempotencyKey: string, signal?: AbortSignal,
+) {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/regenerate',
+    { params, body, idempotencyKey, signal });
+}
+
+export function prepareDesignExport(params: GenerationTarget, body: DesignSelectionDto, signal?: AbortSignal) {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/export',
+    { params, body, signal });
 }

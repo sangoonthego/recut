@@ -841,7 +841,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           inputDigest: canonicalDigest(inputWithoutDigest),
         },
         binaries,
-        { ownerScope: campaign.projectId, signal: undefined },
+        { jobId: job.id, ownerScope: campaign.projectId, signal: undefined },
       );
 
       validateUnderstandingResult(result, analysisId, pinnedRefs);
@@ -1032,7 +1032,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           ...copyInputWithoutDigest,
           inputDigest: canonicalDigest(copyInputWithoutDigest),
         },
-        { ownerScope: campaign.projectId, bypassCache: true },
+        { jobId: job.id, ownerScope: campaign.projectId, bypassCache: true },
       );
       assertMarketingCopyGrounded({
         fields: copyResult.fields,
@@ -1161,7 +1161,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
             ...plannerInputWithoutDigest,
             inputDigest: canonicalDigest(plannerInputWithoutDigest),
           },
-          { ownerScope: campaign.projectId, signal: undefined },
+          { jobId: job.id, ownerScope: campaign.projectId, signal: undefined },
         );
         validateCampaignPlan(planResult.plan, generationId, slots);
         this.planningEvidenceByGeneration.set(generationId, planResult.provenance);
@@ -1284,7 +1284,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
               ...copyInputWithoutDigest,
               inputDigest: canonicalDigest(copyInputWithoutDigest),
             },
-            { ownerScope: campaign.projectId, signal: undefined },
+            { jobId: job.id, ownerScope: campaign.projectId, signal: undefined },
           );
           assertMarketingCopyGrounded({
             fields: copyResult.fields,

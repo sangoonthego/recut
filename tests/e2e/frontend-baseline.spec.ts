@@ -13,7 +13,7 @@ async function isolate(page: Page) {
     if (url.origin !== 'http://127.0.0.1:4175') return route.abort('blockedbyclient');
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (request.method() !== 'GET') {
-      writes.push({ path: url.pathname, method: request.method(), body: request.postDataJSON(), headers: new Headers(request.headers()) });
+      writes.push({ url: request.url(), path: url.pathname, method: request.method(), body: request.postDataJSON(), headers: new Headers(request.headers()) });
       return route.fulfill({ status: 409, json: { code: 'BASELINE_WRITE_REJECTED', message: 'Read-only mocked baseline', details: {}, requestId: 'baseline-request', retryable: false } });
     }
     const match = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)\/(product-profile|creative-setup|creative-angles|control-script)$/);

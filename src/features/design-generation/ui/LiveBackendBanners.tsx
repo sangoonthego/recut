@@ -5,11 +5,27 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { DerivedGenerationProgress } from '../model/types';
 import { deriveLiveReferenceGuidance } from '../services/live/reference-advisories';
 
+const roles = { hero: 'Chủ đạo', packaging: 'Bao bì', lifestyle: 'Đời sống', artistic: 'Nghệ thuật', texture: 'Kết cấu' };
+const reasons = {
+  PREVIEW_PENDING: 'Chưa xác nhận hồ sơ', NO_IDENTITY_REFERENCE: 'Thiếu ảnh nhận diện',
+  MISSING_PACKAGING: 'Chưa xác minh bao bì', MISSING_TEXTURE: 'Thiếu ảnh kết cấu', MISSING_SCALE: 'Thiếu ảnh tỷ lệ',
+  WORKER_CAPABILITY: 'Vượt khả năng xử lý',
+};
+const jobStates = {
+  QUEUED: 'Đang đợi', RUNNING: 'Đang xử lý', CANCEL_PENDING: 'Đang chờ hủy', CANCELLED: 'Đã hủy',
+  SUCCEEDED: 'Đã xử lý', FAILED_RETRYABLE: 'Có thể thử lại', FAILED_FINAL: 'Không hoàn tất',
+};
+const stages = {
+  ANALYZING: 'Phân tích', PLANNING: 'Lập kế hoạch', COMPILING: 'Chuẩn bị yêu cầu', GENERATING: 'Tạo ảnh',
+  VERIFYING: 'Kiểm tra ảnh', WRITING: 'Soạn nội dung',
+};
+
 export function LiveProductStatusBar(props: {
   readonly uploadingCount: number;
   readonly uploadErrors: readonly string[];
   readonly confirming: boolean;
   readonly confirmed: boolean;
+  readonly onStartNew?: () => void;
   readonly uploadedCount?: number;
   readonly liveError: string | null;
 }) {
@@ -18,7 +34,7 @@ export function LiveProductStatusBar(props: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
           <Info className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Chế độ kết nối Backend (Baseline không dùng VLM · simulated confirmation)
+          Chế độ máy chủ
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           <span
@@ -27,6 +43,7 @@ export function LiveProductStatusBar(props: {
           >
             Chỉ cần 1 ảnh sản phẩm để bắt đầu
           </span>
+          {props.onStartNew && <Button variant="outline" size="sm" onClick={props.onStartNew}>Chiến dịch mới</Button>}
           {props.confirmed && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -36,7 +53,7 @@ export function LiveProductStatusBar(props: {
         </div>
       </div>
       <p className="text-muted-foreground">
-        Một ảnh sản phẩm rõ nét được chọn làm ảnh chính là đủ để tạo chiến dịch. Thêm các góc chụp khác là tùy chọn và có thể giúp cải thiện độ nhất quán; ảnh phụ chưa được phân loại tự động bằng VLM ở phiên bản này.
+        Nhập thương hiệu, tên và danh mục, sau đó tải ảnh lên. Gỡ ảnh chỉ thay đổi lựa chọn của chiến dịch.
       </p>
       {props.uploadingCount > 0 && (
         <div role="status" className="inline-flex items-center gap-1.5 font-medium text-primary">
@@ -47,7 +64,7 @@ export function LiveProductStatusBar(props: {
       {props.confirming && (
         <div role="status" className="inline-flex items-center gap-1.5 font-medium text-primary">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Đang lưu thông tin và xác nhận hồ sơ sản phẩm trên máy chủ…
+          Đang xử lý thông tin sản phẩm…
         </div>
       )}
       {props.liveError && (
@@ -57,7 +74,7 @@ export function LiveProductStatusBar(props: {
         </div>
       )}
       {props.uploadErrors.length > 0 && (
-        <ul role="alert" className="list-disc space-y-1 pl-4 text-destructive">
+        <ul role="alert" data-testid="reference-upload-errors" className="list-disc space-y-1 pl-4 text-destructive">
           {props.uploadErrors.map((err, i) => (
             <li key={i}>{err}</li>
           ))}
@@ -90,7 +107,7 @@ export function LiveDirectionEligibilityPanel(props: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">
-            Điều kiện tạo ảnh từ máy chủ (Server Eligibility)
+            Điều kiện tạo ảnh
           </h3>
           <span
             data-testid="live-coverage-tier-badge"
@@ -100,18 +117,18 @@ export function LiveDirectionEligibilityPanel(props: {
           </span>
         </div>
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-          Draft rev #{props.campaign.draft.revision}
+          Bản nháp #{props.campaign.draft.revision}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {assignments.map((item) => (
           <div
             key={item.requestedRole}
             className="flex flex-col gap-1 rounded-lg border border-border/70 bg-background/60 p-2.5"
           >
-            <div className="flex items-center justify-between">
-              <span className="font-semibold capitalize text-foreground">{item.requestedRole}</span>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-semibold text-foreground">{roles[item.requestedRole]}</span>
               <span
                 className={
                   item.status === 'ELIGIBLE'
@@ -121,17 +138,17 @@ export function LiveDirectionEligibilityPanel(props: {
                       : 'text-[10px] font-semibold text-destructive'
                 }
               >
-                {item.status}
+                {{ ELIGIBLE: 'Đủ điều kiện', FALLBACK: 'Cần xác nhận', INELIGIBLE: 'Chưa đủ' }[item.status]}
               </span>
             </div>
             {item.status === 'FALLBACK' && (
               <span className="text-[11px] text-muted-foreground">
-                Yêu cầu: {item.requestedRole} → Đề xuất: alternate-hero ({item.reason})
+                Đề xuất ảnh chủ đạo thay thế
               </span>
             )}
             {item.status === 'INELIGIBLE' && (
               <span className="text-[11px] text-destructive">
-                Ràng buộc thiếu bằng chứng: {item.reason}
+                {reasons[item.reason]}
               </span>
             )}
           </div>
@@ -148,7 +165,7 @@ export function LiveDirectionEligibilityPanel(props: {
           <div className="flex items-start gap-1.5 font-medium">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <div className="space-y-0.5">
-              <p>Ràng buộc chặn tạo ảnh (Hard Constraint):</p>
+              <p>Cần bổ sung hoặc đổi lựa chọn</p>
               {guidance.hardConstraints.map((item) => (
                 <p key={item.role} className="text-[11px] font-normal">
                   {item.message}
@@ -158,16 +175,16 @@ export function LiveDirectionEligibilityPanel(props: {
           </div>
           <div className="flex flex-wrap gap-2">
             {props.onSelectEligibleOneRole && (
-              <Button type="button" size="sm" variant="outline" onClick={props.onSelectEligibleOneRole}>
+              <Button type="button" size="sm" className="h-auto whitespace-normal" variant="outline" onClick={props.onSelectEligibleOneRole}>
                 Chọn bộ 1 ảnh hợp lệ (Hero)
               </Button>
             )}
             {props.onSelectEligibleThreeRoles && (
-              <Button type="button" size="sm" variant="outline" onClick={props.onSelectEligibleThreeRoles}>
+              <Button type="button" size="sm" className="h-auto whitespace-normal" variant="outline" onClick={props.onSelectEligibleThreeRoles}>
                 Chọn bộ 3 ảnh hợp lệ (Hero, Lifestyle, Artistic)
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" onClick={props.onSelectEligibleFourRoles}>
+            <Button type="button" size="sm" className="h-auto whitespace-normal" variant="outline" onClick={props.onSelectEligibleFourRoles}>
               Chọn bộ 4 ảnh hợp lệ (Hero, Packaging, Lifestyle, Artistic)
             </Button>
           </div>
@@ -188,7 +205,7 @@ export function LiveDirectionEligibilityPanel(props: {
             onCheckedChange={(checked) => props.onPackagingFallbackChange(checked === true)}
           />
           <span>
-            Tôi xác nhận thay thế <strong>Packaging</strong> bằng <strong>Alternate Hero</strong> do chưa có ảnh bao bì được xác minh (<code>MISSING_PACKAGING</code>).
+            Tôi đồng ý thay ảnh bao bì bằng <strong>ảnh chủ đạo khác</strong> vì chưa có ảnh bao bì được xác minh.
           </span>
         </label>
       )}
@@ -211,7 +228,7 @@ export function LiveDirectionEligibilityPanel(props: {
       )}
 
       <p className="text-[11px] text-muted-foreground">
-        Nội dung tiếp thị AI tự động (<code>includeContent</code>) đang tắt ở giai đoạn tích hợp tạm thời này.
+        Bạn có thể bật nội dung quảng cáo trước khi tạo bộ ảnh.
       </p>
 
       {props.liveError && (
@@ -231,6 +248,7 @@ export function LiveDeliveryStatusBar(props: {
   readonly cancelling: boolean;
   readonly liveError: string | null;
   readonly onCancel: () => void;
+  readonly outcome?: string | null;
 }) {
   const canCancel = props.job && (props.job.state === 'QUEUED' || props.job.state === 'RUNNING');
   const isCancelPending = props.job?.state === 'CANCEL_PENDING';
@@ -246,15 +264,15 @@ export function LiveDeliveryStatusBar(props: {
                 : 'rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300'
             }
           >
-            {props.isSimulated ? 'SIMULATED Worker (Mock — không phải GPU thực)' : 'Live FLUX Worker'}
+            {props.isSimulated ? 'Mô phỏng · SIMULATED Worker' : props.job ? 'Tạo ảnh trên máy chủ' : 'Đang tải trạng thái'}
           </span>
           <span className="font-medium text-foreground">
             {props.progress.completed} / {props.progress.total} ảnh sẵn sàng xem trước
           </span>
           {props.job && (
             <span className="text-muted-foreground">
-              Trạng thái: <code>{props.job.state}</code>
-              {props.job.stage ? ` (${props.job.stage})` : ''}
+              {jobStates[props.job.state]}
+              {props.job.stage ? ` · ${stages[props.job.stage]}` : ''}
             </span>
           )}
         </div>
@@ -275,13 +293,13 @@ export function LiveDeliveryStatusBar(props: {
 
       {isCancelPending && (
         <p role="status" className="text-amber-600 dark:text-amber-400">
-          Đang chờ hủy (<code>CANCEL_PENDING</code>): ảnh đang chạy trên GPU không thể ngắt giữa chừng; các ảnh còn lại sẽ được bỏ qua và ảnh hoàn thành vẫn được giữ lại.
+          Đang chờ hủy. Ảnh đã hoàn thành vẫn được giữ lại.
         </p>
       )}
 
       {props.isPollingError && (
         <p role="status" className="text-amber-600 dark:text-amber-400">
-          Mất kết nối tạm thời khi kiểm tra tiến độ — công việc trên máy chủ vẫn đang tiếp tục và sẽ tự động đồng bộ lại.
+          Chưa cập nhật được tiến độ. Thao tác này không hủy công việc trên máy chủ.
         </p>
       )}
 
@@ -292,7 +310,8 @@ export function LiveDeliveryStatusBar(props: {
       )}
 
       <p className="text-[11px] text-muted-foreground">
-        Ảnh hoàn thành có trạng thái <code>reviewState: PENDING</code> (<code>exportEligible: false</code>). Các thao tác Tạo lại từng ảnh, Duyệt thủ công, Chỉnh sửa nội dung tiếp thị và Xuất bản chính thức sẽ được kích hoạt ở mốc tiếp theo.
+        Chỉ ảnh đã duyệt mới được xuất. {props.outcome === 'REVIEW_REQUIRED' && 'Có ảnh đang chờ bạn duyệt.'}
+        {props.outcome === 'PARTIALLY_COMPLETED' && 'Bộ ảnh đã hoàn thành một phần.'}
       </p>
     </div>
   );

@@ -8,14 +8,15 @@ interface GenerationStepperProps {
   currentStep: number;
   completedSteps?: number[];
   enabledSteps?: number[];
+  onStageIntent?: (slug: string) => void;
 }
 
 const stageDescriptions: Record<string, string> = {
   product: 'Product DNA & Phân tích',
-  'creative-settings': 'Mục tiêu, nền tảng & CTA',
-  angles: 'Góc tiếp cận & Hook đề xuất',
-  script: 'Kịch bản phân cảnh & Visual cue',
-  variants: 'Biến thể video thử nghiệm',
+  'creative-settings': 'Mục tiêu & nền tảng',
+  angles: 'Góc tiếp cận & Hook',
+  script: 'Kịch bản & Visual cue',
+  variants: 'Biến thể thử nghiệm',
 };
 
 /**
@@ -27,26 +28,24 @@ export function GenerationStepper({
   currentStep,
   completedSteps = [],
   enabledSteps = [1],
+  onStageIntent,
 }: GenerationStepperProps) {
   const navigate = useNavigate();
 
   return (
     <nav
       aria-label="Quy trình tạo creative"
-      className="w-full rounded-2xl border border-border/80 bg-card/90 backdrop-blur-sm p-4 sm:p-4.5 shadow-xs transition-all"
+      className="w-full rounded-2xl border border-border/80 bg-card/90 p-2.5 shadow-xs backdrop-blur-sm transition-all"
     >
-      {/* Catalogue Header (Image 2 style) */}
-      <div className="flex items-center justify-between pb-3 mb-2.5 border-b border-border/50">
-        <span className="text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase font-sans">
+      {/* Catalogue Header */}
+      <div className="mb-1.5 flex items-center justify-center border-b border-border/50 pb-2 text-center">
+        <span className="font-sans text-[11px] font-bold uppercase tracking-[0.06em] text-foreground/75">
           QUY TRÌNH SÁNG TẠO
-        </span>
-        <span className="text-[10px] font-bold text-muted-foreground/80 tabular-nums">
-          {currentStep} / 5
         </span>
       </div>
 
       {/* Ordered Catalogue List */}
-      <ol className="space-y-1">
+      <ol className="space-y-0.5">
         {generationStages.map((stage, index) => {
           const step = index + 1;
           const current = currentStep === step;
@@ -60,41 +59,43 @@ export function GenerationStepper({
                 aria-current={current ? 'step' : undefined}
                 disabled={!enabled}
                 aria-label={`${stage.label}${completed ? ' — đã xác nhận' : ''}${!enabled ? ' — chưa mở' : ''}`}
+                onMouseEnter={() => { if (enabled) onStageIntent?.(stage.slug); }}
+                onFocus={() => { if (enabled) onStageIntent?.(stage.slug); }}
                 onClick={() => navigate(`/app/projects/${projectId}/${stage.slug}`)}
                 className={cn(
-                  'w-full text-left transition-all duration-150 group relative py-2 px-2.5 rounded-xl flex items-start justify-between gap-2 cursor-pointer',
+                  'group relative flex w-full cursor-pointer items-start justify-between gap-1.5 rounded-xl px-2 py-1.5 text-left transition-all duration-150',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   current
-                    ? 'border-l-2 border-foreground bg-black/[0.03] dark:bg-white/[0.05] pl-3'
+                    ? 'border-l-2 border-foreground bg-black/[0.03] pl-2.5 dark:bg-white/[0.06]'
                     : completed
-                    ? 'border-l-2 border-emerald-500/50 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] pl-3'
+                    ? 'border-l-2 border-emerald-500/60 pl-2.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                     : !enabled
-                    ? 'border-l-2 border-transparent opacity-40 pl-3'
-                    : 'border-l-2 border-transparent hover:border-border hover:bg-black/[0.02] dark:hover:bg-white/[0.03] pl-3'
+                    ? 'border-l-2 border-transparent pl-2.5 opacity-65'
+                    : 'border-l-2 border-transparent pl-2.5 hover:border-border hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                 )}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-1.5">
+                  <div className="flex items-baseline gap-1">
                     <span
                       className={cn(
-                        'text-xs tabular-nums font-bold tracking-tight',
+                        'text-[15.5px] font-bold tabular-nums tracking-tight',
                         current
                           ? 'text-foreground'
                           : completed
-                          ? 'text-foreground/80'
-                          : 'text-muted-foreground'
+                          ? 'text-foreground/90'
+                          : 'text-foreground/75'
                       )}
                     >
                       {step}.
                     </span>
                     <span
                       className={cn(
-                        'text-xs tracking-tight truncate leading-snug',
+                        'truncate text-[15.5px] leading-snug tracking-tight',
                         current
                           ? 'font-bold text-foreground'
                           : completed
-                          ? 'font-semibold text-foreground/85 group-hover:text-foreground'
-                          : 'font-normal text-muted-foreground group-hover:text-foreground'
+                          ? 'font-semibold text-foreground/90 group-hover:text-foreground'
+                          : 'font-medium text-foreground/75 group-hover:text-foreground'
                       )}
                     >
                       {stage.label}
@@ -102,12 +103,12 @@ export function GenerationStepper({
                   </div>
                   <p
                     className={cn(
-                      'text-[10px] leading-tight mt-0.5 pl-3.5 truncate transition-colors',
+                      'mt-0.5 truncate pl-4 text-[12.5px] leading-snug transition-colors',
                       current
-                        ? 'text-primary font-medium'
+                        ? 'font-medium text-primary'
                         : completed
-                        ? 'text-emerald-600 dark:text-emerald-400 font-medium'
-                        : 'text-muted-foreground/60'
+                        ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground'
                     )}
                   >
                     {completed ? 'Đã xác nhận' : stageDescriptions[stage.slug] || ''}
@@ -115,15 +116,15 @@ export function GenerationStepper({
                 </div>
 
                 {/* Status indicator on the right */}
-                <div className="shrink-0 flex items-center pt-0.5">
+                <div className="flex shrink-0 items-center pt-1">
                   {completed && !current ? (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                       ✓
                     </span>
                   ) : !enabled && !current ? (
-                    <LockKeyhole aria-hidden="true" className="h-3 w-3 text-muted-foreground/50" />
+                    <LockKeyhole aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground/75" />
                   ) : current ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
                   ) : null}
                 </div>
               </button>

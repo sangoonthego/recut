@@ -47,7 +47,7 @@ test('AIK-T21 / ADM-D04: a clean package includes all twelve ordered migrations 
 test('Git includes required journal and snapshot metadata for newly pulled checkouts', () => {
   for (const path of ['database/migrations/meta/_journal.json', 'database/migrations/meta/0005_snapshot.json',
     'database/migrations/meta/0006_snapshot.json', 'database/migrations/meta/0007_snapshot.json',
-    'database/migrations/meta/0008_snapshot.json']) {
+    'database/migrations/meta/0008_snapshot.json', 'database/migrations/meta/0009_snapshot.json']) {
     const result = spawnSync('git', ['-c', 'safe.directory=' + resolve('.').replace(/\\/g, '/'),
       'check-ignore', '--no-index', '--quiet', path], { encoding: 'utf8' });
     assert.equal(result.status, 1, result.stderr || 'Migration metadata is still ignored: ' + path);
@@ -71,7 +71,7 @@ test('ADM-D04: snapshot 0006 matches the 24-table Drizzle schema without replace
   // so the full schema comparison belongs to the latest snapshot below.
 });
 
-test('AIK-T21: latest snapshot (0008 after the forward ai provider keys migration) matches the 27-table schema without replacement tables', async () => {
+test('AIK-T21: snapshot 0008 retains the original provider tables and snapshot 0009 matches the shared 36-table Drizzle schema', async () => {
   const snapshot = JSON.parse(readFileSync(join(folder, 'meta', '0008_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
   assert.equal(Object.keys(snapshot.tables).length, 27);
   for (const table of [
@@ -81,7 +81,11 @@ test('AIK-T21: latest snapshot (0008 after the forward ai provider keys migratio
   ]) {
     assert.ok(snapshot.tables[table], `Snapshot 0008 must contain ${table}`);
   }
-  assert.deepEqual(await generateMigration(snapshot, generateDrizzleJson(schema, snapshot.id)), []);
+  const current = JSON.parse(readFileSync(join(folder, 'meta', '0009_snapshot.json'), 'utf8')) as DrizzleSnapshotJSON;
+  assert.equal(current.prevId, snapshot.id);
+  assert.equal(Object.keys(current.tables).length, 36);
+  for (const table of Object.keys(snapshot.tables)) assert.ok(current.tables[table], table);
+  assert.deepEqual(await generateMigration(current, generateDrizzleJson(schema, current.id)), []);
 });
 
 test('ADM-D04: the trigger function remains whole across actual migrator statement breakpoints', () => {

@@ -1,3 +1,4 @@
+import type { ProviderSource } from '../server/src/shared/kernel/provider-source';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { composeBackend, createFoundationRepository } from '../server/src/app/composition/backend';
@@ -22,8 +23,8 @@ function fixture(t: TestContext) {
   return (env: NodeJS.ProcessEnv, provider?: ControlScriptProvider) => {
     const composition = composeBackend(database.db, foundation, env,
       provider ? { controlScript: { provider, timeoutMs: 321 } } : {});
-    const script = composition.services.controlScript as unknown as { provider: ScriptProvider; options: { timeoutMs: number } };
-    return { composition, provider: script.provider, timeoutMs: script.options.timeoutMs };
+    const script = composition.services.controlScript as unknown as { provider: ProviderSource<ScriptProvider>; options: { timeoutMs: number } };
+    return script.provider.acquire().then(({ primary }) => ({ composition, provider: primary, timeoutMs: script.options.timeoutMs }));
   };
 }
 
@@ -33,21 +34,21 @@ function sdkResponse(text: string) {
   { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-test('CS-GC-001: default and explicit fake ignore Gemini settings and preserve three workers without IO', t => {
+test('CS-GC-001: default and explicit fake ignore Gemini settings and preserve four workers without IO', async t => {
   const compose = fixture(t);
   const transport = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected transport'); });
   for (const env of [{}, { RECUT_SCRIPT_PROVIDER: 'fake' }, { GEMINI_API_KEY: key,
     RECUT_GEMINI_MODEL: 'invalid', RECUT_GEMINI_OUTPUT_MODE: 'invalid' },
   { ...geminiEnv, RECUT_SCRIPT_PROVIDER: 'fake' }]) {
-    const { composition, provider, timeoutMs } = compose(env);
+    const { composition, provider, timeoutMs } = await compose(env);
     assert.equal(provider.descriptor.simulated, true);
     assert.notEqual(provider.descriptor.provider, 'gemini');
-    assert.deepEqual(composition.workers.map(worker => worker.jobType), ['PRODUCT_PROFILE', 'CREATIVE_ANGLE', 'CONTROL_SCRIPT']);
+    assert.deepEqual(composition.workers.map(worker => worker.jobType), ['PRODUCT_PROFILE', 'CREATIVE_ANGLE', 'CONTROL_SCRIPT', 'DESIGN_GENERATION']);
     assert.equal(timeoutMs, 120000);
   }
   // RECUT_AI_PROVIDER is still exclusively the Product Profile setting.
-  assert.equal(compose({ RECUT_AI_PROVIDER: 'openai', OPENAI_API_KEY: key,
-    RECUT_OPENAI_MODEL: 'gpt-4.1-mini' }).provider.descriptor.simulated, true);
+  assert.equal((await compose({ RECUT_AI_PROVIDER: 'openai', OPENAI_API_KEY: key,
+    RECUT_OPENAI_MODEL: 'gpt-4.1-mini' })).provider.descriptor.simulated, true);
   assert.equal(transport.mock.callCount(), 0);
 });
 
@@ -101,7 +102,7 @@ test('CS-GC-005: configured Gemini prompt mode sends JSON without vendor schema 
     assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), frozenScript.input);
     return sdkResponse(JSON.stringify(frozenScript.result.content));
   });
-  const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
+  const { provider } = await compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
   assert.equal(transport.mock.callCount(), 0, 'Constructing Gemini must not call it');
   assert.deepEqual(provider.descriptor, { provider: 'gemini', model, modelVersion: model,
     promptVersion: 'control-script-openai-v1+gemini-prompt-json-v1',
@@ -127,7 +128,7 @@ test('CS-GC-006: explicit Gemini schema mode preserves schema request and old ve
     return sdkResponse(JSON.stringify(frozenScript.result.content));
   });
   for (const mode of ['schema', ' SCHEMA ']) {
-    const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
+    const { provider } = await compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
     assert.equal(provider.descriptor.provider, 'gemini');
     assert.equal(provider.descriptor.promptVersion, 'control-script-openai-v1+gemini-seconds-v1');
     assert.equal(provider.descriptor.configurationVersion, 'control-script-gemini-generate-content-v1');
@@ -148,7 +149,7 @@ test('CS-GC-010: Gemini absent or blank output mode defaults to prompt JSON with
   });
   let expected = 0;
   for (const mode of [undefined, '', '   ']) {
-    const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
+    const { provider } = await compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: mode });
     assert.equal(transport.mock.callCount(), expected, 'Constructing Gemini must not call it');
     assert.deepEqual(provider.descriptor, { provider: 'gemini', model, modelVersion: model,
       promptVersion: 'control-script-openai-v1+gemini-prompt-json-v1',
@@ -164,7 +165,7 @@ test('CS-GC-007: explicitly injected provider wins over invalid environment and 
   const rawProvider: ControlScriptProvider = { descriptor: { provider: 'offline-injected', model: 'owned-model',
     modelVersion: 'owned-model-v1', promptVersion: 'owned-prompt-v1', configurationVersion: 'owned-config-v1', simulated: true },
   async generate(input) { return { ...frozenScript.result, taskId: input.taskId }; } };
-  const { provider, timeoutMs } = compose({ RECUT_SCRIPT_PROVIDER: 'invalid', RECUT_GEMINI_OUTPUT_MODE: 'invalid' }, rawProvider);
+  const { provider, timeoutMs } = await compose({ RECUT_SCRIPT_PROVIDER: 'invalid', RECUT_GEMINI_OUTPUT_MODE: 'invalid' }, rawProvider);
   assert.deepEqual(provider.descriptor, rawProvider.descriptor);
   assert.equal(timeoutMs, 321);
   assert.deepEqual(await provider.generate(createScriptSnapshot(frozenScript.input).snapshot), frozenScript.result);
@@ -176,7 +177,7 @@ test('CS-GC-008: configured Gemini rejects malformed and invalid content through
   for (const [text, code] of [['```json\n{}\n```', 'AI_SCHEMA_INVALID'],
     [JSON.stringify(invalid), 'AI_SCRIPT_OUTPUT_INVALID']]) {
     const transport = t.mock.method(globalThis, 'fetch', async () => sdkResponse(text));
-    const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
+    const { provider } = await compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
     await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot),
       (error: unknown) => error instanceof ScriptBoundaryError && error.code === code);
     assert.equal(transport.mock.callCount(), 1);
@@ -189,7 +190,7 @@ test('CS-GC-009: Gemini HTTP failure remains a provider error without fake fallb
   const transport = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
     error: { code: 503, status: 'UNAVAILABLE', message: 'offline synthetic failure' },
   }), { status: 503, headers: { 'content-type': 'application/json' } }));
-  const { provider } = compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
+  const { provider } = await compose({ ...geminiEnv, RECUT_GEMINI_OUTPUT_MODE: 'prompt' });
   await assert.rejects(provider.generate(createScriptSnapshot(frozenScript.input).snapshot),
     (error: unknown) => error instanceof ScriptProviderFailure && error.code === 'AI_PROVIDER_ERROR' && error.retryable);
   assert.equal(transport.mock.callCount(), 1);

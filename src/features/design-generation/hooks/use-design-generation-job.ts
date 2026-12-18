@@ -1,128 +1,104 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  cancelDesignJob,
-  readDesignCampaign,
-  readDesignJob,
-  type DesignCampaignDto,
-  type DesignJobDto,
-} from '@/api/design-generation';
-import { normalizeUnknownError } from '@/api/errors';
+import { useCallback, useEffect, useRef } from 'react';
+import { useQueries, useQuery, useQueryClient, queryOptions } from '@tanstack/react-query';
+import { readDesignCampaign, readDesignJob, type DesignCampaignDto, type DesignJobDto } from '@/api/design-generation';
+import { PublicApiError } from '@/api/client';
 import type { PersistedLiveDesignIds } from '../services/live/mode-config';
 
-const POLL_INTERVAL_MS = 2_500;
-const TERMINAL_JOB_STATES = new Set<DesignJobDto['state']>([
-  'SUCCEEDED',
-  'FAILED_FINAL',
-  'FAILED_RETRYABLE',
-  'CANCELLED',
-]);
-
-export function makeDesignIdempotencyKey(prefix: string): string {
-  const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID().replace(/-/g, '')
-    : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}_${rand}`.slice(0, 120);
+export function isRunning(job?: DesignJobDto | null) {
+  return job?.state === 'QUEUED' || job?.state === 'RUNNING' || job?.state === 'CANCEL_PENDING';
 }
 
-export interface UseDesignGenerationJobInput {
-  readonly enabled: boolean;
-  readonly ids: PersistedLiveDesignIds;
-  readonly updateIds: (next: Partial<PersistedLiveDesignIds>) => void;
-  readonly onError: (message: string) => void;
+function transient(error: Error | null) {
+  return error instanceof PublicApiError && (error.retryable || error.status === 429 || error.status === 503);
 }
 
-export function useDesignGenerationJob(input: UseDesignGenerationJobInput) {
-  const { enabled, ids, updateIds, onError } = input;
-  const queryClient = useQueryClient();
-  const [cancelling, setCancelling] = useState(false);
-  const lastSyncedCompletedRef = useRef(-1);
-  const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+function preserveNewer(previous: DesignCampaignDto | undefined, next: DesignCampaignDto) {
+  if (!previous || previous.draft.id !== next.draft.id) return next;
+  if (previous.draft.revision > next.draft.revision) return previous;
+  if (previous.generation && next.generation?.id === previous.generation.id
+      && previous.generation.revision > next.generation.revision) {
+    return { ...next, generation: previous.generation };
+  }
+  return next;
+}
 
-  const campaignQuery = useQuery<DesignCampaignDto>({
-    queryKey: ['design-generation', 'campaign', ids.projectId, ids.activeGenerationId],
-    enabled: enabled && Boolean(ids.projectId),
-    queryFn: ({ signal }) =>
-      readDesignCampaign(ids.projectId!, ids.activeGenerationId ?? undefined, signal),
-    retry: 1,
-  });
-
-  const campaign = campaignQuery.data ?? null;
-
-  useEffect(() => {
-    if (!enabled || !campaignQuery.isError) return;
-    onErrorRef.current(normalizeUnknownError(campaignQuery.error).message);
-  }, [enabled, campaignQuery.isError, campaignQuery.error]);
-
-  // Recover active job and generation identifiers from server campaign after browser refresh.
-  useEffect(() => {
-    if (!enabled || !campaign) return;
-    const recoveredJobId = campaign.activeJobIds[0] ?? campaign.generation?.jobId ?? null;
-    if (recoveredJobId && recoveredJobId !== ids.activeJobId) {
-      updateIds({
-        campaignId: campaign.draft.id,
-        activeJobId: recoveredJobId,
-        activeGenerationId: campaign.generation?.id ?? ids.activeGenerationId,
-      });
-    }
-  }, [enabled, campaign, ids.activeJobId, ids.activeGenerationId, updateIds]);
-
-  const jobQuery = useQuery<DesignJobDto>({
-    queryKey: ['design-generation', 'job', ids.activeJobId],
-    enabled: enabled && Boolean(ids.activeJobId),
-    queryFn: ({ signal }) => readDesignJob(ids.activeJobId!, signal),
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      if (!data) return POLL_INTERVAL_MS;
-      return TERMINAL_JOB_STATES.has(data.state) ? false : POLL_INTERVAL_MS;
-    },
-    retry: 2,
-  });
-
-  const job = jobQuery.data ?? null;
-  const completedCount = (job?.progress?.ready ?? 0) + (job?.progress?.reviewRequired ?? 0);
-
-  // Trigger progressive campaign reload whenever another asset finishes or the job settles.
-  useEffect(() => {
-    if (!enabled || !ids.projectId || !job) return;
-    if (completedCount !== lastSyncedCompletedRef.current || TERMINAL_JOB_STATES.has(job.state)) {
-      lastSyncedCompletedRef.current = completedCount;
-      void queryClient.invalidateQueries({
-        queryKey: ['design-generation', 'campaign', ids.projectId],
-      });
-    }
-  }, [enabled, ids.projectId, job, completedCount, queryClient]);
-
-  const resetProgressSync = useCallback(() => {
-    lastSyncedCompletedRef.current = -1;
-  }, []);
-
-  const cancelActiveJob = useCallback(async (): Promise<void> => {
-    if (!ids.activeJobId || cancelling) return;
-    setCancelling(true);
-    try {
-      await cancelDesignJob(ids.activeJobId, makeDesignIdempotencyKey('can'));
-      await queryClient.invalidateQueries({ queryKey: ['design-generation', 'job', ids.activeJobId] });
-      if (ids.projectId) {
-        await queryClient.invalidateQueries({
-          queryKey: ['design-generation', 'campaign', ids.projectId],
-        });
+export function useDesignGenerationJob(enabled: boolean, subject: string, ids: PersistedLiveDesignIds) {
+  const client = useQueryClient();
+  const { projectId, activeGenerationId, activeJobId } = ids;
+  const campaignKey = ['design-generation', subject, projectId, 'campaign', activeGenerationId] as const;
+  const campaignQuery = useQuery({
+    queryKey: campaignKey,
+    enabled: enabled && Boolean(projectId),
+    queryFn: async ({ signal }) => {
+      const result = await readDesignCampaign(projectId!, activeGenerationId ?? undefined, signal);
+      if (result.draft.projectId !== projectId || (ids.campaignId && result.draft.id !== ids.campaignId)
+          || (activeGenerationId && result.generation && result.generation.id !== activeGenerationId)) {
+        throw new PublicApiError({ code: 'BAD_RESPONSE' });
       }
-    } catch (err) {
-      onErrorRef.current(normalizeUnknownError(err).message);
-    } finally {
-      setCancelling(false);
+      return result;
+    },
+    structuralSharing: (prev, next) => preserveNewer(prev as DesignCampaignDto | undefined, next as DesignCampaignDto),
+    refetchOnWindowFocus: 'always',
+    retry: (n, error) => n < 2 && transient(error),
+  });
+  const denied = campaignQuery.error instanceof PublicApiError && [401,403,404].includes(campaignQuery.error.status ?? 0);
+  const campaign = enabled && !denied ? campaignQuery.data ?? null : null;
+  const campaignId = campaign?.draft.id ?? ids.campaignId;
+  const jobIds = Array.from(new Set([
+    activeJobId, ...(campaign?.activeJobIds ?? []), campaign?.generation?.jobId, campaign?.analysisJobId,
+  ].filter((id): id is string => Boolean(id))));
+  const queries = useQueries({ queries: !enabled || !campaignId || denied ? [] : jobIds.map(id => queryOptions({
+    queryKey: ['design-generation', subject, projectId, 'job', campaignId, id],
+    queryFn: async ({ signal }) => {
+      const data = await readDesignJob(id, signal);
+      if (data.id !== id || data.campaignId !== campaignId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+      return data;
+    },
+    structuralSharing: (prev, next) => {
+      const older = prev as DesignJobDto | undefined;
+      return older && older.revision > (next as DesignJobDto).revision ? older : next;
+    },
+    retry: false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: query => {
+      const { data, error, errorUpdateCount, dataUpdateCount } = query.state;
+      if (error) {
+        if (!transient(error)) return false;
+        const details = error instanceof PublicApiError ? error.details : undefined;
+        const hint = details && typeof details === 'object' && 'retryAfterMs' in details ? details.retryAfterMs : null;
+        if (typeof hint === 'number' && Number.isFinite(hint)) return Math.max(1000, Math.min(60_000, hint));
+        return Math.min(5000, 1000 * 2 ** Math.min(errorUpdateCount, 3));
+      }
+      if (data && !isRunning(data)) return false;
+      return dataUpdateCount < 5 ? 1000 : 2500;
+    },
+  })) });
+  const jobs = queries.flatMap(q => q.data ? [q.data] : []);
+  const generationId = activeGenerationId ?? campaign?.generation?.id;
+  const generationJobs = jobs.filter(j => j.generationId === generationId && j.operation !== 'ANALYSIS');
+  const primary = generationJobs.find(j => j.operation === 'CAMPAIGN');
+  const job = generationJobs.find(isRunning)
+    ?? generationJobs.find(j => j.state === 'FAILED_RETRYABLE' || j.state === 'FAILED_FINAL')
+    ?? primary ?? generationJobs[0] ?? null;
+  const analysisJob = jobs.find(j => j.operation === 'ANALYSIS' && (j.id === campaign?.analysisJobId || j.id === activeJobId));
+  const signature = jobs.map(j => [j.id, j.revision, j.state, j.progress?.pending, j.contentStatus].join(':')).sort().join('|');
+  const lastSync = useRef('');
+  const refresh = useCallback(() => client.invalidateQueries({
+    queryKey: ['design-generation', subject, projectId, 'campaign'],
+  }), [client, subject, projectId]);
+  useEffect(() => {
+    if (signature && lastSync.current !== signature) {
+      lastSync.current = signature;
+      void refresh();
     }
-  }, [ids.activeJobId, ids.projectId, cancelling, queryClient]);
+  }, [signature, refresh]);
 
   return {
-    campaign,
-    job,
-    isHydrating: enabled && Boolean(ids.projectId) && campaignQuery.isLoading,
-    isPollingError: jobQuery.isError,
-    cancelling,
-    cancelActiveJob,
-    resetProgressSync,
+    campaign, job, primary, analysisJob, jobs, refresh, campaignKey,
+    isHydrating: enabled && Boolean(projectId) && campaignQuery.isLoading,
+    campaignError: campaignQuery.error,
+    isPollingError: queries.some(q => q.isError),
+    reload: () => client.invalidateQueries({ queryKey: ['design-generation', subject, projectId] }),
   };
 }

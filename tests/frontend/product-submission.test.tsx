@@ -171,10 +171,11 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
     fireEvent.click(screen.getByTestId('product-manual-mode')); fillUserFacts();
     fireEvent.click(screen.getByTestId('product-submit')); await advance();
     mounted.unmount();
-    expect(requests[0].signal?.aborted).toBe(true);
+    const projectRequests = requests.filter(r => r.path !== '/api/v1/me');
+    expect(projectRequests[0].signal?.aborted).toBe(true);
     await act(async () => { release(jsonResponse({ id: 'late', name: 'Late', createdAt: '2026-10-01T00:00:00.000Z' }, 201)); });
     await advance(3000);
-    expect(requests).toHaveLength(1);
+    expect(requests.filter(r => r.path !== '/api/v1/me')).toHaveLength(1);
     expect(window.location.pathname).toBe('/app/projects/new/product');
   });
   it('WP1-01 selected product image uploads to /product-media with hero role and Idempotency-Key before profile job', async () => {
@@ -235,7 +236,7 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
     expect(screen.getByTestId('product-submission-status')).toHaveTextContent(/Định dạng ảnh không được hỗ trợ/);
   });
   it('WP1-03 AnalyzePage renders persisted hero media count and image on reload', async () => {
-    const pngBlob = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+    const pngBytes = new Uint8Array([137, 80, 78, 71]);
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:persisted-hero'), revokeObjectURL: vi.fn() }));
     mockPublicTransport(r => {
       if (r.path === '/api/v1/projects/project-media-1/product-media' && r.method === 'GET') {
@@ -244,7 +245,7 @@ describe('Actual Product handlers → publicClient → mocked transport', () => 
           originalFilename: 'product-hero.png', createdAt: '2026-10-01T00:00:00.000Z' }] });
       }
       if (r.path === '/api/v1/product-media/media-hero-1/content' && r.method === 'GET') {
-        return new Response(pngBlob, { status: 200, headers: { 'Content-Type': 'image/png' } });
+        return new Response(pngBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
       }
     });
     mountApp('/app/projects/project-media-1/product?review=legacy');

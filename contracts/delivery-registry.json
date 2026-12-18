@@ -295,6 +295,193 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "AIC-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-connections",
+          "operationId": "listAiConnections",
+          "digest": "5488fc54cfe6d8d802f26fdd7e70f12c656b863c589b6baa509d7b1b4aac680c"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-connections",
+          "operationId": "createAiConnection",
+          "digest": "acc6159c5f599e10a93a4e82c96f9cdfcd5120548dba75b216f06b8dc9c7f8b7"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-connections/{connectionId}/versions",
+          "operationId": "listAiConnectionVersions",
+          "digest": "dddd8099dde5a68d80c2c81d277b501dfcc8a0d0a4ca5457c162aa1356af9ea7"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-connections/{connectionId}/versions",
+          "operationId": "createAiConnectionVersion",
+          "digest": "d1673daf7d6cea0dc68b43eab54a8bc4abc833ecdc27906f008de75e26069943"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-connection-versions/{versionId}/catalog",
+          "operationId": "discoverAiConnectionModels",
+          "digest": "124f051fda034101ca06e998452b991f896c7226c429499bb01acaa5c55e3970"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-model-selections",
+          "operationId": "listAiModelSelections",
+          "digest": "d8fd09e6b143a8bf529c33b55f4fb8eff83f0da1b3f78f095bb1bf5e1eb45f88"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-model-selections",
+          "operationId": "createAiModelSelection",
+          "digest": "7bb42c753a24b0596fcdc37e3e3728c63e815a0556cfebd756651976109a03a3"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-model-selections/{selectionId}/tests",
+          "operationId": "testAiModelSelection",
+          "digest": "ad73cfbff97f96d8c1e875a1cb9b6eb62de45974a458c57ace53fe84af18e517"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-projects",
+          "operationId": "listAiConfigurationProjects",
+          "digest": "16df419f8bbdea3d22eeb9be8afc3fd51b95c0427090370c92acc7453858c7b5"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-projects/{projectId}/config",
+          "operationId": "getProjectAiConfig",
+          "digest": "1fa6e68632c8ba5249892e178a0ecf67363d0f80bfe496aee1482726c5456424"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-projects/{projectId}/config",
+          "operationId": "putProjectAiConfig",
+          "digest": "19cdc8d2e67c5ab3d6b3a05462ad2db8598a5608886760f951474127e9ecdb68"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "AiConnectionProtocol": "27358c62f0bf7b1dfba0d9bca60cfe00785912142490d61347f5d54569df1c39",
+          "AiConnectionCapability": "f9a4554a3d7de72e43878f233cbb914efac9452d725d1d3624f3d2a96e4e2102",
+          "AiConnectionBaseUrl": "931ede3c52f61645f34fa9e4000525dc29e03e61baf2b67792a10d4dcd3f8779",
+          "AiConnectionSecret": "48ec693252153885f6664faa12eeb395236a943e4ffd7c1e4afeb0481319eb53",
+          "AiConnectionReason": "9d380011819a774341984c1686541e41e3accb71ca824e50a7a2e0e6be2d1636",
+          "AiConnectionName": "1ad6ab2dc4812c81c235abf3b6289c23a3f79fa4ab35911ce673b0ec639a2ea0",
+          "AiConnectionModelId": "7a05042bb1b7c3032c5fae40577689ed73a350e445e638e11954e779ef87032d",
+          "AiConnectionCreateInput": "3d000d1fcae29ad9b81fc2dc2c57c3f25fbe9e10492af24619e305ff4b21d3fd",
+          "AiConnectionVersionInput": "df44eed0e04ed03af99b7e5ddcb087f31698240d0cbd0bc83a93b9720e82ab0a",
+          "AiConnectionVersion": "c2d60782a9190cd0f39ac0a2e1ccd28c7b6e43131dd2298a72270840dec78fe5",
+          "AiConnection": "24297aff4289a7db5215ec9400b3130e2cf8432d88064d253ad3570272f06e20",
+          "AiConnectionCursor": "4b65ca17d74dfcff15e4d1069b2e39dd9fd672f5e14739baf177c4ded454f777",
+          "AiConnectionList": "224e1935ea630be1ec317342b0ede3c2376adfb621e020744b00cee58b25b628",
+          "AiConnectionVersionList": "b33f592df7d5a4b99a93e2ae8efdf3b225e28d8ad37672fd89241986df9e9332",
+          "AiModelCatalogInput": "f34a902e546a676e02710ada4f9570e90627e1876a163d2c55413601dd090cea",
+          "AiCatalogModel": "f4d2ca4373368c4e5ce82e1f9dee41c5671fdf1b29e15b4eaf961e7487397ef9",
+          "AiModelCatalog": "4d588c36bdabaf2a61ad6ecfe3d6708394149c9b06493c5ad285c6c42273aebf",
+          "AiModelSelectionInput": "58b1604e246b5d9db920732eacd0f0ac77f7f0764182b3a3e7a190d61b2470e1",
+          "AiModelTestInput": "bcd1b16f19ae8df72dc4610a21b664d73aea0df840e78f0b239fb76c9bd32243",
+          "AiModelTestResult": "d5710e69950b5e29b96e13276120f35584e3f4e2645cf17a4e09e7d63faa5102",
+          "AiModelCapabilityTests": "df2b234d856080646b456bba02ee4c3af4ec630e3a683b502342f097db2cf73e",
+          "AiModelSelection": "3ea86481aed8e7ceeda3c5af4db6f2a668dc917d826500b744b27dbd81ead6f1",
+          "AiModelSelectionList": "ca3a089dc9c9db7bc7ca22acf56ef729740001e3e69cc7f004f20ec293720329",
+          "AiConfigurationProject": "29cb1ed6ca788fd0f6b9540a123a2967e9bed845d608745c6a1fc3035f1b3024",
+          "AiConfigurationProjectList": "2002f1733c880094bc12580a8c6ca65e6e0befc8adb837773e30d7b6be2ddda6",
+          "AiProjectBindings": "28c9d25b45c718bca58f8d910a043d5e115a088b01e704a17776eb5df167a156",
+          "AiProjectConfigInput": "ba8fed9522b224a09b53aa859014b74a359c46b745e14010a294cc04a0d93797",
+          "AiProjectConfig": "134564e98395b88f3830418e645312c05188b313b2ede8e8c6e11ce7d706ef39"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "DGA-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-projects/{projectId}/design-config",
+          "operationId": "readDesignAiConfig",
+          "digest": "71eb5ffb968a1c02b2d289a3ed0d575975a0e6073cb71b6c6b8e1fdf348e2bc2"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-projects/{projectId}/design-config",
+          "operationId": "applyDesignAiConfig",
+          "digest": "28671f04106169e0b782a3594cb3618b4e7a74b0f37c6772311760d32e6f8abe"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-model-selections/{selectionId}/design-tests",
+          "operationId": "readDesignAiChecks",
+          "digest": "b8060007267d4e15c5763b459765c0d0b0e6efcd7b066462ad30436f90e56c19"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/ai-model-selections/{selectionId}/design-tests",
+          "operationId": "testDesignAiModel",
+          "digest": "160a70727a3114a62c210c8c7217501bafe5eec19ba1fb23147abaaad5236b32"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAiConfig": "d38e4949d54e240a9ce17fab8ccc005341a2b3c9e4f2c4aff715555632a1597d",
+          "DesignAiConfigInput": "22a0e00287e320d6669e9062e2829dec5c982cd5734a9479fec0916d21a2e433",
+          "DesignAiTestInput": "b785dd06500bd9c08a15aafa6bcf6bd0d18c7d3bdf2a159b4722e43de15b9298",
+          "DesignAiTestResult": "8510c0545bdce6a77ce47b374d3207336033baefe54c8aebf8fdc37640f999da",
+          "DesignAiChecks": "15555eba468e072f4e98e6ba27b2a585ca225ad06feac7345293a41daa2a61c1"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "AID-CONTRACT-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-defaults/video",
+          "operationId": "readVideoAiDefaults",
+          "digest": "ecf411566924c38c180685f8bfee0a34db2dcd33f61b1dff7c0f23b0f1c355a3"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-defaults/video",
+          "operationId": "applyVideoAiDefaults",
+          "digest": "8e57dbfa709f6bcda87c050b2c32bff106178b4b58f057bca633edd856924007"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/ai-defaults/design",
+          "operationId": "readDesignAiDefaults",
+          "digest": "fa5a40fd220cd99285f9bd93e2389275c264d966dca77b874456d56474f4bb00"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/ai-defaults/design",
+          "operationId": "applyDesignAiDefaults",
+          "digest": "73083e12956947f7a37cb57857f1ca4a14efc1a7c71bade67564b2a54c65631e"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "VideoAiDefaults": "555a76db4a6ffcc0e011a6893ab89f6fbdbe05ccd4390cc5191a2e9fe324d453",
+          "VideoAiDefaultsInput": "6e5edd78f60a6d1ae1519c50a7c1b0b29010644935cafacba4b3961d99a68deb",
+          "DesignAiDefaults": "af01800a49baa1e104ccb940fbd1e8311bc561bea6d43a9c6ef6f4ffb228fd16",
+          "DesignAiDefaultsInput": "22a0e00287e320d6669e9062e2829dec5c982cd5734a9479fec0916d21a2e433"
+        },
+        "internal": {}
+      }
     }
   ]
 }

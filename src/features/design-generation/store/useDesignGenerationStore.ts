@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create, createStore, type StateCreator } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import {
   createInitialDesignDraft,
@@ -211,9 +211,7 @@ function createInitialStateSnapshot() {
   };
 }
 
-export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
-  persist(
-    (set, get) => ({
+const studioState: StateCreator<DesignGenerationStoreState> = (set, get) => ({
       ...createInitialStateSnapshot(),
 
       setCustomCampaignTitle: (title) => {
@@ -892,7 +890,26 @@ export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
 
       setSimulationStepDelayMs: (simulationStepDelayMs) =>
         set({ simulationStepDelayMs: Math.max(0, simulationStepDelayMs) }),
-    }),
+    });
+
+// Live forms and view controls are ephemeral. Never hydrate server work from a demo draft.
+export function createLiveStudio() {
+  const store = createStore(studioState);
+  store.setState({
+    references: [], selectedReferenceId: null,
+    product: {
+      name: '', brand: '', category: '', description: '', benefits: [],
+      visualAttributes: [], colorPalette: [], confirmed: false, analysisSource: 'user-edited',
+    },
+    marketingContent: { headline: '', caption: '', cta: '', hashtags: [], version: 0, isMockDefault: false },
+    spec: { ...store.getState().spec, includeMarketingContent: false },
+  });
+  return store;
+}
+
+export const useDesignGenerationStore = create<DesignGenerationStoreState>()(
+  persist(
+    studioState,
     {
       name: 'recut-design-generation-draft',
       version: 4,

@@ -319,3 +319,25 @@ test('CreativeSetupApplicationService versions drafts, preserves approved immuta
   assert.equal(state.setup?.status, 'approved');
   assert.equal(state.versions?.length, 2);
 });
+
+test('BE-PERF-TC-003: CreativeSetupApplicationService.getState derives latest from all versions without duplicate latest query', async () => {
+  let latestCalls = 0;
+  let allCalls = 0;
+  let approvedCalls = 0;
+  const repo: CreativeSetupRepository = {
+    async isProjectProfileApproved() { approvedCalls++; return true; },
+    async getOwnedSetup() { return undefined; },
+    async getLatestSetupByProject() { latestCalls++; return sampleSetup; },
+    async getAllSetupsByProject() { allCalls++; return [{ ...sampleSetup, status: 'approved', version: 2 }, sampleSetup]; },
+    async saveSetupDraft() { return sampleSetup; },
+    async confirmSetup() { return sampleSetup; },
+  };
+  const service = new CreativeSetupApplicationService(fakeFoundation, repo);
+  const state = await service.getState('user-1', 'proj-1');
+  assert.equal(approvedCalls, 1);
+  assert.equal(allCalls, 1);
+  assert.equal(latestCalls, 0, 'getState must derive latest from getAllSetupsByProject instead of issuing a second query');
+  assert.equal(state.setup?.version, 2);
+  assert.equal(state.creativeAngleReady, true);
+  assert.equal(state.versions?.length, 2);
+});

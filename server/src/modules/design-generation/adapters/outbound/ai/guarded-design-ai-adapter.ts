@@ -83,7 +83,7 @@ const aiValidators = {
 } as const;
 
 export interface DesignAiDigestCacheKeyInput {
-  readonly mode: DesignAiMode;
+  readonly mode: DesignAiMode | 'managed';
   readonly ownerScope?: string;
   readonly capability: DesignAiServiceId;
   readonly inputDigest: string;
@@ -378,7 +378,7 @@ function validateQualityAttachments(
 const MAX_OUTPUT_BYTES_FOR_QUALITY = 16_777_216;
 
 export interface GuardedDesignAiCapabilitiesOptions {
-  readonly mode: DesignAiMode;
+  readonly mode: DesignAiMode | 'managed';
   readonly services?: Readonly<DesignAiServicesConfig>;
   readonly keyResolver?: Pick<ProviderKeyResolver, 'resolve'>;
   readonly healthRecorder?: ProviderHealthRecorder;
@@ -392,7 +392,7 @@ export interface GuardedDesignAiCapabilitiesOptions {
 
 interface GuardedDeps {
   readonly inner: DesignAiCapabilitiesPort;
-  readonly mode: DesignAiMode;
+  readonly mode: DesignAiMode | 'managed';
   readonly services: Readonly<DesignAiServicesConfig>;
   readonly keyResolver?: Pick<ProviderKeyResolver, 'resolve'>;
   readonly healthRecorder?: ProviderHealthRecorder;
@@ -533,7 +533,7 @@ export class GuardedDesignAiCapabilities implements DesignAiCapabilitiesPort {
       }
     }
 
-    const maxInvocations = Math.min(
+    const maxInvocations = deps.mode === 'managed' ? 1 : Math.min(
       DEFAULT_MAX_INVOCATIONS,
       Math.max(1, serviceConfig?.maxInvocations ?? DEFAULT_MAX_INVOCATIONS),
     );

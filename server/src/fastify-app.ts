@@ -12,6 +12,7 @@ import { registerProjectListRoutes } from './modules/foundation/adapters/inbound
 import { AppError } from './shared/errors';
 import { isActiveAdmin, registerAdminRoutes, registerAdminAuditRoutes, registerAdminUsersRoutes, registerAdminUsersWriteRoutes, registerAdminStatsRoutes, registerAdminOverviewRoutes, registerAdminJobsRoutes, registerAdminAiRunsRoutes, type AdminFeatureServices } from './modules/admin';
 import { registerAiProviderAdminRoutes, type AiProviderAdminService } from './modules/ai-credentials';
+import { registerAiConnectionsRoutes, type AiConnectionsService } from './modules/ai-connections';
 
 function assertEmptyConfirmationBody(body: unknown): void {
   if (body === undefined) return;
@@ -34,6 +35,7 @@ export interface FastifyAppServices {
   generationContext?: GenerationContextService;
   admin?: AdminFeatureServices;
   aiProviders?: AiProviderAdminService;
+  aiConnections?: AiConnectionsService;
 }
 
 export function buildFastifyApp(
@@ -50,11 +52,18 @@ export function buildFastifyApp(
   const projectListService = 'projectList' in serviceOrServices ? serviceOrServices.projectList : undefined;
   const adminServices = 'admin' in serviceOrServices ? serviceOrServices.admin : undefined;
   const aiProvidersService = 'aiProviders' in serviceOrServices ? serviceOrServices.aiProviders : undefined;
-  const jobService = async (ownerId: string, jobId: string) =>
-    controlScriptService && await controlScriptService.handlesJob(ownerId, jobId) ? controlScriptJobService(controlScriptService)
-      : creativeAngleService && await creativeAngleService.handlesJob(ownerId, jobId) ? creativeAngleService : service;
+  const jobService = async (ownerId: string, jobId: string) => {
+    const [isScript, isAngle] = await Promise.all([
+      controlScriptService ? controlScriptService.handlesJob(ownerId, jobId) : false,
+      creativeAngleService ? creativeAngleService.handlesJob(ownerId, jobId) : false,
+    ]);
+    return isScript && controlScriptService ? controlScriptJobService(controlScriptService)
+      : isAngle && creativeAngleService ? creativeAngleService : service;
+  };
 
   const app = createHttpServer(authConfig, logger, httpOptions);
+  if ('aiConnections' in serviceOrServices && serviceOrServices.aiConnections)
+    registerAiConnectionsRoutes(app, serviceOrServices.aiConnections, isActiveAdmin);
   if (controlScriptService) registerControlScriptRoutes(app, controlScriptService);
   const productMediaService = 'productMedia' in serviceOrServices ? serviceOrServices.productMedia : undefined;
   if (productMediaService) registerProductMediaRoutes(app, productMediaService);

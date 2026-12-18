@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, Play, Sparkles, Loader2, Check, Wand2 } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -28,14 +28,15 @@ export function RemakePage() {
 
   const previewVariant = variants.find((v) => v.id === previewVariantId) || variants[0];
 
-  const handleGenerate = () => {
-    setIsGenerating(true);
-    setTimeout(() => {
+  useEffect(() => {
+    if (!isGenerating) return;
+    const timer = setTimeout(() => {
       generateVariants();
       setIsGenerating(false);
       toast.success('Đã tạo 3 biến thể.');
     }, 1800);
-  };
+    return () => clearTimeout(timer);
+  }, [generateVariants, isGenerating]);
 
   const handleContinue = () => {
     if (selectedVariant) {
@@ -207,7 +208,7 @@ export function RemakePage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-foreground">Lưới biến thể</h2>
           <Button
-            onClick={handleGenerate}
+            onClick={() => setIsGenerating(true)}
             disabled={isGenerating || variants.length > 0}
             className="bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 cursor-pointer font-bold"
           >

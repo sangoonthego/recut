@@ -170,6 +170,7 @@ export class DesignCapabilityError extends Error {
 }
 
 export interface DesignAiCallOptions {
+  readonly jobId?: string;
   readonly ownerScope?: string;
   readonly bypassCache?: boolean;
   readonly signal?: AbortSignal;

@@ -1,33 +1,95 @@
+import { ProductStagePage, ProductStageRedirect } from '@/features/product';
+import { ProjectsPage } from '@/pages/ProjectsPage';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { AppShell } from '../layouts/AppShell';
 import { AuthPage } from '@/pages/AuthPage';
-import { LandingPage } from '@/pages/landing/LandingPage';
 import { MagnificLandingPage } from '@/pages/magnific/MagnificLandingPage';
-import { HomePage } from '@/pages/HomePage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { ProjectsPage } from '@/pages/ProjectsPage';
-import { ProductStagePage, ProductStageRedirect } from '@/features/product';
-import { CreativeSettingsPage } from '@/features/creative-setup';
-import { ContentAnglesPage } from '@/pages/ContentAnglesPage';
-import { CreativeAnglePage } from '@/features/creative-angle';
-import { ControlScriptPage } from '@/features/control-script';
 import { GenerationUnavailablePage } from '@/features/generation-workflow';
-import { DesignGenerationPage } from '@/features/design-generation';
-import { ScriptPage } from '@/pages/ScriptPage';
-import { VariantsPage } from '@/pages/VariantsPage';
-import { DecomposePage } from '@/pages/DecomposePage';
-import { TimelinePage } from '@/pages/TimelinePage';
-import { AlignmentPage } from '@/pages/AlignmentPage';
-import { HypothesisPage } from '@/pages/HypothesisPage';
-import { RemakePage } from '@/pages/RemakePage';
-import { TestPage } from '@/pages/TestPage';
-import { LearnPage } from '@/pages/LearnPage';
-import { ConfidenceMemoryPage } from '@/pages/ConfidenceMemoryPage';
-import { SettingsPage } from '@/pages/SettingsPage';
+import { AdminLoadingState, AdminRouteGuard } from '@/features/admin';
 import { useReCutStore, getHighestUnlockedStep } from '@/store/useReCutStore';
-import { useEffect } from 'react';
 import { useAuth } from '../providers/AppProviders';
+
+const HomePage = lazy(() =>
+  import('@/pages/HomePage').then((m) => ({ default: m.HomePage })),
+);
+const DashboardPage = lazy(() =>
+  import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const DesignGenerationPage = lazy(() =>
+  import('@/features/design-generation').then((m) => ({ default: m.DesignGenerationPage })),
+);
+const CreativeSettingsPage = lazy(() =>
+  import('@/features/creative-setup').then((m) => ({ default: m.CreativeSettingsPage })),
+);
+const ContentAnglesPage = lazy(() =>
+  import('@/pages/ContentAnglesPage').then((m) => ({ default: m.ContentAnglesPage })),
+);
+const CreativeAnglePage = lazy(() =>
+  import('@/features/creative-angle').then((m) => ({ default: m.CreativeAnglePage })),
+);
+const ControlScriptPage = lazy(() =>
+  import('@/features/control-script').then((m) => ({ default: m.ControlScriptPage })),
+);
+const ScriptPage = lazy(() =>
+  import('@/pages/ScriptPage').then((m) => ({ default: m.ScriptPage })),
+);
+const VariantsPage = lazy(() =>
+  import('@/pages/VariantsPage').then((m) => ({ default: m.VariantsPage })),
+);
+const DecomposePage = lazy(() =>
+  import('@/pages/DecomposePage').then((m) => ({ default: m.DecomposePage })),
+);
+const TimelinePage = lazy(() =>
+  import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })),
+);
+const AlignmentPage = lazy(() =>
+  import('@/pages/AlignmentPage').then((m) => ({ default: m.AlignmentPage })),
+);
+const HypothesisPage = lazy(() =>
+  import('@/pages/HypothesisPage').then((m) => ({ default: m.HypothesisPage })),
+);
+const RemakePage = lazy(() =>
+  import('@/pages/RemakePage').then((m) => ({ default: m.RemakePage })),
+);
+const TestPage = lazy(() =>
+  import('@/pages/TestPage').then((m) => ({ default: m.TestPage })),
+);
+const LearnPage = lazy(() =>
+  import('@/pages/LearnPage').then((m) => ({ default: m.LearnPage })),
+);
+const ConfidenceMemoryPage = lazy(() =>
+  import('@/pages/ConfidenceMemoryPage').then((m) => ({ default: m.ConfidenceMemoryPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
+const AdminOverviewPage = lazy(() =>
+  import('@/features/admin/pages/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })),
+);
+const AdminUsersPage = lazy(() =>
+  import('@/features/admin/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminUserDetailPage = lazy(() =>
+  import('@/features/admin/pages/AdminUserDetailPage').then((m) => ({ default: m.AdminUserDetailPage })),
+);
+const AdminOperationsPage = lazy(() =>
+  import('@/features/admin/pages/AdminOperationsPage').then((m) => ({ default: m.AdminOperationsPage })),
+);
+const AdminAuditLogPage = lazy(() =>
+  import('@/features/admin/pages/AdminAuditLogPage').then((m) => ({ default: m.AdminAuditLogPage })),
+);
+const AdminAiProvidersPage = lazy(() =>
+  import('@/features/admin/pages/AdminAiProvidersPage').then((m) => ({ default: m.AdminAiProvidersPage })),
+);
+const AdminAiProjectsPage = lazy(() =>
+  import('@/features/admin/pages/AdminAiProjectsPage').then((m) => ({ default: m.AdminAiProjectsPage })),
+);
+const AdminAiConnectionsPage = lazy(() =>
+  import('@/features/admin/pages/AdminAiConnectionsPage').then(m => ({ default: m.AdminAiConnectionsPage })),
+);
 
 /* ------------------------------------------------------------------ */
 /*  Route guard — redirect to highest valid stage if future locked     */
@@ -137,13 +199,21 @@ function ScrollToTop() {
 /*  App                                                                */
 /* ------------------------------------------------------------------ */
 
+function UnavailableWorkspacePage({ title }: { title: string }) {
+  return <section className="mx-auto w-full max-w-3xl px-6 py-10">
+    <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
+    <p className="mt-3 text-muted-foreground">Tính năng chưa khả dụng.</p>
+    <p className="mt-2 text-sm text-muted-foreground">Bạn có thể tiếp tục làm việc bằng các mục khác trong thanh điều hướng.</p>
+  </section>;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
         {/* Public landing page — outside AppShell */}
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<MagnificLandingPage />} />
         <Route path="/magnific" element={<MagnificLandingPage />} />
 
         {/* Auth page — outside AppShell */}
@@ -157,6 +227,8 @@ export function AppRouter() {
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="design-generation" element={<DesignGenerationPage />} />
           <Route path="design-generation/:step" element={<DesignGenerationPage />} />
+          <Route path="creative-library" element={<UnavailableWorkspacePage title="Creative Library" />} />
+          <Route path="experiments" element={<UnavailableWorkspacePage title="Thử nghiệm" />} />
           <Route path="projects/demo/upload" element={<Navigate to="/app/projects/demo/product" replace />} />
           <Route path="projects/:projectId/product" element={<ProductStagePage />} />
           <Route path="projects/:projectId/analyze" element={<ProductStageRedirect />} />
@@ -177,6 +249,17 @@ export function AppRouter() {
           <Route path="projects/demo/learn" element={<RouteGuard><LearnPage /></RouteGuard>} />
           <Route path="confidence-memory" element={<ConfidenceMemoryPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="admin" element={<AdminRouteGuard />}>
+            <Route index element={<Suspense fallback={<AdminLoadingState />}><AdminOverviewPage /></Suspense>} />
+            <Route path="users" element={<Suspense fallback={<AdminLoadingState />}><AdminUsersPage /></Suspense>} />
+            <Route path="users/:userId" element={<Suspense fallback={<AdminLoadingState />}><AdminUserDetailPage /></Suspense>} />
+            <Route path="operations" element={<Suspense fallback={<AdminLoadingState />}><AdminOperationsPage /></Suspense>} />
+            <Route path="audit" element={<Suspense fallback={<AdminLoadingState />}><AdminAuditLogPage /></Suspense>} />
+            <Route path="ai/providers" element={<Suspense fallback={<AdminLoadingState />}><AdminAiProvidersPage /></Suspense>} />
+            <Route path="ai/projects" element={<Suspense fallback={<AdminLoadingState />}><AdminAiProjectsPage /></Suspense>} />
+            <Route path="ai/connections" element={<Suspense fallback={<AdminLoadingState />}><AdminAiConnectionsPage /></Suspense>} />
+            <Route path="ai/projects/:projectId" element={<Suspense fallback={<AdminLoadingState />}><AdminAiProjectsPage /></Suspense>} />
+          </Route>
         </Route>
 
         {/* Legacy redirects */}

@@ -12,6 +12,8 @@ const origCreateObjectURL = URL.createObjectURL;
 const origRevokeObjectURL = URL.revokeObjectURL;
 
 interface MockServerState {
+  analyzed?: boolean;
+  includeContent?: boolean;
   projectCreated: number;
   uploadedMedia: Array<{ id: string; filename: string }>;
   revision: number;
@@ -66,18 +68,14 @@ function buildDraftPayload(state: MockServerState) {
     settings: {
       themeId: state.themeId,
       requestedRoles: state.requestedRoles,
-      includeContent: false,
+      includeContent: state.includeContent ?? false,
       locale: 'vi-VN',
       platform: 'instagram',
       objective: 'awareness',
     },
-    profile: {
-      id: 'prod_live_1',
-      name: 'Serum',
-      brand: 'Good Molecules',
-      category: 'Serum',
-      confirmedAt: state.confirmed ? '2026-12-16T00:00:00Z' : null,
-    },
+    profile: state.confirmed ? {
+      id: 'prof_1', version: 1, visualProfileId: 'vp_1', confirmedAt: '2026-12-16T00:00:00Z',
+    } : null,
   };
 }
 
@@ -90,7 +88,7 @@ function buildCampaignPayload(state: MockServerState) {
     if (role === 'packaging') {
       return { requestedRole: 'packaging', effectiveRole: 'alternate-hero', status: 'FALLBACK', reason: 'MISSING_PACKAGING' };
     }
-    return { requestedRole: role, effectiveRole: role, status: 'ELIGIBLE', reason: null };
+    return { requestedRole: role, effectiveRole: role, status: 'ELIGIBLE' };
   });
 
   const generation =
@@ -98,12 +96,11 @@ function buildCampaignPayload(state: MockServerState) {
       ? {
           id: 'gen_live_1',
           jobId: 'job_gen_1',
-          campaignId: 'dc_live_1',
           revision: state.revision,
           title: 'Live Test Campaign',
-          status: state.jobState === 'SUCCEEDED' ? 'COMPLETED' : 'RUNNING',
+          outcome: state.jobState === 'SUCCEEDED' ? 'REVIEW_REQUIRED' : null,
+          content: null, contentStatus: state.includeContent ? 'QUEUED' : 'DISABLED',
           settings: draft.settings,
-          createdAt: '2026-12-16T00:00:00Z',
           assets: state.requestedRoles.map((role, idx) => {
             const ready = idx < state.readyAssetCount;
             const effectiveRole = role === 'packaging' ? 'alternate-hero' : role;
@@ -111,16 +108,17 @@ function buildCampaignPayload(state: MockServerState) {
               id: `da_${idx + 1}`,
               requestedRole: role,
               effectiveRole,
-              jobState: ready ? 'READY' : idx === state.readyAssetCount ? 'RUNNING' : 'QUEUED',
-              current: ready
+              jobState: ready ? 'REVIEW_REQUIRED' : idx === state.readyAssetCount ? 'RUNNING' : 'QUEUED',
+              revision: 1, current: null,
+              candidate: ready
                 ? {
-                    version: 1,
+                    id: 'version_' + idx, version: 1,
                     reviewState: 'PENDING',
                     exportEligible: false,
                     createdAt: '2026-12-16T00:00:10Z',
                     artifact: {
                       id: `art_${idx + 1}`,
-                      mediaType: 'image/png',
+                      kind: 'IMAGE', mime: 'image/png',
                       width: 1024,
                       height: 1024,
                       sizeBytes: 2048,
@@ -128,7 +126,6 @@ function buildCampaignPayload(state: MockServerState) {
                     },
                   }
                 : null,
-              candidate: null,
             };
           }),
         }
@@ -136,18 +133,21 @@ function buildCampaignPayload(state: MockServerState) {
 
   return {
     draft,
+    analysis: state.analyzed ? { id: 'ana_live_1', sourceDraftRevision: state.revision,
+      identityDigest: 'a'.repeat(64), facts: [{ factId: 'fact1', field: 'brand', value: 'Test Brand',
+        evidence: [{ mediaId: 'med_1', observation: 'Test Brand' }], origin: 'OBSERVED' }], missingFields: [] } : null,
+    analysisJobId: state.analyzed ? 'job_ana_1' : null,
     references: state.uploadedMedia.map((m) => ({
       id: m.id,
       mediaType: 'image/png',
       sizeBytes: 1200,
       originalFilename: m.filename,
       createdAt: '2026-12-16T00:00:00Z',
-      verified: state.primaryMediaId === m.id && state.confirmed,
-      tags: [],
-      identityMatch: state.primaryMediaId === m.id && state.confirmed ? 'MATCH' : 'UNKNOWN',
+      role: state.primaryMediaId === m.id ? 'hero' : 'gallery', projectId: 'proj_live_1', productId: 'prod_live_1',
+      sha256: 'e'.repeat(64), width: 100, height: 100,
     })),
     eligibility: {
-      digest: `elig_rev_${state.revision}`,
+      digest: state.revision.toString(16).padStart(64, '0'),
       assignments,
     },
     activeJobIds: state.generateCalls.length > 0 ? ['job_gen_1'] : [],
@@ -176,8 +176,8 @@ function installMockBackendFetch(state: MockServerState) {
       });
     }
 
-    if (method === 'PUT' && path === '/api/v1/projects/proj_live_1/product') {
-      return new Response(JSON.stringify({ id: 'prod_live_1', projectId: 'proj_live_1' }), {
+    if (['GET','PUT'].includes(method) && path === '/api/v1/projects/proj_live_1/product') {
+      return new Response(JSON.stringify({ id: 'prod_live_1', projectId: 'proj_live_1', name: 'Serum', brand: 'Test Brand', category: 'Skincare', description: 'Test' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -202,7 +202,7 @@ function installMockBackendFetch(state: MockServerState) {
       state.uploadedMedia.push({ id: nextId, filename: `photo-${state.uploadedMedia.length + 1}.png` });
       return new Response(
         JSON.stringify({
-          id: nextId,
+          id: nextId, productId: 'prod_live_1',
           projectId: 'proj_live_1',
           mediaType: 'image/png',
           sizeBytes: 1200,
@@ -223,6 +223,7 @@ function installMockBackendFetch(state: MockServerState) {
     if (method === 'PATCH' && path === '/api/v1/design-campaigns/dc_live_1') {
       const body = JSON.parse(String(init?.body ?? '{}'));
       state.revision += 1;
+      if (body.settings) state.includeContent = body.settings.includeContent;
       if (body.settings?.themeId) state.themeId = body.settings.themeId;
       if (Array.isArray(body.settings?.requestedRoles)) state.requestedRoles = body.settings.requestedRoles;
       if (body.primaryMediaId) state.primaryMediaId = body.primaryMediaId;
@@ -233,7 +234,8 @@ function installMockBackendFetch(state: MockServerState) {
     }
 
     if (method === 'POST' && path === '/api/v1/design-campaigns/dc_live_1/analyses') {
-      return new Response(JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_ana_1', generationId: null }), {
+      state.analyzed = true;
+      return new Response(JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_ana_1', generationId: null, simulated: true, statusUrl: '/api/v1/design-jobs/job_ana_1' }), {
         status: 202,
         headers: { 'content-type': 'application/json' },
       });
@@ -243,8 +245,8 @@ function installMockBackendFetch(state: MockServerState) {
       return new Response(
         JSON.stringify({
           id: 'job_ana_1',
-          projectId: 'proj_live_1',
-          kind: 'DESIGN_PRODUCT_ANALYSIS',
+          updatedAt: '2026-12-16T00:00:00Z', attempt: 1,
+          operation: 'ANALYSIS', campaignId: 'dc_live_1', revision: 1, generationId: null, stage: null,
           state: 'SUCCEEDED',
           simulated: true,
           analysisId: 'ana_live_1',
@@ -254,9 +256,10 @@ function installMockBackendFetch(state: MockServerState) {
     }
 
     if (method === 'POST' && path === '/api/v1/design-campaigns/dc_live_1/confirm') {
+      expect(JSON.parse(String(init?.body)).decisions).toEqual([{ factId: 'fact1', action: 'ACCEPT' }]);
       state.confirmed = true;
       state.revision += 1;
-      return new Response(JSON.stringify({ confirmed: true, draftRevision: state.revision }), {
+      return new Response(JSON.stringify({ profile: buildDraftPayload(state).profile, draftRevision: state.revision }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -275,7 +278,7 @@ function installMockBackendFetch(state: MockServerState) {
       state.jobState = 'RUNNING';
       state.readyAssetCount = 1;
       return new Response(
-        JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_gen_1', generationId: 'gen_live_1' }),
+        JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_gen_1', generationId: 'gen_live_1', simulated: true, statusUrl: '/api/v1/design-jobs/job_gen_1' }),
         { status: 202, headers: { 'content-type': 'application/json' } },
       );
     }
@@ -285,15 +288,19 @@ function installMockBackendFetch(state: MockServerState) {
       return new Response(
         JSON.stringify({
           id: 'job_gen_1',
-          projectId: 'proj_live_1',
-          kind: 'DESIGN_CAMPAIGN_GENERATE',
+          updatedAt: '2026-12-16T00:00:00Z', attempt: 1,
+          operation: 'CAMPAIGN', campaignId: 'dc_live_1', generationId: 'gen_live_1', revision: state.jobPollCount,
           state: state.jobState,
-          stage: state.jobState === 'SUCCEEDED' ? 'COMPLETED' : 'WORKER_POLLING',
+          stage: state.jobState === 'RUNNING' ? 'GENERATING' : null,
+          assets: state.requestedRoles.map((_,i) => ({ id: 'work_' + i, slotId: 'da_' + (i + 1), attempt: 1,
+            state: i < state.readyAssetCount ? 'REVIEW_REQUIRED' : 'QUEUED' })),
+          contentStatus: state.includeContent ? 'QUEUED' : 'DISABLED',
+          ...(state.jobState === 'SUCCEEDED' ? { outcome: 'REVIEW_REQUIRED' } : {}),
           simulated: true,
           progress: {
             total: state.requestedRoles.length,
-            ready: state.readyAssetCount,
-            reviewRequired: 0,
+            ready: 0,
+            reviewRequired: state.readyAssetCount,
             failed: 0,
             cancelled: 0,
             pending: Math.max(0, state.requestedRoles.length - state.readyAssetCount),
@@ -306,7 +313,7 @@ function installMockBackendFetch(state: MockServerState) {
     if (method === 'POST' && path === '/api/v1/design-jobs/job_gen_1/cancel') {
       state.jobState = state.cancelReturnsPending ? 'CANCEL_PENDING' : 'CANCELLED';
       return new Response(
-        JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_gen_1', generationId: 'gen_live_1' }),
+        JSON.stringify({ campaignId: 'dc_live_1', jobId: 'job_gen_1', generationId: 'gen_live_1', simulated: true, statusUrl: '/api/v1/design-jobs/job_gen_1' }),
         { status: 202, headers: { 'content-type': 'application/json' } },
       );
     }
@@ -327,6 +334,22 @@ function installMockBackendFetch(state: MockServerState) {
   });
 }
 
+function enterProduct() {
+  for (const [field, value] of Object.entries({ name: 'Serum', brand: 'Test Brand', category: 'Serum' })) {
+    fireEvent.change(screen.getByTestId('design-product-' + field), { target: { value } });
+  }
+}
+
+async function analyzeAndConfirm(server: MockServerState) {
+  await waitFor(() => expect(screen.getByTestId('design-primary-action')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('design-primary-action'));
+  const panel = await screen.findByTestId('design-fact-review');
+  expect(server.confirmed).toBe(false);
+  fireEvent.click(within(panel).getByRole('button', { name: 'Đúng' }));
+  await waitFor(() => expect(screen.getByTestId('design-primary-action')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('design-primary-action'));
+}
+
 describe('Design Generation S7.5 backend-mode three-step UI integration', () => {
   beforeEach(() => {
     useDesignGenerationStore.getState().resetCampaign();
@@ -338,13 +361,13 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
   });
 
   afterEach(() => {
+    resetBaseline();
     vi.restoreAllMocks();
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
     setDesignGenerationModeOverrideForTest(null);
     clearPersistedLiveDesignIds();
     useDesignGenerationStore.getState().resetCampaign();
-    resetBaseline();
   });
 
   it('completes Step 1 upload & confirmation, Step 2 eligibility/fallback ack & generate, and Step 3 progressive SIMULATED delivery + cancel', async () => {
@@ -361,6 +384,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     expect((screen.getByTestId('analyze-product-button') as HTMLButtonElement).disabled).toBe(true);
 
     // Invalid file is rejected client-side without touching backend
+    enterProduct();
     const fileInput = screen.getByTestId('reference-file-input') as HTMLInputElement;
     const badFile = new File(['hello'], 'notes.txt', { type: 'text/plain' });
     fireEvent.change(fileInput, { target: { files: [badFile] } });
@@ -377,20 +401,22 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     });
 
     // Continue triggers baseline confirmation and advances to Step 2
-    fireEvent.click(screen.getByTestId('design-primary-action'));
+    await analyzeAndConfirm(server);
     await waitFor(() => {
       expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
     });
     expect(server.confirmed).toBe(true);
 
-    // Marketing switch is disabled in backend mode
+    // Marketing is an optional server setting.
     const mktSwitch = screen.getByTestId('include-marketing-switch');
-    expect(mktSwitch.getAttribute('data-disabled')).not.toBeNull();
+    expect(mktSwitch).toBeEnabled();
+    fireEvent.click(mktSwitch);
+    await waitFor(() => expect(server.includeContent).toBe(true));
 
     // Server eligibility flags MISSING_TEXTURE so Generate CTA is disabled initially
     const generateBtn = screen.getByTestId('design-primary-action') as HTMLButtonElement;
     expect(generateBtn.disabled).toBe(true);
-    expect(screen.getByText(/MISSING_TEXTURE/)).toBeTruthy();
+    expect(screen.getByTestId('live-hard-constraints-alert')).toHaveTextContent(/Texture|kết cấu/i);
 
     // Selecting the eligible 4-role collection clears Texture ineligibility, but Packaging fallback still requires explicit checkbox ack
     fireEvent.click(screen.getByRole('button', { name: /Chọn bộ 4 ảnh hợp lệ/i }));
@@ -413,15 +439,19 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     });
     expect(server.generateCalls).toHaveLength(0);
 
+    // A new eligibility digest requires a fresh explicit acknowledgement.
+    await waitFor(() => expect(fallbackCheckbox).toHaveAttribute('aria-checked', 'false'));
+    fireEvent.click(fallbackCheckbox);
+    await waitFor(() => expect(generateBtn).toBeEnabled());
     // Submit generation and verify Idempotency-Key + acceptedFallbackRoles + expectedRevision + eligibilityDigest
     fireEvent.click(generateBtn);
     await waitFor(() => {
       expect(screen.getByTestId('step-campaign-studio')).toBeTruthy();
     });
     expect(server.generateCalls).toHaveLength(1);
-    expect(server.generateCalls[0].idempotencyKey).toMatch(/^gen_/);
+    expect(server.generateCalls[0].idempotencyKey).toMatch(/^design_/);
     expect(server.generateCalls[0].body.acceptedFallbackRoles).toEqual(['packaging']);
-    expect(server.generateCalls[0].body.eligibilityDigest).toMatch(/^elig_rev_/);
+    expect(server.generateCalls[0].body.eligibilityDigest).toBe(server.revision.toString(16).padStart(64, '0'));
 
     // Step 3 shows explicit SIMULATED provenance, loads authenticated PNG progressively, and disables deferred actions
     await waitFor(() => {
@@ -450,7 +480,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     server.cancelReturnsPending = true;
     fireEvent.click(screen.getByTestId('cancel-generation-button'));
     await waitFor(() => {
-      expect(screen.getAllByText(/CANCEL_PENDING/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Đang chờ hủy/).length).toBeGreaterThan(0);
     });
 
     // Unmount revokes cached ObjectURLs cleanly
@@ -468,14 +498,14 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     server.failGenerateWith503 = true;
 
     const seenKeys: string[] = [];
-    const baseFetch = installMockBackendFetch(server);
+    const baseFetch = installMockBackendFetch(server).getMockImplementation()!;
     const wrapped = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input), 'http://localhost');
       if (url.pathname.endsWith('/generate')) {
         const key = new Headers(init?.headers).get('Idempotency-Key');
         if (key) seenKeys.push(key);
       }
-      return baseFetch.getMockImplementation()!(input, init);
+      return baseFetch(input, init);
     });
     void wrapped;
 
@@ -519,6 +549,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     installMockBackendFetch(server);
 
     mountApp('/app/design-generation/product');
+    enterProduct();
     const fileInput = screen.getByTestId('reference-file-input') as HTMLInputElement;
     const pngFile = new File([new Uint8Array([137, 80, 78, 71])], 'serum.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [pngFile] } });
@@ -571,6 +602,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     mountApp('/app/design-generation/product');
     expect(screen.getByTestId('live-minimum-input-pill').textContent).toContain('1 ảnh');
 
+    enterProduct();
     const fileInput = screen.getByTestId('reference-file-input') as HTMLInputElement;
     const pngFile = new File([new Uint8Array([137, 80, 78, 71])], 'single-serum.png', { type: 'image/png' });
     fireEvent.change(fileInput, { target: { files: [pngFile] } });
@@ -578,7 +610,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
       expect(screen.getByTestId('reference-card-med_1')).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByTestId('design-primary-action'));
+    await analyzeAndConfirm(server);
     await waitFor(() => {
       expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
     });

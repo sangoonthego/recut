@@ -6,6 +6,7 @@ export interface TransportOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   allowEmptySuccess?: boolean;
+  responseType?: 'json' | 'blob';
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -29,8 +30,12 @@ function responseError(code: string, response: Response, requestId: string | und
   });
 }
 
-async function parseResponse(response: Response, allowEmptySuccess: boolean): Promise<unknown> {
+async function parseResponse(response: Response, allowEmptySuccess: boolean, responseType?: 'json' | 'blob'): Promise<unknown> {
   const requestId = safeRequestId(response.headers.get('x-request-id'));
+  if (response.ok && responseType === 'blob') {
+    try { return await response.blob(); }
+    catch (cause) { throw responseError('BAD_RESPONSE', response, requestId, cause); }
+  }
   let body: string;
   try {
     body = await response.text();
@@ -82,18 +87,18 @@ export async function requestJson(method: string, url: string, token: string | u
       if (controller.signal.aborted) {
         throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
       }
-      const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+      const multipart = typeof FormData !== 'undefined' && options.body instanceof FormData;
       const response = await fetch(url, {
         method: method.toUpperCase(),
         signal: controller.signal,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.body && !multipart ? { 'Content-Type': 'application/json' } : {}),
           ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
         },
-        body: options.body ? (isFormData ? options.body as FormData : JSON.stringify(options.body)) : undefined,
+        body: multipart ? options.body as FormData : options.body ? JSON.stringify(options.body) : undefined,
       });
-      const parsed = await parseResponse(response, options.allowEmptySuccess === true);
+      const parsed = await parseResponse(response, options.allowEmptySuccess === true, options.responseType);
       // Some fetch/test adapters resolve after abort. Such a result must never
       // commit a cancelled query or mutation into the next identity's UI.
       if (controller.signal.aborted) {
@@ -114,44 +119,4 @@ export async function requestJson(method: string, url: string, token: string | u
       if (timer !== undefined) globalThis.clearTimeout(timer);
       options.signal?.removeEventListener('abort', abortFromCaller);
     }
-}
-
-/** Technical binary fetch (e.g. authenticated product media content) with identical abort/timeout handling. */
-export async function requestBinary(url: string, token: string | undefined, options: Pick<TransportOptions, 'signal' | 'timeoutMs'> = {}): Promise<Blob> {
-  const controller = new AbortController();
-  let timedOut = false;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const abortFromCaller = () => controller.abort(options.signal?.reason);
-  if (options.signal?.aborted) abortFromCaller();
-  else options.signal?.addEventListener('abort', abortFromCaller, { once: true });
-  const timer = timeoutMs > 0 ? globalThis.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs) : undefined;
-  try {
-    if (controller.signal.aborted) throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
-    const response = await fetch(url, {
-      method: 'GET',
-      signal: controller.signal,
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-    if (!response.ok) {
-      await parseResponse(response, false);
-      throw responseError('BAD_RESPONSE', response, safeRequestId(response.headers.get('x-request-id')));
-    }
-    const blob = await response.blob();
-    if (controller.signal.aborted) {
-      throw new PublicApiError({ code: timedOut ? 'TIMEOUT' : 'REQUEST_ABORTED', retryable: timedOut });
-    }
-    return blob;
-  } catch (cause) {
-    if (controller.signal.aborted) {
-      throw new PublicApiError({ code: timedOut ? 'TIMEOUT' : 'REQUEST_ABORTED', retryable: timedOut, cause });
-    }
-    if (cause instanceof PublicApiError) throw cause;
-    throw new PublicApiError({ code: 'NETWORK_ERROR', retryable: true, cause });
-  } finally {
-    if (timer !== undefined) globalThis.clearTimeout(timer);
-    options.signal?.removeEventListener('abort', abortFromCaller);
-  }
 }

@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { MagnificLogo } from './ui/MagnificLogo';
 import { Search, Menu, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { FadeContent, RECUT_FADE_PRESETS } from '@/shared/ui';
 
 export function MagnificNav() {
   const { translate } = useLandingLanguage();
@@ -29,23 +30,6 @@ export function MagnificNav() {
 
   return (
     <div className="sticky top-0 z-50 w-full">
-      {/* 01. Top Announcement Bar */}
-      <aside
-        aria-label={translate("Announcement")}
-        className="relative flex min-h-[52px] w-full items-center justify-between gap-3 bg-black py-1 px-4 text-center border-b border-white/[0.06]"
-      >
-        <a
-          href="https://www.freepik.com"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#FE2C55] hover:text-[#ff3399] transition-colors group sm:mx-auto sm:px-24"
-        >
-          <span>{translate("Freepik is now Magnific")}</span>
-          
-        </a>
-        <div className="shrink-0 sm:absolute sm:right-4"><LandingLanguageSwitcher /></div>
-      </aside>
-
       {/* 02. Main Header Navbar */}
       <header
         role="banner"
@@ -55,9 +39,13 @@ export function MagnificNav() {
             : 'bg-black/30 backdrop-blur-md border-b border-white/[0.06]'
         }`}
       >
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 xl:px-12 h-16 flex items-center justify-between">
+        <FadeContent
+          {...RECUT_FADE_PRESETS.navBar}
+          data-fade-zone="landing-nav"
+          className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 md:px-8 xl:px-12 h-16 flex items-center justify-between gap-2"
+        >
           {/* Left: Logo & Desktop Links */}
-          <div className="flex items-center gap-4 sm:gap-6 xl:gap-8 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-4 xl:gap-4 min-w-0">
             {/* Mobile Hamburger Toggle */}
             <button
               type="button"
@@ -69,15 +57,15 @@ export function MagnificNav() {
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
 
-            {/* Magnific Logo */}
-            <a href="#top" className="flex items-center shrink-0">
+            {/* Brand Wordmark */}
+            <a href="#top" aria-label="ReCut" className="flex items-center shrink-0">
               <MagnificLogo size="md" />
             </a>
 
             {/* Desktop Navigation Links */}
             <nav
               aria-label={translate("Main Navigation")}
-              className="hidden xl:flex items-center gap-3.5 xl:gap-6 2xl:gap-8 text-sm xl:text-base font-normal text-white"
+              className="hidden xl:flex items-center gap-4 2xl:gap-6 text-sm font-normal text-white"
             >
               <a
                 href="#creative-suite"
@@ -102,13 +90,13 @@ export function MagnificNav() {
             </nav>
           </div>
 
-          {/* Right: Search + Login + Signup */}
-          <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 shrink-0">
+          {/* Right: Search + Language + Login + Signup */}
+          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3 xl:gap-4 shrink-0">
             {/* Desktop Search / Prompt Pill */}
             <button
               type="button"
               onClick={() => {}}
-              className="hidden md:flex items-center gap-2 h-9 xl:h-10 px-3 xl:px-4 rounded-lg border border-white/15 bg-white/5 text-zinc-300 text-xs xl:text-sm hover:border-white/30 hover:bg-white/10 transition-all cursor-text w-[130px] lg:w-[155px] xl:w-[190px]"
+              className="hidden md:flex xl:hidden 2xl:flex items-center gap-2 h-9 xl:h-10 px-3 xl:px-4 rounded-lg border border-white/15 bg-white/5 text-zinc-300 text-xs xl:text-sm hover:border-white/30 hover:bg-white/10 transition-all cursor-text w-[130px] lg:w-[155px] xl:w-[190px]"
             >
               <Search className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-zinc-400 shrink-0" />
               <span className="text-zinc-400 font-normal truncate">{translate("Search or create")}</span>
@@ -118,10 +106,12 @@ export function MagnificNav() {
             <button
               type="button"
               aria-label={translate("Search")}
-              className="md:hidden p-2 text-white hover:text-zinc-300"
+              className="hidden sm:inline-flex md:hidden p-2 text-white hover:text-zinc-300"
             >
               <Search className="w-5 h-5" />
             </button>
+
+            <LandingLanguageSwitcher />
 
             {/* Log in */}
             <Link
@@ -132,13 +122,13 @@ export function MagnificNav() {
             {/* Sign up / Mobile Log in Button */}
             <Link
               to="/auth"
-              className="bg-white text-black font-semibold text-xs xl:text-sm px-3.5 xl:px-4 py-2 rounded-lg hover:bg-white/90 active:scale-[0.98] transition-all shadow-sm whitespace-nowrap"
+              className="bg-white text-black font-semibold text-xs xl:text-sm px-2 sm:px-3.5 xl:px-4 py-2 rounded-lg hover:bg-white/90 active:scale-[0.98] transition-all shadow-sm whitespace-nowrap"
             >
               <span className="hidden sm:inline">{translate("Sign up")}</span>
               <span className="sm:hidden">{translate("Log in")}</span>
             </Link>
           </div>
-        </div>
+        </FadeContent>
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (

@@ -58,16 +58,25 @@ import {
   getExportableAssets,
   ZIP_EXPORT_CAPABILITY,
 } from '../services/export-service';
-import { useDesignGenerationStore } from '../store/useDesignGenerationStore';
+import { useStudio as useDesignGenerationStore } from '../store/studio-context';
 import { CampaignImageLightbox } from './CampaignImageLightbox';
 import { SocialPostPreview } from './SocialPostPreview';
 
+import { LiveExportDialog, LiveImageReview, type DeliveryActions } from './LiveDeliveryControls';
+import { pending, published } from '../services/live/asset-access';
+import type { LiveArtifactViewState } from '../services/live/response-mapper';
+
 export interface CampaignProductionStepLiveMode {
+  readonly actions: DeliveryActions | null;
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly states: Record<string, LiveArtifactViewState>;
   readonly isBackendMode: boolean;
   readonly liveBanner: ReactNode;
   readonly liveAssets: CampaignAsset[];
   readonly liveSnapshot: CampaignInputSnapshot | null;
   readonly liveProgress: DerivedGenerationProgress;
+  readonly cancelling: boolean;
   readonly onCancelLiveJob: () => void;
 }
 
@@ -182,7 +191,27 @@ export function CampaignProductionStep({
   const selectedAssetId = useDesignGenerationStore((s) => s.selectedAssetId);
   const rawViewMode = useDesignGenerationStore((s) => s.productionViewMode);
   const inspectorTab = useDesignGenerationStore((s) => s.inspectorTab);
-  const marketingContent = useDesignGenerationStore((s) => s.marketingContent);
+  const savedMockCopy = useDesignGenerationStore((s) => s.marketingContent);
+  const actions = liveMode?.actions;
+  const serverCopy = actions?.delivery.content;
+  const marketingContent = useMemo(() => serverCopy
+    ? { ...serverCopy, isMockDefault: false } : savedMockCopy, [savedMockCopy, serverCopy]);
+  const copyEnabled = snapshot?.includeMarketingContent ?? spec.includeMarketingContent;
+  const [editingVersion, setEditingVersion] = useState(0);
+  const currentVersion = (id: string) => {
+    const slot = actions?.delivery.assets.find(item => item.id === id);
+    return slot ? published(slot) : null;
+  };
+  const canDownload = (asset: CampaignAsset) => !liveMode || Boolean(currentVersion(asset.id));
+  const isSelectedForExport = (asset: CampaignAsset) => {
+    const version = currentVersion(asset.id);
+    return actions ? !!version && !actions.excluded.has(version.id) : asset.includedInExport;
+  };
+  const toggleExport = (id: string, checked: boolean) => {
+    if (!liveMode) return toggleAssetExportInclusion(id, checked);
+    const version = currentVersion(id);
+    if (version) actions?.choose(version.id, checked);
+  };
   const regeneratingMarketing = useDesignGenerationStore(
     (s) => s.regeneratingMarketing,
   );
@@ -232,6 +261,7 @@ export function CampaignProductionStep({
   );
 
   useEffect(() => {
+    if (editingMarketing) return;
     setHeadlineDraft(marketingContent.headline);
     setCaptionDraft(marketingContent.caption);
     setCtaDraft(marketingContent.cta);
@@ -242,13 +272,15 @@ export function CampaignProductionStep({
     marketingContent.cta,
     marketingContent.hashtags,
     marketingContent.version,
+    editingMarketing,
   ]);
 
   const storeProgress = useMemo(() => deriveGenerationProgress(storeAssets), [storeAssets]);
   const progress = isBackendMode ? liveMode!.liveProgress : storeProgress;
   const exportableAssets = useMemo(
-    () => (isBackendMode ? [] : getExportableAssets(assets)),
-    [assets, isBackendMode],
+    () => actions ? assets.filter(asset => actions.delivery.assets.some(slot =>
+      slot.id === asset.id && slot.current && actions.selection.assetVersionIds.includes(slot.current.id))) : getExportableAssets(assets),
+    [assets, actions],
   );
 
   const previewableAssets = useMemo(
@@ -335,6 +367,19 @@ export function CampaignProductionStep({
   );
 
   const handleSaveMarketingContent = () => {
+    if (isBackendMode) {
+      const fields = { headline: headlineDraft.trim(), caption: captionDraft.trim(), cta: ctaDraft.trim(), hashtags: parsedHashtagsDraft };
+      if (!fields.headline || !fields.caption || !fields.cta || fields.headline.length > 120 || fields.caption.length > 2200
+        || fields.cta.length > 160 || fields.hashtags.length > 15 || new Set(fields.hashtags).size !== fields.hashtags.length
+        || fields.hashtags.some(tag => tag.length > 40 || !/^#[\p{L}\p{M}0-9_]+$/u.test(tag))) {
+        toast.error('Kiểm tra tiêu đề, nội dung, CTA và tối đa 15 hashtag khác nhau.');
+        return;
+      }
+      void actions?.saveCopy(fields, editingVersion).then(ok => {
+        if (ok) { setEditingMarketing(false); toast.success('Đã lưu nội dung quảng cáo.'); }
+      });
+      return;
+    }
     updateMarketingContent({
       headline: headlineDraft.trim(),
       caption: captionDraft.trim(),
@@ -366,6 +411,11 @@ export function CampaignProductionStep({
 
   const handleSingleAssetDownload = (asset: CampaignAsset) => {
     if (!snapshot) return;
+    if (liveMode) {
+      const version = currentVersion(asset.id);
+      if (version) void actions?.download(version.id, 'image');
+      return;
+    }
     const result = downloadAssetImage(asset, snapshot.campaignName);
     if (result.ok) {
       toast.success(`Đã tải ảnh xuống: ${result.filename}`);
@@ -395,7 +445,10 @@ export function CampaignProductionStep({
     }
   }, []);
 
-  if (!snapshot || assets.length === 0) {
+  if (isBackendMode && !snapshot) {
+    return <div className="p-5" role="status">{liveMode?.liveBanner}Đang đồng bộ bộ ảnh trên máy chủ…</div>;
+  }
+  if (!snapshot || (!isBackendMode && assets.length === 0)) {
     return (
       <div
         data-testid="step-campaign-empty"
@@ -508,7 +561,7 @@ export function CampaignProductionStep({
                 {progress.status === 'generating' || progress.status === 'queued'
                   ? 'Đang tạo ảnh…'
                   : progress.status === 'completed'
-                    ? 'Hoàn thành chiến dịch'
+                    ? isBackendMode && actions?.delivery.outcome !== 'COMPLETED' ? 'Đã xử lý ảnh' : 'Hoàn thành chiến dịch'
                     : progress.status === 'partial'
                       ? 'Hoàn thành một phần'
                       : progress.status === 'failed'
@@ -525,6 +578,7 @@ export function CampaignProductionStep({
                 variant="outline"
                 size="sm"
                 data-testid="cancel-generation-button"
+                disabled={liveMode?.cancelling}
                 onClick={() => {
                   if (isBackendMode) {
                     liveMode!.onCancelLiveJob();
@@ -643,6 +697,8 @@ export function CampaignProductionStep({
                             alt={`${asset.title} — ${snapshot.product.name}`}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                           />
+                        ) : asset.status === 'completed' ? (
+                          <div className="flex h-full items-center justify-center text-xs" role="status">Đang tải ảnh…</div>
                         ) : asset.status === 'generating' ? (
                           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
                             <Loader2 className="h-6 w-6 animate-spin text-foreground" />
@@ -727,31 +783,33 @@ export function CampaignProductionStep({
                         </div>
                         <Switch
                           data-testid={`gallery-export-switch-${asset.roleId}`}
-                          disabled={isBackendMode}
-                          checked={isBackendMode ? false : asset.includedInExport}
+                          disabled={!canDownload(asset)}
+                          checked={isSelectedForExport(asset)}
                           onCheckedChange={(checked) =>
-                            toggleAssetExportInclusion(asset.id, checked)
+                            toggleExport(asset.id, checked)
                           }
                           aria-label={`Chọn ${asset.title} để xuất`}
                           className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
                         />
                       </div>
 
+                      {actions?.delivery.assets.some(slot => slot.id === asset.id && pending(slot)) && (
+                        <Button variant="outline" size="sm" onClick={() => { selectAsset(asset.id); setInspectorTab('asset');
+                          document.getElementById('design-review-area')?.scrollIntoView({ block: 'nearest' }); }}>
+                          Chờ duyệt · Xem phiên bản
+                        </Button>
+                      )}
                       <div className="flex items-center gap-1.5 border-t border-border/60 pt-2.5">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           data-testid={`gallery-regenerate-${asset.roleId}`}
-                          disabled={isBackendMode || isGeneratingCampaign || asset.status === 'generating'}
-                          title={
-                            isBackendMode
-                              ? 'Tạo lại từng ảnh sẽ được bật khi API backend tương ứng sẵn sàng.'
-                              : undefined
-                          }
+                          disabled={!!liveMode?.busy || isGeneratingCampaign || asset.status === 'generating'}
                           onClick={() => {
                             selectAsset(asset.id);
-                            void regenerateAsset(asset.id);
+                            if (liveMode) void actions?.regenerate(asset.id);
+                            else void regenerateAsset(asset.id);
                           }}
                           className="h-7 flex-1 gap-1.5 rounded-lg px-2.5 text-[11px] font-medium"
                         >
@@ -771,7 +829,7 @@ export function CampaignProductionStep({
                           variant="outline"
                           size="sm"
                           data-testid={`gallery-download-${asset.roleId}`}
-                          disabled={!canPreview}
+                          disabled={!canPreview || !canDownload(asset)}
                           onClick={() => handleSingleAssetDownload(asset)}
                           aria-label={`Tải ảnh xuống: ${asset.title}`}
                           title={`Tải ảnh xuống: ${asset.title}`}
@@ -792,13 +850,15 @@ export function CampaignProductionStep({
         {productionViewMode === 'post-preview' && (
           <SocialPostPreview
             snapshot={snapshot}
-            assets={assets}
+            assets={isBackendMode ? assets.filter(canDownload) : assets}
             marketingContent={liveMarketingPreview}
-            includeMarketingContent={spec.includeMarketingContent}
+            includeMarketingContent={copyEnabled && (!isBackendMode || Boolean(actions?.copy) || editingMarketing)}
+            canEdit={!isBackendMode || copyEnabled}
             onCopyCaption={() => void handleCopyMarketing()}
             copiedJustNow={copiedJustNow}
             onEditCopy={() => {
               setInspectorTab('marketing');
+              setEditingVersion(marketingContent.version);
               setEditingMarketing(true);
             }}
           />
@@ -807,6 +867,7 @@ export function CampaignProductionStep({
 
       {/* RIGHT PANEL: Asset Inspector & Editorial Marketing Copy */}
       <aside
+        id="design-review-area"
         aria-label="Chi tiết ảnh và nội dung quảng cáo"
         className="w-full shrink-0 border-t border-border/80 bg-card lg:w-[310px] lg:border-l lg:border-t-0 xl:w-[350px]"
       >
@@ -912,6 +973,8 @@ export function CampaignProductionStep({
                 </div>
               )}
 
+              {actions && liveMode && <LiveImageReview key={activeAsset.id} actions={actions} slotId={activeAsset.id}
+                states={liveMode.states} busy={liveMode.busy} />}
               {/* Essential Technical Specs */}
               <dl className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-raised p-3 text-xs">
                 <div>
@@ -937,7 +1000,7 @@ export function CampaignProductionStep({
                   <dd className="mt-0.5 font-semibold text-foreground">
                     {activeAsset.status !== 'completed'
                       ? 'Đang chờ'
-                      : activeAsset.includedInExport
+                      : isSelectedForExport(activeAsset)
                         ? 'Đã chọn'
                         : 'Bỏ chọn'}
                   </dd>
@@ -986,10 +1049,10 @@ export function CampaignProductionStep({
                 <Switch
                   id="asset-export-toggle"
                   data-testid="asset-export-toggle"
-                  disabled={isBackendMode}
-                  checked={isBackendMode ? false : activeAsset.includedInExport}
+                  disabled={!canDownload(activeAsset)}
+                  checked={isSelectedForExport(activeAsset)}
                   onCheckedChange={(checked) =>
-                    toggleAssetExportInclusion(activeAsset.id, checked)
+                    toggleExport(activeAsset.id, checked)
                   }
                   className="data-[state=checked]:bg-foreground data-[state=unchecked]:bg-surface-interactive"
                 />
@@ -1003,9 +1066,9 @@ export function CampaignProductionStep({
               </p>
               <div className="space-y-1 text-foreground-secondary">
                 <p>
-                  <span className="text-muted-foreground">Sản phẩm:</span>{' '}
+                  <span className="text-muted-foreground">{isBackendMode ? 'Chiến dịch:' : 'Sản phẩm:'}</span>{' '}
                   <strong className="font-semibold text-foreground">
-                    {snapshot.product.brand} {snapshot.product.name}
+                    {isBackendMode ? snapshot.campaignName : snapshot.product.brand + ' ' + snapshot.product.name}
                   </strong>
                 </p>
                 <p>
@@ -1017,7 +1080,7 @@ export function CampaignProductionStep({
                 <p>
                   <span className="text-muted-foreground">Hình ảnh sản phẩm:</span>{' '}
                   <span className="tabular-nums font-medium text-foreground">
-                    {snapshot.referenceCount} ảnh
+                    {isBackendMode ? 'Theo hồ sơ khi tạo' : snapshot.referenceCount + ' ảnh'}
                   </span>
                 </p>
               </div>
@@ -1032,7 +1095,16 @@ export function CampaignProductionStep({
             data-testid="marketing-content-panel"
             className="flex flex-col space-y-4 p-4"
           >
-            {!spec.includeMarketingContent ? (
+            {isBackendMode && !copyEnabled ? (
+              <p className="text-sm text-muted-foreground">Chiến dịch này không yêu cầu nội dung quảng cáo.</p>
+            ) : isBackendMode && !serverCopy && !editingMarketing ? (
+              <div className="space-y-3 text-sm">
+                <p>{['RUNNING', 'QUEUED'].includes(actions?.delivery.contentStatus ?? '') ?
+                  'Đang soạn nội dung…' : 'Chưa có nội dung. Các ảnh đã duyệt vẫn có thể xuất riêng.'}</p>
+                <Button disabled={liveMode?.busy} onClick={() => void actions?.regenerateCopy()}>Tạo lại nội dung</Button>
+                <Button variant="outline" disabled={liveMode?.busy} onClick={() => { setEditingVersion(0); setEditingMarketing(true); }}>Viết nội dung</Button>
+              </div>
+            ) : !copyEnabled ? (
               <div className="rounded-xl border border-dashed border-border-strong bg-surface-raised p-4 text-center">
                 <p className="text-xs font-semibold text-foreground">
                   Nội dung quảng cáo đang tắt
@@ -1072,6 +1144,8 @@ export function CampaignProductionStep({
                   </span>
                 </div>
 
+                {isBackendMode && editingMarketing && editingVersion !== marketingContent.version &&
+                  <p role="alert">Đã có phiên bản mới. Bản sửa của bạn vẫn còn ở đây. Hãy sao chép trước khi hủy chỉnh sửa.</p>}
                 {!editingMarketing ? (
                   <div className="space-y-3.5">
                     <div className="space-y-3 rounded-xl border border-border bg-surface-raised p-4">
@@ -1128,7 +1202,7 @@ export function CampaignProductionStep({
                         variant="secondary"
                         size="sm"
                         data-testid="marketing-edit-button"
-                        onClick={() => setEditingMarketing(true)}
+                        onClick={() => { setEditingVersion(marketingContent.version); setEditingMarketing(true); }}
                         title="Chỉnh sửa nội dung"
                         className="h-8 gap-1.5 rounded-lg px-2 text-xs font-semibold"
                       >
@@ -1160,9 +1234,10 @@ export function CampaignProductionStep({
                         variant="outline"
                         size="sm"
                         data-testid="marketing-regenerate-button"
-                        disabled={regeneratingMarketing}
+                        disabled={regeneratingMarketing || liveMode?.busy}
                         title="Tạo lại nội dung"
                         onClick={() => {
+                          if (liveMode) { void actions?.regenerateCopy(); return; }
                           void regenerateMarketingCopy().then(() => {
                             toast.success('Đã tạo phiên bản nội dung quảng cáo mới.');
                           });
@@ -1177,7 +1252,7 @@ export function CampaignProductionStep({
                         <span className="truncate">Tạo lại</span>
                       </Button>
 
-                      <Button
+                      {!isBackendMode && <Button
                         type="button"
                         variant="ghost"
                         size="sm"
@@ -1191,7 +1266,7 @@ export function CampaignProductionStep({
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span className="truncate">Khôi phục mẫu</span>
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                 ) : (
@@ -1268,7 +1343,7 @@ export function CampaignProductionStep({
                         variant="secondary"
                         size="sm"
                         data-testid="marketing-save-button"
-                        disabled={!marketingDirty}
+                        disabled={!marketingDirty || liveMode?.busy || (isBackendMode && editingVersion !== marketingContent.version)}
                         onClick={handleSaveMarketingContent}
                         className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
                       >
@@ -1305,11 +1380,14 @@ export function CampaignProductionStep({
         productName={`${snapshot.product.brand} ${snapshot.product.name}`.trim()}
         themeDisplayName={snapshot.themeDisplayName}
         onChangePreviewAsset={setPreviewAssetId}
+        canDownload={canDownload}
         onDownloadAsset={handleSingleAssetDownload}
         onRestoreFocus={handleRestoreLightboxFocus}
       />
 
       {/* EXPORT CAMPAIGN DIALOG */}
+      {liveMode ? actions && <LiveExportDialog open={exportDialogOpen} onOpenChange={onExportDialogOpenChange}
+        actions={actions} assets={assets} busy={liveMode.busy} error={liveMode.error} /> :
       <Dialog open={exportDialogOpen} onOpenChange={onExportDialogOpenChange}>
         <DialogContent
           data-testid="export-campaign-dialog"
@@ -1476,7 +1554,7 @@ export function CampaignProductionStep({
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </div>
   );
 }

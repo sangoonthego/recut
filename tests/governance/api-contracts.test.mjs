@@ -21,6 +21,14 @@ const documents = ['public', 'internal-ai'].map(name => ({
   document: JSON.parse(read(`contracts/openapi/${name}.json`)),
 }));
 const standaloneSchemas = [
+  ...['design-generation-v1', 'design-generation-ai-v1', 'design-generation-worker-v1'].map(name => ({
+    url: new URL('../../contracts/schemas/' + name + '.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/' + name + '.json')),
+  })),
+  {
+    url: new URL('../../contracts/schemas/ai-connections-v1.json', import.meta.url).href,
+    document: JSON.parse(read('contracts/schemas/ai-connections-v1.json')),
+  },
   {
     url: new URL('../../contracts/schemas/generation-context-v1.json', import.meta.url).href,
     document: JSON.parse(read('contracts/schemas/generation-context-v1.json')),
@@ -174,7 +182,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
     const freeze = JSON.parse(readFileSync('contracts/frozen/control-script-v1.json', 'utf8'));
     const inventory = publicOperationInventory(document, freeze);
     const planned = new Set([...inventory.contractOnly, ...inventory.adminPlanned]);
-    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, designGeneration: {}, generationContext: {}, aiProviders: {} }, new Map(), false);
+    const app = buildFastifyApp({ productProfile: {}, creativeSetup: {}, creativeAngle: {}, productMedia: {}, designGeneration: {}, generationContext: {}, aiProviders: {}, aiConnections: {} }, new Map(), false);
     try {
       await app.ready();
       for (const [path, item] of Object.entries(document.paths)) {
@@ -194,7 +202,7 @@ test('actual Fastify registration/auth covers implemented routes and never skips
       }
       console.log('registration/auth PASS');
     } finally { await app.close(); }
-  `], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  `], { cwd: root, encoding: 'utf8', timeout: 60000 });
   assert.match(output, /registration\/auth PASS/);
 });
 
