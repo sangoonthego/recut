@@ -31,8 +31,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import type {
+  DesignProfileFieldChangesDto,
+  DesignProfileRevisionResultDto,
+} from '@/api/design-generation';
+import type { PendingUploadPreview } from '../hooks/use-design-draft';
 import { validateProductStep } from '../model/planner';
-import type { ProductReference } from '../model/types';
+import type { ProductReference, ProductStepValidation } from '../model/types';
 import type { ConfirmedProfileMeta } from '../services/live/profile-sync';
 import { useStudio as useDesignGenerationStore } from '../store/studio-context';
 import { type AddFilesOutcome } from '../store/useDesignGenerationStore';
@@ -59,11 +64,24 @@ export interface ProductReferenceStepLiveMode {
   readonly confirmedProfileMeta?: ConfirmedProfileMeta | null;
   readonly hasError?: boolean;
   readonly editedSinceConfirm?: boolean;
+  readonly revisionSuccessMessage?: string | null;
+  readonly reanalysisRequirement?: {
+    readonly reason: string;
+    readonly pendingChanges: DesignProfileFieldChangesDto;
+  } | null;
   readonly actionLabel: string;
   readonly onAnalyze: () => void;
+  readonly onReviseProfile?: (
+    changes: DesignProfileFieldChangesDto,
+  ) => Promise<DesignProfileRevisionResultDto | undefined>;
+  readonly onApplyChangesAndReanalyze?: (changes: DesignProfileFieldChangesDto) => Promise<void> | void;
+  readonly onDismissReanalysisRequirement?: () => void;
+  readonly onDismissRevisionSuccess?: () => void;
   readonly onEdit: () => void;
   readonly changeReference: (id: string, remove: boolean) => void;
   readonly onUploadFiles: (files: File[]) => Promise<AddFilesOutcome>;
+  readonly pendingUploads?: readonly PendingUploadPreview[];
+  readonly onRemovePendingUpload?: (id: string) => void;
 }
 
 export interface ProductReferenceStepProps {
@@ -102,10 +120,21 @@ export function ProductReferenceStep({
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [previewRef, setPreviewRef] = useState<ProductReference | null>(null);
 
-  const validation = useMemo(
-    () => validateProductStep(product, references),
-    [product, references],
-  );
+  const pendingUploads = liveMode?.pendingUploads ?? [];
+  const totalSelectedCount = references.length + pendingUploads.length;
+
+  const validation = useMemo<ProductStepValidation>(() => {
+    const base = validateProductStep(product, references);
+    if (references.length === 0 && pendingUploads.length > 0) {
+      const restErrors: ProductStepValidation['errors'] = { ...base.errors };
+      delete restErrors.references;
+      return {
+        canContinue: Object.keys(restErrors).length === 0,
+        errors: restErrors,
+      };
+    }
+    return base;
+  }, [product, references, pendingUploads.length]);
 
   const handleIncomingFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -311,7 +340,7 @@ export function ProductReferenceStep({
         <section aria-label="Hình ảnh sản phẩm">
           {activeScanner ? (
             activeScanner
-          ) : references.length === 0 ? (
+          ) : totalSelectedCount === 0 ? (
             <div
               data-testid="reference-empty-state"
               className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 py-10 text-center"
@@ -482,6 +511,42 @@ export function ProductReferenceStep({
                 );
               })}
 
+              {/* Client-side selected files awaiting server upload (honestly badged, never claimed persisted) */}
+              {pendingUploads.map((item) => (
+                <article
+                  key={item.id}
+                  data-testid={`pending-upload-card-${item.name}`}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-dashed border-primary/45 bg-card"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-white dark:bg-[#171717]">
+                    <div className="flex h-full w-full items-center justify-center p-2">
+                      <img
+                        src={item.previewUrl}
+                        alt={item.name}
+                        className="max-h-full max-w-full rounded-md object-contain"
+                      />
+                    </div>
+                    <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-md border border-primary/35 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                      Chờ tải lên
+                    </span>
+                    {liveMode?.onRemovePendingUpload && !liveMode.busy && (
+                      <button
+                        type="button"
+                        onClick={() => liveMode.onRemovePendingUpload?.(item.id)}
+                        aria-label={`Gỡ ảnh chờ tải lên ${item.name}`}
+                        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-black/70 text-white hover:bg-black/90 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/70 px-3 py-2 text-[11px]">
+                    <span className="truncate font-medium text-foreground">{item.name}</span>
+                    <span className="shrink-0 text-[10px] text-primary">Chưa lưu</span>
+                  </div>
+                </article>
+              ))}
+
               {/* Matching Gallery Upload Tile */}
               <button
                 type="button"
@@ -502,13 +567,32 @@ export function ProductReferenceStep({
             </div>
           )}
 
-          {!activeScanner && references.length > 0 && (
-            <p
-              data-testid="reference-count-badge"
-              className="mt-2.5 text-xs font-medium tabular-nums text-muted-foreground"
-            >
-              Đã tải lên {references.length} ảnh
-            </p>
+          {!activeScanner && totalSelectedCount > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <p
+                data-testid="reference-count-badge"
+                className="text-xs font-medium tabular-nums text-muted-foreground"
+              >
+                {references.length > 0 && pendingUploads.length > 0
+                  ? `Đã tải lên ${references.length} ảnh · ${pendingUploads.length} ảnh chờ tải lên`
+                  : pendingUploads.length > 0
+                    ? `Đã chọn ${pendingUploads.length} ảnh (chờ tải lên — điền Thương hiệu, Danh mục và Tên sản phẩm rồi bấm Phân tích sản phẩm)`
+                    : `Đã tải lên ${references.length} ảnh`}
+              </p>
+              {liveMode?.isBackendMode && pendingUploads.length > 0 && validation.canContinue && !liveMode.busy && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="upload-pending-files-button"
+                  onClick={() => void liveMode.onUploadFiles([])}
+                  className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+                >
+                  <Upload className="h-3 w-3" aria-hidden="true" />
+                  Tải ngay {pendingUploads.length} ảnh lên máy chủ
+                </Button>
+              )}
+            </div>
           )}
         </section>
 
@@ -525,9 +609,15 @@ export function ProductReferenceStep({
           confirmedProfileMeta={liveMode?.confirmedProfileMeta ?? null}
           hasError={Boolean(liveMode?.hasError)}
           editedSinceConfirm={Boolean(liveMode?.editedSinceConfirm)}
+          revisionSuccessMessage={liveMode?.revisionSuccessMessage ?? null}
+          reanalysisRequirement={liveMode?.reanalysisRequirement ?? null}
           analysisNotice={analysisNotice}
           reviewSlot={liveMode?.review ?? null}
           onAnalyze={() => (liveMode ? liveMode.onAnalyze() : void analyzeProductMock())}
+          onReviseProfile={liveMode?.onReviseProfile}
+          onApplyChangesAndReanalyze={liveMode?.onApplyChangesAndReanalyze}
+          onDismissReanalysisRequirement={liveMode?.onDismissReanalysisRequirement}
+          onDismissRevisionSuccess={liveMode?.onDismissRevisionSuccess}
           onDismissAnalysisNotice={dismissAnalysisNotice}
           onUpdateProduct={updateProduct}
           onAddBenefit={handleAddBenefit}
@@ -561,7 +651,7 @@ export function ProductReferenceStep({
                     : 'Sản phẩm đã sẵn sàng'}
                 </span>
                 <span className="hidden sm:inline text-muted-foreground">
-                  · {references.length} ảnh · {product.brand} {product.name}
+                  · {totalSelectedCount} ảnh · {product.brand} {product.name}
                 </span>
               </>
             ) : (

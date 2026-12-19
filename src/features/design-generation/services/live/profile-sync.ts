@@ -1,6 +1,7 @@
 import type {
   DesignCampaignDto,
   DesignDecisionDto,
+  DesignProfileRevisionResultDto,
   ProductDto,
   ProductProfileDto,
 } from '@/api/design-generation';
@@ -208,6 +209,85 @@ export function mapPersistedProfileToProduct(
       confirmedAt: profile.confirmedAt,
     },
   };
+}
+
+/**
+ * Hydrates Product Information directly from the authoritative backend
+ * `POST /api/v1/design-campaigns/{campaignId}/profile-revisions` response.
+ */
+export function mapRevisionResultToProduct(
+  result: DesignProfileRevisionResultDto,
+): ResolvedConfirmedProduct {
+  const { approvedFacts, profile } = result;
+  const canonicalCategory: CanonicalProductCategory = isCanonicalCategory(approvedFacts.category)
+    ? approvedFacts.category
+    : inferCanonicalCategory(approvedFacts.category);
+  const rawType = approvedFacts.productType?.trim() || '';
+  const productType = rawType && !isCanonicalCategory(rawType) ? rawType : null;
+
+  return {
+    canonicalCategory,
+    productType,
+    productPatch: {
+      name: approvedFacts.name.trim(),
+      brand: approvedFacts.brand.trim(),
+      category: productType ?? canonicalCategory,
+      description: approvedFacts.summary.trim(),
+      benefits: dedupeTrimmed(approvedFacts.benefits ?? []),
+      confirmed: true,
+      confirmedAt: profile.confirmedAt,
+    },
+  };
+}
+
+export type IdentityDiscrepancyStatus = 'match' | 'conflict' | null;
+
+function normalizeIdentityText(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Compares an AI-observed identity fact against user-provided Brand / Product Name / Category.
+ * Never flags missing or empty values as a conflict; never mutates user input.
+ */
+export function detectIdentityDiscrepancy(
+  fact: { readonly field: string; readonly value: string },
+  userProduct?: Pick<DesignProductProfile, 'brand' | 'name' | 'category'> | null,
+): { readonly status: IdentityDiscrepancyStatus; readonly userValue: string | null } {
+  if (!userProduct) return { status: null, userValue: null };
+  const observed = fact.value.trim();
+  if (!observed) return { status: null, userValue: null };
+
+  if (fact.field === 'brand') {
+    const userBrand = userProduct.brand.trim();
+    if (!userBrand) return { status: null, userValue: null };
+    return {
+      status: normalizeIdentityText(observed) === normalizeIdentityText(userBrand) ? 'match' : 'conflict',
+      userValue: userBrand,
+    };
+  }
+
+  if (fact.field === 'name') {
+    const userName = userProduct.name.trim();
+    if (!userName) return { status: null, userValue: null };
+    return {
+      status: normalizeIdentityText(observed) === normalizeIdentityText(userName) ? 'match' : 'conflict',
+      userValue: userName,
+    };
+  }
+
+  if (fact.field === 'category') {
+    const userCategory = userProduct.category.trim();
+    if (!userCategory) return { status: null, userValue: null };
+    const userCanonical = inferCanonicalCategory(userCategory);
+    const observedCanonical = inferCanonicalCategory(observed);
+    return {
+      status: userCanonical === observedCanonical ? 'match' : 'conflict',
+      userValue: `${CANONICAL_CATEGORY_LABELS[userCanonical]} (${userCanonical})`,
+    };
+  }
+
+  return { status: null, userValue: null };
 }
 
 /**

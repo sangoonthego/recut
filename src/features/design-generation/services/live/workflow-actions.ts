@@ -5,7 +5,10 @@ import {
   generateDesignCampaign,
   patchDesignDraft,
   readDesignCampaign,
+  reviseDesignProductProfile,
   type DesignDecisionDto,
+  type DesignProfileFieldChangesDto,
+  type DesignProfileRevisionResultDto,
   saveDesignProjectProduct,
   type DesignAcceptedDto,
   type DesignCampaignDto,
@@ -88,6 +91,28 @@ export async function confirmReviewedProduct(
   return confirmDesignProduct(draft.id, {
     expectedRevision: draft.revision, analysisId: analysis.id, decisions,
   }, key, signal);
+}
+
+export async function reviseLiveProductProfile(input: {
+  readonly campaign: DesignCampaignDto;
+  readonly baseProfileId: string;
+  readonly baseProfileVersion: number;
+  readonly changes: DesignProfileFieldChangesDto;
+  readonly idempotencyKey: string;
+  readonly signal?: AbortSignal;
+}): Promise<DesignProfileRevisionResultDto> {
+  return reviseDesignProductProfile(
+    input.campaign.draft.id,
+    {
+      expectedRevision: input.campaign.draft.revision,
+      baseProfileId: input.baseProfileId,
+      baseProfileVersion: input.baseProfileVersion,
+      confirm: true,
+      changes: input.changes,
+    },
+    input.idempotencyKey,
+    input.signal,
+  );
 }
 
 export function normalizeRequestedWireRoles(

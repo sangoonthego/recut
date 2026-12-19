@@ -103,10 +103,15 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     subject, projectId, generationId, step, includeContent: spec.includeMarketingContent,
   });
 
-  const productValidation = useMemo(
-    () => validateProductStep(product, references),
-    [product, references],
-  );
+  const productValidation = useMemo(() => {
+    const base = validateProductStep(product, references);
+    if (live.isBackendMode && references.length === 0 && live.pendingUploads.length > 0) {
+      const { references: _removed, ...restErrors } = base.errors;
+      void _removed;
+      return { canContinue: Object.keys(restErrors).length === 0, errors: restErrors };
+    }
+    return base;
+  }, [product, references, live.isBackendMode, live.pendingUploads.length]);
   const activeDraftTheme = useMemo(() => getCreativeThemeById(selectedThemeId), [selectedThemeId]);
 
   const canAccessDirection = live.isBackendMode
@@ -285,6 +290,12 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                   isBackendMode: true,
                   busy: live.busy || isRunning(live.analysisJob) || live.onHold,
                   onAnalyze: () => void live.analyze(),
+                  onReviseProfile: live.reviseProfile,
+                  onApplyChangesAndReanalyze: live.applyChangesAndReanalyze,
+                  onDismissReanalysisRequirement: live.clearReanalysisRequirement,
+                  onDismissRevisionSuccess: live.clearRevisionSuccessMessage,
+                  revisionSuccessMessage: live.revisionSuccessMessage,
+                  reanalysisRequirement: live.reanalysisRequirement,
                   onEdit: live.markEdited,
                   changeReference: live.changeReference,
                   needsReview: Boolean(live.analysis),
@@ -309,14 +320,14 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                     />
                   ) : undefined,
                   review: <>
-                    {live.retryFiles.length > 0 && <Button type="button" variant="outline" disabled={live.busy}
-                      onClick={() => void live.uploadFiles(live.retryFiles)}>Tải ảnh đã chọn ({live.retryFiles.length})</Button>}
                     {live.analysisJob && <JobActions live={live} analysis />}
                     {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis} busy={live.busy}
                       decisions={live.decisions} change={live.setDecisions} references={live.campaign.references}
-                      mediaStates={live.states} />}
+                      mediaStates={live.states} userProduct={product} />}
                   </>,
                   onUploadFiles: live.uploadFiles,
+                  pendingUploads: live.pendingUploads,
+                  onRemovePendingUpload: live.removePendingUpload,
                   liveBanner: (
                     <LiveProductStatusBar
                       uploadingCount={live.uploadingCount}

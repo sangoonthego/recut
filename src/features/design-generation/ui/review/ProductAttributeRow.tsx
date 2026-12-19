@@ -20,6 +20,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import type { DesignProductProfile } from '../../model/types';
+import { detectIdentityDiscrepancy } from '../../services/live/profile-sync';
 import {
   PRODUCT_FACT_LABELS,
   isCategoryEnumWarning,
@@ -33,6 +35,7 @@ export interface ProductAttributeRowProps {
   readonly decision: DesignDecisionDto | undefined;
   readonly isSelected: boolean;
   readonly busy: boolean;
+  readonly userProduct?: Pick<DesignProductProfile, 'brand' | 'name' | 'category'> | null;
   readonly onSelect: () => void;
   readonly onDecisionChange: (next: DesignDecisionDto) => void;
   readonly onOpenMobileEvidence?: () => void;
@@ -43,6 +46,7 @@ export function ProductAttributeRow({
   decision,
   isSelected,
   busy,
+  userProduct,
   onSelect,
   onDecisionChange,
   onOpenMobileEvidence,
@@ -120,6 +124,7 @@ export function ProductAttributeRow({
   const isIncompleteEdit = decision?.action === 'CORRECT' && decision.value.trim().length === 0;
   const isSkipped = decision?.action === 'REJECT';
   const categoryWarning = isCategoryEnumWarning(fact, decision);
+  const discrepancy = detectIdentityDiscrepancy(fact, userProduct);
 
   return (
     <div
@@ -163,6 +168,22 @@ export function ProductAttributeRow({
               {fact.origin === 'INFERRED' && (
                 <span className="inline-flex items-center rounded border border-warning/35 bg-warning/10 px-1.5 py-0 text-[10px] font-medium leading-4 text-warning">
                   Suy luận
+                </span>
+              )}
+              {discrepancy.status === 'match' && !isCorrected && !isSkipped && (
+                <span
+                  data-testid={`fact-user-match-${factId}`}
+                  className="inline-flex items-center rounded border border-success/35 bg-success/10 px-1.5 py-0 text-[10px] font-medium leading-4 text-success"
+                >
+                  Khớp thông tin đã nhập
+                </span>
+              )}
+              {discrepancy.status === 'conflict' && !isSkipped && !isCorrected && (
+                <span
+                  data-testid={`fact-user-conflict-badge-${factId}`}
+                  className="inline-flex items-center rounded border border-warning/45 bg-warning/15 px-1.5 py-0 text-[10px] font-medium leading-4 text-warning"
+                >
+                  Khác thông tin đã nhập
                 </span>
               )}
               {isCorrected && (
@@ -384,6 +405,40 @@ export function ProductAttributeRow({
               Giá trị chỉnh sửa không được để trống.
             </p>
           )}
+        </div>
+      )}
+
+      {/* Explicit identity discrepancy resolution when AI observation differs from user input */}
+      {discrepancy.status === 'conflict' && discrepancy.userValue && !editing && (
+        <div
+          role="status"
+          data-testid={`fact-user-conflict-${factId}`}
+          onClick={stop}
+          className="space-y-1.5 border-t border-warning/30 bg-warning/10 px-3 py-2 text-[11px]"
+        >
+          <div className="flex items-start gap-1.5 font-medium text-warning">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Thông tin trên ảnh khác với thông tin bạn đã nhập. Vui lòng kiểm tra lại.</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-foreground-secondary">
+            <span>
+              Bạn đã nhập: <strong className="text-foreground">{discrepancy.userValue}</strong>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              data-testid={`fact-keep-user-${factId}`}
+              onClick={(event) => {
+                stop(event);
+                handleSkip();
+              }}
+              className="h-6 border-warning/40 bg-card px-2 text-[11px] font-medium text-foreground hover:bg-surface-hover"
+            >
+              {isSkipped ? 'Đang giữ thông tin đã nhập' : 'Giữ thông tin đã nhập'}
+            </Button>
+          </div>
         </div>
       )}
 

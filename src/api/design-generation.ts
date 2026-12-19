@@ -6,6 +6,9 @@ export type DesignDraftDto = components['schemas']['DesignDraft'];
 export type DesignPatchDraftDto = components['schemas']['DesignPatchDraft'];
 export type DesignConfirmDto = components['schemas']['DesignConfirm'];
 export type DesignConfirmedDto = components['schemas']['DesignConfirmed'];
+export type DesignProfileFieldChangesDto = components['schemas']['DesignProfileFieldChanges'];
+export type DesignProfileRevisionInputDto = components['schemas']['DesignProfileRevisionInput'];
+export type DesignProfileRevisionResultDto = components['schemas']['DesignProfileRevisionResult'];
 export type DesignGenerateDto = components['schemas']['DesignGenerate'];
 export type DesignAcceptedDto = components['schemas']['DesignAccepted'];
 export type DesignJobDto = components['schemas']['DesignJob'];
@@ -96,6 +99,20 @@ export async function confirmDesignProduct(
   signal?: AbortSignal,
 ): Promise<DesignConfirmedDto> {
   return publicClient('post', '/api/v1/design-campaigns/{campaignId}/confirm', {
+    params: { campaignId },
+    body,
+    idempotencyKey,
+    signal,
+  });
+}
+
+export async function reviseDesignProductProfile(
+  campaignId: string,
+  body: DesignProfileRevisionInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignProfileRevisionResultDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/profile-revisions', {
     params: { campaignId },
     body,
     idempotencyKey,

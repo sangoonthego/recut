@@ -10,6 +10,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import type { DesignProductProfile } from '../model/types';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
 import { ProductAttributeGroup } from './review/ProductAttributeGroup';
 import { ProductAttributeRow, ProductMissingAttributeRow } from './review/ProductAttributeRow';
@@ -32,6 +33,7 @@ export interface LiveFactReviewProps {
   readonly change: (decisions: DesignDecisionDto[]) => void;
   readonly busy: boolean;
   readonly mediaStates?: Readonly<Record<string, LiveArtifactViewState>>;
+  readonly userProduct?: Pick<DesignProductProfile, 'brand' | 'name' | 'category'> | null;
 }
 
 export function LiveFactReview({
@@ -41,6 +43,7 @@ export function LiveFactReview({
   references,
   busy,
   mediaStates,
+  userProduct,
 }: LiveFactReviewProps) {
   const groups = useMemo(() => groupProductReviewItems(analysis), [analysis]);
   const progress = useMemo(() => computeReviewProgress(analysis, decisions), [analysis, decisions]);
@@ -143,6 +146,7 @@ export function LiveFactReview({
                           decision={decisionByFactId.get(fact.factId)}
                           isSelected={selection?.kind === 'fact' && selection.factId === fact.factId}
                           busy={busy}
+                          userProduct={userProduct}
                           onSelect={() => setRawSelection({ kind: 'fact', factId: fact.factId })}
                           onDecisionChange={updateDecision}
                           onOpenMobileEvidence={() => setMobileInspectorOpen(true)}

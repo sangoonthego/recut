@@ -53,7 +53,7 @@ export function LiveProductStatusBar(props: {
         </div>
       </div>
       <p className="text-muted-foreground">
-        Nhập thương hiệu, tên và danh mục, sau đó tải ảnh lên. Gỡ ảnh chỉ thay đổi lựa chọn của chiến dịch.
+        Bạn có thể chọn nhiều ảnh sản phẩm và điền thông tin cơ bản theo bất kỳ thứ tự nào — ảnh chờ sẽ tự động tải lên khi phân tích.
       </p>
       {props.uploadingCount > 0 && (
         <div role="status" className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
