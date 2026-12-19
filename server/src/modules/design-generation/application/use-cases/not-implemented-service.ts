@@ -34,6 +34,10 @@ export class NotImplementedDesignGenerationService implements DesignGenerationSe
     return notImplemented('confirmDesignProduct');
   }
 
+  async reviseDesignProductProfile(): ReturnType<DesignGenerationService['reviseDesignProductProfile']> {
+    return notImplemented('reviseDesignProductProfile');
+  }
+
   async generateDesignCampaign(): ReturnType<DesignGenerationService['generateDesignCampaign']> {
     return notImplemented('generateDesignCampaign');
   }

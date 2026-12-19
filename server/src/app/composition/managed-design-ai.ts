@@ -42,12 +42,50 @@ function projectInput(step: DesignCapability, request: StructuredProviderRequest
   return { ...common, concept: input.plan.concept, brandVoice: input.brandVoice };
 }
 
+function normalizeEvidenceEntries(
+  evidence: unknown,
+  unambiguousMediaId: string | null,
+): unknown {
+  if (!Array.isArray(evidence)) return evidence;
+  return evidence.map((entry) => {
+    if (typeof entry === 'string' && unambiguousMediaId) {
+      return { mediaId: unambiguousMediaId, observation: entry };
+    }
+    return entry;
+  });
+}
+
 function projectResult(step: DesignCapability, request: StructuredProviderRequest, result: Record<string, unknown>) {
   if (step === 'product_understanding') {
     const { analysisId, references } = request.input as ProductUnderstandingInput;
     const hashes = new Map(references.map(r => [r.mediaId, r.sha256]));
     if (!Array.isArray(result.references)) throw new DesignCapabilityError('BAD_OUTPUT', false, 'Missing image observations.');
-    return { ...result, analysisId, references: result.references.map(r => ({ ...r, sha256: hashes.get(r?.mediaId) })) };
+    // Only a single-reference analysis has a deterministic unambiguous mediaId for plain-string fact evidence.
+    // With multiple references, never fabricate or arbitrarily assign the first image.
+    const singleFactMediaId = references.length === 1 ? references[0].mediaId : null;
+    const normalizedFacts = Array.isArray(result.facts)
+      ? result.facts.map((fact) =>
+          fact && typeof fact === 'object'
+            ? {
+                ...(fact as Record<string, unknown>),
+                evidence: normalizeEvidenceEntries((fact as Record<string, unknown>).evidence, singleFactMediaId),
+              }
+            : fact,
+        )
+      : result.facts;
+    return {
+      ...result,
+      analysisId,
+      facts: normalizedFacts,
+      references: result.references.map((r) => {
+        const refMediaId = typeof r?.mediaId === 'string' && hashes.has(r.mediaId) ? r.mediaId : null;
+        return {
+          ...r,
+          evidence: normalizeEvidenceEntries(r?.evidence, refMediaId),
+          sha256: hashes.get(r?.mediaId),
+        };
+      }),
+    };
   }
   if (step === 'campaign_planner') {
     const { context, theme } = request.input as CampaignPlannerInput;

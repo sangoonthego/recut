@@ -14,6 +14,7 @@ import type {
   DesignGenerationService,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
+  ReviseDesignProductProfileInput,
 } from '../../../application/ports/service';
 
 const DESIGN_BODY_LIMIT_BYTES = 64 * 1024;
@@ -47,6 +48,8 @@ const validators = {
   DesignPatchDraft: compileComponent('DesignPatchDraft'),
   DesignAtRevision: compileComponent('DesignAtRevision'),
   DesignConfirm: compileComponent('DesignConfirm'),
+  DesignProfileRevisionInput: compileComponent('DesignProfileRevisionInput'),
+  DesignProfileRevisionResult: compileComponent('DesignProfileRevisionResult'),
   DesignGenerate: compileComponent('DesignGenerate'),
   DesignAssetCommand: compileComponent('DesignAssetCommand'),
   DesignReview: compileComponent('DesignReview'),
@@ -68,6 +71,7 @@ type ResponseSchemaName =
   | 'DesignDraft'
   | 'DesignAccepted'
   | 'DesignConfirmed'
+  | 'DesignProfileRevisionResult'
   | 'DesignJob'
   | 'DesignAsset'
   | 'DesignContent'
@@ -259,6 +263,24 @@ export function registerDesignGenerationRoutes(
           service.confirmDesignProduct(request.ownerUserId, campaignId, key, body),
         );
         return sendJson(reply, 200, 'DesignConfirmed', confirmed);
+      },
+    );
+
+    app.post<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/profile-revisions',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const key = assertIdempotencyKey(request);
+        assertJsonContentType(request);
+        const body = validateBody<ReviseDesignProductProfileInput>(
+          validators.DesignProfileRevisionInput,
+          request.body,
+        );
+        const revised = await runCommand(() =>
+          service.reviseDesignProductProfile(request.ownerUserId, campaignId, key, body),
+        );
+        return sendJson(reply, 200, 'DesignProfileRevisionResult', revised);
       },
     );
 

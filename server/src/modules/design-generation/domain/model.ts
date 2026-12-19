@@ -330,6 +330,23 @@ export interface DesignBaseProduct {
   readonly updatedAt: string;
 }
 
+export interface DesignProfileFieldChanges {
+  readonly name?: string;
+  readonly brand?: string;
+  readonly category?: 'Skincare' | 'Cosmetics';
+  readonly productType?: string | null;
+  readonly summary?: string;
+  readonly benefits?: readonly string[];
+}
+
+export type ProfileRevisionClassification =
+  | 'TEXTUAL_CORRECTION'
+  | 'USER_ADDITION'
+  | 'NO_CHANGE'
+  | 'MATERIAL_IDENTITY_CHANGE';
+
+export type DesignProfileRevisionOutcome = 'REVISED' | 'NO_CHANGE' | 'REANALYSIS_REQUIRED';
+
 export interface DesignProductEvidence {
   readonly field: string;
   readonly value: string;

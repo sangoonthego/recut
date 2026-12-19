@@ -10,12 +10,15 @@ import type {
   DesignJobStage,
   DesignJobState,
   DesignOutcome,
+  DesignProfileFieldChanges,
   DesignProfilePin,
+  DesignProfileRevisionOutcome,
   DesignProgress,
   DesignRequestedRole,
   DesignReviewState,
   DesignSettings,
   DesignSlotState,
+  ProfileRevisionClassification,
 } from '../../domain/model';
 import type { OwnedProductMediaRecord } from './media';
 
@@ -182,6 +185,32 @@ export interface ConfirmDesignProductInput {
   readonly decisions: readonly DesignFactDecision[];
 }
 
+export interface ReviseDesignProductProfileInput {
+  readonly expectedRevision: number;
+  readonly baseProfileId: string;
+  readonly baseProfileVersion: number;
+  readonly confirm: true;
+  readonly changes: DesignProfileFieldChanges;
+}
+
+export interface DesignProfileRevisionResultView {
+  readonly outcome: DesignProfileRevisionOutcome;
+  readonly classification: ProfileRevisionClassification;
+  readonly reanalyzeRequired: boolean;
+  readonly changedFields: readonly ('name' | 'brand' | 'category' | 'productType' | 'summary' | 'benefits')[];
+  readonly reason: string | null;
+  readonly profile: DesignProfilePin;
+  readonly draftRevision: number;
+  readonly approvedFacts: {
+    readonly name: string;
+    readonly brand: string;
+    readonly category: 'Skincare' | 'Cosmetics';
+    readonly summary: string;
+    readonly productType: string | null;
+    readonly benefits: readonly string[];
+  };
+}
+
 export interface GenerateDesignCampaignInput {
   readonly expectedRevision: number;
   readonly eligibilityDigest: string;
@@ -225,6 +254,12 @@ export interface DesignGenerationService {
     idempotencyKey: string,
     input: ConfirmDesignProductInput,
   ): Promise<DesignConfirmedView>;
+  reviseDesignProductProfile(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ReviseDesignProductProfileInput,
+  ): Promise<DesignProfileRevisionResultView>;
   generateDesignCampaign(
     ownerUserId: string,
     campaignId: string,

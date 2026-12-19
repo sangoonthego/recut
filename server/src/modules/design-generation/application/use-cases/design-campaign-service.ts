@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { validateAndResolveConfirmation } from '../../domain/confirmation';
+import { evaluateProductProfileRevision } from '../../domain/profile-revision';
 import {
   canonicalDigest,
   identityDigest,
@@ -45,8 +46,10 @@ import type {
   DesignExportSelection,
   DesignGenerationService,
   DesignJobView,
+  DesignProfileRevisionResultView,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
+  ReviseDesignProductProfileInput,
 } from '../ports/service';
 import type {
   DesignGenerationStore,
@@ -815,6 +818,294 @@ export class DesignCampaignService implements DesignGenerationService {
       });
 
       return confirmedView;
+    });
+  }
+
+  async reviseDesignProductProfile(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ReviseDesignProductProfileInput,
+  ): Promise<DesignProfileRevisionResultView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    if (input.confirm !== true) {
+      throw new DesignDomainError(
+        'VALIDATION_ERROR',
+        'Explicit user confirmation (confirm: true) is required to revise an approved ProductProfile.',
+      );
+    }
+
+    const requestDigest = canonicalDigest(input);
+    const existing = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existing) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignProfileRevisionResultView>(
+        tx,
+        ownerUserId,
+        'PROFILE_REVISION',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+
+      if (
+        campaign.state !== 'READY'
+        || !campaign.approvedProfileId
+        || !campaign.approvedVisualProfileId
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_CONFIRMATION_INCOMPLETE',
+          'Confirm product analysis before revising the approved product profile.',
+        );
+      }
+
+      if (input.baseProfileId !== campaign.approvedProfileId) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Approved ProductProfile changed concurrently; reload before editing.',
+        );
+      }
+
+      const approvedProfile = await tx.findApprovedProfileById(campaign.approvedProfileId);
+      const visualProfile = await tx.findVisualProfileById(campaign.approvedVisualProfileId);
+      if (!approvedProfile || !visualProfile) {
+        throw new DesignDomainError('NOT_FOUND', 'Approved product profile not found.');
+      }
+
+      if (input.baseProfileVersion !== visualProfile.profileVersionNo) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Approved ProductProfile version changed concurrently; reload before editing.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'Cannot revise the approved ProductProfile while analysis or campaign generation is active.',
+        );
+      }
+
+      const evaluation = evaluateProductProfileRevision({
+        baseFacts: approvedProfile.facts,
+        changes: input.changes,
+      });
+
+      const currentProfileRef = {
+        id: campaign.approvedProfileId,
+        version: visualProfile.profileVersionNo,
+        visualProfileId: visualProfile.id,
+        confirmedAt: visualProfile.confirmedAt.toISOString(),
+      };
+      const now = this.now();
+
+      const toApprovedFactsView = (
+        facts: Pick<
+          DesignApprovedProfile['facts'],
+          'name' | 'brand' | 'category' | 'summary' | 'productType' | 'benefits'
+        >,
+      ) => ({
+        name: facts.name,
+        brand: facts.brand,
+        category: facts.category,
+        summary: facts.summary,
+        productType: facts.productType ?? null,
+        benefits: [...facts.benefits],
+      });
+
+      if (evaluation.classification === 'NO_CHANGE') {
+        const result: DesignProfileRevisionResultView = {
+          outcome: 'NO_CHANGE',
+          classification: 'NO_CHANGE',
+          reanalyzeRequired: false,
+          changedFields: [],
+          reason: null,
+          profile: currentProfileRef,
+          draftRevision: campaign.revision,
+          approvedFacts: toApprovedFactsView(approvedProfile.facts),
+        };
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'PROFILE_REVISION',
+          targetId: campaignId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 200,
+          responseBody: result,
+          locationHeader: null,
+          createdAt: now,
+        });
+        return result;
+      }
+
+      if (evaluation.reanalyzeRequired) {
+        const result: DesignProfileRevisionResultView = {
+          outcome: 'REANALYSIS_REQUIRED',
+          classification: 'MATERIAL_IDENTITY_CHANGE',
+          reanalyzeRequired: true,
+          changedFields: [...evaluation.changedFields],
+          reason: evaluation.reason,
+          profile: currentProfileRef,
+          draftRevision: campaign.revision,
+          approvedFacts: toApprovedFactsView(approvedProfile.facts),
+        };
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'PROFILE_REVISION',
+          targetId: campaignId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 200,
+          responseBody: result,
+          locationHeader: null,
+          createdAt: now,
+        });
+        return result;
+      }
+
+      const changedSet = new Set<string>(evaluation.changedFields);
+      const nextVisualApprovedFacts = visualProfile.approvedFacts.filter((item) => {
+        if (item.field === 'benefits' && changedSet.has('benefits')) {
+          return evaluation.nextFacts.benefits.includes(item.value);
+        }
+        return !changedSet.has(item.field);
+      });
+      if (changedSet.has('name')) {
+        nextVisualApprovedFacts.push({ factId: `rev_name_${now.getTime()}`, field: 'name', value: evaluation.nextFacts.name });
+      }
+      if (changedSet.has('brand')) {
+        nextVisualApprovedFacts.push({ factId: `rev_brand_${now.getTime()}`, field: 'brand', value: evaluation.nextFacts.brand });
+      }
+      if (changedSet.has('summary')) {
+        nextVisualApprovedFacts.push({ factId: `rev_summary_${now.getTime()}`, field: 'summary', value: evaluation.nextFacts.summary });
+      }
+      if (changedSet.has('productType') && evaluation.nextFacts.productType) {
+        nextVisualApprovedFacts.push({
+          factId: `rev_productType_${now.getTime()}`,
+          field: 'productType',
+          value: evaluation.nextFacts.productType,
+        });
+      }
+      if (changedSet.has('benefits')) {
+        const existingBenefitVals = new Set(
+          nextVisualApprovedFacts.filter((item) => item.field === 'benefits').map((item) => item.value),
+        );
+        evaluation.nextFacts.benefits.forEach((benefit, idx) => {
+          if (!existingBenefitVals.has(benefit)) {
+            nextVisualApprovedFacts.push({
+              factId: `rev_benefit_${now.getTime()}_${idx}`,
+              field: 'benefits',
+              value: benefit,
+            });
+          }
+        });
+      }
+
+      const analysis = await tx.findAnalysisById(campaign.id, visualProfile.analysisId);
+      const nextProfileId = randomUUID();
+      const nextVisualProfileId = randomUUID();
+      const { profileVersionNo } = await tx.createApprovedProfileAndVisualProfile({
+        productId: campaign.productId,
+        profileId: nextProfileId,
+        canonicalFacts: evaluation.nextFacts,
+        provenance: {
+          provider: analysis?.invocationEvidence.provider ?? 'user-revision',
+          modelVersion: analysis?.invocationEvidence.modelRevision ?? 'user-revision-v1',
+          promptVersion: analysis?.invocationEvidence.templateVersion ?? 'user-revision-v1',
+          configurationVersion: analysis?.invocationEvidence.configurationVersion ?? 'user-revision-v1',
+          inputDigest: analysis?.invocationEvidence.inputDigest ?? canonicalDigest({
+            baseProfileId: approvedProfile.id,
+            changes: input.changes,
+          }),
+          simulated: analysis?.invocationEvidence.simulated ?? false,
+          createdAt: now.toISOString(),
+        },
+        visualProfileId: nextVisualProfileId,
+        campaignId: campaign.id,
+        analysisId: visualProfile.analysisId,
+        decisions: visualProfile.decisions,
+        visualFacts: visualProfile.visualFacts,
+        approvedFacts: nextVisualApprovedFacts,
+        confirmedBy: ownerUserId,
+        confirmedAt: now,
+      });
+
+      const nextRevision = campaign.revision + 1;
+      const shouldSyncTitle =
+        campaign.title === 'Design Campaign'
+        || campaign.title === approvedProfile.facts.name.trim().slice(0, 120);
+      const nextTitle = shouldSyncTitle && evaluation.nextFacts.name.trim().length > 0
+        ? evaluation.nextFacts.name.trim().slice(0, 120)
+        : campaign.title;
+
+      const updated = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision,
+        state: 'READY',
+        title: nextTitle,
+        referenceIds: campaign.referenceIds,
+        primaryMediaId: campaign.primaryMediaId,
+        settings: campaign.settings,
+        approvedProfileId: nextProfileId,
+        approvedVisualProfileId: nextVisualProfileId,
+        identityDigest: campaign.identityDigest,
+        updatedAt: now,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision changed concurrently.',
+        );
+      }
+
+      const result: DesignProfileRevisionResultView = {
+        outcome: 'REVISED',
+        classification: evaluation.classification,
+        reanalyzeRequired: false,
+        changedFields: [...evaluation.changedFields],
+        reason: null,
+        profile: {
+          id: nextProfileId,
+          version: profileVersionNo,
+          visualProfileId: nextVisualProfileId,
+          confirmedAt: now.toISOString(),
+        },
+        draftRevision: nextRevision,
+        approvedFacts: toApprovedFactsView(evaluation.nextFacts),
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'PROFILE_REVISION',
+        targetId: campaignId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: result,
+        locationHeader: null,
+        createdAt: now,
+      });
+      return result;
     });
   }
 

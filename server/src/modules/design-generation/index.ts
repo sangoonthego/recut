@@ -109,9 +109,12 @@ export type {
   DesignGenerationService,
   DesignJobOrchestratorPort,
   DesignJobView,
+  DesignProfileRevisionResultView,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
+  ReviseDesignProductProfileInput,
 } from './application/ports/service';
+export { evaluateProductProfileRevision } from './domain/profile-revision';
 export type {
   AssetVersionExportContext,
   ContentVersionExportContext,
