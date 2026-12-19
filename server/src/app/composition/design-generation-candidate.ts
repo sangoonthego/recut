@@ -55,6 +55,43 @@ export interface DesignGenerationCandidateComposition {
   registerRoutes(app: FastifyInstance): void;
 }
 
+const HTTP_WORKER_POLL_INTERVAL_MS = 1_500;
+const HTTP_WORKER_MAX_POLL_ATTEMPTS = 240;
+
+function usesHttpWorker(
+  options: Pick<DesignGenerationCandidateOptions, 'worker' | 'workerHttp' | 'runtimeConfig'>,
+): boolean {
+  return !options.worker && (options.workerHttp !== undefined || options.runtimeConfig?.workerMode === 'http');
+}
+
+export function resolveDesignOrchestratorOptions(
+  options: Pick<
+    DesignGenerationCandidateOptions,
+    'worker' | 'workerHttp' | 'runtimeConfig' | 'orchestratorOptions' | 'clock'
+  >,
+): DesignJobOrchestratorOptions {
+  const httpDefaults = usesHttpWorker(options)
+    ? {
+      workerPollIntervalMs: HTTP_WORKER_POLL_INTERVAL_MS,
+      workerMaxPollAttempts: HTTP_WORKER_MAX_POLL_ATTEMPTS,
+    }
+    : {};
+  return {
+    ...httpDefaults,
+    ...options.orchestratorOptions,
+    clock: options.clock,
+  };
+}
+
+export function resolveDesignSimulationFlags(
+  options: Pick<DesignGenerationCandidateOptions, 'worker' | 'workerHttp' | 'runtimeConfig'>,
+): { readonly workerSimulated: boolean; readonly aiSimulated: boolean } {
+  return {
+    workerSimulated: !usesHttpWorker(options),
+    aiSimulated: (options.runtimeConfig?.aiMode ?? 'fake') !== 'live',
+  };
+}
+
 function resolveBaseWorker(options: DesignGenerationCandidateOptions): DesignWorkerPort {
   if (options.worker) return options.worker;
   if (options.workerHttp) return new HttpDesignWorkerAdapter(options.workerHttp);
@@ -131,18 +168,24 @@ export function composeDesignGenerationCandidate(
   const baseWorker = resolveBaseWorker(options);
   const worker = options.wrapWorker ? options.wrapWorker(baseWorker) : baseWorker;
 
+  const simulationFlags = resolveDesignSimulationFlags(options);
   const service =
     options.service
     ?? new DesignCampaignService(store, media, {
       clock: options.clock,
       workerPolicy: options.workerPolicy,
+      workerSimulated: simulationFlags.workerSimulated,
+      aiSimulated: simulationFlags.aiSimulated,
     });
   const orchestrator =
     options.orchestrator
-    ?? new DesignJobOrchestrator(store, media, ai, worker, {
-      ...options.orchestratorOptions,
-      clock: options.clock,
-    });
+    ?? new DesignJobOrchestrator(
+      store,
+      media,
+      ai,
+      worker,
+      resolveDesignOrchestratorOptions(options),
+    );
 
   return {
     service,

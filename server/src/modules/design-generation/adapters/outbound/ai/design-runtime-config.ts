@@ -274,7 +274,20 @@ export function loadDesignRuntimeConfig(
   }
 
   const baseUrl = env.RECUT_DESIGN_WORKER_URL?.trim() ?? '';
-  const expectedHostname = env.RECUT_DESIGN_WORKER_EXPECTED_HOST?.trim() ?? '';
+  const explicitExpectedHost = env.RECUT_DESIGN_WORKER_EXPECTED_HOST?.trim() ?? '';
+  const sharedWorkerHost = env.RECUT_DESIGN_WORKER_HOST?.trim() ?? '';
+  if (
+    explicitExpectedHost
+    && sharedWorkerHost
+    && explicitExpectedHost.toLowerCase() !== sharedWorkerHost.toLowerCase()
+  ) {
+    throw new DesignCapabilityError(
+      'CONFIG',
+      false,
+      'RECUT_DESIGN_WORKER_EXPECTED_HOST and RECUT_DESIGN_WORKER_HOST must match when both are set.',
+    );
+  }
+  const expectedHostname = explicitExpectedHost || sharedWorkerHost;
   const workerToken = env.RECUT_DESIGN_WORKER_TOKEN?.trim() ?? '';
   const allowLoopbackHttp = env.RECUT_DESIGN_WORKER_ALLOW_LOOPBACK_HTTP?.trim().toLowerCase() === 'true';
 
@@ -282,7 +295,7 @@ export function loadDesignRuntimeConfig(
     throw new DesignCapabilityError(
       'CONFIG',
       false,
-      'RECUT_DESIGN_WORKER_URL, RECUT_DESIGN_WORKER_EXPECTED_HOST, and RECUT_DESIGN_WORKER_TOKEN are required when RECUT_DESIGN_WORKER_MODE=\'http\'.',
+      'RECUT_DESIGN_WORKER_URL, RECUT_DESIGN_WORKER_EXPECTED_HOST (or RECUT_DESIGN_WORKER_HOST), and RECUT_DESIGN_WORKER_TOKEN are required when RECUT_DESIGN_WORKER_MODE=\'http\'.',
     );
   }
 

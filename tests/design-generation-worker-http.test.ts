@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 import { inspect } from 'node:util';
 import {
+  resolveDesignOrchestratorOptions,
+  resolveDesignSimulationFlags,
+} from '../server/src/app/composition/design-generation-candidate';
+import {
   ProviderKeyResolver,
   type AiProviderId,
   type ProviderHealthRecorder,
@@ -1243,5 +1247,111 @@ describe('Phase 4 HTTP Worker Transport & AI Runtime Guardrails (DG-W01..DG-W03,
         }),
       (err: unknown) => err instanceof DesignDomainError && err.code === 'DESIGN_INTEGRITY_FAILED',
     );
+  });
+
+  it('DG-E2E-CFG-01: loadDesignRuntimeConfig accepts shared RECUT_DESIGN_WORKER_HOST and fails closed on host conflict', () => {
+    const sharedHostCfg = loadDesignRuntimeConfig({
+      RECUT_DESIGN_WORKER_MODE: 'http',
+      RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+      RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+      RECUT_DESIGN_WORKER_TOKEN: 'shared-host-worker-secret-token-1234',
+    });
+    assert.equal(sharedHostCfg.workerMode, 'http');
+    assert.equal(sharedHostCfg.workerHttp?.expectedHostname, 'worker.ngrok-free.dev');
+    assert.equal(readDesignWorkerToken(sharedHostCfg), 'shared-host-worker-secret-token-1234');
+
+    // Mismatch between URL host and RECUT_DESIGN_WORKER_HOST fails closed
+    assert.throws(
+      () =>
+        loadDesignRuntimeConfig({
+          RECUT_DESIGN_WORKER_MODE: 'http',
+          RECUT_DESIGN_WORKER_URL: 'https://other.ngrok-free.dev/',
+          RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+          RECUT_DESIGN_WORKER_TOKEN: 'shared-host-worker-secret-token-1234',
+        }),
+      (err: unknown) => err instanceof DesignCapabilityError && err.category === 'CONFIG' && !err.retryable,
+    );
+
+    // Conflicting RECUT_DESIGN_WORKER_EXPECTED_HOST and RECUT_DESIGN_WORKER_HOST fails closed
+    assert.throws(
+      () =>
+        loadDesignRuntimeConfig({
+          RECUT_DESIGN_WORKER_MODE: 'http',
+          RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+          RECUT_DESIGN_WORKER_EXPECTED_HOST: 'worker.ngrok-free.dev',
+          RECUT_DESIGN_WORKER_HOST: 'other.ngrok-free.dev',
+          RECUT_DESIGN_WORKER_TOKEN: 'shared-host-worker-secret-token-1234',
+        }),
+      (err: unknown) => err instanceof DesignCapabilityError && err.category === 'CONFIG' && !err.retryable,
+    );
+
+    // Matching both keys (case-insensitive) succeeds
+    const bothMatching = loadDesignRuntimeConfig({
+      RECUT_DESIGN_WORKER_MODE: 'http',
+      RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+      RECUT_DESIGN_WORKER_EXPECTED_HOST: 'WORKER.NGROK-FREE.DEV',
+      RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+      RECUT_DESIGN_WORKER_TOKEN: 'shared-host-worker-secret-token-1234',
+    });
+    assert.equal(bothMatching.workerHttp?.expectedHostname, 'WORKER.NGROK-FREE.DEV');
+  });
+
+  it('DG-E2E-CFG-02: HTTP worker composition defaults polling budget to cover real GPU inference deadline (>= 300s)', () => {
+    const httpCfg = loadDesignRuntimeConfig({
+      RECUT_DESIGN_WORKER_MODE: 'http',
+      RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+      RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+      RECUT_DESIGN_WORKER_TOKEN: 'gpu-poll-budget-secret-token-1234',
+    });
+    const resolvedHttp = resolveDesignOrchestratorOptions({ runtimeConfig: httpCfg });
+    assert.ok((resolvedHttp.workerPollIntervalMs ?? 0) >= 1_000);
+    assert.ok(
+      (resolvedHttp.workerPollIntervalMs ?? 0) * (resolvedHttp.workerMaxPollAttempts ?? 0) >= 300_000,
+      'HTTP worker polling budget must cover the 300s worker deadline',
+    );
+
+    const overridden = resolveDesignOrchestratorOptions({
+      runtimeConfig: httpCfg,
+      orchestratorOptions: { workerPollIntervalMs: 50, workerMaxPollAttempts: 10 },
+    });
+    assert.equal(overridden.workerPollIntervalMs, 50);
+    assert.equal(overridden.workerMaxPollAttempts, 10);
+
+    const mockCfg = loadDesignRuntimeConfig({});
+    const resolvedMock = resolveDesignOrchestratorOptions({ runtimeConfig: mockCfg });
+    assert.equal(resolvedMock.workerPollIntervalMs, undefined);
+    assert.equal(resolvedMock.workerMaxPollAttempts, undefined);
+  });
+
+  it('DG-E2E-CFG-03: composition separates workerSimulated from aiSimulated for honest real-GPU status', () => {
+    const httpFakeAi = loadDesignRuntimeConfig({
+      RECUT_DESIGN_WORKER_MODE: 'http',
+      RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+      RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+      RECUT_DESIGN_WORKER_TOKEN: 'sim-flag-secret-token-1234567890',
+    });
+    assert.deepEqual(resolveDesignSimulationFlags({ runtimeConfig: httpFakeAi }), {
+      workerSimulated: false,
+      aiSimulated: true,
+    });
+
+    const mockAll = loadDesignRuntimeConfig({});
+    assert.deepEqual(resolveDesignSimulationFlags({ runtimeConfig: mockAll }), {
+      workerSimulated: true,
+      aiSimulated: true,
+    });
+
+    const liveAll = loadDesignRuntimeConfig({
+      RECUT_DESIGN_AI_MODE: 'live',
+      RECUT_DESIGN_AI_CONFIG: JSON.stringify(LIVE_AI_SERVICES),
+      RECUT_DESIGN_WORKER_MODE: 'http',
+      RECUT_DESIGN_WORKER_URL: 'https://worker.ngrok-free.dev/',
+      RECUT_DESIGN_WORKER_HOST: 'worker.ngrok-free.dev',
+      RECUT_DESIGN_WORKER_TOKEN: 'sim-flag-secret-token-1234567890',
+    });
+    assert.deepEqual(resolveDesignSimulationFlags({ runtimeConfig: liveAll }), {
+      workerSimulated: false,
+      aiSimulated: false,
+    });
   });
 });

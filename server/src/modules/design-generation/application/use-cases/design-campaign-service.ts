@@ -81,6 +81,8 @@ export interface DesignCampaignServiceOptions {
   readonly clock?: () => Date;
   readonly workerPolicy?: WorkerEligibilityPolicy;
   readonly simulated?: boolean;
+  readonly workerSimulated?: boolean;
+  readonly aiSimulated?: boolean;
   readonly logger?: DesignAssetLifecycleLogger;
 }
 
@@ -295,7 +297,8 @@ function formatExportCopyText(content: StoredContentVersionRecord): string {
 export class DesignCampaignService implements DesignGenerationService {
   private readonly now: () => Date;
   private readonly workerPolicy: WorkerEligibilityPolicy;
-  private readonly simulated: boolean;
+  private readonly workerSimulated: boolean;
+  private readonly aiSimulated: boolean;
   private readonly logger?: DesignAssetLifecycleLogger;
 
   constructor(
@@ -305,7 +308,9 @@ export class DesignCampaignService implements DesignGenerationService {
   ) {
     this.now = options.clock ?? (() => new Date());
     this.workerPolicy = options.workerPolicy ?? { available: true };
-    this.simulated = options.simulated ?? true;
+    const defaultSimulated = options.simulated ?? true;
+    this.workerSimulated = options.workerSimulated ?? defaultSimulated;
+    this.aiSimulated = options.aiSimulated ?? defaultSimulated;
     this.logger = options.logger;
   }
 
@@ -633,7 +638,7 @@ export class DesignCampaignService implements DesignGenerationService {
           attempt: 0,
           maxAttempts: 3,
           revision: 1,
-          simulated: this.simulated,
+          simulated: this.aiSimulated,
           leaseToken: null,
           leaseExpiresAt: null,
           nextRunAt: null,
@@ -987,7 +992,7 @@ export class DesignCampaignService implements DesignGenerationService {
           attempt: 0,
           maxAttempts: 3,
           revision: 1,
-          simulated: this.simulated,
+          simulated: this.workerSimulated,
           leaseToken: null,
           leaseExpiresAt: null,
           nextRunAt: null,
@@ -1520,7 +1525,7 @@ export class DesignCampaignService implements DesignGenerationService {
         attempt: 0,
         maxAttempts: 2,
         revision: 1,
-        simulated: this.simulated,
+        simulated: this.workerSimulated,
         leaseToken: null,
         leaseExpiresAt: null,
         nextRunAt: null,
@@ -1918,7 +1923,7 @@ export class DesignCampaignService implements DesignGenerationService {
         attempt: 0,
         maxAttempts: 2,
         revision: 1,
-        simulated: this.simulated,
+        simulated: this.aiSimulated,
         leaseToken: null,
         leaseExpiresAt: null,
         nextRunAt: null,
