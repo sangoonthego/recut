@@ -1,10 +1,13 @@
+import os from 'node:os';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 
 // Opt-in frontend-only harness. Never load the runtime Vite config/.env or its BE proxy.
 const server = await createServer({
-  configFile: false, envFile: false, plugins: [react(), {
+  configFile: false, envFile: false,
+  cacheDir: path.join(os.tmpdir(), 'recut-baseline-vite-cache'),
+  plugins: [react(), {
     name: 'baseline-closed-transport',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
@@ -28,7 +31,13 @@ const server = await createServer({
       process.env.RECUT_TEST_DESIGN_API === '1' ? 'backend' : 'mock',
     ),
   },
-  server: { host: '127.0.0.1', port: 4175, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    port: 4175,
+    strictPort: true,
+    hmr: false,
+    watch: { ignored: ['**/ai/**', '**/server/**', '**/database/**', '**/tests/**', '**/dist/**'] },
+  },
 });
 await server.listen();
 console.log('Isolated frontend baseline server: http://127.0.0.1:4175 (no backend/proxy/env files)');

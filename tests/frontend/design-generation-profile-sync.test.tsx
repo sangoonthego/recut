@@ -19,6 +19,8 @@ import type { DesignProductProfile } from '@/features/design-generation/model/ty
 import { mountApp, resetBaseline } from './baseline-harness';
 
 const NOW = '2026-12-19T10:00:00.000Z';
+const origCreateObjectURL = URL.createObjectURL;
+const origRevokeObjectURL = URL.revokeObjectURL;
 
 function makeBaseProduct(overrides: Partial<DesignProductProfile> = {}): DesignProductProfile {
   return {
@@ -93,11 +95,16 @@ describe('RECUT-DG-UX-03 AI-Assisted Product Information & Profile Synchronizati
     resetBaseline();
     clearPersistedLiveDesignIds('demo');
     setDesignGenerationModeOverrideForTest(null);
+    let urlCounter = 0;
+    URL.createObjectURL = vi.fn(() => `blob:test-sync-${++urlCounter}`);
+    URL.revokeObjectURL = vi.fn();
   });
 
   afterEach(() => {
     cleanup();
     setDesignGenerationModeOverrideForTest(null);
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
     vi.restoreAllMocks();
   });
 
@@ -268,7 +275,7 @@ describe('RECUT-DG-UX-03 AI-Assisted Product Information & Profile Synchronizati
       );
 
       expect(screen.getByTestId('product-information-card').getAttribute('data-product-state')).toBe('before-analysis');
-      expect(screen.getByTestId('product-info-subtitle').textContent).toContain('AI có thể tự động nhận diện');
+      expect(screen.getByTestId('product-info-subtitle').textContent).toContain('Giúp AI hiểu chính xác sản phẩm của bạn.');
       expect(screen.getByTestId('confirmed-benefits-empty').textContent).toContain('Chưa có công dụng được xác nhận.');
 
       // Manual edit updates product without triggering VLM analysis
@@ -276,8 +283,8 @@ describe('RECUT-DG-UX-03 AI-Assisted Product Information & Profile Synchronizati
       expect(onUpdateProduct).toHaveBeenCalledWith({ brand: 'Good Molecules' });
       expect(onAnalyze).not.toHaveBeenCalled();
 
-      // Quick canonical category helper
-      fireEvent.click(screen.getByTestId('category-quick-skincare'));
+      // Canonical category selector
+      fireEvent.change(screen.getByTestId('design-product-category'), { target: { value: 'Skincare' } });
       expect(onUpdateProduct).toHaveBeenCalledWith({ category: 'Skincare' });
     });
 
@@ -544,17 +551,17 @@ describe('RECUT-DG-UX-03 AI-Assisted Product Information & Profile Synchronizati
       await waitFor(() => {
         expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
       });
-      fireEvent.click(screen.getByTestId('stepper-product'));
+      fireEvent.click(screen.getByTestId('design-step-product'));
       await waitFor(() => {
         expect(screen.getByTestId('confirmed-product-brand').textContent).toBe('Good Molecules');
       });
       expect(analysisCalls).toBe(0);
 
-      // Manual edit after confirmation preserves edit & shows reconfirm notice without triggering VLM
+      // Manual edit after confirmation enters isolated revision draft without triggering VLM
       fireEvent.click(screen.getByTestId('edit-confirmed-profile-button'));
       fireEvent.change(screen.getByTestId('design-product-brand'), { target: { value: 'Edited Brand' } });
       expect((screen.getByTestId('design-product-brand') as HTMLInputElement).value).toBe('Edited Brand');
-      expect(screen.getByTestId('reconfirm-required-notice')).toBeTruthy();
+      expect(screen.getByTestId('save-confirmed-revision-button')).toBeTruthy();
       expect(analysisCalls).toBe(0);
     });
 
@@ -704,7 +711,7 @@ describe('RECUT-DG-UX-03 AI-Assisted Product Information & Profile Synchronizati
         expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
       });
 
-      fireEvent.click(screen.getByTestId('stepper-product'));
+      fireEvent.click(screen.getByTestId('design-step-product'));
       await waitFor(() => {
         expect(screen.getByTestId('confirmed-product-brand').textContent).toBe('Good Molecules');
       });

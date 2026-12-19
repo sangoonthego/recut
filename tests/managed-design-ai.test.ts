@@ -92,3 +92,134 @@ test('DGA-07 all three Design steps use the pinned model, canonical validators a
   await assert.rejects(broken.planCampaign(example<CampaignPlannerInput>('CampaignPlannerInput'), options),
     { category: 'BAD_OUTPUT' });
 });
+
+test('DGA-08 normalizes unambiguous plain-string evidence while preserving provenance and rejecting ambiguous/invalid mediaIds', async () => {
+  const options = { ownerScope: randomUUID(), jobId: randomUUID() };
+  const configId = randomUUID();
+  const lookup = async () => ({ configId, selection: { ...selection, modelId: 'qwen/qwen3.8-27b' }, key, version });
+  const input = example<ProductUnderstandingInput>('ProductUnderstandingInput');
+  const bytes1 = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).jpeg().toBuffer();
+  const bytes2 = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'blue' } }).jpeg().toBuffer();
+  const sha1 = createHash('sha256').update(bytes1).digest('hex');
+  const sha2 = createHash('sha256').update(bytes2).digest('hex');
+  const ref1 = { ...input.references[0], mediaId: 'med_ref_01', attachmentId: 'att_1', width: 8, height: 8, sizeBytes: bytes1.length, sha256: sha1 };
+  const ref2 = { ...input.references[0], mediaId: 'med_ref_02', attachmentId: 'att_2', width: 8, height: 8, sizeBytes: bytes2.length, sha256: sha2 };
+
+  // 1. Single-image: plain string on references[].evidence and facts[].evidence is unambiguous and normalized losslessly
+  const singleAi = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: lookup }, {
+    request: async () => chat({
+      facts: [
+        { factId: 'fact_001', field: 'brand', value: 'Good Molecules', origin: 'OBSERVED', evidence: ['Brand printed on front label.'] },
+      ],
+      references: [
+        { mediaId: ref1.mediaId, roles: ['FRONT'], identityMatch: 'MATCH', quality: 'USABLE', evidence: ['Primary product shot clearly displaying the front label.'] },
+      ],
+      missingFields: [],
+    }),
+  });
+  const singleResult = await singleAi.understandProduct(
+    { ...input, primaryMediaId: ref1.mediaId, references: [ref1] },
+    [{ ...ref1, bytes: bytes1 }],
+    options,
+  );
+  assert.deepEqual(singleResult.references[0].evidence, [
+    { mediaId: ref1.mediaId, observation: 'Primary product shot clearly displaying the front label.' },
+  ]);
+  assert.deepEqual(singleResult.facts[0].evidence, [
+    { mediaId: ref1.mediaId, observation: 'Brand printed on front label.' },
+  ]);
+
+  // 2. Multiple images: per-reference string & mixed evidence map strictly to each reference's own mediaId;
+  // already-canonical fact evidence objects are preserved verbatim
+  const multiAi = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: lookup }, {
+    request: async () => chat({
+      facts: [
+        {
+          factId: 'fact_001',
+          field: 'brand',
+          value: 'Good Molecules',
+          origin: 'OBSERVED',
+          evidence: [{ mediaId: ref2.mediaId, observation: 'Printed on outer carton.' }],
+        },
+      ],
+      references: [
+        {
+          mediaId: ref1.mediaId,
+          roles: ['FRONT'],
+          identityMatch: 'MATCH',
+          quality: 'USABLE',
+          evidence: [
+            'Front bottle view.',
+            { mediaId: ref1.mediaId, observation: 'Dropper cap clearly visible.' },
+          ],
+        },
+        {
+          mediaId: ref2.mediaId,
+          roles: ['PACKAGING'],
+          identityMatch: 'MATCH',
+          quality: 'USABLE',
+          evidence: ['Yellow paper box clearly visible.'],
+        },
+      ],
+      missingFields: [],
+    }),
+  });
+  const multiResult = await multiAi.understandProduct(
+    { ...input, primaryMediaId: ref1.mediaId, references: [ref1, ref2] },
+    [{ ...ref1, bytes: bytes1 }, { ...ref2, bytes: bytes2 }],
+    options,
+  );
+  assert.deepEqual(multiResult.references[0].evidence, [
+    { mediaId: ref1.mediaId, observation: 'Front bottle view.' },
+    { mediaId: ref1.mediaId, observation: 'Dropper cap clearly visible.' },
+  ]);
+  assert.deepEqual(multiResult.references[1].evidence, [
+    { mediaId: ref2.mediaId, observation: 'Yellow paper box clearly visible.' },
+  ]);
+  assert.deepEqual(multiResult.facts[0].evidence, [
+    { mediaId: ref2.mediaId, observation: 'Printed on outer carton.' },
+  ]);
+
+  // 3. Multiple images + ambiguous plain-string facts[].evidence -> MUST NOT fabricate primaryMediaId; rejected conservatively
+  const ambiguousFactAi = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: lookup }, {
+    request: async () => chat({
+      facts: [
+        { factId: 'fact_001', field: 'brand', value: 'Good Molecules', origin: 'OBSERVED', evidence: ['Ambiguous unattributed observation.'] },
+      ],
+      references: [
+        { mediaId: ref1.mediaId, roles: ['FRONT'], identityMatch: 'MATCH', quality: 'USABLE', evidence: ['Front bottle view.'] },
+        { mediaId: ref2.mediaId, roles: ['PACKAGING'], identityMatch: 'MATCH', quality: 'USABLE', evidence: ['Box view.'] },
+      ],
+      missingFields: [],
+    }),
+  });
+  await assert.rejects(
+    ambiguousFactAi.understandProduct(
+      { ...input, primaryMediaId: ref1.mediaId, references: [ref1, ref2] },
+      [{ ...ref1, bytes: bytes1 }, { ...ref2, bytes: bytes2 }],
+      options,
+    ),
+    { category: 'BAD_OUTPUT' },
+  );
+
+  // 4. Unknown / invalid mediaId in reference or fact evidence -> strictly rejected (never rewritten to valid mediaId)
+  const unknownMediaAi = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: lookup }, {
+    request: async () => chat({
+      facts: [
+        { factId: 'fact_001', field: 'brand', value: 'Good Molecules', origin: 'OBSERVED', evidence: [{ mediaId: 'med_unknown_99', observation: 'Hallucinated ref.' }] },
+      ],
+      references: [
+        { mediaId: 'med_unknown_99', roles: ['FRONT'], identityMatch: 'MATCH', quality: 'USABLE', evidence: ['Unknown image.'] },
+      ],
+      missingFields: [],
+    }),
+  });
+  await assert.rejects(
+    unknownMediaAi.understandProduct(
+      { ...input, primaryMediaId: ref1.mediaId, references: [ref1] },
+      [{ ...ref1, bytes: bytes1 }],
+      options,
+    ),
+    { category: 'BAD_OUTPUT' },
+  );
+});

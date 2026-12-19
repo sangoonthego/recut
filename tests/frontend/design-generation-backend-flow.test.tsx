@@ -335,7 +335,7 @@ function installMockBackendFetch(state: MockServerState) {
 }
 
 function enterProduct() {
-  for (const [field, value] of Object.entries({ name: 'Serum', brand: 'Test Brand', category: 'Serum' })) {
+  for (const [field, value] of Object.entries({ name: 'Serum', brand: 'Test Brand', category: 'Skincare' })) {
     fireEvent.change(screen.getByTestId('design-product-' + field), { target: { value } });
   }
 }

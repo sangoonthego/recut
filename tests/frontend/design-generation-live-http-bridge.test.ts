@@ -295,6 +295,9 @@ function createUnifiedBridgeHarness(options: {
       created = true;
       return { created: wasCreated, campaign: await buildView() };
     },
+    async reviseDesignProductProfile() {
+      throw new Error('unused in S7.5 bridge test');
+    },
     async readDesignCampaign() {
       return buildView();
     },

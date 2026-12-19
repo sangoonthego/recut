@@ -44,6 +44,15 @@ test('DG-E01–04 review, recover a queued job, preview and export the approved 
       case '/api/v1/projects/project/product':
         if (req.method() === 'PUT') product = { ...req.postDataJSON(), id: 'p', projectId: 'project', createdAt: now, updatedAt: now };
         return json(product);
+      case '/api/v1/product-profiles/profile':
+        return json({
+          id: 'profile', productId: 'p', version: 1, status: 'approved', confirmedAt: now, createdAt: now,
+          facts: {
+            name: 'Serum', brand: 'Good Molecules', category: 'Skincare',
+            summary: 'Good Molecules Serum', benefits: [], ingredients: [], claims: [], usps: [], useCases: [], evidence: [],
+          },
+          provenance: { provider: 'mock', modelVersion: 'v1', promptVersion: 'v1', configurationVersion: 'v1', inputDigest: sha256, simulated: true, createdAt: now },
+        });
       case '/api/v1/projects/project/product-media':
         expect(req.headers()['idempotency-key']).toBeTruthy();
         return json(media, 201);
@@ -106,7 +115,7 @@ test('DG-E01–04 review, recover a queued job, preview and export the approved 
   await page.goto('/app/design-generation/product');
   await page.getByTestId('design-product-name').fill('Serum');
   await page.getByTestId('design-product-brand').fill('Good Molecules');
-  await page.getByTestId('design-product-category').fill('Serum');
+  await page.getByTestId('design-product-category').selectOption('Skincare');
   await page.getByTestId('reference-file-input').setInputFiles({ name: 'serum.png', mimeType: 'image/png', buffer: bytes });
   await expect(page.getByTestId('reference-card-ref')).toBeVisible();
   const action = page.getByTestId('design-primary-action');
