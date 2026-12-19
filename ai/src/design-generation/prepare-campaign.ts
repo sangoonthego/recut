@@ -16,6 +16,7 @@ import {
   compileImagePromptWithTrace,
   compilerInputDigest,
   type PromptCompilationTrace,
+  type ReferenceWordingMode,
 } from './compiler';
 import {
   designDigest,
@@ -81,6 +82,7 @@ export interface PrepareDesignCampaignInput {
   constraintsVersion?: string;
   maxPromptTokens?: number;
   countTokens?: (text: string) => number;
+  referenceWordingMode?: ReferenceWordingMode;
   executionId?: string;
   startedAt?: string;
 }
@@ -303,6 +305,8 @@ export function prepareDesignCampaign(input: PrepareDesignCampaignInput): Prepar
         selectionTrace,
         campaignValidation,
         workerProfile: profile,
+        requireFullContext: true,
+        referenceWordingMode: input.referenceWordingMode,
       },
     );
 

@@ -136,16 +136,24 @@ function deduplicateInstructions(
   const orderedByPriority = [...instructions].sort(
     (a, b) => Number(b.required) - Number(a.required) || b.priority - a.priority || a.instructionId.localeCompare(b.instructionId),
   );
+  const byId = new Map(instructions.map(i => [i.instructionId, i]));
   const keptIds = new Set<string>();
-  const seenSemanticKey = new Map<string, string>();
-  const seenNormalizedByScope = new Map<string, string>();
+  const seenSemanticKey = new Map<string, PromptInstruction>();
+  const seenNormalizedByScope = new Map<string, PromptInstruction>();
   const decisions: DeduplicationDecision[] = [];
 
   for (const inst of orderedByPriority) {
+    const normContent = normalizePhrase(inst.content);
     const prevByKey = seenSemanticKey.get(inst.semanticKey);
     if (prevByKey) {
+      // Never silently drop a mandatory instruction whose meaning differs from the existing mandatory instruction!
+      if (inst.required && normalizePhrase(prevByKey.content) !== normContent) {
+        throw new GenerationError('DESIGN_PROMPT_CONFLICT', false, [
+          `CONTRADICTORY_MANDATORY_REQUIREMENTS:${inst.semanticKey}`,
+        ]);
+      }
       decisions.push(freeze({
-        keptInstructionId: prevByKey,
+        keptInstructionId: prevByKey.instructionId,
         removedInstructionId: inst.instructionId,
         reason: 'SEMANTIC_KEY_DUPLICATE',
       }));
@@ -153,32 +161,36 @@ function deduplicateInstructions(
     }
     // Preserve distinct semantic meanings (e.g., product color vs background/theme color) by scoping normalized dedup
     const scope = inst.category === 'PRODUCT_IDENTITY' ? 'PRODUCT_IDENTITY' : 'NON_PRODUCT';
-    const normKey = `${scope}::${normalizePhrase(inst.content)}`;
+    const normKey = `${scope}::${normContent}`;
     const prevByNorm = seenNormalizedByScope.get(normKey);
     if (prevByNorm) {
+      // Two distinct mandatory semantic keys must never be collapsed unless normalized meaning is identical
+      if (inst.required && prevByNorm.semanticKey !== inst.semanticKey && prevByNorm.category !== inst.category) {
+        seenSemanticKey.set(inst.semanticKey, inst);
+        keptIds.add(inst.instructionId);
+        continue;
+      }
       decisions.push(freeze({
-        keptInstructionId: prevByNorm,
+        keptInstructionId: prevByNorm.instructionId,
         removedInstructionId: inst.instructionId,
-        reason: inst.content === instructions.find(i => i.instructionId === prevByNorm)?.content
+        reason: inst.content === byId.get(prevByNorm.instructionId)?.content
           ? 'EXACT_DUPLICATE'
           : 'NORMALIZED_EQUIVALENT',
       }));
       continue;
     }
-    seenSemanticKey.set(inst.semanticKey, inst.instructionId);
-    seenNormalizedByScope.set(normKey, inst.instructionId);
+    seenSemanticKey.set(inst.semanticKey, inst);
+    seenNormalizedByScope.set(normKey, inst);
     keptIds.add(inst.instructionId);
   }
 
-  // Restore original deterministic order among surviving instructions
   const unique = instructions.filter(i => keptIds.has(i.instructionId));
   return { unique, decisions };
 }
 
 /**
  * Resolves conflicts according to strict precedence and performs meaning-preserving semantic deduplication.
- * Supported rule vocabulary: product color vs theme palette, user restrictions vs optional props/materials,
- * unsupported overlays/packaging/texture/unseen geometry, and contradictory mandatory requirements/directions.
+ * Mandatory contradictions fail closed; mandatory instructions are never silently dropped as non-equivalent duplicates.
  */
 export function resolveConflictsAndDeduplicate(
   ctx: PromptCompilationContext,

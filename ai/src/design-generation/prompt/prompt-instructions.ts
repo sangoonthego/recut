@@ -1,7 +1,8 @@
 import { freeze } from '../../generation-preparation/generation-spec';
 import type { Binding } from '../contract';
 import {
-  sanitizePromptText,
+  sanitizeMandatoryText,
+  sanitizePromptTextWithStats,
   type PromptCompilationContext,
 } from './compilation-context';
 import { ALIGNED_PRESERVATION_VOCABULARY } from './semantic-alignment';
@@ -25,6 +26,8 @@ export type InstructionOrigin =
   | 'PRESERVATION_POLICY'
   | 'COMPILER_DEFAULT';
 
+export type MechanismClassification = 'CORE_VISUAL_MECHANISM' | 'OPTIONAL_VISUAL_EFFECT';
+
 export interface PromptInstruction {
   readonly instructionId: string;
   readonly semanticKey: string;
@@ -37,9 +40,10 @@ export interface PromptInstruction {
   readonly sourceField: string;
   readonly evidenceReferences: readonly string[];
   readonly conflictGroup?: string;
+  readonly mechanismClassification?: MechanismClassification;
 }
 
-const REFERENCE_ROLE_LABEL: Readonly<Record<Binding['role'], string>> = {
+export const REFERENCE_ROLE_LABEL: Readonly<Record<Binding['role'], string>> = {
   FRONT: 'front packaging and label',
   ALTERNATE: 'product shape and materials',
   PACKAGING: 'verified retail carton',
@@ -49,13 +53,19 @@ const REFERENCE_ROLE_LABEL: Readonly<Record<Binding['role'], string>> = {
   UNCLASSIFIED: 'visible product identity only',
 };
 
+function sanitizeOptional(ctx: PromptCompilationContext, value: string, fieldName: string): string {
+  const { text, strippedCount } = sanitizePromptTextWithStats(value);
+  ctx.sanitizationTracker.record(fieldName, false, strippedCount);
+  return text;
+}
+
 function buildProductIdentityBlock(ctx: PromptCompilationContext): PromptInstruction[] {
   const facts = ctx.input.context.profile.facts;
-  const brand = sanitizePromptText(facts.brand);
-  const name = sanitizePromptText(facts.name);
+  const brand = sanitizeMandatoryText(facts.brand, 'context.profile.facts.brand', ctx.sanitizationTracker);
+  const name = sanitizeMandatoryText(facts.name, 'context.profile.facts.name', ctx.sanitizationTracker);
   const boundIds = ctx.bindings.map(b => b.mediaId);
   const objects = ctx.asset.requiredObjects
-    .map(obj => `${obj.count} × ${sanitizePromptText(obj.name)}`)
+    .map((obj, idx) => `${obj.count} × ${sanitizeMandatoryText(obj.name, `asset.requiredObjects[${idx}].name`, ctx.sanitizationTracker)}`)
     .join(', ');
 
   const preservationCore = ctx.singleReferenceMode
@@ -95,7 +105,7 @@ function buildProductIdentityBlock(ctx: PromptCompilationContext): PromptInstruc
   ];
 
   for (const vf of ctx.confirmedVisualFacts) {
-    const cleanVal = sanitizePromptText(vf.value);
+    const cleanVal = sanitizeMandatoryText(vf.value, `context.visualFacts.${vf.field}`, ctx.sanitizationTracker);
     if (!cleanVal) continue;
     list.push(freeze({
       instructionId: `id_visual_${vf.factId}`,
@@ -130,9 +140,9 @@ function buildProductIdentityBlock(ctx: PromptCompilationContext): PromptInstruc
 }
 
 function buildAssetDirectionBlock(ctx: PromptCompilationContext): PromptInstruction[] {
-  const scene = sanitizePromptText(ctx.asset.scene);
-  const framing = sanitizePromptText(ctx.asset.framing);
-  const lighting = sanitizePromptText(ctx.asset.lighting);
+  const scene = sanitizeMandatoryText(ctx.asset.scene, 'asset.scene', ctx.sanitizationTracker);
+  const framing = sanitizeMandatoryText(ctx.asset.framing, 'asset.framing', ctx.sanitizationTracker);
+  const lighting = sanitizeMandatoryText(ctx.asset.lighting, 'asset.lighting', ctx.sanitizationTracker);
   const boundIds = ctx.bindings.map(b => b.mediaId);
 
   const list: PromptInstruction[] = [
@@ -174,17 +184,29 @@ function buildAssetDirectionBlock(ctx: PromptCompilationContext): PromptInstruct
     }),
   ];
 
-  list.push(freeze({
-    instructionId: 'dir_mechanism',
-    semanticKey: 'direction.visual_mechanism',
-    category: 'ASSET_CREATIVE_DIRECTION',
-    content: `Visual mechanism: ${ctx.validatedConcept.visualMechanism.replace(/-/g, ' ')}.`,
-    priority: 72,
-    required: false,
-    source: 'CREATIVE_CONCEPT',
-    sourceField: 'validatedConcept.visualMechanism',
-    evidenceReferences: boundIds,
-  }));
+  // Defining creative mechanism from validated P03 CreativeConcept is mandatory (CORE_VISUAL_MECHANISM).
+  // In LEGACY_LIMITED_CONTEXT without a validated concept, do not fabricate P03 mechanism metadata.
+  if (ctx.hasDefiningVisualMechanism) {
+    const mechanismLabel = sanitizeMandatoryText(
+      ctx.validatedConcept.visualMechanism.replace(/-/g, ' '),
+      'validatedConcept.visualMechanism',
+      ctx.sanitizationTracker,
+    );
+    list.push(freeze({
+      instructionId: 'dir_mechanism',
+      semanticKey: 'direction.core_visual_mechanism',
+      category: 'ASSET_CREATIVE_DIRECTION',
+      content: `Visual mechanism: ${mechanismLabel}.`,
+      compactContent: `Mechanism: ${mechanismLabel}.`,
+      priority: 91,
+      required: true,
+      source: 'CREATIVE_CONCEPT',
+      sourceField: 'validatedConcept.visualMechanism',
+      evidenceReferences: boundIds,
+      conflictGroup: 'visual_mechanism',
+      mechanismClassification: 'CORE_VISUAL_MECHANISM',
+    }));
+  }
 
   return list;
 }
@@ -192,8 +214,10 @@ function buildAssetDirectionBlock(ctx: PromptCompilationContext): PromptInstruct
 function buildThemeCohesionBlock(ctx: PromptCompilationContext): PromptInstruction[] {
   const { theme } = ctx.input.plan;
   const palette = theme.palette.join(', ');
-  const mood = sanitizePromptText(theme.mood);
-  const cleanMaterials = theme.materials.map(sanitizePromptText).filter(Boolean);
+  const mood = sanitizeMandatoryText(theme.mood, 'plan.theme.mood', ctx.sanitizationTracker);
+  const cleanMaterials = theme.materials
+    .map((m, idx) => sanitizeOptional(ctx, m, `plan.theme.materials[${idx}]`))
+    .filter(Boolean);
 
   const list: PromptInstruction[] = [
     freeze({
@@ -223,6 +247,7 @@ function buildThemeCohesionBlock(ctx: PromptCompilationContext): PromptInstructi
       sourceField: 'plan.theme.materials',
       evidenceReferences: [],
       conflictGroup: 'theme_materials',
+      mechanismClassification: 'OPTIONAL_VISUAL_EFFECT',
     }));
   }
 
@@ -230,13 +255,29 @@ function buildThemeCohesionBlock(ctx: PromptCompilationContext): PromptInstructi
 }
 
 function buildReferenceConditioningBlock(ctx: PromptCompilationContext): PromptInstruction[] {
-  const refParts = ctx.bindings.map(binding => `image ${binding.slot} for ${REFERENCE_ROLE_LABEL[binding.role]}`);
+  const roleLabels = ctx.bindings.map(b => REFERENCE_ROLE_LABEL[b.role]);
+  let content: string;
+  let compactContent: string;
+
+  if (ctx.referenceWordingMode === 'ORDERED_ROLE') {
+    const orderedParts = ctx.bindings.map(b => `image ${b.slot} for ${REFERENCE_ROLE_LABEL[b.role]}`);
+    content = `References: ${orderedParts.join('; ')}.`;
+    compactContent = content;
+  } else if (ctx.singleReferenceMode) {
+    content = `Reference: supplied product image for ${roleLabels[0]}; do not imply additional views.`;
+    compactContent = `Reference: supplied product image (${roleLabels[0]}).`;
+  } else {
+    content = `References: supplied product images covering ${roleLabels.join(' and ')}; preserve visible product details accurately.`;
+    compactContent = `References: supplied product images (${roleLabels.join('; ')}).`;
+  }
+
   return [
     freeze({
       instructionId: 'ref_bindings',
       semanticKey: 'reference.conditioning.bindings',
       category: 'REFERENCE_CONDITIONING',
-      content: `References: ${refParts.join('; ')}.`,
+      content,
+      compactContent,
       priority: 94,
       required: true,
       source: 'REFERENCE_SELECTION',
@@ -249,8 +290,9 @@ function buildReferenceConditioningBlock(ctx: PromptCompilationContext): PromptI
 
 function buildUserIntentBlock(ctx: PromptCompilationContext): PromptInstruction[] {
   const list: PromptInstruction[] = [];
-  const restrictions = ctx.resolvedCreativeIntent.hardUserRequirements.explicitRestrictions
-    .map(sanitizePromptText)
+  const rawRestrictions = ctx.resolvedCreativeIntent.hardUserRequirements.explicitRestrictions;
+  const restrictions = rawRestrictions
+    .map((r, idx) => sanitizeMandatoryText(r, `resolvedCreativeIntent.explicitRestrictions[${idx}]`, ctx.sanitizationTracker))
     .filter(Boolean);
   if (restrictions.length > 0) {
     list.push(freeze({
@@ -267,7 +309,7 @@ function buildUserIntentBlock(ctx: PromptCompilationContext): PromptInstruction[
     }));
   }
   const reqs = ctx.resolvedCreativeIntent.userPreferences.creativeRequirements
-    .map(sanitizePromptText)
+    .map((r, idx) => sanitizeOptional(ctx, r, `resolvedCreativeIntent.creativeRequirements[${idx}]`))
     .filter(Boolean);
   if (reqs.length > 0) {
     list.push(freeze({
@@ -280,11 +322,13 @@ function buildUserIntentBlock(ctx: PromptCompilationContext): PromptInstruction[
       source: 'USER_INPUT',
       sourceField: 'resolvedCreativeIntent.userPreferences.creativeRequirements',
       evidenceReferences: [],
+      mechanismClassification: 'OPTIONAL_VISUAL_EFFECT',
     }));
   }
   if (ctx.resolvedCreativeIntent.hardUserRequirements.intentionalConsistency) {
-    const cue = ctx.resolvedCreativeIntent.hardUserRequirements.consistentEnvironmentCue
-      ? sanitizePromptText(ctx.resolvedCreativeIntent.hardUserRequirements.consistentEnvironmentCue)
+    const rawCue = ctx.resolvedCreativeIntent.hardUserRequirements.consistentEnvironmentCue;
+    const cue = rawCue
+      ? sanitizeMandatoryText(rawCue, 'resolvedCreativeIntent.consistentEnvironmentCue', ctx.sanitizationTracker)
       : 'consistent campaign stage';
     list.push(freeze({
       instructionId: 'intent_consistency',
@@ -322,7 +366,11 @@ function buildPreservationAndOptionalBlocks(ctx: PromptCompilationContext): Prom
         ...extraClauses,
         `Add ${ALIGNED_PRESERVATION_VOCABULARY.noOverlays}.`,
       ].join(' '),
-      compactContent: `One clean product photograph. Preserve object counts. Add ${ALIGNED_PRESERVATION_VOCABULARY.noOverlays}.`,
+      compactContent: [
+        'One clean product photograph. Preserve object counts.',
+        ...extraClauses,
+        `Add ${ALIGNED_PRESERVATION_VOCABULARY.noOverlays}.`,
+      ].join(' '),
       priority: 98,
       required: true,
       source: 'PRESERVATION_POLICY',
@@ -332,7 +380,9 @@ function buildPreservationAndOptionalBlocks(ctx: PromptCompilationContext): Prom
     }),
   ];
 
-  const cleanProps = ctx.asset.props.map(sanitizePromptText).filter(Boolean);
+  const cleanProps = ctx.asset.props
+    .map((p, idx) => sanitizeOptional(ctx, p, `asset.props[${idx}]`))
+    .filter(Boolean);
   for (let i = 0; i < cleanProps.length; i += 1) {
     list.push(freeze({
       instructionId: `opt_prop_${i}`,
@@ -345,10 +395,11 @@ function buildPreservationAndOptionalBlocks(ctx: PromptCompilationContext): Prom
       sourceField: `asset.props[${i}]`,
       evidenceReferences: [],
       conflictGroup: 'optional_prop',
+      mechanismClassification: 'OPTIONAL_VISUAL_EFFECT',
     }));
   }
 
-  const conceptLead = sanitizePromptText(ctx.input.plan.concept).replace(/\.+$/, '');
+  const conceptLead = sanitizeOptional(ctx, ctx.input.plan.concept, 'plan.concept').replace(/\.+$/, '');
   if (conceptLead) {
     list.push(freeze({
       instructionId: 'opt_campaign_concept',
@@ -360,6 +411,7 @@ function buildPreservationAndOptionalBlocks(ctx: PromptCompilationContext): Prom
       source: 'CREATIVE_CONCEPT',
       sourceField: 'plan.concept',
       evidenceReferences: [],
+      mechanismClassification: 'OPTIONAL_VISUAL_EFFECT',
     }));
   }
 

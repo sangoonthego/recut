@@ -1,28 +1,74 @@
 import { freeze } from '../../generation-preparation/generation-spec';
 import { sha256 } from '../../local-foundation/context';
-import type { PromptCompilationContext } from './compilation-context';
+import type { Binding } from '../contract';
+import {
+  SANITIZATION_LIMITATIONS_NOTE,
+  type CompilationContextMode,
+  type ConceptOrigin,
+  type PromptCompilationContext,
+  type ReferenceWordingMode,
+  type SanitizationAuditEvent,
+} from './compilation-context';
 import type { ConflictDecision, DeduplicationDecision } from './conflict-resolution';
 import type { PromptBudgetDiagnostics } from './prompt-budget';
-import type { InstructionCategory, InstructionOrigin, PromptInstruction } from './prompt-instructions';
+import type {
+  InstructionCategory,
+  InstructionOrigin,
+  MechanismClassification,
+  PromptInstruction,
+} from './prompt-instructions';
 import {
   buildSemanticAlignmentSummary,
   type SemanticAlignmentSummary,
 } from './semantic-alignment';
+import type { MandatoryInvariantReport } from './semantic-invariants';
 
 export interface InstructionDecisionRecord {
   readonly instructionId: string;
   readonly semanticKey: string;
   readonly category: InstructionCategory;
   readonly required: boolean;
+  readonly mechanismClassification?: MechanismClassification;
   readonly source: InstructionOrigin;
   readonly sourceField: string;
   readonly evidenceReferences: readonly string[];
   readonly decision: 'INCLUDED' | 'COMPRESSED' | 'REMOVED_CONFLICT' | 'REMOVED_DUPLICATE' | 'REMOVED_BUDGET';
 }
 
+export interface ReferenceBindingProvenanceEntry {
+  readonly slot: number;
+  readonly workerInputKey: 'images.image0' | 'images.image1';
+  readonly mediaId: string;
+  readonly derivativeAssetId: string;
+  readonly intendedSemanticRole: Binding['role'];
+}
+
+export interface ReferenceConditioningProvenance {
+  readonly wordingMode: ReferenceWordingMode;
+  readonly verifiedWorkerNode: 'ReferenceMultiLatent';
+  readonly verifiedBindingOrder: readonly ReferenceBindingProvenanceEntry[];
+  readonly modelLevelIndexInterpretation: 'TODO_VERIFY';
+  readonly actualVisualAdherence: 'NOT_MEASURED';
+  readonly perReferenceWeightsOrMasksSupported: false;
+  readonly unselectedTextualEvidenceMediaIds: readonly string[];
+}
+
+export interface SanitizationSummary {
+  readonly applied: boolean;
+  readonly totalRedactedPatterns: number;
+  readonly events: readonly SanitizationAuditEvent[];
+  readonly limitations: string;
+}
+
 export interface PromptCompilationTrace {
   readonly compilerVersion: string;
   readonly templateVersion: string;
+  readonly compilerRevision: string;
+  readonly compilerImplementationFingerprint: string;
+  readonly contextMode: CompilationContextMode;
+  readonly conceptOrigin: ConceptOrigin;
+  readonly missingEnrichmentFields: readonly string[];
+  readonly contextLimitations: readonly string[];
   readonly slotId: string;
   readonly inputDigest: string;
   readonly finalPromptDigest: string;
@@ -30,6 +76,9 @@ export interface PromptCompilationTrace {
   readonly conflictDecisions: readonly ConflictDecision[];
   readonly deduplicationDecisions: readonly DeduplicationDecision[];
   readonly budgetDecisions: PromptBudgetDiagnostics;
+  readonly mandatoryInvariants: MandatoryInvariantReport;
+  readonly referenceConditioning: ReferenceConditioningProvenance;
+  readonly sanitization: SanitizationSummary;
   readonly alignmentSummary: SemanticAlignmentSummary;
 }
 
@@ -77,6 +126,7 @@ export function buildPromptCompilationTrace(options: {
   readonly conflictDecisions: readonly ConflictDecision[];
   readonly deduplicationDecisions: readonly DeduplicationDecision[];
   readonly budgetDecisions: PromptBudgetDiagnostics;
+  readonly mandatoryInvariants: MandatoryInvariantReport;
 }): PromptCompilationTrace {
   const removedConflict = new Set(options.conflictDecisions.flatMap(d => d.removedInstructionIds));
   const removedDedup = new Set(options.deduplicationDecisions.map(d => d.removedInstructionId));
@@ -97,6 +147,7 @@ export function buildPromptCompilationTrace(options: {
       semanticKey: inst.semanticKey,
       category: inst.category,
       required: inst.required,
+      ...(inst.mechanismClassification ? { mechanismClassification: inst.mechanismClassification } : {}),
       source: inst.source,
       sourceField: inst.sourceField,
       evidenceReferences: inst.evidenceReferences,
@@ -110,9 +161,32 @@ export function buildPromptCompilationTrace(options: {
     hasHumanScale: options.ctx.hasHumanScale,
   });
 
+  const verifiedBindingOrder: ReferenceBindingProvenanceEntry[] = options.ctx.bindings.map((b, idx) =>
+    freeze({
+      slot: b.slot,
+      workerInputKey: idx === 0 ? 'images.image0' : 'images.image1',
+      mediaId: b.mediaId,
+      derivativeAssetId: b.derivativeAssetId,
+      intendedSemanticRole: b.role,
+    }),
+  );
+
+  const unselectedMediaIds = [
+    ...new Set(options.ctx.unselectedTextualFacts.flatMap(f => f.evidenceMediaIds)),
+  ];
+
+  const events = options.ctx.sanitizationTracker.getEvents();
+  const totalRedactedPatterns = events.reduce((acc, ev) => acc + ev.redactedPatternCount, 0);
+
   return freeze({
     compilerVersion: options.ctx.compilerVersion,
     templateVersion: options.ctx.templateVersion,
+    compilerRevision: options.ctx.compilerRevision,
+    compilerImplementationFingerprint: options.ctx.compilerImplementationFingerprint,
+    contextMode: options.ctx.contextMode,
+    conceptOrigin: options.ctx.conceptOrigin,
+    missingEnrichmentFields: options.ctx.missingEnrichmentFields,
+    contextLimitations: options.ctx.contextLimitations,
     slotId: options.ctx.asset.slotId,
     inputDigest: options.ctx.input.inputDigest,
     finalPromptDigest: sha256(options.finalPrompt),
@@ -120,6 +194,22 @@ export function buildPromptCompilationTrace(options: {
     conflictDecisions: options.conflictDecisions,
     deduplicationDecisions: options.deduplicationDecisions,
     budgetDecisions: options.budgetDecisions,
+    mandatoryInvariants: options.mandatoryInvariants,
+    referenceConditioning: {
+      wordingMode: options.ctx.referenceWordingMode,
+      verifiedWorkerNode: 'ReferenceMultiLatent',
+      verifiedBindingOrder,
+      modelLevelIndexInterpretation: 'TODO_VERIFY',
+      actualVisualAdherence: 'NOT_MEASURED',
+      perReferenceWeightsOrMasksSupported: false,
+      unselectedTextualEvidenceMediaIds: unselectedMediaIds,
+    },
+    sanitization: {
+      applied: totalRedactedPatterns > 0,
+      totalRedactedPatterns,
+      events,
+      limitations: SANITIZATION_LIMITATIONS_NOTE,
+    },
     alignmentSummary,
   });
 }
