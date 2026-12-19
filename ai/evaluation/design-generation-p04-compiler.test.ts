@@ -4,6 +4,7 @@ import fluxProfileDoc from '../design-worker/flux3-int8-convrot-profile.json';
 import type { CampaignPlan, CreativeContext, RequestedRole } from '../src/design-generation/baseline-planner';
 import { CANONICAL_THEME_IDS, getBaselineThemeSpec, type DesignThemeId } from '../src/design-generation/baseline-themes';
 import {
+  COMPILER_V2_VERSION,
   compileImagePrompt,
   compileImagePromptWithTrace,
   compilerInputDigest,
@@ -191,7 +192,7 @@ test('DG-P04-CTX-01..04 Compilation Context: repaired plan consumption, stale re
 
   // CTX-04: legacy direct compileImagePrompt(CompilerInput) still works seamlessly
   const legacySpec = compileImagePrompt(legacyPayload);
-  assert.equal(legacySpec.prompt.compilerVersion, 'design-image-compiler.v2');
+  assert.equal(legacySpec.prompt.compilerVersion, COMPILER_V2_VERSION);
 });
 
 test('DG-P04-ID-01..03 & CON-01..04 Identity, Unknown Attributes, Generalization, Role Diversity, Theme Cohesion, User Intent, Consistency', () => {
@@ -300,8 +301,19 @@ test('DG-P04-REF-01..05 Reference Conditioning: single-ref, complementary, order
   assert.equal(singlePrep.slots[0].spec.prompt.text.includes('image 2'), false);
 
   const pkgPrompt = prepared.slots[1].spec.prompt.text;
-  // REF-02 & REF-03: packaging has 2 bound refs in exact order
-  assert.match(pkgPrompt, /References: image 1 for front packaging and label; image 2 for verified retail carton\./);
+  // REF-02 & REF-03: default conservative wording honors exact bound role labels without claiming unverified model indexing;
+  // explicit ORDERED_ROLE mode emits exact image 1 / image 2 ordered labels for P05 R2 comparison
+  assert.match(pkgPrompt, /References: supplied product images covering front packaging and label and verified retail carton;/);
+  assert.equal(prepared.slots[1].compilationTrace.referenceConditioning.modelLevelIndexInterpretation, 'TODO_VERIFY');
+  const orderedPrep = prepareDesignCampaign({
+    context: makeCtx({ id: 'gen_ref', themeId: 'optical-art', roles: ['hero', 'packaging'] }),
+    references: pool.availableReferences,
+    primaryMediaId: 'm_front',
+    evidencePool: pool,
+    profile: liveProfile,
+    referenceWordingMode: 'ORDERED_ROLE',
+  });
+  assert.match(orderedPrep.slots[1].spec.prompt.text, /References: image 1 for front packaging and label; image 2 for verified retail carton\./);
   // REF-04 & REF-05: unselected/excluded media IDs never appear as direct conditioning
   assert.equal(pkgPrompt.includes('image 3'), false);
   assert.equal(prepared.slots.every(s => s.bindings.every(b => b.mediaId !== 'm_mismatch' && b.mediaId !== 'm_unusable' && b.mediaId !== 'm_dup')), true);
@@ -444,7 +456,7 @@ test('DG-P04-PRV-01..05 Provenance & Determinism: attribution, removed traces, i
 
   // PRV-01 & PRV-02: source attribution & decisions inspectable
   const trace = prepA1.slots[0].compilationTrace;
-  assert.equal(trace.compilerVersion, 'design-image-compiler.v2');
+  assert.equal(trace.compilerVersion, COMPILER_V2_VERSION);
   assert.equal(trace.instructionDecisions.some(d => d.source === 'CONFIRMED_PRODUCT_FACT' && d.decision === 'INCLUDED'), true);
   assert.equal(trace.instructionDecisions.some(d => d.source === 'THEME_DNA' && d.decision === 'INCLUDED'), true);
   // PRV-03: deterministic output
@@ -456,7 +468,7 @@ test('DG-P04-PRV-01..05 Provenance & Determinism: attribution, removed traces, i
   const payloadA = makeCompilerPayload(ctxA, prepA1.plan, [...prepA1.slots[0].bindings]);
   const v1Spec = compileImagePromptV1(payloadA);
   assert.equal(v1Spec.prompt.compilerVersion, 'design-image-compiler.v1');
-  assert.equal(prepA1.slots[0].spec.prompt.compilerVersion, 'design-image-compiler.v2');
+  assert.equal(prepA1.slots[0].spec.prompt.compilerVersion, COMPILER_V2_VERSION);
 });
 
 test('DG-P04-EXT-01..03 & SEC-01..02 Provider Compatibility & Security: baseline/external shared compiler, invalid external rejected, injection & secret redaction', () => {
@@ -471,7 +483,7 @@ test('DG-P04-EXT-01..03 & SEC-01..02 Provider Compatibility & Security: baseline
 
   // EXT-01: baseline uses Compiler v2 through prepareDesignCampaign
   const baseline = prepareDesignCampaign({ context: ctx, references: pool.availableReferences, primaryMediaId: 'm1', evidencePool: pool, profile: liveProfile });
-  assert.equal(baseline.slots[0].spec.prompt.compilerVersion, 'design-image-compiler.v2');
+  assert.equal(baseline.slots[0].spec.prompt.compilerVersion, COMPILER_V2_VERSION);
 
   // EXT-02 & SEC-01 & SEC-02: untrusted provider text with injection + secret/path stripped before rendering
   const untrustedPlan: CampaignPlan = {
@@ -535,7 +547,7 @@ test('DG-P04-ALIGN-01..03 & REG-01..06 Semantic Alignment, Six-Theme Regression,
     assert.equal(prepared.slots.length, 4);
     for (const slot of prepared.slots) {
       assert.equal(slot.compilationTrace.alignmentSummary.runtimeDatasetDependency, false);
-      assert.equal(slot.spec.prompt.compilerVersion, 'design-image-compiler.v2');
+      assert.equal(slot.spec.prompt.compilerVersion, COMPILER_V2_VERSION);
       assert.equal(utf8ByteLength(slot.spec.prompt.text) <= liveProfile.maxPromptBytes, true);
       const { specDigest, ...rest } = slot.spec;
       assert.equal(designDigest(rest), specDigest);

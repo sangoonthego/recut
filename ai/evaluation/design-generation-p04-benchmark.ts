@@ -2,8 +2,14 @@ import { performance } from 'node:perf_hooks';
 import fluxProfileDoc from '../design-worker/flux3-int8-convrot-profile.json';
 import type { CampaignPlan, CreativeContext, RequestedRole } from '../src/design-generation/baseline-planner';
 import { getBaselineThemeSpec, type DesignThemeId } from '../src/design-generation/baseline-themes';
-import { compilerInputDigest } from '../src/design-generation/compiler';
-import { designDigest, validateDesign, type CompilerInput, type WorkerProfile } from '../src/design-generation/contract';
+import {
+  COMPILER_IMPLEMENTATION_FINGERPRINT,
+  compileImagePromptWithTrace,
+  compilerInputDigest,
+  type ExpectedMandatoryRequirement,
+  type PromptCompilationTrace,
+} from '../src/design-generation/compiler';
+import { designDigest, validateDesign, type Binding, type CompilerInput, type WorkerProfile } from '../src/design-generation/contract';
 import { buildValidatedEvidencePool } from '../src/design-generation/evidence/evidence-pool';
 import type { CampaignSelectedMediaInput } from '../src/design-generation/evidence/input-coverage';
 import type { UserCreativePreferences } from '../src/design-generation/planning/creative-intent';
@@ -12,6 +18,11 @@ import { compileImagePromptV1 } from '../src/design-generation/prompt/compiler-v
 import { utf8ByteLength } from '../src/design-generation/prompt/prompt-budget';
 
 const liveProfile = validateDesign<WorkerProfile>('Profile', fluxProfileDoc.capabilities, 'worker');
+const V1_FROZEN_FINGERPRINT = designDigest({
+  compilerVersion: 'design-image-compiler.v1',
+  templateVersion: 'design-image-blocks.v1',
+  status: 'FROZEN_PRE_P04_BASELINE',
+});
 
 function sha(n: number): string {
   return n.toString(16).padStart(64, 'd');
@@ -99,6 +110,33 @@ function makeCtx(opts: {
   };
 }
 
+export interface P05ExperimentArtifactEntry {
+  readonly experimentId: string;
+  readonly conditionId: 'CONDITION_A_V1' | 'CONDITION_B_V2_1' | 'CONDITION_R1_CONSERVATIVE' | 'CONDITION_R2_ORDERED_ROLE';
+  readonly compilerVersion: string;
+  readonly compilerImplementationFingerprint: string;
+  readonly fixtureId: string;
+  readonly campaignPlanDigest: string;
+  readonly assetSpecDigest: string;
+  readonly referenceBindings: readonly Binding[];
+  readonly referenceContentDigests: readonly string[];
+  readonly referenceOrder: readonly string[];
+  readonly promptText: string;
+  readonly promptDigest: string;
+  readonly promptBytes: number;
+  readonly applicablePromptByteLimit: number;
+  readonly generationSpecDigest: string;
+  readonly modelProfile: string;
+  readonly modelDigest: string;
+  readonly workflowDigest: string;
+  readonly seed: number;
+  readonly resolution: { readonly width: number; readonly height: number };
+  readonly sampling: { readonly steps: number; readonly guidance: number; readonly sampler: string; readonly scheduler: string };
+  readonly expectedMandatoryRequirements: readonly Pick<ExpectedMandatoryRequirement, 'requirementId' | 'semanticKey' | 'upstreamSource'>[] | 'UNAVAILABLE_IN_V1';
+  readonly compilationTrace: PromptCompilationTrace | 'UNAVAILABLE_IN_V1';
+  readonly knownLimitations: readonly string[];
+}
+
 interface BenchCase {
   readonly id: number;
   readonly name: string;
@@ -108,6 +146,7 @@ interface BenchCase {
   readonly userIntent?: UserCreativePreferences;
   readonly externalPlan?: CampaignPlan;
   readonly profileOverride?: WorkerProfile;
+  readonly legacyComparison?: boolean;
   readonly expectedRequiredChecks: readonly { readonly label: string; readonly pattern: RegExp }[];
 }
 
@@ -146,7 +185,7 @@ const cases: readonly BenchCase[] = [
     id: 6, name: 'Ten-image late evidence',
     ctx: makeCtx({ id: 'p4_06', brand: 'Velour', name: 'Cushion Compact', category: 'Cosmetics', productType: 'cosmetic compact', themeId: 'modern-bold', roles: ['hero', 'packaging', 'texture'] }),
     mediaInputs: Array.from({ length: 10 }, (_, idx) => media(`m${idx}`, idx, { explicitRoles: idx === 0 ? ['FRONT'] : idx === 8 ? ['PACKAGING'] : idx === 9 ? ['TEXTURE'] : ['ALTERNATE'] })),
-    expectedRequiredChecks: [{ label: 'product', pattern: /Velour Cushion Compact/ }, { label: 'ref_order', pattern: /image 1 for front packaging/ }],
+    expectedRequiredChecks: [{ label: 'product', pattern: /Velour Cushion Compact/ }, { label: 'ref_honest', pattern: /supplied product images covering front packaging and label/ }],
   },
   {
     id: 7, name: 'Explicit Alternate Hero fallback',
@@ -243,98 +282,261 @@ const cases: readonly BenchCase[] = [
     },
     expectedRequiredChecks: [],
   },
+  {
+    id: 19, name: 'Distinct artistic visual mechanisms under optional budget reduction (1500 B)',
+    ctx: makeCtx({ id: 'p4_19', brand: 'Optica', name: 'Prism Serum', productType: 'serum bottle', themeId: 'optical-art', roles: ['hero', 'artistic'] }),
+    mediaInputs: [media('m1', 0, { explicitRoles: ['FRONT'] })],
+    profileOverride: { ...liveProfile, maxPromptBytes: 1500 },
+    expectedRequiredChecks: [{ label: 'product', pattern: /Optica Prism Serum/ }, { label: 'mech', pattern: /(?:Visual mechanism|Mechanism): / }],
+  },
+  {
+    id: 20, name: 'Legacy vs Full-context compilation comparison',
+    ctx: makeCtx({ id: 'p4_20', brand: 'Aera', name: 'Calm Mist', productType: 'pump bottle', themeId: 'clinical-science', roles: ['hero'] }),
+    mediaInputs: [media('m1', 0, { explicitRoles: ['FRONT'] })],
+    legacyComparison: true,
+    expectedRequiredChecks: [{ label: 'product', pattern: /Aera Calm Mist/ }],
+  },
 ];
 
-for (const c of cases) {
-  const profile = c.profileOverride ?? liveProfile;
-  const pool = buildValidatedEvidencePool({
-    inputRevision: `bench-p04-${c.id}`,
-    textual: {
-      brand: c.ctx.profile.facts.brand,
-      name: c.ctx.profile.facts.name,
-      category: c.ctx.profile.facts.category,
-      productType: c.ctx.profile.facts.productType,
-      themeId: c.ctx.settings.themeId,
-      requestedRoles: c.ctx.settings.requestedRoles,
-      acknowledgedFallbackRoles: c.ackFallbacks ?? [],
-      explicitRestrictions: c.userIntent?.explicitRestrictions,
+export function buildP05PilotArtifactManifest(): readonly P05ExperimentArtifactEntry[] {
+  const pilotProducts = [
+    {
+      fixtureId: 'p05_pilot_01_serum',
+      ctx: makeCtx({ id: 'p05_p1', brand: 'Luma Derm', name: 'Ceramide Drops', productType: 'serum bottle', themeId: 'clinical-science', roles: ['hero', 'lifestyle', 'artistic'] }),
+      mediaInputs: [media('p1_m1', 0, { derivativeSha256: sha(101), explicitRoles: ['FRONT'] }), media('p1_m2', 1, { derivativeSha256: sha(102), explicitRoles: ['ALTERNATE'] })],
     },
-    mediaInputs: c.mediaInputs,
-    primaryMediaId: c.mediaInputs[0].mediaId,
-    profile,
-  });
+    {
+      fixtureId: 'p05_pilot_02_sunscreen',
+      ctx: makeCtx({ id: 'p05_p2', brand: 'Helio', name: 'Mineral Fluid', productType: 'sunscreen tube', themeId: 'optical-art', roles: ['hero', 'lifestyle', 'artistic'] }),
+      mediaInputs: [media('p2_m1', 0, { derivativeSha256: sha(201), explicitRoles: ['FRONT'] })],
+    },
+    {
+      fixtureId: 'p05_pilot_03_compact',
+      ctx: makeCtx({ id: 'p05_p3', brand: 'Velour', name: 'Velvet Compact', category: 'Cosmetics', productType: 'cosmetic compact', themeId: 'sculptural-luxury', roles: ['hero', 'lifestyle', 'artistic'] }),
+      mediaInputs: [media('p3_m1', 0, { derivativeSha256: sha(301), explicitRoles: ['FRONT'] }), media('p3_m2', 1, { derivativeSha256: sha(302), explicitRoles: ['ALTERNATE'] })],
+    },
+  ];
 
-  try {
-    const t0 = performance.now();
-    const prepared = prepareDesignCampaign({
-      context: c.ctx,
-      plan: c.externalPlan,
+  const entries: P05ExperimentArtifactEntry[] = [];
+  for (const prod of pilotProducts) {
+    const pool = buildValidatedEvidencePool({
+      inputRevision: `p05-${prod.fixtureId}`,
+      textual: {
+        brand: prod.ctx.profile.facts.brand,
+        name: prod.ctx.profile.facts.name,
+        category: prod.ctx.profile.facts.category,
+        productType: prod.ctx.profile.facts.productType,
+        themeId: prod.ctx.settings.themeId,
+        requestedRoles: prod.ctx.settings.requestedRoles,
+      },
+      mediaInputs: prod.mediaInputs,
+      primaryMediaId: prod.mediaInputs[0].mediaId,
+      profile: liveProfile,
+    });
+    const prepB = prepareDesignCampaign({
+      context: prod.ctx,
       references: pool.availableReferences,
-      primaryMediaId: c.mediaInputs[0].mediaId,
+      primaryMediaId: prod.mediaInputs[0].mediaId,
       evidencePool: pool,
-      acknowledgedFallbackRoles: c.ackFallbacks ?? [],
-      userIntent: c.userIntent,
+      profile: liveProfile,
+    });
+
+    for (const slot of prepB.slots) {
+      const asset = prepB.plan.assets.find(a => a.slotId === slot.slotId)!;
+      const payload: Omit<CompilerInput, 'inputDigest'> = {
+        context: prod.ctx,
+        plan: prepB.plan,
+        bindings: [...slot.bindings],
+        slotId: slot.slotId,
+        modelProfileId: liveProfile.id,
+        workflowDigest: liveProfile.workflowDigest,
+        modelDigest: liveProfile.modelDigest,
+        limits: { maxPromptBytes: liveProfile.maxPromptBytes, maxPromptTokens: liveProfile.maxPromptBytes, constraintsVersion: 'design-image-baseline.v1' },
+        inference: slot.spec.inference,
+      };
+      const ci: CompilerInput = { ...payload, inputDigest: compilerInputDigest(payload) };
+      const v1 = compileImagePromptV1(ci);
+      const baseFields = {
+        experimentId: 'RECUT-DG-P05-COMPILER-ONLY-PILOT-V1',
+        fixtureId: `${prod.fixtureId}:${slot.slotId}`,
+        campaignPlanDigest: prepB.planDigest,
+        assetSpecDigest: designDigest(asset),
+        referenceBindings: slot.bindings,
+        referenceContentDigests: slot.bindings.map(b => b.sha256),
+        referenceOrder: slot.bindings.map((b, i) => `images.image${i}:${b.mediaId}:${b.role}`),
+        applicablePromptByteLimit: liveProfile.maxPromptBytes,
+        modelProfile: liveProfile.id,
+        modelDigest: liveProfile.modelDigest,
+        workflowDigest: liveProfile.workflowDigest,
+        seed: slot.spec.inference.seed,
+        resolution: { width: slot.spec.inference.width, height: slot.spec.inference.height },
+        sampling: {
+          steps: slot.spec.inference.steps,
+          guidance: slot.spec.inference.guidance,
+          sampler: slot.spec.inference.sampler,
+          scheduler: slot.spec.inference.scheduler,
+        },
+      };
+
+      entries.push({
+        ...baseFields,
+        conditionId: 'CONDITION_A_V1',
+        compilerVersion: v1.prompt.compilerVersion,
+        compilerImplementationFingerprint: V1_FROZEN_FINGERPRINT,
+        promptText: v1.prompt.text,
+        promptDigest: v1.prompt.textDigest,
+        promptBytes: utf8ByteLength(v1.prompt.text),
+        generationSpecDigest: v1.specDigest,
+        expectedMandatoryRequirements: 'UNAVAILABLE_IN_V1',
+        compilationTrace: 'UNAVAILABLE_IN_V1',
+        knownLimitations: ['Frozen Compiler v1 baseline has no structured compilation trace or mandatory invariant verifier.', 'GPU inference NOT_RUN; tokenizer token count NOT_MEASURED; synthetic reference digests used offline.'],
+      });
+
+      entries.push({
+        ...baseFields,
+        conditionId: 'CONDITION_B_V2_1',
+        compilerVersion: slot.spec.prompt.compilerVersion,
+        compilerImplementationFingerprint: COMPILER_IMPLEMENTATION_FINGERPRINT,
+        promptText: slot.spec.prompt.text,
+        promptDigest: slot.spec.prompt.textDigest,
+        promptBytes: utf8ByteLength(slot.spec.prompt.text),
+        generationSpecDigest: slot.spec.specDigest,
+        expectedMandatoryRequirements: slot.compilationTrace.mandatoryInvariants.records.map(r => ({
+          requirementId: r.requirementId,
+          semanticKey: r.semanticKey,
+          upstreamSource: r.upstreamSource,
+        })),
+        compilationTrace: slot.compilationTrace,
+        knownLimitations: ['GPU inference NOT_RUN; model-level reference indexing TODO_VERIFY; tokenizer token count NOT_MEASURED; synthetic reference digests used offline.'],
+      });
+    }
+  }
+  return entries;
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('design-generation-p04-benchmark.ts')) {
+  for (const c of cases) {
+    const profile = c.profileOverride ?? liveProfile;
+    const pool = buildValidatedEvidencePool({
+      inputRevision: `bench-p04-${c.id}`,
+      textual: {
+        brand: c.ctx.profile.facts.brand,
+        name: c.ctx.profile.facts.name,
+        category: c.ctx.profile.facts.category,
+        productType: c.ctx.profile.facts.productType,
+        themeId: c.ctx.settings.themeId,
+        requestedRoles: c.ctx.settings.requestedRoles,
+        acknowledgedFallbackRoles: c.ackFallbacks ?? [],
+        explicitRestrictions: c.userIntent?.explicitRestrictions,
+      },
+      mediaInputs: c.mediaInputs,
+      primaryMediaId: c.mediaInputs[0].mediaId,
       profile,
     });
-    const v2Ms = Number((performance.now() - t0).toFixed(2));
 
-    // Condition A (Compiler v1) on the EXACT SAME validated plan, AssetSpec, bindings, profile, and seed
-    const slot0 = prepared.slots[0];
-    const payload0: Omit<CompilerInput, 'inputDigest'> = {
-      context: c.ctx,
-      plan: prepared.plan,
-      bindings: [...slot0.bindings],
-      slotId: slot0.slotId,
-      modelProfileId: profile.id,
-      workflowDigest: profile.workflowDigest,
-      modelDigest: profile.modelDigest,
-      limits: { maxPromptBytes: profile.maxPromptBytes, maxPromptTokens: profile.maxPromptBytes, constraintsVersion: 'design-image-baseline.v1' },
-      inference: slot0.spec.inference,
-    };
-    const compilerInput: CompilerInput = { ...payload0, inputDigest: compilerInputDigest(payload0) };
-    let v1Bytes: number | 'FAILED_LIMIT' = 'FAILED_LIMIT';
-    let v1Coverage = '0/0';
-    let v1Digest = 'N/A';
     try {
-      const v1 = compileImagePromptV1(compilerInput);
-      v1Bytes = utf8ByteLength(v1.prompt.text);
-      v1Digest = v1.prompt.textDigest.slice(0, 12);
-      const hit1 = c.expectedRequiredChecks.filter(chk => chk.pattern.test(v1.prompt.text)).length;
-      v1Coverage = `${hit1}/${c.expectedRequiredChecks.length}`;
-    } catch {
-      v1Bytes = 'FAILED_LIMIT';
-    }
+      const t0 = performance.now();
+      const prepared = prepareDesignCampaign({
+        context: c.ctx,
+        plan: c.externalPlan,
+        references: pool.availableReferences,
+        primaryMediaId: c.mediaInputs[0].mediaId,
+        evidencePool: pool,
+        acknowledgedFallbackRoles: c.ackFallbacks ?? [],
+        userIntent: c.userIntent,
+        profile,
+      });
+      const v2Ms = Number((performance.now() - t0).toFixed(2));
 
-    const v2Text = slot0.spec.prompt.text;
-    const hit2 = c.expectedRequiredChecks.filter(chk => chk.pattern.test(v2Text)).length;
-    const trace = slot0.compilationTrace;
-    console.log(JSON.stringify({
-      id: c.id,
-      scenario: c.name,
-      status: 'COMPILED',
-      limit: profile.maxPromptBytes,
-      v1Bytes,
-      v1Coverage,
-      v1Digest,
-      v2InitialBytes: trace.budgetDecisions.initialBytes,
-      v2FinalBytes: trace.budgetDecisions.finalBytes,
-      v2UtilizationPct: Number(((trace.budgetDecisions.finalBytes / profile.maxPromptBytes) * 100).toFixed(1)),
-      v2Coverage: `${hit2}/${c.expectedRequiredChecks.length}`,
-      v2Digest: slot0.spec.prompt.textDigest.slice(0, 12),
-      budgetStatus: trace.budgetDecisions.status,
-      removedOptional: trace.budgetDecisions.removedOptionalIds.length,
-      conflictsResolved: trace.conflictDecisions.length,
-      dedupRemoved: trace.deduplicationDecisions.length,
-      durationMs: v2Ms,
-    }));
-  } catch (err) {
-    const code = err instanceof Error ? err.message : String(err);
-    console.log(JSON.stringify({
-      id: c.id,
-      scenario: c.name,
-      status: 'REJECTED_AS_EXPECTED',
-      limit: profile.maxPromptBytes,
-      error: code,
-    }));
+      const slot0 = prepared.slots[0];
+      const payload0: Omit<CompilerInput, 'inputDigest'> = {
+        context: c.ctx,
+        plan: prepared.plan,
+        bindings: [...slot0.bindings],
+        slotId: slot0.slotId,
+        modelProfileId: profile.id,
+        workflowDigest: profile.workflowDigest,
+        modelDigest: profile.modelDigest,
+        limits: { maxPromptBytes: profile.maxPromptBytes, maxPromptTokens: profile.maxPromptBytes, constraintsVersion: 'design-image-baseline.v1' },
+        inference: slot0.spec.inference,
+      };
+      const compilerInput: CompilerInput = { ...payload0, inputDigest: compilerInputDigest(payload0) };
+      let v1Bytes: number | 'FAILED_LIMIT' = 'FAILED_LIMIT';
+      let v1Coverage = '0/0';
+      let v1Digest = 'N/A';
+      try {
+        const v1 = compileImagePromptV1(compilerInput);
+        v1Bytes = utf8ByteLength(v1.prompt.text);
+        v1Digest = v1.prompt.textDigest.slice(0, 12);
+        const hit1 = c.expectedRequiredChecks.filter(chk => chk.pattern.test(v1.prompt.text)).length;
+        v1Coverage = `${hit1}/${c.expectedRequiredChecks.length}`;
+      } catch {
+        v1Bytes = 'FAILED_LIMIT';
+      }
+
+      const v2Text = slot0.spec.prompt.text;
+      const hit2 = c.expectedRequiredChecks.filter(chk => chk.pattern.test(v2Text)).length;
+      const trace = slot0.compilationTrace;
+      const mechRec = trace.mandatoryInvariants.records.find(r => r.semanticKey === 'direction.core_visual_mechanism');
+      const legacyInfo = c.legacyComparison
+        ? (() => {
+          const legacyRes = compileImagePromptWithTrace(compilerInput);
+          return {
+            legacyContextMode: legacyRes.trace.contextMode,
+            legacyBytes: legacyRes.trace.budgetDecisions.finalBytes,
+            legacyDigest: legacyRes.spec.prompt.textDigest.slice(0, 12),
+            legacyFabricatedMech: legacyRes.trace.instructionDecisions.some(d => d.instructionId === 'dir_mechanism'),
+          };
+        })()
+        : undefined;
+
+      console.log(JSON.stringify({
+        id: c.id,
+        scenario: c.name,
+        status: 'COMPILED',
+        compilerVersion: slot0.spec.prompt.compilerVersion,
+        contextMode: trace.contextMode,
+        limit: profile.maxPromptBytes,
+        v1Bytes,
+        v1Coverage,
+        v1Digest,
+        v2InitialBytes: trace.budgetDecisions.initialBytes,
+        v2FinalBytes: trace.budgetDecisions.finalBytes,
+        v2UtilizationPct: Number(((trace.budgetDecisions.finalBytes / profile.maxPromptBytes) * 100).toFixed(1)),
+        v2Coverage: `${hit2}/${c.expectedRequiredChecks.length}`,
+        mandatoryPreserved: `${trace.mandatoryInvariants.records.filter(r => r.renderOutcome === 'RENDERED').length}/${trace.mandatoryInvariants.totalMandatory}`,
+        mechanismOutcome: mechRec?.finalOutcome ?? 'N/A',
+        v2Digest: slot0.spec.prompt.textDigest.slice(0, 12),
+        budgetStatus: trace.budgetDecisions.status,
+        removedOptional: trace.budgetDecisions.removedOptionalIds.length,
+        conflictsResolved: trace.conflictDecisions.length,
+        dedupRemoved: trace.deduplicationDecisions.length,
+        durationMs: v2Ms,
+        ...(legacyInfo ? { legacyComparison: legacyInfo } : {}),
+      }));
+    } catch (err) {
+      const code = err instanceof Error ? err.message : String(err);
+      console.log(JSON.stringify({
+        id: c.id,
+        scenario: c.name,
+        status: 'REJECTED_AS_EXPECTED',
+        limit: profile.maxPromptBytes,
+        error: code,
+      }));
+    }
   }
+
+  const manifest = buildP05PilotArtifactManifest();
+  console.log(JSON.stringify({
+    p05PilotManifest: {
+      experimentId: manifest[0]?.experimentId,
+      totalEntries: manifest.length,
+      conditionACount: manifest.filter(e => e.conditionId === 'CONDITION_A_V1').length,
+      conditionBCount: manifest.filter(e => e.conditionId === 'CONDITION_B_V2_1').length,
+      v1Fingerprint: V1_FROZEN_FINGERPRINT.slice(0, 16),
+      v21Fingerprint: COMPILER_IMPLEMENTATION_FINGERPRINT.slice(0, 16),
+      manifestDigest: designDigest(manifest).slice(0, 16),
+      gpuExecuted: false,
+    },
+  }));
 }
