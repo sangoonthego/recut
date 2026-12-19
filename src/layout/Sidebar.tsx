@@ -3,10 +3,8 @@ import { AccountMenu } from '@/app/layouts/AccountMenu';
 import { useEffect, useState, type ComponentType } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Brain,
   FolderKanban,
   GraduationCap,
-  Grid2X2,
   Home,
   LayoutGrid,
   Palette,
@@ -14,7 +12,6 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  TestTube2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/app/providers/AppProviders';
@@ -32,9 +29,7 @@ const mainNav = [
   { to: "/app", label: "Trang chủ", icon: Home },
   { to: "/app/projects", label: "Dự án", icon: FolderKanban },
   { to: "/app/design-generation", label: "Thiết kế quảng cáo", icon: Palette },
-  { to: "/app/creative-library", label: "Creative Library", icon: Grid2X2 },
-  { to: "/app/confidence-memory", label: "Pattern Memory", icon: Brain },
-  { to: "/app/experiments", label: "Thử nghiệm", icon: TestTube2 },
+  // Temporarily hidden from navigation: Creative Library, Pattern Memory, Thử nghiệm
 ];
 
 const extraNav = [
@@ -63,8 +58,12 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
 
   // User preference for pinning collapsed vs expanded (Magnific style)
   const [isPinnedCollapsed, setIsPinnedCollapsed] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("recut-sidebar-collapsed") === "true";
+    try {
+      if (typeof window !== "undefined" && typeof window.localStorage?.getItem === "function") {
+        return window.localStorage.getItem("recut-sidebar-collapsed") === "true";
+      }
+    } catch {
+      // Ignore storage access failures in restricted environments
     }
     return false;
   });
@@ -73,7 +72,13 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
     e.stopPropagation();
     setIsPinnedCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem("recut-sidebar-collapsed", String(next));
+      try {
+        if (typeof window !== "undefined" && typeof window.localStorage?.setItem === "function") {
+          window.localStorage.setItem("recut-sidebar-collapsed", String(next));
+        }
+      } catch {
+        // Ignore storage write failures in restricted environments
+      }
       return next;
     });
   };
@@ -121,22 +126,22 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
         )}
       >
         {/* Brand Mark Row + Panel Collapse Toggle (Magnific style) */}
-        <div className="h-14 shrink-0 flex items-center justify-between px-3">
+        <div className="h-12 shrink-0 flex items-center justify-between px-3">
           {isExpanded ? (
             <>
               <div
                 onClick={() => goTo("/app")}
-                className="flex items-center h-10 rounded-xl cursor-pointer group min-w-0"
+                className="flex items-center h-8 rounded-lg cursor-pointer group min-w-0"
               >
-                <div className="h-full flex items-center justify-center shrink-0 w-[34px]">
-                  <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-[9px] bg-primary text-white shadow-xs transition-transform group-hover:scale-105">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+                <div className="h-full flex items-center justify-center shrink-0 w-7">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-white shadow-xs transition-transform group-hover:scale-105">
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
                       <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                     </svg>
                   </div>
                 </div>
-                <div className="overflow-hidden whitespace-nowrap pl-2">
-                  <span className="text-[17px] font-extrabold tracking-tight text-foreground font-heading">
+                <div className="overflow-hidden whitespace-nowrap pl-1.5">
+                  <span className="text-[15px] font-bold tracking-tight text-foreground font-heading">
                     ReCut
                   </span>
                 </div>
@@ -150,7 +155,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                   title="Thu gọn thanh điều hướng"
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-colors shrink-0 cursor-pointer"
                 >
-                  <PanelLeftClose className="h-4 w-4" />
+                  <PanelLeftClose className="h-3.5 w-3.5" />
                 </button>
               )}
             </>
@@ -161,9 +166,9 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                 onClick={toggleCollapse}
                 aria-label="Mở rộng thanh điều hướng"
                 title="Mở rộng thanh điều hướng"
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-primary text-white shadow-xs hover:scale-105 transition-transform cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white shadow-xs hover:scale-105 transition-transform cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 fill-current">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
               </button>
@@ -177,13 +182,13 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             type="button"
             onClick={() => goTo("/app/projects")}
             className={cn(
-              "group flex items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer text-left",
-              isExpanded ? "w-full px-2 py-1.5 gap-2.5" : "w-9 h-9 mx-auto justify-center"
+              "group flex items-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer text-left",
+              isExpanded ? "w-full px-2 py-1.5 gap-2" : "w-8 h-8 mx-auto justify-center"
             )}
             title="Tạo dự án mới"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-xs group-hover:scale-105 transition-transform">
-              <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-white shadow-xs group-hover:scale-105 transition-transform">
+              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             </span>
             {isExpanded && (
               <span className="text-[13px] font-semibold text-foreground tracking-tight">
@@ -211,16 +216,16 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             aria-label="Tìm kiếm (⌘K)"
             title={!isExpanded ? "Tìm kiếm (⌘K)" : undefined}
             className={cn(
-              "w-full h-10 flex items-center rounded-lg text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground transition-colors duration-150 cursor-pointer group px-2",
+              "w-full h-9 flex items-center rounded-lg text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground transition-colors duration-150 cursor-pointer group px-2",
               !isExpanded && "justify-center px-0"
             )}
           >
-            <div className="flex items-center justify-center shrink-0 w-7 h-7">
-              <Search className="h-4.5 w-4.5 text-muted-foreground group-hover:text-foreground" />
+            <div className="flex items-center justify-center shrink-0 w-5 h-5">
+              <Search className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
             </div>
             {isExpanded && (
-              <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-1.5 pr-1">
-                <span className="text-sm font-normal text-muted-foreground group-hover:text-foreground truncate">
+              <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-2 pr-1">
+                <span className="text-[13px] font-normal text-muted-foreground group-hover:text-foreground truncate">
                   Tìm kiếm
                 </span>
 
@@ -256,23 +261,23 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
         </nav>
 
         {/* Bottom Toolbar */}
-        <div className="mt-auto px-2.5 pb-4 pt-2 shrink-0">
+        <div className="mt-auto px-2.5 pb-3 pt-2 shrink-0">
           {isExpanded ? (
             <div className="flex items-center justify-between px-1">
               {/* Tool 1: GraduationCap / Tutorials */}
               <button
                 type="button"
                 onClick={() => goTo("/app")}
-                className="flex h-7.5 w-7.5 items-center justify-center rounded-lg text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-colors cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-colors cursor-pointer"
                 title="Hướng dẫn sử dụng"
                 aria-label="Hướng dẫn sử dụng"
               >
-                <GraduationCap className="h-[18px] w-[18px]" />
+                <GraduationCap className="h-4 w-4" />
               </button>
 
               {/* Tool 2: Theme Toggle */}
               <ThemeToggle
-                className="h-7.5 w-7.5 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none [&>div]:scale-[1.125]"
+                className="h-7 w-7 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none"
                 showLabel={false}
               />
 
@@ -282,7 +287,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
                   onNavigate={onNavigate}
                   align="end"
                   side="top"
-                  triggerClassName="h-7.5 w-7.5 text-[11px]"
+                  triggerClassName="h-7 w-7 text-[11px]"
                 />
               )}
             </div>
@@ -290,7 +295,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
             /* Collapsed Column */
             <div className="flex flex-col items-center gap-2">
               <ThemeToggle
-                className="h-8 w-8 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none"
+                className="h-7 w-7 border-0 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors p-0 justify-center shadow-none"
                 showLabel={false}
               />
             </div>
@@ -300,7 +305,7 @@ export function Sidebar({ onNavigate, isMobileDrawer = false }: SidebarProps) {
 
       <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>
         <CommandInput placeholder="Tìm trang hoặc tính năng…" />
-        <CommandList>
+        <CommandList className="h-[240px]">
           <CommandEmpty>Không tìm thấy kết quả.</CommandEmpty>
           <CommandGroup heading="Điều hướng">
             {searchItems.map((item) => {
@@ -338,7 +343,7 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
       title={!isExpanded ? label : undefined}
       className={({ isActive }) =>
         cn(
-          "w-full h-10 flex items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group px-2",
+          "w-full h-9 flex items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer group px-2",
           isActive
             ? "bg-[#EAEAEA] dark:bg-[#222222] text-foreground font-semibold shadow-2xs"
             : "text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-foreground",
@@ -348,10 +353,10 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
     >
       {({ isActive }) => (
         <>
-          <div className="flex items-center justify-center shrink-0 w-7 h-7">
+          <div className="flex items-center justify-center shrink-0 w-5 h-5">
             <Icon
               className={cn(
-                "h-4.5 w-4.5 transition-colors stroke-[2]",
+                "h-4 w-4 transition-colors stroke-[1.8]",
                 isActive
                   ? "text-foreground"
                   : "text-muted-foreground group-hover:text-foreground"
@@ -360,10 +365,10 @@ function NavItem({ to, label, icon: Icon, isExpanded, onClick, badge }: NavItemP
           </div>
 
           {isExpanded && (
-            <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-1.5 pr-1 transition-all duration-150">
+            <div className="flex items-center justify-between flex-1 overflow-hidden whitespace-nowrap pl-2 pr-1 transition-all duration-150">
               <span
                 className={cn(
-                  "text-sm tracking-tight truncate",
+                  "text-[13px] tracking-tight truncate",
                   isActive
                     ? "text-foreground font-semibold"
                     : "font-normal text-muted-foreground group-hover:text-foreground"

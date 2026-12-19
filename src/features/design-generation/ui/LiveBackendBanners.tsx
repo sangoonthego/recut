@@ -30,16 +30,16 @@ export function LiveProductStatusBar(props: {
   readonly liveError: string | null;
 }) {
   return (
-    <div className="mb-4 space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-xs">
+    <div className="mb-4 space-y-2 rounded-xl border border-border bg-card p-3.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-          <Info className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           Chế độ máy chủ
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             data-testid="live-minimum-input-pill"
-            className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-secondary"
+            className="inline-flex items-center rounded-full border border-border/80 bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground-secondary"
           >
             Chỉ cần 1 ảnh sản phẩm để bắt đầu
           </span>
@@ -56,13 +56,13 @@ export function LiveProductStatusBar(props: {
         Nhập thương hiệu, tên và danh mục, sau đó tải ảnh lên. Gỡ ảnh chỉ thay đổi lựa chọn của chiến dịch.
       </p>
       {props.uploadingCount > 0 && (
-        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-primary">
+        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           Đang tải lên {props.uploadingCount} ảnh sản phẩm…
         </div>
       )}
       {props.confirming && (
-        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-primary">
+        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           Đang xử lý thông tin sản phẩm…
         </div>

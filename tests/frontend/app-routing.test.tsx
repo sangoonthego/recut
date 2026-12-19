@@ -304,14 +304,13 @@ describe('Actual App router (never a replacement route table)', () => {
         getAccessToken: vi.fn(), refreshSession: vi.fn(), subscribe: vi.fn().mockReturnValue(() => {}), signOut: vi.fn(),
       };
       mockPublicTransport(); mountApp('/app', 'dev', port);
-      fireEvent.click(await screen.findByRole('link', { name: label, exact: true }));
+      expect(screen.queryByRole('link', { name: label, exact: true })).not.toBeInTheDocument();
+      await visit(path);
       await screen.findByRole('heading', { name: label });
       expect(window.location.pathname).toBe(path);
       expect(screen.getByText('Tính năng chưa khả dụng.')).toBeInTheDocument();
       expect(screen.getByRole('complementary', { name: 'ReCut Navigation Rail' })).toBeInTheDocument();
       expect(port.signOut).not.toHaveBeenCalled();
-      await visit(path);
-      expect(await screen.findByRole('heading', { name: label })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('link', { name: 'Trang chủ', exact: true }));
       await screen.findByRole('heading', { name: 'Bạn muốn bắt đầu từ đâu?' });
     }, 20000,
