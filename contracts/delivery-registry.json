@@ -482,6 +482,27 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-STEP1-CLOSURE-02",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/profile-revisions",
+          "operationId": "reviseDesignProductProfile",
+          "digest": "c355c6fa4e359d84ff7670d0a6b2c71e3f8a11e402a98c41c6c908570d15046c"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignProfileFieldChanges": "50a9b45cc93da4b2504dddcf99f0496fd147d599a82c344a5910646a655867bb",
+          "DesignProfileRevisionInput": "a8c30accf5209fe9dbe2728c064d0ff3779100f347fd1fe189ba89de7be12efe",
+          "DesignProfileRevisionResult": "5881a156ce3c15df1cba9fc6ea62a1007a8819d6c7cf7aeef3f2e3a77bc15ad5"
+        },
+        "internal": {}
+      }
     }
   ]
 }

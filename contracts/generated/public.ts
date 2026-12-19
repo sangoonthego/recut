@@ -1322,6 +1322,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/profile-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revise an approved ProductProfile with explicit user confirmation and backend-authoritative classification */
+        post: operations["reviseDesignProductProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2486,6 +2503,43 @@ export interface components {
                 marketing_content: string | null;
             };
             reason: string;
+        };
+        DesignProfileFieldChanges: {
+            name?: string;
+            brand?: string;
+            /** @enum {string} */
+            category?: "Skincare" | "Cosmetics";
+            productType?: string | null;
+            summary?: string;
+            benefits?: string[];
+        };
+        DesignProfileRevisionInput: {
+            expectedRevision: components["schemas"]["DesignWireRevision"];
+            baseProfileId: components["schemas"]["Id"];
+            baseProfileVersion: components["schemas"]["DesignWireRevision"];
+            /** @constant */
+            confirm: true;
+            changes: components["schemas"]["DesignProfileFieldChanges"];
+        };
+        DesignProfileRevisionResult: {
+            /** @enum {string} */
+            outcome: "REVISED" | "NO_CHANGE" | "REANALYSIS_REQUIRED";
+            /** @enum {string} */
+            classification: "TEXTUAL_CORRECTION" | "USER_ADDITION" | "NO_CHANGE" | "MATERIAL_IDENTITY_CHANGE";
+            reanalyzeRequired: boolean;
+            changedFields: ("name" | "brand" | "category" | "productType" | "summary" | "benefits")[];
+            reason: string | null;
+            profile: components["schemas"]["DesignWireProfilePin"];
+            draftRevision: components["schemas"]["DesignWireRevision"];
+            approvedFacts: {
+                name: string;
+                brand: string;
+                /** @enum {string} */
+                category: "Skincare" | "Cosmetics";
+                summary: string;
+                productType: string | null;
+                benefits: string[];
+            };
         };
         Id: string;
         DesignWireRevision: number;
@@ -8067,6 +8121,44 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    reviseDesignProductProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignProfileRevisionInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignProfileRevisionResult"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            413: components["responses"]["DesignErrorResponse"];
+            415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
         };
     };
 }

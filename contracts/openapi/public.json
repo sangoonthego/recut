@@ -9402,6 +9402,93 @@
           }
         }
       }
+    },
+    "/api/v1/design-campaigns/{campaignId}/profile-revisions": {
+      "post": {
+        "operationId": "reviseDesignProductProfile",
+        "summary": "Revise an approved ProductProfile with explicit user confirmation and backend-authoritative classification",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignProfileRevisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignProfileRevisionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "413": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11324,6 +11411,208 @@
           "expectedRevision",
           "bindings",
           "reason"
+        ]
+      },
+      "DesignProfileFieldChanges": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "brand": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Skincare",
+              "Cosmetics"
+            ]
+          },
+          "productType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "benefits": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      },
+      "DesignProfileRevisionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "baseProfileId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "baseProfileVersion": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          },
+          "changes": {
+            "$ref": "#/components/schemas/DesignProfileFieldChanges"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "baseProfileId",
+          "baseProfileVersion",
+          "confirm",
+          "changes"
+        ]
+      },
+      "DesignProfileRevisionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REVISED",
+              "NO_CHANGE",
+              "REANALYSIS_REQUIRED"
+            ]
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "TEXTUAL_CORRECTION",
+              "USER_ADDITION",
+              "NO_CHANGE",
+              "MATERIAL_IDENTITY_CHANGE"
+            ]
+          },
+          "reanalyzeRequired": {
+            "type": "boolean"
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "brand",
+                "category",
+                "productType",
+                "summary",
+                "benefits"
+              ]
+            }
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireProfilePin"
+          },
+          "draftRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "approvedFacts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "brand": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "Skincare",
+                  "Cosmetics"
+                ]
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 10000
+              },
+              "productType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "benefits": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              }
+            },
+            "required": [
+              "name",
+              "brand",
+              "category",
+              "summary",
+              "productType",
+              "benefits"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "classification",
+          "reanalyzeRequired",
+          "changedFields",
+          "reason",
+          "profile",
+          "draftRevision",
+          "approvedFacts"
         ]
       }
     }
