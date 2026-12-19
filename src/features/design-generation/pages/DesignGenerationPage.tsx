@@ -28,6 +28,7 @@ import {
   LiveProductStatusBar,
 } from '../ui/LiveBackendBanners';
 import { ProductReferenceStep } from '../ui/ProductReferenceStep';
+import { VisualIntelligenceScanner } from '../ui/scanner/VisualIntelligenceScanner';
 
 const VALID_STEPS: readonly DesignStep[] = ['product', 'direction', 'campaign'];
 const ELIGIBLE_ONE_ROLE: SemanticAssetRoleId[] = ['hero'];
@@ -242,6 +243,8 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
         ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
         : false;
 
+  const showAnalysisScanner = live.isBackendMode && (live.submittingAnalysis || isRunning(live.analysisJob));
+
   return (
     <DesignWorkspaceShell
       activeStep={activeStep}
@@ -265,7 +268,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
         Chưa thể cập nhật tiến độ. <Button size="sm" variant="outline" onClick={() => void live.reload()}>Kiểm tra lại</Button>
       </div>}
       {live.isBackendMode && (live.conflict || live.liveError || Object.values(live.states).some(image => image.error)) && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-sm" role="alert">
+        <div className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-destructive/40 bg-card/95 p-3 text-sm text-destructive backdrop-blur" role="alert">
           {live.liveError ?? 'Có ảnh chưa tải được.'}
           <Button variant="outline" size="sm" onClick={() => { void live.reload(); live.dismiss(); }}>
             {live.conflict ? 'Tiếp tục với lựa chọn của tôi' : 'Tải lại'}
@@ -287,13 +290,31 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                   needsReview: Boolean(live.analysis),
                   reviewIncomplete: !!live.analysis && (live.decisions.length !== live.analysis.facts.length
                     || live.decisions.some(d => d.action === 'CORRECT' && !d.value.trim())),
+                  confirmed: live.ready,
+                  confirmedProfileMeta: live.confirmedProfileMeta,
+                  hasError: Boolean(
+                    live.liveError
+                    || live.analysisJob?.state === 'FAILED_RETRYABLE'
+                    || live.analysisJob?.state === 'FAILED_FINAL',
+                  ),
+                  editedSinceConfirm: Boolean(live.edited && live.campaign?.draft.profile),
                   actionLabel: live.ready ? 'Tiếp tục chọn phong cách' : live.analysis ? 'Xác nhận và tiếp tục' : 'Phân tích sản phẩm',
+                  scanner: showAnalysisScanner ? (
+                    <VisualIntelligenceScanner
+                      references={references}
+                      job={live.analysisJob}
+                      isPollingError={live.isPollingError}
+                      busy={live.busy}
+                      onCancel={live.analysisJob ? () => void live.changeJob(live.analysisJob!, false) : undefined}
+                    />
+                  ) : undefined,
                   review: <>
                     {live.retryFiles.length > 0 && <Button type="button" variant="outline" disabled={live.busy}
                       onClick={() => void live.uploadFiles(live.retryFiles)}>Tải ảnh đã chọn ({live.retryFiles.length})</Button>}
                     {live.analysisJob && <JobActions live={live} analysis />}
                     {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis} busy={live.busy}
-                      decisions={live.decisions} change={live.setDecisions} references={live.campaign.references} />}
+                      decisions={live.decisions} change={live.setDecisions} references={live.campaign.references}
+                      mediaStates={live.states} />}
                   </>,
                   onUploadFiles: live.uploadFiles,
                   liveBanner: (
@@ -319,6 +340,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
             live.isBackendMode
               ? {
                   isBackendMode: true,
+                  eligibility: live.campaign?.eligibility ?? null,
                   eligibilityPanel: (
                     <LiveDirectionEligibilityPanel
                       campaign={live.campaign}
@@ -379,15 +401,26 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
 function JobActions({ live, analysis = false }: { live: ReturnType<typeof useDesignLiveController>; analysis?: boolean }) {
   const job = analysis ? live.analysisJob : live.job;
   if (!job) return null;
+  // Active analysis lifecycle (status, elapsed time, cancel, simulated notice) is rendered by VisualIntelligenceScanner.
+  if (analysis && isRunning(job)) return null;
   const hold = job.error?.code === 'DESIGN_WORKER_OUTCOME_UNKNOWN';
   const failed = job.state === 'FAILED_RETRYABLE' || job.state === 'FAILED_FINAL';
-  return <div className="space-y-2 text-sm" role="status">
-    {analysis && isRunning(job) && <p>Đang phân tích ảnh…</p>}
-    {analysis && job.simulated && <p>Phân tích mô phỏng</p>}
-    {failed && <p>{hold ? 'Cần người vận hành kiểm tra kết quả trước khi thử lại.' : 'Tác vụ chưa hoàn tất.'}</p>}
-    {job.state === 'FAILED_RETRYABLE' && !hold && job.error?.retryable !== false &&
-      <Button disabled={live.busy} onClick={() => void live.changeJob(job, true)}>Thử lại tác vụ</Button>}
-    {analysis && isRunning(job) && job.state !== 'CANCEL_PENDING' &&
-      <Button disabled={live.busy} onClick={() => void live.changeJob(job, false)}>Hủy phân tích</Button>}
+  const showSimulatedNotice = analysis && job.simulated;
+  if (!failed && !showSimulatedNotice) return null;
+  return <div className="space-y-2 rounded-lg border border-border/80 bg-card/80 p-3 text-sm" role="status">
+    {showSimulatedNotice && <p className="text-xs text-muted-foreground">Đang dùng chế độ phân tích mô phỏng.</p>}
+    {failed && (
+      <p className="text-xs text-destructive">
+        {hold
+          ? 'Chưa xác định được kết quả xử lý. Dữ liệu dự án vẫn an toàn — hãy liên hệ người vận hành kiểm tra trước khi tạo lại.'
+          : analysis
+            ? 'Không thể hoàn tất phân tích sản phẩm lúc này. Ảnh và thông tin bạn nhập vẫn được giữ nguyên — bạn có thể bấm thử lại.'
+            : 'Quá trình tạo bộ ảnh chưa hoàn tất. Thông tin sản phẩm và cài đặt phong cách vẫn được lưu.'}
+      </p>
+    )}
+    <div className="flex flex-wrap gap-2">
+      {job.state === 'FAILED_RETRYABLE' && !hold && job.error?.retryable !== false &&
+        <Button size="sm" variant="outline" disabled={live.busy} onClick={() => void live.changeJob(job, true)}>Thử lại tác vụ</Button>}
+    </div>
   </div>;
 }

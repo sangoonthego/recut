@@ -499,3 +499,125 @@ html.theme-switching *::after {
   color: rgb(var(--foreground)) !important;
   opacity: 1 !important;
 }
+
+/* Visual Intelligence Scanner — Lightweight GPU-composited motion (transform/opacity only) */
+@keyframes recut-core-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes recut-core-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes recut-scan-beam {
+  0% {
+    transform: translateY(-18%);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(112%);
+    opacity: 0;
+  }
+}
+
+@keyframes recut-card-emphasis {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes recut-particle-drift {
+  0%, 100% {
+    opacity: 0.15;
+    transform: translate(0px, 0px);
+  }
+  50% {
+    opacity: 0.65;
+    transform: translate(2px, -4px);
+  }
+}
+
+@keyframes recut-indeterminate-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes recut-review-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.recut-core-float {
+  animation: recut-core-float 4.8s ease-in-out infinite;
+}
+
+.recut-core-breathe {
+  animation: recut-core-breathe 3.8s ease-in-out infinite;
+}
+
+.recut-scan-beam {
+  animation: recut-scan-beam 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.recut-card-emphasis {
+  animation: recut-card-emphasis 3.6s ease-in-out infinite;
+}
+
+.recut-particle-drift {
+  animation: recut-particle-drift 4.2s ease-in-out infinite;
+}
+
+.recut-indeterminate-sweep {
+  animation: recut-indeterminate-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.recut-review-reveal {
+  animation: recut-review-reveal 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recut-core-float,
+  .recut-core-breathe,
+  .recut-card-emphasis,
+  .recut-indeterminate-sweep,
+  .recut-review-reveal {
+    animation: none !important;
+  }
+
+  .recut-scan-beam,
+  .recut-particle-drift {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}

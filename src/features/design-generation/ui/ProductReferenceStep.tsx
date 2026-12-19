@@ -5,15 +5,10 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   ImagePlus,
-  Loader2,
   Maximize2,
   MoreHorizontal,
-  Plus,
   RotateCcw,
-  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -21,8 +16,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,11 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -45,16 +33,32 @@ import {
 import { cn } from '@/lib/utils';
 import { validateProductStep } from '../model/planner';
 import type { ProductReference } from '../model/types';
+import type { ConfirmedProfileMeta } from '../services/live/profile-sync';
 import { useStudio as useDesignGenerationStore } from '../store/studio-context';
 import { type AddFilesOutcome } from '../store/useDesignGenerationStore';
+import { ProductInformationCard } from './product/ProductInformationCard';
+import { VisualIntelligenceScanner } from './scanner/VisualIntelligenceScanner';
+import type { ScannerJobView } from './scanner/scanner-model';
+
+const DEMO_SCANNER_JOB: ScannerJobView = {
+  id: 'demo-analysis',
+  state: 'RUNNING',
+  simulated: true,
+  updatedAt: '',
+};
 
 export interface ProductReferenceStepLiveMode {
   readonly isBackendMode: boolean;
   readonly busy: boolean;
   readonly liveBanner: ReactNode;
+  readonly scanner?: ReactNode;
   readonly review: ReactNode;
   readonly needsReview: boolean;
   readonly reviewIncomplete: boolean;
+  readonly confirmed?: boolean;
+  readonly confirmedProfileMeta?: ConfirmedProfileMeta | null;
+  readonly hasError?: boolean;
+  readonly editedSinceConfirm?: boolean;
   readonly actionLabel: string;
   readonly onAnalyze: () => void;
   readonly onEdit: () => void;
@@ -97,9 +101,6 @@ export function ProductReferenceStep({
   const [isDragging, setIsDragging] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [previewRef, setPreviewRef] = useState<ProductReference | null>(null);
-  const [benefitDraft, setBenefitDraft] = useState('');
-  const [attributeDraft, setAttributeDraft] = useState('');
-  const [visualDetailsOpen, setVisualDetailsOpen] = useState(true);
 
   const validation = useMemo(
     () => validateProductStep(product, references),
@@ -142,32 +143,51 @@ export function ProductReferenceStep({
     }
   };
 
-  const handleBenefitSubmit = () => {
-    if (!benefitDraft.trim()) return;
+  const handleAddBenefit = (benefit: string) => {
     liveMode?.onEdit();
-    addProductBenefit(benefitDraft);
-    setBenefitDraft('');
+    addProductBenefit(benefit);
   };
 
-  const handleAttributeSubmit = () => {
-    if (!attributeDraft.trim()) return;
-    addVisualAttribute(attributeDraft);
-    setAttributeDraft('');
+  const handleRemoveBenefit = (index: number) => {
+    liveMode?.onEdit();
+    removeProductBenefit(index);
   };
+
+  const handleUpdateBenefit = (index: number, value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    const next = product.benefits.map((item, idx) => (idx === index ? trimmed : item));
+    updateProduct({ benefits: next });
+  };
+
+  const isAnalyzing = analyzingProduct || Boolean(liveMode?.scanner);
+  const activeScanner: ReactNode = liveMode?.scanner ?? (!liveMode && analyzingProduct && references.length > 0 ? (
+    <VisualIntelligenceScanner
+      references={references}
+      job={DEMO_SCANNER_JOB}
+    />
+  ) : null);
 
   return (
     <div
       data-testid="step-product-studio"
       onDragOver={(event) => {
         event.preventDefault();
-        if (!isDragging) setIsDragging(true);
+        if (!isAnalyzing && !isDragging) setIsDragging(true);
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setIsDragging(false);
         }
       }}
-      onDrop={handleDrop}
+      onDrop={(event) => {
+        if (isAnalyzing) {
+          event.preventDefault();
+          setIsDragging(false);
+          return;
+        }
+        handleDrop(event);
+      }}
       className={cn(
         'relative flex min-h-0 flex-1 flex-col transition-colors',
         isDragging && 'bg-surface-selected/40',
@@ -218,7 +238,7 @@ export function ProductReferenceStep({
               variant="secondary"
               size="sm"
               data-testid="add-reference-button"
-              disabled={liveMode?.busy}
+              disabled={liveMode?.busy || isAnalyzing}
               onClick={() => fileInputRef.current?.click()}
               className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
             >
@@ -228,25 +248,27 @@ export function ProductReferenceStep({
           </div>
         </div>
 
-        {/* 2. Lightweight Multi-Perspective Upload Guidance (above gallery) */}
+        {/* 2. Lightweight Multi-Perspective Upload Guidance (above gallery; hidden while scanner is active) */}
         {liveMode?.liveBanner}
-        <div
-          data-testid="reference-guidance-banner"
-          className="flex items-start gap-3 rounded-xl border border-border/70 bg-surface-raised/60 px-4 py-3"
-        >
-          <Camera
-            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div className="min-w-0 max-w-4xl">
-            <p className="text-xs font-semibold text-foreground">
-              Chỉ cần 1 ảnh sản phẩm để bắt đầu — Nhiều góc chụp, hình ảnh chất lượng hơn.
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Một ảnh sản phẩm rõ nét là đủ để tạo chiến dịch. Bổ sung thêm nhiều góc chụp, ảnh bao bì hoặc kết cấu là tùy chọn và có thể giúp tăng độ nhất quán về dáng chai và nhãn.
-            </p>
+        {!activeScanner && (
+          <div
+            data-testid="reference-guidance-banner"
+            className="flex items-start gap-3 rounded-xl border border-border/70 bg-surface-raised/60 px-4 py-3"
+          >
+            <Camera
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 max-w-4xl">
+              <p className="text-xs font-semibold text-foreground">
+                Chỉ cần 1 ảnh sản phẩm để bắt đầu — Nhiều góc chụp, hình ảnh chất lượng hơn.
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                Một ảnh sản phẩm rõ nét là đủ để tạo chiến dịch. Bổ sung thêm nhiều góc chụp, ảnh bao bì hoặc kết cấu là tùy chọn và có thể giúp tăng độ nhất quán về dáng chai và nhãn.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Upload / Validation Feedback */}
         {!liveMode && uploadErrors.length > 0 && (
@@ -285,9 +307,11 @@ export function ProductReferenceStep({
           </div>
         )}
 
-        {/* 3. Full-Width Product Reference Gallery (4 × n grid on desktop) */}
+        {/* 3. Full-Width Product Reference Gallery (replaced in-place by Visual Intelligence Scanner while analyzing) */}
         <section aria-label="Hình ảnh sản phẩm">
-          {references.length === 0 ? (
+          {activeScanner ? (
+            activeScanner
+          ) : references.length === 0 ? (
             <div
               data-testid="reference-empty-state"
               className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-card px-6 py-10 text-center"
@@ -478,7 +502,7 @@ export function ProductReferenceStep({
             </div>
           )}
 
-          {references.length > 0 && (
+          {!activeScanner && references.length > 0 && (
             <p
               data-testid="reference-count-badge"
               className="mt-2.5 text-xs font-medium tabular-nums text-muted-foreground"
@@ -488,314 +512,30 @@ export function ProductReferenceStep({
           )}
         </section>
 
-        {/* 4. Full-Width Horizontal Product Information Card */}
-        <section
-          aria-label="Thông tin sản phẩm"
-          data-testid="product-information-card"
-          className="rounded-2xl border border-border bg-card"
-        >
-          {/* Card Header with Analyze Product */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5">
-            <div>
-              <h2 className="font-heading text-sm font-bold text-foreground">
-                Thông tin sản phẩm
-              </h2>
-              <p className="text-[11px] text-muted-foreground">
-                Thông tin đã xác nhận giúp định hướng hình ảnh và đảm bảo nội dung quảng cáo chính xác.
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              data-testid="analyze-product-button"
-              disabled={analyzingProduct || Boolean(liveMode && (liveMode.busy || !validation.canContinue))}
-              onClick={() => liveMode ? liveMode.onAnalyze() : void analyzeProductMock()}
-              className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
-            >
-              {analyzingProduct ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              )}
-              {analyzingProduct ? 'Đang phân tích…' : 'Phân tích sản phẩm'}
-            </Button>
-          </div>
-
-          <fieldset disabled={liveMode?.busy} className="min-w-0 space-y-5 p-5">
-            {analysisNotice && (
-              <div
-                role="status"
-                data-testid="product-analysis-notice"
-                className="flex items-start justify-between gap-2 rounded-xl border border-border-strong bg-surface-raised px-3.5 py-2.5 text-xs text-foreground-secondary"
-              >
-                <span>{analysisNotice}</span>
-                <button
-                  type="button"
-                  onClick={dismissAnalysisNotice}
-                  aria-label="Đóng thông báo phân tích"
-                  className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Row 1: Brand / Product Name / Category (3-col desktop) */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div>
-                <label
-                  htmlFor="design-product-brand"
-                  className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
-                >
-                  Thương hiệu <span className="text-primary">*</span>
-                </label>
-                <Input
-                  id="design-product-brand"
-                  data-testid="design-product-brand"
-                  value={product.brand}
-                  onChange={(e) => updateProduct({ brand: e.target.value })}
-                  placeholder="VD: Good Molecules"
-                  className={cn(
-                    'h-9 text-sm',
-                    showValidationErrors && validation.errors.brand && 'border-destructive',
-                  )}
-                />
-                {showValidationErrors && validation.errors.brand && (
-                  <p role="alert" className="mt-1 text-[11px] text-destructive">
-                    {validation.errors.brand}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="design-product-name"
-                  className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
-                >
-                  Tên sản phẩm <span className="text-primary">*</span>
-                </label>
-                <Input
-                  id="design-product-name"
-                  data-testid="design-product-name"
-                  value={product.name}
-                  onChange={(e) => updateProduct({ name: e.target.value })}
-                  placeholder="VD: Discoloration Correcting Serum"
-                  className={cn(
-                    'h-9 text-sm',
-                    showValidationErrors && validation.errors.name && 'border-destructive',
-                  )}
-                />
-                {showValidationErrors && validation.errors.name && (
-                  <p role="alert" className="mt-1 text-[11px] text-destructive">
-                    {validation.errors.name}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="design-product-category"
-                  className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
-                >
-                  Danh mục <span className="text-primary">*</span>
-                </label>
-                <Input
-                  id="design-product-category"
-                  data-testid="design-product-category"
-                  value={product.category}
-                  onChange={(e) => updateProduct({ category: e.target.value })}
-                  placeholder="VD: Serum"
-                  className={cn(
-                    'h-9 text-sm',
-                    showValidationErrors && validation.errors.category && 'border-destructive',
-                  )}
-                />
-                {showValidationErrors && validation.errors.category && (
-                  <p role="alert" className="mt-1 text-[11px] text-destructive">
-                    {validation.errors.category}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Row 2: Product Description / Approved Benefits (2-col desktop) */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="design-product-description"
-                  className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
-                >
-                  Mô tả sản phẩm
-                </label>
-                <Textarea
-                  id="design-product-description"
-                  data-testid="design-product-description"
-                  value={product.description}
-                  onChange={(e) => updateProduct({ description: e.target.value })}
-                  rows={4}
-                  className="min-h-[104px] resize-none text-xs leading-relaxed sm:text-sm"
-                  placeholder="Mô tả ngắn gọn về công thức, cách dùng hàng ngày và thiết kế chai…"
-                />
-              </div>
-
-              <div className="flex flex-col">
-                <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
-                  Công dụng đã xác nhận
-                </span>
-                <div className="flex flex-1 flex-col justify-between rounded-xl border border-border bg-surface-raised/60 p-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {product.benefits.map((benefit, index) => (
-                      <span
-                        key={`${benefit}-${index}`}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground"
-                      >
-                        <span className="truncate">{benefit}</span>
-                        <button
-                          type="button"
-                          onClick={() => { liveMode?.onEdit(); removeProductBenefit(index); }}
-                          aria-label={`Xóa công dụng ${benefit}`}
-                          className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-3 flex gap-1.5">
-                    <Input
-                      value={benefitDraft}
-                      onChange={(e) => setBenefitDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleBenefitSubmit();
-                        }
-                      }}
-                      placeholder="Thêm công dụng nổi bật của sản phẩm…"
-                      aria-label="Thêm công dụng sản phẩm"
-                      className="h-8 text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleBenefitSubmit}
-                      aria-label="Xác nhận thêm công dụng"
-                      className="h-8 w-8 shrink-0 p-0"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {liveMode?.review}
-            {/* Additional Visual Attributes & Product Palette (Collapsible) */}
-            {!liveMode && <Collapsible
-              open={visualDetailsOpen}
-              onOpenChange={setVisualDetailsOpen}
-              className="border-t border-border/70 pt-4"
-            >
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  data-testid="toggle-visual-attributes"
-                  className="flex w-full items-center justify-between text-left text-xs font-semibold text-foreground-secondary hover:text-foreground cursor-pointer"
-                >
-                  <span>Đặc điểm nhận diện & Bảng màu sản phẩm</span>
-                  {visualDetailsOpen ? (
-                    <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  )}
-                </button>
-              </CollapsibleTrigger>
-
-              <CollapsibleContent className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-                {/* Visual Attributes */}
-                <div className="lg:col-span-7">
-                  <span className="block text-[11px] font-semibold text-muted-foreground">
-                    Đặc điểm chai & bao bì
-                  </span>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {product.visualAttributes.map((attr, index) => (
-                      <span
-                        key={`${attr}-${index}`}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-interactive px-2.5 py-1 text-xs font-medium text-foreground"
-                      >
-                        <span>{attr}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeVisualAttribute(index)}
-                          aria-label={`Xóa đặc điểm ${attr}`}
-                          className="text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-2.5 flex max-w-md gap-1.5">
-                    <Input
-                      value={attributeDraft}
-                      onChange={(e) => setAttributeDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAttributeSubmit();
-                        }
-                      }}
-                      placeholder="Thêm chi tiết thiết kế chai hoặc bao bì…"
-                      aria-label="Thêm đặc điểm nhận diện"
-                      className="h-8 text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAttributeSubmit}
-                      aria-label="Xác nhận thêm đặc điểm nhận diện"
-                      className="h-8 w-8 shrink-0 p-0"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Product Color Palette */}
-                <div className="lg:col-span-5">
-                  <span className="block text-[11px] font-semibold text-muted-foreground">
-                    Bảng màu sản phẩm
-                  </span>
-                  <div className="mt-2 grid grid-cols-5 gap-2">
-                    {product.colorPalette.map((swatch) => (
-                      <div
-                        key={swatch.name}
-                        className="min-w-0"
-                        title={`${swatch.name} (${swatch.hex})`}
-                      >
-                        <div
-                          className="h-8 w-full rounded-lg border border-border-strong/70"
-                          style={{ backgroundColor: swatch.hex }}
-                        />
-                        <p className="mt-1 truncate text-[10px] font-medium text-foreground">
-                          {swatch.name}
-                        </p>
-                        <p className="truncate font-mono text-[9px] text-muted-foreground">
-                          {swatch.hex}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CollapsibleContent>
-            </Collapsible>}
-          </fieldset>
-        </section>
+        {/* 4. AI-Assisted Product Information & Synchronized Profile Card */}
+        <ProductInformationCard
+          product={product}
+          validation={validation}
+          showValidationErrors={showValidationErrors}
+          isBackendMode={Boolean(liveMode?.isBackendMode)}
+          isAnalyzing={isAnalyzing}
+          busy={Boolean(liveMode?.busy)}
+          needsReview={Boolean(liveMode?.needsReview)}
+          confirmed={Boolean(liveMode?.confirmed)}
+          confirmedProfileMeta={liveMode?.confirmedProfileMeta ?? null}
+          hasError={Boolean(liveMode?.hasError)}
+          editedSinceConfirm={Boolean(liveMode?.editedSinceConfirm)}
+          analysisNotice={analysisNotice}
+          reviewSlot={liveMode?.review ?? null}
+          onAnalyze={() => (liveMode ? liveMode.onAnalyze() : void analyzeProductMock())}
+          onDismissAnalysisNotice={dismissAnalysisNotice}
+          onUpdateProduct={updateProduct}
+          onAddBenefit={handleAddBenefit}
+          onRemoveBenefit={handleRemoveBenefit}
+          onUpdateBenefit={handleUpdateBenefit}
+          onAddVisualAttribute={addVisualAttribute}
+          onRemoveVisualAttribute={removeVisualAttribute}
+        />
       </div>
 
       {/* 5. Sticky Bottom Action Bar (Single Primary CTA for Step 01) */}
@@ -812,7 +552,13 @@ export function ProductReferenceStep({
                   aria-hidden="true"
                 />
                 <span className="truncate font-medium text-foreground">
-                  {liveMode ? liveMode.needsReview ? 'Cần kiểm tra thông tin' : 'Đã nhập thông tin bắt buộc' : 'Sản phẩm đã sẵn sàng'}
+                  {liveMode
+                    ? liveMode.confirmed
+                      ? 'Thông tin sản phẩm đã được xác nhận'
+                      : liveMode.needsReview
+                        ? 'Cần kiểm tra thông tin'
+                        : 'Đã nhập thông tin bắt buộc'
+                    : 'Sản phẩm đã sẵn sàng'}
                 </span>
                 <span className="hidden sm:inline text-muted-foreground">
                   · {references.length} ảnh · {product.brand} {product.name}

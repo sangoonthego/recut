@@ -1,14 +1,18 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  analyzeDesignProduct, patchDesignDraft, readDesignCampaign, readDesignProduct, saveDesignProjectProduct,
-  type DesignAcceptedDto, type DesignCampaignDto, type DesignDecisionDto,
+  analyzeDesignProduct, patchDesignDraft, readDesignCampaign, readDesignProduct, readDesignProductProfile,
+  saveDesignProjectProduct, type DesignAcceptedDto, type DesignCampaignDto, type DesignDecisionDto,
 } from '@/api/design-generation';
 import { PublicApiError } from '@/api/client';
 import { StudioContext, useStudio } from '../store/studio-context';
 import { validateReferenceFile } from '../model/planner';
 import type { ProductReference } from '../model/types';
 import { designMessage } from '../services/live/commands';
+import {
+  inferCanonicalCategory, mapPersistedProfileToProduct, resolveConfirmedProductPatch,
+  type ConfirmedProfileMeta,
+} from '../services/live/profile-sync';
 import {
   confirmReviewedProduct, ensureLiveProjectAndCampaign, normalizeProductPayload, uploadLiveProductFile,
 } from '../services/live/workflow-actions';
@@ -17,7 +21,7 @@ import type { useLiveCommand } from './use-live-command';
 import type { useDesignGenerationJob } from './use-design-generation-job';
 
 export function useDesignDraft(
-  enabled: boolean, subject: string, projectId: string | null,
+  enabled: boolean, subject: string, projectId: string | null, step: string | undefined,
   observer: ReturnType<typeof useDesignGenerationJob>, command: ReturnType<typeof useLiveCommand>,
   states: Record<string, LiveArtifactViewState>, setProject: (projectId: string, campaignId: string) => void,
   watch: (receipt: DesignAcceptedDto) => void,
@@ -30,12 +34,15 @@ export function useDesignDraft(
   const refs = useStudio(s => s.references);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [submittingAnalysis, setSubmittingAnalysis] = useState(false);
   const [analyzedInput, setAnalyzedInput] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<DesignDecisionDto[]>([]);
   const [retryFiles, setRetryFiles] = useState<File[]>([]);
   const [initialized, setInitialized] = useState(false);
   const [edited, setEdited] = useState(false);
+  const [confirmedProfileMeta, setConfirmedProfileMeta] = useState<ConfirmedProfileMeta | null>(null);
   const hydrated = useRef(false);
+  const hydratedProfileId = useRef<string | null>(null);
   const pendingAnalysis = useRef<{ signature: string; revision: number }>();
   const [settingsBase, setSettingsBase] = useState<DesignCampaignDto['draft']['settings']>();
   const fileKeys = useRef(new WeakMap<File, string>());
@@ -43,6 +50,13 @@ export function useDesignDraft(
     queryKey: ['design-generation', subject, projectId, 'product'],
     enabled: enabled && !!projectId && !!campaign,
     queryFn: ({ signal }) => readDesignProduct(projectId!, signal),
+    retry: false, staleTime: Infinity,
+  });
+  const pinnedProfile = campaign?.draft.state === 'READY' ? campaign.draft.profile : null;
+  const approvedProfile = useQuery({
+    queryKey: ['design-generation', subject, projectId, 'product-profile', pinnedProfile?.id ?? null],
+    enabled: enabled && step === 'product' && Boolean(pinnedProfile?.id),
+    queryFn: ({ signal }) => readDesignProductProfile(pinnedProfile!.id, signal),
     retry: false, staleTime: Infinity,
   });
   useEffect(() => {
@@ -60,13 +74,43 @@ export function useDesignDraft(
   useEffect(() => {
     const item = latestProduct.data;
     if (!item || item.id !== campaign?.draft.productId || item.projectId !== projectId ||
-        loadedProduct.current || edited) return;
+        loadedProduct.current || edited || hydratedProfileId.current) return;
     loadedProduct.current = true;
+    const isConfirmedDraft = Boolean(campaign?.draft.state === 'READY' && campaign.draft.profile);
     store.getState().updateProduct({
       name: item.name, brand: item.brand, description: item.description,
       category: item.productType || item.category, benefits: item.benefits ?? [],
+      confirmed: isConfirmedDraft,
+      confirmedAt: campaign?.draft.profile?.confirmedAt,
     });
+    if (isConfirmedDraft && campaign?.draft.profile) {
+      setConfirmedProfileMeta((prev) => prev?.profileId === campaign.draft.profile!.id ? prev : {
+        profileId: campaign.draft.profile!.id,
+        version: campaign.draft.profile!.version,
+        confirmedAt: campaign.draft.profile!.confirmedAt,
+        canonicalCategory: inferCanonicalCategory(item.category),
+        productType: item.productType?.trim() || null,
+      });
+    }
   }, [latestProduct.data, campaign, projectId, store, edited]);
+
+  // Hydrate authoritative persisted ProductProfile when returning to Step 1 or reloading a confirmed campaign.
+  useEffect(() => {
+    const profile = approvedProfile.data;
+    if (!profile || !pinnedProfile || profile.id !== pinnedProfile.id ||
+        edited || hydratedProfileId.current === profile.id) return;
+    hydratedProfileId.current = profile.id;
+    loadedProduct.current = true;
+    const mapped = mapPersistedProfileToProduct(profile, latestProduct.data);
+    store.getState().updateProduct(mapped.productPatch);
+    setConfirmedProfileMeta({
+      profileId: profile.id,
+      version: profile.version,
+      confirmedAt: profile.confirmedAt ?? pinnedProfile.confirmedAt,
+      canonicalCategory: mapped.canonicalCategory,
+      productType: mapped.productType,
+    });
+  }, [approvedProfile.data, pinnedProfile, latestProduct.data, edited, store]);
 
   useEffect(() => {
     if (!campaign) return;
@@ -188,33 +232,41 @@ export function useDesignDraft(
       setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
       return;
     }
-    const body = normalizeProductPayload(product);
-    // A lost analysis receipt must replay the same revision, without another PUT/PATCH.
-    if (pendingAnalysis.current?.signature !== signature) {
-      const saved = await saveDesignProjectProduct(projectId, body, signal);
-      if (saved.id !== campaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
-      const draft = await patchRefs(campaign, campaign.draft.referenceIds, campaign.draft.primaryMediaId, signal);
+    setSubmittingAnalysis(true);
+    try {
+      const body = normalizeProductPayload(product);
+      // A lost analysis receipt must replay the same revision, without another PUT/PATCH.
+      if (pendingAnalysis.current?.signature !== signature) {
+        const saved = await saveDesignProjectProduct(projectId, body, signal);
+        if (saved.id !== campaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+        const draft = await patchRefs(campaign, campaign.draft.referenceIds, campaign.draft.primaryMediaId, signal);
+        signal.throwIfAborted();
+        pendingAnalysis.current = { signature, revision: draft.revision };
+        remember({ ...campaign, draft, analysis: null });
+        setEdited(true);
+      }
+      const { revision } = pendingAnalysis.current;
+      const accepted = await replay(['analysis', campaign.draft.id, signature, revision], key =>
+        analyzeDesignProduct(campaign.draft.id, revision, key, signal)).catch(error => {
+        if (error instanceof PublicApiError && error.status === 409) pendingAnalysis.current = undefined;
+        throw error;
+      });
+      pendingAnalysis.current = undefined;
       signal.throwIfAborted();
-      pendingAnalysis.current = { signature, revision: draft.revision };
-      remember({ ...campaign, draft, analysis: null });
       setEdited(true);
+      setAnalyzedInput(signature);
+      setDecisions([]);
+      watch(accepted);
+      await refresh();
+    } finally {
+      setSubmittingAnalysis(false);
     }
-    const { revision } = pendingAnalysis.current;
-    const accepted = await replay(['analysis', campaign.draft.id, signature, revision], key =>
-      analyzeDesignProduct(campaign.draft.id, revision, key, signal)).catch(error => {
-      if (error instanceof PublicApiError && error.status === 409) pendingAnalysis.current = undefined;
-      throw error;
-    });
-    pendingAnalysis.current = undefined;
-    signal.throwIfAborted();
-    setEdited(true);
-    setAnalyzedInput(signature);
-    setDecisions([]);
-    watch(accepted);
-    await refresh();
   });
   const confirm = () => run(async signal => {
     if (!analysis || !campaign || !projectId) return false;
+    const baseProductSnapshot = store.getState().product;
+    const analysisSnapshot = analysis;
+    const decisionsSnapshot = decisions;
     const latest = await replay(['confirm', campaign.draft.id, analysis.id, campaign.draft.revision, decisions], async key => {
       const confirmed = await confirmReviewedProduct(campaign, decisions, key, signal);
       const current = await readDesignCampaign(projectId, campaignKey[4] ?? undefined, signal);
@@ -227,6 +279,22 @@ export function useDesignDraft(
     if (latest.draft.id !== campaign.draft.id || latest.draft.state !== 'READY' || !latest.draft.profile) {
       throw new PublicApiError({ code: 'DESIGN_ANALYSIS_STALE' });
     }
+    const resolved = resolveConfirmedProductPatch({
+      baseProduct: baseProductSnapshot,
+      analysis: analysisSnapshot,
+      decisions: decisionsSnapshot,
+      confirmedAt: latest.draft.profile.confirmedAt,
+    });
+    hydratedProfileId.current = latest.draft.profile.id;
+    loadedProduct.current = true;
+    store.getState().updateProduct(resolved.productPatch);
+    setConfirmedProfileMeta({
+      profileId: latest.draft.profile.id,
+      version: latest.draft.profile.version,
+      confirmedAt: latest.draft.profile.confirmedAt,
+      canonicalCategory: resolved.canonicalCategory,
+      productType: resolved.productType,
+    });
     remember(latest);
     setEdited(false);
     setAnalyzedInput(null);
@@ -235,7 +303,7 @@ export function useDesignDraft(
 
   return {
     initialized, settingsBase, setSettingsBase, ready, analysis, decisions, setDecisions, analyze, confirm, changeReference,
-    uploadFiles, uploadingCount, uploadErrors, retryFiles,
+    uploadFiles, uploadingCount, uploadErrors, retryFiles, submittingAnalysis, confirmedProfileMeta, edited,
     markEdited: () => { pendingAnalysis.current = undefined; setEdited(true); setAnalyzedInput(null); },
   };
 }

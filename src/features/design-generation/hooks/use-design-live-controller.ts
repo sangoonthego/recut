@@ -53,7 +53,7 @@ export function useDesignLiveController(input: StudioInput) {
     update({ activeJobId: receipt.jobId, campaignId: receipt.campaignId,
       ...(receipt.generationId ? { activeGenerationId: receipt.generationId } : {}) });
   };
-  const draft = useDesignDraft(enabled, subject, ids.projectId, observer, command, states,
+  const draft = useDesignDraft(enabled, subject, ids.projectId, input.step, observer, command, states,
     (projectId, campaignId) => update({ projectId, campaignId }), watch);
   const delivery = useDesignDelivery(campaign, command, refresh, watch);
   const [acknowledged, acknowledge] = useState('');

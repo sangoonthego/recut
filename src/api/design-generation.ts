@@ -12,6 +12,7 @@ export type DesignJobDto = components['schemas']['DesignJob'];
 export type DesignAssetDto = components['schemas']['DesignAsset'];
 export type ProjectDto = components['schemas']['Project'];
 export type ProductDto = components['schemas']['Product'];
+export type ProductProfileDto = components['schemas']['ProductProfile'];
 export type PutProductInputDto =
   paths['/api/v1/projects/{projectId}/product']['put']['requestBody']['content']['application/json'];
 
@@ -168,6 +169,10 @@ export type DesignSelectionDto = Wire['DesignExportSelection'];
 
 export function readDesignProduct(projectId: string, signal?: AbortSignal) {
   return publicClient('get', '/api/v1/projects/{projectId}/product', { params: { projectId }, signal });
+}
+
+export function readDesignProductProfile(profileId: string, signal?: AbortSignal): Promise<ProductProfileDto> {
+  return publicClient('get', '/api/v1/product-profiles/{profileId}', { params: { profileId }, signal });
 }
 
 type GenerationTarget = { campaignId: string; generationId: string };

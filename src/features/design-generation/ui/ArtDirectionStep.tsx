@@ -39,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { DesignCampaignDto } from '@/api/design-generation';
 import { cn } from '@/lib/utils';
 import {
   CUSTOMIZABLE_ROLES,
@@ -73,6 +74,7 @@ const ROLE_ICONS: Record<SemanticAssetRoleId, ComponentType<{ className?: string
 
 export interface ArtDirectionStepLiveMode {
   readonly isBackendMode: boolean;
+  readonly eligibility?: DesignCampaignDto['eligibility'] | null;
   readonly eligibilityPanel: ReactNode;
 }
 
@@ -115,19 +117,87 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
     [references],
   );
 
-  const hasPackagingRef = useMemo(
-    () => references.some((ref) => ref.role === 'packaging'),
-    [references],
-  );
+  const backendAssignments = liveMode?.isBackendMode ? liveMode.eligibility?.assignments ?? null : null;
+
+  const hasPackagingRef = useMemo(() => {
+    if (backendAssignments) {
+      return backendAssignments.some(
+        (item) => item.requestedRole === 'packaging' && item.status === 'ELIGIBLE',
+      );
+    }
+    return references.some((ref) => ref.role === 'packaging');
+  }, [backendAssignments, references]);
 
   const plan = useMemo(
     () => planSemanticAssets(spec, references),
     [spec, references],
   );
 
+  // In backend mode, synchronize planned asset roles & packaging fallback directly with
+  // authoritative server eligibility instead of client-side mock role guesses.
+  const displayPlannedAssets = useMemo(() => {
+    if (!backendAssignments) {
+      return plan.plannedAssets.map((item) => ({
+        id: item.id,
+        roleId: item.roleId,
+        title: item.title,
+        isFallback: item.isFallback,
+        isIneligible: false,
+      }));
+    }
+    const byRequested = new Map(backendAssignments.map((item) => [item.requestedRole, item]));
+    return plan.plannedAssets.map((item) => {
+      const requestedRole = item.roleId === 'alternate-hero' ? 'packaging' : item.roleId;
+      const server = byRequested.get(requestedRole);
+      if (!server) {
+        return {
+          id: item.id,
+          roleId: item.roleId,
+          title: item.title,
+          isFallback: false,
+          isIneligible: false,
+        };
+      }
+      if (server.status === 'ELIGIBLE') {
+        const effectiveRole = server.effectiveRole as SemanticAssetRoleId;
+        return {
+          id: item.id,
+          roleId: effectiveRole,
+          title: SEMANTIC_ROLE_CATALOG[effectiveRole].title,
+          isFallback: false,
+          isIneligible: false,
+        };
+      }
+      if (server.status === 'FALLBACK') {
+        const effectiveRole = server.effectiveRole as SemanticAssetRoleId;
+        return {
+          id: item.id,
+          roleId: effectiveRole,
+          title: SEMANTIC_ROLE_CATALOG[effectiveRole].title,
+          isFallback: true,
+          isIneligible: false,
+        };
+      }
+      const fallbackRole = requestedRole as SemanticAssetRoleId;
+      return {
+        id: item.id,
+        roleId: fallbackRole,
+        title: SEMANTIC_ROLE_CATALOG[fallbackRole].title,
+        isFallback: false,
+        isIneligible: true,
+      };
+    });
+  }, [backendAssignments, plan.plannedAssets]);
+
+  const showPackagingFallbackWarning = backendAssignments
+    ? backendAssignments.some(
+      (item) => item.requestedRole === 'packaging' && item.status === 'FALLBACK',
+    )
+    : plan.packagingFallbackApplied;
+
   const activeRoleIds = useMemo(
-    () => new Set(plan.plannedAssets.map((item) => item.roleId)),
-    [plan.plannedAssets],
+    () => new Set(displayPlannedAssets.map((item) => item.roleId)),
+    [displayPlannedAssets],
   );
 
   const handleThemeKeyDown = (
@@ -504,12 +574,12 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                 Các loại ảnh dự kiến
               </h2>
               <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                {plan.plannedAssets.length} ảnh
+                {displayPlannedAssets.length} ảnh
               </span>
             </div>
 
             <ol data-testid="planned-assets-list" className="space-y-1.5">
-              {plan.plannedAssets.map((assetSpec, index) => {
+              {displayPlannedAssets.map((assetSpec, index) => {
                 const Icon = ROLE_ICONS[assetSpec.roleId];
                 return (
                   <li
@@ -529,7 +599,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                           {assetSpec.title}
                         </p>
                       </div>
-                      {assetSpec.roleId === 'lifestyle' && (
+                      {assetSpec.roleId === 'lifestyle' && !assetSpec.isIneligible && (
                         <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
                           Ảnh sản phẩm trong bối cảnh đời sống.
                         </p>
@@ -539,6 +609,11 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                           Thay thế · Chưa có ảnh bao bì
                         </p>
                       )}
+                      {assetSpec.isIneligible && (
+                        <p className="mt-0.5 text-[10px] text-destructive">
+                          Chưa đủ ảnh tham chiếu
+                        </p>
+                      )}
                     </div>
                   </li>
                 );
@@ -546,7 +621,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </ol>
 
             {/* Reference-Aware Packaging Warning */}
-            {plan.packagingFallbackApplied && (
+            {showPackagingFallbackWarning && (
               <div
                 role="status"
                 data-testid="packaging-fallback-warning"
@@ -627,7 +702,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                     const isChecked =
                       roleId === 'packaging'
                         ? activeRoleIds.has('packaging') ||
-                          activeRoleIds.has('alternate-hero')
+                        activeRoleIds.has('alternate-hero')
                         : activeRoleIds.has(roleId);
                     return (
                       <label

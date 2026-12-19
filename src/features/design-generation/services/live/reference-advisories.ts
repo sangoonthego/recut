@@ -23,17 +23,35 @@ export interface LiveReferenceGuidance {
   readonly hasTextureBlocker: boolean;
 }
 
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  hero: 'Ảnh chủ đạo',
+  packaging: 'Ảnh bao bì',
+  lifestyle: 'Ảnh đời sống',
+  artistic: 'Ảnh nghệ thuật',
+  texture: 'Ảnh kết cấu',
+};
+
 function describeIneligibleReason(role: string, reason: string): string {
+  const roleLabel = ROLE_LABELS[role] ?? role;
   if (reason === 'MISSING_TEXTURE') {
-    return `${role}: cần ảnh kết cấu (TEXTURE) được xác minh. Phương án thay thế Artistic Macro cần mở rộng hợp đồng API ở mốc tiếp theo.`;
+    return `${roleLabel}: cần bổ sung ít nhất 1 ảnh chụp cận kết cấu sản phẩm, hoặc chọn gói ảnh không bao gồm mục kết cấu.`;
   }
   if (reason === 'NO_IDENTITY_REFERENCE') {
-    return `${role}: cần ít nhất 1 ảnh sản phẩm chính đã xác nhận danh tính.`;
+    return `${roleLabel}: cần ít nhất 1 ảnh sản phẩm chính rõ nét đã được xác nhận.`;
+  }
+  if (reason === 'MISSING_PACKAGING') {
+    return `${roleLabel}: chưa có ảnh hộp/bao bì được xác minh trong bộ ảnh sản phẩm.`;
+  }
+  if (reason === 'MISSING_SCALE') {
+    return `${roleLabel}: cần bổ sung ảnh có tỉ lệ cầm tay để tạo bố cục này.`;
+  }
+  if (reason === 'PREVIEW_PENDING') {
+    return `${roleLabel}: cần hoàn tất xác nhận thông tin sản phẩm ở bước 01 trước.`;
   }
   if (reason === 'WORKER_CAPABILITY') {
-    return `${role}: không đáp ứng giới hạn kỹ thuật của Worker (kích thước ảnh hoặc dung lượng tham chiếu).`;
+    return `${roleLabel}: bộ ảnh hiện tại vượt giới hạn kích thước hoặc dung lượng của dịch vụ tạo ảnh.`;
   }
-  return `${role}: chưa đủ điều kiện (${reason}).`;
+  return `${roleLabel}: chưa đủ điều kiện tạo ảnh với bộ ảnh hiện tại.`;
 }
 
 function buildLiveAdvisories(

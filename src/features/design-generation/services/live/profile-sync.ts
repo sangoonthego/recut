@@ -1,0 +1,230 @@
+import type {
+  DesignCampaignDto,
+  DesignDecisionDto,
+  ProductDto,
+  ProductProfileDto,
+} from '@/api/design-generation';
+import type { DesignProductProfile } from '../../model/types';
+
+export type CanonicalProductCategory = 'Skincare' | 'Cosmetics';
+
+export const CANONICAL_PRODUCT_CATEGORIES: readonly CanonicalProductCategory[] = [
+  'Skincare',
+  'Cosmetics',
+];
+
+export const CANONICAL_CATEGORY_LABELS: Readonly<Record<CanonicalProductCategory, string>> = {
+  Skincare: 'Chăm sóc da',
+  Cosmetics: 'Trang điểm & Mỹ phẩm',
+};
+
+export type ProductInfoWorkflowState =
+  | 'before-analysis'
+  | 'analyzing'
+  | 'review-pending'
+  | 'confirmed'
+  | 'editing-confirmed'
+  | 'error';
+
+export interface ConfirmedProfileMeta {
+  readonly profileId: string;
+  readonly version: number;
+  readonly confirmedAt: string;
+  readonly canonicalCategory: CanonicalProductCategory;
+  readonly productType: string | null;
+}
+
+export interface ResolvedConfirmedProduct {
+  readonly productPatch: Partial<DesignProductProfile>;
+  readonly canonicalCategory: CanonicalProductCategory;
+  readonly productType: string | null;
+}
+
+type DesignAnalysisDto = NonNullable<DesignCampaignDto['analysis']>;
+
+export function isCanonicalCategory(value: string): value is CanonicalProductCategory {
+  return value === 'Skincare' || value === 'Cosmetics';
+}
+
+/**
+ * Mirrors workflow-actions.normalizeProductPayload canonical mapping without weakening backend enum checks.
+ */
+export function inferCanonicalCategory(raw: string): CanonicalProductCategory {
+  const trimmed = raw.trim();
+  if (trimmed === 'Cosmetics') return 'Cosmetics';
+  if (trimmed === 'Skincare') return 'Skincare';
+  return /cosmetic|makeup|son|phấn|trang điểm|compact|palette|lipstick|blush|foundation/i.test(trimmed)
+    ? 'Cosmetics'
+    : 'Skincare';
+}
+
+/**
+ * Formats canonical machine-readable category separately from localized label and optional productType.
+ */
+export function formatCategoryDisplay(
+  rawCategory: string,
+  productType?: string | null,
+): {
+  readonly canonical: CanonicalProductCategory;
+  readonly localizedLabel: string;
+  readonly productTypeLabel: string | null;
+  readonly summaryText: string;
+} {
+  const canonical = inferCanonicalCategory(rawCategory);
+  const localizedLabel = CANONICAL_CATEGORY_LABELS[canonical];
+  const explicitType = productType?.trim() || '';
+  const inferredType =
+    !explicitType && rawCategory.trim() && !isCanonicalCategory(rawCategory.trim())
+      ? rawCategory.trim()
+      : '';
+  const productTypeLabel =
+    explicitType && !isCanonicalCategory(explicitType)
+      ? explicitType
+      : inferredType || null;
+  const summaryText = productTypeLabel
+    ? `${localizedLabel} (${canonical}) · ${productTypeLabel}`
+    : `${localizedLabel} (${canonical})`;
+  return {
+    canonical,
+    localizedLabel,
+    productTypeLabel,
+    summaryText,
+  };
+}
+
+function dedupeTrimmed(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+/**
+ * Deterministically resolves the confirmed product fields from the exact analysis + user decisions,
+ * mirroring backend `validateAndResolveConfirmation` 1-to-1:
+ * - ACCEPT applies the observed/inferred fact value
+ * - CORRECT applies the user's exact correction
+ * - REJECT (skip) never copies the rejected AI proposal into the confirmed profile
+ * - Benefits are ONLY merged from existing user benefits + explicitly accepted/corrected benefit facts
+ */
+export function resolveConfirmedProductPatch(input: {
+  readonly baseProduct: Pick<DesignProductProfile, 'name' | 'brand' | 'category' | 'description' | 'benefits'>;
+  readonly analysis: DesignAnalysisDto;
+  readonly decisions: readonly DesignDecisionDto[];
+  readonly confirmedAt: string;
+}): ResolvedConfirmedProduct {
+  const factById = new Map(input.analysis.facts.map((fact) => [fact.factId, fact]));
+  const scalarOverrides: Partial<Record<'name' | 'brand' | 'category' | 'summary' | 'productType', string>> = {};
+  const addedBenefits: string[] = [];
+
+  for (const decision of input.decisions) {
+    if (decision.action === 'REJECT') continue;
+    const fact = factById.get(decision.factId);
+    if (!fact) continue;
+
+    const resolvedValue = (decision.action === 'CORRECT' ? decision.value : fact.value).trim();
+    if (!resolvedValue) continue;
+
+    if (
+      fact.field === 'name'
+      || fact.field === 'brand'
+      || fact.field === 'category'
+      || fact.field === 'summary'
+      || fact.field === 'productType'
+    ) {
+      scalarOverrides[fact.field] = resolvedValue;
+    } else if (fact.field === 'benefits') {
+      addedBenefits.push(resolvedValue);
+    }
+  }
+
+  const name = scalarOverrides.name ?? input.baseProduct.name.trim();
+  const brand = scalarOverrides.brand ?? input.baseProduct.brand.trim();
+  const canonicalCategory: CanonicalProductCategory =
+    scalarOverrides.category && isCanonicalCategory(scalarOverrides.category)
+      ? scalarOverrides.category
+      : inferCanonicalCategory(scalarOverrides.category ?? input.baseProduct.category);
+
+  const baseType = !isCanonicalCategory(input.baseProduct.category.trim())
+    ? input.baseProduct.category.trim()
+    : '';
+  const explicitProductType = scalarOverrides.productType ?? '';
+  // If user explicitly switched canonical category without specifying a new productType, do not keep an outdated type
+  const categoryChanged =
+    Boolean(scalarOverrides.category)
+    && inferCanonicalCategory(input.baseProduct.category) !== canonicalCategory;
+  const productType = explicitProductType || (categoryChanged ? '' : baseType) || null;
+
+  const description = scalarOverrides.summary ?? input.baseProduct.description.trim();
+  const benefits = dedupeTrimmed([...input.baseProduct.benefits, ...addedBenefits]);
+
+  return {
+    canonicalCategory,
+    productType,
+    productPatch: {
+      name,
+      brand,
+      category: productType ?? canonicalCategory,
+      description,
+      benefits,
+      confirmed: true,
+      confirmedAt: input.confirmedAt,
+    },
+  };
+}
+
+/**
+ * Hydrates Product Information from the canonical persisted `ProductProfile`
+ * (`GET /api/v1/product-profiles/{profileId}`).
+ */
+export function mapPersistedProfileToProduct(
+  profile: ProductProfileDto,
+  fallbackProduct?: ProductDto | null,
+): ResolvedConfirmedProduct {
+  const { facts } = profile;
+  const canonicalCategory: CanonicalProductCategory = isCanonicalCategory(facts.category)
+    ? facts.category
+    : inferCanonicalCategory(facts.category);
+  const rawType = facts.productType?.trim() || fallbackProduct?.productType?.trim() || '';
+  const productType = rawType && !isCanonicalCategory(rawType) ? rawType : null;
+
+  return {
+    canonicalCategory,
+    productType,
+    productPatch: {
+      name: facts.name.trim(),
+      brand: facts.brand.trim(),
+      category: productType ?? canonicalCategory,
+      description: facts.summary.trim(),
+      benefits: dedupeTrimmed(facts.benefits ?? []),
+      confirmed: profile.status === 'approved',
+      confirmedAt: profile.confirmedAt,
+    },
+  };
+}
+
+/**
+ * Pure workflow state selector for the Product Information workspace (States A-F).
+ */
+export function deriveProductInfoWorkflowState(input: {
+  readonly isAnalyzing: boolean;
+  readonly needsReview: boolean;
+  readonly confirmed: boolean;
+  readonly isEditingConfirmed: boolean;
+  readonly hasError: boolean;
+}): ProductInfoWorkflowState {
+  if (input.isAnalyzing) return 'analyzing';
+  if (input.needsReview) return 'review-pending';
+  if (input.confirmed) {
+    return input.isEditingConfirmed ? 'editing-confirmed' : 'confirmed';
+  }
+  if (input.hasError) return 'error';
+  return 'before-analysis';
+}

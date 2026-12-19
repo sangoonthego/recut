@@ -149,15 +149,19 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
         await assertIdentity(port, subject);
       }
     }
-    // Design configuration can be unavailable while the authenticated workspace is healthy.
-    // Let the admin panel handle this specific response without changing global auth state.
+    // Design configuration and image-worker/AI capability 503s can be unavailable while the
+    // authenticated workspace and backend remain healthy. Let the feature handle them locally
+    // without locking the user out of persisted projects or earlier workflow steps.
     const designConfigUnavailable = error.status === 503 && error.code === 'DESIGN_CONFIG_UNAVAILABLE'
       && (path === '/api/v1/admin/ai-projects/{projectId}/design-config'
         || path === '/api/v1/admin/ai-model-selections/{selectionId}/design-tests');
     const defaultsUnavailable = error.status === 503
       && (path === '/api/v1/admin/ai-defaults/video' || path === '/api/v1/admin/ai-defaults/design')
       && ['AI_DEFAULTS_UNAVAILABLE', 'CREDENTIAL_STORE_DISABLED', 'DESIGN_CONFIG_UNAVAILABLE'].includes(error.code);
-    if (!designConfigUnavailable && !defaultsUnavailable) publishResult(subject, error);
+    const designCapabilityUnavailable = error.status === 503
+      && (path.startsWith('/api/v1/design-campaigns/') || path.startsWith('/api/v1/design-jobs/'))
+      && ['DESIGN_WORKER_UNAVAILABLE', 'DESIGN_BUDGET_EXHAUSTED', 'AI_PROVIDER_UNAVAILABLE', 'AI_UPSTREAM_UNAVAILABLE', 'AI_QUOTA_LIMITED', 'AI_TIMEOUT'].includes(error.code);
+    if (!designConfigUnavailable && !defaultsUnavailable && !designCapabilityUnavailable) publishResult(subject, error);
     throw error;
   }
 }

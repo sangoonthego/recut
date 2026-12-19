@@ -18,26 +18,41 @@ export function createReplayKeys() {
 }
 
 const feedback: Record<string, string> = {
-  DESIGN_REVISION_CONFLICT: 'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi lưu lại.',
-  DESIGN_ANALYSIS_STALE: 'Thông tin hoặc ảnh đã đổi. Hãy phân tích lại sản phẩm.',
-  DESIGN_ELIGIBILITY_CHANGED: 'Điều kiện tạo ảnh đã đổi. Kiểm tra lại các vai trò.',
-  DESIGN_JOB_ACTIVE: 'Đã có tác vụ đang chạy. Vui lòng chờ cập nhật.',
-  DESIGN_ARTIFACT_NOT_ELIGIBLE: 'Phiên bản ảnh không còn đủ điều kiện. Kiểm tra lại ảnh được chọn.',
-  DESIGN_FACT_NOT_PERMITTED: 'Thông tin này chưa có đủ bằng chứng để sử dụng.',
-  DESIGN_CONFIRMATION_INCOMPLETE: 'Hãy kiểm tra các thông tin bắt buộc và xác nhận từng mục.',
-  DESIGN_REFERENCE_REQUIRED: 'Cần bổ sung ảnh tham chiếu phù hợp.',
-  DESIGN_FALLBACK_NOT_ACKNOWLEDGED: 'Hãy xác nhận ảnh thay thế trước khi tạo.',
-  DESIGN_WORKER_OUTCOME_UNKNOWN: 'Chưa xác định kết quả xử lý. Cần người vận hành kiểm tra trước khi thử lại.',
-  DESIGN_BUDGET_EXHAUSTED: 'Đã hết hạn mức xử lý.',
-  DESIGN_WORKER_UNAVAILABLE: 'Dịch vụ tạo ảnh tạm thời không khả dụng. Hãy thử lại sau.',
-  DESIGN_INTEGRITY_FAILED: 'Tệp không khớp phiên bản đã chọn. Vui lòng tải lại.',
-  NOT_FOUND: 'Không tìm thấy dữ liệu hoặc bạn không còn quyền truy cập.',
-  UNAUTHORIZED: 'Vui lòng đăng nhập lại.',
-  NETWORK_ERROR: 'Mất kết nối. Kiểm tra mạng và thử lại.',
-  TIMEOUT: 'Chưa nhận được phản hồi. Hãy thử lại để kiểm tra yêu cầu.',
+  DESIGN_REVISION_CONFLICT: 'Dữ liệu chiến dịch đã được cập nhật ở phiên khác. Công việc trước đó vẫn được lưu — hãy tải lại để xem bản mới nhất.',
+  DESIGN_ANALYSIS_STALE: 'Thông tin hoặc ảnh sản phẩm đã thay đổi sau lần phân tích trước. Dữ liệu bạn nhập vẫn được giữ — hãy phân tích lại sản phẩm.',
+  DESIGN_ELIGIBILITY_CHANGED: 'Điều kiện tạo ảnh đã thay đổi theo bộ ảnh hiện tại. Hãy kiểm tra lại các loại ảnh được chọn.',
+  DESIGN_JOB_ACTIVE: 'Một tác vụ của chiến dịch đang được xử lý. Vui lòng chờ hoàn tất trước khi gửi yêu cầu mới.',
+  DESIGN_ARTIFACT_NOT_ELIGIBLE: 'Phiên bản ảnh này không còn đủ điều kiện sử dụng. Hãy chọn lại ảnh khác trong bộ kết quả.',
+  DESIGN_FACT_NOT_PERMITTED: 'Một mục thông tin chưa hợp lệ hoặc chưa đủ bằng chứng. Hãy chỉnh sửa hoặc bỏ qua mục đó rồi xác nhận lại.',
+  DESIGN_CONFIRMATION_INCOMPLETE: 'Cần kiểm tra đủ các mục bắt buộc (danh mục phải là Skincare hoặc Cosmetics) trước khi tiếp tục. Thông tin đã chọn vẫn được giữ.',
+  DESIGN_REFERENCE_REQUIRED: 'Cần bổ sung ảnh sản phẩm phù hợp cho loại ảnh đã chọn.',
+  DESIGN_FALLBACK_NOT_ACKNOWLEDGED: 'Hãy đánh dấu xác nhận phương án ảnh thay thế trước khi tạo bộ ảnh.',
+  DESIGN_WORKER_OUTCOME_UNKNOWN: 'Chưa xác định được kết quả xử lý của bộ ảnh. Dữ liệu dự án vẫn an toàn — hãy liên hệ người vận hành kiểm tra trước khi tạo lại.',
+  DESIGN_BUDGET_EXHAUSTED: 'Hệ thống AI tạm thời chạm giới hạn xử lý. Dữ liệu chiến dịch của bạn vẫn được giữ — vui lòng thử lại sau ít phút.',
+  DESIGN_WORKER_UNAVAILABLE: 'Dịch vụ tạo ảnh GPU hiện chưa sẵn sàng. Bạn vẫn có thể xem lại sản phẩm, chỉnh phong cách và dữ liệu đã lưu vẫn an toàn — hãy thử tạo ảnh lại sau.',
+  DESIGN_CAPABILITY_INVALID_OUTPUT: 'Kết quả phân tích AI chưa đúng định dạng để hiển thị. Ảnh và thông tin bạn nhập vẫn được giữ — hãy thử phân tích lại.',
+  DESIGN_INTEGRITY_FAILED: 'Tệp ảnh không khớp phiên bản đã lưu. Hãy tải lại trang để đồng bộ bản mới nhất.',
+  AI_PROVIDER_UNAVAILABLE: 'Dịch vụ AI phân tích hiện tạm gián đoạn. Ảnh và thông tin bạn nhập vẫn được giữ — hãy thử lại sau ít phút.',
+  AI_UPSTREAM_UNAVAILABLE: 'Dịch vụ AI phân tích hiện tạm gián đoạn. Ảnh và thông tin bạn nhập vẫn được giữ — hãy thử lại sau ít phút.',
+  AI_QUOTA_LIMITED: 'Dịch vụ AI đang tạm quá tải. Thông tin bạn nhập vẫn được giữ — vui lòng thử lại sau ít phút.',
+  AI_TIMEOUT: 'Phân tích AI phản hồi chậm hơn dự kiến. Ảnh và thông tin của bạn vẫn được giữ — hãy thử lại sau giây lát.',
+  VALIDATION_ERROR: 'Một số thông tin nhập chưa hợp lệ. Hãy kiểm tra lại các trường bắt buộc rồi thử lại.',
+  NOT_FOUND: 'Không tìm thấy chiến dịch hoặc bạn không còn quyền truy cập dự án này.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn hoặc không còn hợp lệ. Hãy đăng nhập lại để tiếp tục.',
+  AUTH_UNAVAILABLE: 'Chưa thể xác minh phiên đăng nhập lúc này. Hãy tải lại trang hoặc thử đăng nhập lại.',
+  SERVICE_UNAVAILABLE: 'Máy chủ ReCut tạm thời chưa sẵn sàng. Dữ liệu đã lưu vẫn an toàn — hãy bấm Tải lại sau ít giây.',
+  SERVER_UNAVAILABLE: 'Không thể kết nối tới máy chủ ReCut. Dữ liệu đã lưu vẫn an toàn — hãy kiểm tra kết nối và bấm Tải lại.',
+  NETWORK_ERROR: 'Mất kết nối tới máy chủ. Các thay đổi chưa gửi có thể chưa được lưu — hãy kiểm tra mạng và bấm Tải lại.',
+  TIMEOUT: 'Máy chủ phản hồi chậm hơn dự kiến. Hãy bấm Tải lại để kiểm tra trạng thái mới nhất.',
+  INTERNAL_ERROR: 'Hệ thống gặp sự cố ngoài dự kiến. Dữ liệu đã lưu trước đó vẫn an toàn — hãy thử lại sau giây lát.',
 };
 
-export function designMessage(error: unknown, fallback = 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.') {
+export function designMessage(error: unknown, fallback = 'Không thể hoàn tất yêu cầu lúc này. Dữ liệu đã lưu trước đó vẫn an toàn — vui lòng thử lại.') {
   if (!(error instanceof PublicApiError)) return fallback;
-  return feedback[error.code] ?? (error.status === 409 ? feedback.DESIGN_REVISION_CONFLICT : fallback);
+  if (feedback[error.code]) return feedback[error.code];
+  if (error.status === 401) return feedback.UNAUTHORIZED;
+  if (error.status === 409) return feedback.DESIGN_REVISION_CONFLICT;
+  if (error.status === 422) return feedback.VALIDATION_ERROR;
+  if (error.status === 503) return feedback.SERVICE_UNAVAILABLE;
+  return fallback;
 }
