@@ -24,6 +24,15 @@ import {
   deriveExpectedMandatoryRequirements,
   verifyMandatorySemanticInvariants,
 } from '../prompt/semantic-invariants';
+import {
+  detectMalformedMaterialInPrompt,
+  validateAndNormalizeMaterialDescription,
+  type MaterialSemanticTrace,
+} from './material-semantics';
+import {
+  resolveCreativeMechanism,
+  type MechanismResolutionTrace,
+} from './mechanism-resolution';
 import type {
   ArtDirectionValidationResult,
   ArtisticIntensity,
@@ -32,18 +41,23 @@ import type {
   VisualTreatment,
 } from './types';
 
-export const COMPILER_V2_2_EFFECTS_VERSION = 'design-image-compiler.v2.2-effects-experimental';
-export const COMPILER_V2_2_EFFECTS_TEMPLATE_VERSION = 'design-image-creative-effects.v2.2';
-export const COMPILER_V2_2_EFFECTS_REVISION = 'creative-effects-layer-01.v1';
+export const COMPILER_V2_2_PREVIOUS_VERSION = 'design-image-compiler.v2.2-effects-experimental';
+export const COMPILER_V2_2_1_EFFECTS_VERSION = 'design-image-compiler.v2.2.1-effects-experimental';
+export const COMPILER_V2_2_EFFECTS_VERSION = COMPILER_V2_2_1_EFFECTS_VERSION;
+export const COMPILER_V2_2_EFFECTS_TEMPLATE_VERSION = 'design-image-creative-effects.v2.2.1';
+export const COMPILER_V2_2_EFFECTS_REVISION = 'cel-01-closure.v1';
 
 export const COMPILER_V2_2_EFFECTS_FINGERPRINT = designDigest({
-  compilerVersion: COMPILER_V2_2_EFFECTS_VERSION,
+  compilerVersion: COMPILER_V2_2_1_EFFECTS_VERSION,
   templateVersion: COMPILER_V2_2_EFFECTS_TEMPLATE_VERSION,
   revision: COMPILER_V2_2_EFFECTS_REVISION,
   policies: {
     baseCompilerCompatibility: 'v2.1-invariants-preserved',
     visualTreatmentSeparation: 'six-dimension-independent.v1',
     noEffectsCleanliness: 'zero-cinematic-injection-on-none.v1',
+    unifiedMechanismResolution: 'preserve-complement-replace-reject.v1',
+    materialSemanticConsistency: 'structured-normalization-and-post-render-guard.v1',
+    redundancyPruning: 'no-duplicate-lighting-or-material-triplication.v1',
     productProtection: 'mandatory-unobstructed-label-and-geometry.v1',
     primaryEffectMandatoryInvariant: 'survives-valid-compression-fails-on-overflow.v1',
   },
@@ -52,6 +66,7 @@ export const COMPILER_V2_2_EFFECTS_FINGERPRINT = designDigest({
 export interface CreativeEffectsCompilationTrace {
   readonly active: boolean;
   readonly compilerVersion: string;
+  readonly previousExperimentalVersion: string;
   readonly templateVersion: string;
   readonly compilerRevision: string;
   readonly compilerImplementationFingerprint: string;
@@ -59,9 +74,12 @@ export interface CreativeEffectsCompilationTrace {
   readonly artisticIntensity: ArtisticIntensity;
   readonly effectMode: EffectMode;
   readonly visualMetaphor: string | null;
+  readonly mechanismResolution: MechanismResolutionTrace | null;
+  readonly materialTraces: readonly MaterialSemanticTrace[];
   readonly includedEffects: readonly string[];
   readonly rejectedEffects: readonly string[];
   readonly repairedEffects: readonly string[];
+  readonly removedRedundantInstructions: readonly string[];
   readonly compressedInstructions: readonly string[];
   readonly removedOptionalInstructions: readonly string[];
   readonly mandatorySemanticRequirements: readonly string[];
@@ -90,13 +108,64 @@ function sanitizeOptionalField(
   return text;
 }
 
-function buildEffectsPromptInstructions(
-  ctx: PromptCompilationContext,
-  artDirection: AssetArtDirectionPlan,
-): {
+function normalizeAndCleanInstruction(options: {
+  readonly inst: PromptInstruction;
+  readonly mechanismResolution: MechanismResolutionTrace;
+  readonly materialTraces: MaterialSemanticTrace[];
+  readonly evidenceConstraints: readonly string[];
+}): PromptInstruction {
+  const { inst, mechanismResolution, materialTraces, evidenceConstraints } = options;
+  if (inst.instructionId !== 'dir_scene' && inst.instructionId !== 'dir_framing' && inst.instructionId !== 'dir_lighting') {
+    return inst;
+  }
+
+  let content = inst.content;
+  if (mechanismResolution.outcome === 'REPLACE') {
+    for (const stale of mechanismResolution.staleLegacyTokensToClean) {
+      if (stale === 'refractive light') {
+        content = content.replace(/\bagainst\s+refractive\s+light\b/gi, 'against sculpted directional studio light');
+      } else if (stale === 'prismatic edge caustics') {
+        content = content.replace(/\bsubtle\s+prismatic\s+edge\s+caustics\b/gi, 'refined directional shadow accents');
+      } else if (stale === 'abstract decorative materials') {
+        content = content.replace(/\bcontrasted\s+against\s+abstract\s+decorative\s+materials\b/gi, 'staged cleanly as the focal hero');
+      }
+    }
+  }
+
+  const matTrace = validateAndNormalizeMaterialDescription({
+    description: content,
+    preservedEvidenceConstraints: evidenceConstraints,
+  });
+  if (!matTrace.valid) {
+    throw new GenerationError(
+      'DESIGN_MATERIAL_SEMANTIC_VIOLATION',
+      false,
+      matTrace.compatibilityFindings.map(f => f.code),
+    );
+  }
+  if (matTrace.correctionReason !== null || matTrace.compatibilityFindings.length > 0) {
+    materialTraces.push(matTrace);
+  }
+  if (matTrace.correctedDescription === inst.content) {
+    return inst;
+  }
+  return freeze({
+    ...inst,
+    content: matTrace.correctedDescription,
+  });
+}
+
+function buildEffectsPromptInstructions(options: {
+  readonly ctx: PromptCompilationContext;
+  readonly artDirection: AssetArtDirectionPlan;
+  readonly existingLightingContent: string;
+  readonly materialTraces: MaterialSemanticTrace[];
+  readonly removedRedundantInstructions: string[];
+}): {
   readonly instructions: readonly PromptInstruction[];
   readonly expectedMandatory: readonly ExpectedMandatoryRequirement[];
 } {
+  const { ctx, artDirection, existingLightingContent, materialTraces, removedRedundantInstructions } = options;
   const { effectsPlan } = artDirection;
   if (artDirection.effectMode === 'NONE' || !effectsPlan.primaryEffect) {
     return { instructions: [], expectedMandatory: [] };
@@ -106,14 +175,31 @@ function buildEffectsPromptInstructions(
   const boundIds = ctx.bindings.map(b => b.mediaId);
   const labelClean = sanitizeMandatoryText(primary.label, 'effectsPlan.primaryEffect.label', ctx.sanitizationTracker);
   const interactionRaw = effectsPlan.spatialInteraction?.interactionDescription ?? primary.visualMechanism;
+  const interactionMat = validateAndNormalizeMaterialDescription({
+    description: interactionRaw,
+    preservedEvidenceConstraints: effectsPlan.provenance.evidenceBasis,
+  });
+  const materialMat = validateAndNormalizeMaterialDescription({
+    description: primary.materialCharacteristics,
+    preservedEvidenceConstraints: effectsPlan.provenance.evidenceBasis,
+  });
+  if (!interactionMat.valid || !materialMat.valid) {
+    throw new GenerationError('DESIGN_MATERIAL_SEMANTIC_VIOLATION', false, [
+      ...interactionMat.compatibilityFindings.map(f => f.code),
+      ...materialMat.compatibilityFindings.map(f => f.code),
+    ]);
+  }
+  materialTraces.push(materialMat);
+  if (interactionMat.correctionReason !== null) materialTraces.push(interactionMat);
+
   const interactionClean = sanitizeMandatoryText(
-    interactionRaw,
+    interactionMat.correctedDescription,
     'effectsPlan.spatialInteraction.interactionDescription',
     ctx.sanitizationTracker,
   );
   const materialClean = sanitizeOptionalField(
     ctx,
-    primary.materialCharacteristics,
+    materialMat.correctedDescription,
     'effectsPlan.primaryEffect.materialCharacteristics',
   );
   const protectionClean = sanitizeMandatoryText(
@@ -122,10 +208,14 @@ function buildEffectsPromptInstructions(
     ctx.sanitizationTracker,
   );
 
-  const primaryContent = materialClean
+  // Avoid repeating materialCharacteristics if interactionClean already incorporates the core phrase
+  const normInt = interactionClean.toLowerCase();
+  const normMat = materialClean.toLowerCase();
+  const primaryCoreClause = interactionClean.split(',')[0].trim();
+  const primaryContent = materialClean && !normInt.includes(normMat)
     ? `Creative effect (${labelClean}): ${interactionClean}; crafted from ${materialClean}.`
     : `Creative effect (${labelClean}): ${interactionClean}.`;
-  const primaryCompact = `Creative effect (${labelClean}): ${sanitizePromptText(primary.visualMechanism)}.`;
+  const primaryCompact = `Creative effect (${labelClean}): ${primaryCoreClause}.`;
 
   const list: PromptInstruction[] = [
     freeze({
@@ -157,6 +247,7 @@ function buildEffectsPromptInstructions(
     }),
   ];
 
+  // Prune redundant eff_cinematic_lighting when dir_lighting already includes the effect lighting interaction
   if (effectsPlan.cinematicLighting) {
     const lightInt = sanitizeOptionalField(
       ctx,
@@ -168,7 +259,13 @@ function buildEffectsPromptInstructions(
       effectsPlan.cinematicLighting.productKeyNeutrality,
       'effectsPlan.cinematicLighting.productKeyNeutrality',
     );
-    if (lightInt) {
+    const alreadyInBaseLighting =
+      lightInt.length > 16
+      && existingLightingContent.toLowerCase().includes(lightInt.toLowerCase().slice(0, Math.min(40, lightInt.length)));
+
+    if (alreadyInBaseLighting) {
+      removedRedundantInstructions.push('eff_cinematic_lighting:duplicate_of_dir_lighting');
+    } else if (lightInt) {
       list.push(freeze({
         instructionId: 'eff_cinematic_lighting',
         semanticKey: 'direction.creative_effect_lighting',
@@ -194,7 +291,7 @@ function buildEffectsPromptInstructions(
         instructionId: 'eff_depth_composition',
         semanticKey: 'direction.creative_effect_depth',
         category: 'ASSET_CREATIVE_DIRECTION',
-        content: `Depth planes: Foreground — ${fg}; Midground — ${mg}; Background — ${bg}.`,
+        content: `Depth planes: Foreground - ${fg}; Midground - ${mg}; Background - ${bg}.`,
         priority: 64,
         required: false,
         source: 'CREATIVE_CONCEPT',
@@ -231,8 +328,8 @@ function buildEffectsPromptInstructions(
       requirementId: 'req.direction.creative_effect_primary',
       semanticKey: 'direction.creative_effect_primary',
       upstreamSource: 'effectsPlan.primaryEffect',
-      requiredMeaning: `Preserve primary visual effect mechanism (${labelClean}).`,
-      requiredAnchors: [labelClean, sanitizePromptText(primary.visualMechanism)],
+      requiredMeaning: `Preserve resolved dominant creative mechanism (${labelClean}).`,
+      requiredAnchors: [labelClean, sanitizePromptText(primaryCoreClause)],
     }),
     freeze({
       requirementId: 'req.preservation.effect_product_protection',
@@ -247,12 +344,11 @@ function buildEffectsPromptInstructions(
 }
 
 /**
- * Explicitly versioned experimental Prompt Compiler v2.2 with optional Creative Effects Layer.
- * - When effectsEnabled !== true, routes directly to untouched frozen Compiler v2.1.
- * - When effectsEnabled === true and effectMode === 'NONE', injects ZERO cinematic effect blocks.
- * - When effectsEnabled === true and effectMode is 'SUBTLE' or 'DOMINANT', compiles concrete
- *   visual relationships, depth planes, lighting interactions, and mandatory product protection
- *   within the exact approved Worker UTF-8 prompt byte limit.
+ * Explicitly versioned experimental Prompt Compiler v2.2.1 (CEL-01-CLOSURE) with:
+ * - Unified creative mechanism resolution (PRESERVE / COMPLEMENT / REPLACE / REJECT)
+ * - Structured material semantic compatibility normalization & post-render guard
+ * - Redundancy pruning for clean UTF-8 prompt headroom within maxPromptBytes=2800
+ * - Zero mutations to frozen Compiler v1 / v2.1 source files or behavior when disabled.
  */
 export function compileImagePromptV22WithEffects(
   raw: unknown,
@@ -268,6 +364,7 @@ export function compileImagePromptV22WithEffects(
       effectsTrace: {
         active: false,
         compilerVersion: base.trace.compilerVersion,
+        previousExperimentalVersion: COMPILER_V2_2_PREVIOUS_VERSION,
         templateVersion: base.trace.templateVersion,
         compilerRevision: base.trace.compilerRevision,
         compilerImplementationFingerprint: base.trace.compilerImplementationFingerprint,
@@ -275,9 +372,12 @@ export function compileImagePromptV22WithEffects(
         artisticIntensity: enrichment.artDirection?.artisticIntensity ?? 'EDITORIAL',
         effectMode: 'NONE',
         visualMetaphor: null,
+        mechanismResolution: null,
+        materialTraces: [],
         includedEffects: [],
         rejectedEffects: [],
         repairedEffects: [],
+        removedRedundantInstructions: [],
         compressedInstructions: [...base.trace.budgetDecisions.compressedInstructionIds],
         removedOptionalInstructions: [...base.trace.budgetDecisions.removedOptionalIds],
         mandatorySemanticRequirements: base.trace.mandatoryInvariants.records.map(r => r.semanticKey),
@@ -300,22 +400,89 @@ export function compileImagePromptV22WithEffects(
   const baseCtx = resolvePromptCompilationContext(raw, enrichment);
   const ctx: PromptCompilationContext = freeze({
     ...baseCtx,
-    compilerVersion: COMPILER_V2_2_EFFECTS_VERSION,
+    compilerVersion: COMPILER_V2_2_1_EFFECTS_VERSION,
     templateVersion: COMPILER_V2_2_EFFECTS_TEMPLATE_VERSION,
     compilerRevision: COMPILER_V2_2_EFFECTS_REVISION,
     compilerImplementationFingerprint: COMPILER_V2_2_EFFECTS_FINGERPRINT,
   });
 
-  const baseExpected = deriveExpectedMandatoryRequirements(ctx);
-  const baseInstructions = buildPromptInstructions(ctx);
+  // CL01: Unified Creative Mechanism Resolution (PRESERVE | COMPLEMENT | REPLACE | REJECT)
+  const mechanismResolution = resolveCreativeMechanism({
+    legacyConcept: ctx.validatedConcept,
+    artDirection,
+    intent: ctx.resolvedCreativeIntent,
+  });
+
+  const materialTraces: MaterialSemanticTrace[] = [];
+  const removedRedundantInstructions: string[] = [];
 
   const effectsActive = artDirection.effectMode !== 'NONE' && artDirection.effectsPlan.primaryEffect !== null;
+  const rawBaseInstructions = buildPromptInstructions(ctx);
+  const filteredBaseInstructions = rawBaseInstructions
+    .filter(inst => {
+      if (!mechanismResolution.keepLegacyMechanismInstruction && inst.instructionId === 'dir_mechanism') {
+        removedRedundantInstructions.push(`dir_mechanism:${mechanismResolution.outcome.toLowerCase()}_by_eff_primary`);
+        return false;
+      }
+      if (effectsActive && inst.instructionId === 'theme_materials') {
+        removedRedundantInstructions.push('theme_materials:superseded_by_effect_materials');
+        return false;
+      }
+      if (effectsActive && inst.instructionId === 'opt_campaign_concept') {
+        removedRedundantInstructions.push('opt_campaign_concept:redundant_theme_summary');
+        return false;
+      }
+      return true;
+    })
+    .map(inst => normalizeAndCleanInstruction({
+      inst,
+      mechanismResolution,
+      materialTraces,
+      evidenceConstraints: artDirection.effectsPlan.provenance.evidenceBasis,
+    }));
+
+  const normalizedSceneInst = filteredBaseInstructions.find(i => i.instructionId === 'dir_scene');
+  const normalizedFramingInst = filteredBaseInstructions.find(i => i.instructionId === 'dir_framing');
+  const normalizedLightingInst = filteredBaseInstructions.find(i => i.instructionId === 'dir_lighting');
+
+  // Derive independent expected mandatory requirements from resolved upstream semantics
+  const rawBaseExpected = deriveExpectedMandatoryRequirements(ctx);
+  const resolvedBaseExpected: ExpectedMandatoryRequirement[] = rawBaseExpected
+    .filter(req => mechanismResolution.keepLegacyMechanismInstruction || req.semanticKey !== 'direction.core_visual_mechanism')
+    .map(req => {
+      if (req.semanticKey === 'direction.scene' && normalizedSceneInst) {
+        return freeze({
+          ...req,
+          requiredAnchors: [ctx.asset.effectiveRole, normalizedSceneInst.content.replace(/^Shot \([^)]+\):\s*/i, '')],
+        });
+      }
+      if (req.semanticKey === 'direction.framing' && normalizedFramingInst) {
+        return freeze({
+          ...req,
+          requiredAnchors: [normalizedFramingInst.content.replace(/^Framing:\s*/i, '').replace(/\.$/, '')],
+        });
+      }
+      if (req.semanticKey === 'direction.lighting' && normalizedLightingInst) {
+        return freeze({
+          ...req,
+          requiredAnchors: [normalizedLightingInst.content.replace(/^Lighting:\s*/i, '').replace(/\.$/, '')],
+        });
+      }
+      return req;
+    });
+
   const { instructions: effectInstructions, expectedMandatory: effectExpected } = effectsActive
-    ? buildEffectsPromptInstructions(ctx, artDirection)
+    ? buildEffectsPromptInstructions({
+      ctx,
+      artDirection,
+      existingLightingContent: normalizedLightingInst?.content ?? '',
+      materialTraces,
+      removedRedundantInstructions,
+    })
     : { instructions: [], expectedMandatory: [] };
 
-  const initialInstructions = freeze([...baseInstructions, ...effectInstructions]);
-  const expectedRequirements = freeze([...baseExpected, ...effectExpected]);
+  const initialInstructions = freeze([...filteredBaseInstructions, ...effectInstructions]);
+  const expectedRequirements = freeze([...resolvedBaseExpected, ...effectExpected]);
 
   const { instructions: resolved, conflictDecisions, deduplicationDecisions } =
     resolveConflictsAndDeduplicate(ctx, initialInstructions);
@@ -337,6 +504,22 @@ export function compileImagePromptV22WithEffects(
     deduplicationDecisions,
     budgetDecisions: budget.diagnostics,
   });
+
+  // Post-render CL01/CL02/CL03 semantic guards (independent of instruction builder)
+  const postRenderViolations: string[] = [];
+  if (!mechanismResolution.keepLegacyMechanismInstruction && /\bVisual mechanism:\s/i.test(budget.renderedPrompt)) {
+    postRenderViolations.push('STALE_LEGACY_MECHANISM_RENDERED');
+  }
+  if (!effectsActive && /(?:Creative effect \(|Effect lighting:|Depth planes:|Supporting accent \()/i.test(budget.renderedPrompt)) {
+    postRenderViolations.push('HIDDEN_EFFECT_IN_NO_EFFECTS_ASSET');
+  }
+  const malformedMaterials = detectMalformedMaterialInPrompt(budget.renderedPrompt);
+  for (const mm of malformedMaterials) {
+    postRenderViolations.push(mm);
+  }
+  if (postRenderViolations.length > 0) {
+    throw new GenerationError('DESIGN_PROMPT_INVARIANT_VIOLATION', false, postRenderViolations);
+  }
 
   const { input, asset } = ctx;
   const specPayload: Omit<ImageSpec, 'specDigest'> = {
@@ -391,6 +574,7 @@ export function compileImagePromptV22WithEffects(
   const effectsTrace: CreativeEffectsCompilationTrace = freeze({
     active: effectsActive,
     compilerVersion: ctx.compilerVersion,
+    previousExperimentalVersion: COMPILER_V2_2_PREVIOUS_VERSION,
     templateVersion: ctx.templateVersion,
     compilerRevision: ctx.compilerRevision,
     compilerImplementationFingerprint: ctx.compilerImplementationFingerprint,
@@ -398,11 +582,14 @@ export function compileImagePromptV22WithEffects(
     artisticIntensity: artDirection.artisticIntensity,
     effectMode: artDirection.effectMode,
     visualMetaphor: effectsActive ? artDirection.effectsPlan.visualMetaphor : null,
+    mechanismResolution,
+    materialTraces,
     includedEffects,
     rejectedEffects: [...(enrichment.artDirectionValidation?.rejectedEffectIds ?? [])],
     repairedEffects: enrichment.artDirectionValidation?.repairedSlotIds.includes(asset.slotId)
       ? [asset.slotId]
       : [],
+    removedRedundantInstructions,
     compressedInstructions: [...budget.diagnostics.compressedInstructionIds],
     removedOptionalInstructions: [...budget.diagnostics.removedOptionalIds],
     mandatorySemanticRequirements: expectedRequirements.map(r => r.semanticKey),

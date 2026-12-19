@@ -30,10 +30,27 @@ export {
   type ValidateCampaignArtDirectionInput,
 } from './validator';
 export {
+  classifyMaterialIdentity,
+  detectMalformedMaterialInPrompt,
+  validateAndNormalizeMaterialDescription,
+  type MaterialCompatibilityFinding,
+  type MaterialIdentityKind,
+  type MaterialSemanticTrace,
+} from './material-semantics';
+export {
+  resolveCreativeMechanism,
+  resolveMechanismConsistentFraming,
+  resolveMechanismConsistentScene,
+  type MechanismResolutionOutcome,
+  type MechanismResolutionTrace,
+} from './mechanism-resolution';
+export {
+  COMPILER_V2_2_1_EFFECTS_VERSION,
   COMPILER_V2_2_EFFECTS_FINGERPRINT,
   COMPILER_V2_2_EFFECTS_REVISION,
   COMPILER_V2_2_EFFECTS_TEMPLATE_VERSION,
   COMPILER_V2_2_EFFECTS_VERSION,
+  COMPILER_V2_2_PREVIOUS_VERSION,
   compileImagePromptV22WithEffects,
   type CompiledEffectsImagePromptResult,
   type CompileV22EffectsEnrichment,

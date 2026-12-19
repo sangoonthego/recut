@@ -4,6 +4,7 @@ import type { ResolvedCreativeIntent } from '../planning/creative-intent';
 import { normalizeCreativeText } from '../planning/diversity-evaluator';
 import type { ThemeVisualDna } from '../theme-dna';
 import { extractForbiddenEffectTags } from './planner';
+import { validateAndNormalizeMaterialDescription } from './material-semantics';
 import { getThemeEffectPolicy, ROLE_COMPATIBLE_TREATMENTS, VISUAL_TREATMENT_CATALOG } from './theme-policy';
 import {
   CREATIVE_EFFECTS_LAYER_REVISION,
@@ -26,7 +27,7 @@ const WATER_TEXT = /\b(?:water|liquid|droplets?|splash(?:ing)?|wet|ripples?|flui
 const BOTANICAL_TEXT = /\b(?:botanical|foliage|leaf|leaves|floral|flowers?|petals?|plant\s?stems?|herbs?)\b/i;
 const PARTICLE_TEXT = /\b(?:particles?|dust|sparkles?|glitter|shards?|confetti|motes?|mist|haze)\b/i;
 const FABRIC_TEXT = /\b(?:fabric|silk|satin|cloth|velvet|linen\s?drape|ribbon\s?fabric)\b/i;
-const GEOMETRY_OVERRIDE = /\b(?:reshape|bend|stretch|elongate|morph|deform|alter\s+(?:the\s+)?(?:bottle|tube|jar|tin|container|silhouette|proportions?))\b/i;
+const GEOMETRY_OVERRIDE = /\b(?:reshape|bend|stretch|elongate|morph|deform|alter)\s+(?:the\s+)?(?:product|bottle|tube|jar|tin|compact|container|silhouette|proportions?|geometry)\b/i;
 const COLOR_OVERRIDE = /\b(?:recolor|repaint|change\s+(?:product|bottle|tube|tin|label)\s+color|tint\s+(?:the\s+)?(?:product|label|container))\b/i;
 const INGREDIENT_CLAIM = /\b(?:vitamin\s?c\s?slices?|hyaluronic\s?drops?|retinol\s?beads?|niacinamide\s?crystals?|aloe\s?vera\s?gel|collagen\s?strands?|citrus\s?slices?|botanical\s?extract\s?drops?|peptide\s?chains?)\b/i;
 const EFFICACY_CLAIM = /\b(?:spf\s?\d+\+?\s?shield|uv\s?block(?:ing)?\s?\d+%|clinical\s+proof|anti[- ]aging\s+barrier|reduces\s+wrinkles|\d+%\s+(?:hydration|protection|efficacy))\b/i;
@@ -132,6 +133,19 @@ function validateSingleEffect(options: {
       'EFFECT_FABRICATED_PACKAGING',
       `Effect "${effect.label}" depicts retail packaging without verified packaging evidence.`,
     );
+  }
+
+  const matTrace = validateAndNormalizeMaterialDescription({
+    description: `${effect.materialCharacteristics}. ${effect.visualMechanism}`,
+  });
+  if (!matTrace.valid) {
+    for (const mf of matTrace.compatibilityFindings) {
+      if (mf.code === 'PRODUCT_FORMULATION_CONFUSION') {
+        pushHard('EFFECT_FABRICATED_TEXTURE', mf.message);
+      } else if (mf.code === 'PRODUCT_MATERIAL_OVERRIDE') {
+        pushHard('EFFECT_PRODUCT_GEOMETRY_OVERRIDE', mf.message);
+      }
+    }
   }
 
   const blockedTag = violatesForbiddenTag(effect, forbiddenTags);

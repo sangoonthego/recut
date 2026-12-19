@@ -34,6 +34,10 @@ import {
   compileImagePromptV22WithEffects,
   type CreativeEffectsCompilationTrace,
 } from './compiler-v2-2';
+import {
+  resolveMechanismConsistentFraming,
+  resolveMechanismConsistentScene,
+} from './mechanism-resolution';
 import { planCampaignArtDirection } from './planner';
 import type {
   ArtDirectionValidationResult,
@@ -59,22 +63,39 @@ export interface PreparedDesignCampaignWithEffects extends Omit<PreparedDesignCa
   readonly artDirectionValidation: ArtDirectionValidationResult | null;
 }
 
+function trimToWordLimit(value: string, maxLength: number): string {
+  const clean = value.replace(/\s+/gu, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const cut = clean.slice(0, maxLength - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const trimmed = (lastSpace > maxLength * 0.5 ? cut.slice(0, lastSpace) : cut).replace(/[;,:\s]+$/u, '');
+  return trimmed;
+}
+
 function projectArtDirectionOntoAssetSpec(
   asset: AssetSpec,
   artDirection: AssetArtDirectionPlan,
+  containerDesc: string,
 ): AssetSpec {
   if (artDirection.effectMode === 'NONE' || !artDirection.effectsPlan.primaryEffect) {
     return asset;
   }
-  const primary = artDirection.effectsPlan.primaryEffect;
   const lighting = artDirection.effectsPlan.cinematicLighting
-    ? `${artDirection.effectsPlan.cinematicLighting.keyLightCharacter}; ${artDirection.effectsPlan.cinematicLighting.effectLightingInteraction}`.slice(0, 200)
+    ? trimToWordLimit(
+      `${artDirection.effectsPlan.cinematicLighting.effectLightingInteraction}. ${artDirection.effectsPlan.cinematicLighting.productKeyNeutrality}`,
+      195,
+    )
     : asset.lighting;
-  const productLead = asset.scene.split(', set in ')[0] ?? asset.scene;
-  const scene = `${productLead}, set in a ${artDirection.themeId.replace(/-/g, ' ')} studio stage featuring ${primary.materialCharacteristics}.`.slice(0, 400);
+  const scene = resolveMechanismConsistentScene({
+    baseScene: asset.scene,
+    artDirection,
+    containerDesc,
+  });
+  const framing = trimToWordLimit(resolveMechanismConsistentFraming(artDirection) || asset.framing, 215);
   return {
     ...asset,
-    scene,
+    scene: scene.endsWith('.') ? scene : `${scene}.`,
+    framing,
     lighting,
   };
 }
@@ -184,12 +205,17 @@ export function prepareDesignCampaignWithCreativeEffects(
     );
   }
 
-  // Only update AssetSpec scene/lighting on baseline plans for effects-enabled slots so external plans remain verbatim
+  const containerDesc =
+    context.visualFacts.find(f => f.field === 'container')?.value?.trim()
+    || context.profile.facts.productType
+    || context.profile.facts.category;
+
+  // Only update AssetSpec scene/framing/lighting on baseline plans for effects-enabled slots so external plans remain verbatim
   const effectivePlan: CampaignPlan = input.plan === undefined
     ? validateDesign<CampaignPlan>('CampaignPlan', {
       ...resolvedPlanBundle.plan,
       assets: resolvedPlanBundle.plan.assets.map((asset, idx) =>
-        projectArtDirectionOntoAssetSpec(asset, repairedArt.plans[idx]),
+        projectArtDirectionOntoAssetSpec(asset, repairedArt.plans[idx], containerDesc),
       ),
     })
     : resolvedPlanBundle.plan;

@@ -26,7 +26,6 @@ import {
   type CreativeEffectsPlan,
   type CreativeEffectSpec,
   type DepthCompositionPlan,
-  type EffectMode,
   type EffectRestrictionTag,
   type ExternalArtDirectionProposal,
   type ProductCategoryHint,
@@ -258,20 +257,31 @@ function buildSpatialInteraction(
   primary: CreativeEffectSpec,
   containerDesc: string,
 ): SpatialInteractionPlan {
+  // Replace generic "behind the container" / "behind the product" / "around the product" with exact container noun to avoid double phrasing
+  const localizedMechanism = primary.visualMechanism
+    .replace(/\bbehind\s+the\s+(?:container|product)\b/i, `behind the ${containerDesc}`)
+    .replace(/\baround\s+the\s+(?:container|product)\b/i, `around the ${containerDesc}`)
+    .replace(/\bbehind\s+and\s+around\s+the\s+product\s+plane\b/i, `behind and around the ${containerDesc}`);
+
+  const alreadyAnchored = localizedMechanism.toLowerCase().includes(containerDesc.toLowerCase());
   const relationPhrases: Readonly<Record<SpatialInteractionPlan['primaryRelationship'], string>> = {
-    SURROUNDING: `surrounding the ${containerDesc} in an open halo while leaving the front silhouette clear`,
-    ORBITING: `orbiting cleanly around the ${containerDesc} in balanced three-dimensional depth without crossing the front label`,
+    SURROUNDING: `surrounding the ${containerDesc} in an open halo while keeping the front silhouette unobstructed`,
+    ORBITING: `orbiting cleanly around the ${containerDesc} in balanced depth without crossing the front label`,
     FRAMING: `framing the ${containerDesc} from behind to accentuate its authentic silhouette`,
-    FLOWING_BEHIND: `curving cleanly behind the ${containerDesc} without obscuring or distorting the front face`,
+    FLOWING_BEHIND: `sweeping cleanly behind the ${containerDesc} without obscuring the front label`,
     BACKGROUND_PASS_THROUGH: `stepping through layered background planes behind the ${containerDesc}`,
-    SURFACE_REFLECTION: `projecting crisp reflections across the supporting studio plane beneath and around the ${containerDesc}`,
-    FOREGROUND_DEPTH: `framing the extreme outer foreground corner while leaving the central ${containerDesc} completely unobstructed`,
+    SURFACE_REFLECTION: `projecting crisp reflections beneath and around the ${containerDesc}`,
+    FOREGROUND_DEPTH: `framing only the extreme outer foreground corner well clear of the ${containerDesc}`,
     BACKGROUND_ATMOSPHERE: `receding softly into deep background air behind the sharp ${containerDesc}`,
   };
+  const description = alreadyAnchored
+    ? `${localizedMechanism}, leaving the front label unobstructed`
+    : `${localizedMechanism}, ${relationPhrases[primary.spatialRelationship]}`;
+
   return freeze({
     primaryRelationship: primary.spatialRelationship,
     productDominanceRule: `The ${containerDesc} occupies the razor-sharp focal midground plane and remains the undisputed primary subject.`,
-    interactionDescription: `${primary.visualMechanism}, ${relationPhrases[primary.spatialRelationship]}`,
+    interactionDescription: description,
   });
 }
 
@@ -283,18 +293,18 @@ function buildDepthComposition(
   const fgSupport = supporting.find(s => s.depthPlane === 'FOREGROUND');
   const bgSupport = supporting.find(s => s.depthPlane === 'BACKGROUND');
   const foreground = fgSupport
-    ? `Extreme outer edge subtle ${fgSupport.label.toLowerCase()} in soft bokeh, well clear of the product label`
-    : 'Clean unobstructed foreground breathing room leading directly to the product plane';
-  const midgroundProductPlane = `Razor-sharp focal midground anchored by one authentic ${containerDesc} with full label clarity`;
+    ? `Extreme outer edge subtle ${fgSupport.label.toLowerCase()} in soft bokeh, clear of label`
+    : 'Clean unobstructed foreground leading directly to product plane';
+  const midgroundProductPlane = `Razor-sharp focal midground anchored by one authentic ${containerDesc}`;
   const background = bgSupport
-    ? `${primary.materialCharacteristics} paired with subtle ${bgSupport.label.toLowerCase()} in graduated background depth`
-    : `${primary.materialCharacteristics} recessed in controlled editorial depth behind the product`;
+    ? `${primary.label} paired with subtle ${bgSupport.label.toLowerCase()} in graduated depth`
+    : `${primary.label} recessed cleanly in controlled editorial depth`;
 
   return freeze({
     foreground,
     midgroundProductPlane,
     background,
-    focalHierarchy: 'Product plane sharpest (primary focal plane) → primary visual mechanism in structured depth → clean tonal recession',
+    focalHierarchy: 'Product plane sharpest -> primary visual mechanism in structured depth -> clean tonal recession',
   });
 }
 
@@ -308,7 +318,7 @@ function buildCinematicLighting(
       ? `Sculpted cinematic directional key honoring ${theme.lightingCharacter.toLowerCase()}`
       : `Controlled editorial key honoring ${theme.lightingCharacter.toLowerCase()}`,
     effectLightingInteraction: primary.lightingInteraction,
-    productKeyNeutrality: 'Keep key illumination on the product face color-neutral so label typography and confirmed brand colors never shift.',
+    productKeyNeutrality: 'Keep product face lighting color-neutral.',
   });
 }
 
