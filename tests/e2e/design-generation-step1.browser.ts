@@ -30,6 +30,12 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   let guardedReanalysisDenials = 0;
   let approvedInputWriteAttempts = 0;
   let revisionCalls = 0;
+  let uploadedReferences = 0;
+  let allowReferenceChange = false;
+  let referenceChanges = 0;
+  let rejectedDraftAnalysis = 0;
+  let productWrites = 0;
+  const settingsWrites: string[] = [];
   let releaseAnalysis = false;
   let productRecord: Record<string, unknown> = {};
   const profiles = new Map<string, ProductProfileDto>();
@@ -48,6 +54,7 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
     createdAt: NOW,
   } as const;
 
+  const alternate = { ...media, id: 'ref_2', role: 'gallery', originalFilename: 'serum-alternate.png' } as const;
   const draft: DesignCampaignDto['draft'] = {
     id: 'camp_step1',
     projectId: 'proj_step1',
@@ -107,6 +114,7 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
     }
     if (pathname === '/api/v1/projects/proj_step1/product') {
       if (req.method() === 'PUT') {
+        productWrites += 1;
         if (draft.state === 'READY') {
           approvedInputWriteAttempts += 1;
           return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'fixture', retryable: false }, 403);
@@ -116,9 +124,10 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
       return json(productRecord);
     }
     if (pathname === '/api/v1/projects/proj_step1/product-media' && req.method() === 'POST') {
-      return json(media, 201);
+      uploadedReferences += 1;
+      return json(uploadedReferences === 1 ? media : alternate, 201);
     }
-    if (pathname === '/api/v1/product-media/ref_1/content') {
+    if (['/api/v1/product-media/ref_1/content', '/api/v1/product-media/ref_2/content'].includes(pathname)) {
       return route.fulfill({ contentType: 'image/png', body: heroBytes });
     }
     if (pathname === '/api/v1/projects/proj_step1/design-campaign') {
@@ -127,8 +136,25 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
     if (pathname === '/api/v1/design-campaigns/camp_step1' && req.method() === 'PATCH') {
       const { expectedRevision, ...patch } = req.postDataJSON();
       expect(expectedRevision).toBe(draft.revision);
+      if (draft.state === 'READY' && patch.settings) {
+        settingsWrites.push(patch.settings.themeId);
+        if (patch.settings.themeId === 'clinical-science') {
+          return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'step1-direction-01', retryable: false }, 403);
+        }
+      }
+      if (draft.state === 'READY' && patch.referenceIds) {
+        referenceChanges += 1;
+        expect(patch).toEqual({ referenceIds: ['ref_1'], primaryMediaId: 'ref_1' });
+        if (!allowReferenceChange) {
+          return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'step1-ref-02', retryable: false }, 403);
+        }
+        draft.state = 'DRAFT';
+        draft.profile = null;
+        campaign.analysis = null;
+        campaign.analysisJobId = null;
+      }
       Object.assign(draft, patch, { revision: draft.revision + 1 });
-      campaign.references = draft.referenceIds.length ? [media] : [];
+      campaign.references = [media, alternate].filter(item => draft.referenceIds.includes(item.id));
       return json(draft);
     }
     if (pathname === '/api/v1/design-campaigns/camp_step1/analyses' && req.method() === 'POST') {
@@ -136,6 +162,11 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
         guardedReanalysisDenials += 1;
         expect(req.postDataJSON()).toEqual({ expectedRevision: draft.revision });
         return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'fixture', retryable: false }, 403);
+      }
+      if (allowReferenceChange) {
+        rejectedDraftAnalysis += 1;
+        expect(req.postDataJSON()).toEqual({ expectedRevision: draft.revision });
+        return json({ code: 'DESIGN_BUDGET_EXHAUSTED', message: 'Disabled in fixture.', details: {}, requestId: 'step1-ref-03', retryable: false }, 409);
       }
       analysisCalls += 1;
       campaign.analysisJobId = 'job_an_1';
@@ -284,12 +315,12 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   await capture('02-populated-basic-info-and-benefits');
 
   // 3. Upload reference image -> analysis eligibility satisfied
-  await page.getByTestId('reference-file-input').setInputFiles({
-    name: 'serum-front.png',
-    mimeType: 'image/png',
-    buffer: heroBytes,
-  });
+  await page.getByTestId('reference-file-input').setInputFiles([
+    { name: 'serum-front.png', mimeType: 'image/png', buffer: heroBytes },
+    { name: 'serum-alternate.png', mimeType: 'image/png', buffer: heroBytes },
+  ]);
   await expect(page.getByTestId('reference-card-ref_1')).toBeVisible();
+  await expect(page.getByTestId('reference-card-ref_2')).toBeVisible();
   await expect(page.getByTestId('analyze-product-button')).toBeEnabled();
   await capture('03-analysis-ready');
 
@@ -362,5 +393,62 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   await page.getByTestId('design-step-product').click();
   await expect(page.getByTestId('confirmed-profile-version')).toContainText('#2');
   await expect(reanalysisError).toHaveCount(0);
+  // STEP1-DIRECTION-01: a blocked edit must never be resubmitted by navigation.
+  expect(settingsWrites).toEqual([]);
+  await page.getByTestId('design-primary-action').click();
+  await expect(page.getByTestId('step-direction-studio')).toBeVisible();
+  await page.getByTestId('theme-option-clinical-science').click();
+  const settingsError = page.getByText(/Không thể lưu lựa chọn phong cách.*không được phép/);
+  await expect(settingsError).toBeVisible();
+  expect(settingsWrites).toEqual(['clinical-science']);
+  await page.getByTestId('design-step-product').click();
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#2');
+  await expect(settingsError).toHaveCount(0);
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('step-direction-studio')).toBeVisible();
+  await expect(page.getByText('Lựa chọn phong cách chưa được lưu.')).toBeVisible();
+  expect(settingsWrites).toEqual(['clinical-science']);
+  await page.getByTestId('theme-option-sculptural-luxury').click();
+  await expect.poll(() => draft.settings.themeId).toBe('sculptural-luxury');
+  expect(settingsWrites).toEqual(['clinical-science', 'sculptural-luxury']);
+  await page.getByTestId('theme-option-clinical-science').click();
+  await expect(settingsError).toBeVisible();
+  await page.getByTestId('theme-option-optical-art').click();
+  await expect.poll(() => draft.settings.themeId).toBe('optical-art');
+  expect(settingsWrites).toEqual(['clinical-science', 'sculptural-luxury', 'clinical-science', 'optical-art']);
+  await expect(settingsError).toHaveCount(0);
+  await page.goForward({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#2');
+  await expect(settingsError).toHaveCount(0);
+
+  // STEP1-REF-02: reproduce the exact menu action under the acceptance guard.
+  const inputWritesBeforeReferenceEdit = productWrites;
+  const goToReferenceRemove = async () => {
+    await page.getByTestId('reference-menu-ref_2').click();
+    await page.getByRole('menuitem', { name: 'Gỡ khỏi chiến dịch' }).click();
+  };
+  await goToReferenceRemove();
+  await expect(page.getByText(/Không thể gỡ ảnh khỏi chiến dịch.*không được phép/)).toBeVisible();
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#2');
+  await expect(page.getByTestId('reference-card-ref_2')).toBeVisible();
+  expect(referenceChanges).toBe(1);
+  await capture('09-guarded-reference-removal');
+
+  // STEP1-REF-03: normal application semantics after an allowed reference change.
+  allowReferenceChange = true;
+  await goToReferenceRemove();
+  await expect(page.getByTestId('reference-card-ref_2')).toHaveCount(0);
+  await expect(page.getByTestId('confirmed-profile-version')).toHaveCount(0);
+  await expect(page.getByTestId('design-product-description')).toHaveValue(String(productRecord.description));
+  expect(productWrites).toBe(inputWritesBeforeReferenceEdit);
+  expect(analysisCalls).toBe(1);
+  await capture('10-reference-change-needs-analysis');
+  await page.getByTestId('analyze-product-button').click();
+  await expect(page.getByText(/Đã hết lượt xử lý AI/)).toBeVisible();
+  expect(rejectedDraftAnalysis).toBe(1);
+  await expect(page.getByRole('button', { name: 'Tiếp tục với lựa chọn của tôi' })).toHaveCount(0);
+  expect(referenceChanges).toBe(2);
+  expect(productWrites).toBe(inputWritesBeforeReferenceEdit);
+  expect(profiles.get('prof_v2')?.facts.summary).toBe('Tinh chất dưỡng da 30 mL không hương liệu.');
   expect(errors).toEqual([]);
 });

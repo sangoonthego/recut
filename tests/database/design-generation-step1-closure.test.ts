@@ -22,11 +22,12 @@ import {
   type DesignProfileRevisionResultView,
 } from '../../server/src/modules/design-generation';
 import { PostgresFoundationRepository } from '../../server/src/modules/foundation/adapters/outbound/persistence/postgres-repository';
-import { ProductMediaService } from '../../server/src/modules/product-media';
+import { ProductMediaService, registerProductMediaRoutes } from '../../server/src/modules/product-media';
 import { PostgresProductMediaStore } from '../../server/src/modules/product-media/adapters/outbound/persistence/postgres-product-media-store';
 import { MemoryMediaBlobStore } from '../../server/src/modules/product-media/adapters/outbound/storage/memory-media-blob-store';
 import { SharpImageInspector } from '../../server/src/modules/product-media/adapters/outbound/image/sharp-image-inspector';
 import { migrateDatabase } from '../../server/src/shared/database/migrate';
+import { AppError } from '../../server/src/shared/errors';
 
 process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
 
@@ -55,6 +56,7 @@ async function createQueuedAnalysisFixture(overrides?: {
   readonly brand?: string;
   readonly description?: string;
   readonly benefits?: string[];
+  readonly secondReference?: boolean;
 }) {
   const key = randomUUID();
   const project = await upstream.service.createProject(owner, key, {
@@ -82,6 +84,17 @@ async function createQueuedAnalysisFixture(overrides?: {
     role: 'hero',
   });
 
+  const alternate = overrides?.secondReference
+    ? await testMediaService.upload(owner, project.id, {
+      idempotencyKey: `alternate-${key}`,
+      bytes: await sharp({
+        create: { width: 16, height: 16, channels: 3, background: '#c8af96' },
+      }).png().toBuffer(),
+      originalFilename: 'serum-alternate.png',
+      role: 'gallery',
+    })
+    : undefined;
+
   const ensured = await designApp.inject({
     method: 'PUT',
     url: `/api/v1/projects/${project.id}/design-campaign`,
@@ -97,7 +110,7 @@ async function createQueuedAnalysisFixture(overrides?: {
     headers: auth,
     payload: {
       expectedRevision: 1,
-      referenceIds: [uploaded.media.id],
+      referenceIds: alternate ? [uploaded.media.id, alternate.media.id] : [uploaded.media.id],
       primaryMediaId: uploaded.media.id,
       settings: {
         themeId: 'botanical-editorial',
@@ -118,7 +131,7 @@ async function createQueuedAnalysisFixture(overrides?: {
     payload: { expectedRevision: 2 },
   });
   assert.equal(analyzeRes.statusCode, 202, analyzeRes.body);
-  return { projectId: project.id, productId: product.id, mediaId: uploaded.media.id, campaignId,
+  return { projectId: project.id, productId: product.id, mediaId: uploaded.media.id, alternateMediaId: alternate?.media.id, campaignId,
     jobId: analyzeRes.json<{ jobId: string }>().jobId };
 }
 
@@ -213,6 +226,7 @@ describe('RECUT-DG-STEP1-FINAL-CLOSURE-03 — WP1 & WP2 Real PostgreSQL Integrat
       ai: mockAi,
     });
     candidate.registerRoutes(designApp);
+    registerProductMediaRoutes(designApp, testMediaService);
     await designApp.ready();
   });
 
@@ -604,6 +618,151 @@ describe('RECUT-DG-STEP1-FINAL-CLOSURE-03 — WP1 & WP2 Real PostgreSQL Integrat
     );
     assert.equal(campAfter.rows[0].state, 'DRAFT');
     assert.equal(campAfter.rows[0].approved_profile_id, null);
+  });
+
+  it('STEP1-REF-01 detaches the uploaded alternate without deleting it or its historical lineage', async () => {
+    const f = await createConfirmedCampaignFixture({ secondReference: true });
+    assert.ok(f.alternateMediaId);
+    const vlmBefore = mockAi.callCounters.understandProduct;
+    const original = await database.pool.query(
+      'select to_jsonb(p) content from product_profile_versions p where id = $1',
+      [f.confirmed.profile.id],
+    );
+    const pins = await database.pool.query(
+      'select media_id, asset_id from design_pinned_references where scope_id = $1 order by ordinal',
+      [f.jobId],
+    );
+    assert.deepEqual(pins.rows.map(row => row.media_id), [f.mediaId, f.alternateMediaId]);
+
+    const url = `/api/v1/design-campaigns/${f.campaignId}`;
+    const patch = { expectedRevision: f.confirmed.draftRevision, referenceIds: [f.mediaId], primaryMediaId: f.mediaId };
+    const detached = await designApp.inject({ method: 'PATCH', url, headers: auth, payload: patch });
+    assert.equal(detached.statusCode, 200, detached.body);
+    assert.ok(detached.headers['x-request-id']);
+    assert.deepEqual(detached.json().referenceIds, [f.mediaId]);
+    assert.equal(detached.json().state, 'DRAFT');
+    assert.equal(detached.json().profile, null);
+
+    const stale = await designApp.inject({ method: 'PATCH', url, headers: auth, payload: patch });
+    assert.equal(stale.statusCode, 409);
+    assert.equal(stale.json().code, 'DESIGN_REVISION_CONFLICT');
+    const denial = await designApp.inject({
+      method: 'DELETE', url: `/api/v1/product-media/${f.alternateMediaId}`, headers: auth,
+    });
+    assert.equal(denial.statusCode, 409, denial.body);
+    assert.equal(denial.json().code, 'MEDIA_IN_USE');
+    const media = await designApp.inject({
+      method: 'GET', url: `/api/v1/product-media/${f.alternateMediaId}/content`, headers: auth,
+    });
+    assert.equal(media.statusCode, 200);
+    assert.deepEqual((await database.pool.query(
+      'select to_jsonb(p) content from product_profile_versions p where id = $1',
+      [f.confirmed.profile.id],
+    )).rows, original.rows);
+    assert.deepEqual((await database.pool.query(
+      'select media_id, asset_id from design_pinned_references where scope_id = $1 order by ordinal',
+      [f.jobId],
+    )).rows, pins.rows);
+    assert.equal(mockAi.callCounters.understandProduct, vlmBefore);
+  });
+
+  it('STEP1-GUARD-01 separates owner-scoped campaign edits from paid or destructive operations', async () => {
+    const f = await createConfirmedCampaignFixture({ secondReference: true });
+    assert.ok(f.alternateMediaId);
+    const scoped = createHttpServer(tokens, false);
+    const campaignUrl = `/api/v1/design-campaigns/${f.campaignId}`;
+    let allowCampaignEdits = false;
+    scoped.addHook('preHandler', async (request) => {
+      if (request.method === 'GET' || request.method === 'HEAD') return;
+      if (allowCampaignEdits && request.ownerUserId === owner
+        && request.method === 'PATCH' && request.url === campaignUrl) return;
+      throw new AppError(403, 'FORBIDDEN', 'Outside Step 1 acceptance scope.');
+    });
+    candidate.registerRoutes(scoped);
+    registerProductMediaRoutes(scoped, testMediaService);
+    try {
+      const vlmBefore = mockAi.callCounters.understandProduct;
+      const refs = [f.mediaId, f.alternateMediaId];
+      const revision = f.confirmed.draftRevision;
+      const detach = { expectedRevision: revision, referenceIds: [f.mediaId], primaryMediaId: f.mediaId };
+      const blocked = await scoped.inject({ method: 'PATCH', url: campaignUrl, headers: auth, payload: detach });
+      assert.equal(blocked.statusCode, 403, blocked.body);
+      assert.equal(blocked.json().code, 'FORBIDDEN');
+      assert.equal(blocked.json().message, 'Outside Step 1 acceptance scope.');
+      assert.equal(blocked.headers['x-request-id'], blocked.json().requestId);
+      const read = () => scoped.inject({ method: 'GET', url: `/api/v1/projects/${f.projectId}/design-campaign`, headers: auth });
+      const stillApproved = (await read()).json<DesignCampaignView>().draft;
+      assert.deepEqual(stillApproved.referenceIds, refs);
+      assert.equal(stillApproved.revision, revision);
+      assert.equal(stillApproved.profile?.id, f.confirmed.profile.id);
+
+      allowCampaignEdits = true;
+      for (const [method, url] of [
+        ['POST', `${campaignUrl}/analyses`],
+        ['POST', `/api/v1/design-jobs/${f.jobId}/retry`],
+        ['POST', `${campaignUrl}/generate`],
+        ['DELETE', `/api/v1/product-media/${f.alternateMediaId}`],
+      ] as const) {
+        const response = await scoped.inject({ method, url, headers: auth, payload: method === 'POST' ? {} : undefined });
+        assert.equal(response.statusCode, 403, response.body);
+      }
+      assert.equal((await scoped.inject({ method: 'PATCH', url: campaignUrl, headers: otherAuth, payload: detach })).statusCode, 403);
+      const settings = { ...stillApproved.settings, themeId: 'clinical-science' };
+      const persisted = await scoped.inject({
+        method: 'PATCH', url: campaignUrl, headers: auth, payload: { expectedRevision: revision, settings },
+      });
+      assert.equal(persisted.statusCode, 200, persisted.body);
+      assert.equal(persisted.json().profile.id, f.confirmed.profile.id);
+      assert.deepEqual((await read()).json<DesignCampaignView>().draft.settings, settings);
+
+      const switchPrimary = await scoped.inject({
+        method: 'PATCH', url: campaignUrl, headers: auth,
+        payload: { expectedRevision: revision + 1, referenceIds: refs, primaryMediaId: f.alternateMediaId },
+      });
+      assert.equal(switchPrimary.statusCode, 200, switchPrimary.body);
+      assert.equal(switchPrimary.json().state, 'DRAFT');
+      assert.equal(switchPrimary.json().profile, null);
+      const allowed = await scoped.inject({
+        method: 'PATCH', url: campaignUrl, headers: auth, payload: { ...detach, expectedRevision: revision + 2 },
+      });
+      assert.equal(allowed.statusCode, 200, allowed.body);
+      assert.equal(allowed.json().primaryMediaId, f.mediaId);
+      assert.equal(mockAi.callCounters.understandProduct, vlmBefore);
+    } finally {
+      await scoped.close();
+    }
+  });
+
+  it('STEP1-QUEUE-01 queues without a dispatcher and calls only after a scoped claim', async () => {
+    const f = await createQueuedAnalysisFixture();
+    const scopedStore = new PostgresDesignGenerationStore(database.db, {
+      jobId: f.jobId, campaignId: f.campaignId, expectedAttempt: 0,
+    });
+    const queued = await scopedStore.findJobById(f.jobId);
+    assert.ok(queued);
+    assert.equal(queued.state, 'QUEUED');
+    assert.equal(queued.startedAt, null);
+    const claimAt = queued.createdAt.getTime() + 283_601;
+    let now = claimAt;
+    class TimedMock extends MockDesignAiCapabilities {
+      override async understandProduct(...args: Parameters<MockDesignAiCapabilities['understandProduct']>) {
+        assert.equal((await scopedStore.findJobById(f.jobId))?.state, 'RUNNING');
+        now += 2_967;
+        return super.understandProduct(...args);
+      }
+    }
+    const ai = new TimedMock();
+    const media = new DesignMediaAdapter(new PostgresProductMediaStore(database.db), sharedBlobStore);
+    const runner = new DesignJobOrchestrator(scopedStore, media, ai, new MockDesignWorker(), { clock: () => new Date(now) });
+    assert.equal(ai.callCounters.understandProduct, 0);
+    assert.equal(await runner.processNext(), true);
+    const terminal = await scopedStore.findJobById(f.jobId);
+    assert.equal(terminal?.state, 'SUCCEEDED');
+    assert.equal(terminal?.startedAt?.getTime(), claimAt);
+    assert.equal(terminal?.completedAt?.getTime(), claimAt + 2_967);
+    assert.equal(ai.callCounters.understandProduct, 1);
+    assert.equal(ai.callCounters.planCampaign, 0);
+    assert.equal(await runner.processNext(), false);
   });
 
   it('PG-STEP1-07 (WP2 7.4 & 7.5): Sentinel-value downstream consistency — Gen #1 keeps V1, Gen #2 freezes V2 (0 Planner calls), products row keeps Input, unapproved draft rejects generation', async () => {

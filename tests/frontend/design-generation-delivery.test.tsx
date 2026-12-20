@@ -81,7 +81,7 @@ function start(retry = false, options: { hold?: boolean; copyConflict?: boolean;
       if (options.copyConflict) {
         generation.content = { ...generation.content!, id: 'new', version: 4, headline: 'Sửa từ tab khác' };
         generation.revision++;
-        return jsonResponse({ code: 'DESIGN_REVISION_CONFLICT', message: 'Conflict', details: {}, retryable: false }, 409);
+        return jsonResponse({ code: 'DESIGN_REVISION_CONFLICT', message: 'Conflict', details: {}, requestId: 'fixture-copy-conflict', retryable: false }, 409);
       }
       const { fields } = r.body as { fields: Pick<NonNullable<typeof generation.content>, 'headline'|'caption'|'cta'|'hashtags'> };
       generation.content = { ...generation.content!, ...fields, id: 'copy3', version: 3, source: 'USER' };

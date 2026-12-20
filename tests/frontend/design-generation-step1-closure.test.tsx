@@ -154,13 +154,18 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
 
     window.history.pushState({}, '', '/app/design-generation/product?projectId=proj_c02_1');
     render(<AppProviders><App /></AppProviders>);
-    const action = await screen.findByTestId('design-primary-action');
-    await waitFor(() => expect(action).toHaveTextContent('Thử lại phân tích'));
+    const retryAction = () => waitFor(() => {
+      const button = screen.getByTestId('design-primary-action');
+      expect(button).toHaveTextContent('Thử lại phân tích');
+      expect(button).toBeEnabled();
+      return button;
+    }, { timeout: 6000 });
+    fireEvent.click(await retryAction());
     expect(screen.getByTestId('analyze-product-button')).toHaveTextContent('Thử lại phân tích');
-    fireEvent.click(action);
     await screen.findByRole('button', { name: 'Tải lại' });
-    fireEvent.click(action);
-    fireEvent.click(action);
+    const retry = await retryAction();
+    fireEvent.click(retry);
+    fireEvent.click(retry);
     await screen.findByText('Đang chờ xử lý…');
     expect(screen.queryByRole('button', { name: 'Tải lại' })).toBeNull();
     expect(writes).toEqual(Array(2).fill('POST ' + jobPath + '/retry'));
@@ -171,7 +176,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     state = 'FAILED_FINAL';
     revision++;
     await screen.findByText(/Hãy kiểm tra thông tin và ảnh trước khi phân tích lại/, {}, { timeout: 3500 });
-    expect(action).toHaveTextContent('Phân tích sản phẩm');
+    expect(screen.getByTestId('design-primary-action')).toHaveTextContent('Phân tích sản phẩm');
     expect(writes).toHaveLength(2);
   });
 

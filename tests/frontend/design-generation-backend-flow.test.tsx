@@ -183,6 +183,18 @@ function installMockBackendFetch(state: MockServerState) {
       });
     }
 
+    if (method === 'GET' && path === '/api/v1/product-profiles/prof_1' && state.confirmed) {
+      return new Response(JSON.stringify({
+        id: 'prof_1',
+        projectId: 'proj_live_1',
+        productId: 'prod_live_1',
+        version: 1,
+        status: 'approved',
+        confirmedAt: '2026-12-16T00:00:00Z',
+        facts: { name: 'Serum', brand: 'Test Brand', category: 'Skincare', summary: 'Test', benefits: [] },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+
     if ((method === 'PUT' || method === 'GET') && path === '/api/v1/projects/proj_live_1/design-campaign') {
       return new Response(JSON.stringify(buildCampaignPayload(state)), {
         status: 200,
@@ -600,7 +612,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     installMockBackendFetch(server);
 
     mountApp('/app/design-generation/product');
-    expect(screen.getByTestId('live-minimum-input-pill').textContent).toContain('1 ảnh');
+    expect(screen.getByTestId('reference-guidance-banner').textContent).toContain('1 ảnh');
 
     enterProduct();
     const fileInput = screen.getByTestId('reference-file-input') as HTMLInputElement;
