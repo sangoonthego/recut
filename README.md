@@ -161,6 +161,12 @@ npm run dev
 Open `http://localhost:5173`, or the URL Vite prints if that port is occupied. The `/api`
 proxy forwards requests to the backend on port `3001`.
 
+For Supabase sign-in, use [http://localhost:5173](http://localhost:5173) in the same
+regular browser profile and run `npm.cmd run dev -- --strictPort` to keep that origin stable.
+The SDK stores its session in that origin's browser storage. Switching to `127.0.0.1`,
+another port, incognito, or a fresh Playwright profile requires its own sign-in. If your
+only session was stored in a tab by the previous version, sign in once after updating.
+
 The legacy UI remains a deterministic local demo. Integrated Product Information →
 Product Profile → Creative Setup → Creative Angle requires PostgreSQL and the backend.
 See [server setup](docs/engineering/tech-stack.md#backend-run) for runtime details.

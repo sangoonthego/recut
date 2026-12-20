@@ -109,6 +109,72 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     vi.restoreAllMocks();
   });
 
+  it('STEP1-RETRY-01 restores a retryable job and retries that job from the primary action', async () => {
+    setDesignGenerationModeOverrideForTest('backend');
+    const fixture = makeCampaign();
+    const campaign = {
+      ...fixture,
+      draft: { ...fixture.draft, state: 'DRAFT', profile: null },
+      analysisJobId: 'job_saved',
+    };
+    let state = 'FAILED_RETRYABLE';
+    let revision = 3;
+    const writes: string[] = [];
+    const jobPath = '/api/v1/design-jobs/job_saved';
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
+      status, headers: { 'content-type': 'application/json' },
+    });
+    const error = { code: 'RATE_LIMITED', message: 'Provider rate limit.', details: {}, requestId: 'fixture', retryable: true };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = new URL(String(input), 'http://localhost').pathname;
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') writes.push(method + ' ' + path);
+      if (path === '/api/v1/me') return json({ id: 'demo', role: 'marketer', status: 'active', email: 'demo@example.invalid' });
+      if (path.endsWith('/design-campaign')) return json({ ...campaign, activeJobIds: state === 'QUEUED' || state === 'RUNNING' ? ['job_saved'] : [] });
+      if (path.endsWith('/product')) return json({
+        id: 'prod_c02_1', projectId: 'proj_c02_1', name: 'Serum', brand: 'Good Molecules',
+        category: 'Skincare', description: 'Original product info', benefits: [], createdAt: NOW, updatedAt: NOW,
+      });
+      if (path.endsWith('/content')) return new Response(new Blob(['photo'], { type: 'image/jpeg' }));
+      if (path === jobPath) return json({
+        id: 'job_saved', campaignId: 'dc_c02_1', operation: 'ANALYSIS', generationId: null,
+        state, revision, attempt: state === 'RUNNING' ? 2 : 1, simulated: false, updatedAt: NOW,
+        stage: state === 'RUNNING' ? 'ANALYZING' : null,
+        ...(state === 'FAILED_RETRYABLE' && { error }),
+        ...(state === 'FAILED_FINAL' && { error: { ...error, retryable: false } }),
+      });
+      if (path === jobPath + '/retry') {
+        if (writes.length === 1) return json({ ...error, code: 'SERVICE_UNAVAILABLE' }, 503);
+        state = 'QUEUED';
+        revision++;
+        return json({ campaignId: 'dc_c02_1', jobId: 'job_saved', generationId: null, statusUrl: jobPath, simulated: false }, 202);
+      }
+      return json({ ...error, code: 'FORBIDDEN' }, 403);
+    });
+
+    window.history.pushState({}, '', '/app/design-generation/product?projectId=proj_c02_1');
+    render(<AppProviders><App /></AppProviders>);
+    const action = await screen.findByTestId('design-primary-action');
+    await waitFor(() => expect(action).toHaveTextContent('Thử lại phân tích'));
+    expect(screen.getByTestId('analyze-product-button')).toHaveTextContent('Thử lại phân tích');
+    fireEvent.click(action);
+    await screen.findByRole('button', { name: 'Tải lại' });
+    fireEvent.click(action);
+    fireEvent.click(action);
+    await screen.findByText('Đang chờ xử lý…');
+    expect(screen.queryByRole('button', { name: 'Tải lại' })).toBeNull();
+    expect(writes).toEqual(Array(2).fill('POST ' + jobPath + '/retry'));
+
+    state = 'RUNNING';
+    revision++;
+    await waitFor(() => expect(screen.getByTestId('visual-intelligence-scanner')).toHaveTextContent('Đang phân tích…'), { timeout: 3500 });
+    state = 'FAILED_FINAL';
+    revision++;
+    await screen.findByText(/Hãy kiểm tra thông tin và ảnh trước khi phân tích lại/, {}, { timeout: 3500 });
+    expect(action).toHaveTextContent('Phân tích sản phẩm');
+    expect(writes).toHaveLength(2);
+  });
+
   it('renders Basic Product Information card matching CLOSURE-02 hierarchy with zero hardcoded values, optional benefits chips, and truthful AI footer', () => {
     const onUpdateProduct = vi.fn();
     const onAddBenefit = vi.fn();
@@ -271,6 +337,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
         'prof_v1',
         {
           id: 'prof_v1',
+          projectId: 'proj_c02_1',
           productId: 'prod_c02_1',
           version: 1,
           status: 'approved',
@@ -508,6 +575,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       'demo',
     );
 
+    writePersistedLiveDesignIds({ projectId: 'proj_c02_1', campaignId: 'dc_c02_1', activeJobId: 'job_old', activeGenerationId: null }, 'demo');
     const v2Campaign = makeCampaign({
       draft: {
         ...makeCampaign().draft,
@@ -562,8 +630,26 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       },
     };
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const writes: string[] = [];
+    let profileUnavailable = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const path = new URL(url, 'http://localhost').pathname;
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') {
+        writes.push(method + ' ' + path);
+        return new Response(JSON.stringify({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'fixture', retryable: false }), {
+          status: 403, headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (path.endsWith('/design-jobs/job_old')) {
+        return new Response(JSON.stringify({
+          id: 'job_old', campaignId: 'dc_c02_1', operation: 'ANALYSIS', generationId: null,
+          state: 'FAILED_FINAL', revision: 3, attempt: 1, simulated: false, stage: null,
+          updatedAt: '2026-12-19T11:59:00.000Z',
+          error: { code: 'DESIGN_CAPABILITY_INVALID_OUTPUT', message: 'Old analysis failure', details: {}, requestId: 'previous', retryable: false },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       if (url.includes('/api/v1/me')) {
         return new Response(
           JSON.stringify({ id: 'demo', role: 'marketer', status: 'active', email: 'demo@example.invalid', fullName: 'Demo' }),
@@ -577,6 +663,9 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
         return new Response(JSON.stringify(staleProduct), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       if (url.includes('/api/v1/product-profiles/prof_v2')) {
+        if (profileUnavailable) return new Response(JSON.stringify({ code: 'SERVICE_UNAVAILABLE' }), {
+          status: 503, headers: { 'content-type': 'application/json' },
+        });
         return new Response(JSON.stringify(profileV2), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       if (url.includes('/api/v1/product-media/')) {
@@ -597,14 +686,52 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       expect(screen.getByTestId('step-direction-studio').textContent).toContain('Discoloration Correcting Serum');
     });
     expect(screen.getByTestId('step-direction-studio').textContent).not.toContain('Discoloration Corecting Serum');
+
+    // STEP1-REENTRY-01: ordinary re-entry uses the pin and leaves the historical failure in history.
+    fireEvent.click(screen.getByTestId('design-step-product'));
+    const profileVersion = await screen.findByTestId('confirmed-profile-version');
+    expect(profileVersion).toHaveTextContent('#2');
+    expect(screen.queryByText(/Phân tích không hoàn tất và tác vụ này đã kết thúc/)).toBeNull();
+    expect(writes).toEqual([]);
+
+    const analyze = screen.getByRole('button', { name: 'Phân tích lại' });
+    fireEvent.click(analyze);
+    fireEvent.click(analyze);
+    expect(await screen.findByText(/Không thể phân tích lại sản phẩm.*không được phép/)).toBeVisible();
+    expect(writes).toEqual(['POST /api/v1/design-campaigns/dc_c02_1/analyses']);
+    expect(screen.getByTestId('confirmed-profile-version')).toHaveTextContent('#2');
+
+    fireEvent.click(screen.getByTestId('design-primary-action'));
+    await screen.findByTestId('step-direction-studio');
+    expect(screen.queryByText(/Không thể phân tích lại sản phẩm/)).toBeNull();
+    fireEvent.click(screen.getByTestId('design-step-product'));
+    expect(await screen.findByTestId('confirmed-profile-version')).toHaveTextContent('#2');
+    expect(screen.queryByText(/Không thể phân tích lại sản phẩm/)).toBeNull();
+    expect(screen.getByText('Tinh chất dưỡng da 30 mL đã hiệu đính.')).toBeVisible();
+    expect(writes).toHaveLength(1);
+
+    cleanup();
+    profileUnavailable = true;
+    window.history.pushState({}, '', '/app/design-generation/product?projectId=proj_c02_1');
+    render(<AppProviders><App /></AppProviders>);
+    expect(await screen.findByText('Không thể tải hồ sơ đã xác nhận.')).toBeVisible();
+    expect(screen.queryByText('Old draft description')).toBeNull();
+    expect(screen.queryByTestId('confirmed-product-summary')).toBeNull();
+    profileUnavailable = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+    expect(await screen.findByTestId('confirmed-profile-version')).toHaveTextContent('#2');
+    expect(screen.getByText('Tinh chất dưỡng da 30 mL đã hiệu đính.')).toBeVisible();
+    expect(writes).toHaveLength(1);
   });
 
   it('queues multiple selected files before basic info with local previews and auto-uploads all of them on Analyze', async () => {
     setDesignGenerationModeOverrideForTest('backend');
     let uploadedFilesCount = 0;
-    let analysisRequested = false;
+    let analysisRequests = 0;
     let draftRevision = 1;
     const refs: DesignCampaignDto['references'] = [];
+    let releaseUploads!: () => void;
+    const uploadsReady = new Promise<void>((resolve) => { releaseUploads = resolve; });
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -628,6 +755,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       }
       if (url.includes('/api/v1/projects/proj_multi/product-media') && method === 'POST') {
         uploadedFilesCount += 1;
+        await uploadsReady;
         const item = {
           id: `med_${uploadedFilesCount}`,
           projectId: 'proj_multi',
@@ -684,7 +812,8 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
         );
       }
       if (url.endsWith('/api/v1/design-campaigns/dc_multi/analyses') && method === 'POST') {
-        analysisRequested = true;
+        expect(refs).toHaveLength(2);
+        analysisRequests += 1;
         return new Response(
           JSON.stringify({ campaignId: 'dc_multi', jobId: 'job_multi_1', generationId: null, statusUrl: '/api/v1/design-jobs/job_multi_1', simulated: false }),
           { status: 202, headers: { 'content-type': 'application/json' } },
@@ -714,8 +843,11 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     fireEvent.change(fileInput, { target: { files: [file1] } });
     fireEvent.change(fileInput, { target: { files: [file2] } });
     await waitFor(() => {
-      expect(screen.getByTestId('pending-upload-card-serum031.png')).toBeTruthy();
-      expect(screen.getByTestId('pending-upload-card-serum035.png')).toBeTruthy();
+      for (const name of ['serum031.png', 'serum035.png']) {
+        const card = within(screen.getByTestId(`pending-upload-card-${name}`));
+        expect(card.getByRole('img', { name })).toHaveAttribute('src', 'blob:mock-step1');
+        expect(card.getByText('Chờ tải lên')).toBeVisible();
+      }
     });
     expect(uploadedFilesCount).toBe(0);
 
@@ -725,9 +857,16 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     fireEvent.change(screen.getByTestId('design-product-name'), { target: { value: 'Discoloration Correcting Serum' } });
 
     await waitFor(() => expect(screen.getByTestId('analyze-product-button')).toBeEnabled());
-    fireEvent.click(screen.getByTestId('analyze-product-button'));
+    const analyze = screen.getByTestId('analyze-product-button');
+    fireEvent.click(analyze);
+    await waitFor(() => expect(uploadedFilesCount).toBe(1));
+    expect(screen.getByText('Đang tải lên 2 ảnh sản phẩm…')).toBeVisible();
+    fireEvent.click(analyze);
+    expect(uploadedFilesCount).toBe(1);
+    expect(analysisRequests).toBe(0);
+    releaseUploads();
 
-    await waitFor(() => expect(analysisRequested).toBe(true));
+    await waitFor(() => expect(analysisRequests).toBe(1));
     expect(uploadedFilesCount).toBe(2);
   });
 

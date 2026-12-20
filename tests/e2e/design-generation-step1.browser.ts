@@ -27,6 +27,8 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   };
 
   let analysisCalls = 0;
+  let guardedReanalysisDenials = 0;
+  let approvedInputWriteAttempts = 0;
   let revisionCalls = 0;
   let releaseAnalysis = false;
   let productRecord: Record<string, unknown> = {};
@@ -105,6 +107,10 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
     }
     if (pathname === '/api/v1/projects/proj_step1/product') {
       if (req.method() === 'PUT') {
+        if (draft.state === 'READY') {
+          approvedInputWriteAttempts += 1;
+          return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'fixture', retryable: false }, 403);
+        }
         productRecord = { ...req.postDataJSON(), id: 'prod_1', projectId: 'proj_step1', createdAt: NOW, updatedAt: NOW };
       }
       return json(productRecord);
@@ -126,6 +132,11 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
       return json(draft);
     }
     if (pathname === '/api/v1/design-campaigns/camp_step1/analyses' && req.method() === 'POST') {
+      if (draft.state === 'READY') {
+        guardedReanalysisDenials += 1;
+        expect(req.postDataJSON()).toEqual({ expectedRevision: draft.revision });
+        return json({ code: 'FORBIDDEN', message: 'Outside Step 1 acceptance scope.', details: {}, requestId: 'fixture', retryable: false }, 403);
+      }
       analysisCalls += 1;
       campaign.analysisJobId = 'job_an_1';
       campaign.activeJobIds = ['job_an_1'];
@@ -309,6 +320,20 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   await expect(page.getByTestId('confirmed-profile-version')).toContainText('#1');
   await capture('06-confirmed-profile-v1');
 
+  // STEP1-REENTRY-02: a refused explicit analysis must not overwrite the profile or follow navigation.
+  await page.getByRole('button', { name: 'Phân tích lại' }).click();
+  const reanalysisError = page.getByText(/Không thể phân tích lại sản phẩm.*không được phép/);
+  await expect(reanalysisError).toBeVisible();
+  expect(guardedReanalysisDenials).toBe(1);
+  expect(approvedInputWriteAttempts).toBe(0);
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#1');
+  await page.getByTestId('design-primary-action').click();
+  await expect(page.getByTestId('step-direction-studio')).toBeVisible();
+  await expect(reanalysisError).toHaveCount(0);
+  await page.getByTestId('design-step-product').click();
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#1');
+  await expect(reanalysisError).toHaveCount(0);
+
   // 9 & 10. Lightweight textual revision (spelling fix + description) -> V2 with 0 extra VLM calls
   await page.getByTestId('edit-confirmed-profile-button').click();
   await expect(page.getByTestId('save-confirmed-revision-button')).toBeVisible();
@@ -334,5 +359,8 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   // 14. Reach Step 2 eligibility boundary without invoking Campaign Planner or GPU
   await page.getByTestId('design-primary-action').click();
   await expect(page.getByTestId('step-direction-studio')).toBeVisible();
+  await page.getByTestId('design-step-product').click();
+  await expect(page.getByTestId('confirmed-profile-version')).toContainText('#2');
+  await expect(reanalysisError).toHaveCount(0);
   expect(errors).toEqual([]);
 });

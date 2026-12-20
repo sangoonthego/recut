@@ -74,13 +74,19 @@ describe('provider-neutral Supabase Auth adapter', () => {
     expect(JSON.stringify(await port.getSession())).not.toContain('secret-jwt');
   });
 
-  it('refreshes expired credentials before returning a Bearer token', async () => {
-    const { client } = fakeClient(session('expired-jwt', 'user-a', 1));
-    vi.mocked(client.refreshSession).mockResolvedValue({
-      data: { session: session('fresh-jwt', 'user-a', 2_000_000_000) }, error: null,
-    });
+  it('uses the SDK session read to obtain a current Bearer token without forcing a second refresh', async () => {
+    const { client } = fakeClient(session('fresh-jwt', 'user-a', Math.floor(Date.now() / 1000) + 10));
     const port = createAuthPortFromClient(client);
     await expect(port.getAccessToken()).resolves.toBe('fresh-jwt');
+    expect(client.refreshSession).not.toHaveBeenCalled();
+  });
+
+  it('shares concurrent initialization reads and concurrent explicit recovery', async () => {
+    const { client } = fakeClient();
+    const port = createAuthPortFromClient(client);
+    await Promise.all([port.getSession(), port.getSession()]);
+    expect(client.getSession).toHaveBeenCalledTimes(1);
+    await Promise.all([port.refreshSession(), port.refreshSession()]);
     expect(client.refreshSession).toHaveBeenCalledTimes(1);
   });
 
@@ -122,7 +128,7 @@ describe('provider-neutral Supabase Auth adapter', () => {
     expect(() => getBrowserAuthPort()).toThrowError('Authentication could not be completed.');
   });
 
-  it('creates one lazy browser client with PKCE and session storage for a publishable key', () => {
+  it('creates one lazy browser client with PKCE and the SDK default durable storage', () => {
     const { client } = fakeClient();
     sdkConstructor.mockReturnValue(client);
     vi.stubEnv('VITE_AUTH_MODE', 'supabase');
@@ -135,12 +141,13 @@ describe('provider-neutral Supabase Auth adapter', () => {
     expect(sdkConstructor).toHaveBeenCalledWith(expect.objectContaining({
       url: 'https://project.supabase.co/auth/v1',
       headers: { apikey: 'sb_publishable_test' },
-      storage: window.sessionStorage,
+      storageKey: 'recut-auth-project.supabase.co',
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
       flowType: 'pkce',
     }));
+    expect(sdkConstructor.mock.calls[0][0]).not.toHaveProperty('storage');
     expect('from' in first).toBe(false);
   });
 });

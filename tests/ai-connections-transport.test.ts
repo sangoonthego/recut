@@ -45,3 +45,32 @@ test('AICI02 a provider echoing the credential cannot return it through a catalo
     execute:async()=>({status:200,body:{data:[{id:'echo-synthetic-secret'}]}})});
   await assert.rejects(transport.request('https://api.example/v1','synthetic-secret','/models'),{code:'AI_UPSTREAM_INVALID'});
 });
+
+test('STEP1-DIAG-01 retains only allowlisted HTTP 429 metadata and classifies explicit upstream signals', async () => {
+  const { readProviderThrottle } = await load();
+  const headers = {
+    'retry-after': '12', 'x-ratelimit-remaining-requests': '0',
+    'x-ratelimit-reset-tokens': '2m3.45s', 'x-ratelimit-limit-tokens': '6000',
+    'x-ratelimit-remaining-tokens': 'Bearer synthetic-secret', authorization: 'Bearer synthetic-secret',
+  };
+  assert.deepEqual(readProviderThrottle(headers, JSON.stringify({ error: {
+    code: 'rate_limit_exceeded', type: 'rate_limit_error', message: 'synthetic-secret https://private.invalid/image',
+  } })), {
+    status: 429, category: 'provider_rate_limit', providerCode: 'rate_limit_exceeded', providerType: 'rate_limit_error',
+    retryAfterMs: 12_000, rateLimit: {
+      'x-ratelimit-remaining-requests': '0', 'x-ratelimit-limit-tokens': '6000', 'x-ratelimit-reset-tokens': '2m3.45s',
+    },
+  });
+  assert.deepEqual(readProviderThrottle({}, '{"error":{"type":"insufficient_quota"}}'), {
+    status: 429, category: 'provider_quota', providerType: 'insufficient_quota',
+  });
+  assert.deepEqual(readProviderThrottle({}, '{"error":{"code":"private_token","message":"quota"}}'), {
+    status: 429, category: 'provider_http_429',
+  });
+  assert.deepEqual(readProviderThrottle({}, '{"error":{"code":"rate_limit_exceeded","type":"insufficient_quota"}}'), {
+    status: 429, category: 'provider_http_429', providerCode: 'rate_limit_exceeded', providerType: 'insufficient_quota',
+  });
+  assert.deepEqual(readProviderThrottle({ 'retry-after': ['7', '8'] }, '<html>error</html>'), {
+    status: 429, category: 'provider_http_429',
+  });
+});

@@ -204,6 +204,27 @@ describe('authoritative auth lifecycle and identity cache boundary', () => {
 });
 
 describe('real workspace route guard', () => {
+  it('retries temporary hydration failure on the protected route without starting OAuth', async () => {
+    const auth = fakePort(userA);
+    vi.mocked(auth.port.getSession).mockRejectedValueOnce(new Error('provider temporarily unavailable'));
+    render(<RouteHarness authPort={auth.port} path="/app/projects" />);
+    await screen.findByRole('alert');
+    expect(screen.queryByTestId('auth-destination')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await screen.findByTestId('app-shell');
+    expect(auth.port.signInWithGoogle).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late hydration result after a provider sign-out or revocation event', async () => {
+    let finish!: (session: AuthSessionSnapshot) => void;
+    const auth = fakePort(new Promise(resolve => { finish = resolve; }));
+    render(<RouteHarness authPort={auth.port} path="/app/projects" />);
+    act(() => { auth.emit('SIGNED_OUT', null); });
+    await act(async () => { finish(userA); });
+    expect(screen.getByTestId('auth-destination')).toHaveTextContent('return=');
+    expect(screen.queryByTestId('app-shell')).toBeNull();
+  });
+
   it('hides private shell while provider session is unresolved, then redirects anonymous user with internal return path', async () => {
     let finish!: (value: AuthSessionSnapshot | null) => void;
     const auth = fakePort(new Promise(resolve => { finish = resolve; }));
@@ -219,7 +240,7 @@ describe('real workspace route guard', () => {
 
   it('hides private shell after Backend 401 but shows retryable 503 without signing out the provider', async () => {
     const auth = fakePort(userA);
-    render(<RouteHarness authPort={auth.port} path="/app/projects" />);
+    render(<RouteHarness authPort={auth.port} path="/app/projects?tag=saved#bookmark" />);
     await waitFor(() => expect(screen.getByTestId('app-shell')).not.toBeNull());
 
     act(() => { backendObserver.listener?.({ kind: 'unavailable', subject: 'user-a', status: 503 }); });
@@ -227,8 +248,14 @@ describe('real workspace route guard', () => {
     expect(screen.getByRole('alert').textContent).toContain('Máy chủ');
     expect(auth.signOut).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await screen.findByTestId('app-shell');
+    act(() => { backendObserver.listener?.({ kind: 'accepted', subject: 'user-a' }); });
+
     act(() => { backendObserver.listener?.({ kind: 'rejected', subject: 'user-a', status: 401 }); });
     await waitFor(() => expect(screen.getByTestId('auth-destination')).not.toBeNull());
+    const search = new URLSearchParams(screen.getByTestId('auth-destination').textContent ?? '');
+    expect(search.get('return')).toBe('/app/projects?tag=saved#bookmark');
     expect(screen.queryByTestId('app-shell')).toBeNull();
   });
 

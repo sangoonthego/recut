@@ -97,7 +97,11 @@ describe('Supabase access JWT → ReCut public API', () => {
       .mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
       .mockResolvedValueOnce(json({ id: 'project-a' }));
     vi.stubGlobal('fetch', fetchMock);
-    fakeAuth.getAccessToken.mockResolvedValueOnce('expired-jwt').mockResolvedValueOnce('fresh-jwt');
+    fakeAuth.getAccessToken.mockResolvedValue('expired-jwt');
+    fakeAuth.refreshSession.mockImplementationOnce(async () => {
+      fakeAuth.getAccessToken.mockResolvedValue('fresh-jwt');
+      return { subject: 'user-a' };
+    });
     const { publicClient } = await import('../../src/api/client');
 
     await expect(publicClient('get', '/api/v1/projects/{projectId}', {
@@ -108,6 +112,72 @@ describe('Supabase access JWT → ReCut public API', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(bearer(fetchMock.mock.calls[0][1])).toBe('Bearer expired-jwt');
     expect(bearer(fetchMock.mock.calls[1][1])).toBe('Bearer fresh-jwt');
+  });
+
+  it('keeps an existing session recoverable when a 401 refresh fails temporarily', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
+      .mockResolvedValueOnce(json({ id: 'project-a' }));
+    vi.stubGlobal('fetch', fetchMock);
+    fakeAuth.refreshSession.mockRejectedValueOnce(new Error('provider temporarily unavailable'));
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+    try {
+      const read = () => publicClient('get', '/api/v1/projects/{projectId}', { params: { projectId: 'project-a' } });
+      await expect(read()).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE', retryable: true });
+      expect(observer).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'unavailable' }));
+      await expect(read()).resolves.toEqual({ id: 'project-a' });
+      expect(observer).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'accepted' }));
+      expect(fakeAuth.signOut).not.toHaveBeenCalled();
+    } finally { unsubscribe(); }
+  });
+
+  it('retries a stale 401 with the token already rotated by the SDK without forcing another refresh', async () => {
+    const fetchMock = vi.fn().mockImplementationOnce(async () => {
+      fakeAuth.getAccessToken.mockResolvedValue('rotated-jwt');
+      return json(errorBody('UNAUTHORIZED'), 401);
+    }).mockResolvedValueOnce(json({ id: 'project-a' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient } = await import('../../src/api/client');
+    await expect(publicClient('get', '/api/v1/projects/{projectId}', {
+      params: { projectId: 'project-a' },
+    })).resolves.toEqual({ id: 'project-a' });
+    expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+    expect(bearer(fetchMock.mock.calls[1][1])).toBe('Bearer rotated-jwt');
+  });
+
+  it('discards the backend rejection when the SDK invalidates a revoked session during recovery', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(errorBody('UNAUTHORIZED'), 401));
+    vi.stubGlobal('fetch', fetchMock);
+    fakeAuth.refreshSession.mockImplementationOnce(async () => {
+      fakeAuth.getSession.mockResolvedValue(null);
+      throw new Error('refresh session revoked');
+    });
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+    try {
+      await expect(publicClient('get', '/api/v1/me')).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(observer).not.toHaveBeenCalled();
+    } finally { unsubscribe(); }
+  });
+
+  it('keeps 403, 5xx and a subsequent successful request separate without ending the session', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json(errorBody('FORBIDDEN'), 403))
+      .mockResolvedValueOnce(json(errorBody('INTERNAL_ERROR'), 500)).mockResolvedValueOnce(json({ id: 'user-a' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+    try {
+      await expect(publicClient('get', '/api/v1/me')).rejects.toMatchObject({ status: 403 });
+      await expect(publicClient('get', '/api/v1/me')).rejects.toMatchObject({ status: 500 });
+      await expect(publicClient('get', '/api/v1/me')).resolves.toEqual({ id: 'user-a' });
+      expect(observer.mock.calls.map(([event]) => event.kind)).toEqual(['accepted', 'unavailable', 'accepted']);
+      expect(fakeAuth.refreshSession).not.toHaveBeenCalled();
+      expect(fakeAuth.signOut).not.toHaveBeenCalled();
+    } finally { unsubscribe(); }
   });
 
   it('does not replay an idempotent or non-idempotent mutation after 401', async () => {

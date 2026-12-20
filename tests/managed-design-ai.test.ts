@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import designFixtures from '../contracts/fixtures/design-generation-v1.json';
 import { withManagedDesign } from '../server/src/app/composition/managed-design-ai';
 import {
-  type ConnectionTransport, type DesignCapability, EncryptedConnectionCipher, ManagedModelRunner,
+  ConnectionError, type ConnectionTransport, type DesignCapability, EncryptedConnectionCipher, ManagedModelRunner,
 } from '../server/src/modules/ai-connections';
 import {
   DesignAiBaselineAdapter, type CampaignPlannerInput, type MarketingContentInput, type ProductUnderstandingInput,
@@ -23,6 +23,34 @@ const chat = (payload: object) => ({ status: 200, body: { choices: [{ finish_rea
 const responses = (payload: object) => ({ status: 200, body: { status: 'completed', output: [{ type: 'message', content: [
   { type: 'output_text', text: JSON.stringify(payload) },
 ] }] } });
+
+test('STEP1-DIAG-02 separates local budget denial from upstream 429 with one transport invocation', async () => {
+  const binding = { configId: randomUUID(), selection, key, version };
+  const options = { ownerScope: randomUUID(), jobId: randomUUID() };
+  const fixture = example<ProductUnderstandingInput>('ProductUnderstandingInput');
+  const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).jpeg().toBuffer();
+  const ref = { ...fixture.references[0], width: 8, height: 8, sizeBytes: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex') };
+  const input = { ...fixture, primaryMediaId: ref.mediaId, references: [ref] };
+  for (const kind of ['local_budget', 'provider_rate_limit', 'provider_quota', 'provider_http_429'] as const) {
+    let transportCalls = 0;
+    let providerCalls = 0;
+    const ai = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: async () => binding }, {
+      async request() {
+        transportCalls++;
+        if (kind === 'local_budget') throw new ConnectionError(429, 'AI_LOCAL_BUDGET_EXHAUSTED');
+        providerCalls++;
+        return { status: 429, body: null, throttle: { status: 429, category: kind, retryAfterMs: 30_000 } };
+      },
+    });
+    await assert.rejects(ai.understandProduct(input, [{ ...ref, bytes }], options), {
+      category: 'RATE_LIMIT', retryable: true, throttleKind: kind,
+      retryAfterMs: kind === 'local_budget' ? undefined : 30_000,
+    });
+    assert.equal(transportCalls, 1);
+    assert.equal(providerCalls, kind === 'local_budget' ? 0 : 1);
+  }
+});
 
 test('DGA-06 model probes exercise vision and structured text separately for both protocols', async () => {
   let calls = 0;

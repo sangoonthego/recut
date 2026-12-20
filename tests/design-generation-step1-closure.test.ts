@@ -306,6 +306,7 @@ function createInMemoryDesignHarness() {
     findVisualProfileById: tx.findVisualProfileById,
     findApprovedProfileById: tx.findApprovedProfileById,
     findActiveJobs: tx.findActiveJobs,
+    findLatestAnalysisJob: async () => undefined,
     findLatestGenerationForCampaign: async () => undefined,
     findGenerationById: async () => undefined,
     listSlotsByGeneration: async () => [],
