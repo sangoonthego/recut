@@ -41,6 +41,7 @@ export interface DesignGenerationCandidateOptions {
   readonly media?: DesignMediaPort;
   readonly clock?: () => Date;
   readonly workerPolicy?: WorkerEligibilityPolicy;
+  readonly analysisOnly?: boolean;
   readonly runtimeConfig?: DesignRuntimeConfig;
   readonly workerHttp?: HttpDesignWorkerAdapterOptions;
   readonly providerKeyResolver?: Pick<ProviderKeyResolver, 'resolve'>;
@@ -150,7 +151,7 @@ export function composeDesignGenerationCandidate(
   database: RecutDatabase,
   options: DesignGenerationCandidateOptions = {},
 ): DesignGenerationCandidateComposition {
-  const store = new PostgresDesignGenerationStore(database);
+  const store = new PostgresDesignGenerationStore(database, undefined, options.analysisOnly);
   const blobStore = options.blobStore ?? new MemoryMediaBlobStore();
   const blobProvider =
     options.blobProvider

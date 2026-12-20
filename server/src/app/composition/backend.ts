@@ -47,7 +47,9 @@ import type { GenerationContextService, ProductImageSource } from '../../modules
 import { createGenerationContextService, type GenerationImageReader } from './generation-context';
 import type { MediaBlobStore } from '../../modules/product-media';
 import {
+  CampaignWorkspaceService,
   DesignAiBaselineAdapter,
+  PostgresCampaignWorkspaceRepository,
   DesignAiDigestCache,
   loadDesignRuntimeConfig,
 } from '../../modules/design-generation';
@@ -284,7 +286,9 @@ export function composeBackend(
 
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
   const designGeneration = composeDesignGenerationCandidate(database, {
-    runtimeConfig: loadDesignRuntimeConfig(env),
+    runtimeConfig: loadDesignRuntimeConfig(env.RECUT_DEV_DESIGN_ANALYSIS_ONLY === 'true'
+      ? { ...env, RECUT_DESIGN_WORKER_MODE: 'mock' } : env),
+    analysisOnly: env.RECUT_DEV_DESIGN_ANALYSIS_ONLY === 'true',
     ai: new DesignAiBaselineAdapter({ clock: clockFn }),
     wrapAi: base => withManagedDesign(base, connections, managedTransport),
     aiCache: new DesignAiDigestCache(),
@@ -300,7 +304,11 @@ export function composeBackend(
   const statsReader = new PostgresAdminStatsReader(database);
   const opsReader = new PostgresAdminOpsReader(database);
   return {
-    services: { productProfile, projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, designGeneration: designGeneration.service, aiProviders, ...(managed ? {aiConnections:managed} : {}), admin: {
+    services: { productProfile,
+      ...(env.RECUT_DESIGN_WORKSPACE_ENABLED === 'true'
+        ? { designWorkspace: new CampaignWorkspaceService(new PostgresCampaignWorkspaceRepository(database)) }
+        : {}),
+      projectList: new ListProjectsUseCase(foundation), creativeSetup, creativeAngle, controlScript, designGeneration: designGeneration.service, aiProviders, ...(managed ? {aiConnections:managed} : {}), admin: {
       identity: new AdminIdentityService(), audit: new AdminAuditService(auditRepository),
       users: new AdminUsersService(userReader),
       userWrites: { status: new ChangeUserStatus(userWriter, auditRepository, userReader), role: new ChangeUserRole(userWriter, auditRepository, userReader) },

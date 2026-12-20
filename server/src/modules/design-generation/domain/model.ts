@@ -160,6 +160,17 @@ export const DESIGN_OUTCOMES = [
   'FAILED',
   'CANCELLED',
 ] as const;
+export function defaultDesignSettings(): DesignSettings {
+  return {
+    themeId: 'botanical-editorial',
+    requestedRoles: [...REQUESTED_ROLES],
+    includeContent: true,
+    locale: 'vi-VN',
+    platform: 'instagram',
+    objective: 'awareness',
+  };
+}
+
 export type DesignOutcome = (typeof DESIGN_OUTCOMES)[number];
 
 export const DESIGN_REVIEW_STATES = ['PENDING', 'APPROVED', 'REJECTED'] as const;

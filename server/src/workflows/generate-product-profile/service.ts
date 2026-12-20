@@ -116,7 +116,9 @@ export class ProductProfileApplicationService {
 
   async getProduct(ownerUserId: string, projectId: string) {
     const product = await this.profiles.getOwnedProductByProject(projectId, ownerUserId);
-    if (!product) throw new AppError(404, 'NOT_FOUND', 'Product not found.');
+    if (!product?.name || !product.brand || !product.description) {
+      throw new AppError(404, 'NOT_FOUND', 'Product information not found.');
+    }
     return productDto(product);
   }
 

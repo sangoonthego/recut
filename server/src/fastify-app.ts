@@ -5,7 +5,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { createHttpServer, send, type AuthConfig, type HttpServerOptions } from './app/server/http';
 import { registerControlScriptRoutes, controlScriptJobService, type ControlScriptService } from './modules/control-script';
 import { registerProductMediaRoutes, type ProductMediaService } from './modules/product-media';
-import { registerDesignGenerationRoutes, type DesignGenerationService } from './modules/design-generation';
+import { registerDesignGenerationRoutes, type CampaignWorkspaceService, type DesignGenerationService } from './modules/design-generation';
 import { registerGenerationContextRoutes, type GenerationContextService } from './modules/generation-context';
 import type { ListProjectsUseCase } from './modules/foundation/application/use-cases/list-projects';
 import { registerProjectListRoutes } from './modules/foundation/adapters/inbound/http/project-list-routes';
@@ -32,6 +32,7 @@ export interface FastifyAppServices {
   controlScript?: ControlScriptService;
   productMedia?: ProductMediaService;
   designGeneration?: DesignGenerationService;
+  designWorkspace?: CampaignWorkspaceService;
   generationContext?: GenerationContextService;
   admin?: AdminFeatureServices;
   aiProviders?: AiProviderAdminService;
@@ -68,7 +69,8 @@ export function buildFastifyApp(
   const productMediaService = 'productMedia' in serviceOrServices ? serviceOrServices.productMedia : undefined;
   if (productMediaService) registerProductMediaRoutes(app, productMediaService);
   const designGenerationService = 'designGeneration' in serviceOrServices ? serviceOrServices.designGeneration : undefined;
-  if (designGenerationService) registerDesignGenerationRoutes(app, designGenerationService);
+  if (designGenerationService) registerDesignGenerationRoutes(app, designGenerationService,
+    'designWorkspace' in serviceOrServices ? serviceOrServices.designWorkspace : undefined);
   const generationContextService = 'generationContext' in serviceOrServices ? serviceOrServices.generationContext : undefined;
   if (generationContextService) registerGenerationContextRoutes(app, generationContextService);
   if (projectListService) registerProjectListRoutes(app, projectListService);

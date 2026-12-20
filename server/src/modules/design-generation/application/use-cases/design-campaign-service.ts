@@ -14,7 +14,7 @@ import {
 import { assertMarketingCopyGrounded } from '../../domain/grounding';
 import {
   DesignDomainError,
-  REQUESTED_ROLES,
+  defaultDesignSettings,
   type DesignApprovedProfile,
   type DesignBaseProduct,
   type DesignCopyFields,
@@ -95,17 +95,6 @@ interface PreparedDerivative {
   readonly isPrimary: boolean;
   readonly derivative: NormalizedDerivative;
   readonly intent: DurableDesignAssetIntent;
-}
-
-function defaultSettings(): DesignSettings {
-  return {
-    themeId: 'botanical-editorial',
-    requestedRoles: [...REQUESTED_ROLES],
-    includeContent: true,
-    locale: 'vi-VN',
-    platform: 'instagram',
-    objective: 'awareness',
-  };
 }
 
 function acceptedUrl(jobId: string): string {
@@ -337,7 +326,7 @@ export class DesignCampaignService implements DesignGenerationService {
         return { created: false, campaign: existing };
       }
 
-      const settings = defaultSettings();
+      const settings = defaultDesignSettings();
       const timestamp = this.now();
       const initialTitle = product.name.trim().slice(0, 120) || 'Design Campaign';
       const initialIdentityDigest = identityDigest({

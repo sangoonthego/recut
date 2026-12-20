@@ -7,6 +7,7 @@ import productMediaSchema from '../../../../../../../contracts/schemas/product-m
 import designGenerationSchema from '../../../../../../../contracts/schemas/design-generation-v1.json';
 import { AppError } from '../../../../../shared/errors';
 import { DesignDomainError, type DesignErrorCode } from '../../../domain/model';
+import type { CampaignWorkspaceService, WorkspaceInput, WorkspaceQuery, WorkspaceUpdate } from '../../../application/use-cases/campaign-workspace';
 import type {
   ConfirmDesignProductInput,
   DesignAcceptedView,
@@ -45,6 +46,12 @@ function compileComponent(name: string): ValidateFunction {
 
 const validators = {
   DesignEmpty: compileComponent('DesignEmpty'),
+  DesignWorkspaceQuery: compileComponent('DesignWorkspaceQuery'),
+  DesignWorkspaceCreate: compileComponent('DesignWorkspaceCreate'),
+  DesignWorkspaceUpdate: compileComponent('DesignWorkspaceUpdate'),
+  DesignWorkspaceRevision: compileComponent('DesignWorkspaceRevision'),
+  DesignWorkspaceItem: compileComponent('DesignWorkspaceItem'),
+  DesignWorkspaceList: compileComponent('DesignWorkspaceList'),
   DesignPatchDraft: compileComponent('DesignPatchDraft'),
   DesignAtRevision: compileComponent('DesignAtRevision'),
   DesignConfirm: compileComponent('DesignConfirm'),
@@ -67,6 +74,8 @@ const validators = {
 } as const;
 
 type ResponseSchemaName =
+  | 'DesignWorkspaceItem'
+  | 'DesignWorkspaceList'
   | 'DesignCampaign'
   | 'DesignDraft'
   | 'DesignAccepted'
@@ -185,11 +194,52 @@ function sendAccepted(reply: FastifyReply, status: 200 | 202, accepted: DesignAc
 export function registerDesignGenerationRoutes(
   app: FastifyInstance,
   service: DesignGenerationService,
+  workspace?: CampaignWorkspaceService,
 ): void {
   app.register(async (app) => {
     app.addHook('onRequest', async (_request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
     });
+
+    if (workspace) {
+      const workspaceId = (id: string) => {
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+          throw new AppError(404, 'NOT_FOUND', 'Resource not found.');
+        }
+        return id;
+      };
+      app.get('/api/v1/design-campaigns', async (request, reply) => {
+        const query = validateBody<WorkspaceQuery>(validators.DesignWorkspaceQuery, request.query);
+        const result = await runCommand(() => workspace.list(request.ownerUserId, query));
+        return sendJson(reply, 200, 'DesignWorkspaceList', result);
+      });
+      app.post('/api/v1/design-campaigns', async (request, reply) => {
+        assertJsonContentType(request);
+        const key = assertIdempotencyKey(request);
+        const body = validateBody<WorkspaceInput>(validators.DesignWorkspaceCreate, request.body);
+        const result = await runCommand(() => workspace.create(request.ownerUserId, key, body));
+        return sendJson(reply, result.created ? 201 : 200, 'DesignWorkspaceItem', result.item);
+      });
+      app.get<{ Params: { campaignId: string } }>('/api/v1/design-campaigns/:campaignId/workspace', async (request, reply) => {
+        const id = workspaceId(request.params.campaignId);
+        const result = await runCommand(() => workspace.read(request.ownerUserId, id));
+        return sendJson(reply, 200, 'DesignWorkspaceItem', result);
+      });
+      app.patch<{ Params: { campaignId: string } }>('/api/v1/design-campaigns/:campaignId/workspace', async (request, reply) => {
+        const id = workspaceId(request.params.campaignId);
+        assertJsonContentType(request);
+        const body = validateBody<WorkspaceUpdate>(validators.DesignWorkspaceUpdate, request.body);
+        const result = await runCommand(() => workspace.update(request.ownerUserId, id, body));
+        return sendJson(reply, 200, 'DesignWorkspaceItem', result);
+      });
+      app.delete<{ Params: { campaignId: string } }>('/api/v1/design-campaigns/:campaignId/workspace', async (request, reply) => {
+        const id = workspaceId(request.params.campaignId);
+        assertJsonContentType(request);
+        const body = validateBody<{ expectedRevision: number }>(validators.DesignWorkspaceRevision, request.body);
+        const result = await runCommand(() => workspace.remove(request.ownerUserId, id, body.expectedRevision));
+        return sendJson(reply, 200, 'DesignWorkspaceItem', result);
+      });
+    }
 
     app.put<{ Params: { projectId: string } }>(
       '/api/v1/projects/:projectId/design-campaign',

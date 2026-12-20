@@ -1,3 +1,5 @@
+export { CampaignWorkspaceService } from './application/use-cases/campaign-workspace';
+export { PostgresCampaignWorkspaceRepository } from './adapters/outbound/persistence/postgres-campaign-workspace';
 export { registerDesignGenerationRoutes } from './adapters/inbound/http/routes';
 export {
   DesignRuntimeConfig,

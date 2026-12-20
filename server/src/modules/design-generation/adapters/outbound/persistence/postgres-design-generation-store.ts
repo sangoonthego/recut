@@ -391,7 +391,7 @@ function mapApprovedProfile(
 }
 
 class SqlDesignGenerationQueries {
-  constructor(protected readonly executor: Executor) {}
+  constructor(protected readonly executor: Executor, private readonly analysisOnly = false) {}
 
   async findCampaignByProject(ownerUserId: string, projectId: string): Promise<StoredCampaignRecord | undefined> {
     const [row] = await this.executor
@@ -861,6 +861,7 @@ class SqlDesignGenerationQueries {
           inArray(designJobs.state, [...EXPIRED_STATES]),
           isNotNull(designJobs.leaseExpiresAt),
           lte(designJobs.leaseExpiresAt, now),
+          this.analysisOnly ? eq(designJobs.operation, 'ANALYSIS') : undefined,
         ),
       )
       .orderBy(asc(designJobs.createdAt));
@@ -950,6 +951,7 @@ class SqlDesignGenerationTransaction
       from ${designCampaigns} dc
       inner join ${projects} p on p.id = dc.project_id
       where dc.id = ${campaignId} and p.owner_user_id = ${ownerUserId}
+        and p.status is distinct from 'ARCHIVED'
       for update of dc
     `);
     const locked = result.rows[0];
@@ -1057,6 +1059,17 @@ class SqlDesignGenerationTransaction
     });
   }
 
+  private async lockSourceMedia(mediaIds: readonly string[]): Promise<void> {
+    if (mediaIds.length === 0) return;
+    const uniqueIds = [...new Set(mediaIds)];
+    // Serialize membership and snapshot publication with ProductMedia deletion.
+    const locked = await this.trx.select({ id: productMedia.id }).from(productMedia)
+      .where(inArray(productMedia.id, uniqueIds)).orderBy(asc(productMedia.id)).for('key share');
+    if (locked.length !== uniqueIds.length) {
+      throw new DesignDomainError('DESIGN_REFERENCE_REQUIRED', 'Selected reference is unavailable.');
+    }
+  }
+
   async updateCampaignDraft(input: {
     readonly campaignId: string;
     readonly expectedRevision: number;
@@ -1071,6 +1084,7 @@ class SqlDesignGenerationTransaction
     readonly identityDigest: string;
     readonly updatedAt: Date;
   }): Promise<boolean> {
+    await this.lockSourceMedia(input.referenceIds);
     const updated = await this.trx
       .update(designCampaigns)
       .set({
@@ -1178,6 +1192,7 @@ class SqlDesignGenerationTransaction
 
   async insertPinnedReferences(records: readonly StoredPinnedReferenceRecord[]): Promise<void> {
     if (records.length === 0) return;
+    await this.lockSourceMedia(records.map(record => record.mediaId));
     await this.trx.insert(designPinnedReferences).values(
       records.map((record) => ({
         id: record.id,
@@ -1793,8 +1808,9 @@ export class PostgresDesignGenerationStore
       readonly campaignId: string;
       readonly expectedAttempt?: number;
     },
+    private readonly restrictClaimsToAnalysis = false,
   ) {
-    super(database);
+    super(database, restrictClaimsToAnalysis);
   }
 
   async insertPendingDesignAsset(input: {
@@ -1867,7 +1883,7 @@ export class PostgresDesignGenerationStore
     const scopeFilter = scope ? sql`
       and ${designJobs.id} = ${scope.jobId} and ${designJobs.campaignId} = ${scope.campaignId}
       and ${designJobs.operation} = 'ANALYSIS' and ${designJobs.attempt} = ${scope.expectedAttempt ?? 0}
-    ` : sql``;
+    ` : this.restrictClaimsToAnalysis ? sql`and ${designJobs.operation} = 'ANALYSIS'` : sql``;
     return this.database.transaction(async (trx) => {
       const selected = await trx.execute<{ id: string; operation: DesignJobOperation }>(sql`
         select id, operation

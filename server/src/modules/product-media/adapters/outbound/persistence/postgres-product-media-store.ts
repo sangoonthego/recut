@@ -180,6 +180,20 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
 
   async removeMediaAndMarkAssetDeleted(mediaId: string, assetId: string): Promise<void> {
     try {
+      // The caller holds the media row lock. Membership and historical pins
+      // include references that have no foreign key to the original upload.
+      const reference = await this.executor.execute<{ in_use: boolean }>(sql`
+        select exists (
+          select 1 from design_campaigns
+          where product_id = (select product_id from product_media where id = ${mediaId})
+            and reference_ids @> jsonb_build_array(${mediaId}::text)
+        ) or exists (
+          select 1 from design_pinned_references where media_id = ${mediaId}
+        ) as in_use
+      `);
+      if (reference.rows[0]?.in_use) {
+        throw new ProductMediaError('MEDIA_IN_USE', 'Media is referenced by a campaign or its history and cannot be deleted.');
+      }
       await this.executor.delete(productMedia).where(eq(productMedia.id, mediaId));
       await this.executor.update(assets).set({ status: 'deleted' }).where(eq(assets.id, assetId));
     } catch (error) {
@@ -187,7 +201,7 @@ class SqlProductMediaOperations implements ProductMediaTransaction {
       if (refErr.matched) {
         throw new ProductMediaError(
           'MEDIA_IN_USE',
-          'Media is referenced by an active campaign and cannot be deleted.',
+          'Media is referenced by a campaign or its history and cannot be deleted.',
           refErr.constraint ? { constraint: refErr.constraint } : {},
         );
       }

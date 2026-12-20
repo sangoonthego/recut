@@ -503,6 +503,54 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-CAMPAIGN-WORKSPACE-01",
+      "status": "planned",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns",
+          "operationId": "listDesignWorkspaceCampaigns",
+          "digest": "3d9536a9e450e518c250a2ead2ef2fcbb3a3f25a56d4eee31efea1f4f73f8501"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns",
+          "operationId": "createDesignWorkspaceCampaign",
+          "digest": "3519db60d2cf65d040efec5823a5b98490584561063f1f9bdf6f4c0739c56d55"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/workspace",
+          "operationId": "readDesignWorkspaceCampaign",
+          "digest": "bfa344357e30c2920925cba046a190707c345a5d1436eb8bda9507c4c82ce73d"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/design-campaigns/{campaignId}/workspace",
+          "operationId": "updateDesignWorkspaceCampaign",
+          "digest": "ae50e623f271403bd6a191d92832d5f57ed99fba63c002e7a73eaee3d1725211"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/design-campaigns/{campaignId}/workspace",
+          "operationId": "removeDesignWorkspaceCampaign",
+          "digest": "811e88d0da4b6434545c8619be5024be6fc5161eaa3b24766fc222884c803c33"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignWorkspaceItem": "ab4d75ca3420bfee9ab0a8b7faa535f2e43a342fcf9908fd247dfbf3f1427b29",
+          "DesignWorkspaceList": "4e00baaa0351fbe14c192eb0216f5a74041e3887a1056c386ebde26708dade6a",
+          "DesignWorkspaceQuery": "fd5af353d0cc15c31cac44cfd1dd7d88423265850537b00cca43b8108b7afb34",
+          "DesignWorkspaceCreate": "ad1ce9822d0904c1bc601fdd62206d9cf20bccfad611dceb53cb255c88c20e6b",
+          "DesignWorkspaceUpdate": "e118d43b42d99ad5dec03c0f043a16727148edf3d630f02b62b7ea8c141af6ad",
+          "DesignWorkspaceRevision": "6633ce429e0ebe84970975adbc9360bd2bf5951b2c411318ea8e1df94a1c5828"
+        },
+        "internal": {}
+      }
     }
   ]
 }

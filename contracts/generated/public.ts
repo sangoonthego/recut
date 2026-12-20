@@ -1339,6 +1339,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List owned creative campaigns */
+        get: operations["listDesignWorkspaceCampaigns"];
+        put?: never;
+        /** Create a project and empty creative campaign */
+        post: operations["createDesignWorkspaceCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read campaign summary and resume location */
+        get: operations["readDesignWorkspaceCampaign"];
+        put?: never;
+        post?: never;
+        /** Remove a creative campaign from the active list using archival */
+        delete: operations["removeDesignWorkspaceCampaign"];
+        options?: never;
+        head?: never;
+        /** Edit, archive, or restore a creative campaign */
+        patch: operations["updateDesignWorkspaceCampaign"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2540,6 +2577,57 @@ export interface components {
                 productType: string | null;
                 benefits: string[];
             };
+        };
+        DesignWorkspaceItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            description: string | null;
+            productName: string | null;
+            brand: string | null;
+            /** @enum {string} */
+            status: "draft" | "in-progress" | "completed" | "archived";
+            /** @enum {string} */
+            resumeStep: "product" | "direction" | "campaign";
+            generationId: string | null;
+            revision: number;
+            thumbnail: {
+                /** @enum {string} */
+                kind: "artifact" | "reference";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DesignWorkspaceList: {
+            items: components["schemas"]["DesignWorkspaceItem"][];
+            nextCursor: string | null;
+        };
+        DesignWorkspaceQuery: {
+            q?: string;
+            /** @enum {string} */
+            status?: "active" | "draft" | "in-progress" | "completed" | "archived";
+            /** @enum {string} */
+            sort?: "recent" | "oldest" | "name-asc" | "name-desc";
+            cursor?: string;
+        };
+        DesignWorkspaceCreate: {
+            name: string;
+            description?: string;
+        };
+        DesignWorkspaceUpdate: {
+            expectedRevision: number;
+            name?: string;
+            description?: string;
+            archived?: boolean;
+        };
+        DesignWorkspaceRevision: {
+            expectedRevision: number;
         };
         Id: string;
         DesignWireRevision: number;
@@ -8159,6 +8247,302 @@ export interface operations {
             422: components["responses"]["DesignErrorResponse"];
             500: components["responses"]["DesignErrorResponse"];
             default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    listDesignWorkspaceCampaigns: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "active" | "draft" | "in-progress" | "completed" | "archived";
+                sort?: "recent" | "oldest" | "name-asc" | "name-desc";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campaign page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid query */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createDesignWorkspaceCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignWorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Replayed campaign */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceItem"];
+                };
+            };
+            /** @description Created campaign */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceItem"];
+                };
+            };
+            /** @description Idempotency key required */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, idempotency or active job conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readDesignWorkspaceCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campaign summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceItem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeDesignWorkspaceCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignWorkspaceRevision"];
+            };
+        };
+        responses: {
+            /** @description Archived campaign with history retained */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceItem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, idempotency or active job conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateDesignWorkspaceCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignWorkspaceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated campaign */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWorkspaceItem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, idempotency or active job conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
 }

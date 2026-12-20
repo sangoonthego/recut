@@ -168,11 +168,13 @@ export async function startBackend(options: {
     }
     const server = app;
     reportPoolError = error => server.log.error({ err: error, event: 'postgres_pool_error' }, 'unexpected PostgreSQL pool failure');
-    for (const worker of composition.workers) await worker.recoverInterruptedJobs();
-    dispatcher = startDispatcher(composition.workers.map(worker => ({ jobType: worker.jobType, run: () => worker.processNext() })),
+    const analysisOnly = env.RECUT_DEV_DESIGN_ANALYSIS_ONLY === 'true';
+    const workers = analysisOnly ? composition.workers.filter(worker => worker.jobType === 'DESIGN_GENERATION') : composition.workers;
+    for (const worker of workers) await worker.recoverInterruptedJobs();
+    dispatcher = startDispatcher(workers.map(worker => ({ jobType: worker.jobType, run: () => worker.processNext() })),
       (error, jobType) => server.log.error({ err: error, jobType, event: 'worker_iteration_failed' }, 'Generation worker iteration failed'), dependencies.schedule);
     await app.listen({ port: config.port, host: '127.0.0.1' });
-    if (mediaSweepTarget) {
+    if (mediaSweepTarget && !analysisOnly) {
       // Started only after the listener is up, never awaited: a slow or failing sweep cannot block start or shutdown.
       mediaSweeper = startProductMediaSweeper(mediaSweepTarget, {
         ...options.productMediaSweeper,

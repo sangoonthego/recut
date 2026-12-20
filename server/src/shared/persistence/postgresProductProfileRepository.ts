@@ -134,8 +134,11 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async putProduct(projectId: string, ownerUserId: string, input: PublicDto['ProductInput']) {
-    if (!await ownedProject(this.database, projectId, ownerUserId)) return undefined;
     return this.database.transaction(async (transaction) => {
+      const [project] = await transaction.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId), sql`${projects.status} is distinct from 'ARCHIVED'`))
+        .for('update');
+      if (!project) return undefined;
       const createdAt = sql`statement_timestamp()`;
       const fields = { name: input.name, brand: input.brand, category: input.category };
       const [row] = await transaction.insert(products)
