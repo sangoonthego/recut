@@ -440,27 +440,29 @@ export function ProductInformationCard({
           )}
 
           {/* Row 1: Brand + Category */}
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-            <div className="rounded-xl border border-border/80 bg-surface-raised/50 px-3.5 py-2.5">
-              <span className="block text-[11px] font-medium text-muted-foreground">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
                 Thương hiệu
               </span>
-              <p
-                data-testid="confirmed-product-brand"
-                className="mt-1 break-words text-sm font-semibold text-foreground"
-              >
-                {product.brand || '—'}
-              </p>
+              <div className="flex min-h-10 items-center rounded-lg border border-border/60 bg-surface-raised/50 px-3 py-2">
+                <p
+                  data-testid="confirmed-product-brand"
+                  className="break-words text-sm font-medium text-foreground"
+                >
+                  {product.brand || '—'}
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-surface-raised/50 px-3.5 py-2.5">
-              <span className="block text-[11px] font-medium text-muted-foreground">
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
                 Danh mục
               </span>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-surface-raised/50 px-3 py-2">
                 <span
                   data-testid="confirmed-product-category"
-                  className="text-sm font-semibold text-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
                   {categoryInfo.localizedLabel}
                 </span>
@@ -483,22 +485,24 @@ export function ProductInformationCard({
           </div>
 
           {/* Row 2: Product Name */}
-          <div className="rounded-xl border border-border/80 bg-surface-raised/50 px-3.5 py-2.5">
-            <span className="block text-[11px] font-medium text-muted-foreground">
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
               Tên sản phẩm
             </span>
-            <p
-              data-testid="confirmed-product-name"
-              className="mt-1 break-words text-sm font-semibold text-foreground"
-            >
-              {product.name || '—'}
-            </p>
+            <div className="flex min-h-10 items-center rounded-lg border border-border/60 bg-surface-raised/50 px-3 py-2">
+              <p
+                data-testid="confirmed-product-name"
+                className="break-words text-sm font-medium text-foreground"
+              >
+                {product.name || '—'}
+              </p>
+            </div>
           </div>
 
           {/* Row 3 & 4: Confirmed Benefits + Additional Info */}
-          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="flex flex-col">
-              <span className="mb-1.5 block text-[11px] font-medium text-muted-foreground">
+              <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
                 Công dụng sản phẩm
               </span>
               <ConfirmedBenefitsEditor
@@ -509,25 +513,27 @@ export function ProductInformationCard({
               />
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-surface-raised/50 px-3.5 py-2.5">
-              <span className="block text-[11px] font-medium text-muted-foreground">
+            <div className="flex flex-col">
+              <span className="mb-1.5 block text-xs font-semibold text-foreground-secondary">
                 Thông tin bổ sung
               </span>
-              {product.description.trim() ? (
-                <p
-                  data-testid="confirmed-product-description"
-                  className="mt-1 text-xs leading-relaxed text-foreground-secondary sm:text-sm"
-                >
-                  {product.description}
-                </p>
-              ) : (
-                <p
-                  data-testid="confirmed-product-description-empty"
-                  className="mt-1 text-xs italic text-muted-foreground"
-                >
-                  Chưa có thông tin bổ sung.
-                </p>
-              )}
+              <div className="flex-1 rounded-lg border border-border/60 bg-surface-raised/50 px-3 py-2.5">
+                {product.description.trim() ? (
+                  <p
+                    data-testid="confirmed-product-description"
+                    className="text-xs leading-relaxed text-foreground-secondary sm:text-sm"
+                  >
+                    {product.description}
+                  </p>
+                ) : (
+                  <p
+                    data-testid="confirmed-product-description-empty"
+                    className="text-xs italic text-muted-foreground"
+                  >
+                    Chưa có thông tin bổ sung.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>

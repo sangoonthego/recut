@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ImagePlus,
+  Loader2,
   Maximize2,
   MoreHorizontal,
   RotateCcw,
@@ -55,7 +56,6 @@ const DEMO_SCANNER_JOB: ScannerJobView = {
 export interface ProductReferenceStepLiveMode {
   readonly isBackendMode: boolean;
   readonly busy: boolean;
-  readonly liveBanner: ReactNode;
   readonly scanner?: ReactNode;
   readonly review: ReactNode;
   readonly needsReview: boolean;
@@ -81,8 +81,12 @@ export interface ProductReferenceStepLiveMode {
   readonly onEdit: () => void;
   readonly changeReference: (id: string, remove: boolean) => void;
   readonly onUploadFiles: (files: File[]) => Promise<AddFilesOutcome>;
+  readonly uploadingCount?: number;
+  readonly uploadErrors?: readonly string[];
   readonly pendingUploads?: readonly PendingUploadPreview[];
   readonly onRemovePendingUpload?: (id: string) => void;
+  readonly onRetryPendingUpload?: (id: string) => void;
+  readonly queuedUploads?: boolean;
 }
 
 export interface ProductReferenceStepProps {
@@ -139,7 +143,7 @@ export function ProductReferenceStep({
 
   const handleIncomingFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
-    if (liveMode?.busy || files.length === 0) return;
+    if ((liveMode?.busy && !liveMode.queuedUploads) || files.length === 0) return;
     const outcome = liveMode?.isBackendMode
       ? await liveMode.onUploadFiles(files)
       : addReferenceFiles(files);
@@ -279,7 +283,6 @@ export function ProductReferenceStep({
         </div>
 
         {/* 2. Lightweight Multi-Perspective Upload Guidance (above gallery; hidden while scanner is active) */}
-        {liveMode?.liveBanner}
         {!activeScanner && (
           <div
             data-testid="reference-guidance-banner"
@@ -300,8 +303,16 @@ export function ProductReferenceStep({
           </div>
         )}
 
+        {/* Uploading Status (backend mode) */}
+        {liveMode && (liveMode.uploadingCount ?? 0) > 0 && (
+          <div role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground-secondary">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            Đang tải lên {liveMode.uploadingCount} ảnh sản phẩm…
+          </div>
+        )}
+
         {/* Upload / Validation Feedback */}
-        {!liveMode && uploadErrors.length > 0 && (
+        {((liveMode ? (liveMode.uploadErrors ?? []) : uploadErrors).length > 0) && (
           <div
             role="alert"
             data-testid="reference-upload-errors"
@@ -310,19 +321,21 @@ export function ProductReferenceStep({
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div className="space-y-0.5">
-                {uploadErrors.map((err, idx) => (
+                {(liveMode ? (liveMode.uploadErrors ?? []) : uploadErrors).map((err, idx) => (
                   <p key={idx}>{err}</p>
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setUploadErrors([])}
-              aria-label="Đóng thông báo lỗi tải ảnh"
-              className="rounded-md p-1 hover:bg-destructive/15 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            {!liveMode && (
+              <button
+                type="button"
+                onClick={() => setUploadErrors([])}
+                aria-label="Đóng thông báo lỗi tải ảnh"
+                className="rounded-md p-1 hover:bg-destructive/15 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         )}
 
@@ -528,9 +541,9 @@ export function ProductReferenceStep({
                       />
                     </div>
                     <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-md border border-primary/35 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
-                      Chờ tải lên
+                      {item.status === 'uploading' ? 'Đang tải ảnh…' : item.status === 'failed' ? 'Tải ảnh thất bại' : 'Chờ tải lên'}
                     </span>
-                    {liveMode?.onRemovePendingUpload && !liveMode.busy && (
+                    {liveMode?.onRemovePendingUpload && (
                       <button
                         type="button"
                         onClick={() => liveMode.onRemovePendingUpload?.(item.id)}
@@ -543,7 +556,10 @@ export function ProductReferenceStep({
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-border/70 px-3 py-2 text-[11px]">
                     <span className="truncate font-medium text-foreground">{item.name}</span>
-                    <span className="shrink-0 text-[10px] text-primary">Chưa lưu</span>
+                    {item.status === 'failed' && liveMode?.onRetryPendingUpload
+                      ? <Button type="button" size="sm" variant="ghost" onClick={() => liveMode.onRetryPendingUpload?.(item.id)}
+                          aria-label={'Thử tải lại ' + item.name}>Thử lại</Button>
+                      : <span className="shrink-0 text-[10px] text-muted-foreground">Chưa lưu</span>}
                   </div>
                 </article>
               ))}
@@ -577,22 +593,9 @@ export function ProductReferenceStep({
                 {references.length > 0 && pendingUploads.length > 0
                   ? `Đã tải lên ${references.length} ảnh · ${pendingUploads.length} ảnh chờ tải lên`
                   : pendingUploads.length > 0
-                    ? `Đã chọn ${pendingUploads.length} ảnh (chờ tải lên — điền Thương hiệu, Danh mục và Tên sản phẩm rồi bấm Phân tích sản phẩm)`
+                    ? `Đã chọn ${pendingUploads.length} ảnh · Chưa lưu`
                     : `Đã tải lên ${references.length} ảnh`}
               </p>
-              {liveMode?.isBackendMode && pendingUploads.length > 0 && validation.canContinue && !liveMode.busy && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid="upload-pending-files-button"
-                  onClick={() => void liveMode.onUploadFiles([])}
-                  className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
-                >
-                  <Upload className="h-3 w-3" aria-hidden="true" />
-                  Tải ngay {pendingUploads.length} ảnh lên máy chủ
-                </Button>
-              )}
             </div>
           )}
         </section>

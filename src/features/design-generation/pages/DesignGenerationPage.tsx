@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   deriveCampaignTitle,
@@ -15,7 +15,7 @@ import { normalizeRequestedWireRoles, type RequestedWireRole } from '../services
 import { useAuth } from '@/app/providers/AppProviders';
 import { StudioContext, useStudio as useDesignGenerationStore } from '../store/studio-context';
 import { createLiveStudio } from '../store/useDesignGenerationStore';
-import { clearPersistedLiveDesignIds, isDesignBackendMode, isSafeServerId } from '../services/live/mode-config';
+import { clearPersistedLiveDesignIds, isCampaignWorkspaceEnabled, isDesignBackendMode, isSafeServerId } from '../services/live/mode-config';
 import { isRunning } from '../hooks/use-design-generation-job';
 import { LiveFactReview } from '../ui/LiveFactReview';
 import { Button } from '@/components/ui/button';
@@ -25,10 +25,10 @@ import { DesignWorkspaceShell } from '../ui/DesignWorkspaceShell';
 import {
   LiveDeliveryStatusBar,
   LiveDirectionEligibilityPanel,
-  LiveProductStatusBar,
 } from '../ui/LiveBackendBanners';
 import { ProductReferenceStep } from '../ui/ProductReferenceStep';
 import { VisualIntelligenceScanner } from '../ui/scanner/VisualIntelligenceScanner';
+import { CampaignWorkspacePage } from './CampaignWorkspacePage';
 
 const VALID_STEPS: readonly DesignStep[] = ['product', 'direction', 'campaign'];
 const ELIGIBLE_ONE_ROLE: SemanticAssetRoleId[] = ['hero'];
@@ -44,6 +44,8 @@ export function DesignGenerationPage() {
   const [params] = useSearchParams();
   const [session, setSession] = useState(0);
   const navigate = useNavigate();
+  const { step } = useParams<{ step?: string }>();
+  if (isCampaignWorkspaceEnabled() && !step) return <CampaignWorkspacePage />;
   if (!isDesignBackendMode()) return <Studio subject="demo" projectId={null} generationId={null} />;
   const projectId = params.get('projectId');
   const generationId = params.get('generationId');
@@ -53,6 +55,10 @@ export function DesignGenerationPage() {
     return <p role="alert">Liên kết chiến dịch không hợp lệ.</p>;
   }
   const startNew = () => {
+    if (isCampaignWorkspaceEnabled()) {
+      navigate('/app/design-generation');
+      return;
+    }
     clearPersistedLiveDesignIds(subject);
     setSession(n => n + 1);
     navigate('/app/design-generation/product', { replace: true });
@@ -299,6 +305,11 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           </Button>
         </div>
       )}
+      {activeStep === 'product' && isCampaignWorkspaceEnabled() && (
+        <div className="px-4 pt-3 sm:px-6">
+          <Button asChild variant="ghost" size="sm"><Link to="/app/design-generation">Về danh sách chiến dịch</Link></Button>
+        </div>
+      )}
       {activeStep === 'product' && (
         <ProductReferenceStep
           showValidationErrors={showProductValidation}
@@ -347,23 +358,19 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                       mediaStates={live.states} userProduct={product} />}
                   </>,
                   onUploadFiles: live.uploadFiles,
+                  uploadingCount: live.uploadingCount,
+                  uploadErrors: live.uploadErrors,
                   pendingUploads: live.pendingUploads,
                   onRemovePendingUpload: live.removePendingUpload,
-                  liveBanner: (
-                    <LiveProductStatusBar
-                      uploadingCount={live.uploadingCount}
-                      uploadErrors={live.uploadErrors}
-                      confirming={live.busy && !live.uploadingCount}
-                      onStartNew={live.ids.projectId && !live.busy ? startNew : undefined}
-                      confirmed={live.ready}
-                      uploadedCount={references.filter((r) => r.source === 'upload').length}
-                      liveError={null}
-                    />
-                  ),
+                  onRetryPendingUpload: live.retryPendingUpload,
+                  queuedUploads: isCampaignWorkspaceEnabled(),
                 }
               : undefined
           }
         />
+      )}
+      {activeStep === 'direction' && live.isBackendMode && live.directionUnsaved && !live.liveError && !live.syncing && (
+        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Lựa chọn phong cách chưa được lưu.</p>
       )}
       {activeStep === 'direction' && (
         <ArtDirectionStep

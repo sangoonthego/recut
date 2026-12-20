@@ -58,7 +58,7 @@ export function ConfirmedBenefitsEditor({
     return (
       <div
         data-testid="confirmed-benefits-display"
-        className="rounded-xl border border-border/80 bg-surface-raised/50 p-3"
+        className="flex-1 rounded-lg border border-border/60 bg-surface-raised/50 px-3 py-2.5"
       >
         {benefits.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">

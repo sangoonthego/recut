@@ -1,0 +1,351 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, CalendarDays, Clock3, FolderOpen, ImageIcon, LayoutGrid, List, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/app/providers/AppProviders';
+import { PublicApiError } from '@/api/client';
+import { fetchDesignArtifactBlob } from '@/api/design-generation';
+import { fetchProductMediaBlob } from '@/api/product-media';
+import {
+  createWorkspaceCampaign, listWorkspaceCampaigns, removeWorkspaceCampaign, updateWorkspaceCampaign,
+  type WorkspaceCampaign, type WorkspaceQuery,
+} from '@/api/design-campaign-workspace';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const statusLabels = {
+  draft: 'Bản nháp', 'in-progress': 'Đang thực hiện', completed: 'Hoàn thành', archived: 'Đã lưu trữ',
+} as const;
+
+const statusColors = {
+  draft: 'bg-card text-foreground', 'in-progress': 'bg-amber-950 text-amber-200',
+  completed: 'bg-emerald-950 text-emerald-200', archived: 'bg-slate-800 text-slate-100',
+} as const;
+
+const updatedFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+
+function resumeHref(campaign: WorkspaceCampaign) {
+  const query = new URLSearchParams({ projectId: campaign.projectId });
+  if (campaign.generationId && campaign.resumeStep === 'campaign') query.set('generationId', campaign.generationId);
+  return '/app/design-generation/' + campaign.resumeStep + '?' + query.toString();
+}
+
+function CampaignThumbnail({ thumbnail, name }: Pick<WorkspaceCampaign, 'thumbnail' | 'name'>) {
+  const container = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [rendered, setRendered] = useState<{ id: string; url: string }>();
+  const id = thumbnail?.id;
+  const kind = thumbnail?.kind;
+
+  useEffect(() => {
+    if (visible || !container.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '180px' });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || !id || !kind) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    const fetchImage = kind === 'artifact' ? fetchDesignArtifactBlob : fetchProductMediaBlob;
+    void fetchImage(id, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setRendered({ id, url });
+    }).catch(() => {});
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id, kind, visible]);
+
+  return (
+    <div ref={container} className="relative flex h-full min-h-20 items-center justify-center overflow-hidden bg-muted">
+      {rendered && rendered.id === id
+        ? <img className="h-full w-full object-cover" src={rendered.url} alt={'Ảnh đại diện của ' + name} />
+        : <ImageIcon className="size-8 text-muted-foreground/70" aria-hidden="true" />}
+    </div>
+  );
+}
+
+type CampaignAction = { kind: 'create' } | {
+  kind: 'edit' | 'archive' | 'restore' | 'remove'; campaign: WorkspaceCampaign;
+};
+const actionLabels = {
+  create: 'Tạo chiến dịch', edit: 'Chỉnh sửa chiến dịch', archive: 'Lưu trữ chiến dịch',
+  restore: 'Khôi phục chiến dịch', remove: 'Xóa khỏi danh sách',
+} as const;
+const actionDescriptions = {
+  create: 'Đặt tên để bắt đầu. Bạn có thể bổ sung thông tin sản phẩm ở bước tiếp theo.',
+  edit: 'Cập nhật tên và mô tả của chiến dịch.',
+  archive: 'Chuyển chiến dịch sang mục Đã lưu trữ. Bạn có thể khôi phục sau.',
+  restore: 'Đưa chiến dịch trở về danh sách đang hoạt động.',
+  remove: 'Gỡ chiến dịch khỏi danh sách đang hoạt động. Ảnh và lịch sử được giữ trong mục Đã lưu trữ.',
+} as const;
+
+function campaignError(error: unknown) {
+  if (error instanceof PublicApiError) {
+    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (error.status === 404) return 'Không tìm thấy chiến dịch hoặc không gian chiến dịch chưa khả dụng.';
+    if (error.code === 'DESIGN_REVISION_CONFLICT') return 'Chiến dịch vừa thay đổi. Đóng cửa sổ này và mở lại để tiếp tục.';
+    if (error.code === 'DESIGN_JOB_ACTIVE') return 'Chiến dịch đang xử lý. Vui lòng thử lại khi hoàn tất.';
+  }
+  return 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
+}
+
+function CampaignDialog({ action, onClose, onSaved }: {
+  action: CampaignAction;
+  onClose: () => void;
+  onSaved: (campaign: WorkspaceCampaign, created: boolean) => void;
+}) {
+  const campaign = 'campaign' in action ? action.campaign : undefined;
+  const showFields = action.kind === 'create' || action.kind === 'edit';
+  const [name, setName] = useState(campaign?.name ?? '');
+  const [description, setDescription] = useState(campaign?.description ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef<{ key: string; body: string }>();
+  const submitting = useRef(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting.current) return;
+    if (showFields && !name.trim()) {
+      setError('Vui lòng nhập tên chiến dịch.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    submitting.current = true;
+    try {
+      const input = { name: name.trim(), description: description.trim() };
+      let saved: WorkspaceCampaign;
+      if (action.kind === 'create') {
+        const body = JSON.stringify(input);
+        if (request.current?.body !== body) request.current = { body, key: crypto.randomUUID() };
+        saved = await createWorkspaceCampaign(input, request.current.key);
+      } else {
+        const { id, revision } = action.campaign;
+        saved = action.kind === 'remove' ? await removeWorkspaceCampaign(id, revision)
+          : await updateWorkspaceCampaign(id, action.kind === 'edit'
+            ? { expectedRevision: revision, ...input }
+            : { expectedRevision: revision, archived: action.kind === 'archive' });
+      }
+      onSaved(saved, action.kind === 'create');
+    } catch (cause) {
+      setError(campaignError(cause));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{actionLabels[action.kind]}</DialogTitle>
+          <DialogDescription>{actionDescriptions[action.kind]}</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={submit}>
+          {showFields && <>
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span>Tên chiến dịch</span>
+              <Input required maxLength={120} disabled={busy} value={name} onChange={event => setName(event.target.value)} />
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span>Mô tả <span className="font-normal text-muted-foreground">· Không bắt buộc</span></span>
+              <Textarea maxLength={2000} rows={3} disabled={busy} value={description}
+                onChange={event => setDescription(event.target.value)} />
+            </label>
+          </>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Hủy</Button>
+            <Button type="submit" variant={action.kind === 'remove' ? 'destructive' : 'default'} disabled={busy}>
+              {busy ? 'Đang lưu…' : action.kind === 'edit' ? 'Lưu thay đổi' : actionLabels[action.kind]}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CampaignCard({ campaign, list, onAction }: {
+  campaign: WorkspaceCampaign;
+  list: boolean;
+  onAction: (action: CampaignAction) => void;
+}) {
+  const archived = campaign.status === 'archived';
+  return (
+    <article className={'group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/60 '
+      + (list ? 'sm:grid sm:grid-cols-[10rem_minmax(0,1fr)]' : '')}>
+      <div className={'relative ' + (list ? 'aspect-[2.2] sm:aspect-auto' : 'aspect-[2.2]')}>
+        <CampaignThumbnail thumbnail={campaign.thumbnail} name={campaign.name} />
+        <span className={'absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold ' + statusColors[campaign.status]}>
+          {statusLabels[campaign.status]}
+        </span>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon" className="absolute right-3 top-3 size-8 rounded-full bg-card/95"
+            aria-label={'Tùy chọn cho ' + campaign.name}><MoreHorizontal className="size-4" /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onAction({ kind: 'edit', campaign })}>Chỉnh sửa</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onAction({ kind: archived ? 'restore' : 'archive', campaign })}>
+            {archived ? 'Khôi phục' : 'Lưu trữ'}
+          </DropdownMenuItem>
+          {!archived && <DropdownMenuItem onSelect={() => onAction({ kind: 'remove', campaign })}>Xóa khỏi danh sách</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div className={'min-w-0 px-4 pb-4 pt-3 ' + (list ? 'sm:pr-14' : '')}>
+        <h2 className="break-words text-lg font-semibold leading-snug">{campaign.name}</h2>
+        {campaign.brand || campaign.productName
+          ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{campaign.brand || campaign.productName}</p>
+          : null}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <time className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" dateTime={campaign.updatedAt}>
+            <Clock3 className="size-3.5" aria-hidden="true" /> {updatedFormat.format(new Date(campaign.updatedAt))}
+          </time>
+          {archived
+            ? <Button size="sm" variant="outline" onClick={() => onAction({ kind: 'restore', campaign })}>Khôi phục</Button>
+            : <Button asChild size="sm" className="rounded-full" variant={campaign.status === 'completed' ? 'outline' : 'default'}>
+              <Link to={resumeHref(campaign)} aria-label={(campaign.status === 'completed' ? 'Xem kết quả ' : 'Tiếp tục ') + campaign.name}>
+                {campaign.status === 'completed' ? 'Xem kết quả' : 'Tiếp tục'} <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function CampaignWorkspacePage() {
+  const { subject } = useAuth();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<NonNullable<WorkspaceQuery['status']>>('active');
+  const [sort, setSort] = useState<NonNullable<WorkspaceQuery['sort']>>('recent');
+  const [list, setList] = useState(false);
+  const [action, setAction] = useState<CampaignAction>();
+  const [notice, setNotice] = useState('');
+  const [pages, setPages] = useState<{ criteria: string; cursors: string[] }>({ criteria: '', cursors: [] });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(input.trim().replace(/\s+/gu, ' ')), 275);
+    return () => window.clearTimeout(timer);
+  }, [input]);
+
+  const criteria = JSON.stringify([subject, search, status, sort]);
+  const cursors = pages.criteria === criteria ? pages.cursors : [];
+  const cursor = cursors.at(-1);
+  const campaigns = useQuery({
+    queryKey: ['design-workspace', subject, search, status, sort, cursor],
+    queryFn: ({ signal }) => listWorkspaceCampaigns({ q: search || undefined, status, sort, cursor }, signal),
+    enabled: !!subject,
+    retry: false,
+  });
+  const create = () => setAction({ kind: 'create' });
+  const items = campaigns.data?.items ?? [];
+  const nextCursor = campaigns.data?.nextCursor;
+
+  return (
+    <section className="mx-auto w-full max-w-[1680px] px-4 pb-10 pt-6 sm:px-7 md:pt-9 lg:px-10">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Chiến dịch sáng tạo</h1>
+          <p className="mt-2 text-sm text-muted-foreground sm:text-base">Quản lý và tiếp tục các chiến dịch thiết kế hình ảnh quảng cáo cho sản phẩm của bạn.</p>
+        </div>
+        <Button className="gap-2 rounded-xl px-4" onClick={create}><Plus className="size-5" aria-hidden="true" /> Tạo chiến dịch</Button>
+      </div>
+
+      <div className="mb-6 mt-7 flex flex-wrap items-center gap-2.5">
+        <label className="relative order-first w-full min-w-0 sm:flex-[1_1_19rem]">
+          <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
+          <Input type="search" aria-label="Tìm chiến dịch" placeholder="Tìm chiến dịch, sản phẩm hoặc thương hiệu…"
+            className="h-10 rounded-xl pl-9" maxLength={120} value={input} onChange={event => setInput(event.target.value)} />
+        </label>
+        <select aria-label="Lọc theo trạng thái" value={status}
+          className="h-10 max-w-full rounded-xl border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onChange={event => { setStatus(event.target.value as typeof status); setPages({ criteria: '', cursors: [] }); }}>
+          <option value="active">Tất cả trạng thái</option>
+          {Object.entries(statusLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+        </select>
+        <label className="relative">
+          <CalendarDays className="pointer-events-none absolute left-2.5 top-3 size-4 text-muted-foreground" aria-hidden="true" />
+          <select aria-label="Sắp xếp" value={sort}
+            className="h-10 max-w-full rounded-xl border border-input bg-background pl-8 pr-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onChange={event => { setSort(event.target.value as typeof sort); setPages({ criteria: '', cursors: [] }); }}>
+            <option value="recent">Gần đây nhất</option><option value="oldest">Cũ nhất</option>
+            <option value="name-asc">Tên A–Z</option><option value="name-desc">Tên Z–A</option>
+          </select>
+        </label>
+        <div className="ml-auto flex rounded-xl border border-border p-0.5">
+          <Button variant={!list ? 'secondary' : 'ghost'} size="icon" className="size-8 rounded-lg" aria-label="Dạng lưới"
+            aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid className="size-4" /></Button>
+          <Button variant={list ? 'secondary' : 'ghost'} size="icon" className="size-8 rounded-lg" aria-label="Dạng danh sách"
+            aria-pressed={list} onClick={() => setList(true)}><List className="size-4" /></Button>
+        </div>
+      </div>
+
+      {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
+      {campaigns.isPending ? <p role="status" className="py-12 text-center text-sm text-muted-foreground">Đang tải chiến dịch…</p>
+        : campaigns.isError ? <div className="rounded-2xl border border-border p-8 text-center">
+          <p role="alert">{campaignError(campaigns.error)}</p>
+          <Button className="mt-4" variant="outline" onClick={() => void campaigns.refetch()}>Thử lại</Button>
+        </div> : items.length === 0 ? <div className="rounded-2xl border border-dashed border-border px-5 py-12 text-center">
+          <FolderOpen className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-semibold">{search || status !== 'active' ? 'Không tìm thấy chiến dịch' : 'Chưa có chiến dịch'}</h2>
+          {search || status !== 'active'
+            ? <p className="mt-1 text-sm text-muted-foreground">Hãy thử từ khóa khác hoặc đổi bộ lọc.</p>
+            : <Button className="mt-4" variant="outline" onClick={create}>Tạo chiến dịch mới</Button>}
+        </div> : (
+          <div className={'grid gap-4 ' + (list ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3')}>
+            {items.map(campaign => <CampaignCard key={campaign.id} campaign={campaign} list={list} onAction={setAction} />)}
+            {!list && !search && status === 'active' && !cursor && (
+              <button type="button" onClick={create}
+                className="flex min-h-44 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card/40 p-4 text-primary hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="rounded-full border border-primary p-2.5"><Plus className="size-6" aria-hidden="true" /></span>
+                <span className="font-semibold">Tạo chiến dịch mới</span>
+              </button>
+            )}
+          </div>
+        )}
+      {(cursors.length > 0 || nextCursor) && (
+        <nav aria-label="Trang chiến dịch" className="mt-5 flex justify-end gap-2">
+          <Button variant="outline" disabled={!cursors.length} onClick={() => setPages({ criteria, cursors: cursors.slice(0, -1) })}>Trang trước</Button>
+          <Button variant="outline" disabled={!nextCursor} onClick={() => {
+            if (nextCursor) setPages({ criteria, cursors: [...cursors, nextCursor] });
+          }}>Trang sau</Button>
+        </nav>
+      )}
+      {action && <CampaignDialog action={action} onClose={() => setAction(undefined)} onSaved={(campaign, created) => {
+        setAction(undefined);
+        void client.invalidateQueries({ queryKey: ['design-workspace', subject] });
+        if (created) navigate(resumeHref(campaign));
+        else setNotice('Đã cập nhật chiến dịch.');
+      }} />}
+    </section>
+  );
+}

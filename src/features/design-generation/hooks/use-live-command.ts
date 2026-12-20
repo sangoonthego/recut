@@ -27,7 +27,7 @@ export function useLiveCommand(refresh: () => Promise<void>, step?: string) {
       if (!controller.signal.aborted) {
         const detail = designMessage(cause);
         setError(failureContext ? `${failureContext} ${detail}` : detail);
-        if (cause instanceof PublicApiError && cause.status === 409) {
+        if (cause instanceof PublicApiError && cause.code === 'DESIGN_REVISION_CONFLICT') {
           setConflictScope(scope);
           await refresh();
         }

@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, XCircle } from 'lucide-react';
 import type { DesignCampaignDto, DesignJobDto } from '@/api/design-generation';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,70 +19,6 @@ const stages = {
   ANALYZING: 'Phân tích', PLANNING: 'Lập kế hoạch', COMPILING: 'Chuẩn bị yêu cầu', GENERATING: 'Tạo ảnh',
   VERIFYING: 'Kiểm tra ảnh', WRITING: 'Soạn nội dung',
 };
-
-export function LiveProductStatusBar(props: {
-  readonly uploadingCount: number;
-  readonly uploadErrors: readonly string[];
-  readonly confirming: boolean;
-  readonly confirmed: boolean;
-  readonly onStartNew?: () => void;
-  readonly uploadedCount?: number;
-  readonly liveError: string | null;
-}) {
-  return (
-    <div className="mb-4 space-y-2 rounded-xl border border-border bg-card p-3.5 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-          <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-          Chế độ máy chủ
-        </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            data-testid="live-minimum-input-pill"
-            className="inline-flex items-center rounded-full border border-border/80 bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground-secondary"
-          >
-            Chỉ cần 1 ảnh sản phẩm để bắt đầu
-          </span>
-          {props.onStartNew && <Button variant="outline" size="sm" onClick={props.onStartNew}>Chiến dịch mới</Button>}
-          {props.confirmed && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              Đã xác nhận danh tính sản phẩm
-            </span>
-          )}
-        </div>
-      </div>
-      <p className="text-muted-foreground">
-        Bạn có thể chọn nhiều ảnh sản phẩm và điền thông tin cơ bản theo bất kỳ thứ tự nào — ảnh chờ sẽ tự động tải lên khi phân tích.
-      </p>
-      {props.uploadingCount > 0 && (
-        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Đang tải lên {props.uploadingCount} ảnh sản phẩm…
-        </div>
-      )}
-      {props.confirming && (
-        <div role="status" className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Đang xử lý thông tin sản phẩm…
-        </div>
-      )}
-      {props.liveError && (
-        <div role="alert" className="flex items-start gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-destructive">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{props.liveError}</span>
-        </div>
-      )}
-      {props.uploadErrors.length > 0 && (
-        <ul role="alert" data-testid="reference-upload-errors" className="list-disc space-y-1 pl-4 text-destructive">
-          {props.uploadErrors.map((err, i) => (
-            <li key={i}>{err}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 export function LiveDirectionEligibilityPanel(props: {
   readonly campaign: DesignCampaignDto | null;

@@ -10,6 +10,7 @@ import { StudioContext, useStudio } from '../store/studio-context';
 import { validateReferenceFile } from '../model/planner';
 import type { ProductReference } from '../model/types';
 import { designMessage } from '../services/live/commands';
+import { isCampaignWorkspaceEnabled } from '../services/live/mode-config';
 import {
   mapPersistedProfileToProduct, mapRevisionResultToProduct, resolveConfirmedProductPatch,
   type ConfirmedProfileMeta,
@@ -27,6 +28,7 @@ export interface PendingUploadPreview {
   readonly file: File;
   readonly name: string;
   readonly previewUrl: string;
+  readonly status: 'pending' | 'uploading' | 'failed';
 }
 
 export function useDesignDraft(
@@ -36,7 +38,7 @@ export function useDesignDraft(
   watch: (receipt: DesignAcceptedDto) => void,
 ) {
   const { campaign, campaignKey, refresh, analysisJob } = observer;
-  const { run, replay, setError } = command;
+  const { run, replay, setError, busy } = command;
   const client = useQueryClient();
   const store = useContext(StudioContext);
   const product = useStudio(s => s.product);
@@ -48,7 +50,8 @@ export function useDesignDraft(
   const [decisions, setDecisions] = useState<DesignDecisionDto[]>([]);
   const [pendingUploads, setPendingUploads] = useState<PendingUploadPreview[]>([]);
   const pendingUploadsRef = useRef<PendingUploadPreview[]>([]);
-  pendingUploadsRef.current = pendingUploads;
+  const cancelledUploads = useRef(new WeakSet<File>());
+  const workspaceEnabled = isCampaignWorkspaceEnabled();
   const retryFiles = pendingUploads.map((item) => item.file);
   const [initialized, setInitialized] = useState(false);
   const [edited, setEdited] = useState(false);
@@ -96,10 +99,32 @@ export function useDesignDraft(
   }, [campaign, store]);
 
   const loadedProduct = useRef(false);
+  const productChanged = useRef(false);
+  useEffect(() => {
+    if (!campaign || pinnedProfile || !hydratedProfileId.current) return;
+    hydratedProfileId.current = null;
+    provisionalProfileId.current = null;
+    setConfirmedProfileMeta(null);
+    setRevisionSuccessMessage(null);
+    setReanalysisRequirement(null);
+
+    // The reference set changed. Return to the input draft and discard the
+    // current form's approved visual facts while retaining historical profiles.
+    loadedProduct.current = productChanged.current;
+    store.getState().updateProduct({
+      ...(!productChanged.current && { name: '', brand: '', category: '', description: '', benefits: [] }),
+      confirmed: false,
+      confirmedAt: undefined,
+      visualAttributes: [],
+      colorPalette: [],
+      analysisSource: 'user-edited',
+    });
+  }, [campaign, pinnedProfile, store]);
+
   useEffect(() => {
     const item = latestProduct.data;
     if (!item || item.id !== campaign?.draft.productId || item.projectId !== projectId ||
-        loadedProduct.current || edited || hydratedProfileId.current) return;
+        loadedProduct.current || productChanged.current || hydratedProfileId.current) return;
     if (pinnedProfile) return;
     loadedProduct.current = true;
     store.getState().updateProduct({
@@ -107,7 +132,7 @@ export function useDesignDraft(
       category: item.productType || item.category, benefits: item.benefits ?? [],
       confirmed: false,
     });
-  }, [latestProduct.data, campaign, pinnedProfile, projectId, store, edited]);
+  }, [latestProduct.data, campaign, pinnedProfile, projectId, store]);
 
   // Hydrate authoritative persisted ProductProfile when returning to Step 1, reloading, or reconciling post-confirm.
   useEffect(() => {
@@ -171,10 +196,11 @@ export function useDesignDraft(
     const draft = await patchRefs(campaign, ids, primary, signal);
     signal.throwIfAborted();
     remember({ ...campaign, draft, analysis: null });
+    pendingAnalysis.current = undefined;
     setEdited(true);
     setAnalyzedInput(null);
     await refresh();
-  });
+  }, remove ? 'Không thể gỡ ảnh khỏi chiến dịch.' : 'Không thể đổi ảnh chính.');
 
   useEffect(() => () => {
     for (const item of pendingUploadsRef.current) {
@@ -182,57 +208,47 @@ export function useDesignDraft(
     }
   }, []);
 
+  const updatePending = (next: PendingUploadPreview[]) => {
+    pendingUploadsRef.current = next;
+    setPendingUploads(next);
+  };
+
   const appendPendingFiles = (files: File[]) => {
-    setPendingUploads((prev) => {
-      const next = [...prev];
-      for (const file of files) {
-        const dup = next.some(
-          (item) =>
-            item.file.name === file.name
-            && item.file.size === file.size
-            && item.file.lastModified === file.lastModified,
-        );
-        if (dup) continue;
-        next.push({
-          id: `pending-${crypto.randomUUID()}`,
-          file,
-          name: file.name,
-          previewUrl: URL.createObjectURL(file),
-        });
-      }
-      return next;
-    });
+    const next = [...pendingUploadsRef.current];
+    for (const file of files) {
+      if (next.some(item => item.file.name === file.name && item.file.size === file.size
+          && item.file.lastModified === file.lastModified)) continue;
+      cancelledUploads.current.delete(file);
+      next.push({ id: crypto.randomUUID(), file, name: file.name, status: 'pending', previewUrl: URL.createObjectURL(file) });
+    }
+    updatePending(next);
   };
 
   const removePendingUpload = (id: string) => {
-    setPendingUploads((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((item) => item.id !== id);
-    });
+    const target = pendingUploadsRef.current.find(item => item.id === id);
+    if (!target) return;
+    cancelledUploads.current.add(target.file);
+    URL.revokeObjectURL(target.previewUrl);
+    updatePending(pendingUploadsRef.current.filter(item => item.id !== id));
   };
 
-  const replacePendingFiles = (files: File[]) => {
-    setPendingUploads((prev) => {
-      const retainedByFile = new Map(prev.map((item) => [item.file, item]));
-      const next: PendingUploadPreview[] = [];
-      const keptSet = new Set<File>(files);
-      for (const item of prev) {
-        if (!keptSet.has(item.file)) URL.revokeObjectURL(item.previewUrl);
-      }
-      for (const file of files) {
-        const existing = retainedByFile.get(file);
-        next.push(
-          existing ?? {
-            id: `pending-${crypto.randomUUID()}`,
-            file,
-            name: file.name,
-            previewUrl: URL.createObjectURL(file),
-          },
-        );
-      }
-      return next;
-    });
+  const retryPendingUpload = (id: string) => {
+    const target = pendingUploadsRef.current.find(item => item.id === id && item.status === 'failed');
+    if (!target) return;
+    updatePending(pendingUploadsRef.current.map(item => item === target ? { ...item, status: 'pending' } : item));
+    if (!workspaceEnabled) void uploadFiles([]);
+  };
+
+  const markUploadStatus = (files: File[], status: PendingUploadPreview['status']) =>
+    updatePending(pendingUploadsRef.current.map(item => files.includes(item.file) ? { ...item, status } : item));
+
+  const settleUploads = (files: File[], failed: File[]) => {
+    updatePending(pendingUploadsRef.current.flatMap(item => {
+      if (!files.includes(item.file)) return [item];
+      if (failed.includes(item.file)) return [{ ...item, status: 'failed' }];
+      URL.revokeObjectURL(item.previewUrl);
+      return [];
+    }));
   };
 
   const uploadBatchInternal = async (
@@ -249,6 +265,8 @@ export function useDesignDraft(
     const added: ProductReference[] = [];
     const failed: File[] = [];
     const rejected: string[] = [];
+    appendPendingFiles(filesToUpload.filter(file => !cancelledUploads.current.has(file)));
+    markUploadStatus(filesToUpload, 'uploading');
     setUploadingCount(filesToUpload.length);
     try {
       const ensured = campaign
@@ -267,6 +285,7 @@ export function useDesignDraft(
       const uploaded = [...current.references];
       for (const file of filesToUpload) {
         try {
+          if (cancelledUploads.current.has(file)) continue;
           // A retry keeps the original File and key. The server deduplicates the bytes.
           const uploadId = fileKeys.current.get(file) ?? crypto.randomUUID();
           fileKeys.current.set(file, uploadId);
@@ -277,7 +296,8 @@ export function useDesignDraft(
           if (item.projectId !== draft.projectId || item.productId !== draft.productId) {
             throw new PublicApiError({ code: 'BAD_RESPONSE' });
           }
-          if (draft.referenceIds.includes(item.id)) continue;
+          signal.throwIfAborted();
+          if (cancelledUploads.current.has(file) || draft.referenceIds.includes(item.id)) continue;
           draft = await patchRefs(
             { ...current, draft },
             [...draft.referenceIds, item.id],
@@ -285,6 +305,12 @@ export function useDesignDraft(
             signal,
           );
           signal.throwIfAborted();
+          if (cancelledUploads.current.has(file)) {
+            const remaining = draft.referenceIds.filter(id => id !== item.id);
+            const primary = draft.primaryMediaId === item.id ? remaining[0] ?? null : draft.primaryMediaId;
+            draft = await patchRefs({ ...current, draft }, remaining, primary, signal);
+            continue;
+          }
           uploaded.push(item);
           added.push({
             id: item.id, name: item.originalFilename || file.name, imageUrl: '', role: 'unclassified',
@@ -294,6 +320,7 @@ export function useDesignDraft(
             ['design-generation', subject, draft.projectId, 'campaign', campaignKey[4]],
             { ...current, draft, references: uploaded.slice(), analysis: null },
           );
+          pendingAnalysis.current = undefined;
           setEdited(true);
           setAnalyzedInput(null);
         } catch (error) {
@@ -305,12 +332,16 @@ export function useDesignDraft(
           if (!signal.aborted) setUploadingCount((n) => Math.max(0, n - 1));
         }
       }
-      replacePendingFiles(failed);
+      settleUploads(filesToUpload, failed);
       const nextCampaign: DesignCampaignDto = { ...current, draft, references: uploaded.slice(), analysis: null };
       await client.invalidateQueries({ queryKey: ['design-generation', subject, draft.projectId, 'campaign'] });
       return { projectId: ensured.projectId, campaign: nextCampaign, added, failed, rejected };
     } finally {
-      if (!signal.aborted) setUploadingCount(0);
+      if (!signal.aborted) {
+        setUploadingCount(0);
+        const unsettled = pendingUploadsRef.current.filter(item => item.status === 'uploading' && filesToUpload.includes(item.file));
+        if (unsettled.length) markUploadStatus(unsettled.map(item => item.file), 'failed');
+      }
     }
   };
 
@@ -328,7 +359,9 @@ export function useDesignDraft(
     const hasIdentity = Boolean(
       currentProduct.name.trim() && currentProduct.brand.trim() && currentProduct.category.trim(),
     );
-    if (valid.length && !projectId && !hasIdentity) {
+    if (workspaceEnabled && projectId) {
+      if (valid.length) appendPendingFiles(valid);
+    } else if (valid.length && !projectId && !hasIdentity) {
       // Queue locally with immediate visual preview; auto-uploads seamlessly once required basic info is entered.
       appendPendingFiles(valid);
     } else if (valid.length || (existingPending.length && (projectId || hasIdentity))) {
@@ -348,6 +381,47 @@ export function useDesignDraft(
     setUploadErrors(rejected);
     return { added, rejected };
   };
+
+  const flushPending = useRef<(files: File[]) => void>();
+  flushPending.current = files => {
+    void run(async signal => {
+      const outcome = await uploadBatchInternal(files, store.getState().product, signal);
+      setUploadErrors(outcome.rejected);
+    }, 'Không thể tải ảnh.');
+  };
+
+  useEffect(() => {
+    if (!workspaceEnabled || !projectId || !campaign || step !== 'product' || busy || campaign.activeJobIds.length) return;
+    const files = pendingUploads.filter(item => item.status === 'pending').map(item => item.file);
+    if (files.length) flushPending.current?.(files);
+  }, [workspaceEnabled, projectId, campaign, step, busy, pendingUploads]);
+
+  const savePendingProduct = useRef<() => void>();
+  savePendingProduct.current = () => {
+    if (!projectId || !campaign || !productChanged.current) return;
+    const input = store.getState().product;
+    const payload = normalizeProductPayload(input);
+    const signature = JSON.stringify(payload);
+    void run(async signal => {
+      const saved = await saveDesignProjectProduct(projectId, payload, signal);
+      if (saved.id !== campaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+      signal.throwIfAborted();
+      const draft = await patchRefs(campaign, campaign.draft.referenceIds, campaign.draft.primaryMediaId, signal);
+      signal.throwIfAborted();
+      client.setQueryData(['design-generation', subject, projectId, 'product'], saved);
+      remember({ ...campaign, draft, analysis: null });
+      pendingAnalysis.current = undefined;
+      if (JSON.stringify(normalizeProductPayload(store.getState().product)) === signature) productChanged.current = false;
+    }, 'Không thể lưu thông tin sản phẩm.');
+  };
+
+  useEffect(() => {
+    if (!workspaceEnabled || !projectId || !campaign || pinnedProfile || step !== 'product' || busy ||
+        command.error || campaign.activeJobIds.length || !productChanged.current ||
+        !product.name.trim() || !product.brand.trim() || !product.category.trim()) return;
+    const timer = window.setTimeout(() => savePendingProduct.current?.(), 450);
+    return () => window.clearTimeout(timer);
+  }, [workspaceEnabled, projectId, campaign, pinnedProfile, step, busy, command.error, product]);
 
   const analyze = (productOverride?: typeof product) => {
     const reanalyzingApproved = Boolean(pinnedProfile && !edited && !productOverride && pendingUploadsRef.current.length === 0);
@@ -387,7 +461,10 @@ export function useDesignDraft(
         // Explicit re-analysis of the approved view uses the saved inputs and leaves the profile intact.
         // If a receipt is lost, replay against the same revision.
         if (pendingAnalysis.current?.signature !== targetSignature) {
-          if (reanalyzingApproved) {
+          const savedInput = latestProduct.data;
+          const useSavedInput = reanalyzingApproved || (!productOverride && !productChanged.current
+            && savedInput?.id === activeCampaign.draft.productId && savedInput.projectId === activeProjectId);
+          if (useSavedInput) {
             pendingAnalysis.current = { signature: targetSignature, revision: activeCampaign.draft.revision };
           } else {
             const saved = await saveDesignProjectProduct(activeProjectId, normalizeProductPayload(targetProduct), signal);
@@ -399,6 +476,8 @@ export function useDesignDraft(
               signal,
             );
             signal.throwIfAborted();
+            productChanged.current = false;
+            client.setQueryData(['design-generation', subject, activeProjectId, 'product'], saved);
             pendingAnalysis.current = { signature: targetSignature, revision: draft.revision };
             remember({ ...activeCampaign, draft, analysis: null });
             activeCampaign = { ...activeCampaign, draft, analysis: null };
@@ -450,6 +529,7 @@ export function useDesignDraft(
     hydratedProfileId.current = latest.draft.profile.id;
     provisionalProfileId.current = latest.draft.profile.id;
     loadedProduct.current = true;
+    productChanged.current = false;
     store.getState().updateProduct(resolved.productPatch);
     setConfirmedProfileMeta({
       profileId: latest.draft.profile.id,
@@ -550,6 +630,7 @@ export function useDesignDraft(
       confirmed: false,
     };
     store.getState().updateProduct(nextProduct);
+    productChanged.current = true;
     pendingAnalysis.current = undefined;
     setEdited(true);
     setAnalyzedInput(null);
@@ -564,12 +645,13 @@ export function useDesignDraft(
     revisionSuccessMessage,
     clearRevisionSuccessMessage: () => setRevisionSuccessMessage(null),
     changeReference,
-    uploadFiles, uploadingCount, uploadErrors, retryFiles, pendingUploads, removePendingUpload,
+    uploadFiles, uploadingCount, uploadErrors, retryFiles, pendingUploads, removePendingUpload, retryPendingUpload,
     submittingAnalysis, confirmedProfileMeta, edited,
     approvedProfileLoading: awaitingApprovedProfile && !approvedProfile.isError,
     approvedProfileUnavailable: awaitingApprovedProfile && approvedProfile.isError,
     canRetrySavedAnalysis: pendingUploads.length === 0 && (!edited || analyzedInput === signature),
     markEdited: () => {
+      productChanged.current = true;
       pendingAnalysis.current = undefined;
       setEdited(true);
       setAnalyzedInput(null);

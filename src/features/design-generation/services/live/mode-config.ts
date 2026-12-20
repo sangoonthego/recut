@@ -24,6 +24,10 @@ export function getDesignGenerationMode(): DesignGenerationRuntimeMode {
   return raw === 'backend' ? 'backend' : 'mock';
 }
 
+export function isCampaignWorkspaceEnabled(): boolean {
+  return isDesignBackendMode() && import.meta.env.VITE_RECUT_DESIGN_WORKSPACE_ENABLED === 'true';
+}
+
 export function isDesignBackendMode(): boolean {
   return getDesignGenerationMode() === 'backend';
 }

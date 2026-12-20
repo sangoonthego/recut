@@ -91,14 +91,23 @@ export function useDesignLiveController(input: StudioInput) {
     }, 'Không thể lưu lựa chọn phong cách.');
     setSyncing(false);
   }, [campaign, changedElsewhere, draft, ids.projectId, run, selectedThemeId, requestedRoles, includeContent, customTitle, client, campaignKey]);
+  const lastDirectionAttempt = useRef<string>();
   const syncRef = useRef(sync);
   syncRef.current = sync;
   const desired = JSON.stringify([selectedThemeId, requestedRoles, includeContent]);
   useEffect(() => {
-    if (onHold || changedElsewhere || input.step !== 'direction' || !draft.ready || !draft.initialized || directionSaved || busy || active || error || conflict) return;
-    const timer = setTimeout(() => void syncRef.current(), 250);
+    if (directionSaved) {
+      lastDirectionAttempt.current = undefined;
+      return;
+    }
+    if (onHold || changedElsewhere || input.step !== 'direction' || !draft.ready || !draft.initialized
+        || busy || active || conflict || lastDirectionAttempt.current === desired) return;
+    const timer = setTimeout(() => {
+      lastDirectionAttempt.current = desired;
+      void syncRef.current();
+    }, 250);
     return () => clearTimeout(timer);
-  }, [onHold, changedElsewhere, input.step, desired, draft.ready, draft.initialized, directionSaved, busy, active, error, conflict]);
+  }, [onHold, changedElsewhere, input.step, desired, draft.ready, draft.initialized, directionSaved, busy, active, conflict]);
 
   const generateCampaign = () => run(async signal => {
     if (!ids.projectId || !campaign || !canGenerate) return;
@@ -143,10 +152,14 @@ export function useDesignLiveController(input: StudioInput) {
     liveAssets, liveProgress, liveSnapshot, liveError, active, onHold, changeJob, generateCampaign, canGenerate,
     isHydrating: observer.isHydrating, isAnalysisJobLoading: observer.isAnalysisJobLoading,
     isPollingError: observer.isPollingError, busy, syncing, link,
+    directionUnsaved: !directionSaved && lastDirectionAttempt.current === desired,
     packagingFallbackAccepted, setPackagingFallbackAccepted: (value: boolean) => acknowledge(value ? digest ?? '' : ''),
     reload: observer.reload, conflict: conflict || changedElsewhere,
     dismiss: () => {
-      if (changedElsewhere && settings) draft.setSettingsBase(settings);
+      if (changedElsewhere && settings) {
+        lastDirectionAttempt.current = undefined;
+        draft.setSettingsBase(settings);
+      }
       command.clearConflict();
       command.setError(null);
     },
