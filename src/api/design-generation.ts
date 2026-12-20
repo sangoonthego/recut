@@ -2,6 +2,7 @@ import type { components, paths } from '../../contracts/generated/public';
 import { publicClient, PublicApiError } from './client';
 
 export type DesignCampaignDto = components['schemas']['DesignCampaign'];
+export type DesignProductIntelligenceDto = components['schemas']['DesignProductIntelligence'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
 export type DesignPatchDraftDto = components['schemas']['DesignPatchDraft'];
 export type DesignConfirmDto = components['schemas']['DesignConfirm'];
@@ -88,6 +89,17 @@ export async function analyzeDesignProduct(
     params: { campaignId },
     body: { expectedRevision },
     idempotencyKey,
+    signal,
+  });
+}
+
+export async function readDesignProductIntelligence(
+  campaignId: string,
+  analysisId: string,
+  signal?: AbortSignal,
+): Promise<DesignProductIntelligenceDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/analyses/{analysisId}/intelligence', {
+    params: { campaignId, analysisId },
     signal,
   });
 }

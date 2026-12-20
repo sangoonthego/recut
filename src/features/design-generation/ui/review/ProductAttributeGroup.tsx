@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/utils';
 import type { ProductReviewGroupId } from './product-review-model';
 
 export interface ProductAttributeGroupProps {
@@ -8,6 +9,8 @@ export interface ProductAttributeGroupProps {
   readonly title: string;
   readonly itemCount: number;
   readonly unresolvedCount?: number;
+  readonly badgeText?: string;
+  readonly badgeTone?: 'neutral' | 'proposed' | 'advisory';
   readonly defaultOpen?: boolean;
   readonly children: ReactNode;
 }
@@ -17,6 +20,8 @@ export function ProductAttributeGroup({
   title,
   itemCount,
   unresolvedCount = 0,
+  badgeText,
+  badgeTone = 'neutral',
   defaultOpen = true,
   children,
 }: ProductAttributeGroupProps) {
@@ -43,6 +48,18 @@ export function ProductAttributeGroup({
             <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary">
               {title}
             </span>
+            {badgeText && (
+              <span
+                className={cn(
+                  'shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal',
+                  badgeTone === 'proposed' && 'border-primary/35 bg-primary/10 text-primary',
+                  badgeTone === 'advisory' && 'border-border-strong bg-surface-interactive text-muted-foreground',
+                  badgeTone === 'neutral' && 'border-border bg-surface-interactive text-foreground-secondary',
+                )}
+              >
+                {badgeText}
+              </span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">

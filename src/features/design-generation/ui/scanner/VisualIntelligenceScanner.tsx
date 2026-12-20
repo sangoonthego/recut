@@ -89,11 +89,11 @@ export function VisualIntelligenceScanner({
           <IntelligenceCore animate={presentation.animateScan} />
           <div className="space-y-1.5">
             <h2 className="font-heading text-base font-bold leading-snug tracking-tight text-foreground sm:text-lg">
-              ReCut AI đang hiểu hình ảnh{' '}
-              <span className="whitespace-nowrap text-primary">sản phẩm</span>
+              Đang phân tích{' '}
+              <span className="whitespace-nowrap text-primary">ảnh đại diện</span>
             </h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Phân tích ảnh tham chiếu để nhận diện sản phẩm và các đặc điểm hình ảnh quan trọng cho thiết kế quảng cáo.
+              ReCut tự động lựa chọn hình ảnh phù hợp để hiểu đặc trưng sản phẩm của bạn.
             </p>
           </div>
         </div>

@@ -59,7 +59,9 @@ export function deriveScannerPresentation(input: {
     return {
       mode: 'QUEUED',
       statusTitle: 'Đang chờ xử lý…',
-      statusBarText: `Đang xếp hàng phân tích ${countLabel}…`,
+      statusBarText: count > 2
+        ? `Đang xếp hàng phân tích ảnh đại diện từ ${countLabel}…`
+        : `Đang xếp hàng phân tích ${countLabel}…`,
       subNotice: input.isPollingError
         ? 'Tạm mất kết nối cập nhật — yêu cầu của bạn vẫn đang chờ trên máy chủ.'
         : 'Yêu cầu đã được tiếp nhận và đang chờ hệ thống bắt đầu phân tích.',
@@ -72,8 +74,10 @@ export function deriveScannerPresentation(input: {
   if (state === 'RUNNING') {
     return {
       mode: 'RUNNING',
-      statusTitle: 'Đang phân tích…',
-      statusBarText: `Đang phân tích ${countLabel}…`,
+      statusTitle: 'Đang phân tích ảnh đại diện…',
+      statusBarText: count > 2
+        ? `Đang phân tích ảnh đại diện từ ${countLabel}…`
+        : `Đang phân tích ${countLabel}…`,
       subNotice: input.isPollingError
         ? 'Tạm mất kết nối cập nhật — tác vụ trên máy chủ không bị hủy.'
         : null,
@@ -87,7 +91,9 @@ export function deriveScannerPresentation(input: {
   return {
     mode: 'PREPARING',
     statusTitle: 'Đang chuẩn bị…',
-    statusBarText: `Đang gửi ${countLabel} tới ReCut AI…`,
+    statusBarText: count > 2
+      ? `Đang chọn ảnh đại diện từ ${countLabel}…`
+      : `Đang gửi ${countLabel} tới ReCut AI…`,
     subNotice: null,
     animateScan: false,
     canCancel: false,

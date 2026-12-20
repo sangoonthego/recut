@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   FileQuestion,
   ImageOff,
   Loader2,
@@ -22,16 +23,21 @@ import { cn } from '@/lib/utils';
 import type { LiveArtifactViewState } from '../../services/live/response-mapper';
 import {
   PRODUCT_FACT_LABELS,
+  VISUAL_DNA_GROUP_LABELS,
   extractUniqueEvidenceMediaIds,
+  type DerivedInspectorSelection,
   type DesignFactFieldKey,
   type DesignFactItemDto,
   type DesignReferenceDto,
+  type VisualDnaObservationDto,
 } from './product-review-model';
 
 export interface ProductEvidenceInspectorProps {
   readonly selectedFact: DesignFactItemDto | null;
   readonly selectedMissingField: DesignFactFieldKey | null;
   readonly selectedDecision: DesignDecisionDto | undefined;
+  readonly selectedVisualObservation?: VisualDnaObservationDto | null;
+  readonly selectedDerived?: DerivedInspectorSelection | null;
   readonly references: readonly DesignReferenceDto[];
   readonly mediaStates?: Readonly<Record<string, LiveArtifactViewState>>;
   readonly className?: string;
@@ -41,16 +47,39 @@ export function ProductEvidenceInspector({
   selectedFact,
   selectedMissingField,
   selectedDecision,
+  selectedVisualObservation = null,
+  selectedDerived = null,
   references,
   mediaStates,
   className,
 }: ProductEvidenceInspectorProps) {
-  const evidenceMediaIds = selectedFact ? extractUniqueEvidenceMediaIds(selectedFact) : [];
+  const evidenceMediaIds = (() => {
+    if (selectedFact) return extractUniqueEvidenceMediaIds(selectedFact);
+    if (selectedVisualObservation) {
+      return [...new Set(selectedVisualObservation.evidence.map((e) => e.mediaId).filter(Boolean))];
+    }
+    if (selectedDerived) {
+      const ids = new Set<string>();
+      for (const obs of selectedDerived.supportingObservations) {
+        for (const ev of obs.evidence) if (ev.mediaId) ids.add(ev.mediaId);
+      }
+      for (const fact of selectedDerived.supportingFacts) {
+        for (const ev of fact.evidence) if (ev.mediaId) ids.add(ev.mediaId);
+      }
+      return [...ids];
+    }
+    return [];
+  })();
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
 
-  const selectionKey = selectedFact?.factId ?? selectedMissingField ?? '';
+  const selectionKey =
+    selectedFact?.factId
+    ?? selectedVisualObservation?.id
+    ?? (selectedDerived ? `${selectedDerived.kind}:${selectedDerived.id}` : '')
+    ?? selectedMissingField
+    ?? '';
   useEffect(() => {
     setActiveMediaIndex(0);
     setZoomOpen(false);
@@ -64,7 +93,13 @@ export function ProductEvidenceInspector({
 
   const activeObservations = selectedFact
     ? selectedFact.evidence.filter((e) => !activeMediaId || e.mediaId === activeMediaId)
-    : [];
+    : selectedVisualObservation
+      ? selectedVisualObservation.evidence.filter((e) => !activeMediaId || e.mediaId === activeMediaId)
+      : [];
+
+  const hasSelection = Boolean(
+    selectedFact || selectedMissingField || selectedVisualObservation || selectedDerived,
+  );
 
   return (
     <aside
@@ -105,11 +140,32 @@ export function ProductEvidenceInspector({
             Chưa xác định
           </span>
         )}
+        {selectedVisualObservation && (
+          <span
+            data-testid="inspector-provenance-badge"
+            className={cn(
+              'shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium',
+              selectedVisualObservation.status === 'INFERRED'
+                ? 'border-warning/40 bg-warning/10 text-warning'
+                : 'border-border-strong bg-surface-interactive text-foreground-secondary',
+            )}
+          >
+            {selectedVisualObservation.status === 'INFERRED' ? 'Suy luận' : 'Quan sát từ ảnh'}
+          </span>
+        )}
+        {selectedDerived && (
+          <span
+            data-testid="inspector-provenance-badge"
+            className="shrink-0 rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+          >
+            {selectedDerived.badgeLabel}
+          </span>
+        )}
       </div>
 
       {/* Inspector Body */}
       <div className="space-y-3 p-3.5">
-        {!selectedFact && !selectedMissingField && (
+        {!hasSelection && (
           <div
             data-testid="inspector-empty-selection"
             className="flex flex-col items-center justify-center gap-2 py-8 text-center"
@@ -314,6 +370,175 @@ export function ProductEvidenceInspector({
               </div>
             )}
           </>
+        )}
+
+        {selectedVisualObservation && (
+          <div data-testid="inspector-visual-dna-state" className="space-y-3">
+            <div className="rounded-lg border border-border/70 bg-background/50 p-2.5">
+              <span className="block text-[11px] font-medium text-muted-foreground">
+                {VISUAL_DNA_GROUP_LABELS[selectedVisualObservation.group]} · {selectedVisualObservation.attribute}
+              </span>
+              <p
+                data-testid="inspector-selected-value"
+                className="mt-0.5 break-words text-sm font-semibold text-foreground"
+              >
+                {selectedVisualObservation.value}
+              </p>
+            </div>
+
+            {evidenceMediaIds.length > 0 && (
+              <div className="space-y-2">
+                <div className="relative overflow-hidden rounded-lg border border-border bg-background/80">
+                  {activeMediaState?.objectUrl ? (
+                    <>
+                      <img
+                        src={activeMediaState.objectUrl}
+                        alt={activeRef?.originalFilename || 'Ảnh tham chiếu bằng chứng'}
+                        data-testid="inspector-evidence-image"
+                        className="aspect-[4/3] w-full object-contain bg-surface-primary p-2"
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="secondary"
+                        aria-label="Phóng to ảnh bằng chứng"
+                        onClick={() => {
+                          setZoomScale(1);
+                          setZoomOpen(true);
+                        }}
+                        className="absolute right-2 top-2 h-7 w-7 border border-border-strong bg-card/90 text-foreground hover:bg-surface-hover"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </>
+                  ) : (
+                    <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground">
+                      <ImageOff className="h-5 w-5" aria-hidden="true" />
+                      <span className="text-xs font-medium">
+                        {activeRef?.originalFilename ?? 'Ảnh tham chiếu đã phân tích'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {selectedVisualObservation.evidence.length > 0 && (
+              <div className="space-y-2">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Bằng chứng trực quan
+                </span>
+                <ul className="space-y-1.5">
+                  {(activeObservations.length > 0 ? activeObservations : selectedVisualObservation.evidence).map(
+                    (entry, idx) => (
+                      <li
+                        key={`${entry.mediaId}-${idx}`}
+                        className="rounded-lg border border-border/70 bg-background/50 p-2.5 text-xs leading-relaxed text-foreground-secondary"
+                      >
+                        <p className="break-words text-foreground">{entry.observation}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          Nguồn: {refById.get(entry.mediaId)?.originalFilename || entry.mediaId}
+                        </p>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {selectedDerived && (
+          <div data-testid="inspector-derived-state" className="space-y-3">
+            {selectedDerived.consistency && selectedDerived.consistency.status !== 'VALID' && (
+              <div
+                data-testid="inspector-derived-warning"
+                className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs text-warning"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="leading-snug">{selectedDerived.consistency.note}</p>
+              </div>
+            )}
+
+            <div className="rounded-lg border border-border/70 bg-background/50 p-2.5">
+              <span className="block text-[11px] font-medium text-muted-foreground">
+                {selectedDerived.title}
+              </span>
+              <p
+                data-testid="inspector-selected-value"
+                className="mt-0.5 break-words text-sm font-semibold text-foreground"
+              >
+                {selectedDerived.summary}
+              </p>
+              {selectedDerived.detailText && (
+                <p className="mt-1.5 break-words text-xs text-foreground-secondary">
+                  <span className="font-medium text-foreground">{selectedDerived.detailLabel}:</span>{' '}
+                  {selectedDerived.detailText}
+                </p>
+              )}
+              <p className="mt-1.5 break-words text-xs text-muted-foreground">
+                <span className="font-medium text-foreground-secondary">Lý do:</span> {selectedDerived.reason}
+              </p>
+              <p className="mt-2 border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground">
+                Mục này được suy diễn từ các quan sát bên dưới — không phải thông số đo trực tiếp từ ảnh.
+              </p>
+            </div>
+
+            {evidenceMediaIds.length > 0 && (
+              <div className="space-y-2">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Ảnh tham chiếu liên quan
+                </span>
+                <div className="relative overflow-hidden rounded-lg border border-border bg-background/80">
+                  {activeMediaState?.objectUrl ? (
+                    <img
+                      src={activeMediaState.objectUrl}
+                      alt={activeRef?.originalFilename || 'Ảnh tham chiếu nguồn'}
+                      data-testid="inspector-evidence-image"
+                      className="aspect-[4/3] w-full object-contain bg-surface-primary p-2"
+                    />
+                  ) : (
+                    <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground">
+                      <ImageOff className="h-5 w-5" aria-hidden="true" />
+                      <span className="text-xs font-medium">
+                        {activeRef?.originalFilename ?? 'Ảnh tham chiếu nguồn'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2" data-testid="inspector-supporting-observations">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Quan sát nguồn hỗ trợ
+              </span>
+              <ul className="space-y-1.5">
+                {selectedDerived.supportingObservations.map((obs) => (
+                  <li
+                    key={obs.id}
+                    className="rounded-lg border border-border/70 bg-background/50 p-2.5 text-xs"
+                  >
+                    <span className="block text-[10px] font-medium text-muted-foreground">
+                      {VISUAL_DNA_GROUP_LABELS[obs.group]} · {obs.attribute}
+                    </span>
+                    <p className="mt-0.5 break-words text-foreground">{obs.value}</p>
+                  </li>
+                ))}
+                {selectedDerived.supportingFacts.map((fact) => (
+                  <li
+                    key={fact.factId}
+                    className="rounded-lg border border-border/70 bg-background/50 p-2.5 text-xs"
+                  >
+                    <span className="block text-[10px] font-medium text-muted-foreground">
+                      {PRODUCT_FACT_LABELS[fact.field]}
+                    </span>
+                    <p className="mt-0.5 break-words text-foreground">{fact.value}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         )}
       </div>
 

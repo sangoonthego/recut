@@ -414,7 +414,8 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                     : retryableAnalysis ? 'Thử lại phân tích' : 'Phân tích sản phẩm',
                   review: <>
                     {live.analysisJob && <JobActions live={live} analysis />}
-                    {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis} busy={live.busy}
+                    {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis}
+                      intelligence={live.productIntelligence} busy={live.busy}
                       decisions={live.decisions} change={live.setDecisions} references={live.campaign.references}
                       mediaStates={live.states} userProduct={product} />}
                   </>,

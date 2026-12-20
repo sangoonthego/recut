@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { cancelDesignJob, retryDesignJob, type DesignAcceptedDto, type DesignJobDto } from '@/api/design-generation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  cancelDesignJob,
+  readDesignProductIntelligence,
+  retryDesignJob,
+  type DesignAcceptedDto,
+  type DesignJobDto,
+} from '@/api/design-generation';
 import { PublicApiError } from '@/api/client';
 import type { CreativeThemeId, DesignProductProfile } from '../model/types';
 import { isDesignBackendMode, readPersistedLiveDesignIds, writePersistedLiveDesignIds,
@@ -45,6 +51,16 @@ export function useDesignLiveController(input: StudioInput) {
   }, [subject]);
   const observer = useDesignGenerationJob(enabled, subject, ids);
   const { campaign, campaignKey, job, primary, refresh, analysisJob } = observer;
+  const campaignIdForIntel = campaign?.draft.id ?? null;
+  const analysisIdForIntel = campaign?.analysis?.id ?? null;
+  const intelligenceQuery = useQuery({
+    queryKey: ['design-product-intelligence', subject, campaignIdForIntel, analysisIdForIntel],
+    queryFn: ({ signal }) =>
+      readDesignProductIntelligence(campaignIdForIntel!, analysisIdForIntel!, signal),
+    enabled: Boolean(enabled && campaignIdForIntel && analysisIdForIntel),
+    staleTime: 60_000,
+    retry: false,
+  });
   const command = useLiveCommand(refresh, input.step);
   const { busy, error, run, replay, conflict } = command;
   const states = useDesignArtifacts(subject, campaign);
@@ -148,7 +164,7 @@ export function useDesignLiveController(input: StudioInput) {
     return '/app/design-generation/' + step + (query.size ? '?' + query.toString() : '');
   };
   return {
-    ...draft, isBackendMode: enabled, ids, campaign, job, analysisJob, delivery, states,
+    ...draft, isBackendMode: enabled, ids, campaign, productIntelligence: intelligenceQuery.data ?? null, job, analysisJob, delivery, states,
     liveAssets, liveProgress, liveSnapshot, liveError, active, onHold, changeJob, generateCampaign, canGenerate,
     isHydrating: observer.isHydrating, isAnalysisJobLoading: observer.isAnalysisJobLoading,
     isPollingError: observer.isPollingError, busy, syncing, link,
