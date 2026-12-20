@@ -25,6 +25,12 @@ import {
 } from '../../domain/model';
 import { aggregateCampaignOutcome } from '../../domain/state-machine';
 import {
+  selectProductUnderstandingReferences,
+  type ReferenceCandidateInput,
+  type ReferenceSelectionOptions,
+  type ReferenceSelectionResult,
+} from '../../domain/reference-selection';
+import {
   DesignCapabilityError,
   type DesignAiAttachment,
   type DesignAiAttachmentBinary,
@@ -32,6 +38,7 @@ import {
   type ProductUnderstandingResult,
 } from '../ports/ai';
 import type { DesignMediaPort } from '../ports/media';
+import type { DesignReferenceAssessorPort } from '../ports/reference-assessor';
 import type { DesignJobOrchestratorPort } from '../ports/service';
 import type {
   DesignGenerationStore,
@@ -155,6 +162,36 @@ const FALLBACK_INFERENCE_DEFAULTS = {
 const FACT_FIELD_SET = new Set<string>(DESIGN_FACT_FIELDS);
 const REF_CLASS_SET = new Set<string>(REFERENCE_CLASSIFICATIONS);
 
+export interface DesignAnalysisDiagnosticEvent {
+  readonly event: 'design_product_understanding_analysis';
+  readonly jobId: string;
+  readonly campaignId: string;
+  readonly analysisId: string | null;
+  readonly algorithmVersion: string;
+  readonly inputFingerprint: string | null;
+  readonly submittedReferenceCount: number;
+  readonly eligibleReferenceCount: number;
+  readonly selectedReferenceCount: number;
+  readonly selectedMediaIds: readonly string[];
+  readonly excludedCandidates: readonly {
+    readonly mediaId: string;
+    readonly reason: string | null;
+  }[];
+  readonly providerRequestCount: number;
+  readonly queueDurationMs: number;
+  readonly mediaPreparationDurationMs: number;
+  readonly selectionDurationMs: number;
+  readonly providerInferenceDurationMs: number | null;
+  readonly validationDurationMs: number | null;
+  readonly endToEndDurationMs: number;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly simulated: boolean | null;
+  readonly usage: { readonly inputTokens?: number; readonly outputTokens?: number } | null;
+  readonly outcome: 'SUCCEEDED' | 'CANCELLED' | 'FAILED';
+  readonly errorCode: string | null;
+}
+
 export interface DesignJobOrchestratorOptions {
   readonly clock?: () => Date;
   readonly leaseDurationMs?: number;
@@ -169,6 +206,9 @@ export interface DesignJobOrchestratorOptions {
     readonly guidance: number;
   };
   readonly logger?: DesignAssetLifecycleLogger;
+  readonly referenceAssessor?: DesignReferenceAssessorPort;
+  readonly referenceSelectionOptions?: ReferenceSelectionOptions;
+  readonly onAnalysisDiagnostic?: (event: DesignAnalysisDiagnosticEvent) => void;
 }
 
 class FencedJobError extends Error {
@@ -453,6 +493,9 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     readonly guidance: number;
   };
   private readonly logger?: DesignAssetLifecycleLogger;
+  private readonly referenceAssessor?: DesignReferenceAssessorPort;
+  private readonly referenceSelectionOptions?: ReferenceSelectionOptions;
+  private readonly onAnalysisDiagnostic?: (event: DesignAnalysisDiagnosticEvent) => void;
   private readonly planningEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
   private readonly copyEvidenceByGeneration = new Map<string, DesignInvocationEvidence>();
 
@@ -474,6 +517,9 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     );
     this.inferenceDefaultsOverride = options.inferenceDefaults;
     this.logger = options.logger;
+    this.referenceAssessor = options.referenceAssessor;
+    this.referenceSelectionOptions = options.referenceSelectionOptions;
+    this.onAnalysisDiagnostic = options.onAnalysisDiagnostic;
   }
 
   async processNext(): Promise<boolean> {
@@ -778,7 +824,34 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     return recovered;
   }
 
+  private emitAnalysisDiagnostic(event: DesignAnalysisDiagnosticEvent): void {
+    if (this.onAnalysisDiagnostic) {
+      try {
+        this.onAnalysisDiagnostic(event);
+      } catch {
+        // Diagnostics observer must never break job settlement.
+      }
+    }
+    try {
+      this.logger?.info?.(event, 'design_product_understanding_analysis');
+    } catch {
+      // Ignore logger errors.
+    }
+  }
+
   private async executeAnalysis(job: StoredJobRecord, leaseToken: string): Promise<void> {
+    const startedMs = Date.now();
+    const queueDurationMs = Math.max(0, (job.startedAt?.getTime() ?? startedMs) - job.createdAt.getTime());
+    let mediaPreparationDurationMs = 0;
+    let selectionDurationMs = 0;
+    let providerInferenceDurationMs: number | null = null;
+    let validationDurationMs: number | null = null;
+    let providerRequestCount = 0;
+    let selectionResult: ReferenceSelectionResult | null = null;
+    let analysisId: string | null = null;
+    let provenance: DesignInvocationEvidence | null = null;
+    let submittedCount = 0;
+
     try {
       const campaign = await this.store.findCampaignById(job.campaignId);
       if (!campaign) {
@@ -789,44 +862,191 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         throw new DesignDomainError('NOT_FOUND', 'Product not found.', false);
       }
       const pinnedRefs = await this.store.listPinnedReferences('ANALYSIS', job.id);
+      submittedCount = pinnedRefs.length;
       if (pinnedRefs.length === 0) {
         throw new DesignDomainError('DESIGN_REFERENCE_REQUIRED', 'Pinned references missing.', false);
       }
 
-      const attachments: DesignAiAttachment[] = [];
-      const binaries: DesignAiAttachmentBinary[] = [];
-      for (const ref of pinnedRefs) {
-        const bytes = await this.media.readAndVerifyPrivateBlob({
-          storageKey: ref.storageKey,
-          mimeType: ref.mimeType,
-          expectedSha256: ref.derivativeSha256,
-        });
-        const attachmentId = `att_${ref.ordinal}_${ref.mediaId.slice(0, 8)}`;
-        attachments.push({
-          mediaId: ref.mediaId,
-          attachmentId,
-          sha256: ref.derivativeSha256,
-          mime: ref.mimeType,
-          width: ref.width,
-          height: ref.height,
-          sizeBytes: ref.sizeBytes,
-        });
-        binaries.push({
-          attachmentId,
-          mime: ref.mimeType,
-          sha256: ref.derivativeSha256,
-          bytes,
-        });
+      const mediaPrepStart = Date.now();
+      const loadedEntries = new Array<{
+        readonly ref: StoredPinnedReferenceRecord;
+        readonly attachment: DesignAiAttachment;
+        readonly binary: DesignAiAttachmentBinary;
+      }>(pinnedRefs.length);
+      const downloadConcurrency = Math.max(1, Math.min(4, pinnedRefs.length));
+      let nextDownload = 0;
+      let downloadError: unknown;
+      await Promise.all(
+        Array.from({ length: downloadConcurrency }, async () => {
+          while (downloadError === undefined) {
+            const idx = nextDownload;
+            nextDownload += 1;
+            if (idx >= pinnedRefs.length) return;
+            const ref = pinnedRefs[idx]!;
+            try {
+              const bytes = await this.media.readAndVerifyPrivateBlob({
+                storageKey: ref.storageKey,
+                mimeType: ref.mimeType,
+                expectedSha256: ref.derivativeSha256,
+              });
+              const attachmentId = `att_${ref.ordinal}_${ref.mediaId.slice(0, 8)}`;
+              loadedEntries[idx] = {
+                ref,
+                attachment: {
+                  mediaId: ref.mediaId,
+                  attachmentId,
+                  sha256: ref.derivativeSha256,
+                  mime: ref.mimeType,
+                  width: ref.width,
+                  height: ref.height,
+                  sizeBytes: ref.sizeBytes,
+                },
+                binary: {
+                  attachmentId,
+                  mime: ref.mimeType,
+                  sha256: ref.derivativeSha256,
+                  bytes,
+                },
+              };
+            } catch (error) {
+              if (downloadError === undefined) downloadError = error;
+              return;
+            }
+          }
+        }),
+      );
+      if (downloadError !== undefined) throw downloadError;
+      mediaPreparationDurationMs = Date.now() - mediaPrepStart;
+
+      // Lightweight CPU-based reference assessment & automatic selection (1-2 representative images).
+      const selectionStart = Date.now();
+      const candidateInputs = new Array<ReferenceCandidateInput>(loadedEntries.length);
+      const assessConcurrency = Math.max(1, Math.min(4, loadedEntries.length));
+      let nextAssess = 0;
+      await Promise.all(
+        Array.from({ length: assessConcurrency }, async () => {
+          while (true) {
+            const idx = nextAssess;
+            nextAssess += 1;
+            if (idx >= loadedEntries.length) return;
+            const entry = loadedEntries[idx]!;
+            if (this.referenceAssessor) {
+              const assessed = await this.referenceAssessor.assessReference({
+                mediaId: entry.ref.mediaId,
+                sourceSha256: entry.ref.sourceSha256,
+                derivativeSha256: entry.ref.derivativeSha256,
+                mimeType: entry.ref.mimeType,
+                bytes: entry.binary.bytes,
+              });
+              candidateInputs[idx] = {
+                mediaId: entry.ref.mediaId,
+                ordinal: entry.ref.ordinal,
+                sourceSha256: entry.ref.sourceSha256,
+                derivativeSha256: entry.ref.derivativeSha256,
+                isPrimary: entry.ref.isPrimary,
+                status: assessed.status,
+                features: assessed.features,
+                errorDetail: assessed.errorDetail,
+              };
+            } else {
+              // Deterministic metadata-only fallback for direct unit harnesses that omit Sharp assessor.
+              const format = entry.ref.mimeType === 'image/png'
+                ? 'png'
+                : entry.ref.mimeType === 'image/webp'
+                  ? 'webp'
+                  : 'jpeg';
+              candidateInputs[idx] = {
+                mediaId: entry.ref.mediaId,
+                ordinal: entry.ref.ordinal,
+                sourceSha256: entry.ref.sourceSha256,
+                derivativeSha256: entry.ref.derivativeSha256,
+                isPrimary: entry.ref.isPrimary,
+                status: entry.ref.width >= 1 && entry.ref.height >= 1 ? 'ASSESSED' : 'INVALID_IMAGE',
+                features: entry.ref.width >= 1 && entry.ref.height >= 1
+                  ? {
+                    width: entry.ref.width,
+                    height: entry.ref.height,
+                    format,
+                    laplacianVariance: 300,
+                    meanLuminance: 128,
+                    stdLuminance: 40,
+                    centerMeanLuminance: 128,
+                    centerStdLuminance: 40,
+                    p05Luminance: 25,
+                    p95Luminance: 230,
+                    darkPixelRatio: 0.05,
+                    brightPixelRatio: 0.05,
+                    luminanceHistogram: [0.1, 0.1, 0.15, 0.15, 0.15, 0.15, 0.1, 0.1],
+                    pHash64: entry.ref.sourceSha256.slice(0, 16),
+                    cached: false,
+                  }
+                  : undefined,
+              };
+            }
+          }
+        }),
+      );
+
+      selectionResult = selectProductUnderstandingReferences(
+        candidateInputs,
+        this.referenceSelectionOptions,
+      );
+      selectionDurationMs = Date.now() - selectionStart;
+
+      if (selectionResult.selectedMediaIds.length === 0) {
+        throw new DesignDomainError(
+          'DESIGN_REFERENCE_REQUIRED',
+          'No valid or suitable product reference image is available for analysis.',
+          false,
+        );
       }
 
-      const active = await this.checkActiveOrCancel(job.id, leaseToken);
-      if (!active) return;
+      const entryByMediaId = new Map(loadedEntries.map((entry) => [entry.ref.mediaId, entry]));
+      const selectedEntries = selectionResult.selectedMediaIds.map((id) => entryByMediaId.get(id)!);
+      const selectedPinnedRefs = selectedEntries.map((entry) => entry.ref);
+      const selectedAttachments = selectedEntries.map((entry) => entry.attachment);
+      const selectedBinaries = selectedEntries.map((entry) => entry.binary);
 
-      const analysisId = randomUUID();
-      const primaryRef = pinnedRefs.find((ref) => ref.isPrimary) ?? pinnedRefs[0]!;
+      const active = await this.checkActiveOrCancel(job.id, leaseToken);
+      if (!active) {
+        this.emitAnalysisDiagnostic({
+          event: 'design_product_understanding_analysis',
+          jobId: job.id,
+          campaignId: campaign.id,
+          analysisId: null,
+          algorithmVersion: selectionResult.algorithmVersion,
+          inputFingerprint: selectionResult.inputFingerprint,
+          submittedReferenceCount: selectionResult.submittedReferenceCount,
+          eligibleReferenceCount: selectionResult.eligibleReferenceCount,
+          selectedReferenceCount: selectionResult.selectedMediaIds.length,
+          selectedMediaIds: selectionResult.selectedMediaIds,
+          excludedCandidates: selectionResult.candidates
+            .filter((c) => !c.selected)
+            .map((c) => ({ mediaId: c.mediaId, reason: c.exclusionReason })),
+          providerRequestCount: 0,
+          queueDurationMs,
+          mediaPreparationDurationMs,
+          selectionDurationMs,
+          providerInferenceDurationMs: null,
+          validationDurationMs: null,
+          endToEndDurationMs: Date.now() - startedMs,
+          provider: null,
+          model: null,
+          simulated: null,
+          usage: null,
+          outcome: 'CANCELLED',
+          errorCode: null,
+        });
+        return;
+      }
+
+      analysisId = randomUUID();
+      const campaignPrimaryRef = pinnedRefs.find((ref) => ref.isPrimary) ?? pinnedRefs[0]!;
+      // Keep identityDigest bound to ALL campaign pinned references (1-10) so adding/removing/replacing
+      // any reference in the library continues to invalidate stale analyses cleanly.
       const pinnedIdentityDigest = identityDigest({
         product,
-        primaryMediaId: primaryRef.isPrimary ? primaryRef.mediaId : campaign.primaryMediaId,
+        primaryMediaId: campaignPrimaryRef.isPrimary ? campaignPrimaryRef.mediaId : campaign.primaryMediaId,
         references: pinnedRefs.map((ref) => ({ mediaId: ref.mediaId, sha256: ref.sourceSha256 })),
         locale: campaign.settings.locale,
       });
@@ -835,35 +1055,81 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         analysisId,
         locale: campaign.settings.locale,
         product,
-        primaryMediaId: primaryRef.mediaId,
-        references: attachments,
+        primaryMediaId: selectedPinnedRefs[0]!.mediaId,
+        references: selectedAttachments,
       };
-      const result = await this.ai.understandProduct(
-        {
-          ...inputWithoutDigest,
-          inputDigest: canonicalDigest(inputWithoutDigest),
-        },
-        binaries,
-        { jobId: job.id, ownerScope: campaign.projectId, signal: undefined },
-      );
+      const analysisController = new AbortController();
+      const heartbeatIntervalMs = Math.max(10_000, Math.floor(this.leaseDurationMs / 3));
+      const heartbeat = setInterval(() => {
+        void this.store.transaction(async (tx) => {
+          const lockedJob = await tx.lockJob(job.id);
+          if (!lockedJob) {
+            analysisController.abort();
+            return;
+          }
+          const now = this.now();
+          if (lockedJob.state === 'CANCEL_PENDING') {
+            analysisController.abort();
+            return;
+          }
+          if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== leaseToken) {
+            analysisController.abort();
+            return;
+          }
+          await tx.transitionJobState({
+            jobId: lockedJob.id,
+            expectedRevision: lockedJob.revision,
+            state: 'RUNNING',
+            stage: lockedJob.stage,
+            leaseExpiresAt: new Date(now.getTime() + this.leaseDurationMs),
+            updatedAt: now,
+          });
+        }).catch(() => undefined);
+      }, heartbeatIntervalMs);
+      heartbeat.unref?.();
 
-      validateUnderstandingResult(result, analysisId, pinnedRefs);
+      let result: Awaited<ReturnType<DesignAiCapabilitiesPort['understandProduct']>>;
+      const providerStart = Date.now();
+      providerRequestCount = 1;
+      try {
+        result = await this.ai.understandProduct(
+          {
+            ...inputWithoutDigest,
+            inputDigest: canonicalDigest(inputWithoutDigest),
+          },
+          selectedBinaries,
+          { jobId: job.id, ownerScope: campaign.projectId, signal: analysisController.signal },
+        );
+      } finally {
+        clearInterval(heartbeat);
+        providerInferenceDurationMs = Date.now() - providerStart;
+      }
+      provenance = result.provenance;
 
+      // Validate strictly against ONLY the selected references actually transmitted to the VLM (E02, VI-05, VI-06).
+      const validationStart = Date.now();
+      validateUnderstandingResult(result, analysisId, selectedPinnedRefs);
+      validationDurationMs = Date.now() - validationStart;
+
+      let settledOutcome: 'SUCCEEDED' | 'CANCELLED' = 'SUCCEEDED';
+      const resolvedAnalysisId = analysisId;
       await this.store.transaction(async (tx) => {
         const lockedJob = await tx.lockJob(job.id);
         if (!lockedJob) return;
         const now = this.now();
 
         if (lockedJob.state === 'CANCEL_PENDING') {
+          settledOutcome = 'CANCELLED';
           await this.settleCancelledInTx(tx, lockedJob, now);
           return;
         }
         if (lockedJob.state !== 'RUNNING' || lockedJob.leaseToken !== leaseToken) {
+          settledOutcome = 'CANCELLED';
           return;
         }
 
         await tx.insertAnalysis({
-          id: analysisId,
+          id: resolvedAnalysisId,
           campaignId: campaign.id,
           sourceDraftRevision: Math.max(1, campaign.revision),
           identityDigest: pinnedIdentityDigest,
@@ -881,7 +1147,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           stage: null,
           leaseToken: null,
           leaseExpiresAt: null,
-          resultAnalysisId: analysisId,
+          resultAnalysisId: resolvedAnalysisId,
           errorCode: null,
           errorMessage: null,
           errorRetryable: null,
@@ -889,7 +1155,67 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           updatedAt: now,
         });
       });
+
+      this.emitAnalysisDiagnostic({
+        event: 'design_product_understanding_analysis',
+        jobId: job.id,
+        campaignId: campaign.id,
+        analysisId: resolvedAnalysisId,
+        algorithmVersion: selectionResult.algorithmVersion,
+        inputFingerprint: selectionResult.inputFingerprint,
+        submittedReferenceCount: selectionResult.submittedReferenceCount,
+        eligibleReferenceCount: selectionResult.eligibleReferenceCount,
+        selectedReferenceCount: selectionResult.selectedMediaIds.length,
+        selectedMediaIds: selectionResult.selectedMediaIds,
+        excludedCandidates: selectionResult.candidates
+          .filter((c) => !c.selected)
+          .map((c) => ({ mediaId: c.mediaId, reason: c.exclusionReason })),
+        providerRequestCount,
+        queueDurationMs,
+        mediaPreparationDurationMs,
+        selectionDurationMs,
+        providerInferenceDurationMs,
+        validationDurationMs,
+        endToEndDurationMs: Date.now() - startedMs,
+        provider: provenance.provider,
+        model: provenance.model,
+        simulated: provenance.simulated,
+        usage: provenance.usage ?? null,
+        outcome: settledOutcome,
+        errorCode: null,
+      });
     } catch (error) {
+      const meta = readErrorMeta(error);
+      this.emitAnalysisDiagnostic({
+        event: 'design_product_understanding_analysis',
+        jobId: job.id,
+        campaignId: job.campaignId,
+        analysisId,
+        algorithmVersion: selectionResult?.algorithmVersion ?? 'lightweight-ref-select.v1',
+        inputFingerprint: selectionResult?.inputFingerprint ?? null,
+        submittedReferenceCount: selectionResult?.submittedReferenceCount ?? submittedCount,
+        eligibleReferenceCount: selectionResult?.eligibleReferenceCount ?? 0,
+        selectedReferenceCount: selectionResult?.selectedMediaIds.length ?? 0,
+        selectedMediaIds: selectionResult?.selectedMediaIds ?? [],
+        excludedCandidates: selectionResult
+          ? selectionResult.candidates
+            .filter((c) => !c.selected)
+            .map((c) => ({ mediaId: c.mediaId, reason: c.exclusionReason }))
+          : [],
+        providerRequestCount,
+        queueDurationMs,
+        mediaPreparationDurationMs,
+        selectionDurationMs,
+        providerInferenceDurationMs,
+        validationDurationMs,
+        endToEndDurationMs: Date.now() - startedMs,
+        provider: provenance?.provider ?? null,
+        model: provenance?.model ?? null,
+        simulated: provenance?.simulated ?? null,
+        usage: provenance?.usage ?? null,
+        outcome: 'FAILED',
+        errorCode: meta.code,
+      });
       await this.failJobWithCas(job.id, leaseToken, error, 'Product analysis failed.');
     }
   }

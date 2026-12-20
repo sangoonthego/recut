@@ -66,11 +66,35 @@ export function readProviderThrottle(headers: IncomingHttpHeaders, body: string)
     const value = headers[name];
     if (typeof value !== 'string') continue;
     const count = /^\d{1,12}$/.test(value);
-    const duration = /^(?:\d{1,4}(?:\.\d{1,3})?[hms]){1,3}$/.test(value);
+    const duration = /^(?:\d{1,4}(?:\.\d{1,3})?(?:ms|[hms])){1,3}$/.test(value);
     if (count || (name.includes('-reset-') && duration)) rateLimit[name] = value;
   }
   return { status: 429, category, ...(providerCode && { providerCode }), ...(providerType && { providerType }),
     ...(delay !== undefined && { retryAfterMs: delay }), ...(Object.keys(rateLimit).length && { rateLimit }) };
+}
+
+function readSanitizedErrorSummary(status: number, body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: unknown; type?: unknown; param?: unknown; message?: unknown } };
+    const err = parsed?.error;
+    if (err && typeof err === 'object') {
+      const parts: string[] = [`HTTP ${status}`];
+      if (typeof err.type === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(err.type)) parts.push(err.type);
+      if (typeof err.code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(err.code)) parts.push(err.code);
+      if (typeof err.param === 'string' && /^[A-Za-z0-9_.[\]-]{1,64}$/.test(err.param)) parts.push(`param=${err.param}`);
+      if (typeof err.message === 'string' && err.message.trim()) {
+        const clean = err.message
+          .replace(/https?:\/\/\S+/gi, '[url]')
+          .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 180);
+        if (clean) parts.push(clean);
+      }
+      return parts.join(' · ');
+    }
+  } catch { /* fall through to status-only summary */ }
+  return `HTTP ${status}`;
 }
 
 /** Native HTTPS never follows Location. Response bytes are bounded before parsing. */
@@ -89,7 +113,13 @@ const executeHttps: Execute = (url, options, body, signal) => new Promise((resol
         resolve({ status, body: null, throttle: readProviderThrottle(response.headers, Buffer.concat(chunks).toString('utf8')) });
         return;
       }
-      if (status < 200 || status >= 300) { resolve({ status, body: null }); return; }
+      if (status < 200 || status >= 300) {
+        const errorSummary = status >= 400 && status < 500
+          ? readSanitizedErrorSummary(status, Buffer.concat(chunks).toString('utf8'))
+          : `HTTP ${status}`;
+        resolve({ status, body: null, errorSummary });
+        return;
+      }
       try { resolve({ status, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) }); }
       catch { reject(new ConnectionError(502, 'AI_UPSTREAM_INVALID')); }
     })().catch(error => reject(error instanceof ConnectionError ? error : new ConnectionError(502,'AI_UPSTREAM_UNAVAILABLE')));
@@ -141,7 +171,8 @@ export class SafeEndpointTransport implements ConnectionTransport {
           ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(payload)) } : {}) },
       }, payload, signal);
       if (result.status >= 300 && result.status < 400) throw blocked();
-      if (JSON.stringify(result.body)?.includes(apiKey) || JSON.stringify(result.throttle)?.includes(apiKey)) {
+      if (JSON.stringify(result.body)?.includes(apiKey) || JSON.stringify(result.throttle)?.includes(apiKey)
+        || result.errorSummary?.includes(apiKey)) {
         throw new ConnectionError(502,'AI_UPSTREAM_INVALID');
       }
       return result;

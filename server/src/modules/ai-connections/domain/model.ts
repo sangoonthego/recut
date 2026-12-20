@@ -11,8 +11,13 @@ export interface ProviderThrottle {
   readonly rateLimit?: Readonly<Record<string, string>>;
 }
 export class ConnectionError extends Error {
-  constructor(readonly status: number, readonly code: string, readonly throttle?: ProviderThrottle) {
-    super(code); this.name = 'ConnectionError';
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly throttle?: ProviderThrottle,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${code}: ${detail}` : code); this.name = 'ConnectionError';
   }
 }
 

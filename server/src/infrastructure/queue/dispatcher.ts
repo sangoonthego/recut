@@ -48,7 +48,7 @@ export function startDispatcher(
       } else {
         idleStreak++;
         if (idleStreak >= 2) {
-          skipTicks = Math.min(2 ** Math.min(idleStreak - 1, 3) - 1, 5);
+          skipTicks = 1;
         }
       }
     }).finally(() => { busy = false; });

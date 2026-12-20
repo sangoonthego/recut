@@ -14,6 +14,7 @@ import {
   PostgresDesignGenerationStore,
   readDesignWorkerToken,
   registerDesignGenerationRoutes,
+  SharpDesignReferenceAssessor,
   type DesignAiCapabilitiesPort,
   type DesignGenerationService,
   type DesignJobOrchestratorOptions,
@@ -79,6 +80,7 @@ export function resolveDesignOrchestratorOptions(
     : {};
   return {
     ...httpDefaults,
+    referenceAssessor: new SharpDesignReferenceAssessor(),
     ...options.orchestratorOptions,
     clock: options.clock,
   };

@@ -2614,69 +2614,89 @@ export class DesignCampaignService implements DesignGenerationService {
     referenceIds: readonly string[],
     primaryMediaId: string | null,
   ): Promise<readonly PreparedDerivative[]> {
-    const prepared: PreparedDerivative[] = [];
-    let aggregateBytes = 0;
+    const slots = new Array<PreparedDerivative | undefined>(referenceIds.length);
+    const createdForCleanup: PreparedDerivative[] = [];
+    const concurrency = Math.max(1, Math.min(4, referenceIds.length));
+    let nextIndex = 0;
+    let firstError: unknown;
 
     try {
-      for (const [index, mediaId] of referenceIds.entries()) {
-        const loaded = await this.media.readOwnedMediaBytes(ownerUserId, mediaId);
-        if (!loaded) {
-          throw new DesignDomainError(
-            'DESIGN_REFERENCE_REQUIRED',
-            `Reference media ${mediaId} is missing or not ready.`,
-          );
-        }
-        const derivative = await this.media.normalizeAnalysisDerivative(
-          loaded.bytes,
-          loaded.media.mediaType,
-        );
-        if (derivative.sizeBytes > MAX_DERIVATIVE_BYTES) {
-          throw new DesignDomainError(
-            'VALIDATION_ERROR',
-            'Normalized reference exceeds 2 MiB limit.',
-          );
-        }
-        aggregateBytes += derivative.sizeBytes;
-        if (aggregateBytes > MAX_AGGREGATE_DERIVATIVE_BYTES) {
-          throw new DesignDomainError(
-            'VALIDATION_ERROR',
-            'Aggregate normalized references exceed 12 MiB limit.',
-          );
-        }
+      await Promise.all(
+        Array.from({ length: concurrency }, async () => {
+          while (firstError === undefined) {
+            const index = nextIndex;
+            nextIndex += 1;
+            if (index >= referenceIds.length) return;
+            const mediaId = referenceIds[index]!;
+            try {
+              const loaded = await this.media.readOwnedMediaBytes(ownerUserId, mediaId);
+              if (!loaded) {
+                throw new DesignDomainError(
+                  'DESIGN_REFERENCE_REQUIRED',
+                  `Reference media ${mediaId} is missing or not ready.`,
+                );
+              }
+              const derivative = await this.media.normalizeAnalysisDerivative(
+                loaded.bytes,
+                loaded.media.mediaType,
+              );
+              if (derivative.sizeBytes > MAX_DERIVATIVE_BYTES) {
+                throw new DesignDomainError(
+                  'VALIDATION_ERROR',
+                  'Normalized reference exceeds 2 MiB limit.',
+                );
+              }
+              const intent = await createPendingDesignAssetIntent({
+                store: this.store,
+                media: this.media,
+                projectId,
+                uploadedBy: ownerUserId,
+                blobKind: 'DERIVATIVE',
+                assetKind: 'design-derivative',
+                mimeType: derivative.mime,
+                sizeBytes: derivative.sizeBytes,
+                width: derivative.width,
+                height: derivative.height,
+                sha256: derivative.derivativeSha256,
+                createdAt: this.now(),
+              });
+              const item: PreparedDerivative = {
+                media: loaded.media,
+                ordinal: index + 1,
+                isPrimary: mediaId === primaryMediaId,
+                derivative,
+                intent,
+              };
+              createdForCleanup.push(item);
+              await this.media.storePrivateBlob({
+                projectId,
+                kind: 'DERIVATIVE',
+                mime: derivative.mime,
+                bytes: derivative.bytes,
+                expectedSha256: derivative.derivativeSha256,
+                storageKey: intent.storageKey,
+              });
+              slots[index] = item;
+            } catch (error) {
+              if (firstError === undefined) firstError = error;
+              return;
+            }
+          }
+        }),
+      );
+      if (firstError !== undefined) throw firstError;
 
-        const intent = await createPendingDesignAssetIntent({
-          store: this.store,
-          media: this.media,
-          projectId,
-          uploadedBy: ownerUserId,
-          blobKind: 'DERIVATIVE',
-          assetKind: 'design-derivative',
-          mimeType: derivative.mime,
-          sizeBytes: derivative.sizeBytes,
-          width: derivative.width,
-          height: derivative.height,
-          sha256: derivative.derivativeSha256,
-          createdAt: this.now(),
-        });
-        prepared.push({
-          media: loaded.media,
-          ordinal: index + 1,
-          isPrimary: mediaId === primaryMediaId,
-          derivative,
-          intent,
-        });
-        await this.media.storePrivateBlob({
-          projectId,
-          kind: 'DERIVATIVE',
-          mime: derivative.mime,
-          bytes: derivative.bytes,
-          expectedSha256: derivative.derivativeSha256,
-          storageKey: intent.storageKey,
-        });
+      const prepared = slots.filter((item): item is PreparedDerivative => item !== undefined);
+      const aggregateBytes = prepared.reduce((sum, item) => sum + item.derivative.sizeBytes, 0);
+      if (aggregateBytes > MAX_AGGREGATE_DERIVATIVE_BYTES) {
+        throw new DesignDomainError(
+          'VALIDATION_ERROR',
+          'Aggregate normalized references exceed 12 MiB limit.',
+        );
       }
       return prepared;
     } catch (error) {
-      await this.cleanupPreparedBlobs(prepared, 'prepare_derivative_failed');
+      await this.cleanupPreparedBlobs(createdForCleanup, 'prepare_derivative_failed');
       throw error;
     }
   }

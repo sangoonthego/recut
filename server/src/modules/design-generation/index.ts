@@ -35,6 +35,8 @@ export { DesignAiBaselineAdapter } from './adapters/outbound/ai/design-ai-baseli
 export type { DesignAiBaselineAdapterOptions } from './adapters/outbound/ai/design-ai-baseline-adapter';
 export { SharpReferenceProcessor } from './adapters/outbound/image/reference-normalizer';
 export { verifyGeneratedPngBytes } from './adapters/outbound/image/generated-png-verifier';
+export { SharpDesignReferenceAssessor } from './adapters/outbound/media/sharp-reference-assessor';
+export type { SharpDesignReferenceAssessorOptions } from './adapters/outbound/media/sharp-reference-assessor';
 export { createStructuredDesignAiCapabilities } from './adapters/outbound/ai/structured-provider-bridge';
 export type {
   CreateStructuredDesignAiCapabilitiesOptions,
@@ -59,7 +61,15 @@ export { DesignWorkerError } from './application/ports/worker';
 export { DesignCampaignService } from './application/use-cases/design-campaign-service';
 export type { DesignCampaignServiceOptions } from './application/use-cases/design-campaign-service';
 export { DesignJobOrchestrator } from './application/use-cases/design-job-orchestrator';
-export type { DesignJobOrchestratorOptions } from './application/use-cases/design-job-orchestrator';
+export type {
+  DesignAnalysisDiagnosticEvent,
+  DesignJobOrchestratorOptions,
+} from './application/use-cases/design-job-orchestrator';
+export type {
+  DesignReferenceAssessorPort,
+  ReferenceAssessmentInput,
+  ReferenceAssessmentOutput,
+} from './application/ports/reference-assessor';
 export { NotImplementedDesignGenerationService } from './application/use-cases/not-implemented-service';
 
 export type {
@@ -270,3 +280,26 @@ export {
   hasForbiddenMedicalOrAbsoluteClaim,
   validateMarketingCopyGrounding,
 } from './domain/grounding';
+export {
+  computeReferenceQualityScores,
+  computeVisualDiversityScore,
+  DEFAULT_COMPLEMENTARY_WEIGHTS,
+  DEFAULT_MIN_COMPLEMENTARY_QUALITY,
+  DEFAULT_NEAR_DUPLICATE_HAMMING_THRESHOLD,
+  DEFAULT_QUALITY_WEIGHTS,
+  hammingDistance64,
+  MAX_SELECTED_ANALYSIS_REFERENCES,
+  REFERENCE_SELECTION_ALGORITHM_VERSION,
+  selectProductUnderstandingReferences,
+} from './domain/reference-selection';
+export type {
+  ReferenceAssessmentStatus,
+  ReferenceCandidateAssessment,
+  ReferenceCandidateInput,
+  ReferenceExclusionReason,
+  ReferenceImageQualityFeatures,
+  ReferenceQualityScores,
+  ReferenceSelectionOptions,
+  ReferenceSelectionReason,
+  ReferenceSelectionResult,
+} from './domain/reference-selection';
