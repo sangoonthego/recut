@@ -174,7 +174,7 @@ export function hammingDistance64(hexA: string, hexB: string): number {
  */
 export function computeReferenceQualityScores(
   features: ReferenceImageQualityFeatures,
-  weights = DEFAULT_QUALITY_WEIGHTS,
+  weights: { readonly sharpness: number; readonly exposure: number; readonly resolution: number } = DEFAULT_QUALITY_WEIGHTS,
 ): ReferenceQualityScores {
   const minSide = Math.max(0, Math.min(features.width, features.height));
   // Resolution suitability: >= 768px min side -> 1.0, smoothly scaled down below that.

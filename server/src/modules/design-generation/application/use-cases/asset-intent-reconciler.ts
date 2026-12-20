@@ -4,6 +4,7 @@ import type { DesignGenerationStore } from '../ports/store';
 
 export interface DesignAssetLifecycleLogger {
   warn(event: string, details: Record<string, unknown>): void;
+  info?(event: string, details: Record<string, unknown>): void;
 }
 
 const defaultLogger: DesignAssetLifecycleLogger = {

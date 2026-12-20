@@ -84,6 +84,8 @@ export type {
   DesignAiCapabilitiesPort,
   DesignCapabilityErrorCategory,
   DesignCapabilityErrorPayload,
+  DesignFailureClassification,
+  DesignProviderFailureMeta,
   DesignQualityFlag,
   MarketingContentInput,
   MarketingContentResult,
@@ -121,6 +123,7 @@ export type {
   DesignGenerationService,
   DesignJobOrchestratorPort,
   DesignJobView,
+  DesignProductIntelligenceView,
   DesignProfileRevisionResultView,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
@@ -303,3 +306,71 @@ export type {
   ReferenceSelectionReason,
   ReferenceSelectionResult,
 } from './domain/reference-selection';
+export {
+  checkPairedVolumeConsistency,
+  detectContainerVsContentsContradictions,
+  detectProductIntelligenceLanguageDrift,
+  EPISTEMIC_STATUSES,
+  evaluateDerivedIntelligenceConsistency,
+  evaluateUserIdentityConsistency,
+  FORBIDDEN_PRODUCT_INTELLIGENCE_KEYS,
+  IDENTITY_CONSISTENCY_STATES,
+  normalizeAndValidateProductIntelligenceV2,
+  PHOTOGRAPHY_ASPECTS,
+  PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
+  PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+  VISUAL_DNA_GROUPS,
+} from './domain/product-intelligence';
+export type {
+  DerivedItemConsistencyState,
+  DerivedItemValidityStatus,
+  EpistemicStatus,
+  FidelityConstraintsIntelligence,
+  FidelityNormalizationMode,
+  FidelityOmissionBreakdown,
+  FlexibleFidelityConstraint,
+  IdentityConsistencyState,
+  LockedFidelityConstraint,
+  NormalizeProductIntelligenceV2Input,
+  PhotographyAspect,
+  PhotographyIntelligenceItem,
+  ProductIdentityIntelligence,
+  ProductIntelligenceConsistencyReport,
+  ProductIntelligenceDiagnostics,
+  ProductIntelligenceSchemaVersion,
+  ProductIntelligenceV2,
+  SemanticGroundingWarning,
+  SemanticGroundingWarningCode,
+  VisualDnaGroup,
+  VisualDnaIntelligence,
+  VisualDnaObservation,
+} from './domain/product-intelligence';
+export {
+  buildV1ProductUnderstandingUserPayload,
+  PRODUCT_UNDERSTANDING_V1_BASELINE,
+  PRODUCT_UNDERSTANDING_V1_SYSTEM_PROMPT,
+} from './domain/product-understanding-v1-baseline';
+export type {
+  V1HistoricalBenchmarkSample,
+  V1ProductUnderstandingUserPayload,
+} from './domain/product-understanding-v1-baseline';
+export {
+  PRODUCT_INTELLIGENCE_V2_0_BASELINE,
+  PRODUCT_INTELLIGENCE_V2_0_PROMPT_VERSION,
+  PRODUCT_INTELLIGENCE_V2_0_SYSTEM_PROMPT,
+} from './domain/product-intelligence-v2-baseline';
+export {
+  assembleProductIntelligenceFromCelr,
+  CELR_OBSERVATION_ATTRIBUTES,
+  isCelrCompactPayload,
+  PRODUCT_INTELLIGENCE_V2_1_METADATA,
+  PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+  PRODUCT_INTELLIGENCE_V2_1_REPRESENTATION_VERSION,
+  PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
+} from './domain/product-intelligence-celr';
+export type {
+  AssembleCelrInput,
+  AssembledCelrResult,
+  CelrObservationAttribute,
+  CelrReferenceInput,
+} from './domain/product-intelligence-celr';

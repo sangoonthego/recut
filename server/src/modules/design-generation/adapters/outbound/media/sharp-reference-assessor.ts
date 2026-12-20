@@ -49,18 +49,19 @@ function computeDctPHash64(pixels32x32: Uint8Array): string {
     }
   }
 
-  // Median of the 63 AC coefficients (exclude DC [0,0]) for illumination-invariant 64-bit pHash.
-  const ac: number[] = [];
+  // Mean of the 63 AC coefficients (exclude DC [0,0]) for illumination-invariant 64-bit DCT pHash.
+  // Using the AC mean avoids the zero-median knife-edge on left-right symmetric studio packshots
+  // where odd horizontal DCT terms cluster near zero.
+  let acSum = 0;
   for (let i = 1; i < coeffs.length; i += 1) {
-    ac.push(coeffs[i]!);
+    acSum += coeffs[i]!;
   }
-  ac.sort((a, b) => a - b);
-  const median = ac[Math.floor(ac.length / 2)] ?? 0;
+  const threshold = acSum / (coeffs.length - 1);
 
   let hash = 0n;
   for (let i = 0; i < 64; i += 1) {
     hash <<= 1n;
-    if (i > 0 && coeffs[i]! > median) {
+    if (i > 0 && coeffs[i]! > threshold) {
       hash |= 1n;
     }
   }

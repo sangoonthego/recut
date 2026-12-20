@@ -191,19 +191,26 @@ export function normalizeSingleBatchUnderstanding(
 
   // Only a single-reference batch has a deterministic unambiguous mediaId for plain-string fact evidence.
   const singleFactMediaId = batchReferences.length === 1 ? batchReferences[0]!.mediaId : null;
+  const seenFactIds = new Set<string>();
   const normalizedFacts = Array.isArray(raw.facts)
-    ? raw.facts.map((fact) =>
-        fact && typeof fact === 'object'
-          ? {
-              ...(fact as Record<string, unknown>),
-              evidence: normalizeEvidenceEntries(
-                (fact as Record<string, unknown>).evidence,
-                singleFactMediaId,
-                aliasMap,
-              ),
-            }
-          : fact,
-      )
+    ? raw.facts.map((fact, idx) => {
+        if (!fact || typeof fact !== 'object') return fact;
+        const rec = fact as Record<string, unknown>;
+        const rawId = typeof rec.factId === 'string' ? rec.factId.trim() : '';
+        const candidateId = /^[a-zA-Z0-9_-]{1,100}$/.test(rawId) && !seenFactIds.has(rawId)
+          ? rawId
+          : `fact_${String(idx + 1).padStart(3, '0')}`;
+        seenFactIds.add(candidateId);
+        return {
+          ...rec,
+          factId: candidateId,
+          evidence: normalizeEvidenceEntries(
+            rec.evidence,
+            singleFactMediaId,
+            aliasMap,
+          ),
+        };
+      })
     : [];
 
   const normalizedReferences = raw.references.map((item) => {
@@ -219,7 +226,11 @@ export function normalizeSingleBatchUnderstanding(
   });
 
   const missingFields = Array.isArray(raw.missingFields)
-    ? raw.missingFields.filter((field): field is string => typeof field === 'string')
+    ? [...new Set(
+        raw.missingFields.filter(
+          (field): field is string => typeof field === 'string' && VALID_FACT_FIELDS.has(field),
+        ),
+      )]
     : [];
 
   return {
