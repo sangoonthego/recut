@@ -551,6 +551,25 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-STEP1-PRODUCT-INTELLIGENCE-V2-03",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/analyses/{analysisId}/intelligence",
+          "operationId": "readDesignProductIntelligence",
+          "digest": "ff377eb5ed0d61e5313832425512ef87f2abe0b3309053a0a97eecb9b294f278"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignProductIntelligence": "6ae5880dae001cb65553380b097156dd5bcca0f4234476c5b560159fcb265973"
+        },
+        "internal": {}
+      }
     }
   ]
 }

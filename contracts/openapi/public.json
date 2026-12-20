@@ -9917,6 +9917,69 @@
           }
         }
       }
+    },
+    "/api/v1/design-campaigns/{campaignId}/analyses/{analysisId}/intelligence": {
+      "get": {
+        "operationId": "readDesignProductIntelligence",
+        "summary": "Read structured four-layer Product Intelligence (V2 or legacy V1) for an owned design analysis",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignProductIntelligence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12315,6 +12378,410 @@
         },
         "required": [
           "expectedRevision"
+        ]
+      },
+      "DesignProductIntelligence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "enum": [
+              "product-intelligence.v1",
+              "product-intelligence.v2"
+            ]
+          },
+          "campaignId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "analysisId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "productIdentity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "consistency": {
+                    "type": "string",
+                    "enum": [
+                      "MATCH",
+                      "CONFLICT",
+                      "INSUFFICIENT_EVIDENCE"
+                    ]
+                  },
+                  "consistencyNote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "visibleLabelText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "visibleVolume": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "mismatchDetails": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "unknownFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "maxItems": 16
+                  }
+                },
+                "required": [
+                  "consistency",
+                  "consistencyNote",
+                  "unknownFields"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visualDna": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "observations": {
+                    "type": "array",
+                    "maxItems": 24,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "group": {
+                          "type": "string",
+                          "enum": [
+                            "geometry_silhouette",
+                            "packaging_anatomy",
+                            "label_anatomy",
+                            "color_identity",
+                            "material_appearance",
+                            "product_texture",
+                            "distinctive_features"
+                          ]
+                        },
+                        "attribute": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OBSERVED",
+                            "INFERRED",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "maxItems": 4,
+                          "items": {
+                            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireFactEvidence"
+                          }
+                        },
+                        "linkedFactId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "group",
+                        "attribute",
+                        "value",
+                        "status",
+                        "evidence"
+                      ]
+                    }
+                  },
+                  "unknownAttributes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "maxItems": 16
+                  }
+                },
+                "required": [
+                  "observations",
+                  "unknownAttributes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fidelityConstraints": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "locked": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "attribute": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "requirement": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "avoid": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "PROPOSED"
+                        },
+                        "sourceObservationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "maxItems": 6
+                        },
+                        "sourceFactIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "maxItems": 6
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "attribute",
+                        "requirement",
+                        "avoid",
+                        "reason",
+                        "status",
+                        "sourceObservationIds",
+                        "sourceFactIds"
+                      ]
+                    }
+                  },
+                  "flexible": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "attribute": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "guidance": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "condition": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "PROPOSED"
+                        },
+                        "sourceObservationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "maxItems": 6
+                        },
+                        "sourceFactIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "maxItems": 6
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "attribute",
+                        "guidance",
+                        "condition",
+                        "reason",
+                        "status",
+                        "sourceObservationIds",
+                        "sourceFactIds"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "locked",
+                  "flexible"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photographyIntelligence": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "aspect": {
+                      "type": "string",
+                      "enum": [
+                        "lighting",
+                        "reflection_management",
+                        "camera_angle",
+                        "contrast_readability",
+                        "composition"
+                      ]
+                    },
+                    "relevantObservation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "PROPOSED"
+                    },
+                    "sourceObservationIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "maxItems": 6
+                    },
+                    "sourceFactIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "maxItems": 6
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "aspect",
+                    "relevantObservation",
+                    "recommendation",
+                    "reason",
+                    "status",
+                    "sourceObservationIds",
+                    "sourceFactIds"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "campaignId",
+          "analysisId",
+          "productIdentity",
+          "visualDna",
+          "fidelityConstraints",
+          "photographyIntelligence"
         ]
       }
     }

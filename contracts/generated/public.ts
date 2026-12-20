@@ -1376,6 +1376,23 @@ export interface paths {
         patch: operations["updateDesignWorkspaceCampaign"];
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/analyses/{analysisId}/intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read structured four-layer Product Intelligence (V2 or legacy V1) for an owned design analysis */
+        get: operations["readDesignProductIntelligence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2630,6 +2647,71 @@ export interface components {
         };
         DesignWorkspaceRevision: {
             expectedRevision: number;
+        };
+        DesignProductIntelligence: {
+            /** @enum {string} */
+            schemaVersion: "product-intelligence.v1" | "product-intelligence.v2";
+            campaignId: components["schemas"]["Id"];
+            analysisId: components["schemas"]["Id"];
+            productIdentity: {
+                /** @enum {string} */
+                consistency: "MATCH" | "CONFLICT" | "INSUFFICIENT_EVIDENCE";
+                consistencyNote: string;
+                visibleLabelText?: string;
+                visibleVolume?: string;
+                mismatchDetails?: string;
+                unknownFields: string[];
+            } | null;
+            visualDna: {
+                observations: {
+                    id: string;
+                    /** @enum {string} */
+                    group: "geometry_silhouette" | "packaging_anatomy" | "label_anatomy" | "color_identity" | "material_appearance" | "product_texture" | "distinctive_features";
+                    attribute: string;
+                    value: string;
+                    /** @enum {string} */
+                    status: "OBSERVED" | "INFERRED" | "UNKNOWN";
+                    evidence: components["schemas"]["DesignWireFactEvidence"][];
+                    linkedFactId?: string;
+                }[];
+                unknownAttributes: string[];
+            } | null;
+            fidelityConstraints: {
+                locked: {
+                    id: string;
+                    attribute: string;
+                    requirement: string;
+                    avoid: string;
+                    reason: string;
+                    /** @constant */
+                    status: "PROPOSED";
+                    sourceObservationIds: string[];
+                    sourceFactIds: string[];
+                }[];
+                flexible: {
+                    id: string;
+                    attribute: string;
+                    guidance: string;
+                    condition: string;
+                    reason: string;
+                    /** @constant */
+                    status: "PROPOSED";
+                    sourceObservationIds: string[];
+                    sourceFactIds: string[];
+                }[];
+            } | null;
+            photographyIntelligence: {
+                id: string;
+                /** @enum {string} */
+                aspect: "lighting" | "reflection_management" | "camera_angle" | "contrast_readability" | "composition";
+                relevantObservation: string;
+                recommendation: string;
+                reason: string;
+                /** @constant */
+                status: "PROPOSED";
+                sourceObservationIds: string[];
+                sourceFactIds: string[];
+            }[] | null;
         };
         Id: string;
         DesignWireRevision: number;
@@ -8545,6 +8627,34 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    readDesignProductIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                analysisId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignProductIntelligence"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
         };
     };
 }
