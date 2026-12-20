@@ -119,7 +119,17 @@ export function withManagedDesign(
           } catch (error) {
             const code = error instanceof ConnectionError ? error.code : '';
             if (code === 'AI_AUTH_REJECTED') throw new DesignCapabilityError('AUTH', false, 'Design authorization failed.');
-            if (code === 'AI_QUOTA_LIMITED') throw new DesignCapabilityError('RATE_LIMIT', true, 'Design quota reached.');
+            if (error instanceof ConnectionError && code === 'AI_LOCAL_BUDGET_EXHAUSTED') {
+              throw new DesignCapabilityError('RATE_LIMIT', true, 'Local Design request budget exhausted.', undefined, 'local_budget');
+            }
+            if (error instanceof ConnectionError && code === 'AI_UPSTREAM_THROTTLED') {
+              const throttle = error.throttle ?? { status: 429, category: 'provider_http_429' as const };
+              const summary = throttle.category === 'provider_quota' ? 'Design provider reported quota exhaustion.'
+                : throttle.category === 'provider_rate_limit' ? 'Design provider reported rate limiting.'
+                  : 'Design provider returned HTTP 429 without a confirmed cause.';
+              throw new DesignCapabilityError('RATE_LIMIT', true, `${summary} ${JSON.stringify(throttle)}`,
+                error.throttle?.retryAfterMs, throttle.category);
+            }
             if (code === 'AI_TIMEOUT' || code === 'AI_UPSTREAM_UNAVAILABLE') {
               throw new DesignCapabilityError('UNAVAILABLE', true, 'Design provider unavailable.');
             }

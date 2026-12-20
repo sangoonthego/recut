@@ -54,7 +54,7 @@ export async function invokeDesignModel(transport: ConnectionTransport, version:
   const result = await transport.request(version.baseUrl, key, chat ? '/chat/completions' : '/responses', body, req.signal,
     vision ? 'design-images' : undefined);
   if (result.status === 401 || result.status === 403) throw new ConnectionError(502, 'AI_AUTH_REJECTED');
-  if (result.status === 429) throw new ConnectionError(502, 'AI_QUOTA_LIMITED');
+  if (result.status === 429) throw new ConnectionError(502, 'AI_UPSTREAM_THROTTLED', result.throttle);
   if (result.status >= 400 && result.status < 500) throw new ConnectionError(422, 'AI_MODEL_INCOMPATIBLE');
   if (result.status < 200 || result.status >= 300) throw new ConnectionError(502, 'AI_UPSTREAM_UNAVAILABLE');
   try {
@@ -93,9 +93,10 @@ export async function probeDesignModel(transport: ConnectionTransport, version: 
     return ok ? 'ok' : 'output_invalid';
   } catch (error) {
     if (!(error instanceof ConnectionError)) return 'upstream_unavailable';
+    if (error.code === 'AI_UPSTREAM_THROTTLED' && error.throttle?.category === 'provider_quota') return 'quota_limited';
     const outcomes: Record<string,TestOutcome> = {
       AI_ENDPOINT_BLOCKED: 'endpoint_blocked', AI_TIMEOUT: 'timeout', AI_AUTH_REJECTED: 'auth_rejected',
-      AI_QUOTA_LIMITED: 'quota_limited', AI_MODEL_INCOMPATIBLE: 'protocol_unsupported', AI_UPSTREAM_INVALID: 'output_invalid',
+      AI_MODEL_INCOMPATIBLE: 'protocol_unsupported', AI_UPSTREAM_INVALID: 'output_invalid',
     };
     return outcomes[error.code] ?? 'upstream_unavailable';
   }

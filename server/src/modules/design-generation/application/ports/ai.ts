@@ -163,6 +163,7 @@ export class DesignCapabilityError extends Error {
     readonly retryable: boolean,
     message: string,
     readonly retryAfterMs?: number,
+    readonly throttleKind?: 'local_budget' | 'provider_rate_limit' | 'provider_quota' | 'provider_http_429',
   ) {
     super(message);
     this.name = 'DesignCapabilityError';

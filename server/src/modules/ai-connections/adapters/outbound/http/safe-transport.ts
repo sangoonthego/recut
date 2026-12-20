@@ -1,9 +1,10 @@
 import { BlockList, isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest, type RequestOptions } from 'node:https';
+import type { IncomingHttpHeaders } from 'node:http';
 import type { LookupAddress } from 'node:dns';
 import type { ConnectionTransport, ProviderResponse } from '../../../application/ports/transport';
-import { ConnectionError } from '../../../domain/model';
+import { ConnectionError, type ProviderThrottle } from '../../../domain/model';
 
 const blocked4 = new BlockList();
 for (const [ip, prefix] of [ ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
@@ -34,6 +35,44 @@ export function normalizeEndpoint(value: string): string {
 
 type Execute = (url: URL, options: RequestOptions, body: string | undefined, signal: AbortSignal) => Promise<ProviderResponse>;
 const MAX_BYTES = 1024 * 1024;
+const quotaSignals = new Set(['insufficient_quota', 'billing_hard_limit_reached', 'credit_balance_exhausted']);
+const rateSignals = new Set(['rate_limit_exceeded', 'rate_limit_error']);
+const rateLimitHeaders = [
+  'x-ratelimit-limit-requests', 'x-ratelimit-remaining-requests', 'x-ratelimit-reset-requests',
+  'x-ratelimit-limit-tokens', 'x-ratelimit-remaining-tokens', 'x-ratelimit-reset-tokens',
+] as const;
+
+function retryAfterMs(value: string | string[] | undefined): number | undefined {
+  if (typeof value !== 'string') return;
+  if (/^\d{1,9}$/.test(value)) return Number(value) * 1000;
+  const date = new Date(value);
+  if (date.toUTCString() === value) return Math.max(0, date.getTime() - Date.now());
+}
+
+export function readProviderThrottle(headers: IncomingHttpHeaders, body: string): ProviderThrottle {
+  let error: { code?: unknown; type?: unknown } | undefined;
+  try { error = JSON.parse(body)?.error; } catch { /* A bare HTTP 429 has no proven cause. */ }
+  const safeSignal = (value: unknown) => typeof value === 'string' && (quotaSignals.has(value) || rateSignals.has(value))
+    ? value : undefined;
+  const providerCode = safeSignal(error?.code);
+  const providerType = safeSignal(error?.type);
+  const signals = [providerCode ?? '', providerType ?? ''];
+  const quota = signals.some(value => quotaSignals.has(value));
+  const rate = signals.some(value => rateSignals.has(value));
+  const category = quota === rate ? 'provider_http_429' : quota ? 'provider_quota' : 'provider_rate_limit';
+  const delay = retryAfterMs(headers['retry-after']);
+  const rateLimit: Record<string, string> = {};
+  for (const name of rateLimitHeaders) {
+    const value = headers[name];
+    if (typeof value !== 'string') continue;
+    const count = /^\d{1,12}$/.test(value);
+    const duration = /^(?:\d{1,4}(?:\.\d{1,3})?[hms]){1,3}$/.test(value);
+    if (count || (name.includes('-reset-') && duration)) rateLimit[name] = value;
+  }
+  return { status: 429, category, ...(providerCode && { providerCode }), ...(providerType && { providerType }),
+    ...(delay !== undefined && { retryAfterMs: delay }), ...(Object.keys(rateLimit).length && { rateLimit }) };
+}
+
 /** Native HTTPS never follows Location. Response bytes are bounded before parsing. */
 const executeHttps: Execute = (url, options, body, signal) => new Promise((resolve, reject) => {
   const request = httpsRequest(url, { ...options, signal }, response => {
@@ -46,6 +85,10 @@ const executeHttps: Execute = (url, options, body, signal) => new Promise((resol
         chunks.push(chunk);
       }
       const status = response.statusCode ?? 502;
+      if (status === 429) {
+        resolve({ status, body: null, throttle: readProviderThrottle(response.headers, Buffer.concat(chunks).toString('utf8')) });
+        return;
+      }
       if (status < 200 || status >= 300) { resolve({ status, body: null }); return; }
       try { resolve({ status, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) }); }
       catch { reject(new ConnectionError(502, 'AI_UPSTREAM_INVALID')); }
@@ -98,7 +141,9 @@ export class SafeEndpointTransport implements ConnectionTransport {
           ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(payload)) } : {}) },
       }, payload, signal);
       if (result.status >= 300 && result.status < 400) throw blocked();
-      if (JSON.stringify(result.body)?.includes(apiKey)) throw new ConnectionError(502,'AI_UPSTREAM_INVALID');
+      if (JSON.stringify(result.body)?.includes(apiKey) || JSON.stringify(result.throttle)?.includes(apiKey)) {
+        throw new ConnectionError(502,'AI_UPSTREAM_INVALID');
+      }
       return result;
     } catch (error) {
       if (error instanceof ConnectionError) throw error;

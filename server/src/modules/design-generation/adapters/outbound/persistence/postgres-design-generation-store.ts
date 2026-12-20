@@ -814,6 +814,16 @@ class SqlDesignGenerationQueries {
     return row ? mapJobRow(row) : undefined;
   }
 
+  async findLatestAnalysisJob(campaignId: string): Promise<StoredJobRecord | undefined> {
+    const [row] = await this.executor
+      .select()
+      .from(designJobs)
+      .where(and(eq(designJobs.campaignId, campaignId), eq(designJobs.operation, 'ANALYSIS')))
+      .orderBy(desc(designJobs.createdAt), desc(designJobs.id))
+      .limit(1);
+    return row ? mapJobRow(row) : undefined;
+  }
+
   async findPrimaryJobForGeneration(generationId: string): Promise<StoredJobRecord | undefined> {
     const [row] = await this.executor
       .select()
@@ -1776,7 +1786,14 @@ export class PostgresDesignGenerationStore
   extends SqlDesignGenerationQueries
   implements DesignGenerationStore
 {
-  constructor(private readonly database: RecutDatabase) {
+  constructor(
+    private readonly database: RecutDatabase,
+    private readonly analysisClaimScope?: {
+      readonly jobId: string;
+      readonly campaignId: string;
+      readonly expectedAttempt?: number;
+    },
+  ) {
     super(database);
   }
 
@@ -1846,6 +1863,11 @@ export class PostgresDesignGenerationStore
     leaseToken: string,
     leaseExpiresAt: Date,
   ): Promise<StoredJobRecord | undefined> {
+    const scope = this.analysisClaimScope;
+    const scopeFilter = scope ? sql`
+      and ${designJobs.id} = ${scope.jobId} and ${designJobs.campaignId} = ${scope.campaignId}
+      and ${designJobs.operation} = 'ANALYSIS' and ${designJobs.attempt} = ${scope.expectedAttempt ?? 0}
+    ` : sql``;
     return this.database.transaction(async (trx) => {
       const selected = await trx.execute<{ id: string; operation: DesignJobOperation }>(sql`
         select id, operation
@@ -1853,6 +1875,7 @@ export class PostgresDesignGenerationStore
         where ${designJobs.state} = 'QUEUED'
           and (${designJobs.nextRunAt} is null or ${designJobs.nextRunAt} <= ${now})
           and ${designJobs.attempt} < ${designJobs.maxAttempts}
+          ${scopeFilter}
         order by ${designJobs.createdAt} asc
         for update skip locked
         limit 1

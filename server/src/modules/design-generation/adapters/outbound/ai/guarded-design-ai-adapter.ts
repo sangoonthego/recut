@@ -273,6 +273,7 @@ function normalizeCapabilityError(
       error.retryable,
       scrubSecrets(error.message, secrets),
       error.retryAfterMs,
+      error.throttleKind,
     );
   }
   if (error && typeof error === 'object') {

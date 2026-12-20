@@ -540,6 +540,7 @@ export interface DesignGenerationStore {
   findContentVersionWithContext(versionId: string): Promise<ContentVersionExportContext | undefined>;
   findOwnedJob(ownerUserId: string, jobId: string): Promise<StoredJobRecord | undefined>;
   findJobById(jobId: string): Promise<StoredJobRecord | undefined>;
+  findLatestAnalysisJob(campaignId: string): Promise<StoredJobRecord | undefined>;
   findPrimaryJobForGeneration(generationId: string): Promise<StoredJobRecord | undefined>;
   findActiveJobs(campaignId: string): Promise<readonly StoredJobRecord[]>;
   findActiveJobIds(campaignId: string): Promise<readonly string[]>;

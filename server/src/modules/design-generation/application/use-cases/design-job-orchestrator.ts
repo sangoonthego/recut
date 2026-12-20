@@ -24,11 +24,12 @@ import {
   type ReferenceClassification,
 } from '../../domain/model';
 import { aggregateCampaignOutcome } from '../../domain/state-machine';
-import type {
-  DesignAiAttachment,
-  DesignAiAttachmentBinary,
-  DesignAiCapabilitiesPort,
-  ProductUnderstandingResult,
+import {
+  DesignCapabilityError,
+  type DesignAiAttachment,
+  type DesignAiAttachmentBinary,
+  type DesignAiCapabilitiesPort,
+  type ProductUnderstandingResult,
 } from '../ports/ai';
 import type { DesignMediaPort } from '../ports/media';
 import type { DesignJobOrchestratorPort } from '../ports/service';
@@ -261,15 +262,17 @@ function readErrorMeta(error: unknown): {
     }
     if (typeof rec.category === 'string') {
       const cat = rec.category;
+      if (cat === 'RATE_LIMIT') {
+        const kind = error instanceof DesignCapabilityError ? error.throttleKind : undefined;
+        const code = kind === 'local_budget' ? 'DESIGN_BUDGET_EXHAUSTED'
+          : kind === 'provider_quota' || kind === 'provider_http_429' ? 'SERVICE_UNAVAILABLE' : 'RATE_LIMITED';
+        return { code, retryable: rec.retryable === true, outcomeUnknown: false };
+      }
       const invalidOutput =
         cat === 'BAD_OUTPUT' || cat === 'SAFETY' || cat === 'CAPABILITY' || cat === 'INTEGRITY';
       const retryable = !invalidOutput && rec.retryable === true;
       return {
-        code: invalidOutput
-          ? 'DESIGN_CAPABILITY_INVALID_OUTPUT'
-          : cat === 'RATE_LIMIT'
-            ? 'DESIGN_BUDGET_EXHAUSTED'
-            : 'DESIGN_WORKER_UNAVAILABLE',
+        code: invalidOutput ? 'DESIGN_CAPABILITY_INVALID_OUTPUT' : 'DESIGN_WORKER_UNAVAILABLE',
         retryable,
         outcomeUnknown: false,
       };

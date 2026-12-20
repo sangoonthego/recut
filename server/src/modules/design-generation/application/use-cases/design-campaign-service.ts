@@ -2429,7 +2429,22 @@ export class DesignCampaignService implements DesignGenerationService {
     });
 
     const activeJobs = await this.store.findActiveJobs(campaign.id);
-    const activeAnalysisJob = activeJobs.find((job) => job.operation === 'ANALYSIS');
+    let analysisJob = activeJobs.find((job) => job.operation === 'ANALYSIS');
+    if (!analysisJob && campaign.state === 'DRAFT' && liveIdentity.allReady
+        && liveIdentity.digest === campaign.identityDigest && liveIdentity.resolvedMedia.length > 0) {
+      const latestJob = await this.store.findLatestAnalysisJob(campaign.id);
+      if (latestJob && (latestJob.state === 'FAILED_RETRYABLE' || latestJob.state === 'FAILED_FINAL')) {
+        const pinned = await this.store.listPinnedReferences('ANALYSIS', latestJob.id);
+        const primaryId = campaign.primaryMediaId ?? liveIdentity.resolvedMedia[0].id;
+        const sameReferences = pinned.length === liveIdentity.resolvedMedia.length
+          && pinned.every((ref, index) => {
+            const current = liveIdentity.resolvedMedia[index];
+            return ref.mediaId === current.id && ref.sourceSha256 === current.sha256
+              && ref.isPrimary === (current.id === primaryId);
+          });
+        if (sameReferences) analysisJob = latestJob;
+      }
+    }
 
     let generation: StoredGenerationRecord | undefined;
     if (requestedGenerationId !== undefined) {
@@ -2450,7 +2465,7 @@ export class DesignCampaignService implements DesignGenerationService {
       draft: toDraftView(campaign, visualProfile),
       references: readyMedia,
       analysis: latestAnalysis ? toAnalysisView(latestAnalysis) : null,
-      analysisJobId: activeAnalysisJob?.id ?? null,
+      analysisJobId: analysisJob?.id ?? null,
       eligibility,
       activeJobIds: activeJobs.map((job) => job.id),
       generation: deliveryView,
