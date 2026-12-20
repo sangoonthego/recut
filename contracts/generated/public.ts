@@ -2588,7 +2588,7 @@ export interface components {
             productName: string | null;
             brand: string | null;
             /** @enum {string} */
-            status: "draft" | "in-progress" | "completed" | "archived";
+            status: "draft" | "in-progress" | "completed" | "archived" | "trashed";
             /** @enum {string} */
             resumeStep: "product" | "direction" | "campaign";
             generationId: string | null;
@@ -2599,6 +2599,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
             } | null;
+            deletedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2611,7 +2612,7 @@ export interface components {
         DesignWorkspaceQuery: {
             q?: string;
             /** @enum {string} */
-            status?: "active" | "draft" | "in-progress" | "completed" | "archived";
+            status?: "active" | "draft" | "in-progress" | "completed" | "archived" | "trashed";
             /** @enum {string} */
             sort?: "recent" | "oldest" | "name-asc" | "name-desc";
             cursor?: string;
@@ -2625,6 +2626,7 @@ export interface components {
             name?: string;
             description?: string;
             archived?: boolean;
+            deleted?: boolean;
         };
         DesignWorkspaceRevision: {
             expectedRevision: number;

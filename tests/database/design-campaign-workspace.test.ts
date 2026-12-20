@@ -124,12 +124,73 @@ describe('Campaign Workspace — authenticated API and isolated PostgreSQL', () 
     assert.equal((await runtime!.app.inject({ method: 'GET', url: record, headers })).json().description, 'Đã chỉnh sửa');
     const archived = await update({ expectedRevision: edited.json().revision, archived: true });
     assert.equal(archived.statusCode, 200, archived.body);
+    assert.equal(archived.json().status, 'archived');
+    assert.equal(archived.json().deletedAt, null);
     assert.equal((await list()).json().items.some((row: { id: string }) => row.id === item.id), false);
     assert.equal((await list('?status=archived')).json().items[0].id, item.id);
     const restored = await update({ expectedRevision: archived.json().revision, archived: false });
     assert.equal(restored.json().status, 'draft');
-    assert.equal((await update({ expectedRevision: restored.json().revision }, 'DELETE')).statusCode, 200);
+
+    // DEL01, DEL03–06, DEL11–15, DEL19: Distinct soft-delete into Trash + mutation guard + restore
+    const deleted = await update({ expectedRevision: restored.json().revision }, 'DELETE');
+    assert.equal(deleted.statusCode, 200, deleted.body);
+    assert.equal(deleted.json().status, 'trashed');
+    assert.ok(deleted.json().deletedAt);
     assert.equal((await list()).json().items.some((row: { id: string }) => row.id === item.id), false);
+    assert.equal((await list('?status=archived')).json().items.some((row: { id: string }) => row.id === item.id), false);
+    assert.equal((await list('?status=trashed')).json().items.some((row: { id: string }) => row.id === item.id), true);
+    assert.equal((await list('?status=trashed&q=' + encodeURIComponent('Đổi tên'))).json().items[0].id, item.id);
+    // DEL14: Duplicate soft-delete at current revision is idempotently safe
+    const dupDelete = await update({ expectedRevision: deleted.json().revision }, 'DELETE');
+    assert.equal(dupDelete.statusCode, 200, dupDelete.body);
+    assert.equal(dupDelete.json().status, 'trashed');
+    // DEL11: Trashed campaigns reject ordinary creative reads/mutations and metadata edits
+    assert.equal((await update({ expectedRevision: deleted.json().revision, name: 'Blocked' })).statusCode, 422);
+    assert.equal((await runtime!.app.inject({ method: 'GET', url: '/api/v1/projects/' + item.projectId + '/design-campaign', headers })).statusCode, 404);
+    assert.equal((await runtime!.app.inject({
+      method: 'PUT', url: '/api/v1/projects/' + item.projectId + '/product', headers,
+      payload: { name: 'Blocked', brand: 'Blocked', category: 'Skincare', description: 'Blocked' },
+    })).statusCode, 404);
+    assert.equal((await runtime!.app.inject({
+      method: 'PATCH', url: collection + '/' + item.id, headers,
+      payload: { expectedRevision: deleted.json().revision, title: 'Blocked' },
+    })).statusCode, 404);
+    // DEL08–09: Foreign user cannot restore trashed campaign
+    assert.equal((await runtime!.app.inject({
+      method: 'PATCH', url: record, headers: foreignHeaders,
+      payload: { expectedRevision: deleted.json().revision, deleted: false },
+    })).statusCode, 404);
+    // DEL06: Restore active campaign from Trash returns to draft
+    const restoredFromTrash = await update({ expectedRevision: deleted.json().revision, deleted: false });
+    assert.equal(restoredFromTrash.statusCode, 200, restoredFromTrash.body);
+    assert.equal(restoredFromTrash.json().status, 'draft');
+    assert.equal(restoredFromTrash.json().deletedAt, null);
+    assert.equal((await list('?status=trashed')).json().items.some((row: { id: string }) => row.id === item.id), false);
+    assert.equal((await list()).json().items.some((row: { id: string }) => row.id === item.id), true);
+
+    // DEL07: Delete an ARCHIVED campaign -> appears in Trash (not Archived) -> Restore returns to ARCHIVED
+    const archivedAgain = await update({ expectedRevision: restoredFromTrash.json().revision, archived: true });
+    assert.equal(archivedAgain.json().status, 'archived');
+    const trashedArchived = await update({ expectedRevision: archivedAgain.json().revision }, 'DELETE');
+    assert.equal(trashedArchived.statusCode, 200);
+    assert.equal(trashedArchived.json().status, 'trashed');
+    assert.equal((await list('?status=archived')).json().items.some((row: { id: string }) => row.id === item.id), false);
+    const restoredToArchived = await update({ expectedRevision: trashedArchived.json().revision, deleted: false });
+    assert.equal(restoredToArchived.statusCode, 200);
+    assert.equal(restoredToArchived.json().status, 'archived');
+    assert.equal((await list('?status=archived')).json().items.some((row: { id: string }) => row.id === item.id), true);
+
+    // DEL10: Active job blocks soft delete with 409 DESIGN_JOB_ACTIVE
+    const activeAgain = await update({ expectedRevision: restoredToArchived.json().revision, archived: false });
+    assert.equal(activeAgain.statusCode, 200);
+    await database!.pool.query(
+      `insert into design_jobs (id, campaign_id, operation, state, attempt, max_attempts, revision, simulated, created_at, updated_at)
+       values ($1, $2, 'ANALYSIS', 'RUNNING', 1, 3, 1, true, now(), now())`,
+      [randomUUID(), item.id],
+    );
+    const blockedByJob = await update({ expectedRevision: activeAgain.json().revision }, 'DELETE');
+    assert.equal(blockedByJob.statusCode, 409, blockedByJob.body);
+    assert.equal(blockedByJob.json().code, 'DESIGN_JOB_ACTIVE');
     assert.equal((await database!.pool.query('select id from design_campaigns where id = $1', [item.id])).rowCount, 1);
   });
 });

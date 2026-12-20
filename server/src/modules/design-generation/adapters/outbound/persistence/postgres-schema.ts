@@ -44,10 +44,13 @@ export const designCampaigns = pgTable('design_campaigns', {
   approvedVisualProfileId: uuid('approved_visual_profile_id')
     .references((): AnyPgColumn => designVisualProfiles.id, { onDelete: 'restrict' }),
   identityDigest: char('identity_digest', { length: 64 }).notNull(),
+  deletedAt: timestampUtc('deleted_at'),
+  deletedBy: uuid('deleted_by').references(() => users.id, { onDelete: 'restrict' }),
   createdAt: timestampUtc('created_at').notNull(),
   updatedAt: timestampUtc('updated_at').notNull(),
 }, (table) => [
   index('design_campaigns_product_id_idx').on(table.productId),
+  index('design_campaigns_deleted_at_idx').on(table.deletedAt),
   check('design_campaigns_revision_check', sql`${table.revision} >= 1`),
   check('design_campaigns_state_check', sql`${table.state} IN ('DRAFT', 'READY')`),
   check('design_campaigns_title_check', sql`char_length(${table.title}) BETWEEN 1 AND 120`),
@@ -56,6 +59,7 @@ export const designCampaigns = pgTable('design_campaigns', {
   check('design_campaigns_identity_digest_check', sql`${table.identityDigest} ~ '^[a-f0-9]{64}$'`),
   check('design_campaigns_approval_pair_check', sql`(${table.approvedProfileId} IS NULL) = (${table.approvedVisualProfileId} IS NULL)`),
   check('design_campaigns_ready_requires_approval_check', sql`${table.state} <> 'READY' OR (${table.approvedProfileId} IS NOT NULL AND ${table.approvedVisualProfileId} IS NOT NULL)`),
+  check('design_campaigns_deleted_pair_check', sql`(${table.deletedAt} IS NULL) = (${table.deletedBy} IS NULL)`),
 ]);
 
 export const designAnalyses = pgTable('design_analyses', {

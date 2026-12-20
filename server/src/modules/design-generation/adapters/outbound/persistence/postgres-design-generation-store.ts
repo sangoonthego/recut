@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, lte, max, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, max, or, sql } from 'drizzle-orm';
 import type { RecutDatabase } from '../../../../../infrastructure/database/client';
 import {
   assets,
@@ -70,6 +70,7 @@ import {
   designReviewEvents,
   designVisualProfiles,
 } from './postgres-schema';
+import { hasDesignCampaignSoftDeleteSchema } from './postgres-campaign-workspace';
 
 type Transaction = Parameters<Parameters<RecutDatabase['transaction']>[0]>[0];
 type Executor = RecutDatabase | Transaction;
@@ -119,8 +120,29 @@ function initialStageForOperation(operation: DesignJobOperation): DesignJobStage
   }
 }
 
+const CAMPAIGN_BASE_COLUMNS = {
+  id: designCampaigns.id,
+  projectId: designCampaigns.projectId,
+  productId: designCampaigns.productId,
+  revision: designCampaigns.revision,
+  state: designCampaigns.state,
+  title: designCampaigns.title,
+  referenceIds: designCampaigns.referenceIds,
+  primaryMediaId: designCampaigns.primaryMediaId,
+  settings: designCampaigns.settings,
+  approvedProfileId: designCampaigns.approvedProfileId,
+  approvedVisualProfileId: designCampaigns.approvedVisualProfileId,
+  identityDigest: designCampaigns.identityDigest,
+  createdAt: designCampaigns.createdAt,
+  updatedAt: designCampaigns.updatedAt,
+} as const;
+
+type BaseCampaignRow = Omit<typeof designCampaigns.$inferSelect, 'deletedAt' | 'deletedBy'> & {
+  deletedAt?: Date | null;
+};
+
 function mapCampaignRow(
-  row: typeof designCampaigns.$inferSelect,
+  row: BaseCampaignRow,
   ownerUserId: string,
 ): StoredCampaignRecord {
   return {
@@ -137,6 +159,7 @@ function mapCampaignRow(
     approvedProfileId: row.approvedProfileId,
     approvedVisualProfileId: row.approvedVisualProfileId,
     identityDigest: row.identityDigest,
+    deletedAt: row.deletedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -391,31 +414,49 @@ function mapApprovedProfile(
 }
 
 class SqlDesignGenerationQueries {
-  constructor(protected readonly executor: Executor, private readonly analysisOnly = false) {}
+  constructor(
+    protected readonly executor: Executor,
+    private readonly analysisOnly = false,
+    protected readonly softDeleteReady: () => Promise<boolean> = () => Promise.resolve(false),
+  ) {}
 
   async findCampaignByProject(ownerUserId: string, projectId: string): Promise<StoredCampaignRecord | undefined> {
+    const useSoftDelete = await this.softDeleteReady();
     const [row] = await this.executor
-      .select({ campaign: designCampaigns, ownerUserId: projects.ownerUserId })
+      .select({ campaign: CAMPAIGN_BASE_COLUMNS, ownerUserId: projects.ownerUserId })
       .from(designCampaigns)
       .innerJoin(projects, eq(projects.id, designCampaigns.projectId))
-      .where(and(eq(designCampaigns.projectId, projectId), eq(projects.ownerUserId, ownerUserId)))
+      .where(
+        and(
+          eq(designCampaigns.projectId, projectId),
+          eq(projects.ownerUserId, ownerUserId),
+          useSoftDelete ? isNull(designCampaigns.deletedAt) : undefined,
+        ),
+      )
       .limit(1);
     return row ? mapCampaignRow(row.campaign, row.ownerUserId) : undefined;
   }
 
   async findOwnedCampaign(ownerUserId: string, campaignId: string): Promise<StoredCampaignRecord | undefined> {
+    const useSoftDelete = await this.softDeleteReady();
     const [row] = await this.executor
-      .select({ campaign: designCampaigns, ownerUserId: projects.ownerUserId })
+      .select({ campaign: CAMPAIGN_BASE_COLUMNS, ownerUserId: projects.ownerUserId })
       .from(designCampaigns)
       .innerJoin(projects, eq(projects.id, designCampaigns.projectId))
-      .where(and(eq(designCampaigns.id, campaignId), eq(projects.ownerUserId, ownerUserId)))
+      .where(
+        and(
+          eq(designCampaigns.id, campaignId),
+          eq(projects.ownerUserId, ownerUserId),
+          useSoftDelete ? isNull(designCampaigns.deletedAt) : undefined,
+        ),
+      )
       .limit(1);
     return row ? mapCampaignRow(row.campaign, row.ownerUserId) : undefined;
   }
 
   async findCampaignById(campaignId: string): Promise<StoredCampaignRecord | undefined> {
     const [row] = await this.executor
-      .select({ campaign: designCampaigns, ownerUserId: projects.ownerUserId })
+      .select({ campaign: CAMPAIGN_BASE_COLUMNS, ownerUserId: projects.ownerUserId })
       .from(designCampaigns)
       .innerJoin(projects, eq(projects.id, designCampaigns.projectId))
       .where(eq(designCampaigns.id, campaignId))
@@ -929,8 +970,11 @@ class SqlDesignGenerationTransaction
   extends SqlDesignGenerationQueries
   implements DesignGenerationTransaction
 {
-  constructor(private readonly trx: Transaction) {
-    super(trx);
+  constructor(
+    private readonly trx: Transaction,
+    softDeleteReady: () => Promise<boolean> = () => Promise.resolve(false),
+  ) {
+    super(trx, false, softDeleteReady);
   }
 
   async lockOwnedProject(ownerUserId: string, projectId: string): Promise<{ readonly id: string } | undefined> {
@@ -946,18 +990,21 @@ class SqlDesignGenerationTransaction
     ownerUserId: string,
     campaignId: string,
   ): Promise<StoredCampaignRecord | undefined> {
+    const useSoftDelete = await this.softDeleteReady();
+    const activeDeleteGuard = useSoftDelete ? sql`and dc.deleted_at is null` : sql``;
     const result = await this.trx.execute<{ id: string; owner_user_id: string }>(sql`
       select dc.id, p.owner_user_id
       from ${designCampaigns} dc
       inner join ${projects} p on p.id = dc.project_id
       where dc.id = ${campaignId} and p.owner_user_id = ${ownerUserId}
         and p.status is distinct from 'ARCHIVED'
+        ${activeDeleteGuard}
       for update of dc
     `);
     const locked = result.rows[0];
     if (!locked) return undefined;
     const [row] = await this.trx
-      .select()
+      .select(CAMPAIGN_BASE_COLUMNS)
       .from(designCampaigns)
       .where(eq(designCampaigns.id, locked.id))
       .limit(1);
@@ -1041,22 +1088,41 @@ class SqlDesignGenerationTransaction
   }
 
   async insertCampaign(campaign: StoredCampaignRecord): Promise<void> {
-    await this.trx.insert(designCampaigns).values({
-      id: campaign.id,
-      projectId: campaign.projectId,
-      productId: campaign.productId,
-      revision: campaign.revision,
-      state: campaign.state,
-      title: campaign.title,
-      referenceIds: [...campaign.referenceIds],
-      primaryMediaId: campaign.primaryMediaId,
-      settings: campaign.settings as unknown as Record<string, unknown>,
-      approvedProfileId: campaign.approvedProfileId,
-      approvedVisualProfileId: campaign.approvedVisualProfileId,
-      identityDigest: campaign.identityDigest,
-      createdAt: campaign.createdAt,
-      updatedAt: campaign.updatedAt,
-    });
+    const useSoftDelete = await this.softDeleteReady();
+    if (useSoftDelete) {
+      await this.trx.insert(designCampaigns).values({
+        id: campaign.id,
+        projectId: campaign.projectId,
+        productId: campaign.productId,
+        revision: campaign.revision,
+        state: campaign.state,
+        title: campaign.title,
+        referenceIds: [...campaign.referenceIds],
+        primaryMediaId: campaign.primaryMediaId,
+        settings: campaign.settings as unknown as Record<string, unknown>,
+        approvedProfileId: campaign.approvedProfileId,
+        approvedVisualProfileId: campaign.approvedVisualProfileId,
+        identityDigest: campaign.identityDigest,
+        createdAt: campaign.createdAt,
+        updatedAt: campaign.updatedAt,
+      });
+      return;
+    }
+    await this.trx.execute(sql`
+      insert into design_campaigns (
+        id, project_id, product_id, revision, state, title,
+        reference_ids, primary_media_id, settings,
+        approved_profile_id, approved_visual_profile_id,
+        identity_digest, created_at, updated_at
+      ) values (
+        ${campaign.id}::uuid, ${campaign.projectId}::uuid, ${campaign.productId}::uuid,
+        ${campaign.revision}, ${campaign.state}, ${campaign.title},
+        ${JSON.stringify([...campaign.referenceIds])}::jsonb, ${campaign.primaryMediaId}::uuid,
+        ${JSON.stringify(campaign.settings)}::jsonb,
+        ${campaign.approvedProfileId}::uuid, ${campaign.approvedVisualProfileId}::uuid,
+        ${campaign.identityDigest}, ${campaign.createdAt}, ${campaign.updatedAt}
+      )
+    `);
   }
 
   private async lockSourceMedia(mediaIds: readonly string[]): Promise<void> {
@@ -1502,12 +1568,15 @@ class SqlDesignGenerationTransaction
   }
 
   async lockOwnedJob(ownerUserId: string, jobId: string): Promise<StoredJobRecord | undefined> {
+    const useSoftDelete = await this.softDeleteReady();
+    const activeDeleteGuard = useSoftDelete ? sql`and dc.deleted_at is null` : sql``;
     const result = await this.trx.execute<{ id: string }>(sql`
       select j.id
       from ${designJobs} j
       inner join ${designCampaigns} dc on dc.id = j.campaign_id
       inner join ${projects} p on p.id = dc.project_id
       where j.id = ${jobId} and p.owner_user_id = ${ownerUserId}
+        ${activeDeleteGuard}
       for update of j
     `);
     const locked = result.rows[0];
@@ -1810,7 +1879,7 @@ export class PostgresDesignGenerationStore
     },
     private readonly restrictClaimsToAnalysis = false,
   ) {
-    super(database, restrictClaimsToAnalysis);
+    super(database, restrictClaimsToAnalysis, () => hasDesignCampaignSoftDeleteSchema(database));
   }
 
   async insertPendingDesignAsset(input: {
@@ -1923,6 +1992,7 @@ export class PostgresDesignGenerationStore
   }
 
   async transaction<T>(work: (tx: DesignGenerationTransaction) => Promise<T>): Promise<T> {
-    return this.database.transaction(async (trx) => work(new SqlDesignGenerationTransaction(trx)));
+    return this.database.transaction(async (trx) =>
+      work(new SqlDesignGenerationTransaction(trx, () => hasDesignCampaignSoftDeleteSchema(this.database))));
   }
 }

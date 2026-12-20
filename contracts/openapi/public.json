@@ -12100,7 +12100,8 @@
               "draft",
               "in-progress",
               "completed",
-              "archived"
+              "archived",
+              "trashed"
             ]
           },
           "resumeStep": {
@@ -12154,6 +12155,17 @@
               }
             ]
           },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -12175,6 +12187,7 @@
           "generationId",
           "revision",
           "thumbnail",
+          "deletedAt",
           "createdAt",
           "updatedAt"
         ]
@@ -12222,7 +12235,8 @@
               "draft",
               "in-progress",
               "completed",
-              "archived"
+              "archived",
+              "trashed"
             ]
           },
           "sort": {
@@ -12279,6 +12293,9 @@
             "maxLength": 2000
           },
           "archived": {
+            "type": "boolean"
+          },
+          "deleted": {
             "type": "boolean"
           }
         },

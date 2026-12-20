@@ -258,14 +258,36 @@ function unreferencedNonReady(assetId: string) {
   );
 }
 
+const pmSoftDeleteColCache = new WeakMap<RecutDatabase, Promise<boolean>>();
+function hasCampaignSoftDelete(database: RecutDatabase): Promise<boolean> {
+  let cached = pmSoftDeleteColCache.get(database);
+  if (!cached) {
+    cached = database.execute<{ exists: boolean }>(sql`
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'design_campaigns' and column_name = 'deleted_at'
+      ) as exists
+    `).then(r => Boolean(r.rows[0]?.exists)).catch(() => false);
+    pmSoftDeleteColCache.set(database, cached);
+  }
+  return cached;
+}
+
 /** PostgreSQL adapter for the product media port. Ownership is enforced through the project join. */
 export class PostgresProductMediaStore implements ProductMediaStore {
   constructor(private readonly database: RecutDatabase) {}
 
   async findOwnedProduct(ownerUserId: string, projectId: string): Promise<ProductRecord | undefined> {
+    const checkSoftDelete = await hasCampaignSoftDelete(this.database);
     const [row] = await this.database.select({ product: products }).from(products)
       .innerJoin(projects, eq(projects.id, products.projectId))
-      .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).limit(1);
+      .where(and(
+        eq(projects.id, projectId),
+        eq(projects.ownerUserId, ownerUserId),
+        checkSoftDelete
+          ? sql`not exists (select 1 from design_campaigns dc where dc.project_id = ${projects.id} and dc.deleted_at is not null)`
+          : undefined,
+      )).limit(1);
     return row ? toProduct(row.product) : undefined;
   }
 

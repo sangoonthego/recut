@@ -542,11 +542,11 @@
       "definitions": {},
       "components": {
         "public": {
-          "DesignWorkspaceItem": "ab4d75ca3420bfee9ab0a8b7faa535f2e43a342fcf9908fd247dfbf3f1427b29",
+          "DesignWorkspaceItem": "9f7ea1761558973c7bf583f09ef6da4aee12e3ecbaacc9d599617f58c961619e",
           "DesignWorkspaceList": "4e00baaa0351fbe14c192eb0216f5a74041e3887a1056c386ebde26708dade6a",
-          "DesignWorkspaceQuery": "fd5af353d0cc15c31cac44cfd1dd7d88423265850537b00cca43b8108b7afb34",
+          "DesignWorkspaceQuery": "049ee1e5fbbc6c9e6f9788b0029d96a3157ccef0695b658baa76ea7912935203",
           "DesignWorkspaceCreate": "ad1ce9822d0904c1bc601fdd62206d9cf20bccfad611dceb53cb255c88c20e6b",
-          "DesignWorkspaceUpdate": "e118d43b42d99ad5dec03c0f043a16727148edf3d630f02b62b7ea8c141af6ad",
+          "DesignWorkspaceUpdate": "cfaca4598d8112628fecae6f1c2e6f57e7acd90720e9d05ef5a8b424ae86aad6",
           "DesignWorkspaceRevision": "6633ce429e0ebe84970975adbc9360bd2bf5951b2c411318ea8e1df94a1c5828"
         },
         "internal": {}

@@ -40,6 +40,7 @@ export interface StoredCampaignRecord {
   readonly approvedProfileId: string | null;
   readonly approvedVisualProfileId: string | null;
   readonly identityDigest: string;
+  readonly deletedAt?: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

@@ -122,6 +122,21 @@ async function ownedProject(executor: Executor, projectId: string, ownerUserId: 
   return row;
 }
 
+const softDeleteColCache = new WeakMap<RecutDatabase, Promise<boolean>>();
+function hasDesignSoftDeleteColumn(database: RecutDatabase): Promise<boolean> {
+  let cached = softDeleteColCache.get(database);
+  if (!cached) {
+    cached = database.execute<{ exists: boolean }>(sql`
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'design_campaigns' and column_name = 'deleted_at'
+      ) as exists
+    `).then(r => Boolean(r.rows[0]?.exists)).catch(() => false);
+    softDeleteColCache.set(database, cached);
+  }
+  return cached;
+}
+
 export class PostgresProductProfileRepository implements ProductProfileRepository {
   constructor(private readonly database: RecutDatabase,
     private readonly scriptWorkActive: (tx: Transaction, projectId: string) => Promise<boolean> = async () => false,
@@ -134,9 +149,17 @@ export class PostgresProductProfileRepository implements ProductProfileRepositor
   }
 
   async putProduct(projectId: string, ownerUserId: string, input: PublicDto['ProductInput']) {
+    const checkSoftDelete = await hasDesignSoftDeleteColumn(this.database);
     return this.database.transaction(async (transaction) => {
       const [project] = await transaction.select({ id: projects.id }).from(projects)
-        .where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId), sql`${projects.status} is distinct from 'ARCHIVED'`))
+        .where(and(
+          eq(projects.id, projectId),
+          eq(projects.ownerUserId, ownerUserId),
+          sql`${projects.status} is distinct from 'ARCHIVED'`,
+          checkSoftDelete
+            ? sql`not exists (select 1 from design_campaigns dc where dc.project_id = ${projects.id} and dc.deleted_at is not null)`
+            : undefined,
+        ))
         .for('update');
       if (!project) return undefined;
       const createdAt = sql`statement_timestamp()`;

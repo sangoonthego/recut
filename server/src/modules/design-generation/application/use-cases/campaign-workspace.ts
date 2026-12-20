@@ -1,7 +1,7 @@
 import { canonicalDigest } from '../../domain/digests';
 import { DesignDomainError } from '../../domain/model';
 
-export type WorkspaceStatus = 'draft' | 'in-progress' | 'completed' | 'archived';
+export type WorkspaceStatus = 'draft' | 'in-progress' | 'completed' | 'archived' | 'trashed';
 export type WorkspaceSort = 'recent' | 'oldest' | 'name-asc' | 'name-desc';
 
 export interface WorkspaceCampaign {
@@ -16,6 +16,7 @@ export interface WorkspaceCampaign {
   generationId: string | null;
   revision: number;
   thumbnail: { kind: 'artifact' | 'reference'; id: string } | null;
+  deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -37,6 +38,7 @@ export interface WorkspaceUpdate {
   name?: string;
   description?: string;
   archived?: boolean;
+  deleted?: boolean;
 }
 
 interface WorkspaceCursor {
@@ -108,12 +110,15 @@ export class CampaignWorkspaceService {
   }
 
   update(owner: string, campaignId: string, input: WorkspaceUpdate) {
+    if (input.archived !== undefined && input.deleted !== undefined) {
+      throw new DesignDomainError('VALIDATION_ERROR', 'Archive and delete transitions cannot be combined in one request.');
+    }
     return this.repository.update(owner, campaignId, {
       ...input, name: input.name === undefined ? undefined : normalizeTitle(input.name), description: input.description?.trim(),
     });
   }
 
   remove(owner: string, campaignId: string, expectedRevision: number) {
-    return this.update(owner, campaignId, { expectedRevision, archived: true });
+    return this.update(owner, campaignId, { expectedRevision, deleted: true });
   }
 }
