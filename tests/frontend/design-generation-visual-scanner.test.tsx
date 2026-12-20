@@ -63,13 +63,13 @@ describe('RECUT-DG-UX-02 Visual Intelligence Scanner', () => {
       expect(state.subNotice).toContain('đang chờ');
     });
 
-    it('maps RUNNING with active scanning enabled, cancel enabled, and truthful reference count', () => {
+    it('maps RUNNING with active scanning enabled, cancel enabled, and truthful representative-image copy', () => {
       const state = deriveScannerPresentation({ job: makeJob('RUNNING'), referenceCount: 3 });
       expect(state.mode).toBe('RUNNING');
       expect(state.animateScan).toBe(true);
       expect(state.canCancel).toBe(true);
-      expect(state.statusTitle).toBe('Đang phân tích…');
-      expect(state.statusBarText).toBe('Đang phân tích 3 ảnh tham chiếu…');
+      expect(state.statusTitle).toBe('Đang phân tích ảnh đại diện…');
+      expect(state.statusBarText).toBe('Đang phân tích ảnh đại diện từ 3 ảnh tham chiếu…');
       expect(state.subNotice).toBeNull();
     });
 
@@ -125,7 +125,8 @@ describe('RECUT-DG-UX-02 Visual Intelligence Scanner', () => {
 
       // Mandatory anti-fabrication assertions (Section 9)
       const fullText = scanner.textContent ?? '';
-      expect(fullText).toContain('Đang phân tích 3 ảnh tham chiếu…');
+      expect(fullText).toContain('Đang phân tích ảnh đại diện');
+      expect(fullText).toContain('Đang phân tích ảnh đại diện từ 3 ảnh tham chiếu…');
       expect(fullText).not.toMatch(/\b1\/3\b|\b2\/3\b|\b3\/3\b/);
       expect(fullText).not.toMatch(/\d+%/);
       expect(fullText).not.toContain('Còn khoảng');
@@ -141,7 +142,9 @@ describe('RECUT-DG-UX-02 Visual Intelligence Scanner', () => {
           <VisualIntelligenceScanner references={makeRefs(count)} job={makeJob('RUNNING')} />,
         );
         expect(screen.getByTestId('scanner-status-text').textContent).toBe(
-          `Đang phân tích ${count} ảnh tham chiếu…`,
+          count > 2
+            ? `Đang phân tích ảnh đại diện từ ${count} ảnh tham chiếu…`
+            : `Đang phân tích ${count} ảnh tham chiếu…`,
         );
         expect(screen.getAllByTestId(/^scanner-beam-/)).toHaveLength(count);
         unmount();

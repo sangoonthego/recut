@@ -301,6 +301,17 @@ function createUnifiedBridgeHarness(options: {
     async readDesignCampaign() {
       return buildView();
     },
+    async readDesignProductIntelligence(_uid, campaignId, analysisId) {
+      return {
+        schemaVersion: 'product-intelligence.v1',
+        campaignId,
+        analysisId,
+        productIdentity: null,
+        visualDna: null,
+        fidelityConstraints: null,
+        photographyIntelligence: null,
+      };
+    },
     async updateDesignDraft(_uid, _cid, input) {
       draft = {
         ...draft,

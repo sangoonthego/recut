@@ -172,7 +172,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
 
     state = 'RUNNING';
     revision++;
-    await waitFor(() => expect(screen.getByTestId('visual-intelligence-scanner')).toHaveTextContent('Đang phân tích…'), { timeout: 3500 });
+    await waitFor(() => expect(screen.getByTestId('visual-intelligence-scanner')).toHaveTextContent('Đang phân tích ảnh đại diện…'), { timeout: 3500 });
     state = 'FAILED_FINAL';
     revision++;
     await screen.findByText(/Hãy kiểm tra thông tin và ảnh trước khi phân tích lại/, {}, { timeout: 3500 });
