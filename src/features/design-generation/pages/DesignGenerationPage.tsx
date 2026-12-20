@@ -146,6 +146,15 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   if (live.isBackendMode && live.isHydrating && !live.campaign) {
     return <p className="p-6" role="status">Đang tải chiến dịch…</p>;
   }
+  if (live.isBackendMode && live.approvedProfileLoading) {
+    return <p className="p-6" role="status">Đang tải hồ sơ đã xác nhận…</p>;
+  }
+  if (live.isBackendMode && live.approvedProfileUnavailable) {
+    return <div className="space-y-3 p-6" role="alert">
+      <p>Không thể tải hồ sơ đã xác nhận.</p>
+      <Button onClick={() => void live.reload()}>Tải lại</Button>
+    </div>;
+  }
   if (live.isBackendMode && live.ids.projectId && !live.campaign && live.liveError) {
     return <div className="space-y-3 p-6" role="alert">{live.liveError}
       <Button onClick={() => void live.reload()}>Tải lại</Button>
@@ -186,6 +195,16 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     navigate(live.link(target));
   };
 
+  const retryableAnalysis = live.analysisJob?.state === 'FAILED_RETRYABLE'
+    && live.analysisJob.id === live.campaign?.analysisJobId
+    && live.analysisJob.error?.retryable !== false && !live.onHold && live.canRetrySavedAnalysis
+    && !live.analysis && !live.ready ? live.analysisJob : null;
+  const runProductAnalysis = () => {
+    if (live.isAnalysisJobLoading || isRunning(live.analysisJob)) return;
+    if (retryableAnalysis) void live.changeJob(retryableAnalysis, true);
+    else void live.analyze();
+  };
+
   const handleContinueFromProduct = () => {
     if (!productValidation.canContinue) {
       setShowProductValidation(true);
@@ -198,7 +217,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       return;
     }
     if (live.ready) navigate(live.link('direction'));
-    else if (!live.analysis) void live.analyze();
+    else if (!live.analysis) runProductAnalysis();
     else void live.confirm().then(ok => { if (ok) navigate(live.link('direction')); });
   };
 
@@ -288,8 +307,9 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
             live.isBackendMode
               ? {
                   isBackendMode: true,
-                  busy: live.busy || isRunning(live.analysisJob) || live.onHold,
-                  onAnalyze: () => void live.analyze(),
+                  busy: live.busy || isRunning(live.analysisJob) || live.onHold || live.isAnalysisJobLoading,
+                  onAnalyze: runProductAnalysis,
+                  analyzeLabel: retryableAnalysis ? 'Thử lại phân tích' : undefined,
                   onReviseProfile: live.reviseProfile,
                   onApplyChangesAndReanalyze: live.applyChangesAndReanalyze,
                   onDismissReanalysisRequirement: live.clearReanalysisRequirement,
@@ -309,7 +329,8 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                     || live.analysisJob?.state === 'FAILED_FINAL',
                   ),
                   editedSinceConfirm: Boolean(live.edited && live.campaign?.draft.profile),
-                  actionLabel: live.ready ? 'Tiếp tục chọn phong cách' : live.analysis ? 'Xác nhận và tiếp tục' : 'Phân tích sản phẩm',
+                  actionLabel: live.ready ? 'Tiếp tục chọn phong cách' : live.analysis ? 'Xác nhận và tiếp tục'
+                    : retryableAnalysis ? 'Thử lại phân tích' : 'Phân tích sản phẩm',
                   scanner: showAnalysisScanner ? (
                     <VisualIntelligenceScanner
                       references={references}
@@ -425,13 +446,14 @@ function JobActions({ live, analysis = false }: { live: ReturnType<typeof useDes
         {hold
           ? 'Chưa xác định được kết quả xử lý. Dữ liệu dự án vẫn an toàn — hãy liên hệ người vận hành kiểm tra trước khi tạo lại.'
           : analysis
-            ? 'Không thể hoàn tất phân tích sản phẩm lúc này. Ảnh và thông tin bạn nhập vẫn được giữ nguyên — bạn có thể bấm thử lại.'
+            ? job.state === 'FAILED_RETRYABLE'
+              ? 'Phân tích chưa hoàn tất. Ảnh và thông tin sản phẩm đã lưu vẫn được giữ.'
+              : 'Phân tích không hoàn tất và tác vụ này đã kết thúc. Hãy kiểm tra thông tin và ảnh trước khi phân tích lại.'
             : 'Quá trình tạo bộ ảnh chưa hoàn tất. Thông tin sản phẩm và cài đặt phong cách vẫn được lưu.'}
       </p>
     )}
-    <div className="flex flex-wrap gap-2">
-      {job.state === 'FAILED_RETRYABLE' && !hold && job.error?.retryable !== false &&
-        <Button size="sm" variant="outline" disabled={live.busy} onClick={() => void live.changeJob(job, true)}>Thử lại tác vụ</Button>}
-    </div>
+    {!analysis && job.state === 'FAILED_RETRYABLE' && !hold && job.error?.retryable !== false && (
+      <Button size="sm" variant="outline" disabled={live.busy} onClick={() => void live.changeJob(job, true)}>Thử lại tác vụ</Button>
+    )}
   </div>;
 }

@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PublicApiError } from '@/api/client';
 import { createReplayKeys, designMessage } from '../services/live/commands';
 
-export function useLiveCommand(refresh: () => Promise<void>) {
+export function useLiveCommand(refresh: () => Promise<void>, step?: string) {
+  const scope = useMemo(() => ({ step }), [step]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ scope: typeof scope; message: string } | null>(null);
+  const setError = useCallback((message: string | null) => {
+    setFailure(message ? { scope, message } : null);
+  }, [scope]);
   const request = useRef<AbortController>();
   const [replay] = useState(createReplayKeys);
-  const [conflict, setConflict] = useState(false);
+  const [conflictScope, setConflictScope] = useState<typeof scope | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  const run = useCallback(async <T,>(action: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(action: (signal: AbortSignal) => Promise<T>, failureContext?: string): Promise<T | undefined> => {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -21,9 +25,10 @@ export function useLiveCommand(refresh: () => Promise<void>) {
       return result;
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(designMessage(cause));
+        const detail = designMessage(cause);
+        setError(failureContext ? `${failureContext} ${detail}` : detail);
         if (cause instanceof PublicApiError && cause.status === 409) {
-          setConflict(true);
+          setConflictScope(scope);
           await refresh();
         }
       }
@@ -31,6 +36,9 @@ export function useLiveCommand(refresh: () => Promise<void>) {
       request.current = undefined;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, [refresh]);
-  return { run, replay, busy, error, setError, conflict, clearConflict: () => setConflict(false) };
+  }, [refresh, scope, setError]);
+  return {
+    run, replay, busy, error: failure?.scope === scope ? failure.message : null, setError,
+    conflict: conflictScope === scope, clearConflict: () => setConflictScope(null),
+  };
 }

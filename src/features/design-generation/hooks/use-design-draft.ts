@@ -11,7 +11,7 @@ import { validateReferenceFile } from '../model/planner';
 import type { ProductReference } from '../model/types';
 import { designMessage } from '../services/live/commands';
 import {
-  inferCanonicalCategory, mapPersistedProfileToProduct, mapRevisionResultToProduct, resolveConfirmedProductPatch,
+  mapPersistedProfileToProduct, mapRevisionResultToProduct, resolveConfirmedProductPatch,
   type ConfirmedProfileMeta,
 } from '../services/live/profile-sync';
 import {
@@ -74,7 +74,14 @@ export function useDesignDraft(
   const approvedProfile = useQuery({
     queryKey: ['design-generation', subject, projectId, 'product-profile', pinnedProfile?.id ?? null],
     enabled: enabled && Boolean(pinnedProfile?.id),
-    queryFn: ({ signal }) => readDesignProductProfile(pinnedProfile!.id, signal),
+    queryFn: async ({ signal }) => {
+      const profile = await readDesignProductProfile(pinnedProfile!.id, signal);
+      if (profile.id !== pinnedProfile!.id || profile.version !== pinnedProfile!.version
+          || profile.status !== 'approved' || profile.projectId !== projectId) {
+        throw new PublicApiError({ code: 'BAD_RESPONSE' });
+      }
+      return profile;
+    },
     retry: false, staleTime: Infinity,
   });
   useEffect(() => {
@@ -93,27 +100,14 @@ export function useDesignDraft(
     const item = latestProduct.data;
     if (!item || item.id !== campaign?.draft.productId || item.projectId !== projectId ||
         loadedProduct.current || edited || hydratedProfileId.current) return;
-    const isConfirmedDraft = Boolean(campaign?.draft.state === 'READY' && campaign.draft.profile);
-    // When a canonical approved ProductProfile is pinned, wait for GET /product-profiles/{id}
-    // instead of hydrating potentially stale original ProductInput values (fallback only on error).
-    if (isConfirmedDraft && !approvedProfile.isError) return;
+    if (pinnedProfile) return;
     loadedProduct.current = true;
     store.getState().updateProduct({
       name: item.name, brand: item.brand, description: item.description,
       category: item.productType || item.category, benefits: item.benefits ?? [],
-      confirmed: isConfirmedDraft,
-      confirmedAt: campaign?.draft.profile?.confirmedAt,
+      confirmed: false,
     });
-    if (isConfirmedDraft && campaign?.draft.profile) {
-      setConfirmedProfileMeta((prev) => prev?.profileId === campaign.draft.profile!.id ? prev : {
-        profileId: campaign.draft.profile!.id,
-        version: campaign.draft.profile!.version,
-        confirmedAt: campaign.draft.profile!.confirmedAt,
-        canonicalCategory: inferCanonicalCategory(item.category),
-        productType: item.productType?.trim() || null,
-      });
-    }
-  }, [latestProduct.data, approvedProfile.isError, campaign, projectId, store, edited]);
+  }, [latestProduct.data, campaign, pinnedProfile, projectId, store, edited]);
 
   // Hydrate authoritative persisted ProductProfile when returning to Step 1, reloading, or reconciling post-confirm.
   useEffect(() => {
@@ -150,7 +144,10 @@ export function useDesignDraft(
   }, [campaign, states, store]);
 
   const signature = JSON.stringify([product, refs.map(ref => [ref.id, ref.isPrimary])]);
-  const ready = Boolean(campaign?.draft.state === 'READY' && campaign.draft.profile && !edited
+  const reanalysisNeedsReview = Boolean(analyzedInput === signature && campaign?.analysis
+    && analysisJob?.state === 'SUCCEEDED' && analysisJob.analysisId === campaign.analysis.id);
+  const awaitingApprovedProfile = Boolean(pinnedProfile && !edited && confirmedProfileMeta?.profileId !== pinnedProfile.id);
+  const ready = Boolean(campaign && pinnedProfile && !awaitingApprovedProfile && !edited && !reanalysisNeedsReview
     && !campaign.eligibility.assignments.some(item => item.status === 'INELIGIBLE' && item.reason === 'PREVIEW_PENDING'));
   const analysis = campaign?.analysis && !ready &&
     (!analysisJob || (analysisJob.state === 'SUCCEEDED' && analysisJob.analysisId === campaign.analysis.id)) &&
@@ -352,74 +349,81 @@ export function useDesignDraft(
     return { added, rejected };
   };
 
-  const analyze = (productOverride?: typeof product) => run(async signal => {
-    const targetProduct = productOverride ?? store.getState().product;
-    const currentPending = pendingUploadsRef.current.map((item) => item.file);
-    const hasAnyImage = refs.length > 0 || currentPending.length > 0;
-    if (!hasAnyImage || !targetProduct.name.trim() || !targetProduct.brand.trim() || !targetProduct.category.trim()) {
-      setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
-      return;
-    }
-    setReanalysisRequirement(null);
-    setRevisionSuccessMessage(null);
-    setSubmittingAnalysis(true);
-    try {
-      let activeCampaign = campaign;
-      let activeProjectId = projectId;
-      if (currentPending.length > 0) {
-        const uploadOutcome = await uploadBatchInternal(currentPending, targetProduct, signal);
-        setUploadErrors(uploadOutcome.rejected);
-        if (uploadOutcome.failed.length > 0) {
-          setError('Một số ảnh chưa tải lên được. Vui lòng thử lại trước khi phân tích.');
-          return;
-        }
-        activeCampaign = uploadOutcome.campaign;
-        activeProjectId = uploadOutcome.projectId;
-      }
-      if (!activeCampaign || !activeProjectId || activeCampaign.draft.referenceIds.length === 0) {
+  const analyze = (productOverride?: typeof product) => {
+    const reanalyzingApproved = Boolean(pinnedProfile && !edited && !productOverride && pendingUploadsRef.current.length === 0);
+    return run(async signal => {
+      const targetProduct = productOverride ?? store.getState().product;
+      const currentPending = pendingUploadsRef.current.map((item) => item.file);
+      const hasAnyImage = refs.length > 0 || currentPending.length > 0;
+      if (!hasAnyImage || !targetProduct.name.trim() || !targetProduct.brand.trim() || !targetProduct.category.trim()) {
         setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
         return;
       }
-      const primaryMediaId = activeCampaign.draft.primaryMediaId;
-      const targetSignature = JSON.stringify([
-        targetProduct,
-        activeCampaign.draft.referenceIds.map((id) => [id, id === primaryMediaId]),
-      ]);
-      const body = normalizeProductPayload(targetProduct);
-      // A lost analysis receipt must replay the same revision, without another PUT/PATCH.
-      if (pendingAnalysis.current?.signature !== targetSignature) {
-        const saved = await saveDesignProjectProduct(activeProjectId, body, signal);
-        if (saved.id !== activeCampaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
-        const draft = await patchRefs(
-          activeCampaign,
-          activeCampaign.draft.referenceIds,
-          activeCampaign.draft.primaryMediaId,
-          signal,
-        );
+      setReanalysisRequirement(null);
+      setRevisionSuccessMessage(null);
+      setSubmittingAnalysis(true);
+      try {
+        let activeCampaign = campaign;
+        let activeProjectId = projectId;
+        if (currentPending.length > 0) {
+          const uploadOutcome = await uploadBatchInternal(currentPending, targetProduct, signal);
+          setUploadErrors(uploadOutcome.rejected);
+          if (uploadOutcome.failed.length > 0) {
+            setError('Một số ảnh chưa tải lên được. Vui lòng thử lại trước khi phân tích.');
+            return;
+          }
+          activeCampaign = uploadOutcome.campaign;
+          activeProjectId = uploadOutcome.projectId;
+        }
+        if (!activeCampaign || !activeProjectId || activeCampaign.draft.referenceIds.length === 0) {
+          setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
+          return;
+        }
+        const primaryMediaId = activeCampaign.draft.primaryMediaId;
+        const targetSignature = JSON.stringify([
+          targetProduct,
+          activeCampaign.draft.referenceIds.map((id) => [id, id === primaryMediaId]),
+        ]);
+        // Explicit re-analysis of the approved view uses the saved inputs and leaves the profile intact.
+        // If a receipt is lost, replay against the same revision.
+        if (pendingAnalysis.current?.signature !== targetSignature) {
+          if (reanalyzingApproved) {
+            pendingAnalysis.current = { signature: targetSignature, revision: activeCampaign.draft.revision };
+          } else {
+            const saved = await saveDesignProjectProduct(activeProjectId, normalizeProductPayload(targetProduct), signal);
+            if (saved.id !== activeCampaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
+            const draft = await patchRefs(
+              activeCampaign,
+              activeCampaign.draft.referenceIds,
+              activeCampaign.draft.primaryMediaId,
+              signal,
+            );
+            signal.throwIfAborted();
+            pendingAnalysis.current = { signature: targetSignature, revision: draft.revision };
+            remember({ ...activeCampaign, draft, analysis: null });
+            activeCampaign = { ...activeCampaign, draft, analysis: null };
+            setEdited(true);
+          }
+        }
+        const { revision } = pendingAnalysis.current;
+        const campaignIdForAnalysis = activeCampaign.draft.id;
+        const accepted = await replay(['analysis', campaignIdForAnalysis, targetSignature, revision], key =>
+          analyzeDesignProduct(campaignIdForAnalysis, revision, key, signal)).catch(error => {
+          if (error instanceof PublicApiError && error.status === 409) pendingAnalysis.current = undefined;
+          throw error;
+        });
+        pendingAnalysis.current = undefined;
         signal.throwIfAborted();
-        pendingAnalysis.current = { signature: targetSignature, revision: draft.revision };
-        remember({ ...activeCampaign, draft, analysis: null });
-        activeCampaign = { ...activeCampaign, draft, analysis: null };
-        setEdited(true);
+        if (!reanalyzingApproved) setEdited(true);
+        setAnalyzedInput(targetSignature);
+        setDecisions([]);
+        watch(accepted);
+        await refresh();
+      } finally {
+        setSubmittingAnalysis(false);
       }
-      const { revision } = pendingAnalysis.current;
-      const campaignIdForAnalysis = activeCampaign.draft.id;
-      const accepted = await replay(['analysis', campaignIdForAnalysis, targetSignature, revision], key =>
-        analyzeDesignProduct(campaignIdForAnalysis, revision, key, signal)).catch(error => {
-        if (error instanceof PublicApiError && error.status === 409) pendingAnalysis.current = undefined;
-        throw error;
-      });
-      pendingAnalysis.current = undefined;
-      signal.throwIfAborted();
-      setEdited(true);
-      setAnalyzedInput(targetSignature);
-      setDecisions([]);
-      watch(accepted);
-      await refresh();
-    } finally {
-      setSubmittingAnalysis(false);
-    }
-  });
+    }, reanalyzingApproved ? 'Không thể phân tích lại sản phẩm.' : 'Không thể phân tích sản phẩm.');
+  };
   const confirm = () => run(async signal => {
     if (!analysis || !campaign || !projectId) return false;
     const baseProductSnapshot = store.getState().product;
@@ -532,7 +536,7 @@ export function useDesignDraft(
       });
     }
     return result;
-  });
+  }, 'Không thể cập nhật hồ sơ sản phẩm.');
 
   const applyChangesAndReanalyze = async (changes: DesignProfileFieldChangesDto) => {
     const current = store.getState().product;
@@ -562,6 +566,9 @@ export function useDesignDraft(
     changeReference,
     uploadFiles, uploadingCount, uploadErrors, retryFiles, pendingUploads, removePendingUpload,
     submittingAnalysis, confirmedProfileMeta, edited,
+    approvedProfileLoading: awaitingApprovedProfile && !approvedProfile.isError,
+    approvedProfileUnavailable: awaitingApprovedProfile && approvedProfile.isError,
+    canRetrySavedAnalysis: pendingUploads.length === 0 && (!edited || analyzedInput === signature),
     markEdited: () => {
       pendingAnalysis.current = undefined;
       setEdited(true);

@@ -61,6 +61,7 @@ export interface ProductInformationCardProps {
   } | null;
   readonly reviewSlot: ReactNode;
   readonly onAnalyze: () => void;
+  readonly analyzeLabel?: string;
   readonly onReviseProfile?: (
     changes: DesignProfileFieldChangesDto,
   ) => Promise<DesignProfileRevisionResultDto | undefined>;
@@ -136,6 +137,7 @@ export function ProductInformationCard({
   reanalysisRequirement,
   reviewSlot,
   onAnalyze,
+  analyzeLabel,
   onReviseProfile,
   onApplyChangesAndReanalyze,
   onDismissReanalysisRequirement,
@@ -400,9 +402,9 @@ export function ProductInformationCard({
               )}
               {isAnalyzing
                 ? 'Đang phân tích…'
-                : workflowState === 'confirmed' || workflowState === 'review-pending'
+                : analyzeLabel ?? (workflowState === 'confirmed' || workflowState === 'review-pending'
                   ? 'Phân tích lại'
-                  : 'Phân tích sản phẩm'}
+                  : 'Phân tích sản phẩm')}
             </Button>
           )}
         </div>

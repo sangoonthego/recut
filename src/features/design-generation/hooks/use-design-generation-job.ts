@@ -81,7 +81,14 @@ export function useDesignGenerationJob(enabled: boolean, subject: string, ids: P
   const job = generationJobs.find(isRunning)
     ?? generationJobs.find(j => j.state === 'FAILED_RETRYABLE' || j.state === 'FAILED_FINAL')
     ?? primary ?? generationJobs[0] ?? null;
-  const analysisJob = jobs.find(j => j.operation === 'ANALYSIS' && (j.id === campaign?.analysisJobId || j.id === activeJobId));
+  const analysisJobId = campaign?.analysisJobId ?? activeJobId;
+  const observedAnalysisJob = jobs.find(j => j.operation === 'ANALYSIS' && j.id === analysisJobId);
+  const confirmedAt = campaign?.draft.profile?.confirmedAt;
+  const supersededFailure = observedAnalysisJob && confirmedAt
+    && (observedAnalysisJob.state === 'FAILED_RETRYABLE' || observedAnalysisJob.state === 'FAILED_FINAL')
+    && Date.parse(observedAnalysisJob.updatedAt) <= Date.parse(confirmedAt);
+  const analysisJob = supersededFailure ? undefined : observedAnalysisJob;
+  const isAnalysisJobLoading = Boolean(campaign?.analysisJobId && !observedAnalysisJob);
   const signature = jobs.map(j => [j.id, j.revision, j.state, j.progress?.pending, j.contentStatus].join(':')).sort().join('|');
   const lastSync = useRef('');
   const refresh = useCallback(() => client.invalidateQueries({
@@ -97,7 +104,7 @@ export function useDesignGenerationJob(enabled: boolean, subject: string, ids: P
   return {
     campaign, job, primary, analysisJob, jobs, refresh, campaignKey,
     isHydrating: enabled && Boolean(projectId) && campaignQuery.isLoading,
-    campaignError: campaignQuery.error,
+    campaignError: campaignQuery.error, isAnalysisJobLoading,
     isPollingError: queries.some(q => q.isError),
     reload: () => client.invalidateQueries({ queryKey: ['design-generation', subject, projectId] }),
   };

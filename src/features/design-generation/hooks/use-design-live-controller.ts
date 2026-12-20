@@ -45,7 +45,7 @@ export function useDesignLiveController(input: StudioInput) {
   }, [subject]);
   const observer = useDesignGenerationJob(enabled, subject, ids);
   const { campaign, campaignKey, job, primary, refresh, analysisJob } = observer;
-  const command = useLiveCommand(refresh);
+  const command = useLiveCommand(refresh, input.step);
   const { busy, error, run, replay, conflict } = command;
   const states = useDesignArtifacts(subject, campaign);
   const watch = (receipt: DesignAcceptedDto) => {
@@ -88,7 +88,7 @@ export function useDesignLiveController(input: StudioInput) {
       signal.throwIfAborted();
       draft.setSettingsBase(synced.draft.settings);
       client.setQueryData(campaignKey, { ...synced, generation: campaign.generation ?? synced.generation });
-    });
+    }, 'Không thể lưu lựa chọn phong cách.');
     setSyncing(false);
   }, [campaign, changedElsewhere, draft, ids.projectId, run, selectedThemeId, requestedRoles, includeContent, customTitle, client, campaignKey]);
   const syncRef = useRef(sync);
@@ -126,7 +126,7 @@ export function useDesignLiveController(input: StudioInput) {
   }), [campaign, primary, states, job]);
   const liveProgress = mapLiveJobProgress(primary ?? job, liveAssets);
   const liveSnapshot = mapLiveCampaignSnapshot(campaign, input.product, liveAssets);
-  const liveError = error ?? (observer.campaignError ? designMessage(observer.campaignError) : null)
+  const liveError = error ?? (observer.campaignError ? `Không thể tải chiến dịch. ${designMessage(observer.campaignError)}` : null)
     ?? (changedElsewhere ? 'Phong cách hoặc bộ ảnh đã thay đổi ở phiên khác. Lựa chọn của bạn chưa được lưu.' : null);
   const link = (step: string, generation?: string | null) => {
     const current = idsRef.current;
@@ -141,7 +141,8 @@ export function useDesignLiveController(input: StudioInput) {
   return {
     ...draft, isBackendMode: enabled, ids, campaign, job, analysisJob, delivery, states,
     liveAssets, liveProgress, liveSnapshot, liveError, active, onHold, changeJob, generateCampaign, canGenerate,
-    isHydrating: observer.isHydrating, isPollingError: observer.isPollingError, busy, syncing, link,
+    isHydrating: observer.isHydrating, isAnalysisJobLoading: observer.isAnalysisJobLoading,
+    isPollingError: observer.isPollingError, busy, syncing, link,
     packagingFallbackAccepted, setPackagingFallbackAccepted: (value: boolean) => acknowledge(value ? digest ?? '' : ''),
     reload: observer.reload, conflict: conflict || changedElsewhere,
     dismiss: () => {

@@ -71,6 +71,7 @@ export interface ProductReferenceStepLiveMode {
   } | null;
   readonly actionLabel: string;
   readonly onAnalyze: () => void;
+  readonly analyzeLabel?: string;
   readonly onReviseProfile?: (
     changes: DesignProfileFieldChangesDto,
   ) => Promise<DesignProfileRevisionResultDto | undefined>;
@@ -614,6 +615,7 @@ export function ProductReferenceStep({
           analysisNotice={analysisNotice}
           reviewSlot={liveMode?.review ?? null}
           onAnalyze={() => (liveMode ? liveMode.onAnalyze() : void analyzeProductMock())}
+          analyzeLabel={liveMode?.analyzeLabel}
           onReviseProfile={liveMode?.onReviseProfile}
           onApplyChangesAndReanalyze={liveMode?.onApplyChangesAndReanalyze}
           onDismissReanalysisRequirement={liveMode?.onDismissReanalysisRequirement}
