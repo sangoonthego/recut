@@ -165,7 +165,7 @@ export function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { theme, setTheme } = useTheme();
-  const { status, backendStatus, error, loginPending, logoutPending, signInWithGoogle, signOut } = useAuth();
+  const { status, backendStatus, error, loginPending, logoutPending, signInWithGoogle, signOut, retrySession } = useAuth();
   const localDemo = import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === 'dev';
 
   const [activeSlideIndex, setActiveSlideIndex] = useState(0); // Start with DNA slide
@@ -371,6 +371,8 @@ export function AuthPage() {
 
             {status === 'INITIALIZING' && <p role="status" className="text-center text-xs text-muted-foreground">Đang khôi phục phiên đăng nhập…</p>}
             {(status === 'UNAVAILABLE' || error) && <p role="alert" className="text-center text-xs text-destructive">{error ?? 'Đăng nhập hiện chưa sẵn sàng.'}</p>}
+            {status === 'UNAVAILABLE' && retrySession &&
+              <button type="button" onClick={retrySession} className="text-xs text-foreground underline">Thử lại</button>}
             {status === 'AUTHENTICATED' && backendStatus === 'REJECTED' &&
               <button type="button" disabled={logoutPending} onClick={() => { void signOut(); }} className="text-xs text-foreground underline disabled:opacity-50">Đăng xuất tài khoản hiện tại</button>}
 

@@ -118,12 +118,14 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
   catch { throw authUnavailable(); }
   if (!session) throw authorizationRequired();
   const subject = session.subject;
+  let sentToken: string | null = null;
 
   const request = async () => {
     await assertIdentity(port, subject);
     const token = await currentToken(port);
     if (!token) throw authorizationRequired();
     await assertIdentity(port, subject);
+    sentToken = token;
     return createPublicClient(() => token)(method, path, options);
   };
 
@@ -134,21 +136,29 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
     return result;
   } catch (cause) {
     let error = cause instanceof PublicApiError ? cause : authUnavailable();
-    await assertIdentity(port, subject);
-    if (error.status === 401 && method === 'get' && !options.signal?.aborted) {
-      try {
-        const refreshed = await port.refreshSession();
-        if (refreshed?.subject === subject) {
+    if (options.signal?.aborted || error.code === 'REQUEST_ABORTED') throw error;
+    try {
+      await assertIdentity(port, subject);
+      if (error.status === 401 && method === 'get' && sentToken && !options.signal?.aborted) {
+        const token = await currentToken(port);
+        // A background refresh or another request may already have replaced the rejected token.
+        const refreshed = token === sentToken && !options.signal?.aborted ? await port.refreshSession().catch(async () => {
+          // A definitive refresh failure can remove the provider session and sign the user out.
+          await assertIdentity(port, subject);
+          throw authUnavailable();
+        }) : null;
+        if ((token && token !== sentToken) || refreshed?.subject === subject) {
           const result = await request();
           await assertIdentity(port, subject);
           publishResult(subject);
           return result;
         }
-      } catch (retryCause) {
-        error = retryCause instanceof PublicApiError ? retryCause : error;
-        await assertIdentity(port, subject);
       }
+    } catch (retryCause) {
+      error = retryCause instanceof PublicApiError ? retryCause : authUnavailable();
     }
+    if (options.signal?.aborted || error.code === 'REQUEST_ABORTED') throw error;
+    if (error.code !== 'AUTH_UNAVAILABLE') await assertIdentity(port, subject);
     // Design configuration and image-worker/AI capability 503s can be unavailable while the
     // authenticated workspace and backend remain healthy. Let the feature handle them locally
     // without locking the user out of persisted projects or earlier workflow steps.

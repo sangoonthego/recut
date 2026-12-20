@@ -20,6 +20,7 @@ interface AuthContextValue {
   error: string | null;
   signInWithGoogle(returnPath?: string): Promise<void>;
   signOut(): Promise<boolean>;
+  retrySession?: () => void;
   retryBackend(): void;
 }
 
@@ -79,6 +80,7 @@ export function AppProviders({ children, authPort, queryClient }: { children: Re
   const runtimeRef = useRef(runtime);
   const [loginPending, setLoginPending] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
+  const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const eventSequence = useRef(0);
 
   const update = useCallback((change: Partial<Omit<AuthRuntime, 'queryClient' | 'epoch'>>) => {
@@ -126,12 +128,14 @@ export function AppProviders({ children, authPort, queryClient }: { children: Re
       if (mounted && eventSequence.current === before) update({ status: 'UNAVAILABLE', error: 'Chưa thể khôi phục phiên đăng nhập.' });
     });
     return () => { mounted = false; unsubscribe(); };
-  }, [authPort, mode, update, applySession]);
+  }, [authPort, mode, update, applySession, hydrationAttempt]);
 
   useEffect(() => subscribeBackendAuth(event => {
     if (event.subject !== runtimeRef.current.subject) return;
     if (event.kind === 'accepted') update({ backendStatus: 'ACCEPTED', error: null });
-    else if (event.kind === 'unavailable') update({ backendStatus: 'UNAVAILABLE', error: 'Máy chủ tạm thời chưa sẵn sàng.' });
+    else if (event.kind === 'unavailable') update({ backendStatus: 'UNAVAILABLE', error: event.code === 'AUTH_UNAVAILABLE'
+      ? 'Chưa thể khôi phục phiên đăng nhập.'
+      : 'Máy chủ tạm thời chưa sẵn sàng.' });
     else update({ backendStatus: 'REJECTED', error: event.status === 409
       ? 'Tài khoản này đã liên kết với một danh tính khác.'
       : 'Phiên đăng nhập không được ReCut chấp nhận.' });
@@ -170,11 +174,17 @@ export function AppProviders({ children, authPort, queryClient }: { children: Re
     } finally { setLogoutPending(false); }
   }, [localDemo, applySession, update]);
 
+  const retrySession = useCallback(() => {
+    if (runtimeRef.current.status !== 'UNAVAILABLE') return;
+    update({ status: 'INITIALIZING', error: null });
+    setHydrationAttempt(attempt => attempt + 1);
+  }, [update]);
   const retryBackend = useCallback(() => update({ backendStatus: 'UNVERIFIED', error: null }), [update]);
 
   const value: AuthContextValue = {
     status: runtime.status, backendStatus: runtime.backendStatus, subject: runtime.subject,
-    loginPending, logoutPending, error: runtime.error, signInWithGoogle, signOut, retryBackend,
+    loginPending, logoutPending, error: runtime.error, signInWithGoogle, signOut,
+    retrySession: port.current ? retrySession : undefined, retryBackend,
   };
 
   return <AuthContext.Provider value={value}>

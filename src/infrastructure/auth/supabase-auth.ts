@@ -85,11 +85,13 @@ function callbackUrl(returnPath?: string): string {
 
 /** Adapter-only composition seam for deterministic tests; production uses the lazy singleton below. */
 export function createAuthPortFromClient(client: BrowserAuthClient): AuthPort {
-  const readSession = async () => {
+  let pendingRead: Promise<ClientSession | null> | undefined;
+  let pendingRefresh: Promise<AuthSessionSnapshot | null> | undefined;
+  const readSession = () => pendingRead ??= (async () => {
     const result = await client.getSession();
     if (result.error) throw new BrowserAuthError('AUTH_SESSION_FAILED');
     return result.data.session;
-  };
+  })().finally(() => { pendingRead = undefined; });
 
   return {
     async signInWithGoogle(returnPath) {
@@ -111,28 +113,24 @@ export function createAuthPortFromClient(client: BrowserAuthClient): AuthPort {
     },
     async getAccessToken() {
       try {
-        let session = await readSession();
-        if (!session) return null;
-        if (session.expires_at !== undefined && session.expires_at <= Math.floor(Date.now() / 1000) + 30) {
-          const refreshed = await client.refreshSession();
-          if (refreshed.error) throw new BrowserAuthError('AUTH_SESSION_FAILED');
-          session = refreshed.data.session;
-        }
-        return session?.access_token ?? null;
+        // The SDK's getSession already refreshes near expiry under its session lock.
+        return (await readSession())?.access_token ?? null;
       } catch (error) {
         if (error instanceof BrowserAuthError) throw error;
         throw new BrowserAuthError('AUTH_SESSION_FAILED');
       }
     },
     async refreshSession() {
-      try {
-        const result = await client.refreshSession();
-        if (result.error) throw new BrowserAuthError('AUTH_SESSION_FAILED');
-        return snapshot(result.data.session);
-      } catch (error) {
-        if (error instanceof BrowserAuthError) throw error;
-        throw new BrowserAuthError('AUTH_SESSION_FAILED');
-      }
+      return pendingRefresh ??= (async () => {
+        try {
+          const result = await client.refreshSession();
+          if (result.error) throw new BrowserAuthError('AUTH_SESSION_FAILED');
+          return snapshot(result.data.session);
+        } catch (error) {
+          if (error instanceof BrowserAuthError) throw error;
+          throw new BrowserAuthError('AUTH_SESSION_FAILED');
+        }
+      })().finally(() => { pendingRefresh = undefined; });
     },
     subscribe(listener) {
       const { data } = client.onAuthStateChange((event, session) => {
@@ -193,7 +191,7 @@ export function getBrowserAuthPort(): AuthPort {
       url: settings.url,
       headers: { apikey: settings.key },
       storageKey: settings.storageKey,
-      storage: window.sessionStorage,
+      // Use the SDK's origin-scoped browser storage so a new tab can recover the session.
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,

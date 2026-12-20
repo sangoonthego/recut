@@ -140,20 +140,22 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
 /** Authentication gates real workspace routes; demo readiness remains a separate guard. */
 export function AuthenticatedAppShell() {
   const location = useLocation();
-  const { status, backendStatus, error, retryBackend } = useAuth();
+  const { status, backendStatus, error, retrySession, retryBackend } = useAuth();
   const isExplicitDemo = /^\/app\/projects\/demo(?:\/|$)/.test(location.pathname);
   if (isExplicitDemo) return <AppShell />;
   if (status === 'INITIALIZING') return <div role="status" className="p-8 text-foreground">Đang khôi phục phiên đăng nhập…</div>;
-  if (status === 'ANONYMOUS') {
-    const returnPath = `${location.pathname}${location.search}`;
+  if (status === 'ANONYMOUS' || backendStatus === 'REJECTED') {
+    const returnPath = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to={`/auth?return=${encodeURIComponent(returnPath)}`} replace />;
   }
-  if (status === 'UNAVAILABLE') return <div role="alert" className="p-8 text-foreground">{error ?? 'Đăng nhập hiện chưa sẵn sàng. Vui lòng thử lại sau.'}</div>;
-  if (backendStatus === 'REJECTED') return <Navigate to="/auth" replace />;
-  if (backendStatus === 'UNAVAILABLE') return <div role="alert" className="p-8 text-foreground">
-    <p>{error ?? 'Máy chủ tạm thời chưa sẵn sàng.'}</p>
-    <button type="button" onClick={retryBackend} className="mt-3 rounded-lg bg-primary px-4 py-2 text-primary-foreground">Thử lại</button>
-  </div>;
+  if (status === 'UNAVAILABLE' || backendStatus === 'UNAVAILABLE') {
+    const retry = status === 'UNAVAILABLE' ? retrySession : retryBackend;
+    const fallback = status === 'UNAVAILABLE' ? 'Đăng nhập hiện chưa sẵn sàng.' : 'Máy chủ tạm thời chưa sẵn sàng.';
+    return <div role="alert" className="p-8 text-foreground">
+      <p>{error ?? fallback}</p>
+      {retry && <button type="button" onClick={retry} className="mt-3 rounded-lg bg-primary px-4 py-2 text-primary-foreground">Thử lại</button>}
+    </div>;
+  }
   return <AppShell />;
 }
 
