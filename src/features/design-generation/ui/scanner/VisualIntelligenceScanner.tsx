@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WifiOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -33,20 +33,25 @@ export function VisualIntelligenceScanner({
     isPollingError,
   });
 
-  // Honest elapsed time derived from component mount or job timestamp (never estimated remaining time).
-  const [mountMs] = useState(() => Date.now());
+  // Honest monotonic in-session elapsed time keyed per active job ID (never derived from job.updatedAt,
+  // which updates on state transitions and can jump backward or inherit prior job timestamps).
+  const activeKey = job?.id ?? 'preparing';
+  const startByKeyRef = useRef<Map<string, number>>(new Map());
   const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
-    const baseMs = job?.updatedAt ? Math.min(mountMs, Date.parse(job.updatedAt) || mountMs) : mountMs;
-    const tick = () => {
-      const next = Math.max(0, Math.floor((Date.now() - baseMs) / 1000));
-      setElapsedSec(next);
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
+    const map = startByKeyRef.current;
+    if (!map.has(activeKey)) {
+      map.set(activeKey, Date.now());
+    }
+    const baseMs = map.get(activeKey)!;
+    setElapsedSec(Math.max(0, Math.floor((Date.now() - baseMs) / 1000)));
+    const timer = window.setInterval(() => {
+      const computed = Math.max(0, Math.floor((Date.now() - baseMs) / 1000));
+      setElapsedSec((prev) => Math.max(prev, computed));
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [job?.id, job?.updatedAt, mountMs]);
+  }, [activeKey]);
 
   const count = references.length;
   const gridColsClass =
@@ -56,7 +61,9 @@ export function VisualIntelligenceScanner({
         ? 'mx-auto max-w-[440px] grid-cols-2'
         : count === 3
           ? 'grid-cols-2 sm:grid-cols-3'
-          : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4';
+          : count === 4
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5';
 
   return (
     <section

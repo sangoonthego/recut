@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -27,7 +27,7 @@ import {
   LiveDirectionEligibilityPanel,
 } from '../ui/LiveBackendBanners';
 import { ProductReferenceStep } from '../ui/ProductReferenceStep';
-import { VisualIntelligenceScanner } from '../ui/scanner/VisualIntelligenceScanner';
+import { DedicatedAnalysisView } from '../ui/scanner/DedicatedAnalysisView';
 import { CampaignWorkspacePage } from './CampaignWorkspacePage';
 
 const VALID_STEPS: readonly DesignStep[] = ['product', 'direction', 'campaign'];
@@ -92,6 +92,9 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
 
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [dismissedFailedJobId, setDismissedFailedJobId] = useState<string | null>(null);
+  const [syncAnalysisFailure, setSyncAnalysisFailure] = useState<string | null>(null);
+  const lastFocusedAnalysisId = useRef<string | null>(null);
 
   const planned = useMemo(() => planSemanticAssets(spec, references), [spec, references]);
   const requestedWireRoles: RequestedWireRole[] = useMemo(() => {
@@ -148,6 +151,26 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       setShowProductValidation(false);
     }
   }, [productValidation.canContinue, showProductValidation]);
+
+  // Smoothly scroll and focus review when a fresh Product Understanding result arrives (STATE B -> STATE C).
+  useEffect(() => {
+    const analysisId = live.analysis?.id ?? null;
+    if (!live.isBackendMode || !analysisId || live.ready || lastFocusedAnalysisId.current === analysisId) {
+      return;
+    }
+    lastFocusedAnalysisId.current = analysisId;
+    setDismissedFailedJobId(null);
+    setSyncAnalysisFailure(null);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    const reviewEl = typeof document !== 'undefined'
+      ? document.querySelector<HTMLElement>('[data-testid="design-fact-review"]')
+      : null;
+    if (reviewEl && typeof reviewEl.scrollIntoView === 'function') {
+      reviewEl.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+  }, [live.isBackendMode, live.analysis?.id, live.ready]);
 
   if (live.isBackendMode && live.isHydrating && !live.campaign) {
     return <p className="p-6" role="status">Đang tải chiến dịch…</p>;
@@ -207,8 +230,17 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     && !live.analysis && !live.ready ? live.analysisJob : null;
   const runProductAnalysis = () => {
     if (live.isAnalysisJobLoading || isRunning(live.analysisJob)) return;
-    if (retryableAnalysis) void live.changeJob(retryableAnalysis, true);
-    else void live.analyze();
+    setDismissedFailedJobId(null);
+    setSyncAnalysisFailure(null);
+    if (retryableAnalysis) {
+      void live.changeJob(retryableAnalysis, true);
+    } else {
+      void live.analyze().then((outcome) => {
+        if (outcome === undefined) {
+          setSyncAnalysisFailure('Chưa thể gửi yêu cầu phân tích sản phẩm lúc này.');
+        }
+      });
+    }
   };
 
   const handleContinueFromProduct = () => {
@@ -273,7 +305,21 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
         ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
         : false;
 
-  const showAnalysisScanner = live.isBackendMode && (live.submittingAnalysis || isRunning(live.analysisJob));
+  const isAnalysisActive = live.isBackendMode && (live.submittingAnalysis || isRunning(live.analysisJob));
+  const failedAnalysisJob =
+    live.isBackendMode
+    && !isAnalysisActive
+    && !live.analysis
+    && !live.ready
+    && live.analysisJob
+    && (live.analysisJob.state === 'FAILED_RETRYABLE' || live.analysisJob.state === 'FAILED_FINAL')
+    && live.analysisJob.id !== dismissedFailedJobId
+      ? live.analysisJob
+      : null;
+  const showDedicatedAnalysisView =
+    activeStep === 'product'
+    && live.isBackendMode
+    && (isAnalysisActive || Boolean(failedAnalysisJob) || (Boolean(syncAnalysisFailure) && !live.analysis && !live.ready));
 
   return (
     <DesignWorkspaceShell
@@ -305,12 +351,36 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           </Button>
         </div>
       )}
-      {activeStep === 'product' && isCampaignWorkspaceEnabled() && (
+      {activeStep === 'product' && !showDedicatedAnalysisView && isCampaignWorkspaceEnabled() && (
         <div className="px-4 pt-3 sm:px-6">
           <Button asChild variant="ghost" size="sm"><Link to="/app/design-generation">Về danh sách chiến dịch</Link></Button>
         </div>
       )}
-      {activeStep === 'product' && (
+      {activeStep === 'product' && showDedicatedAnalysisView && (
+        <DedicatedAnalysisView
+          mode={isAnalysisActive ? 'active' : 'failed'}
+          productName={product.name}
+          productBrand={product.brand}
+          references={references}
+          job={isAnalysisActive ? live.analysisJob : failedAnalysisJob}
+          isPollingError={live.isPollingError}
+          busy={live.busy}
+          errorMessage={live.liveError ?? syncAnalysisFailure}
+          showWorkspaceLink={isCampaignWorkspaceEnabled()}
+          onCancel={
+            isAnalysisActive && live.analysisJob && (live.analysisJob.state === 'QUEUED' || live.analysisJob.state === 'RUNNING')
+              ? () => void live.changeJob(live.analysisJob!, false)
+              : undefined
+          }
+          onRetry={runProductAnalysis}
+          onEditInput={() => {
+            if (failedAnalysisJob) setDismissedFailedJobId(failedAnalysisJob.id);
+            setSyncAnalysisFailure(null);
+            live.dismiss();
+          }}
+        />
+      )}
+      {activeStep === 'product' && !showDedicatedAnalysisView && (
         <ProductReferenceStep
           showValidationErrors={showProductValidation}
           onContinueToDirection={handleContinueFromProduct}
@@ -342,15 +412,6 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                   editedSinceConfirm: Boolean(live.edited && live.campaign?.draft.profile),
                   actionLabel: live.ready ? 'Tiếp tục chọn phong cách' : live.analysis ? 'Xác nhận và tiếp tục'
                     : retryableAnalysis ? 'Thử lại phân tích' : 'Phân tích sản phẩm',
-                  scanner: showAnalysisScanner ? (
-                    <VisualIntelligenceScanner
-                      references={references}
-                      job={live.analysisJob}
-                      isPollingError={live.isPollingError}
-                      busy={live.busy}
-                      onCancel={live.analysisJob ? () => void live.changeJob(live.analysisJob!, false) : undefined}
-                    />
-                  ) : undefined,
                   review: <>
                     {live.analysisJob && <JobActions live={live} analysis />}
                     {live.analysis && live.campaign && <LiveFactReview analysis={live.analysis} busy={live.busy}

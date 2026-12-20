@@ -161,7 +161,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       return button;
     }, { timeout: 6000 });
     fireEvent.click(await retryAction());
-    expect(screen.getByTestId('analyze-product-button')).toHaveTextContent('Thử lại phân tích');
+    expect(screen.getByTestId('dedicated-analysis-view')).toHaveAttribute('data-analysis-view-mode', 'failed');
     await screen.findByRole('button', { name: 'Tải lại' });
     const retry = await retryAction();
     fireEvent.click(retry);
@@ -177,6 +177,9 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     revision++;
     await screen.findByText(/Hãy kiểm tra thông tin và ảnh trước khi phân tích lại/, {}, { timeout: 3500 });
     expect(screen.getByTestId('design-primary-action')).toHaveTextContent('Phân tích sản phẩm');
+    // Chỉnh sửa thông tin returns cleanly to the preserved input form
+    fireEvent.click(screen.getByTestId('analysis-edit-input-button'));
+    expect(await screen.findByTestId('analyze-product-button')).toHaveTextContent('Phân tích sản phẩm');
     expect(writes).toHaveLength(2);
   });
 

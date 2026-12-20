@@ -125,7 +125,7 @@ test('CW workspace persists two campaigns and real reference membership through 
   await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: titleA })).toBeVisible();
   await page.getByRole('button', { name: 'Tùy chọn cho ' + titleA }).click();
-  await expect(page.getByRole('menuitem', { name: 'Xóa khỏi danh sách' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Xóa chiến dịch' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
   await page.getByRole('dialog').getByLabel('Mô tả').fill('Nội dung đã cập nhật');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -162,6 +162,37 @@ test('CW workspace persists two campaigns and real reference membership through 
   await page.getByRole('button', { name: 'Khôi phục', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục chiến dịch' }).click();
   await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
+
+  // DEL01–06, DEL16, DEL18: Distinct Soft Delete -> Trash -> No Continue/Edit -> Restore
+  await page.getByRole('combobox', { name: 'Lọc theo trạng thái' }).click();
+  await page.getByRole('option', { name: 'Tất cả trạng thái' }).click();
+  await expect(page.getByRole('heading', { name: titleB })).toBeVisible();
+  await page.getByRole('button', { name: 'Tùy chọn cho ' + titleB }).click();
+  await page.getByRole('menuitem', { name: 'Xóa chiến dịch' }).click();
+  const deleteDialog = page.getByRole('dialog');
+  await expect(deleteDialog.getByRole('heading', { name: 'Xóa chiến dịch?' })).toBeVisible();
+  await expect(deleteDialog.getByText('Chiến dịch sẽ được chuyển vào thùng rác. Bạn có thể khôi phục lại khi cần.')).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Hủy' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: titleB })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tùy chọn cho ' + titleB }).click();
+  await page.getByRole('menuitem', { name: 'Xóa chiến dịch' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xóa chiến dịch' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
+
+  await page.getByRole('combobox', { name: 'Lọc theo trạng thái' }).click();
+  await page.getByRole('option', { name: 'Thùng rác' }).click();
+  await expect(page.getByRole('heading', { name: titleB })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tiếp tục ' + titleB })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tùy chọn cho ' + titleB }).click();
+  await expect(page.getByRole('menuitem', { name: 'Chỉnh sửa' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Khôi phục' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục chiến dịch' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
+
   expect(calls.filter(call => call.method === 'POST' && call.path.endsWith('/analyses'))).toHaveLength(1);
   expect(calls.filter(call => call.method === 'POST' && call.path.endsWith('/generate'))).toHaveLength(0);
   expect(dispatchErrors).toEqual([]);

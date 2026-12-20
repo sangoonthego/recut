@@ -7,7 +7,7 @@ import { PublicApiError } from '@/api/client';
 import { fetchDesignArtifactBlob } from '@/api/design-generation';
 import { fetchProductMediaBlob } from '@/api/product-media';
 import {
-  createWorkspaceCampaign, listWorkspaceCampaigns, updateWorkspaceCampaign,
+  createWorkspaceCampaign, listWorkspaceCampaigns, removeWorkspaceCampaign, updateWorkspaceCampaign,
   type WorkspaceCampaign, type WorkspaceQuery,
 } from '@/api/design-campaign-workspace';
 import { Button } from '@/components/ui/button';
@@ -17,14 +17,14 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 
 const statusLabels = {
-  draft: 'Bản nháp', 'in-progress': 'Đang thực hiện', completed: 'Hoàn thành', archived: 'Đã lưu trữ',
+  draft: 'Bản nháp', 'in-progress': 'Đang thực hiện', completed: 'Hoàn thành', archived: 'Đã lưu trữ', trashed: 'Thùng rác',
 } as const;
 
 const statusDots: Record<NonNullable<WorkspaceQuery['status']>, string> = {
@@ -33,6 +33,7 @@ const statusDots: Record<NonNullable<WorkspaceQuery['status']>, string> = {
   'in-progress': 'bg-foreground',
   completed: 'bg-success',
   archived: 'bg-text-disabled',
+  trashed: 'bg-destructive',
 };
 
 const sortOptions: readonly { value: NonNullable<WorkspaceQuery['sort']>; label: string }[] = [
@@ -47,6 +48,7 @@ const statusColors = {
   'in-progress': 'border border-foreground/30 bg-card/90 text-foreground backdrop-blur-md shadow-xs',
   completed: 'border border-foreground/20 bg-card/90 text-foreground backdrop-blur-md shadow-xs',
   archived: 'border border-foreground/15 bg-surface-raised/90 text-muted-foreground backdrop-blur-md shadow-xs',
+  trashed: 'border border-destructive/30 bg-card/90 text-destructive backdrop-blur-md shadow-xs',
 } as const;
 
 const updatedFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -113,28 +115,47 @@ function CampaignThumbnail({ thumbnail, name, eager }: Pick<WorkspaceCampaign, '
 }
 
 type CampaignAction = { kind: 'create' } | {
-  kind: 'edit' | 'archive' | 'restore'; campaign: WorkspaceCampaign;
+  kind: 'edit' | 'archive' | 'restore' | 'delete' | 'restore-trash'; campaign: WorkspaceCampaign;
 };
 const actionLabels = {
-  create: 'Tạo chiến dịch', edit: 'Chỉnh sửa chiến dịch', archive: 'Lưu trữ chiến dịch',
+  create: 'Tạo chiến dịch',
+  edit: 'Chỉnh sửa chiến dịch',
+  archive: 'Lưu trữ chiến dịch',
   restore: 'Khôi phục chiến dịch',
+  delete: 'Xóa chiến dịch?',
+  'restore-trash': 'Khôi phục chiến dịch',
+} as const;
+const actionSubmitLabels = {
+  create: 'Tạo chiến dịch',
+  edit: 'Lưu thay đổi',
+  archive: 'Lưu trữ chiến dịch',
+  restore: 'Khôi phục chiến dịch',
+  delete: 'Xóa chiến dịch',
+  'restore-trash': 'Khôi phục chiến dịch',
 } as const;
 const actionDescriptions = {
   create: 'Đặt tên để bắt đầu. Bạn có thể bổ sung thông tin sản phẩm ở bước tiếp theo.',
   edit: 'Cập nhật tên và mô tả của chiến dịch.',
   archive: 'Chuyển chiến dịch sang mục Đã lưu trữ. Ảnh tham chiếu, hồ sơ sản phẩm và lịch sử được giữ nguyên để bạn có thể khôi phục sau.',
   restore: 'Đưa chiến dịch trở về danh sách đang hoạt động.',
+  delete: 'Chiến dịch sẽ được chuyển vào thùng rác. Bạn có thể khôi phục lại khi cần.',
+  'restore-trash': 'Khôi phục chiến dịch từ thùng rác về trạng thái trước đó.',
 } as const;
 const actionNotices = {
   edit: 'Đã lưu thay đổi chiến dịch.',
   archive: 'Đã chuyển chiến dịch sang mục Đã lưu trữ.',
   restore: 'Đã khôi phục chiến dịch về danh sách đang hoạt động.',
+  delete: 'Đã chuyển chiến dịch vào thùng rác.',
+  'restore-trash': 'Đã khôi phục chiến dịch từ thùng rác.',
 } as const;
 
 function campaignError(error: unknown) {
   if (error instanceof PublicApiError) {
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (error.status === 404) return 'Không tìm thấy chiến dịch hoặc không gian chiến dịch chưa khả dụng.';
+    if (error.status === 501 || error.code === 'DESIGN_NOT_IMPLEMENTED') {
+      return 'Chức năng thùng rác cần cập nhật cơ sở dữ liệu trước khi sử dụng.';
+    }
     if (error.code === 'DESIGN_REVISION_CONFLICT') return 'Chiến dịch vừa thay đổi. Đóng cửa sổ này và mở lại để tiếp tục.';
     if (error.code === 'DESIGN_JOB_ACTIVE') return 'Chiến dịch đang xử lý. Vui lòng thử lại khi hoàn tất.';
   }
@@ -174,9 +195,13 @@ function CampaignDialog({ action, onClose, onSaved }: {
         saved = await createWorkspaceCampaign(input, request.current.key);
       } else {
         const { id, revision } = action.campaign;
-        saved = await updateWorkspaceCampaign(id, action.kind === 'edit'
-          ? { expectedRevision: revision, ...input }
-          : { expectedRevision: revision, archived: action.kind === 'archive' });
+        saved = action.kind === 'delete'
+          ? await removeWorkspaceCampaign(id, revision)
+          : action.kind === 'restore-trash'
+            ? await updateWorkspaceCampaign(id, { expectedRevision: revision, deleted: false })
+            : await updateWorkspaceCampaign(id, action.kind === 'edit'
+              ? { expectedRevision: revision, ...input }
+              : { expectedRevision: revision, archived: action.kind === 'archive' });
       }
       onSaved(saved, action.kind);
     } catch (cause) {
@@ -209,8 +234,8 @@ function CampaignDialog({ action, onClose, onSaved }: {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Hủy</Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Đang lưu…' : action.kind === 'edit' ? 'Lưu thay đổi' : actionLabels[action.kind]}
+            <Button type="submit" variant={action.kind === 'delete' ? 'destructive' : 'default'} disabled={busy}>
+              {busy ? 'Đang lưu…' : actionSubmitLabels[action.kind]}
             </Button>
           </DialogFooter>
         </form>
@@ -226,6 +251,7 @@ function CampaignCard({ campaign, list, eager, onAction }: {
   onAction: (action: CampaignAction) => void;
 }) {
   const archived = campaign.status === 'archived';
+  const trashed = campaign.status === 'trashed';
   return (
     <article className={'group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-foreground/45 '
       + (list ? 'sm:grid sm:grid-cols-[8rem_minmax(0,1fr)]' : '')}>
@@ -242,10 +268,25 @@ function CampaignCard({ campaign, list, eager, onAction }: {
             aria-label={'Tùy chọn cho ' + campaign.name}><MoreHorizontal className="size-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => onAction({ kind: 'edit', campaign })}>Chỉnh sửa</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onAction({ kind: archived ? 'restore' : 'archive', campaign })}>
-            {archived ? 'Khôi phục' : 'Lưu trữ'}
-          </DropdownMenuItem>
+          {trashed ? (
+            <DropdownMenuItem onSelect={() => onAction({ kind: 'restore-trash', campaign })}>
+              Khôi phục
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem onSelect={() => onAction({ kind: 'edit', campaign })}>Chỉnh sửa</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onAction({ kind: archived ? 'restore' : 'archive', campaign })}>
+                {archived ? 'Khôi phục' : 'Lưu trữ'}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onSelect={() => onAction({ kind: 'delete', campaign })}
+              >
+                Xóa chiến dịch
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <div className={'flex min-w-0 flex-1 flex-col px-4 pb-4 pt-3 ' + (list ? 'sm:pr-14' : '')}>
@@ -257,13 +298,15 @@ function CampaignCard({ campaign, list, eager, onAction }: {
           <time className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" dateTime={campaign.updatedAt}>
             <Clock3 className="size-3.5 shrink-0" aria-hidden="true" /> {updatedFormat.format(new Date(campaign.updatedAt))}
           </time>
-          {archived
-            ? <Button size="sm" variant="outline" onClick={() => onAction({ kind: 'restore', campaign })}>Khôi phục</Button>
-            : <Button asChild size="sm" className="rounded-full" variant={campaign.status === 'completed' ? 'outline' : 'default'}>
-              <Link to={resumeHref(campaign)} aria-label={(campaign.status === 'completed' ? 'Xem kết quả ' : 'Tiếp tục ') + campaign.name}>
-                {campaign.status === 'completed' ? 'Xem kết quả' : 'Tiếp tục'} <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>}
+          {trashed
+            ? <Button size="sm" variant="outline" onClick={() => onAction({ kind: 'restore-trash', campaign })}>Khôi phục</Button>
+            : archived
+              ? <Button size="sm" variant="outline" onClick={() => onAction({ kind: 'restore', campaign })}>Khôi phục</Button>
+              : <Button asChild size="sm" className="rounded-full" variant={campaign.status === 'completed' ? 'outline' : 'default'}>
+                <Link to={resumeHref(campaign)} aria-label={(campaign.status === 'completed' ? 'Xem kết quả ' : 'Tiếp tục ') + campaign.name}>
+                  {campaign.status === 'completed' ? 'Xem kết quả' : 'Tiếp tục'} <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>}
         </div>
       </div>
     </article>

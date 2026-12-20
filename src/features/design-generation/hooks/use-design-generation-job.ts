@@ -71,7 +71,7 @@ export function useDesignGenerationJob(enabled: boolean, subject: string, ids: P
         return Math.min(5000, 1000 * 2 ** Math.min(errorUpdateCount, 3));
       }
       if (data && !isRunning(data)) return false;
-      return dataUpdateCount < 5 ? 1000 : 2500;
+      return dataUpdateCount < 15 ? 1000 : 2500;
     },
   })) });
   const jobs = queries.flatMap(q => q.data ? [q.data] : []);

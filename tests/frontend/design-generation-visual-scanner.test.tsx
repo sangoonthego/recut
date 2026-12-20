@@ -8,6 +8,7 @@ import {
   type ScannerJobView,
 } from '@/features/design-generation/ui/scanner/scanner-model';
 import { VisualIntelligenceScanner } from '@/features/design-generation/ui/scanner/VisualIntelligenceScanner';
+import { DedicatedAnalysisView } from '@/features/design-generation/ui/scanner/DedicatedAnalysisView';
 import { ProductReferenceStep } from '@/features/design-generation/ui/ProductReferenceStep';
 import { StudioContext } from '@/features/design-generation/store/studio-context';
 import { createLiveStudio } from '@/features/design-generation/store/useDesignGenerationStore';
@@ -331,6 +332,114 @@ describe('RECUT-DG-UX-02 Visual Intelligence Scanner', () => {
       expect(screen.getByTestId('reference-gallery-grid')).toBeTruthy();
       expect(screen.getByTestId('design-fact-review')).toBeTruthy();
       expect(screen.getByTestId('pending-draft-brand').textContent).toBe('Good Molecules');
+    });
+  });
+
+  describe('RECUT-DG-STEP01-FINAL-CLOSURE-03 DedicatedAnalysisView', () => {
+    it('UX01–UX08: renders dedicated active view for 10 refs with monotonic timer that never jumps backward on updatedAt change', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-20T10:00:00.000Z'));
+
+      const { rerender } = render(
+        <MemoryRouter>
+          <DedicatedAnalysisView
+            mode="active"
+            productBrand="Good Molecules"
+            productName="Discoloration Correcting Serum"
+            references={makeRefs(10)}
+            job={{
+              id: 'job-dedicated-1',
+              campaignId: 'c1',
+              operation: 'ANALYSIS',
+              generationId: null,
+              state: 'QUEUED',
+              stage: null,
+              attempt: 0,
+              revision: 1,
+              simulated: false,
+              updatedAt: '2026-12-20T09:50:00.000Z', // stale timestamp should NOT cause 600s jump
+            }}
+            showWorkspaceLink
+            onCancel={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByTestId('dedicated-analysis-heading').textContent).toBe('Đang khám phá sản phẩm của bạn');
+      expect(screen.getByTestId('dedicated-analysis-view').textContent).toContain('10 ảnh tham chiếu');
+      expect(screen.getByTestId('scanner-elapsed-time').textContent).toBe('Đã chạy 0s');
+
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(screen.getByTestId('scanner-elapsed-time').textContent).toBe('Đã chạy 4s');
+
+      // Transition QUEUED -> RUNNING with a newer updatedAt must NEVER jump timer backward
+      rerender(
+        <MemoryRouter>
+          <DedicatedAnalysisView
+            mode="active"
+            productBrand="Good Molecules"
+            productName="Discoloration Correcting Serum"
+            references={makeRefs(10)}
+            job={{
+              id: 'job-dedicated-1',
+              campaignId: 'c1',
+              operation: 'ANALYSIS',
+              generationId: null,
+              state: 'RUNNING',
+              stage: 'ANALYZING',
+              attempt: 1,
+              revision: 2,
+              simulated: false,
+              updatedAt: '2026-12-20T10:00:04.000Z',
+            }}
+            showWorkspaceLink
+            onCancel={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('scanner-elapsed-time').textContent).toBe('Đã chạy 4s');
+    });
+
+    it('UX11–UX13: renders contextual failure state inside the dedicated view with Retry, Edit Input, and Workspace links', () => {
+      const onRetry = vi.fn();
+      const onEditInput = vi.fn();
+      render(
+        <MemoryRouter>
+          <DedicatedAnalysisView
+            mode="failed"
+            productBrand="Good Molecules"
+            productName="Discoloration Correcting Serum"
+            references={makeRefs(5)}
+            job={{
+              id: 'job-failed-1',
+              campaignId: 'c1',
+              operation: 'ANALYSIS',
+              generationId: null,
+              state: 'FAILED_RETRYABLE',
+              stage: null,
+              attempt: 1,
+              revision: 2,
+              simulated: false,
+              updatedAt: NOW,
+              error: { code: 'RATE_LIMITED', message: 'HTTP 429 internal detail', details: {}, requestId: 'r1', retryable: true },
+            }}
+            showWorkspaceLink
+            onRetry={onRetry}
+            onEditInput={onEditInput}
+          />
+        </MemoryRouter>,
+      );
+
+      const panel = screen.getByTestId('analysis-failure-panel');
+      expect(panel.textContent).toContain('Chưa thể hoàn tất phân tích');
+      expect(panel.textContent).toContain('Thông tin sản phẩm và ảnh tham chiếu của bạn vẫn được lưu');
+      expect(panel.textContent).not.toContain('HTTP 429');
+      fireEvent.click(screen.getByTestId('design-primary-action'));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByTestId('analysis-edit-input-button'));
+      expect(onEditInput).toHaveBeenCalledTimes(1);
     });
   });
 });

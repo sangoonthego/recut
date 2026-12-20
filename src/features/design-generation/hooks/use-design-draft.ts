@@ -431,11 +431,10 @@ export function useDesignDraft(
       const hasAnyImage = refs.length > 0 || currentPending.length > 0;
       if (!hasAnyImage || !targetProduct.name.trim() || !targetProduct.brand.trim() || !targetProduct.category.trim()) {
         setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
-        return;
+        return 'validation' as const;
       }
       setReanalysisRequirement(null);
       setRevisionSuccessMessage(null);
-      setSubmittingAnalysis(true);
       try {
         let activeCampaign = campaign;
         let activeProjectId = projectId;
@@ -444,15 +443,16 @@ export function useDesignDraft(
           setUploadErrors(uploadOutcome.rejected);
           if (uploadOutcome.failed.length > 0) {
             setError('Một số ảnh chưa tải lên được. Vui lòng thử lại trước khi phân tích.');
-            return;
+            return 'validation' as const;
           }
           activeCampaign = uploadOutcome.campaign;
           activeProjectId = uploadOutcome.projectId;
         }
         if (!activeCampaign || !activeProjectId || activeCampaign.draft.referenceIds.length === 0) {
           setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
-          return;
+          return 'validation' as const;
         }
+        setSubmittingAnalysis(true);
         const primaryMediaId = activeCampaign.draft.primaryMediaId;
         const targetSignature = JSON.stringify([
           targetProduct,
@@ -498,6 +498,7 @@ export function useDesignDraft(
         setDecisions([]);
         watch(accepted);
         await refresh();
+        return 'accepted' as const;
       } finally {
         setSubmittingAnalysis(false);
       }
