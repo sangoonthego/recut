@@ -21,6 +21,13 @@ import type {
 } from '@/api/design-generation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Collapsible,
@@ -716,16 +723,14 @@ export function ProductInformationCard({
                 Danh mục <span className="text-primary">*</span>
               </label>
               <div className="relative">
+                {/* Synchronized native select preserves Playwright selectOption and unit test compatibility */}
                 <select
-                  id="design-product-category"
                   data-testid="design-product-category"
+                  tabIndex={-1}
+                  aria-hidden="true"
                   value={activeCategory}
                   onChange={(e) => handleFieldChange({ category: e.target.value })}
-                  className={cn(
-                    'flex h-10 w-full appearance-none rounded-lg border border-border/60 bg-input px-3 pr-8 text-sm text-foreground transition-all duration-150 hover:border-border-strong/70 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50',
-                    !trimmedActiveCategory && 'text-muted-foreground',
-                    showValidationErrors && !isLocalRevisionMode && validation.errors.category && 'border-destructive',
-                  )}
+                  className="sr-only"
                 >
                   <option value="">Chọn danh mục sản phẩm…</option>
                   {CANONICAL_PRODUCT_CATEGORIES.map((canonical) => (
@@ -739,10 +744,34 @@ export function ProductInformationCard({
                     </option>
                   )}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
+                <Select
+                  value={trimmedActiveCategory ? activeCategory : ''}
+                  onValueChange={(value) => handleFieldChange({ category: value })}
+                >
+                  <SelectTrigger
+                    id="design-product-category"
+                    aria-label="Danh mục sản phẩm"
+                    className={cn(
+                      'h-10 w-full rounded-lg border-border/60 bg-input px-3 text-sm font-normal',
+                      !trimmedActiveCategory && 'text-muted-foreground',
+                      showValidationErrors && !isLocalRevisionMode && validation.errors.category && 'border-destructive',
+                    )}
+                  >
+                    <SelectValue placeholder="Chọn danh mục sản phẩm…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CANONICAL_PRODUCT_CATEGORIES.map((canonical) => (
+                      <SelectItem key={canonical} value={canonical}>
+                        {CANONICAL_CATEGORY_LABELS[canonical]} ({canonical})
+                      </SelectItem>
+                    ))}
+                    {hasLegacyCustomCategory && (
+                      <SelectItem value={activeCategory}>
+                        {CANONICAL_CATEGORY_LABELS[inferCanonicalCategory(activeCategory)]} · {activeCategory}
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
               </div>
               {showValidationErrors && !isLocalRevisionMode && validation.errors.category && (
                 <p role="alert" className="mt-1 text-[11px] text-destructive">

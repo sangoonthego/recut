@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { fork, type ChildProcess } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { once } from 'node:events';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
 
 const token = 'design-workspace-browser-test-owner';
 const routeRoot = '/app/design-generation';
 const apiRoot = '/api/v1/design-campaigns';
+const refsRoot = fileURLToPath(new URL('../../public/mock-media/design-generation/good-molecules/refs', import.meta.url));
+const screenshotDir = process.env.RECUT_CW_SCREENSHOT_DIR;
 let server: ChildProcess;
 let backend: string;
 const dispatchErrors: string[] = [];
@@ -51,8 +54,14 @@ test('CW workspace persists two campaigns and real reference membership through 
 
   const workspace = () => page.getByRole('heading', { name: 'Chiến dịch sáng tạo' });
   const photos = page.getByTestId('reference-count-badge');
-  const titleA = 'Dưỡng ẩm mùa hè';
+  const titleA = 'Chiến dịch Dưỡng ẩm mùa hè — Phiên bản Biên tập Cao cấp';
   const titleB = 'Chăm sóc làn da';
+  const capture = async (label: string) => {
+    const target = screenshotDir
+      ? (() => { mkdirSync(screenshotDir, { recursive: true }); return join(screenshotDir, `${info.project.name}-${label}.png`); })()
+      : info.outputPath(`${label}.png`);
+    await page.screenshot({ path: target, animations: 'disabled', fullPage: true });
+  };
   const goToWorkspace = async () => {
     await page.getByRole('link', { name: 'Về danh sách chiến dịch' }).click();
     await expect(workspace()).toBeVisible();
@@ -66,7 +75,6 @@ test('CW workspace persists two campaigns and real reference membership through 
     await expect(page.getByTestId('product-information-card')).toBeVisible();
     return new URL(page.url()).searchParams.get('projectId');
   };
-  const image = (color: string) => sharp({ create: { width: 128, height: 128, channels: 3, background: color } }).png().toBuffer();
 
   await page.goto(routeRoot);
   await expect(workspace()).toBeVisible();
@@ -77,10 +85,10 @@ test('CW workspace persists two campaigns and real reference membership through 
   const projectA = await create(titleA);
   expect(projectA).toBeTruthy();
 
-  // Media is persisted before any product identity exists.
+  // Media is persisted before any product identity exists using real Beauty/Skincare photos.
   await page.getByTestId('reference-file-input').setInputFiles([
-    { name: 'front.png', mimeType: 'image/png', buffer: await image('#af5845') },
-    { name: 'alternate.png', mimeType: 'image/png', buffer: await image('#debb90') },
+    { name: 'serum031.jpg', mimeType: 'image/jpeg', buffer: readFileSync(join(refsRoot, 'serum031.jpg')) },
+    { name: 'serum035.jpg', mimeType: 'image/jpeg', buffer: readFileSync(join(refsRoot, 'serum035.jpg')) },
   ]);
   await expect(photos).toHaveText('Đã tải lên 2 ảnh');
   await expect(page.getByTestId('upload-pending-files-button')).toHaveCount(0);
@@ -101,15 +109,23 @@ test('CW workspace persists two campaigns and real reference membership through 
   await expect(page.getByRole('heading', { name: titleB })).toBeVisible();
   await expect(page.getByAltText('Ảnh đại diện của ' + titleA)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  await page.screenshot({ path: info.outputPath('campaign-workspace.png'), animations: 'disabled', fullPage: true });
+  await capture('workspace-grid');
 
   await page.getByRole('button', { name: 'Dạng danh sách' }).click();
   await expect(page.getByRole('button', { name: 'Dạng danh sách' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('combobox', { name: 'Sắp xếp' }).selectOption('name-asc');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await capture('workspace-list');
+  await page.getByRole('combobox', { name: 'Sắp xếp' }).click();
+  await page.getByRole('option', { name: 'Tên A–Z' }).click();
+  await page.getByRole('searchbox', { name: 'Tìm chiến dịch' }).fill('KHONG-TON-TAI-XYZ');
+  await expect(page.getByText('Không tìm thấy chiến dịch')).toBeVisible();
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
+  await expect(page.getByRole('heading', { name: titleA })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Tìm chiến dịch' }).fill('RECUT TEST');
   await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: titleA })).toBeVisible();
   await page.getByRole('button', { name: 'Tùy chọn cho ' + titleA }).click();
+  await expect(page.getByRole('menuitem', { name: 'Xóa khỏi danh sách' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
   await page.getByRole('dialog').getByLabel('Mô tả').fill('Nội dung đã cập nhật');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -117,7 +133,7 @@ test('CW workspace persists two campaigns and real reference membership through 
   await page.getByRole('link', { name: 'Tiếp tục ' + titleA }).click();
   await expect(photos).toHaveText('Đã tải lên 2 ảnh');
   await expect(page.getByTestId('design-product-name')).toHaveValue('Tinh chất dưỡng ẩm');
-  const firstImage = page.getByRole('button', { name: 'Thao tác cho front.png' });
+  const firstImage = page.getByRole('button', { name: 'Thao tác cho serum031.jpg' });
   await firstImage.click();
   await page.getByTestId(/^remove-reference-/).click();
   await expect(photos).toHaveText('Đã tải lên 1 ảnh');
@@ -140,7 +156,8 @@ test('CW workspace persists two campaigns and real reference membership through 
   await page.getByRole('menuitem', { name: 'Lưu trữ' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Lưu trữ chiến dịch' }).click();
   await expect(page.getByRole('heading', { name: titleB })).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Lọc theo trạng thái' }).selectOption('archived');
+  await page.getByRole('combobox', { name: 'Lọc theo trạng thái' }).click();
+  await page.getByRole('option', { name: 'Đã lưu trữ' }).click();
   await expect(page.getByRole('heading', { name: titleB })).toBeVisible();
   await page.getByRole('button', { name: 'Khôi phục', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục chiến dịch' }).click();

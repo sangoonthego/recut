@@ -4,6 +4,13 @@ import { AlertCircle, CheckCircle2, Clapperboard, Loader2, RotateCcw } from 'luc
 import type { components } from '../../../../contracts/generated/public';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { scriptErrorMessage } from '../api/script-errors';
 import { validSceneTimeline } from '../model/scene-operations';
@@ -188,13 +195,29 @@ export function ControlScriptPage() {
               disabled={!validTimeline || draft.scenes.length <= 1} onClick={() => workspace.remove(index)}>Xóa cảnh</Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs font-medium">Vai trò
-              <select aria-label={`Vai trò cảnh ${index + 1}`} value={scene.functionalRole}
-                onChange={event => workspace.updateScene(index, { functionalRole: event.target.value as Scene['functionalRole'] })}
-                className="mt-1 h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground">
-                {roles.map(role => <option key={role} value={role}>{role}</option>)}
-              </select>
-            </label>
+            <div className="text-xs font-medium">
+              <span>Vai trò</span>
+              <Select
+                value={scene.functionalRole}
+                onValueChange={(value) =>
+                  workspace.updateScene(index, { functionalRole: value as Scene['functionalRole'] })
+                }
+              >
+                <SelectTrigger
+                  aria-label={`Vai trò cảnh ${index + 1}`}
+                  className="mt-1 h-10 w-full rounded-lg bg-card text-sm"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {role}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <label className="text-xs font-medium">Bắt đầu (giây)
               <Input className="mt-1" type="number" min="0" step="0.001" value={scene.startSeconds}
                 onChange={event => workspace.updateScene(index, { startSeconds: Number(event.target.value) })} />
@@ -237,11 +260,26 @@ export function ControlScriptPage() {
             <p className="mt-2 text-text-secondary">Trích dẫn là thông tin đầu vào, không phải bằng chứng hiệu quả lâm sàng.</p>
             <div className="mt-3 space-y-3">
               {scene.evidence.map((item, evidenceIndex) => <div key={`${scene.id}-${evidenceIndex}`} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
-                <select aria-label={`Nguồn cảnh ${index + 1} mục ${evidenceIndex + 1}`} value={item.source}
-                  onChange={event => updateEvidence(index, evidenceIndex, { source: event.target.value as typeof item.source })}
-                  className="h-10 rounded-md border border-border bg-card px-2 text-foreground">
-                  {sources.map(source => <option key={source} value={source}>{source}</option>)}
-                </select>
+                <Select
+                  value={item.source}
+                  onValueChange={(value) =>
+                    updateEvidence(index, evidenceIndex, { source: value as typeof item.source })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={`Nguồn cảnh ${index + 1} mục ${evidenceIndex + 1}`}
+                    className="h-10 rounded-lg bg-card text-sm"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sources.map((source) => (
+                      <SelectItem key={source} value={source}>
+                        {source}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Input aria-label={`Đường dẫn nguồn cảnh ${index + 1} mục ${evidenceIndex + 1}`} value={item.field}
                   onChange={event => updateEvidence(index, evidenceIndex, { field: event.target.value })} />
                 <Input aria-label={`Giá trị nguồn cảnh ${index + 1} mục ${evidenceIndex + 1}`} value={item.value}
