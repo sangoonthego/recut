@@ -10,12 +10,40 @@ export interface ProviderThrottle {
   readonly retryAfterMs?: number;
   readonly rateLimit?: Readonly<Record<string, string>>;
 }
+export type ProviderFailureClassification =
+  | 'provider_rate_limit'
+  | 'provider_quota'
+  | 'provider_http_429'
+  | 'local_budget'
+  | 'output_truncation'
+  | 'malformed_json'
+  | 'invalid_structured_contract'
+  | 'invalid_evidence_dependency'
+  | 'upstream_unavailable'
+  | 'auth_rejected'
+  | 'protocol_unsupported';
+
+export interface ProviderResponseMeta {
+  readonly httpStatus?: number;
+  readonly finishReason?: string | null;
+  readonly usage?: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+    readonly totalTokens?: number;
+  };
+  readonly providerRequestId?: string;
+  readonly model?: string;
+  readonly maxTokens?: number;
+  readonly failureClassification?: ProviderFailureClassification;
+}
+
 export class ConnectionError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly throttle?: ProviderThrottle,
     readonly detail?: string,
+    readonly providerMeta?: ProviderResponseMeta,
   ) {
     super(detail ? `${code}: ${detail}` : code); this.name = 'ConnectionError';
   }

@@ -25,6 +25,18 @@ import type {
   ImageGenerationSpec,
   PrivateReferenceMetadata,
 } from '../../domain/model';
+import type {
+  ProductIntelligenceConsistencyReport,
+  ProductIntelligenceSchemaVersion,
+  ProductIntelligenceV2,
+} from '../../domain/product-intelligence';
+
+export interface ProductIntelligenceConfirmationTrace {
+  readonly schemaVersion: ProductIntelligenceSchemaVersion;
+  readonly analysisId: string;
+  readonly intelligence: ProductIntelligenceV2 | null;
+  readonly consistency: ProductIntelligenceConsistencyReport | null;
+}
 
 export interface StoredCampaignRecord {
   readonly id: string;
@@ -49,6 +61,7 @@ export interface StoredAnalysisRecord extends DesignAnalysis {
   readonly campaignId: string;
   readonly privateReferences: readonly PrivateReferenceMetadata[];
   readonly invocationEvidence: DesignInvocationEvidence;
+  readonly intelligence?: ProductIntelligenceV2 | null;
   readonly createdAt: Date;
 }
 
@@ -294,6 +307,7 @@ export interface DesignGenerationTransaction {
     readonly privateReferences: readonly PrivateReferenceMetadata[];
     readonly missingFields: readonly DesignFactField[];
     readonly invocationEvidence: DesignInvocationEvidence;
+    readonly intelligence?: ProductIntelligenceV2 | null;
     readonly createdAt: Date;
   }): Promise<void>;
   findAnalysisById(campaignId: string, analysisId: string): Promise<StoredAnalysisRecord | undefined>;
@@ -322,6 +336,7 @@ export interface DesignGenerationTransaction {
     readonly profileId: string;
     readonly canonicalFacts: DesignProductFacts;
     readonly provenance: Record<string, unknown>;
+    readonly productIntelligenceTrace?: ProductIntelligenceConfirmationTrace;
     readonly visualProfileId: string;
     readonly campaignId: string;
     readonly analysisId: string;

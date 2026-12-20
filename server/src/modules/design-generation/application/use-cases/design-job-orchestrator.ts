@@ -30,6 +30,7 @@ import {
   type ReferenceSelectionOptions,
   type ReferenceSelectionResult,
 } from '../../domain/reference-selection';
+import { normalizeAndValidateProductIntelligenceV2 } from '../../domain/product-intelligence';
 import {
   DesignCapabilityError,
   type DesignAiAttachment,
@@ -187,7 +188,23 @@ export interface DesignAnalysisDiagnosticEvent {
   readonly provider: string | null;
   readonly model: string | null;
   readonly simulated: boolean | null;
-  readonly usage: { readonly inputTokens?: number; readonly outputTokens?: number } | null;
+  readonly usage: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+    readonly totalTokens?: number;
+  } | null;
+  readonly analysisVersion?: string | null;
+  readonly promptVersion?: string | null;
+  readonly promptSha256?: string | null;
+  readonly schemaVersion?: string | null;
+  readonly httpStatus?: number | null;
+  readonly finishReason?: string | null;
+  readonly maxOutputTokens?: number | null;
+  readonly providerRequestId?: string | null;
+  readonly validationResult?: 'PASSED' | 'FAILED' | 'NOT_RUN';
+  readonly normalizationResult?: string | null;
+  readonly omittedDerivedCount?: number | null;
+  readonly failureClassification?: string | null;
   readonly outcome: 'SUCCEEDED' | 'CANCELLED' | 'FAILED';
   readonly errorCode: string | null;
 }
@@ -395,6 +412,13 @@ function validateUnderstandingResult(
       'Product understanding returned unknown missing field.',
       false,
     );
+  }
+  if (result.intelligence !== undefined) {
+    normalizeAndValidateProductIntelligenceV2({
+      raw: result.intelligence,
+      allowedMediaIds: pinnedRefs.map((ref) => ref.mediaId),
+      canonicalFacts: result.facts,
+    });
   }
 }
 
@@ -833,7 +857,10 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       }
     }
     try {
-      this.logger?.info?.(event, 'design_product_understanding_analysis');
+      this.logger?.info?.(
+        'design_product_understanding_analysis',
+        event as unknown as Record<string, unknown>,
+      );
     } catch {
       // Ignore logger errors.
     }
@@ -1137,6 +1164,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           privateReferences: result.references,
           missingFields: result.missingFields,
           invocationEvidence: result.provenance,
+          intelligence: result.intelligence ?? null,
           createdAt: now,
         });
 
@@ -1180,12 +1208,29 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         provider: provenance.provider,
         model: provenance.model,
         simulated: provenance.simulated,
-        usage: provenance.usage ?? null,
+        usage: provenance.usage
+          ? {
+              ...(provenance.usage.inputTokens !== undefined ? { inputTokens: provenance.usage.inputTokens } : {}),
+              ...(provenance.usage.outputTokens !== undefined ? { outputTokens: provenance.usage.outputTokens } : {}),
+              ...(provenance.usage.inputTokens !== undefined && provenance.usage.outputTokens !== undefined
+                ? { totalTokens: provenance.usage.inputTokens + provenance.usage.outputTokens }
+                : {}),
+            }
+          : null,
+        analysisVersion: result.intelligence?.diagnostics?.representationVersion ?? null,
+        promptVersion: provenance.templateVersion ?? null,
+        schemaVersion: result.intelligence?.schemaVersion ?? null,
+        finishReason: 'stop',
+        validationResult: 'PASSED',
+        normalizationResult: result.intelligence?.diagnostics?.fidelityNormalizationMode ?? null,
+        omittedDerivedCount: result.intelligence?.diagnostics?.omittedDerivedCount ?? 0,
+        failureClassification: null,
         outcome: settledOutcome,
         errorCode: null,
       });
     } catch (error) {
       const meta = readErrorMeta(error);
+      const failureMeta = error instanceof DesignCapabilityError ? error.providerMeta : undefined;
       this.emitAnalysisDiagnostic({
         event: 'design_product_understanding_analysis',
         jobId: job.id,
@@ -1209,10 +1254,24 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         providerInferenceDurationMs,
         validationDurationMs,
         endToEndDurationMs: Date.now() - startedMs,
-        provider: provenance?.provider ?? null,
-        model: provenance?.model ?? null,
-        simulated: provenance?.simulated ?? null,
-        usage: provenance?.usage ?? null,
+        provider: provenance?.provider ?? failureMeta?.provider ?? null,
+        model: provenance?.model ?? failureMeta?.model ?? null,
+        simulated: provenance?.simulated ?? (failureMeta ? false : null),
+        usage: provenance?.usage ?? failureMeta?.usage ?? null,
+        analysisVersion: failureMeta?.schemaVersion ? 'celr.v2.1' : null,
+        promptVersion: provenance?.templateVersion ?? failureMeta?.promptVersion ?? null,
+        promptSha256: failureMeta?.promptSha256 ?? null,
+        schemaVersion: failureMeta?.schemaVersion ?? null,
+        httpStatus: failureMeta?.httpStatus ?? null,
+        finishReason: failureMeta?.finishReason ?? null,
+        maxOutputTokens: failureMeta?.maxOutputTokens ?? null,
+        providerRequestId: failureMeta?.providerRequestId ?? null,
+        validationResult: validationDurationMs !== null ? 'FAILED' : 'NOT_RUN',
+        normalizationResult: failureMeta ? 'failed' : null,
+        omittedDerivedCount: failureMeta?.omittedDerivedCount ?? null,
+        failureClassification:
+          failureMeta?.failureClassification
+          ?? (meta.code === 'RATE_LIMITED' ? 'provider_http_429' : 'persistence_failure'),
         outcome: 'FAILED',
         errorCode: meta.code,
       });

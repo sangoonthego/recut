@@ -1,12 +1,30 @@
+import sharp from 'sharp';
 import {
   ConnectionError, DESIGN_ADAPTER_VERSION, invokeDesignModelWithMeta,
   type AiConnectionsService, type ConnectionTransport, type DesignCapability,
 } from '../../modules/ai-connections';
 import {
-  createStructuredDesignAiCapabilities, DesignCapabilityError, GuardedDesignAiCapabilities,
+  assembleProductIntelligenceFromCelr,
+  createStructuredDesignAiCapabilities,
+  DesignCapabilityError,
+  GuardedDesignAiCapabilities,
+  isCelrCompactPayload,
   MAX_SELECTED_ANALYSIS_REFERENCES,
-  type DesignAiCapabilitiesPort, type DesignAiCallOptions, type StructuredProviderRequest,
-  type ProductUnderstandingInput, type CampaignPlannerInput, type MarketingContentInput,
+  normalizeAndValidateProductIntelligenceV2,
+  PRODUCT_INTELLIGENCE_V2_0_SYSTEM_PROMPT,
+  PRODUCT_INTELLIGENCE_V2_1_METADATA,
+  PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+  PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
+  PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+  type DesignAiCapabilitiesPort,
+  type DesignAiCallOptions,
+  type DesignFailureClassification,
+  type DesignProviderFailureMeta,
+  type StructuredProviderRequest,
+  type ProductUnderstandingInput,
+  type CampaignPlannerInput,
+  type MarketingContentInput,
+  type DesignFactCandidate,
 } from '../../modules/design-generation';
 import {
   batchMediaAlias,
@@ -14,17 +32,47 @@ import {
 } from './product-understanding-batching';
 
 const MANAGED_VISION_TIMEOUT_MS = 60_000;
+const MVP_UNDERSTANDING_MAX_TOKENS = 2800;
+const MVP_UNDERSTANDING_VLM_MAX_SIDE = 768;
+
+async function prepareRepresentativeVlmImages(
+  images: readonly { readonly mime: string; readonly bytes: Uint8Array }[],
+): Promise<readonly { readonly mime: string; readonly bytes: Uint8Array }[]> {
+  if (images.length <= 1) return images;
+  return Promise.all(
+    images.map(async (image) => {
+      try {
+        const resized = await sharp(Buffer.from(image.bytes))
+          .rotate()
+          .resize({
+            width: MVP_UNDERSTANDING_VLM_MAX_SIDE,
+            height: MVP_UNDERSTANDING_VLM_MAX_SIDE,
+            fit: 'inside',
+            withoutEnlargement: true,
+          })
+          .jpeg({ quality: 84, mozjpeg: true })
+          .toBuffer();
+        if (resized.byteLength > 0) {
+          return { mime: 'image/jpeg', bytes: new Uint8Array(resized) };
+        }
+      } catch {
+        // Synthetic non-image test buffers fall back safely to original bytes.
+      }
+      return image;
+    }),
+  );
+}
+
+/** Preserved V2.0 export alias for backward compatibility with existing tests. */
+export const PRODUCT_INTELLIGENCE_V2_SYSTEM_PROMPT = PRODUCT_INTELLIGENCE_V2_0_SYSTEM_PROMPT;
+export {
+  PRODUCT_INTELLIGENCE_V2_1_METADATA,
+  PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+  PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
+};
 
 const instructions: Record<DesignCapability, string> = {
-  product_understanding: [
-    'Inspect the supplied representative product photo(s) in order. Use concise Vietnamese values (except canonical category) and brief observations (under 15 words each). No invented claims, ingredients, or benefits.',
-    'Return {facts:[{factId,field,value,origin,evidence:[{mediaId,observation}]}],references:[{mediaId,roles,identityMatch,quality,evidence:[{mediaId,observation}]}],missingFields:[]}.',
-    'Origin OBSERVED or INFERRED. Allowed fields: name, brand, category, summary, productType, container, label, packaging, cap, materials, colors.',
-    'If emitting category, use ONLY "Skincare" or "Cosmetics". Never overwrite user product identity with unsupported guesses.',
-    'Return exactly one references entry per supplied mediaId in mediaIds. Use the exact supplied mediaId string (such as IMG_1, IMG_2) in every mediaId and evidence[].mediaId field—never filenames or invented IDs.',
-    'Roles: FRONT, ALTERNATE, PACKAGING, HUMAN_SCALE, APPLICATOR, TEXTURE or UNCLASSIFIED. Use PACKAGING only when an outer retail box or carton is visibly shown, not for a standalone bottle.',
-    'identityMatch: MATCH, MISMATCH or UNKNOWN. quality: USABLE, LIMITED or UNUSABLE. missingFields must use only allowed fields.',
-  ].join(' '),
+  product_understanding: PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
   campaign_planner: [
     'Plan a cohesive skincare campaign in the given theme. Preserve packaging, product identity and supplied facts.',
     'Return {plan:{concept,assets:[{slotId,requestedRole,effectiveRole,scene,framing,lighting,requiredObjects:[{name,count}],props:[],preferredReferences:[],requiredReferences:[]}]}}.',
@@ -37,6 +85,19 @@ const instructions: Record<DesignCapability, string> = {
     'Max lengths: headline 120, caption 2200, cta 160. Up to 15 unique hashtags starting with #.',
   ].join(' '),
 };
+
+function buildAdjacentImageLabels(
+  references: ProductUnderstandingInput['references'],
+  primaryMediaId: string,
+): readonly string[] {
+  return references.map((ref, idx) => {
+    const alias = batchMediaAlias(idx);
+    const isPrimary = ref.mediaId === primaryMediaId;
+    return isPrimary
+      ? `Reference image ${alias} (primary product photo):`
+      : `Reference image ${alias}:`;
+  });
+}
 
 function projectInput(step: DesignCapability, request: StructuredProviderRequest) {
   if (step === 'product_understanding') {
@@ -72,31 +133,89 @@ function projectNonUnderstandingResult(
   return result;
 }
 
-function mapConnectionError(error: unknown): never {
+function mapConnectionError(error: unknown, fallbackMeta?: DesignProviderFailureMeta): never {
   if (error instanceof DesignCapabilityError) throw error;
   const code = error instanceof ConnectionError ? error.code : '';
   const detail = error instanceof ConnectionError && error.detail ? ` (${error.detail})` : '';
+  const connMeta = error instanceof ConnectionError ? error.providerMeta : undefined;
+  const mergedMeta: DesignProviderFailureMeta | undefined =
+    connMeta || fallbackMeta
+      ? {
+          ...fallbackMeta,
+          ...(connMeta?.httpStatus !== undefined ? { httpStatus: connMeta.httpStatus } : {}),
+          ...(connMeta?.finishReason !== undefined ? { finishReason: connMeta.finishReason } : {}),
+          ...(connMeta?.usage ? { usage: connMeta.usage } : {}),
+          ...(connMeta?.providerRequestId ? { providerRequestId: connMeta.providerRequestId } : {}),
+          ...(connMeta?.model ? { model: connMeta.model } : {}),
+          ...(connMeta?.maxTokens !== undefined ? { maxOutputTokens: connMeta.maxTokens } : {}),
+          ...(connMeta?.failureClassification
+            ? { failureClassification: connMeta.failureClassification as DesignFailureClassification }
+            : {}),
+        }
+      : undefined;
+
   if (code === 'AI_AUTH_REJECTED') {
-    throw new DesignCapabilityError('AUTH', false, 'Design authorization failed.');
+    throw new DesignCapabilityError(
+      'AUTH',
+      false,
+      'Design authorization failed.',
+      undefined,
+      undefined,
+      { ...mergedMeta, failureClassification: 'auth_rejected' },
+    );
   }
   if (error instanceof ConnectionError && code === 'AI_LOCAL_BUDGET_EXHAUSTED') {
-    throw new DesignCapabilityError('RATE_LIMIT', true, 'Local Design request budget exhausted.', undefined, 'local_budget');
+    throw new DesignCapabilityError(
+      'RATE_LIMIT',
+      true,
+      'Local Design request budget exhausted.',
+      undefined,
+      'local_budget',
+      { ...mergedMeta, failureClassification: 'local_budget' },
+    );
   }
   if (error instanceof ConnectionError && code === 'AI_UPSTREAM_THROTTLED') {
     const throttle = error.throttle ?? { status: 429, category: 'provider_http_429' as const };
     const summary = throttle.category === 'provider_quota' ? 'Design provider reported quota exhaustion.'
       : throttle.category === 'provider_rate_limit' ? 'Design provider reported rate limiting.'
         : 'Design provider returned HTTP 429 without a confirmed cause.';
-    throw new DesignCapabilityError('RATE_LIMIT', true, `${summary} ${JSON.stringify(throttle)}`,
-      error.throttle?.retryAfterMs, throttle.category);
+    throw new DesignCapabilityError(
+      'RATE_LIMIT',
+      true,
+      `${summary} ${JSON.stringify(throttle)}`,
+      error.throttle?.retryAfterMs,
+      throttle.category,
+      { ...mergedMeta, httpStatus: 429, failureClassification: throttle.category },
+    );
   }
   if (code === 'AI_TIMEOUT' || code === 'AI_UPSTREAM_UNAVAILABLE') {
-    throw new DesignCapabilityError('UNAVAILABLE', true, `Design provider unavailable.${detail}`);
+    throw new DesignCapabilityError(
+      'UNAVAILABLE',
+      true,
+      `Design provider unavailable.${detail}`,
+      undefined,
+      undefined,
+      { ...mergedMeta, failureClassification: mergedMeta?.failureClassification ?? 'upstream_unavailable' },
+    );
   }
   if (code === 'AI_UPSTREAM_INVALID') {
-    throw new DesignCapabilityError('BAD_OUTPUT', false, `Design provider returned invalid structured JSON.${detail}`);
+    throw new DesignCapabilityError(
+      'BAD_OUTPUT',
+      false,
+      `Design provider returned invalid structured JSON.${detail}`,
+      undefined,
+      undefined,
+      { ...mergedMeta, failureClassification: mergedMeta?.failureClassification ?? 'invalid_structured_contract' },
+    );
   }
-  throw new DesignCapabilityError('BAD_OUTPUT', false, `Design provider request rejected.${detail}`);
+  throw new DesignCapabilityError(
+    'BAD_OUTPUT',
+    false,
+    `Design provider request rejected.${detail}`,
+    undefined,
+    undefined,
+    { ...mergedMeta, failureClassification: mergedMeta?.failureClassification ?? 'invalid_structured_contract' },
+  );
 }
 
 /**
@@ -111,13 +230,29 @@ export function withManagedDesign(
     const binding = await service.designExecution(options.jobId, options.ownerScope, step);
     if (!binding) return base;
     const { version, key, selection, configId } = binding;
+    const providerName = 'managed:' + version.connectionId;
     const bridge = createStructuredDesignAiCapabilities({
-      providerName: 'managed:' + version.connectionId,
+      providerName,
       modelName: selection.modelId,
       adapterVersion: DESIGN_ADAPTER_VERSION,
       configurationVersion: configId + ':' + version.id,
+      promptVersions: {
+        'product-understanding': PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+      },
       provider: {
         async invoke(request) {
+          const baseUnderstandingFailureMeta: DesignProviderFailureMeta | undefined =
+            step === 'product_understanding'
+              ? {
+                  provider: providerName,
+                  model: selection.modelId,
+                  promptVersion: PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+                  promptSha256: PRODUCT_INTELLIGENCE_V2_1_METADATA.systemPromptSha256,
+                  schemaVersion: PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+                  maxOutputTokens: MVP_UNDERSTANDING_MAX_TOKENS,
+                }
+              : undefined;
+          let transmittedImageCount = 0;
           try {
             if (step === 'product_understanding') {
               const puInput = request.input as ProductUnderstandingInput;
@@ -130,28 +265,154 @@ export function withManagedDesign(
                   'CAPABILITY',
                   false,
                   `Product understanding MVP accepts 1 to ${MAX_SELECTED_ANALYSIS_REFERENCES} selected reference images per provider request.`,
+                  undefined,
+                  undefined,
+                  { ...baseUnderstandingFailureMeta, failureClassification: 'invalid_structured_contract' },
                 );
               }
 
+              const preparedImages = await prepareRepresentativeVlmImages(request.images);
+              transmittedImageCount = preparedImages.length;
+              const imageLabels = buildAdjacentImageLabels(puInput.references, puInput.primaryMediaId);
               const invocation = await invokeDesignModelWithMeta(transport, version, key, {
                 capability: step,
                 model: selection.modelId,
                 system: instructions[step],
                 input: projectInput(step, request),
-                images: request.images,
+                images: preparedImages,
+                imageLabels,
                 signal: request.signal,
+                maxTokens: MVP_UNDERSTANDING_MAX_TOKENS,
               });
-              const normalized = normalizeSingleBatchUnderstanding(
-                puInput.references,
-                invocation.payload,
-              );
+
+              const rawPayload = invocation.payload as Record<string, unknown>;
+              const invocationFailureMeta: DesignProviderFailureMeta = {
+                ...baseUnderstandingFailureMeta,
+                httpStatus: invocation.httpStatus,
+                finishReason: invocation.finishReason,
+                ...(invocation.usage ? { usage: invocation.usage } : {}),
+                ...(invocation.providerRequestId ? { providerRequestId: invocation.providerRequestId } : {}),
+              };
+
+              let assembledFacts: readonly DesignFactCandidate[];
+              let assembledReferences: unknown;
+              let assembledMissingFields: readonly string[];
+              let intelligence: ReturnType<typeof normalizeAndValidateProductIntelligenceV2> | undefined;
+
+              try {
+                if (isCelrCompactPayload(rawPayload)) {
+                  const assembled = assembleProductIntelligenceFromCelr({
+                    raw: rawPayload,
+                    references: puInput.references.map((r) => ({
+                      mediaId: r.mediaId,
+                      sha256: r.sha256,
+                    })),
+                    userProduct: {
+                      brand: puInput.product.brand,
+                      name: puInput.product.name,
+                      category: puInput.product.category,
+                      description: puInput.product.description,
+                    },
+                  });
+                  assembledFacts = assembled.facts;
+                  assembledReferences = assembled.references;
+                  assembledMissingFields = assembled.missingFields;
+                  intelligence = assembled.intelligence;
+                } else {
+                  const normalized = normalizeSingleBatchUnderstanding(
+                    puInput.references,
+                    rawPayload,
+                  );
+                  assembledFacts = normalized.facts as unknown as readonly DesignFactCandidate[];
+                  assembledReferences = normalized.references;
+                  assembledMissingFields = normalized.missingFields;
+                  const rawIntelligence =
+                    rawPayload.intelligence
+                    ?? rawPayload.intelligenceV2
+                    ?? (rawPayload.productIdentity || rawPayload.visualDna || rawPayload.visualDNA || rawPayload.fidelityConstraints || rawPayload.photographyIntelligence
+                      ? {
+                          schemaVersion: rawPayload.schemaVersion ?? PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+                          productIdentity: rawPayload.productIdentity,
+                          visualDna: rawPayload.visualDna ?? rawPayload.visualDNA,
+                          fidelityConstraints: rawPayload.fidelityConstraints,
+                          ...(Array.isArray(rawPayload.flexible) ? { flexible: rawPayload.flexible } : {}),
+                          photographyIntelligence: rawPayload.photographyIntelligence,
+                        }
+                      : undefined);
+                  if (rawIntelligence !== undefined) {
+                    const aliasMap = new Map<string, string>();
+                    puInput.references.forEach((ref, idx) => {
+                      aliasMap.set(batchMediaAlias(idx).toLowerCase(), ref.mediaId);
+                      aliasMap.set(ref.mediaId.trim().toLowerCase(), ref.mediaId);
+                    });
+                    const canonicalFacts = normalized.facts.filter(
+                      (f): f is DesignFactCandidate =>
+                        Boolean(f && typeof f === 'object' && typeof (f as Record<string, unknown>).factId === 'string'),
+                    );
+                    const hasTextureOrApplicator = normalized.references.some(
+                      (r) =>
+                        Array.isArray(r.roles)
+                        && (r.roles.includes('TEXTURE') || r.roles.includes('APPLICATOR')),
+                    );
+                    intelligence = normalizeAndValidateProductIntelligenceV2({
+                      raw: rawIntelligence,
+                      allowedMediaIds: puInput.references.map((r) => r.mediaId),
+                      aliasMap,
+                      canonicalFacts,
+                      userProduct: {
+                        brand: puInput.product.brand,
+                        name: puInput.product.name,
+                        category: puInput.product.category,
+                      },
+                      hasVisibleTextureOrApplicatorEvidence: hasTextureOrApplicator,
+                    });
+                  }
+                }
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Invalid Product Intelligence V2.1 output.';
+                const isEvidenceError = /mediaId|reference identifier|unknown or excluded/i.test(msg);
+                const classification: DesignFailureClassification = isEvidenceError
+                  ? 'invalid_evidence_dependency'
+                  : 'invalid_structured_contract';
+                throw new DesignCapabilityError(
+                  'BAD_OUTPUT',
+                  false,
+                  msg,
+                  undefined,
+                  undefined,
+                  { ...invocationFailureMeta, failureClassification: classification },
+                );
+              }
+
+              process.stdout.write(`${JSON.stringify({
+                level: 'info',
+                event: 'design_vlm_transport',
+                jobId: options.jobId,
+                analysisVersion: intelligence?.diagnostics?.representationVersion ?? PRODUCT_INTELLIGENCE_V2_1_METADATA.representationVersion,
+                promptVersion: PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+                promptSha256: PRODUCT_INTELLIGENCE_V2_1_METADATA.systemPromptSha256,
+                schemaVersion: intelligence?.schemaVersion ?? PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+                provider: providerName,
+                model: selection.modelId,
+                transmittedImageCount,
+                httpStatus: invocation.httpStatus,
+                finishReason: invocation.finishReason,
+                providerRequestId: invocation.providerRequestId ?? null,
+                usage: invocation.usage ?? null,
+                maxOutputTokens: MVP_UNDERSTANDING_MAX_TOKENS,
+                normalizationResult: intelligence?.diagnostics?.fidelityNormalizationMode ?? 'none',
+                omittedDerivedCount: intelligence?.diagnostics?.omittedDerivedCount ?? 0,
+                outcome: 'SUCCEEDED',
+                failureClassification: null,
+              })}\n`);
+
               return {
                 payload: {
-                  ...invocation.payload,
                   analysisId: puInput.analysisId,
-                  facts: normalized.facts,
-                  references: normalized.references,
-                  missingFields: normalized.missingFields,
+                  facts: assembledFacts,
+                  references: assembledReferences,
+                  missingFields: assembledMissingFields,
+                  ...(intelligence ? { intelligence } : {}),
                 },
                 modelRevision: selection.modelId,
                 ...(invocation.providerRequestId ? { providerRequestId: invocation.providerRequestId } : {}),
@@ -174,7 +435,35 @@ export function withManagedDesign(
               ...(invocation.usage ? { usage: invocation.usage } : {}),
             };
           } catch (error) {
-            mapConnectionError(error);
+            try {
+              mapConnectionError(error, baseUnderstandingFailureMeta);
+            } catch (mappedError) {
+              if (step === 'product_understanding' && mappedError instanceof DesignCapabilityError) {
+                const meta = mappedError.providerMeta;
+                process.stdout.write(`${JSON.stringify({
+                  level: 'warn',
+                  event: 'design_vlm_transport',
+                  jobId: options.jobId,
+                  analysisVersion: PRODUCT_INTELLIGENCE_V2_1_METADATA.representationVersion,
+                  promptVersion: meta?.promptVersion ?? PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+                  promptSha256: meta?.promptSha256 ?? PRODUCT_INTELLIGENCE_V2_1_METADATA.systemPromptSha256,
+                  schemaVersion: meta?.schemaVersion ?? PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+                  provider: meta?.provider ?? providerName,
+                  model: meta?.model ?? selection.modelId,
+                  transmittedImageCount,
+                  httpStatus: meta?.httpStatus ?? null,
+                  finishReason: meta?.finishReason ?? null,
+                  providerRequestId: meta?.providerRequestId ?? null,
+                  usage: meta?.usage ?? null,
+                  maxOutputTokens: meta?.maxOutputTokens ?? MVP_UNDERSTANDING_MAX_TOKENS,
+                  normalizationResult: 'failed',
+                  omittedDerivedCount: meta?.omittedDerivedCount ?? null,
+                  outcome: 'FAILED',
+                  failureClassification: meta?.failureClassification ?? 'invalid_structured_contract',
+                })}\n`);
+              }
+              throw mappedError;
+            }
           }
         },
       },

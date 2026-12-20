@@ -297,6 +297,16 @@ export function composeBackend(
     blobStore: options.designGeneration?.blobStore,
     blobProvider: options.designGeneration?.blobProvider,
     storageEnvironment: options.designGeneration?.storageEnvironment,
+    orchestratorOptions: {
+      logger: {
+        warn(event, details) {
+          process.stderr.write(`${JSON.stringify({ level: 'warn', event, ...details })}\n`);
+        },
+        info(event, details) {
+          process.stdout.write(`${JSON.stringify({ level: 'info', event, ...details })}\n`);
+        },
+      },
+    },
     clock: clockFn,
   });
   const userWriter = new PostgresAdminUserWriter(database), auditRepository = new PostgresAdminAuditRepository(database);

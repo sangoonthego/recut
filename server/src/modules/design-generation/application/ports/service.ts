@@ -224,8 +224,82 @@ export interface DesignArtifactBytesView {
   readonly filename?: string;
 }
 
+export interface DesignProductIntelligenceView {
+  readonly schemaVersion: 'product-intelligence.v1' | 'product-intelligence.v2';
+  readonly campaignId: string;
+  readonly analysisId: string;
+  readonly productIdentity: {
+    readonly consistency: 'MATCH' | 'CONFLICT' | 'INSUFFICIENT_EVIDENCE';
+    readonly consistencyNote: string;
+    readonly visibleLabelText?: string;
+    readonly visibleVolume?: string;
+    readonly mismatchDetails?: string;
+    readonly unknownFields: readonly string[];
+  } | null;
+  readonly visualDna: {
+    readonly observations: readonly {
+      readonly id: string;
+      readonly group:
+        | 'geometry_silhouette'
+        | 'packaging_anatomy'
+        | 'label_anatomy'
+        | 'color_identity'
+        | 'material_appearance'
+        | 'product_texture'
+        | 'distinctive_features';
+      readonly attribute: string;
+      readonly value: string;
+      readonly status: 'OBSERVED' | 'INFERRED' | 'UNKNOWN';
+      readonly evidence: readonly {
+        readonly mediaId: string;
+        readonly observation: string;
+        readonly region?: string;
+      }[];
+      readonly linkedFactId?: string;
+    }[];
+    readonly unknownAttributes: readonly string[];
+  } | null;
+  readonly fidelityConstraints: {
+    readonly locked: readonly {
+      readonly id: string;
+      readonly attribute: string;
+      readonly requirement: string;
+      readonly avoid: string;
+      readonly reason: string;
+      readonly status: 'PROPOSED';
+      readonly sourceObservationIds: readonly string[];
+      readonly sourceFactIds: readonly string[];
+    }[];
+    readonly flexible: readonly {
+      readonly id: string;
+      readonly attribute: string;
+      readonly guidance: string;
+      readonly condition: string;
+      readonly reason: string;
+      readonly status: 'PROPOSED';
+      readonly sourceObservationIds: readonly string[];
+      readonly sourceFactIds: readonly string[];
+    }[];
+  } | null;
+  readonly photographyIntelligence: readonly {
+    readonly id: string;
+    readonly aspect:
+      | 'lighting'
+      | 'reflection_management'
+      | 'camera_angle'
+      | 'contrast_readability'
+      | 'composition';
+    readonly relevantObservation: string;
+    readonly recommendation: string;
+    readonly reason: string;
+    readonly status: 'PROPOSED';
+    readonly sourceObservationIds: readonly string[];
+    readonly sourceFactIds: readonly string[];
+  }[] | null;
+}
+
 /**
- * Inbound HTTP service port covering all 15 Design Generation public operations.
+ * Inbound HTTP service port covering Design Generation public operations.
  */
 export interface DesignGenerationService {
   ensureDesignCampaign(
@@ -237,6 +311,11 @@ export interface DesignGenerationService {
     projectId: string,
     generationId?: string,
   ): Promise<DesignCampaignView>;
+  readDesignProductIntelligence(
+    ownerUserId: string,
+    campaignId: string,
+    analysisId: string,
+  ): Promise<DesignProductIntelligenceView>;
   updateDesignDraft(
     ownerUserId: string,
     campaignId: string,

@@ -13,4 +13,10 @@ export {
   type DesignModelInvocationResult,
   type DesignModelUsage,
 } from './adapters/outbound/ai/design-model';
-export { DESIGN_ADAPTER_VERSION, ConnectionError, type DesignCapability } from './domain/model';
+export {
+  DESIGN_ADAPTER_VERSION,
+  ConnectionError,
+  type DesignCapability,
+  type ProviderFailureClassification,
+  type ProviderResponseMeta,
+} from './domain/model';

@@ -64,6 +64,7 @@ const validators = {
   DesignCopyRegenerate: compileComponent('DesignCopyRegenerate'),
   DesignExportSelection: compileComponent('DesignExportSelection'),
   DesignCampaign: compileComponent('DesignCampaign'),
+  DesignProductIntelligence: compileComponent('DesignProductIntelligence'),
   DesignDraft: compileComponent('DesignDraft'),
   DesignAccepted: compileComponent('DesignAccepted'),
   DesignConfirmed: compileComponent('DesignConfirmed'),
@@ -77,6 +78,7 @@ type ResponseSchemaName =
   | 'DesignWorkspaceItem'
   | 'DesignWorkspaceList'
   | 'DesignCampaign'
+  | 'DesignProductIntelligence'
   | 'DesignDraft'
   | 'DesignAccepted'
   | 'DesignConfirmed'
@@ -298,6 +300,18 @@ export function registerDesignGenerationRoutes(
           service.analyzeDesignProduct(request.ownerUserId, campaignId, key, body),
         );
         return sendAccepted(reply, 202, accepted);
+      },
+    );
+
+    app.get<{ Params: { campaignId: string; analysisId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/analyses/:analysisId/intelligence',
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const analysisId = assertResourceId(request.params.analysisId);
+        const intelligence = await runCommand(() =>
+          service.readDesignProductIntelligence(request.ownerUserId, campaignId, analysisId),
+        );
+        return sendJson(reply, 200, 'DesignProductIntelligence', intelligence);
       },
     );
 

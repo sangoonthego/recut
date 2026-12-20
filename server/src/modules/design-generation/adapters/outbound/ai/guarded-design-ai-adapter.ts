@@ -30,6 +30,7 @@ import {
 } from '../../../application/ports/ai';
 import { canonicalDigest, canonicalJson, sha256Hex } from '../../../domain/digests';
 import type { ImageGenerationSpec } from '../../../domain/model';
+import { normalizeAndValidateProductIntelligenceV2 } from '../../../domain/product-intelligence';
 import type {
   DesignAiMode,
   DesignAiServiceConfig,
@@ -274,6 +275,7 @@ function normalizeCapabilityError(
       scrubSecrets(error.message, secrets),
       error.retryAfterMs,
       error.throttleKind,
+      error.providerMeta,
     );
   }
   if (error && typeof error === 'object') {
@@ -632,14 +634,42 @@ export class GuardedDesignAiCapabilities implements DesignAiCapabilitiesPort {
     options?: DesignAiCallOptions,
   ): Promise<ProductUnderstandingResult> {
     const { inner } = this.deps();
-    return this.runGuardedStage<ProductUnderstandingResult>({
+    let capturedIntelligence: ProductUnderstandingResult['intelligence'];
+    const baseResult = await this.runGuardedStage<ProductUnderstandingResult>({
       service: 'product-understanding',
       inputDigest: input.inputDigest,
       validator: aiValidators.ProductUnderstandingResult,
       options,
       preValidate: () => validateUnderstandingAttachments(input, attachments),
-      invoke: (callOptions) => inner.understandProduct(input, attachments, callOptions),
+      invoke: async (callOptions) => {
+        const res = await inner.understandProduct(input, attachments, callOptions);
+        const { intelligence, ...wireResult } = res;
+        if (intelligence !== undefined) {
+          try {
+            capturedIntelligence = normalizeAndValidateProductIntelligenceV2({
+              raw: intelligence,
+              allowedMediaIds: input.references.map((r) => r.mediaId),
+              canonicalFacts: wireResult.facts,
+              userProduct: {
+                brand: input.product.brand,
+                name: input.product.name,
+                category: input.product.category,
+              },
+            });
+          } catch (error) {
+            throw new DesignCapabilityError(
+              'BAD_OUTPUT',
+              false,
+              error instanceof Error ? error.message : 'Product Intelligence V2 validation failed.',
+            );
+          }
+        } else {
+          capturedIntelligence = undefined;
+        }
+        return wireResult;
+      },
     });
+    return capturedIntelligence ? { ...baseResult, intelligence: capturedIntelligence } : baseResult;
   }
 
   async planCampaign(

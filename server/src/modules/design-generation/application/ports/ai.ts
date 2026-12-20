@@ -17,6 +17,7 @@ import type {
   PrivateReferenceMetadata,
   ReferenceClassification,
 } from '../../domain/model';
+import type { ProductIntelligenceV2 } from '../../domain/product-intelligence';
 
 export interface DesignAiAttachment {
   readonly mediaId: string;
@@ -50,6 +51,7 @@ export interface ProductUnderstandingResult {
   readonly references: readonly PrivateReferenceMetadata[];
   readonly missingFields: readonly DesignFactField[];
   readonly provenance: DesignInvocationEvidence;
+  readonly intelligence?: ProductIntelligenceV2;
 }
 
 export interface CampaignPlannerSlotInput {
@@ -157,6 +159,39 @@ export interface DesignCapabilityErrorPayload {
   readonly retryAfterMs?: number;
 }
 
+export type DesignFailureClassification =
+  | 'provider_rate_limit'
+  | 'provider_quota'
+  | 'provider_http_429'
+  | 'local_budget'
+  | 'output_truncation'
+  | 'malformed_json'
+  | 'invalid_structured_contract'
+  | 'invalid_evidence_dependency'
+  | 'upstream_unavailable'
+  | 'auth_rejected'
+  | 'protocol_unsupported'
+  | 'persistence_failure';
+
+export interface DesignProviderFailureMeta {
+  readonly provider?: string;
+  readonly model?: string;
+  readonly promptVersion?: string;
+  readonly promptSha256?: string;
+  readonly schemaVersion?: string;
+  readonly httpStatus?: number;
+  readonly finishReason?: string | null;
+  readonly usage?: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+    readonly totalTokens?: number;
+  };
+  readonly maxOutputTokens?: number;
+  readonly providerRequestId?: string;
+  readonly failureClassification?: DesignFailureClassification;
+  readonly omittedDerivedCount?: number;
+}
+
 export class DesignCapabilityError extends Error {
   constructor(
     readonly category: DesignCapabilityErrorCategory,
@@ -164,6 +199,7 @@ export class DesignCapabilityError extends Error {
     message: string,
     readonly retryAfterMs?: number,
     readonly throttleKind?: 'local_budget' | 'provider_rate_limit' | 'provider_quota' | 'provider_http_429',
+    readonly providerMeta?: DesignProviderFailureMeta,
   ) {
     super(message);
     this.name = 'DesignCapabilityError';

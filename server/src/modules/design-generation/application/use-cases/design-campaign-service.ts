@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { validateAndResolveConfirmation } from '../../domain/confirmation';
+import {
+  evaluateDerivedIntelligenceConsistency,
+  PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
+  PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+} from '../../domain/product-intelligence';
 import { evaluateProductProfileRevision } from '../../domain/profile-revision';
 import {
   canonicalDigest,
@@ -46,6 +51,7 @@ import type {
   DesignExportSelection,
   DesignGenerationService,
   DesignJobView,
+  DesignProductIntelligenceView,
   DesignProfileRevisionResultView,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
@@ -372,6 +378,42 @@ export class DesignCampaignService implements DesignGenerationService {
     }
     const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, projectId);
     return this.buildCampaignView(ownerUserId, campaign, readyMedia, generationId);
+  }
+
+  async readDesignProductIntelligence(
+    ownerUserId: string,
+    campaignId: string,
+    analysisId: string,
+  ): Promise<DesignProductIntelligenceView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const analysis = await this.store.findAnalysisById(campaign.id, analysisId);
+    if (!analysis) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const v2 = analysis.intelligence;
+    if (!v2 || v2.schemaVersion !== PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION) {
+      return {
+        schemaVersion: PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
+        campaignId: campaign.id,
+        analysisId: analysis.id,
+        productIdentity: null,
+        visualDna: null,
+        fidelityConstraints: null,
+        photographyIntelligence: null,
+      };
+    }
+    return {
+      schemaVersion: PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+      campaignId: campaign.id,
+      analysisId: analysis.id,
+      productIdentity: v2.productIdentity,
+      visualDna: v2.visualDna,
+      fidelityConstraints: v2.fidelityConstraints,
+      photographyIntelligence: v2.photographyIntelligence,
+    };
   }
 
   async updateDesignDraft(
@@ -738,6 +780,9 @@ export class DesignCampaignService implements DesignGenerationService {
       const confirmedAt = this.now();
       const profileId = randomUUID();
       const visualProfileId = randomUUID();
+      const intelligenceConsistency = analysis.intelligence
+        ? evaluateDerivedIntelligenceConsistency(analysis.intelligence, analysis.facts, input.decisions)
+        : null;
 
       const { profileVersionNo } = await tx.createApprovedProfileAndVisualProfile({
         productId: campaign.productId,
@@ -751,6 +796,14 @@ export class DesignCampaignService implements DesignGenerationService {
           inputDigest: analysis.invocationEvidence.inputDigest,
           simulated: analysis.invocationEvidence.simulated,
           createdAt: confirmedAt.toISOString(),
+        },
+        productIntelligenceTrace: {
+          schemaVersion: analysis.intelligence
+            ? PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION
+            : PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
+          analysisId: analysis.id,
+          intelligence: analysis.intelligence ?? null,
+          consistency: intelligenceConsistency,
         },
         visualProfileId,
         campaignId: campaign.id,

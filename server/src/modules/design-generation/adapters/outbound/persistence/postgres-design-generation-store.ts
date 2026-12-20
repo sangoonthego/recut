@@ -15,6 +15,7 @@ import type {
   DesignGenerationTransaction,
   DesignStoredAssetMeta,
   OwnedDesignArtifactRecord,
+  ProductIntelligenceConfirmationTrace,
   StoredAnalysisRecord,
   StoredAssetVersionRecord,
   StoredAttemptRecord,
@@ -56,6 +57,10 @@ import {
   type ImageGenerationSpec,
   type PrivateReferenceMetadata,
 } from '../../../domain/model';
+import {
+  PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+  type ProductIntelligenceV2,
+} from '../../../domain/product-intelligence';
 import {
   designAnalyses,
   designAssetAttempts,
@@ -166,6 +171,16 @@ function mapCampaignRow(
 }
 
 function mapAnalysisRow(row: typeof designAnalyses.$inferSelect): StoredAnalysisRecord {
+  const rawEvidence = asObject(row.invocationEvidenceJson);
+  const rawIntelligence = rawEvidence.productIntelligence;
+  const { productIntelligence: _omitted, ...cleanEvidence } = rawEvidence;
+  const intelligence =
+    rawIntelligence
+    && typeof rawIntelligence === 'object'
+    && !Array.isArray(rawIntelligence)
+    && (rawIntelligence as Record<string, unknown>).schemaVersion === PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION
+      ? (rawIntelligence as ProductIntelligenceV2)
+      : null;
   return {
     id: row.id,
     campaignId: row.campaignId,
@@ -174,7 +189,8 @@ function mapAnalysisRow(row: typeof designAnalyses.$inferSelect): StoredAnalysis
     facts: row.factsJson as unknown as readonly DesignFactCandidate[],
     privateReferences: row.privateReferencesJson as unknown as readonly PrivateReferenceMetadata[],
     missingFields: row.missingFieldsJson as unknown as readonly DesignFactField[],
-    invocationEvidence: row.invocationEvidenceJson as unknown as DesignInvocationEvidence,
+    invocationEvidence: cleanEvidence as unknown as DesignInvocationEvidence,
+    intelligence,
     createdAt: row.createdAt,
   };
 }
@@ -1184,6 +1200,7 @@ class SqlDesignGenerationTransaction
     readonly privateReferences: readonly PrivateReferenceMetadata[];
     readonly missingFields: readonly DesignFactField[];
     readonly invocationEvidence: DesignInvocationEvidence;
+    readonly intelligence?: ProductIntelligenceV2 | null;
     readonly createdAt: Date;
   }): Promise<void> {
     await this.trx.insert(designAnalyses).values({
@@ -1194,7 +1211,10 @@ class SqlDesignGenerationTransaction
       factsJson: record.facts as unknown as Record<string, unknown>[],
       privateReferencesJson: record.privateReferences as unknown as Record<string, unknown>[],
       missingFieldsJson: [...record.missingFields],
-      invocationEvidenceJson: record.invocationEvidence as unknown as Record<string, unknown>,
+      invocationEvidenceJson: {
+        ...(record.invocationEvidence as unknown as Record<string, unknown>),
+        ...(record.intelligence ? { productIntelligence: record.intelligence } : {}),
+      },
       createdAt: record.createdAt,
     });
   }
@@ -1284,6 +1304,7 @@ class SqlDesignGenerationTransaction
     readonly profileId: string;
     readonly canonicalFacts: DesignProductFacts;
     readonly provenance: Record<string, unknown>;
+    readonly productIntelligenceTrace?: ProductIntelligenceConfirmationTrace;
     readonly visualProfileId: string;
     readonly campaignId: string;
     readonly analysisId: string;
@@ -1332,6 +1353,7 @@ class SqlDesignGenerationTransaction
         useCases: [...input.canonicalFacts.useCases],
         evidence: [...input.canonicalFacts.evidence],
         provenance: input.provenance,
+        ...(input.productIntelligenceTrace ? { productIntelligence: input.productIntelligenceTrace } : {}),
       },
       aiRunId: null,
       confirmedBy: input.confirmedBy,
