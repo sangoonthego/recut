@@ -1393,6 +1393,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/adaptive-configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read adaptive Step 2 campaign configuration and profile binding state without requiring legacy reference roles */
+        get: operations["readDesignAdaptiveConfiguration"];
+        /** Validate and persist adaptive Step 2 creative studio configuration bound to the approved Product Profile */
+        put: operations["saveDesignAdaptiveConfiguration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read persisted S2-P02 adaptive campaign plan, compiled prompts, and live compatibility status without invoking AI or GPU */
+        get: operations["readDesignAdaptivePlan"];
+        put?: never;
+        /** Execute standalone S2-P02 adaptive campaign planning and per-image prompt compilation without GPU submission */
+        post: operations["createDesignAdaptivePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/plan/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explicitly confirm a current validated adaptive campaign plan as ready for future Step 3 execution without submitting GPU jobs */
+        post: operations["confirmDesignAdaptivePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2712,6 +2765,112 @@ export interface components {
                 sourceObservationIds: string[];
                 sourceFactIds: string[];
             }[] | null;
+        };
+        DesignAdaptiveConfigurationInput: {
+            expectedRevision: components["schemas"]["DesignWireRevision"];
+            /** @enum {string} */
+            configurationVersion: "adaptive-studio.v1";
+            themeId: components["schemas"]["DesignWireThemeId"];
+            imageCount: number;
+            /** @enum {string} */
+            aspectRatio: "1:1";
+            /** @enum {string} */
+            humanPresence?: "AUTO" | "PRODUCT_ONLY" | "INCLUDE_HANDS" | "INCLUDE_MODEL";
+            creativeBrief?: string;
+            includeContent?: boolean;
+            approvedProductProfileId?: components["schemas"]["Id"] | null;
+        };
+        DesignAdaptiveConfiguration: {
+            campaignId: components["schemas"]["Id"];
+            draftRevision: components["schemas"]["DesignWireRevision"];
+            /** @enum {string} */
+            state: "CONFIGURING" | "CONFIGURATION_READY";
+            /** @enum {string} */
+            configurationVersion: "adaptive-studio.v1";
+            themeId: components["schemas"]["DesignWireThemeId"];
+            imageCount: number;
+            /** @enum {string} */
+            aspectRatio: "1:1";
+            supportedAspectRatios: "1:1"[];
+            pendingAspectRatios: ("4:5" | "9:16")[];
+            /** @enum {string} */
+            humanPresence: "AUTO" | "PRODUCT_ONLY" | "INCLUDE_HANDS" | "INCLUDE_MODEL";
+            creativeBrief: string;
+            includeContent: boolean;
+            approvedProductProfileId: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            profileBindingStatus: "CURRENT" | "STALE" | "MISSING";
+            /** @enum {string} */
+            planningStatus: "PENDING_S2_P02_PLANNER";
+            persisted: boolean;
+            configuredAt: string | null;
+        };
+        DesignAdaptivePlanCreateInput: {
+            expectedRevision: components["schemas"]["DesignWireRevision"];
+        };
+        DesignAdaptivePlanConfirmInput: {
+            expectedRevision: components["schemas"]["DesignWireRevision"];
+            planId: components["schemas"]["Id"];
+            expectedPlanDigest: string;
+        };
+        DesignAdaptiveCampaignPlan: {
+            campaignId: components["schemas"]["Id"];
+            draftRevision: components["schemas"]["DesignWireRevision"];
+            /** @enum {string} */
+            status: "NOT_PLANNED" | "PLANNING" | "PLAN_REVIEW" | "PLAN_CONFIRMED" | "PLAN_FAILED";
+            /** @enum {string} */
+            compatibilityStatus: "CURRENT" | "STALE" | "NOT_APPLICABLE";
+            staleReasons: string[];
+            planId: components["schemas"]["Id"] | null;
+            planRevision: number | null;
+            planDigest: string | null;
+            trustedContextVersion: string | null;
+            plannerPromptVersion: string | null;
+            compilerVersion: string | null;
+            configurationSnapshot: {
+                [key: string]: unknown;
+            } | null;
+            artDirection: {
+                concept: string;
+                narrative: string;
+                visualStrategy: string;
+                paletteInterpretation: string;
+                atmosphere: string;
+                productStrategy: string;
+            } | null;
+            imagePlans: {
+                id: string;
+                concept: string;
+                creativeIntent: string;
+                /** @enum {string} */
+                subjectType: "PRODUCT_ONLY" | "HANDS" | "HUMAN_MODEL";
+                scene: string;
+                productPlacement: string;
+                camera: string;
+                composition: string;
+                lighting: string;
+                humanInteraction?: string;
+                referenceIntent: string;
+                fidelityNotes?: string;
+            }[];
+            compiledPrompts: {
+                [key: string]: unknown;
+            }[];
+            referenceRankings: {
+                [key: string]: unknown;
+            }[];
+            validationTrace: {
+                [key: string]: unknown;
+            } | null;
+            telemetry: {
+                [key: string]: unknown;
+            } | null;
+            errorCode: string | null;
+            errorMessage: string | null;
+            createdAt: string | null;
+            updatedAt: string | null;
+            confirmedAt: string | null;
+            historyCount: number;
         };
         Id: string;
         DesignWireRevision: number;
@@ -8653,6 +8812,170 @@ export interface operations {
             };
             401: components["responses"]["DesignErrorResponse"];
             404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    readDesignAdaptiveConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveConfiguration"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    saveDesignAdaptiveConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveConfigurationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveConfiguration"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    readDesignAdaptivePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveCampaignPlan"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    createDesignAdaptivePlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptivePlanCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveCampaignPlan"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            429: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            503: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    confirmDesignAdaptivePlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptivePlanConfirmInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveCampaignPlan"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
             500: components["responses"]["DesignErrorResponse"];
             default: components["responses"]["DesignErrorResponse"];
         };
