@@ -2,6 +2,11 @@ import type { components, paths } from '../../contracts/generated/public';
 import { publicClient, PublicApiError } from './client';
 
 export type DesignCampaignDto = components['schemas']['DesignCampaign'];
+export type DesignAdaptiveConfigurationDto = components['schemas']['DesignAdaptiveConfiguration'];
+export type DesignAdaptiveConfigurationInputDto = components['schemas']['DesignAdaptiveConfigurationInput'];
+export type DesignAdaptiveCampaignPlanDto = components['schemas']['DesignAdaptiveCampaignPlan'];
+export type DesignAdaptivePlanCreateInputDto = components['schemas']['DesignAdaptivePlanCreateInput'];
+export type DesignAdaptivePlanConfirmInputDto = components['schemas']['DesignAdaptivePlanConfirmInput'];
 export type DesignProductIntelligenceDto = components['schemas']['DesignProductIntelligence'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
 export type DesignPatchDraftDto = components['schemas']['DesignPatchDraft'];
@@ -88,6 +93,67 @@ export async function analyzeDesignProduct(
   return publicClient('post', '/api/v1/design-campaigns/{campaignId}/analyses', {
     params: { campaignId },
     body: { expectedRevision },
+    idempotencyKey,
+    signal,
+  });
+}
+
+export async function readDesignAdaptiveConfiguration(
+  campaignId: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveConfigurationDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/adaptive-configuration', {
+    params: { campaignId },
+    signal,
+  });
+}
+
+export async function saveDesignAdaptiveConfiguration(
+  campaignId: string,
+  body: DesignAdaptiveConfigurationInputDto,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveConfigurationDto> {
+  return publicClient('put', '/api/v1/design-campaigns/{campaignId}/adaptive-configuration', {
+    params: { campaignId },
+    body,
+    signal,
+  });
+}
+
+export async function readDesignAdaptivePlan(
+  campaignId: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveCampaignPlanDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/plan', {
+    params: { campaignId },
+    signal,
+  });
+}
+
+export async function createDesignAdaptivePlan(
+  campaignId: string,
+  body: DesignAdaptivePlanCreateInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveCampaignPlanDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/plan', {
+    params: { campaignId },
+    body,
+    idempotencyKey,
+    signal,
+    timeoutMs: 60_000,
+  });
+}
+
+export async function confirmDesignAdaptivePlan(
+  campaignId: string,
+  body: DesignAdaptivePlanConfirmInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveCampaignPlanDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/plan/confirm', {
+    params: { campaignId },
+    body,
     idempotencyKey,
     signal,
   });

@@ -23,6 +23,7 @@ import type {
   CollectionSizePreset,
   CreativeThemeId,
   DesignProductProfile,
+  HumanPresencePreference,
   MarketingContent,
   ProductReference,
   ProductReferenceRole,
@@ -171,6 +172,9 @@ export interface DesignGenerationStoreState {
   // Step 02 — Art Direction Studio actions
   selectTheme: (themeId: CreativeThemeId) => void;
   setCollectionSize: (size: CollectionSizePreset) => void;
+  setImageCount: (count: number) => void;
+  setHumanPresence: (preference: HumanPresencePreference) => void;
+  setCreativeBrief: (brief: string) => void;
   toggleCustomAssetRole: (roleId: SemanticAssetRoleId) => void;
   setCustomAssetRoles: (roles: SemanticAssetRoleId[]) => void;
   resetCustomAssetRoles: () => void;
@@ -517,6 +521,43 @@ const studioState: StateCreator<DesignGenerationStoreState> = (set, get) => ({
           spec: {
             ...state.spec,
             includeMarketingContent,
+          },
+        })),
+
+      setImageCount: (count) =>
+        set((state) => {
+          const clamped = Math.min(5, Math.max(1, Math.round(count)));
+          const roleSlices: Record<number, SemanticAssetRoleId[]> = {
+            1: ['hero'],
+            2: ['hero', 'lifestyle'],
+            3: ['hero', 'lifestyle', 'artistic'],
+            4: ['hero', 'packaging', 'lifestyle', 'artistic'],
+            5: ['hero', 'packaging', 'lifestyle', 'artistic', 'texture'],
+          };
+          const preset: CollectionSizePreset = clamped === 1 ? 1 : clamped <= 3 ? 3 : 5;
+          return {
+            spec: {
+              ...state.spec,
+              imageCount: clamped,
+              collectionSize: preset,
+              customRoleIds: clamped === 1 || clamped === 5 ? null : roleSlices[clamped],
+            },
+          };
+        }),
+
+      setHumanPresence: (humanPresence) =>
+        set((state) => ({
+          spec: {
+            ...state.spec,
+            humanPresence,
+          },
+        })),
+
+      setCreativeBrief: (creativeBrief) =>
+        set((state) => ({
+          spec: {
+            ...state.spec,
+            creativeBrief,
           },
         })),
 

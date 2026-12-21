@@ -13,6 +13,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Botanical Editorial',
     shortTagline: 'Ánh nắng tự nhiên và đường nét hữu cơ',
     thumbnailUrl: '/theme/botanical-editorial.jpg',
+    imageDimensions: { width: 1024, height: 1280, orientation: 'portrait' },
     description:
       'Phong cách chụp ảnh tĩnh vật dưới ánh nắng dịu, kết hợp bóng lá tự nhiên, vải linen mộc mạc và điểm nhấn hoa cỏ tinh tế cho câu chuyện skincare gần gũi, nhẹ nhàng.',
     mood: 'Tự nhiên · Hữu cơ · Ánh sáng ban ngày',
@@ -39,6 +40,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Sculptural Luxury',
     shortTagline: 'Lụa champagne mềm mại và tạo khối cao cấp',
     thumbnailUrl: '/theme/sculptural-luxury.jpg',
+    imageDimensions: { width: 1920, height: 2527, orientation: 'portrait' },
     description:
       'Nhiếp ảnh cao cấp với nếp lụa satin uốn lượn, phông nền trung tính ấm áp và độ chuyển sáng tối điêu khắc giúp tôn vinh hình dáng sản phẩm chủ đạo.',
     mood: 'Thanh lịch · Cao cấp · Điêu khắc',
@@ -65,6 +67,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Optical Art',
     shortTagline: 'Thấu kính khúc xạ và chiều sâu tương phản',
     thumbnailUrl: '/theme/optical-art.jpg',
+    imageDimensions: { width: 2291, height: 1309, orientation: 'landscape' },
     description:
       'Các khối thấu kính thủy tinh kiến trúc cùng hiệu ứng khúc xạ sắc nét trên nền tối tương phản cao, nhấn mạnh độ tinh khiết của công thức và cảm giác hiện đại.',
     mood: 'Tinh gọn · Hình học · Khúc xạ ánh sáng',
@@ -91,6 +94,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Abstract Liquid',
     shortTagline: 'Sóng tinh chất bóng mượt và giọt sáng lơ lửng',
     thumbnailUrl: '/theme/abstract-liquid.jpg',
+    imageDimensions: { width: 2121, height: 1414, orientation: 'landscape' },
     description:
       'Dải chất lỏng ánh vàng uyển chuyển kết hợp những giọt tinh chất lơ lửng dưới ánh đèn ngược rực rỡ, làm nổi bật độ ẩm mượt và khả năng thẩm thấu của serum.',
     mood: 'Mềm mại · Chuyển động · Bóng mượt',
@@ -117,6 +121,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Clinical Science',
     shortTagline: 'Thủy tinh phòng thí nghiệm và sự chuẩn xác',
     thumbnailUrl: '/theme/clinical-science.jpg',
+    imageDimensions: { width: 2048, height: 2048, orientation: 'square' },
     description:
       'Dụng cụ thủy tinh phòng lab tinh giản, đường nét cân đối và bề mặt xanh cobalt phản chiếu gọn gàng, truyền tải sự minh bạch và độ tin cậy của công thức.',
     mood: 'Chuẩn xác · Tinh giản · Khoa học',
@@ -143,6 +148,7 @@ export const CREATIVE_THEME_REGISTRY: readonly CreativeTheme[] = [
     englishName: 'Modern Bold',
     shortTagline: 'Kiến trúc khối màu và độ tương phản mạnh',
     thumbnailUrl: '/theme/modern-bold.jpg',
+    imageDimensions: { width: 2048, height: 2048, orientation: 'square' },
     description:
       'Khối vòm kiến trúc và bậc hình học rực rỡ được chiếu sáng bằng cặp màu tương phản nổi bật, tạo sức hút thị giác mạnh mẽ cho các chiến dịch mạng xã hội.',
     mood: 'Rực rỡ · Cá tính · Đồ họa',
