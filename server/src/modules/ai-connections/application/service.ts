@@ -366,6 +366,33 @@ export class AiConnectionsService {
     });
   }
 
+  /**
+   * Read-only project-scoped resolution for standalone S2-P02 adaptive planning (decoupled from
+   * design_jobs). Reads the project's latest designConfigs binding or falls back to the latest
+   * design system defaults, decrypting the managed credential safely.
+   */
+  async designProjectExecution(projectId: string, capability: DesignCapability) {
+    return this.store.read(async u => {
+      if (u.designAvailable && !await u.designAvailable()) {
+        if (this.designExecutionEnabled) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+        return null;
+      }
+      const [config] = await u.find('designConfigs', { projectId }, { orderBy: 'revision', descending: true, limit: 1 });
+      let selectionId = this.designView(projectId, config).bindings[capability];
+      let configId = config?.id ?? 'system-defaults';
+      if (!selectionId && await u.defaultsAvailable()) {
+        const [defaults] = await u.find('defaults', { workflow: 'design' }, { orderBy: 'revision', descending: true, limit: 1 });
+        selectionId = designBindingsOf(defaults)[capability];
+        if (defaults) configId = `defaults:${defaults.id}`;
+      }
+      if (!selectionId) return null;
+      if (!this.designExecutionEnabled) fail(503, 'DESIGN_CONFIG_UNAVAILABLE');
+      const selection = first(await u.find('selections', { id: selectionId }));
+      const version = first(await u.find('versions', { id: selection.connectionVersionId }));
+      return { selection, version, key: this.requiredCipher().open(version), configId };
+    });
+  }
+
   async listProjects(actor:string,query:PageQuery & {q?:string;ownerId?:string}) {
     const scope=`projects:${query.q??''}:${query.ownerId??''}`,p=cursor(query,scope);
     return this.read(actor,async u=>{

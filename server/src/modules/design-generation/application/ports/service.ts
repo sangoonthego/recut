@@ -1,11 +1,14 @@
 import type {
   DesignAnalysis,
   DesignArtifact,
+  DesignAspectRatio,
+  DesignConfigurationVersion,
   DesignContentStatus,
   DesignCopyFields,
   DesignEffectiveRole,
   DesignEligibility,
   DesignFactDecision,
+  DesignHumanPresence,
   DesignJobOperation,
   DesignJobStage,
   DesignJobState,
@@ -18,8 +21,20 @@ import type {
   DesignReviewState,
   DesignSettings,
   DesignSlotState,
+  DesignThemeId,
   ProfileRevisionClassification,
 } from '../../domain/model';
+import type {
+  AdaptiveCampaignArtDirection,
+  AdaptiveImagePlan,
+  AdaptivePlanCompatibilityStatus,
+  AdaptivePlanConfigurationSnapshot,
+  AdaptivePlanStatus,
+  AdaptivePlanTelemetry,
+  AdaptivePlanValidationTrace,
+  AdaptiveReferenceRankingResult,
+  CompiledAdaptiveImagePrompt,
+} from '../../domain/adaptive-planning';
 import type { OwnedProductMediaRecord } from './media';
 
 export interface DesignDraftView {
@@ -298,6 +313,75 @@ export interface DesignProductIntelligenceView {
   }[] | null;
 }
 
+export interface DesignAdaptiveConfigurationInput {
+  readonly expectedRevision: number;
+  readonly configurationVersion: DesignConfigurationVersion;
+  readonly themeId: DesignThemeId;
+  readonly imageCount: number;
+  readonly aspectRatio: DesignAspectRatio;
+  readonly humanPresence?: DesignHumanPresence;
+  readonly creativeBrief?: string;
+  readonly includeContent?: boolean;
+  readonly approvedProductProfileId?: string | null;
+}
+
+export interface DesignAdaptiveConfigurationView {
+  readonly campaignId: string;
+  readonly draftRevision: number;
+  readonly state: 'CONFIGURING' | 'CONFIGURATION_READY';
+  readonly configurationVersion: DesignConfigurationVersion;
+  readonly themeId: DesignThemeId;
+  readonly imageCount: number;
+  readonly aspectRatio: DesignAspectRatio;
+  readonly supportedAspectRatios: readonly DesignAspectRatio[];
+  readonly pendingAspectRatios: readonly ('4:5' | '9:16')[];
+  readonly humanPresence: DesignHumanPresence;
+  readonly creativeBrief: string;
+  readonly includeContent: boolean;
+  readonly approvedProductProfileId: string | null;
+  readonly profileBindingStatus: 'CURRENT' | 'STALE' | 'MISSING';
+  readonly planningStatus: 'PENDING_S2_P02_PLANNER';
+  readonly persisted: boolean;
+  readonly configuredAt: string | null;
+}
+
+export interface CreateDesignAdaptivePlanInput {
+  readonly expectedRevision: number;
+}
+
+export interface ConfirmDesignAdaptivePlanInput {
+  readonly expectedRevision: number;
+  readonly planId: string;
+  readonly expectedPlanDigest: string;
+}
+
+export interface DesignAdaptiveCampaignPlanView {
+  readonly campaignId: string;
+  readonly draftRevision: number;
+  readonly status: AdaptivePlanStatus;
+  readonly compatibilityStatus: AdaptivePlanCompatibilityStatus | 'NOT_APPLICABLE';
+  readonly staleReasons: readonly string[];
+  readonly planId: string | null;
+  readonly planRevision: number | null;
+  readonly planDigest: string | null;
+  readonly trustedContextVersion: string | null;
+  readonly plannerPromptVersion: string | null;
+  readonly compilerVersion: string | null;
+  readonly configurationSnapshot: AdaptivePlanConfigurationSnapshot | null;
+  readonly artDirection: AdaptiveCampaignArtDirection | null;
+  readonly imagePlans: readonly AdaptiveImagePlan[];
+  readonly compiledPrompts: readonly CompiledAdaptiveImagePrompt[];
+  readonly referenceRankings: readonly AdaptiveReferenceRankingResult[];
+  readonly validationTrace: AdaptivePlanValidationTrace | null;
+  readonly telemetry: AdaptivePlanTelemetry | null;
+  readonly errorCode: string | null;
+  readonly errorMessage: string | null;
+  readonly createdAt: string | null;
+  readonly updatedAt: string | null;
+  readonly confirmedAt: string | null;
+  readonly historyCount: number;
+}
+
 /**
  * Inbound HTTP service port covering Design Generation public operations.
  */
@@ -311,6 +395,31 @@ export interface DesignGenerationService {
     projectId: string,
     generationId?: string,
   ): Promise<DesignCampaignView>;
+  readDesignAdaptiveConfiguration(
+    ownerUserId: string,
+    campaignId: string,
+  ): Promise<DesignAdaptiveConfigurationView>;
+  saveDesignAdaptiveConfiguration(
+    ownerUserId: string,
+    campaignId: string,
+    input: DesignAdaptiveConfigurationInput,
+  ): Promise<DesignAdaptiveConfigurationView>;
+  readDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+  ): Promise<DesignAdaptiveCampaignPlanView>;
+  createDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: CreateDesignAdaptivePlanInput,
+  ): Promise<DesignAdaptiveCampaignPlanView>;
+  confirmDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ConfirmDesignAdaptivePlanInput,
+  ): Promise<DesignAdaptiveCampaignPlanView>;
   readDesignProductIntelligence(
     ownerUserId: string,
     campaignId: string,

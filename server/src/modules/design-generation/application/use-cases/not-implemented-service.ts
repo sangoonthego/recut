@@ -22,6 +22,26 @@ export class NotImplementedDesignGenerationService implements DesignGenerationSe
     return notImplemented('readDesignCampaign');
   }
 
+  async readDesignAdaptiveConfiguration(): ReturnType<DesignGenerationService['readDesignAdaptiveConfiguration']> {
+    return notImplemented('readDesignAdaptiveConfiguration');
+  }
+
+  async saveDesignAdaptiveConfiguration(): ReturnType<DesignGenerationService['saveDesignAdaptiveConfiguration']> {
+    return notImplemented('saveDesignAdaptiveConfiguration');
+  }
+
+  async readDesignAdaptivePlan(): ReturnType<DesignGenerationService['readDesignAdaptivePlan']> {
+    return notImplemented('readDesignAdaptivePlan');
+  }
+
+  async createDesignAdaptivePlan(): ReturnType<DesignGenerationService['createDesignAdaptivePlan']> {
+    return notImplemented('createDesignAdaptivePlan');
+  }
+
+  async confirmDesignAdaptivePlan(): ReturnType<DesignGenerationService['confirmDesignAdaptivePlan']> {
+    return notImplemented('confirmDesignAdaptivePlan');
+  }
+
   async readDesignProductIntelligence(): ReturnType<DesignGenerationService['readDesignProductIntelligence']> {
     return notImplemented('readDesignProductIntelligence');
   }

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   DesignCapabilityError,
+  type AdaptiveCampaignPlannerInput,
+  type AdaptiveCampaignPlannerResult,
   type CampaignPlannerInput,
   type CampaignPlannerResult,
   type CompilerInput,
@@ -12,6 +14,11 @@ import {
   type QualityAssessmentInput,
   type QualityAssessmentResult,
 } from '../../../application/ports/ai';
+import {
+  ADAPTIVE_CAMPAIGN_PLANNER_METADATA,
+  ADAPTIVE_COMPILER_VERSION,
+  generateDeterministicBaselineAdaptivePlan,
+} from '../../../domain/adaptive-planning';
 import { canonicalDigest, specDigest, textDigest } from '../../../domain/digests';
 import type {
   DesignAssetPlanSpec,
@@ -81,6 +88,34 @@ export class MockDesignAiCapabilities implements DesignAiCapabilitiesPort {
 
   constructor(private readonly options: MockDesignAiOptions = {}) {
     this.now = options.clock ?? (() => new Date());
+  }
+
+  async planAdaptiveCampaign(
+    input: AdaptiveCampaignPlannerInput,
+  ): Promise<AdaptiveCampaignPlannerResult> {
+    this.callCounters.planCampaign += 1;
+    if (this.options.failPlanner) {
+      throw new DesignCapabilityError('UNAVAILABLE', true, 'Mock adaptive planner failure.');
+    }
+    return {
+      rawOutput: generateDeterministicBaselineAdaptivePlan(input.context),
+      telemetry: {
+        provider: 'mock',
+        model: 'mock-adaptive-planner-v1',
+        promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+        promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+        outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+        compilerVersion: ADAPTIVE_COMPILER_VERSION,
+        providerRequestId: null,
+        httpStatus: 200,
+        finishReason: 'stop',
+        maxOutputTokens: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.maxOutputTokens,
+        usage: null,
+        inferenceLatencyMs: 0,
+        failureClassification: null,
+        simulated: true,
+      },
+    };
   }
 
   async understandProduct(
