@@ -377,6 +377,11 @@ describe('RECUT-DG-I3A: Live Cloudinary Storage Verification (opt-in)', { skip: 
     const designService: DesignGenerationService = {
       async ensureDesignCampaign() { throw new Error('unused'); },
       async readDesignCampaign() { throw new Error('unused'); },
+      async readDesignAdaptiveConfiguration() { throw new Error('unused'); },
+      async saveDesignAdaptiveConfiguration() { throw new Error('unused'); },
+      async readDesignAdaptivePlan() { throw new Error('unused'); },
+      async createDesignAdaptivePlan() { throw new Error('unused'); },
+      async confirmDesignAdaptivePlan() { throw new Error('unused'); },
       async readDesignProductIntelligence() { throw new Error('unused'); },
       async updateDesignDraft() { throw new Error('unused'); },
       async analyzeDesignProduct() { throw new Error('unused'); },

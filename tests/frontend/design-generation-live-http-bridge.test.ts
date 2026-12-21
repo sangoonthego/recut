@@ -301,6 +301,91 @@ function createUnifiedBridgeHarness(options: {
     async readDesignCampaign() {
       return buildView();
     },
+    async readDesignAdaptiveConfiguration(_uid, campaignId) {
+      return {
+        campaignId,
+        draftRevision: draft.revision,
+        state: 'CONFIGURING',
+        configurationVersion: 'adaptive-studio.v1',
+        themeId: draft.settings.themeId,
+        imageCount: Math.min(5, Math.max(1, draft.settings.requestedRoles.length)),
+        aspectRatio: '1:1',
+        supportedAspectRatios: ['1:1'],
+        pendingAspectRatios: ['4:5', '9:16'],
+        humanPresence: 'AUTO',
+        creativeBrief: '',
+        includeContent: draft.settings.includeContent,
+        approvedProductProfileId: draft.profile?.id ?? null,
+        profileBindingStatus: draft.profile ? 'CURRENT' : 'MISSING',
+        planningStatus: 'PENDING_S2_P02_PLANNER',
+        persisted: false,
+        configuredAt: null,
+      };
+    },
+    async saveDesignAdaptiveConfiguration(_uid, campaignId, input) {
+      draft = {
+        ...draft,
+        revision: draft.revision + 1,
+        settings: {
+          ...draft.settings,
+          themeId: input.themeId,
+          includeContent: input.includeContent ?? draft.settings.includeContent,
+        },
+      };
+      return {
+        campaignId,
+        draftRevision: draft.revision,
+        state: 'CONFIGURATION_READY',
+        configurationVersion: input.configurationVersion,
+        themeId: input.themeId,
+        imageCount: input.imageCount,
+        aspectRatio: input.aspectRatio,
+        supportedAspectRatios: ['1:1'],
+        pendingAspectRatios: ['4:5', '9:16'],
+        humanPresence: input.humanPresence ?? 'AUTO',
+        creativeBrief: (input.creativeBrief ?? '').trim(),
+        includeContent: draft.settings.includeContent,
+        approvedProductProfileId: draft.profile?.id ?? null,
+        profileBindingStatus: draft.profile ? 'CURRENT' : 'MISSING',
+        planningStatus: 'PENDING_S2_P02_PLANNER',
+        persisted: true,
+        configuredAt: new Date().toISOString(),
+      };
+    },
+    async readDesignAdaptivePlan(_uid, campaignId) {
+      return {
+        campaignId,
+        draftRevision: draft.revision,
+        status: 'NOT_PLANNED',
+        compatibilityStatus: 'NOT_APPLICABLE',
+        staleReasons: [],
+        planId: null,
+        planRevision: null,
+        planDigest: null,
+        trustedContextVersion: null,
+        plannerPromptVersion: null,
+        compilerVersion: null,
+        configurationSnapshot: null,
+        artDirection: null,
+        imagePlans: [],
+        compiledPrompts: [],
+        referenceRankings: [],
+        validationTrace: null,
+        telemetry: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: null,
+        updatedAt: null,
+        confirmedAt: null,
+        historyCount: 0,
+      };
+    },
+    async createDesignAdaptivePlan() {
+      throw new Error('unused in S7.5 bridge test');
+    },
+    async confirmDesignAdaptivePlan() {
+      throw new Error('unused in S7.5 bridge test');
+    },
     async readDesignProductIntelligence(_uid, campaignId, analysisId) {
       return {
         schemaVersion: 'product-intelligence.v1',

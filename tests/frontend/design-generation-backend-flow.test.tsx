@@ -14,6 +14,11 @@ const origRevokeObjectURL = URL.revokeObjectURL;
 interface MockServerState {
   analyzed?: boolean;
   includeContent?: boolean;
+  adaptiveImageCount?: number;
+  adaptiveHumanPresence?: 'AUTO' | 'PRODUCT_ONLY' | 'INCLUDE_HANDS' | 'INCLUDE_MODEL';
+  adaptiveBrief?: string;
+  adaptivePersisted?: boolean;
+  adaptiveSaveCalls: Array<Record<string, unknown>>;
   projectCreated: number;
   uploadedMedia: Array<{ id: string; filename: string }>;
   revision: number;
@@ -35,6 +40,11 @@ interface MockServerState {
 
 function createMockServerState(): MockServerState {
   return {
+    adaptiveImageCount: 3,
+    adaptiveHumanPresence: 'AUTO',
+    adaptiveBrief: '',
+    adaptivePersisted: false,
+    adaptiveSaveCalls: [],
     projectCreated: 0,
     uploadedMedia: [],
     revision: 1,
@@ -232,6 +242,160 @@ function installMockBackendFetch(state: MockServerState) {
       });
     }
 
+    if (method === 'POST' && path === '/api/v1/design-campaigns/dc_live_1/plan') {
+      state.revision += 2;
+      const count = state.adaptiveImageCount ?? 3;
+      return new Response(
+        JSON.stringify({
+          campaignId: 'dc_live_1',
+          draftRevision: state.revision,
+          status: 'PLAN_REVIEW',
+          compatibilityStatus: 'CURRENT',
+          staleReasons: [],
+          planId: 'plan_mock_1',
+          planRevision: 1,
+          planDigest: 'b'.repeat(64),
+          trustedContextVersion: 'adaptive-planning-context.v1',
+          plannerPromptVersion: 'adaptive_campaign_planner_v1',
+          compilerVersion: 'design-image-compiler.v3-adaptive',
+          configurationSnapshot: null,
+          artDirection: {
+            concept: 'Clinical Science Campaign',
+            narrative: 'Cohesive skincare imagery.',
+            visualStrategy: 'Clean glass studio aesthetics.',
+            paletteInterpretation: 'Pure lab white.',
+            atmosphere: 'Precise and refined',
+            productStrategy: 'Preserve original serum identity.',
+          },
+          imagePlans: Array.from({ length: count }, (_, i) => ({
+            id: `image-0${i + 1}`,
+            concept: `Concept ${i + 1}`,
+            creativeIntent: `Intent ${i + 1}`,
+            subjectType: 'PRODUCT_ONLY',
+            scene: `Scene ${i + 1}`,
+            productPlacement: 'Center hero',
+            camera: 'Front three-quarter',
+            composition: 'Clean symmetry',
+            lighting: 'Crisp studio daylight',
+            referenceIntent: 'Front label',
+          })),
+          compiledPrompts: Array.from({ length: count }, (_, i) => ({
+            imageId: `image-0${i + 1}`,
+            prompt: `Compiled prompt ${i + 1}`,
+            promptBytes: 420,
+            referenceBindings: [{ slot: 1, mediaId: 'med_1', sha256: 'e'.repeat(64), role: 'FRONT' }],
+          })),
+          referenceRankings: [],
+          validationTrace: { valid: true },
+          telemetry: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: '2026-12-16T00:05:00Z',
+          updatedAt: '2026-12-16T00:05:00Z',
+          confirmedAt: null,
+          historyCount: 0,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+
+    if (method === 'GET' && path === '/api/v1/design-campaigns/dc_live_1/plan') {
+      return new Response(
+        JSON.stringify({
+          campaignId: 'dc_live_1',
+          draftRevision: state.revision,
+          status: 'NOT_PLANNED',
+          compatibilityStatus: 'NOT_APPLICABLE',
+          staleReasons: [],
+          planId: null,
+          planRevision: null,
+          planDigest: null,
+          trustedContextVersion: null,
+          plannerPromptVersion: null,
+          compilerVersion: null,
+          configurationSnapshot: null,
+          artDirection: null,
+          imagePlans: [],
+          compiledPrompts: [],
+          referenceRankings: [],
+          validationTrace: null,
+          telemetry: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: null,
+          updatedAt: null,
+          confirmedAt: null,
+          historyCount: 0,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+
+    if (method === 'GET' && path === '/api/v1/design-campaigns/dc_live_1/adaptive-configuration') {
+      return new Response(
+        JSON.stringify({
+          campaignId: 'dc_live_1',
+          draftRevision: state.revision,
+          state: state.adaptivePersisted && state.confirmed ? 'CONFIGURATION_READY' : 'CONFIGURING',
+          configurationVersion: 'adaptive-studio.v1',
+          themeId: state.themeId,
+          imageCount: state.adaptiveImageCount ?? 3,
+          aspectRatio: '1:1',
+          supportedAspectRatios: ['1:1'],
+          pendingAspectRatios: ['4:5', '9:16'],
+          humanPresence: state.adaptiveHumanPresence ?? 'AUTO',
+          creativeBrief: state.adaptiveBrief ?? '',
+          includeContent: Boolean(state.includeContent),
+          approvedProductProfileId: state.confirmed ? 'prof_1' : null,
+          profileBindingStatus: state.confirmed ? 'CURRENT' : 'MISSING',
+          planningStatus: 'PENDING_S2_P02_PLANNER',
+          persisted: Boolean(state.adaptivePersisted),
+          configuredAt: state.adaptivePersisted ? '2026-12-16T00:05:00Z' : null,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+
+    if (method === 'PUT' && path === '/api/v1/design-campaigns/dc_live_1/adaptive-configuration') {
+      if (state.failGenerateWith503) {
+        return new Response(
+          JSON.stringify({ code: 'DESIGN_WORKER_UNAVAILABLE', message: 'Temporary server error', retryable: true }),
+          { status: 503, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      state.adaptiveSaveCalls.push(body);
+      state.revision += 1;
+      state.themeId = body.themeId;
+      state.adaptiveImageCount = body.imageCount;
+      state.adaptiveHumanPresence = body.humanPresence ?? 'AUTO';
+      state.adaptiveBrief = (body.creativeBrief ?? '').trim();
+      if (body.includeContent !== undefined) state.includeContent = body.includeContent;
+      state.adaptivePersisted = true;
+      return new Response(
+        JSON.stringify({
+          campaignId: 'dc_live_1',
+          draftRevision: state.revision,
+          state: 'CONFIGURATION_READY',
+          configurationVersion: 'adaptive-studio.v1',
+          themeId: state.themeId,
+          imageCount: state.adaptiveImageCount,
+          aspectRatio: '1:1',
+          supportedAspectRatios: ['1:1'],
+          pendingAspectRatios: ['4:5', '9:16'],
+          humanPresence: state.adaptiveHumanPresence,
+          creativeBrief: state.adaptiveBrief,
+          includeContent: Boolean(state.includeContent),
+          approvedProductProfileId: state.confirmed ? 'prof_1' : null,
+          profileBindingStatus: state.confirmed ? 'CURRENT' : 'MISSING',
+          planningStatus: 'PENDING_S2_P02_PLANNER',
+          persisted: true,
+          configuredAt: '2026-12-16T00:05:00Z',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+
     if (method === 'PATCH' && path === '/api/v1/design-campaigns/dc_live_1') {
       const body = JSON.parse(String(init?.body ?? '{}'));
       state.revision += 1;
@@ -419,109 +583,53 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     });
     expect(server.confirmed).toBe(true);
 
-    // Marketing is an optional server setting.
+    // Adaptive Creative Studio: zero legacy role-eligibility blockers or packaging fallback checkboxes
+    expect(screen.queryByTestId('live-hard-constraints-alert')).toBeNull();
+    expect(screen.queryByTestId('packaging-fallback-checkbox')).toBeNull();
+
+    // Marketing toggle, theme selection, 4 images (with 1 ref!), and optional brief work cleanly
     const mktSwitch = screen.getByTestId('include-marketing-switch');
     expect(mktSwitch).toBeEnabled();
     fireEvent.click(mktSwitch);
-    await waitFor(() => expect(server.includeContent).toBe(true));
 
-    // Server eligibility flags MISSING_TEXTURE so Generate CTA is disabled initially
-    const generateBtn = screen.getByTestId('design-primary-action') as HTMLButtonElement;
-    expect(generateBtn.disabled).toBe(true);
-    expect(screen.getByTestId('live-hard-constraints-alert')).toHaveTextContent(/Texture|kết cấu/i);
-
-    // Selecting the eligible 4-role collection clears Texture ineligibility, but Packaging fallback still requires explicit checkbox ack
-    fireEvent.click(screen.getByRole('button', { name: /Chọn bộ 4 ảnh hợp lệ/i }));
-    await waitFor(() => {
-      expect(server.requestedRoles).toEqual(['hero', 'packaging', 'lifestyle', 'artistic']);
-    });
-    expect(generateBtn.disabled).toBe(true);
-
-    // Check explicit Packaging -> Alternate Hero acknowledgment checkbox
-    const fallbackCheckbox = screen.getByTestId('packaging-fallback-checkbox');
-    fireEvent.click(fallbackCheckbox);
-    await waitFor(() => {
-      expect(generateBtn.disabled).toBe(false);
-    });
-
-    // All 6 canonical themes are selectable without triggering premature generation
     fireEvent.click(screen.getByTestId('theme-option-clinical-science'));
-    await waitFor(() => {
-      expect(server.themeId).toBe('clinical-science');
+    // Quantity Stepper starts at 3 (hydrated from mock server) -> increment to 4
+    fireEvent.click(screen.getByTestId('image-count-increment'));
+    expect(screen.getByTestId('image-count-value')).toHaveAttribute('aria-valuenow', '4');
+    fireEvent.change(screen.getByTestId('creative-brief-input'), {
+      target: { value: 'Clean glass studio aesthetics.' },
     });
     expect(server.generateCalls).toHaveLength(0);
 
-    // A new eligibility digest requires a fresh explicit acknowledgement.
-    await waitFor(() => expect(fallbackCheckbox).toHaveAttribute('aria-checked', 'false'));
-    fireEvent.click(fallbackCheckbox);
-    await waitFor(() => expect(generateBtn).toBeEnabled());
-    // Submit generation and verify Idempotency-Key + acceptedFallbackRoles + expectedRevision + eligibilityDigest
-    fireEvent.click(generateBtn);
+    // Primary CTA ("Tạo kế hoạch cho 4 ảnh") saves adaptive configuration and reaches CONFIGURATION_READY without calling legacy /generate
+    const planBtn = screen.getByTestId('design-primary-action') as HTMLButtonElement;
+    expect(planBtn.textContent).toContain('Tạo kế hoạch cho 4 ảnh');
+    expect(planBtn.disabled).toBe(false);
+    fireEvent.click(planBtn);
     await waitFor(() => {
-      expect(screen.getByTestId('step-campaign-studio')).toBeTruthy();
+      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
     });
-    expect(server.generateCalls).toHaveLength(1);
-    expect(server.generateCalls[0].idempotencyKey).toMatch(/^design_/);
-    expect(server.generateCalls[0].body.acceptedFallbackRoles).toEqual(['packaging']);
-    expect(server.generateCalls[0].body.eligibilityDigest).toBe(server.revision.toString(16).padStart(64, '0'));
-
-    // Step 3 shows explicit SIMULATED provenance, loads authenticated PNG progressively, and disables deferred actions
-    await waitFor(() => {
-      expect(screen.getAllByText(/SIMULATED Worker/).length).toBeGreaterThan(0);
-      expect(server.artifactFetchIds).toContain('art_1');
-    });
-    expect((screen.getByTestId('gallery-regenerate-hero') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId('design-primary-action') as HTMLButtonElement).disabled).toBe(true);
-
-    // Lightbox opens for completed authenticated PNG, then closes cleanly before clicking Cancel
-    await waitFor(() => {
-      expect(screen.getByTestId('gallery-expand-hero')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('gallery-expand-hero'));
-    await waitFor(() => {
-      expect(screen.getByTestId('campaign-image-lightbox')).toBeTruthy();
-    });
-    fireEvent.click(
-      within(screen.getByTestId('campaign-image-lightbox')).getByRole('button', { name: 'Close' }),
-    );
-    await waitFor(() => {
-      expect(screen.queryByTestId('campaign-image-lightbox')).toBeNull();
-    });
-
-    // Cancel transitions to CANCEL_PENDING notice while preserving completed assets
-    server.cancelReturnsPending = true;
-    fireEvent.click(screen.getByTestId('cancel-generation-button'));
-    await waitFor(() => {
-      expect(screen.getAllByText(/Đang chờ hủy/).length).toBeGreaterThan(0);
-    });
+    expect(server.adaptiveSaveCalls).toHaveLength(1);
+    expect(server.adaptiveSaveCalls[0].themeId).toBe('clinical-science');
+    expect(server.adaptiveSaveCalls[0].imageCount).toBe(4);
+    expect(server.adaptiveSaveCalls[0].humanPresence).toBe('AUTO');
+    expect(server.adaptiveSaveCalls[0].creativeBrief).toBe('Clean glass studio aesthetics.');
+    expect(server.generateCalls).toHaveLength(0);
 
     // Unmount revokes cached ObjectURLs cleanly
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalled();
   });
 
-  it('reuses a stable Idempotency-Key on retry after Worker 503 without falling back to mock assets', async () => {
+  it('surfaces save failure cleanly and recovers on retry without falling back to mock assets', async () => {
     const server = createMockServerState();
     server.uploadedMedia = [{ id: 'med_1', filename: 'bottle.png' }];
     server.confirmed = true;
     server.primaryMediaId = 'med_1';
-    server.requestedRoles = ['hero', 'packaging', 'lifestyle', 'artistic'];
-    server.readyAssetCount = 0;
     server.failGenerateWith503 = true;
 
-    const seenKeys: string[] = [];
-    const baseFetch = installMockBackendFetch(server).getMockImplementation()!;
-    const wrapped = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = new URL(String(input), 'http://localhost');
-      if (url.pathname.endsWith('/generate')) {
-        const key = new Headers(init?.headers).get('Idempotency-Key');
-        if (key) seenKeys.push(key);
-      }
-      return baseFetch(input, init);
-    });
-    void wrapped;
+    installMockBackendFetch(server);
 
-    useDesignGenerationStore.getState().setCustomAssetRoles(['hero', 'packaging', 'lifestyle', 'artistic']);
     writePersistedLiveDesignIds({
       projectId: 'proj_live_1',
       campaignId: 'dc_live_1',
@@ -530,29 +638,24 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     });
 
     mountApp('/app/design-generation/direction');
-    await waitFor(() => {
-      expect(screen.getByTestId('packaging-fallback-checkbox')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('packaging-fallback-checkbox'));
+    const planBtn = await screen.findByTestId('design-primary-action') as HTMLButtonElement;
+    await waitFor(() => expect(planBtn.disabled).toBe(false));
 
-    const generateBtn = screen.getByTestId('design-primary-action') as HTMLButtonElement;
-    await waitFor(() => expect(generateBtn.disabled).toBe(false));
-
-    // First click hits 503 Worker unavailable — stays on Step 2 and shows error
-    fireEvent.click(generateBtn);
+    // First click hits 503 — stays on Step 2 and shows error alert
+    fireEvent.click(planBtn);
     await waitFor(() => {
       expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     });
     expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
 
-    // Retry same intent once Worker recovers -> reuses exact same Idempotency-Key!
+    // Retry once server recovers -> persists adaptive configuration and reaches CONFIGURATION_READY
     server.failGenerateWith503 = false;
-    fireEvent.click(generateBtn);
+    fireEvent.click(planBtn);
     await waitFor(() => {
-      expect(screen.getByTestId('step-campaign-studio')).toBeTruthy();
+      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
     });
-    expect(seenKeys).toHaveLength(2);
-    expect(seenKeys[0]).toBe(seenKeys[1]);
+    expect(server.adaptiveSaveCalls).toHaveLength(1);
+    expect(server.generateCalls).toHaveLength(0);
   });
 
   it('surfaces upload failure and feature-disabled 404 without silently falling back to mock fixtures', async () => {
@@ -607,7 +710,7 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     });
   });
 
-  it('allows single-image 3-role generation via one-click eligible selection while surfacing non-blocking advisories', async () => {
+  it('allows single-image multi-image adaptive configuration without legacy coverage tier badges or role blockers', async () => {
     const server = createMockServerState();
     installMockBackendFetch(server);
 
@@ -627,18 +730,22 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
       expect(screen.getByTestId('step-direction-studio')).toBeTruthy();
     });
 
-    // Coverage tier badge and non-blocking advisories are visible alongside hard constraints
-    expect(screen.getByTestId('live-coverage-tier-badge').textContent).toContain('Cơ bản');
-    expect(screen.getByTestId('live-quality-advisories')).toBeTruthy();
-    expect(screen.getByTestId('live-hard-constraints-alert')).toBeTruthy();
-
-    // Selecting eligible 3-role set (Hero, Lifestyle, Artistic) enables Generate immediately without packaging fallback
-    fireEvent.click(screen.getByRole('button', { name: /Chọn bộ 3 ảnh hợp lệ/i }));
-    await waitFor(() => {
-      expect(server.requestedRoles).toEqual(['hero', 'lifestyle', 'artistic']);
-      expect((screen.getByTestId('design-primary-action') as HTMLButtonElement).disabled).toBe(false);
-    });
+    // Legacy coverage tier badge, advisories, and hard role-constraint alerts are absent in Adaptive Creative Studio
+    expect(screen.queryByTestId('live-coverage-tier-badge')).toBeNull();
+    expect(screen.queryByTestId('live-quality-advisories')).toBeNull();
     expect(screen.queryByTestId('live-hard-constraints-alert')).toBeNull();
-    expect(screen.getByTestId('live-quality-advisories')).toBeTruthy();
+
+    // Requesting 4 images from 1 reference via Quantity Stepper is valid immediately without any role fallback ack
+    fireEvent.click(screen.getByTestId('image-count-increment'));
+    expect(screen.getByTestId('image-count-value')).toHaveAttribute('aria-valuenow', '4');
+    const planBtn = screen.getByTestId('design-primary-action') as HTMLButtonElement;
+    expect(planBtn.disabled).toBe(false);
+    fireEvent.click(planBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
+    });
+    expect(server.adaptiveSaveCalls.at(-1)?.imageCount).toBe(4);
+    expect(server.adaptiveSaveCalls.at(-1)?.humanPresence).toBe('AUTO');
+    expect(server.generateCalls).toHaveLength(0);
   });
 });
