@@ -1,3 +1,85 @@
+export {
+  ADAPTIVE_CONFIGURATION_VERSION,
+  ADAPTIVE_DEFAULT_HUMAN_PRESENCE,
+  ADAPTIVE_DEFAULT_IMAGE_COUNT,
+  ADAPTIVE_MAX_CREATIVE_BRIEF_LENGTH,
+  ADAPTIVE_MAX_IMAGE_COUNT,
+  ADAPTIVE_MIN_IMAGE_COUNT,
+  ADAPTIVE_STUDIO_CONCEPTUAL_STATES,
+  PENDING_DESIGN_ASPECT_RATIOS,
+  SUPPORTED_DESIGN_ASPECT_RATIOS,
+  buildTrustedProductIntelligenceBoundary,
+  isAdaptiveSettings,
+  validateAndNormalizeDesignSettings,
+} from './domain/adaptive-configuration';
+export {
+  ADAPTIVE_THEME_CATALOG,
+  getAdaptiveThemeMetadata,
+} from './domain/adaptive-theme-catalog';
+export type {
+  AdaptiveThemeMetadata,
+  AdaptiveThemePaletteSwatch,
+} from './domain/adaptive-theme-catalog';
+export {
+  ADAPTIVE_CAMPAIGN_PLANNER_METADATA,
+  ADAPTIVE_CAMPAIGN_PLANNER_PROMPT_VERSION,
+  ADAPTIVE_CAMPAIGN_PLANNER_SYSTEM_PROMPT,
+  ADAPTIVE_COMPILER_FINGERPRINT,
+  ADAPTIVE_COMPILER_TEMPLATE_VERSION,
+  ADAPTIVE_COMPILER_VERSION,
+  ADAPTIVE_PLAN_OUTPUT_SCHEMA_VERSION,
+  ADAPTIVE_PLAN_RECORD_VERSION,
+  ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+  ADAPTIVE_PLANNING_CONTEXT_VERSION,
+  ADAPTIVE_SUBJECT_TYPES,
+  VERIFIED_FLUX_WORKER_LIMITS,
+  buildAdaptivePlanConfigurationSnapshot,
+  buildAdaptivePlanningContext,
+  buildCompactPlannerProviderInput,
+  compileAdaptiveImagePrompt,
+  computeAdaptivePlanCompatibilityDigest,
+  detectCreativeBriefConflicts,
+  evaluateAdaptivePlanCompatibility,
+  evaluateAdaptivePlanDiversity,
+  generateDeterministicBaselineAdaptivePlan,
+  normalizeAndValidateAdaptivePlanOutput,
+  rankAdaptivePlanReferences,
+  utf8Bytes,
+} from './domain/adaptive-planning';
+export type {
+  AdaptiveCampaignArtDirection,
+  AdaptiveImagePlan,
+  AdaptivePlanCompatibilityStatus,
+  AdaptivePlanConfigurationSnapshot,
+  AdaptivePlanConflictNotice,
+  AdaptivePlanDiversityReport,
+  AdaptivePlannerOutput,
+  AdaptivePlanningContext,
+  AdaptivePlanStatus,
+  AdaptivePlanTelemetry,
+  AdaptivePlanValidationTrace,
+  AdaptivePromptCompilationTrace,
+  AdaptivePromptSection,
+  AdaptiveRankableReferenceInput,
+  AdaptiveReferenceBinding,
+  AdaptiveReferenceRankingResult,
+  AdaptiveSubjectType,
+  CompiledAdaptiveImagePrompt,
+  PersistedAdaptiveCampaignPlanRecord,
+} from './domain/adaptive-planning';
+export type {
+  AdaptiveCampaignPlannerInput,
+  AdaptiveCampaignPlannerResult,
+} from './application/ports/ai';
+export { DESIGN_HUMAN_PRESENCE_VALUES } from './domain/model';
+export type { DesignHumanPresence } from './domain/model';
+export type {
+  AdaptiveStudioConceptualState,
+  ExcludedDerivedPlanningItem,
+  PlanningDerivedValidityStatus,
+  ProductIntelligencePlanningBoundary,
+  ValidateAdaptiveSettingsContext,
+} from './domain/adaptive-configuration';
 export { CampaignWorkspaceService } from './application/use-cases/campaign-workspace';
 export { PostgresCampaignWorkspaceRepository } from './adapters/outbound/persistence/postgres-campaign-workspace';
 export { registerDesignGenerationRoutes } from './adapters/inbound/http/routes';
@@ -107,8 +189,13 @@ export type {
   VerifiedGeneratedImage,
 } from './application/ports/media';
 export type {
+  ConfirmDesignAdaptivePlanInput,
   ConfirmDesignProductInput,
+  CreateDesignAdaptivePlanInput,
   DesignAcceptedView,
+  DesignAdaptiveCampaignPlanView,
+  DesignAdaptiveConfigurationInput,
+  DesignAdaptiveConfigurationView,
   DesignArtifactBytesView,
   DesignAssetSlotView,
   DesignAssetVersionView,

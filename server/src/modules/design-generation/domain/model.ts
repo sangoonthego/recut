@@ -233,9 +233,30 @@ export class DesignDomainError extends Error {
 export type DesignLocale = 'vi-VN';
 export type DesignPlatform = 'instagram';
 export type DesignObjective = 'awareness' | 'consideration';
+export type DesignAspectRatio = '1:1';
+export type DesignConfigurationVersion = 'adaptive-studio.v1';
+
+export const DESIGN_HUMAN_PRESENCE_VALUES = [
+  'AUTO',
+  'PRODUCT_ONLY',
+  'INCLUDE_HANDS',
+  'INCLUDE_MODEL',
+] as const;
+export type DesignHumanPresence = (typeof DESIGN_HUMAN_PRESENCE_VALUES)[number];
 
 export interface DesignSettings {
+  readonly configurationVersion?: DesignConfigurationVersion;
   readonly themeId: DesignThemeId;
+  readonly imageCount?: number;
+  readonly aspectRatio?: DesignAspectRatio;
+  readonly humanPresence?: DesignHumanPresence;
+  readonly creativeBrief?: string;
+  readonly approvedProductProfileId?: string | null;
+  readonly configuredAt?: string | null;
+  /** S2-P02 persisted adaptive campaign plan stored in JSONB (omitted from frozen wire DesignDraft). */
+  readonly adaptivePlan?: Record<string, unknown> | null;
+  /** Bounded historical S2-P02 adaptive plans preserved for auditability. */
+  readonly adaptivePlanHistory?: readonly Record<string, unknown>[];
   readonly requestedRoles: readonly DesignRequestedRole[];
   readonly includeContent: boolean;
   readonly locale: DesignLocale;
