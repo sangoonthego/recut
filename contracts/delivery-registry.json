@@ -570,6 +570,65 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-STEP2-ADAPTIVE-STUDIO-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/adaptive-configuration",
+          "operationId": "readDesignAdaptiveConfiguration",
+          "digest": "ae2f69ac810205c3d8c6868c515a1439c0a05793c27862f92a10a3d68aa4e22d"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/design-campaigns/{campaignId}/adaptive-configuration",
+          "operationId": "saveDesignAdaptiveConfiguration",
+          "digest": "1a34b4a4668874313eb024117a15375de4b673f68da29a8856d95715596a431a"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAdaptiveConfigurationInput": "9f1013b92a856fd3633e903e8887b8e09f993f71ded03ead5dace574fdb37942",
+          "DesignAdaptiveConfiguration": "607df9d2eff6b207b577bc49443e497c94f1584f8f06f7430c4ba6091b7f2970"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "RECUT-DG-S2-P02",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/plan",
+          "operationId": "readDesignAdaptivePlan",
+          "digest": "0ad98fe3a1599ffd3910994c08b41d018bebab69d42ae5a5a0447759d4c0b570"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/plan",
+          "operationId": "createDesignAdaptivePlan",
+          "digest": "0319bd40d8c6fb5f800d95f71ef2e89a6edb68286ccc98c6b200e6ce251c684e"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/plan/confirm",
+          "operationId": "confirmDesignAdaptivePlan",
+          "digest": "5c7791437e120a6fded81b3eb2481b0f08ecb3d5d26a1a889635992c969a79ca"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAdaptivePlanCreateInput": "079bb4769acef8f2839b8095293239760e2f2d4090faa55175ac32f6c7ed43d3",
+          "DesignAdaptivePlanConfirmInput": "f19d89c30bfc3d2e2b4e73d7e6e87a8a16678351629f79d6710e70f8f44f37b0",
+          "DesignAdaptiveCampaignPlan": "d37804342cf7969ea7188b2b9b41a4901a9d5adf1d8017b550a413e40597e8b5"
+        },
+        "internal": {}
+      }
     }
   ]
 }

@@ -83,6 +83,7 @@ function readText(
 export interface DesignModelUsage {
   readonly inputTokens?: number;
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
   readonly totalTokens?: number;
 }
 
@@ -101,17 +102,34 @@ function readUsage(protocol: VersionRecord['protocol'], raw: unknown): DesignMod
   const rawIn = protocol === 'openai_chat_completions' ? usage.prompt_tokens : usage.input_tokens;
   const rawOut = protocol === 'openai_chat_completions' ? usage.completion_tokens : usage.output_tokens;
   const rawTotal = usage.total_tokens;
+  const compDetails = usage.completion_tokens_details && typeof usage.completion_tokens_details === 'object'
+    ? (usage.completion_tokens_details as Record<string, unknown>)
+    : undefined;
+  const outDetails = usage.output_tokens_details && typeof usage.output_tokens_details === 'object'
+    ? (usage.output_tokens_details as Record<string, unknown>)
+    : undefined;
+  const rawReasoning = compDetails?.reasoning_tokens ?? outDetails?.reasoning_tokens ?? usage.reasoning_tokens;
   const inputTokens = typeof rawIn === 'number' && Number.isInteger(rawIn) && rawIn >= 0 ? rawIn : undefined;
   const outputTokens = typeof rawOut === 'number' && Number.isInteger(rawOut) && rawOut >= 0 ? rawOut : undefined;
+  const reasoningTokens =
+    typeof rawReasoning === 'number' && Number.isInteger(rawReasoning) && rawReasoning >= 0
+      ? rawReasoning
+      : undefined;
   const totalTokens = typeof rawTotal === 'number' && Number.isInteger(rawTotal) && rawTotal >= 0
     ? rawTotal
     : inputTokens !== undefined && outputTokens !== undefined
       ? inputTokens + outputTokens
       : undefined;
-  if (inputTokens === undefined && outputTokens === undefined && totalTokens === undefined) return undefined;
+  if (
+    inputTokens === undefined
+    && outputTokens === undefined
+    && reasoningTokens === undefined
+    && totalTokens === undefined
+  ) return undefined;
   return {
     ...(inputTokens !== undefined ? { inputTokens } : {}),
     ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
     ...(totalTokens !== undefined ? { totalTokens } : {}),
   };
 }
@@ -187,6 +205,12 @@ export async function invokeDesignModelWithMeta(
     });
   }
   if (result.status >= 400 && result.status < 500) {
+    if (result.status === 400 && result.errorSummary && /json_validate_failed/i.test(result.errorSummary)) {
+      throw new ConnectionError(502, 'AI_UPSTREAM_INVALID', undefined, result.errorSummary, {
+        ...baseMeta,
+        failureClassification: 'malformed_json',
+      });
+    }
     throw new ConnectionError(422, 'AI_MODEL_INCOMPATIBLE', undefined, result.errorSummary, {
       ...baseMeta,
       failureClassification: 'protocol_unsupported',

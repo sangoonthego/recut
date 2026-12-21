@@ -19,6 +19,8 @@ export type ProviderFailureClassification =
   | 'malformed_json'
   | 'invalid_structured_contract'
   | 'invalid_evidence_dependency'
+  | 'semantic_validation_failed'
+  | 'compilation_failed'
   | 'upstream_unavailable'
   | 'auth_rejected'
   | 'protocol_unsupported';
@@ -29,6 +31,7 @@ export interface ProviderResponseMeta {
   readonly usage?: {
     readonly inputTokens?: number;
     readonly outputTokens?: number;
+    readonly reasoningTokens?: number;
     readonly totalTokens?: number;
   };
   readonly providerRequestId?: string;

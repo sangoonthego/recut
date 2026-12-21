@@ -18,6 +18,10 @@ import type {
   ReferenceClassification,
 } from '../../domain/model';
 import type { ProductIntelligenceV2 } from '../../domain/product-intelligence';
+import type {
+  AdaptivePlanningContext,
+  AdaptivePlanTelemetry,
+} from '../../domain/adaptive-planning';
 
 export interface DesignAiAttachment {
   readonly mediaId: string;
@@ -71,6 +75,17 @@ export interface CampaignPlannerInput {
 export interface CampaignPlannerResult {
   readonly plan: DesignCampaignPlan;
   readonly provenance: DesignInvocationEvidence;
+}
+
+export interface AdaptiveCampaignPlannerInput {
+  readonly projectId: string;
+  readonly campaignId: string;
+  readonly context: AdaptivePlanningContext;
+}
+
+export interface AdaptiveCampaignPlannerResult {
+  readonly rawOutput: unknown;
+  readonly telemetry: Omit<AdaptivePlanTelemetry, 'validationLatencyMs' | 'compilationLatencyMs'>;
 }
 
 export interface MarketingContentInput {
@@ -168,6 +183,8 @@ export type DesignFailureClassification =
   | 'malformed_json'
   | 'invalid_structured_contract'
   | 'invalid_evidence_dependency'
+  | 'semantic_validation_failed'
+  | 'compilation_failed'
   | 'upstream_unavailable'
   | 'auth_rejected'
   | 'protocol_unsupported'
@@ -184,6 +201,7 @@ export interface DesignProviderFailureMeta {
   readonly usage?: {
     readonly inputTokens?: number;
     readonly outputTokens?: number;
+    readonly reasoningTokens?: number;
     readonly totalTokens?: number;
   };
   readonly maxOutputTokens?: number;
@@ -227,6 +245,10 @@ export interface DesignAiCapabilitiesPort {
     input: CampaignPlannerInput,
     options?: DesignAiCallOptions,
   ): Promise<CampaignPlannerResult>;
+  planAdaptiveCampaign?(
+    input: AdaptiveCampaignPlannerInput,
+    options?: DesignAiCallOptions,
+  ): Promise<AdaptiveCampaignPlannerResult>;
   writeMarketingContent(
     input: MarketingContentInput,
     options?: DesignAiCallOptions,

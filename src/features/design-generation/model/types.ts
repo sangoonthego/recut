@@ -82,6 +82,12 @@ export interface CreativeTheme {
   englishName: string;
   shortTagline: string;
   thumbnailUrl: string;
+  /** Natural image dimensions for aspect-ratio-aware Bento moodboard framing. */
+  imageDimensions?: {
+    width: number;
+    height: number;
+    orientation: 'portrait' | 'square' | 'landscape';
+  };
   description: string;
   mood: string;
   materialKeywords: string[];
@@ -100,6 +106,12 @@ export interface CreativeTheme {
 export type CollectionSizePreset = 1 | 3 | 5;
 
 export type OutputAspectRatio = '1:1' | '4:5' | '9:16';
+
+export type HumanPresencePreference =
+  | 'AUTO'
+  | 'PRODUCT_ONLY'
+  | 'INCLUDE_HANDS'
+  | 'INCLUDE_MODEL';
 
 export type SemanticAssetRoleId =
   | 'hero'
@@ -122,11 +134,14 @@ export interface AssetSpec {
 
 export interface CampaignSpec {
   collectionSize: CollectionSizePreset;
+  imageCount: number;
   aspectRatio: '1:1';
   dimensions: {
     width: 1024;
     height: 1024;
   };
+  humanPresence: HumanPresencePreference;
+  creativeBrief: string;
   includeMarketingContent: boolean;
   customRoleIds: SemanticAssetRoleId[] | null;
 }

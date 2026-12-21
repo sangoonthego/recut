@@ -8,7 +8,7 @@ import {
   validateProductStep,
 } from '../model/planner';
 import { getCreativeThemeById } from '../model/theme-registry';
-import type { DesignStep, SemanticAssetRoleId } from '../model/types';
+import type { DesignStep } from '../model/types';
 import { useDesignLiveController } from '../hooks/use-design-live-controller';
 import { getExportableAssets } from '../services/export-service';
 import { normalizeRequestedWireRoles, type RequestedWireRole } from '../services/live/workflow-actions';
@@ -24,16 +24,12 @@ import { CampaignProductionStep } from '../ui/CampaignProductionStep';
 import { DesignWorkspaceShell } from '../ui/DesignWorkspaceShell';
 import {
   LiveDeliveryStatusBar,
-  LiveDirectionEligibilityPanel,
 } from '../ui/LiveBackendBanners';
 import { ProductReferenceStep } from '../ui/ProductReferenceStep';
 import { DedicatedAnalysisView } from '../ui/scanner/DedicatedAnalysisView';
 import { CampaignWorkspacePage } from './CampaignWorkspacePage';
 
 const VALID_STEPS: readonly DesignStep[] = ['product', 'direction', 'campaign'];
-const ELIGIBLE_ONE_ROLE: SemanticAssetRoleId[] = ['hero'];
-const ELIGIBLE_THREE_ROLES: SemanticAssetRoleId[] = ['hero', 'lifestyle', 'artistic'];
-const ELIGIBLE_FOUR_ROLES: SemanticAssetRoleId[] = ['hero', 'packaging', 'lifestyle', 'artistic'];
 
 function isValidStep(value: string | undefined): value is DesignStep {
   return Boolean(value && VALID_STEPS.includes(value as DesignStep));
@@ -88,7 +84,6 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
 
   const confirmProductProfile = useDesignGenerationStore((s) => s.confirmProductProfile);
   const startCampaignGeneration = useDesignGenerationStore((s) => s.startCampaignGeneration);
-  const setCustomAssetRoles = useDesignGenerationStore((s) => s.setCustomAssetRoles);
 
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -107,6 +102,10 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const live = useDesignLiveController({
     product,
     selectedThemeId,
+    imageCount: spec.imageCount,
+    aspectRatio: spec.aspectRatio,
+    humanPresence: spec.humanPresence,
+    creativeBrief: spec.creativeBrief,
     requestedRoles: requestedWireRoles,
     customTitle: customCampaignTitle,
     subject, projectId, generationId, step, includeContent: spec.includeMarketingContent,
@@ -265,10 +264,12 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       return;
     }
     if (activeStep === 'direction') {
-      if (isGenerating) return;
+      if (isGenerating || live.adaptivePlanning) return;
       if (live.isBackendMode) {
-        void live.generateCampaign().then((ok) => {
-          if (ok) navigate(live.link('campaign', ok.generationId));
+        void live.runAdaptivePlanning().then((planned) => {
+          if (planned) {
+            toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
+          }
         });
         return;
       }
@@ -284,14 +285,20 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     setExportDialogOpen(true);
   };
 
-  const plannedCount = live.isBackendMode ? requestedWireRoles.length : planned.plannedAssets.length;
+  const plannedCount = planned.plannedAssets.length;
   const primaryActionLabel =
     activeStep === 'product'
       ? 'Tiếp tục chọn phong cách'
       : activeStep === 'direction'
-        ? isGenerating
-          ? live.syncing ? 'Đang lưu phong cách…' : 'Đang tạo ảnh…'
-          : `Tạo ${plannedCount} ảnh quảng cáo`
+        ? live.isBackendMode
+          ? live.adaptivePlanning
+            ? 'Đang lập kế hoạch…'
+            : live.adaptiveSaving
+              ? 'Đang lưu cấu hình…'
+              : `Tạo kế hoạch cho ${spec.imageCount} ảnh`
+          : isGenerating
+            ? 'Đang tạo ảnh…'
+            : `Tạo ${plannedCount} ảnh quảng cáo`
         : exportableAssets.length > 0
           ? `Xuất chiến dịch (${exportableAssets.length})`
           : 'Xuất chiến dịch';
@@ -299,7 +306,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const primaryActionDisabled =
     activeStep === 'direction'
       ? live.isBackendMode
-        ? !live.canGenerate || isGenerating
+        ? !live.canSaveAdaptiveConfiguration || live.adaptiveSaving || live.adaptivePlanning
         : !canAccessDirection || isGenerating
       : activeStep === 'campaign'
         ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
@@ -333,7 +340,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       showHeaderPrimaryAction={activeStep !== 'product'}
       primaryActionLabel={primaryActionLabel}
       primaryActionDisabled={primaryActionDisabled}
-      primaryActionLoading={activeStep === 'direction' && isGenerating}
+      primaryActionLoading={activeStep === 'direction' && (isGenerating || live.adaptivePlanning)}
       onPrimaryAction={handlePrimaryAction}
       onNavigateStep={handleNavigateStep}
     >
@@ -431,9 +438,6 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           }
         />
       )}
-      {activeStep === 'direction' && live.isBackendMode && live.directionUnsaved && !live.liveError && !live.syncing && (
-        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Lựa chọn phong cách chưa được lưu.</p>
-      )}
       {activeStep === 'direction' && (
         <ArtDirectionStep
           onBackToProduct={() => navigate(live.link('product'))}
@@ -441,19 +445,45 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
             live.isBackendMode
               ? {
                   isBackendMode: true,
-                  eligibility: live.campaign?.eligibility ?? null,
-                  eligibilityPanel: (
-                    <LiveDirectionEligibilityPanel
-                      campaign={live.campaign}
-                      uploadedCount={references.filter((r) => r.source === 'upload').length}
-                      packagingFallbackAccepted={live.packagingFallbackAccepted}
-                      onPackagingFallbackChange={live.setPackagingFallbackAccepted}
-                      onSelectEligibleOneRole={() => setCustomAssetRoles(ELIGIBLE_ONE_ROLE)}
-                      onSelectEligibleThreeRoles={() => setCustomAssetRoles(ELIGIBLE_THREE_ROLES)}
-                      onSelectEligibleFourRoles={() => setCustomAssetRoles(ELIGIBLE_FOUR_ROLES)}
-                      liveError={null}
-                    />
+                  adaptiveConfig: live.adaptiveConfig,
+                  adaptiveLoading: live.adaptiveLoading,
+                  adaptiveSaving: live.adaptiveSaving,
+                  adaptiveDirty: live.adaptiveDirty,
+                  canSaveAdaptiveConfiguration: live.canSaveAdaptiveConfiguration,
+                  approvedProfileVersion: live.campaign?.draft.profile?.version ?? null,
+                  hasApprovedProfile: Boolean(
+                    live.campaign?.draft.state === 'READY' && live.campaign.draft.profile?.id,
                   ),
+                  activeJobRunning: live.active,
+                  onSaveConfiguration: () => {
+                    void live.saveAdaptiveConfiguration(false).then((saved) => {
+                      if (saved) toast.success('Đã lưu cấu hình chiến dịch.');
+                    });
+                  },
+                  onCreateCampaignPlan: () => {
+                    void live.runAdaptivePlanning().then((planned) => {
+                      if (planned) {
+                        toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
+                      }
+                    });
+                  },
+                  adaptivePlan: live.adaptivePlan,
+                  adaptivePlanning: live.adaptivePlanning,
+                  adaptivePlanConfirming: live.adaptivePlanConfirming,
+                  onRunAdaptivePlanner: () => {
+                    void live.runAdaptivePlanning().then((planned) => {
+                      if (planned) {
+                        toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
+                      }
+                    });
+                  },
+                  onConfirmAdaptivePlan: () => {
+                    void live.confirmAdaptivePlan().then((confirmed) => {
+                      if (confirmed) {
+                        toast.success('Đã xác nhận kế hoạch chiến dịch cho Bước 3.');
+                      }
+                    });
+                  },
                 }
               : undefined
           }

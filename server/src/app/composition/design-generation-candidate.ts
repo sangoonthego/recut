@@ -179,6 +179,7 @@ export function composeDesignGenerationCandidate(
       workerPolicy: options.workerPolicy,
       workerSimulated: simulationFlags.workerSimulated,
       aiSimulated: simulationFlags.aiSimulated,
+      ai,
     });
   const orchestrator =
     options.orchestrator

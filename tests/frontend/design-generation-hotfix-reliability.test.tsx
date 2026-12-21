@@ -73,15 +73,14 @@ describe('RECUT-DG-HOTFIX-01 UX reliability and Step 2 eligibility consistency',
     expect(guidance.hardConstraints[0].message).not.toMatch(/hợp đồng API|MISSING_TEXTURE|TEXTURE|Worker/);
   });
 
-  it('synchronizes Step 2 right sidebar with authoritative backend ELIGIBLE packaging instead of mock fallback', () => {
+  it('renders Adaptive Creative Studio without legacy packaging fallback warnings or role blockers', () => {
     const store = createLiveStudio();
-    // Simulate backend-hydrated references where client role is always 'unclassified'
     store.getState().replaceServerReferences([
       { id: 'r1', name: 'serum031.jpg', role: 'unclassified', imageUrl: 'blob:1', isPrimary: true, source: 'upload', addedAt: NOW },
       { id: 'r2', name: 'serum035.jpg', role: 'unclassified', imageUrl: 'blob:2', isPrimary: false, source: 'upload', addedAt: NOW },
       { id: 'r3', name: 'serum036.jpg', role: 'unclassified', imageUrl: 'blob:3', isPrimary: false, source: 'upload', addedAt: NOW },
     ]);
-    store.getState().setCollectionSize(5);
+    store.getState().setImageCount(4);
 
     render(
       <MemoryRouter>
@@ -90,29 +89,53 @@ describe('RECUT-DG-HOTFIX-01 UX reliability and Step 2 eligibility consistency',
             onBackToProduct={vi.fn()}
             liveMode={{
               isBackendMode: true,
-              eligibility: makeEligibility('ELIGIBLE'),
-              eligibilityPanel: <div data-testid="eligibility-panel" />,
+              adaptiveConfig: {
+                campaignId: 'c1',
+                draftRevision: 5,
+                state: 'CONFIGURING',
+                configurationVersion: 'adaptive-studio.v1',
+                themeId: 'botanical-editorial',
+                imageCount: 4,
+                aspectRatio: '1:1',
+                supportedAspectRatios: ['1:1'],
+                pendingAspectRatios: ['4:5', '9:16'],
+                humanPresence: 'AUTO',
+                creativeBrief: '',
+                includeContent: true,
+                approvedProductProfileId: 'prof_1',
+                profileBindingStatus: 'CURRENT',
+                planningStatus: 'PENDING_S2_P02_PLANNER',
+                persisted: false,
+                configuredAt: null,
+              },
+              adaptiveLoading: false,
+              adaptiveSaving: false,
+              adaptiveDirty: true,
+              canSaveAdaptiveConfiguration: true,
+              approvedProfileVersion: 1,
+              hasApprovedProfile: true,
+              activeJobRunning: false,
+              onSaveConfiguration: vi.fn(),
+              onCreateCampaignPlan: vi.fn(),
             }}
           />
         </StudioContext.Provider>
       </MemoryRouter>,
     );
 
-    // Right sidebar must show verified Packaging (NOT Alternate Hero fallback)
-    expect(screen.getByTestId('planned-asset-packaging')).toBeTruthy();
-    expect(screen.queryByTestId('planned-asset-alternate-hero')).toBeNull();
+    expect(screen.getByTestId('adaptive-campaign-config')).toBeTruthy();
+    expect(screen.getByTestId('adaptive-reference-count').textContent).toContain('3 ảnh tham chiếu');
     expect(screen.queryByTestId('packaging-fallback-warning')).toBeNull();
-    expect(screen.queryByText(/Thay thế · Chưa có ảnh bao bì/i)).toBeNull();
-    // Texture is INELIGIBLE on backend -> sidebar clearly marks it instead of pretending it's ready
-    expect(screen.getByTestId('planned-asset-texture').textContent).toContain('Chưa đủ ảnh tham chiếu');
+    expect(screen.queryByTestId('planned-assets-list')).toBeNull();
+    expect(screen.queryByTestId('live-hard-constraints-alert')).toBeNull();
   });
 
-  it('shows packaging fallback in Step 2 right sidebar when authoritative backend eligibility reports FALLBACK', () => {
+  it('permits single-reference 4-image configuration without mandatory packaging or texture roles', () => {
     const store = createLiveStudio();
     store.getState().replaceServerReferences([
       { id: 'r1', name: 'serum031.jpg', role: 'unclassified', imageUrl: 'blob:1', isPrimary: true, source: 'upload', addedAt: NOW },
     ]);
-    store.getState().setCollectionSize(5);
+    store.getState().setImageCount(4);
 
     render(
       <MemoryRouter>
@@ -121,16 +144,43 @@ describe('RECUT-DG-HOTFIX-01 UX reliability and Step 2 eligibility consistency',
             onBackToProduct={vi.fn()}
             liveMode={{
               isBackendMode: true,
-              eligibility: makeEligibility('FALLBACK'),
-              eligibilityPanel: <div data-testid="eligibility-panel" />,
+              adaptiveConfig: {
+                campaignId: 'c1',
+                draftRevision: 2,
+                state: 'CONFIGURATION_READY',
+                configurationVersion: 'adaptive-studio.v1',
+                themeId: 'sculptural-luxury',
+                imageCount: 4,
+                aspectRatio: '1:1',
+                supportedAspectRatios: ['1:1'],
+                pendingAspectRatios: ['4:5', '9:16'],
+                humanPresence: 'AUTO',
+                creativeBrief: '',
+                includeContent: false,
+                approvedProductProfileId: 'prof_1',
+                profileBindingStatus: 'CURRENT',
+                planningStatus: 'PENDING_S2_P02_PLANNER',
+                persisted: true,
+                configuredAt: NOW,
+              },
+              adaptiveLoading: false,
+              adaptiveSaving: false,
+              adaptiveDirty: false,
+              canSaveAdaptiveConfiguration: true,
+              approvedProfileVersion: 1,
+              hasApprovedProfile: true,
+              activeJobRunning: false,
+              onSaveConfiguration: vi.fn(),
+              onCreateCampaignPlan: vi.fn(),
             }}
           />
         </StudioContext.Provider>
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId('planned-asset-alternate-hero')).toBeTruthy();
-    expect(screen.getByTestId('packaging-fallback-warning')).toBeTruthy();
+    expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
+    expect(screen.getByTestId('create-campaign-plan-button')).not.toBeDisabled();
+    expect(screen.queryByTestId('packaging-fallback-warning')).toBeNull();
   });
 
   it('keeps global backend auth state unaffected by capability-level 503 DESIGN_WORKER_UNAVAILABLE', () => {

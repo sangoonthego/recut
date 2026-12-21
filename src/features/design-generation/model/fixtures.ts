@@ -139,11 +139,14 @@ export const DEMO_PRODUCT_REFERENCES: ProductReference[] = [
 
 export const DEFAULT_CAMPAIGN_SPEC: CampaignSpec = {
   collectionSize: 5,
+  imageCount: 5,
   aspectRatio: '1:1',
   dimensions: {
     width: 1024,
     height: 1024,
   },
+  humanPresence: 'AUTO',
+  creativeBrief: '',
   includeMarketingContent: true,
   customRoleIds: null,
 };

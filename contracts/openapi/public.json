@@ -9980,6 +9980,358 @@
           }
         }
       }
+    },
+    "/api/v1/design-campaigns/{campaignId}/adaptive-configuration": {
+      "get": {
+        "operationId": "readDesignAdaptiveConfiguration",
+        "summary": "Read adaptive Step 2 campaign configuration and profile binding state without requiring legacy reference roles",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveConfiguration"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveDesignAdaptiveConfiguration",
+        "summary": "Validate and persist adaptive Step 2 creative studio configuration bound to the approved Product Profile",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveConfigurationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveConfiguration"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/plan": {
+      "get": {
+        "operationId": "readDesignAdaptivePlan",
+        "summary": "Read persisted S2-P02 adaptive campaign plan, compiled prompts, and live compatibility status without invoking AI or GPU",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveCampaignPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDesignAdaptivePlan",
+        "summary": "Execute standalone S2-P02 adaptive campaign planning and per-image prompt compilation without GPU submission",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptivePlanCreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveCampaignPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/plan/confirm": {
+      "post": {
+        "operationId": "confirmDesignAdaptivePlan",
+        "summary": "Explicitly confirm a current validated adaptive campaign plan as ready for future Step 3 execution without submitting GPU jobs",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptivePlanConfirmInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveCampaignPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12782,6 +13134,514 @@
           "visualDna",
           "fidelityConstraints",
           "photographyIntelligence"
+        ]
+      },
+      "DesignAdaptiveConfigurationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "configurationVersion": {
+            "type": "string",
+            "enum": [
+              "adaptive-studio.v1"
+            ]
+          },
+          "themeId": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireThemeId"
+          },
+          "imageCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "1:1"
+            ]
+          },
+          "humanPresence": {
+            "type": "string",
+            "enum": [
+              "AUTO",
+              "PRODUCT_ONLY",
+              "INCLUDE_HANDS",
+              "INCLUDE_MODEL"
+            ]
+          },
+          "creativeBrief": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "includeContent": {
+            "type": "boolean"
+          },
+          "approvedProductProfileId": {
+            "anyOf": [
+              {
+                "$ref": "../schemas/foundation.json#/$defs/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "configurationVersion",
+          "themeId",
+          "imageCount",
+          "aspectRatio"
+        ]
+      },
+      "DesignAdaptiveConfiguration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaignId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "draftRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "CONFIGURING",
+              "CONFIGURATION_READY"
+            ]
+          },
+          "configurationVersion": {
+            "type": "string",
+            "enum": [
+              "adaptive-studio.v1"
+            ]
+          },
+          "themeId": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireThemeId"
+          },
+          "imageCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "1:1"
+            ]
+          },
+          "supportedAspectRatios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "1:1"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "pendingAspectRatios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "4:5",
+                "9:16"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "humanPresence": {
+            "type": "string",
+            "enum": [
+              "AUTO",
+              "PRODUCT_ONLY",
+              "INCLUDE_HANDS",
+              "INCLUDE_MODEL"
+            ]
+          },
+          "creativeBrief": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "includeContent": {
+            "type": "boolean"
+          },
+          "approvedProductProfileId": {
+            "anyOf": [
+              {
+                "$ref": "../schemas/foundation.json#/$defs/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileBindingStatus": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "STALE",
+              "MISSING"
+            ]
+          },
+          "planningStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_S2_P02_PLANNER"
+            ]
+          },
+          "persisted": {
+            "type": "boolean"
+          },
+          "configuredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "campaignId",
+          "draftRevision",
+          "state",
+          "configurationVersion",
+          "themeId",
+          "imageCount",
+          "aspectRatio",
+          "supportedAspectRatios",
+          "pendingAspectRatios",
+          "humanPresence",
+          "creativeBrief",
+          "includeContent",
+          "approvedProductProfileId",
+          "profileBindingStatus",
+          "planningStatus",
+          "persisted",
+          "configuredAt"
+        ]
+      },
+      "DesignAdaptivePlanCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          }
+        },
+        "required": [
+          "expectedRevision"
+        ]
+      },
+      "DesignAdaptivePlanConfirmInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "planId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "expectedPlanDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "planId",
+          "expectedPlanDigest"
+        ]
+      },
+      "DesignAdaptiveCampaignPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaignId": {
+            "$ref": "../schemas/foundation.json#/$defs/Id"
+          },
+          "draftRevision": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireRevision"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_PLANNED",
+              "PLANNING",
+              "PLAN_REVIEW",
+              "PLAN_CONFIRMED",
+              "PLAN_FAILED"
+            ]
+          },
+          "compatibilityStatus": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "STALE",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "staleReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "maxItems": 12
+          },
+          "planId": {
+            "anyOf": [
+              {
+                "$ref": "../schemas/foundation.json#/$defs/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planRevision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planDigest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trustedContextVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plannerPromptVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compilerVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configurationSnapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artDirection": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "concept": { "type": "string", "maxLength": 160 },
+                  "narrative": { "type": "string", "maxLength": 320 },
+                  "visualStrategy": { "type": "string", "maxLength": 320 },
+                  "paletteInterpretation": { "type": "string", "maxLength": 320 },
+                  "atmosphere": { "type": "string", "maxLength": 320 },
+                  "productStrategy": { "type": "string", "maxLength": 320 }
+                },
+                "required": [
+                  "concept",
+                  "narrative",
+                  "visualStrategy",
+                  "paletteInterpretation",
+                  "atmosphere",
+                  "productStrategy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imagePlans": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "maxLength": 40 },
+                "concept": { "type": "string", "maxLength": 160 },
+                "creativeIntent": { "type": "string", "maxLength": 320 },
+                "subjectType": {
+                  "type": "string",
+                  "enum": ["PRODUCT_ONLY", "HANDS", "HUMAN_MODEL"]
+                },
+                "scene": { "type": "string", "maxLength": 320 },
+                "productPlacement": { "type": "string", "maxLength": 160 },
+                "camera": { "type": "string", "maxLength": 160 },
+                "composition": { "type": "string", "maxLength": 160 },
+                "lighting": { "type": "string", "maxLength": 160 },
+                "humanInteraction": { "type": "string", "maxLength": 320 },
+                "referenceIntent": { "type": "string", "maxLength": 320 },
+                "fidelityNotes": { "type": "string", "maxLength": 320 }
+              },
+              "required": [
+                "id",
+                "concept",
+                "creativeIntent",
+                "subjectType",
+                "scene",
+                "productPlacement",
+                "camera",
+                "composition",
+                "lighting",
+                "referenceIntent"
+              ]
+            }
+          },
+          "compiledPrompts": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "referenceRankings": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "validationTrace": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "anyOf": [
+              { "type": "string", "maxLength": 64 },
+              { "type": "null" }
+            ]
+          },
+          "errorMessage": {
+            "anyOf": [
+              { "type": "string", "maxLength": 500 },
+              { "type": "null" }
+            ]
+          },
+          "createdAt": {
+            "anyOf": [
+              { "type": "string", "format": "date-time" },
+              { "type": "null" }
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              { "type": "string", "format": "date-time" },
+              { "type": "null" }
+            ]
+          },
+          "confirmedAt": {
+            "anyOf": [
+              { "type": "string", "format": "date-time" },
+              { "type": "null" }
+            ]
+          },
+          "historyCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "campaignId",
+          "draftRevision",
+          "status",
+          "compatibilityStatus",
+          "staleReasons",
+          "planId",
+          "planRevision",
+          "planDigest",
+          "trustedContextVersion",
+          "plannerPromptVersion",
+          "compilerVersion",
+          "configurationSnapshot",
+          "artDirection",
+          "imagePlans",
+          "compiledPrompts",
+          "referenceRankings",
+          "validationTrace",
+          "telemetry",
+          "errorCode",
+          "errorMessage",
+          "createdAt",
+          "updatedAt",
+          "confirmedAt",
+          "historyCount"
         ]
       }
     }

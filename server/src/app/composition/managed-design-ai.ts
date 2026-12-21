@@ -4,7 +4,12 @@ import {
   type AiConnectionsService, type ConnectionTransport, type DesignCapability,
 } from '../../modules/ai-connections';
 import {
+  ADAPTIVE_CAMPAIGN_PLANNER_METADATA,
+  ADAPTIVE_CAMPAIGN_PLANNER_SYSTEM_PROMPT,
+  ADAPTIVE_COMPILER_VERSION,
+  ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
   assembleProductIntelligenceFromCelr,
+  buildCompactPlannerProviderInput,
   createStructuredDesignAiCapabilities,
   DesignCapabilityError,
   GuardedDesignAiCapabilities,
@@ -16,6 +21,8 @@ import {
   PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
   PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
   PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+  type AdaptiveCampaignPlannerInput,
+  type AdaptiveCampaignPlannerResult,
   type DesignAiCapabilitiesPort,
   type DesignAiCallOptions,
   type DesignFailureClassification,
@@ -223,7 +230,9 @@ function mapConnectionError(error: unknown, fallbackMeta?: DesignProviderFailure
  * MVP Product Understanding executes one single provider request with at most 2 selected references.
  */
 export function withManagedDesign(
-  base: DesignAiCapabilitiesPort, service: Pick<AiConnectionsService, 'designExecution'>, transport: ConnectionTransport,
+  base: DesignAiCapabilitiesPort,
+  service: Pick<AiConnectionsService, 'designExecution'> & Partial<Pick<AiConnectionsService, 'designProjectExecution'>>,
+  transport: ConnectionTransport,
 ): DesignAiCapabilitiesPort {
   async function resolve(step: DesignCapability, options?: DesignAiCallOptions) {
     if (!options?.jobId || !options.ownerScope) throw new DesignCapabilityError('CONFIG', false, 'Missing Design job scope.');
@@ -490,6 +499,115 @@ export function withManagedDesign(
     },
     async planCampaign(input, options) {
       return (await resolve('campaign_planner', options)).planCampaign(input, options);
+    },
+    async planAdaptiveCampaign(
+      input: AdaptiveCampaignPlannerInput,
+      options?: DesignAiCallOptions,
+    ): Promise<AdaptiveCampaignPlannerResult> {
+      const binding = service.designProjectExecution
+        ? await service.designProjectExecution(input.projectId, 'campaign_planner')
+        : null;
+      if (!binding) {
+        if (!base.planAdaptiveCampaign) {
+          throw new DesignCapabilityError(
+            'CAPABILITY',
+            false,
+            'Adaptive campaign planner is not available.',
+          );
+        }
+        return base.planAdaptiveCampaign(input, options);
+      }
+      const { version, key, selection } = binding;
+      const providerName = 'managed:' + version.connectionId;
+      const baseFailureMeta: DesignProviderFailureMeta = {
+        provider: providerName,
+        model: selection.modelId,
+        promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+        promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+        schemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+        maxOutputTokens: ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+      };
+      const startedMs = Date.now();
+      try {
+        const invocation = await invokeDesignModelWithMeta(transport, version, key, {
+          capability: 'campaign_planner',
+          model: selection.modelId,
+          system: ADAPTIVE_CAMPAIGN_PLANNER_SYSTEM_PROMPT,
+          input: buildCompactPlannerProviderInput(input.context),
+          images: [],
+          signal: options?.signal ?? AbortSignal.timeout(45_000),
+          maxTokens: ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+        });
+        const inferenceLatencyMs = Math.max(0, Date.now() - startedMs);
+        process.stdout.write(`${JSON.stringify({
+          level: 'info',
+          event: 'design_adaptive_planner_transport',
+          campaignId: input.campaignId,
+          promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+          promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+          outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+          compilerVersion: ADAPTIVE_COMPILER_VERSION,
+          provider: providerName,
+          model: selection.modelId,
+          httpStatus: invocation.httpStatus,
+          finishReason: invocation.finishReason,
+          providerRequestId: invocation.providerRequestId ?? null,
+          usage: invocation.usage ?? null,
+          maxOutputTokens: ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+          inferenceLatencyMs,
+          outcome: 'SUCCEEDED',
+          failureClassification: null,
+        })}\n`);
+
+        return {
+          rawOutput: invocation.payload,
+          telemetry: {
+            provider: providerName,
+            model: selection.modelId,
+            promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+            promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+            outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+            compilerVersion: ADAPTIVE_COMPILER_VERSION,
+            providerRequestId: invocation.providerRequestId ?? null,
+            httpStatus: invocation.httpStatus,
+            finishReason: invocation.finishReason,
+            maxOutputTokens: ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+            usage: invocation.usage ?? null,
+            inferenceLatencyMs,
+            failureClassification: null,
+            simulated: false,
+          },
+        };
+      } catch (error) {
+        const inferenceLatencyMs = Math.max(0, Date.now() - startedMs);
+        try {
+          mapConnectionError(error, baseFailureMeta);
+        } catch (mappedError) {
+          if (mappedError instanceof DesignCapabilityError) {
+            const meta = mappedError.providerMeta;
+            process.stdout.write(`${JSON.stringify({
+              level: 'warn',
+              event: 'design_adaptive_planner_transport',
+              campaignId: input.campaignId,
+              promptVersion: meta?.promptVersion ?? ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+              promptSha256: meta?.promptSha256 ?? ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+              outputSchemaVersion: meta?.schemaVersion ?? ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+              compilerVersion: ADAPTIVE_COMPILER_VERSION,
+              provider: meta?.provider ?? providerName,
+              model: meta?.model ?? selection.modelId,
+              httpStatus: meta?.httpStatus ?? null,
+              finishReason: meta?.finishReason ?? null,
+              providerRequestId: meta?.providerRequestId ?? null,
+              usage: meta?.usage ?? null,
+              maxOutputTokens: meta?.maxOutputTokens ?? ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
+              inferenceLatencyMs,
+              outcome: 'FAILED',
+              failureClassification: meta?.failureClassification ?? 'invalid_structured_contract',
+            })}\n`);
+          }
+          throw mappedError;
+        }
+      }
     },
     async writeMarketingContent(input, options) {
       return (await resolve('marketing_content', options)).writeMarketingContent(input, options);

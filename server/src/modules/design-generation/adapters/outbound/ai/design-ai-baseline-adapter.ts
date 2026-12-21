@@ -6,6 +6,8 @@ import {
 import { compileImagePrompt } from '../../../../../../../ai/src/design-generation/compiler';
 import {
   DesignCapabilityError,
+  type AdaptiveCampaignPlannerInput,
+  type AdaptiveCampaignPlannerResult,
   type CampaignPlannerInput,
   type CampaignPlannerResult,
   type CompilerInput,
@@ -19,6 +21,11 @@ import {
   type QualityAssessmentInput,
   type QualityAssessmentResult,
 } from '../../../application/ports/ai';
+import {
+  ADAPTIVE_CAMPAIGN_PLANNER_METADATA,
+  ADAPTIVE_COMPILER_VERSION,
+  generateDeterministicBaselineAdaptivePlan,
+} from '../../../domain/adaptive-planning';
 import { canonicalDigest } from '../../../domain/digests';
 import type {
   DesignAssetPlanSpec,
@@ -141,6 +148,32 @@ export class DesignAiBaselineAdapter implements DesignAiCapabilitiesPort {
       const message = error instanceof Error ? error.message : 'Baseline campaign planner failed.';
       throw new DesignCapabilityError('BAD_OUTPUT', false, message);
     }
+  }
+
+  async planAdaptiveCampaign(
+    input: AdaptiveCampaignPlannerInput,
+  ): Promise<AdaptiveCampaignPlannerResult> {
+    const start = Date.now();
+    const rawOutput = generateDeterministicBaselineAdaptivePlan(input.context);
+    return {
+      rawOutput,
+      telemetry: {
+        provider: 'baseline',
+        model: 'deterministic-adaptive-planner-v1',
+        promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+        promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+        outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+        compilerVersion: ADAPTIVE_COMPILER_VERSION,
+        providerRequestId: null,
+        httpStatus: 200,
+        finishReason: 'stop',
+        maxOutputTokens: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.maxOutputTokens,
+        usage: null,
+        inferenceLatencyMs: Math.max(0, Date.now() - start),
+        failureClassification: null,
+        simulated: true,
+      },
+    };
   }
 
   writeMarketingContent(

@@ -14,6 +14,8 @@ import {
 } from '../../../../ai-credentials';
 import {
   DesignCapabilityError,
+  type AdaptiveCampaignPlannerInput,
+  type AdaptiveCampaignPlannerResult,
   type CampaignPlannerInput,
   type CampaignPlannerResult,
   type CompilerInput,
@@ -684,6 +686,21 @@ export class GuardedDesignAiCapabilities implements DesignAiCapabilitiesPort {
       options,
       invoke: (callOptions) => inner.planCampaign(input, callOptions),
     });
+  }
+
+  async planAdaptiveCampaign(
+    input: AdaptiveCampaignPlannerInput,
+    options?: DesignAiCallOptions,
+  ): Promise<AdaptiveCampaignPlannerResult> {
+    const { inner } = this.deps();
+    if (!inner.planAdaptiveCampaign) {
+      throw new DesignCapabilityError(
+        'CAPABILITY',
+        false,
+        'Adaptive campaign planner capability is not configured on the underlying AI adapter.',
+      );
+    }
+    return inner.planAdaptiveCampaign(input, options);
   }
 
   async writeMarketingContent(

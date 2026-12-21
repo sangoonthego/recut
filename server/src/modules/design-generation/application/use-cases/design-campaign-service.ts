@@ -18,6 +18,37 @@ import {
 } from '../../domain/eligibility';
 import { assertMarketingCopyGrounded } from '../../domain/grounding';
 import {
+  ADAPTIVE_CONFIGURATION_VERSION,
+  ADAPTIVE_DEFAULT_HUMAN_PRESENCE,
+  ADAPTIVE_DEFAULT_IMAGE_COUNT,
+  PENDING_DESIGN_ASPECT_RATIOS,
+  SUPPORTED_DESIGN_ASPECT_RATIOS,
+  buildTrustedProductIntelligenceBoundary,
+  validateAndNormalizeDesignSettings,
+} from '../../domain/adaptive-configuration';
+import {
+  ADAPTIVE_CAMPAIGN_PLANNER_METADATA,
+  ADAPTIVE_CAMPAIGN_PLANNER_PROMPT_VERSION,
+  ADAPTIVE_COMPILER_VERSION,
+  ADAPTIVE_PLAN_RECORD_VERSION,
+  ADAPTIVE_PLANNING_CONTEXT_VERSION,
+  buildAdaptivePlanConfigurationSnapshot,
+  buildAdaptivePlanningContext,
+  compileAdaptiveImagePrompt,
+  computeAdaptivePlanCompatibilityDigest,
+  evaluateAdaptivePlanCompatibility,
+  generateDeterministicBaselineAdaptivePlan,
+  normalizeAndValidateAdaptivePlanOutput,
+  rankAdaptivePlanReferences,
+  type AdaptivePlanTelemetry,
+  type CompiledAdaptiveImagePrompt,
+  type PersistedAdaptiveCampaignPlanRecord,
+} from '../../domain/adaptive-planning';
+import {
+  DesignCapabilityError,
+  type DesignAiCapabilitiesPort,
+} from '../ports/ai';
+import {
   DesignDomainError,
   defaultDesignSettings,
   type DesignApprovedProfile,
@@ -36,8 +67,13 @@ import {
 } from '../../domain/state-machine';
 import type { DesignMediaPort, NormalizedDerivative, OwnedProductMediaRecord } from '../ports/media';
 import type {
+  ConfirmDesignAdaptivePlanInput,
   ConfirmDesignProductInput,
+  CreateDesignAdaptivePlanInput,
   DesignAcceptedView,
+  DesignAdaptiveCampaignPlanView,
+  DesignAdaptiveConfigurationInput,
+  DesignAdaptiveConfigurationView,
   DesignArtifactBytesView,
   DesignAssetSlotView,
   DesignAssetVersionView,
@@ -85,6 +121,12 @@ const MAX_DERIVATIVE_BYTES = 2_097_152;
 const MAX_AGGREGATE_DERIVATIVE_BYTES = 12_582_912;
 const MAX_DESIGN_ARTIFACT_BYTES = 16_777_216;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+/**
+ * Bounded lease window for synchronous standalone adaptive planning (strictly > 60s client
+ * and 45s provider timeout) so a process crash or network interruption can never leave a
+ * campaign permanently stuck in PLANNING.
+ */
+export const ADAPTIVE_PLANNING_LEASE_MS = 90_000;
 
 export interface DesignCampaignServiceOptions {
   readonly clock?: () => Date;
@@ -93,6 +135,7 @@ export interface DesignCampaignServiceOptions {
   readonly workerSimulated?: boolean;
   readonly aiSimulated?: boolean;
   readonly logger?: DesignAssetLifecycleLogger;
+  readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
 }
 
 interface PreparedDerivative {
@@ -151,6 +194,68 @@ function computeLiveIdentity(
   return { allReady, resolvedMedia, digest };
 }
 
+function toWireSettings(settings: DesignSettings): DesignSettings {
+  return {
+    themeId: settings.themeId,
+    requestedRoles: [...settings.requestedRoles],
+    includeContent: settings.includeContent,
+    locale: settings.locale,
+    platform: settings.platform,
+    objective: settings.objective,
+  };
+}
+
+function toAdaptiveConfigurationView(
+  campaign: StoredCampaignRecord,
+): DesignAdaptiveConfigurationView {
+  const settings = campaign.settings;
+  const persisted = settings.configurationVersion === ADAPTIVE_CONFIGURATION_VERSION;
+  const currentApprovedProfileId =
+    campaign.state === 'READY' ? campaign.approvedProfileId : null;
+  const boundProfileId = persisted
+    ? (settings.approvedProductProfileId ?? null)
+    : currentApprovedProfileId;
+
+  let profileBindingStatus: 'CURRENT' | 'STALE' | 'MISSING';
+  if (!currentApprovedProfileId) {
+    profileBindingStatus = 'MISSING';
+  } else if (persisted && boundProfileId !== null && boundProfileId !== currentApprovedProfileId) {
+    profileBindingStatus = 'STALE';
+  } else {
+    profileBindingStatus = 'CURRENT';
+  }
+
+  const state: 'CONFIGURING' | 'CONFIGURATION_READY' =
+    persisted && profileBindingStatus === 'CURRENT' && campaign.referenceIds.length >= 1
+      ? 'CONFIGURATION_READY'
+      : 'CONFIGURING';
+
+  const fallbackCount = Math.min(
+    5,
+    Math.max(1, settings.requestedRoles.length || ADAPTIVE_DEFAULT_IMAGE_COUNT),
+  );
+
+  return {
+    campaignId: campaign.id,
+    draftRevision: campaign.revision,
+    state,
+    configurationVersion: ADAPTIVE_CONFIGURATION_VERSION,
+    themeId: settings.themeId,
+    imageCount: settings.imageCount ?? fallbackCount,
+    aspectRatio: settings.aspectRatio ?? '1:1',
+    supportedAspectRatios: [...SUPPORTED_DESIGN_ASPECT_RATIOS],
+    pendingAspectRatios: [...PENDING_DESIGN_ASPECT_RATIOS],
+    humanPresence: settings.humanPresence ?? ADAPTIVE_DEFAULT_HUMAN_PRESENCE,
+    creativeBrief: settings.creativeBrief ?? '',
+    includeContent: settings.includeContent,
+    approvedProductProfileId: boundProfileId,
+    profileBindingStatus,
+    planningStatus: 'PENDING_S2_P02_PLANNER',
+    persisted,
+    configuredAt: persisted ? (settings.configuredAt ?? campaign.updatedAt.toISOString()) : null,
+  };
+}
+
 function toDraftView(
   campaign: StoredCampaignRecord,
   visualProfile: StoredVisualProfileRecord | undefined,
@@ -164,7 +269,7 @@ function toDraftView(
     title: campaign.title,
     referenceIds: [...campaign.referenceIds],
     primaryMediaId: campaign.primaryMediaId,
-    settings: campaign.settings,
+    settings: toWireSettings(campaign.settings),
     profile:
       campaign.approvedProfileId && campaign.approvedVisualProfileId && visualProfile
         ? {
@@ -298,6 +403,7 @@ export class DesignCampaignService implements DesignGenerationService {
   private readonly workerSimulated: boolean;
   private readonly aiSimulated: boolean;
   private readonly logger?: DesignAssetLifecycleLogger;
+  private readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
 
   constructor(
     private readonly store: DesignGenerationStore,
@@ -310,6 +416,7 @@ export class DesignCampaignService implements DesignGenerationService {
     this.workerSimulated = options.workerSimulated ?? defaultSimulated;
     this.aiSimulated = options.aiSimulated ?? defaultSimulated;
     this.logger = options.logger;
+    this.ai = options.ai;
   }
 
   async ensureDesignCampaign(
@@ -378,6 +485,886 @@ export class DesignCampaignService implements DesignGenerationService {
     }
     const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, projectId);
     return this.buildCampaignView(ownerUserId, campaign, readyMedia, generationId);
+  }
+
+  async readDesignAdaptiveConfiguration(
+    ownerUserId: string,
+    campaignId: string,
+  ): Promise<DesignAdaptiveConfigurationView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    return toAdaptiveConfigurationView(campaign);
+  }
+
+  async saveDesignAdaptiveConfiguration(
+    ownerUserId: string,
+    campaignId: string,
+    input: DesignAdaptiveConfigurationInput,
+  ): Promise<DesignAdaptiveConfigurationView> {
+    const existing = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existing) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existing.projectId);
+    const mediaById = new Map(readyMedia.map((item) => [item.id, item]));
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'Cannot update adaptive campaign configuration while analysis or generation is active.',
+        );
+      }
+
+      const resolvedRefCount = campaign.referenceIds.filter((id) => mediaById.has(id)).length;
+      if (resolvedRefCount < campaign.referenceIds.length) {
+        throw new DesignDomainError(
+          'DESIGN_REFERENCE_REQUIRED',
+          'One or more selected product references are unavailable.',
+        );
+      }
+
+      const updatedAt = this.now();
+      const candidateSettings: DesignSettings = {
+        ...campaign.settings,
+        configurationVersion: input.configurationVersion,
+        themeId: input.themeId,
+        imageCount: input.imageCount,
+        aspectRatio: input.aspectRatio,
+        humanPresence: input.humanPresence ?? ADAPTIVE_DEFAULT_HUMAN_PRESENCE,
+        creativeBrief: input.creativeBrief ?? '',
+        includeContent: input.includeContent ?? campaign.settings.includeContent,
+        approvedProductProfileId:
+          input.approvedProductProfileId !== undefined
+            ? input.approvedProductProfileId
+            : campaign.approvedProfileId,
+        configuredAt: updatedAt.toISOString(),
+      };
+
+      const validatedSettings = validateAndNormalizeDesignSettings(candidateSettings, {
+        campaignState: campaign.state,
+        approvedProfileId: campaign.approvedProfileId,
+        referenceCount: resolvedRefCount,
+      });
+      const persistedSettings: DesignSettings = {
+        ...validatedSettings,
+        ...(campaign.settings.adaptivePlan !== undefined
+          ? { adaptivePlan: campaign.settings.adaptivePlan }
+          : {}),
+        ...(campaign.settings.adaptivePlanHistory !== undefined
+          ? { adaptivePlanHistory: campaign.settings.adaptivePlanHistory }
+          : {}),
+        configuredAt: updatedAt.toISOString(),
+      };
+
+      const nextRevision = campaign.revision + 1;
+      const updated = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision,
+        state: campaign.state,
+        title: campaign.title,
+        referenceIds: campaign.referenceIds,
+        primaryMediaId: campaign.primaryMediaId,
+        settings: persistedSettings,
+        approvedProfileId: campaign.approvedProfileId,
+        approvedVisualProfileId: campaign.approvedVisualProfileId,
+        identityDigest: campaign.identityDigest,
+        updatedAt,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision changed concurrently.',
+        );
+      }
+
+      return toAdaptiveConfigurationView({
+        ...campaign,
+        revision: nextRevision,
+        settings: persistedSettings,
+        updatedAt,
+      });
+    });
+  }
+
+  private readPersistedAdaptivePlan(
+    settings: DesignSettings,
+  ): PersistedAdaptiveCampaignPlanRecord | null {
+    const raw = settings.adaptivePlan;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if ((raw as Record<string, unknown>).recordVersion !== ADAPTIVE_PLAN_RECORD_VERSION) return null;
+    return raw as unknown as PersistedAdaptiveCampaignPlanRecord;
+  }
+
+  private readAdaptivePlanHistory(
+    settings: DesignSettings,
+  ): readonly PersistedAdaptiveCampaignPlanRecord[] {
+    const raw = settings.adaptivePlanHistory;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item && typeof item === 'object' && !Array.isArray(item)),
+    ) as unknown as readonly PersistedAdaptiveCampaignPlanRecord[];
+  }
+
+  private isPlanningLeaseActive(record: PersistedAdaptiveCampaignPlanRecord): boolean {
+    if (record.status !== 'PLANNING') return false;
+    const updatedMs = Date.parse(record.updatedAt);
+    if (!Number.isFinite(updatedMs)) return false;
+    return this.now().getTime() - updatedMs < ADAPTIVE_PLANNING_LEASE_MS;
+  }
+
+  private toAdaptivePlanView(
+    campaign: StoredCampaignRecord,
+    ownedReferences: readonly { readonly mediaId: string; readonly sha256: string }[],
+  ): DesignAdaptiveCampaignPlanView {
+    const record = this.readPersistedAdaptivePlan(campaign.settings);
+    const history = this.readAdaptivePlanHistory(campaign.settings);
+    if (!record) {
+      return {
+        campaignId: campaign.id,
+        draftRevision: campaign.revision,
+        status: 'NOT_PLANNED',
+        compatibilityStatus: 'NOT_APPLICABLE',
+        staleReasons: [],
+        planId: null,
+        planRevision: null,
+        planDigest: null,
+        trustedContextVersion: null,
+        plannerPromptVersion: null,
+        compilerVersion: null,
+        configurationSnapshot: null,
+        artDirection: null,
+        imagePlans: [],
+        compiledPrompts: [],
+        referenceRankings: [],
+        validationTrace: null,
+        telemetry: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: null,
+        updatedAt: null,
+        confirmedAt: null,
+        historyCount: history.length,
+      };
+    }
+
+    const leaseExpired = record.status === 'PLANNING' && !this.isPlanningLeaseActive(record);
+    const effectiveStatus = leaseExpired ? 'PLAN_FAILED' : record.status;
+
+    const compat = evaluateAdaptivePlanCompatibility(record, {
+      approvedProfileId: campaign.approvedProfileId,
+      approvedVisualProfileId: campaign.approvedVisualProfileId,
+      ownedReferences,
+      settings: campaign.settings,
+    });
+
+    return {
+      campaignId: campaign.id,
+      draftRevision: campaign.revision,
+      status: effectiveStatus,
+      compatibilityStatus: compat.status,
+      staleReasons: compat.staleReasons,
+      planId: record.planId,
+      planRevision: record.planRevision,
+      planDigest: record.planDigest,
+      trustedContextVersion: record.trustedContextVersion,
+      plannerPromptVersion: record.plannerPromptVersion,
+      compilerVersion: record.compilerVersion,
+      configurationSnapshot: record.configurationSnapshot,
+      artDirection: record.artDirection,
+      imagePlans: record.imagePlans,
+      compiledPrompts: record.compiledPrompts,
+      referenceRankings: record.referenceRankings,
+      validationTrace: record.validationTrace,
+      telemetry: leaseExpired
+        ? { ...record.telemetry, failureClassification: 'interrupted_planning_lease_expired' }
+        : record.telemetry,
+      errorCode: leaseExpired ? 'DESIGN_WORKER_UNAVAILABLE' : record.errorCode,
+      errorMessage: leaseExpired
+        ? 'Phiên lập kế hoạch trước đã bị gián đoạn trước khi hoàn tất — bạn có thể bấm lập kế hoạch lại.'
+        : record.errorMessage,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      confirmedAt: record.confirmedAt,
+      historyCount: history.length,
+    };
+  }
+
+  async readDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+  ): Promise<DesignAdaptiveCampaignPlanView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, campaign.projectId);
+    const mediaById = new Map(readyMedia.map((m) => [m.id, m]));
+    const ownedRefs = campaign.referenceIds
+      .map((id) => mediaById.get(id))
+      .filter((m): m is OwnedProductMediaRecord => Boolean(m))
+      .map((m) => ({ mediaId: m.id, sha256: m.sha256 }));
+    return this.toAdaptivePlanView(campaign, ownedRefs);
+  }
+
+  async createDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: CreateDesignAdaptivePlanInput,
+  ): Promise<DesignAdaptiveCampaignPlanView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({ expectedRevision: input.expectedRevision });
+
+    const preflightCampaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!preflightCampaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, preflightCampaign.projectId);
+    const mediaById = new Map(readyMedia.map((m) => [m.id, m]));
+
+    // Phase 1: Atomic admission, idempotency check, trusted context assembly & PLANNING lock
+    const admitted = await this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAdaptiveCampaignPlanView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_PLAN',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return { kind: 'replay' as const, view: replay };
+
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+
+      if (
+        campaign.state !== 'READY'
+        || !campaign.approvedProfileId
+        || !campaign.approvedVisualProfileId
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_CONFIRMATION_INCOMPLETE',
+          'Approve the Product Profile in Step 1 before planning the campaign.',
+        );
+      }
+
+      if (campaign.settings.configurationVersion !== ADAPTIVE_CONFIGURATION_VERSION) {
+        throw new DesignDomainError(
+          'VALIDATION_ERROR',
+          'Save an adaptive Step 2 campaign configuration before creating a campaign plan.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'Cannot run adaptive campaign planning while an analysis or generation job is active.',
+        );
+      }
+
+      const existingPlan = this.readPersistedAdaptivePlan(campaign.settings);
+      if (existingPlan && this.isPlanningLeaseActive(existingPlan)) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An adaptive campaign planning operation is already in progress.',
+        );
+      }
+
+      const resolvedRefs = campaign.referenceIds.map((id) => mediaById.get(id));
+      if (resolvedRefs.length < 1 || resolvedRefs.some((m) => !m)) {
+        throw new DesignDomainError(
+          'DESIGN_REFERENCE_REQUIRED',
+          'At least one valid owned product reference is required for planning.',
+        );
+      }
+      const ownedMedia = resolvedRefs as OwnedProductMediaRecord[];
+
+      const approvedProfile = await tx.findApprovedProfileById(campaign.approvedProfileId);
+      const visualProfile = await tx.findVisualProfileById(campaign.approvedVisualProfileId);
+      if (!approvedProfile || !visualProfile) {
+        throw new DesignDomainError('NOT_FOUND', 'Approved product profile not found.');
+      }
+      const analysis = await tx.findAnalysisById(campaign.id, visualProfile.analysisId);
+
+      const boundary = buildTrustedProductIntelligenceBoundary({
+        approvedProfile,
+        visualProfileId: visualProfile.id,
+        confirmedAt: visualProfile.confirmedAt.toISOString(),
+        approvedFacts: visualProfile.approvedFacts,
+        analysisFacts: analysis?.facts ?? [],
+        decisions: visualProfile.decisions as unknown as Parameters<
+          typeof buildTrustedProductIntelligenceBoundary
+        >[0]['decisions'],
+        referenceMetadata: analysis?.privateReferences ?? [],
+        intelligence: analysis?.intelligence ?? null,
+      });
+
+      const ownedRankableRefs = ownedMedia.map((m) => ({
+        mediaId: m.id,
+        sha256: m.sha256,
+        sizeBytes: m.sizeBytes,
+        width: m.width,
+        height: m.height,
+        mimeType: m.mediaType,
+        isPrimary: m.id === campaign.primaryMediaId,
+        ...(m.originalFilename ? { originalFilename: m.originalFilename } : {}),
+      }));
+
+      const context = buildAdaptivePlanningContext({
+        campaignId: campaign.id,
+        draftRevision: campaign.revision,
+        boundary,
+        settings: campaign.settings,
+        ownedReferences: ownedRankableRefs,
+      });
+
+      const configSnapshot = buildAdaptivePlanConfigurationSnapshot({
+        approvedProductProfileId: approvedProfile.id,
+        approvedProfileVersion: visualProfile.profileVersionNo,
+        approvedVisualProfileId: visualProfile.id,
+        ownedReferences: ownedMedia.map((m) => ({ mediaId: m.id, sha256: m.sha256 })),
+        settings: campaign.settings,
+      });
+      const compatibilityDigest = computeAdaptivePlanCompatibilityDigest(configSnapshot);
+
+      const previousHistory = this.readAdaptivePlanHistory(campaign.settings);
+      const nextHistory: PersistedAdaptiveCampaignPlanRecord[] = existingPlan
+        ? [...previousHistory, existingPlan].slice(-5)
+        : [...previousHistory];
+      const nextPlanRevision = (existingPlan?.planRevision ?? 0) + 1;
+      const now = this.now();
+      const planId = randomUUID();
+
+      const planningRecord: PersistedAdaptiveCampaignPlanRecord = {
+        recordVersion: ADAPTIVE_PLAN_RECORD_VERSION,
+        planId,
+        planRevision: nextPlanRevision,
+        status: 'PLANNING',
+        planDigest: null,
+        compatibilityDigest,
+        trustedContextVersion: ADAPTIVE_PLANNING_CONTEXT_VERSION,
+        trustedContextDigest: context.contextDigest,
+        plannerPromptVersion: ADAPTIVE_CAMPAIGN_PLANNER_PROMPT_VERSION,
+        compilerVersion: ADAPTIVE_COMPILER_VERSION,
+        configurationSnapshot: configSnapshot,
+        artDirection: null,
+        imagePlans: [],
+        referenceRankings: [],
+        compiledPrompts: [],
+        validationTrace: null,
+        telemetry: {
+          provider: null,
+          model: null,
+          promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+          promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+          outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+          compilerVersion: ADAPTIVE_COMPILER_VERSION,
+          providerRequestId: null,
+          httpStatus: null,
+          finishReason: null,
+          maxOutputTokens: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.maxOutputTokens,
+          usage: null,
+          inferenceLatencyMs: null,
+          validationLatencyMs: null,
+          compilationLatencyMs: null,
+          failureClassification: null,
+          simulated: this.aiSimulated,
+        },
+        errorCode: null,
+        errorMessage: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        confirmedAt: null,
+        confirmedBy: null,
+      };
+
+      const planningSettings: DesignSettings = {
+        ...campaign.settings,
+        adaptivePlan: planningRecord as unknown as Record<string, unknown>,
+        adaptivePlanHistory: nextHistory as unknown as readonly Record<string, unknown>[],
+      };
+
+      const locked = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision: campaign.revision + 1,
+        state: campaign.state,
+        title: campaign.title,
+        referenceIds: campaign.referenceIds,
+        primaryMediaId: campaign.primaryMediaId,
+        settings: planningSettings,
+        approvedProfileId: campaign.approvedProfileId,
+        approvedVisualProfileId: campaign.approvedVisualProfileId,
+        identityDigest: campaign.identityDigest,
+        updatedAt: now,
+      });
+      if (!locked) {
+        throw new DesignDomainError('DESIGN_REVISION_CONFLICT', 'Draft revision changed concurrently.');
+      }
+
+      return {
+        kind: 'proceed' as const,
+        campaign: {
+          ...campaign,
+          revision: campaign.revision + 1,
+          settings: planningSettings,
+        },
+        context,
+        planningRecord,
+        nextHistory,
+        ownedRefs: ownedMedia.map((m) => ({ mediaId: m.id, sha256: m.sha256 })),
+      };
+    });
+
+    if (admitted.kind === 'replay') {
+      return admitted.view;
+    }
+
+    const persistOutcome = async (
+      finalRecord: PersistedAdaptiveCampaignPlanRecord,
+      recordIdempotency: boolean,
+    ): Promise<DesignAdaptiveCampaignPlanView> =>
+      this.store.transaction(async (tx) => {
+        const current = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+        if (!current) {
+          throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+        }
+        // Guard against stale planning responses overwriting newer concurrent configuration or superseded plans
+        const currentPlan = this.readPersistedAdaptivePlan(current.settings);
+        if (
+          current.revision !== admitted.campaign.revision
+          || currentPlan?.planId !== admitted.planningRecord.planId
+        ) {
+          throw new DesignDomainError(
+            'DESIGN_REVISION_CONFLICT',
+            'Campaign configuration changed while planning was in progress; reload and run planning again.',
+          );
+        }
+        const updatedAt = this.now();
+        const nextSettings: DesignSettings = {
+          ...current.settings,
+          adaptivePlan: finalRecord as unknown as Record<string, unknown>,
+          adaptivePlanHistory: admitted.nextHistory as unknown as readonly Record<string, unknown>[],
+        };
+        const updated = await tx.updateCampaignDraft({
+          campaignId: current.id,
+          expectedRevision: current.revision,
+          nextRevision: current.revision + 1,
+          state: current.state,
+          title: current.title,
+          referenceIds: current.referenceIds,
+          primaryMediaId: current.primaryMediaId,
+          settings: nextSettings,
+          approvedProfileId: current.approvedProfileId,
+          approvedVisualProfileId: current.approvedVisualProfileId,
+          identityDigest: current.identityDigest,
+          updatedAt,
+        });
+        if (!updated) {
+          throw new DesignDomainError('DESIGN_REVISION_CONFLICT', 'Draft revision changed concurrently.');
+        }
+        const view = this.toAdaptivePlanView(
+          {
+            ...current,
+            revision: current.revision + 1,
+            settings: nextSettings,
+            updatedAt,
+          },
+          admitted.ownedRefs,
+        );
+        if (recordIdempotency) {
+          await tx.recordIdempotencyKey({
+            id: randomUUID(),
+            ownerUserId,
+            operation: 'ADAPTIVE_PLAN',
+            targetId: campaignId,
+            idempotencyKey,
+            requestDigest,
+            responseStatus: 200,
+            responseBody: view,
+            locationHeader: null,
+            createdAt: updatedAt,
+          });
+        }
+        return view;
+      });
+
+    // Phase 2: Invoke managed Campaign Planner (1 call, ZERO GPU/worker submission)
+    let rawProviderOutput: unknown;
+    let baseTelemetry: Omit<AdaptivePlanTelemetry, 'validationLatencyMs' | 'compilationLatencyMs'>;
+    try {
+      if (this.ai?.planAdaptiveCampaign) {
+        const res = await this.ai.planAdaptiveCampaign({
+          projectId: admitted.campaign.projectId,
+          campaignId: admitted.campaign.id,
+          context: admitted.context,
+        });
+        rawProviderOutput = res.rawOutput;
+        baseTelemetry = res.telemetry;
+      } else {
+        const start = Date.now();
+        rawProviderOutput = generateDeterministicBaselineAdaptivePlan(admitted.context);
+        baseTelemetry = {
+          provider: 'baseline',
+          model: 'deterministic-adaptive-planner-v1',
+          promptVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.promptVersion,
+          promptSha256: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.systemPromptSha256,
+          outputSchemaVersion: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.outputSchemaVersion,
+          compilerVersion: ADAPTIVE_COMPILER_VERSION,
+          providerRequestId: null,
+          httpStatus: 200,
+          finishReason: 'stop',
+          maxOutputTokens: ADAPTIVE_CAMPAIGN_PLANNER_METADATA.maxOutputTokens,
+          usage: null,
+          inferenceLatencyMs: Math.max(0, Date.now() - start),
+          failureClassification: null,
+          simulated: true,
+        };
+      }
+    } catch (error) {
+      const capErr = error instanceof DesignCapabilityError ? error : null;
+      const meta = capErr?.providerMeta;
+      const failureClassification =
+        meta?.failureClassification
+        ?? (capErr?.throttleKind === 'local_budget'
+          ? 'local_budget'
+          : capErr?.category === 'RATE_LIMIT'
+            ? 'provider_http_429'
+            : capErr?.category === 'UNAVAILABLE' || capErr?.category === 'TIMEOUT'
+              ? 'upstream_unavailable'
+              : 'invalid_structured_contract');
+      const errorCode =
+        capErr?.throttleKind === 'local_budget'
+          ? 'DESIGN_BUDGET_EXHAUSTED'
+          : capErr?.category === 'RATE_LIMIT' || capErr?.category === 'UNAVAILABLE' || capErr?.category === 'TIMEOUT'
+            ? 'DESIGN_WORKER_UNAVAILABLE'
+            : 'DESIGN_CAPABILITY_INVALID_OUTPUT';
+      const errorMessage =
+        error instanceof Error ? error.message.slice(0, 480) : 'Adaptive campaign planner provider failure.';
+      const failedRecord: PersistedAdaptiveCampaignPlanRecord = {
+        ...admitted.planningRecord,
+        status: 'PLAN_FAILED',
+        telemetry: {
+          ...admitted.planningRecord.telemetry,
+          provider: meta?.provider ?? admitted.planningRecord.telemetry.provider,
+          model: meta?.model ?? admitted.planningRecord.telemetry.model,
+          providerRequestId: meta?.providerRequestId ?? null,
+          httpStatus: meta?.httpStatus ?? null,
+          finishReason: meta?.finishReason ?? null,
+          maxOutputTokens: meta?.maxOutputTokens ?? ADAPTIVE_CAMPAIGN_PLANNER_METADATA.maxOutputTokens,
+          usage: meta?.usage ?? null,
+          failureClassification,
+          simulated: false,
+        },
+        errorCode,
+        errorMessage,
+        updatedAt: this.now().toISOString(),
+      };
+      await persistOutcome(failedRecord, false);
+      throw new DesignDomainError(errorCode, errorMessage, capErr?.retryable ?? false, {
+        planId: failedRecord.planId,
+        status: 'PLAN_FAILED',
+        failureClassification,
+      });
+    }
+
+    // Phase 3: Deterministic Schema + Semantic Validation
+    const valStart = Date.now();
+    const validated = normalizeAndValidateAdaptivePlanOutput(rawProviderOutput, admitted.context);
+    const validationLatencyMs = Math.max(0, Date.now() - valStart);
+
+    if (!validated.output || !validated.trace.valid) {
+      const failureClassification =
+        validated.trace.schemaErrors.length > 0
+          ? 'invalid_structured_contract'
+          : 'semantic_validation_failed';
+      const combinedErrors = [
+        ...validated.trace.schemaErrors,
+        ...validated.trace.semanticErrors,
+      ].join('; ');
+      const failedRecord: PersistedAdaptiveCampaignPlanRecord = {
+        ...admitted.planningRecord,
+        status: 'PLAN_FAILED',
+        rawProviderOutput,
+        validationTrace: validated.trace,
+        telemetry: {
+          ...baseTelemetry,
+          validationLatencyMs,
+          compilationLatencyMs: null,
+          failureClassification,
+        },
+        errorCode: 'DESIGN_CAPABILITY_INVALID_OUTPUT',
+        errorMessage: combinedErrors.slice(0, 480) || 'Adaptive plan failed semantic validation.',
+        updatedAt: this.now().toISOString(),
+      };
+      await persistOutcome(failedRecord, false);
+      throw new DesignDomainError(
+        'DESIGN_CAPABILITY_INVALID_OUTPUT',
+        failedRecord.errorMessage ?? 'Adaptive plan failed semantic validation.',
+        false,
+        {
+          planId: failedRecord.planId,
+          status: 'PLAN_FAILED',
+          failureClassification,
+        },
+      );
+    }
+
+    // Phase 4: Evidence-Aware Reference Ranking & Deterministic Per-Image Prompt Compilation
+    const compStart = Date.now();
+    const referenceRankings = [];
+    const compiledPrompts: CompiledAdaptiveImagePrompt[] = [];
+    try {
+      for (const imagePlan of validated.output.images) {
+        const ranking = rankAdaptivePlanReferences({
+          imagePlan,
+          context: admitted.context,
+        });
+        referenceRankings.push(ranking);
+        const compiled = compileAdaptiveImagePrompt({
+          context: admitted.context,
+          artDirection: validated.output.artDirection,
+          imagePlan,
+          referenceBindings: ranking.bindings,
+        });
+        compiledPrompts.push(compiled);
+      }
+    } catch (error) {
+      const compilationLatencyMs = Math.max(0, Date.now() - compStart);
+      const errMessage =
+        error instanceof Error ? error.message.slice(0, 480) : 'Adaptive prompt compilation failed.';
+      const failedRecord: PersistedAdaptiveCampaignPlanRecord = {
+        ...admitted.planningRecord,
+        status: 'PLAN_FAILED',
+        artDirection: validated.output.artDirection,
+        imagePlans: validated.output.images,
+        validationTrace: validated.trace,
+        telemetry: {
+          ...baseTelemetry,
+          validationLatencyMs,
+          compilationLatencyMs,
+          failureClassification: 'compilation_failed',
+        },
+        errorCode: 'VALIDATION_ERROR',
+        errorMessage: errMessage,
+        updatedAt: this.now().toISOString(),
+      };
+      await persistOutcome(failedRecord, false);
+      throw new DesignDomainError('VALIDATION_ERROR', errMessage, false, {
+        planId: failedRecord.planId,
+        status: 'PLAN_FAILED',
+        failureClassification: 'compilation_failed',
+      });
+    }
+    const compilationLatencyMs = Math.max(0, Date.now() - compStart);
+
+    // Phase 5: Persist Validated & Compiled Plan in PLAN_REVIEW (Zero GPU execution!)
+    const compiledPlanDigest = canonicalDigest({
+      trustedContextDigest: admitted.context.contextDigest,
+      compatibilityDigest: admitted.planningRecord.compatibilityDigest,
+      artDirection: validated.output.artDirection,
+      imagePlans: validated.output.images,
+      compiledPrompts: compiledPrompts.map((p) => ({
+        imageId: p.imageId,
+        textDigest: p.textDigest,
+        bindings: p.referenceBindings.map((b) => ({
+          slot: b.slot,
+          mediaId: b.mediaId,
+          sha256: b.sha256,
+        })),
+      })),
+    });
+
+    const readyRecord: PersistedAdaptiveCampaignPlanRecord = {
+      ...admitted.planningRecord,
+      status: 'PLAN_REVIEW',
+      planDigest: compiledPlanDigest,
+      rawProviderOutput,
+      artDirection: validated.output.artDirection,
+      imagePlans: validated.output.images,
+      referenceRankings,
+      compiledPrompts,
+      validationTrace: validated.trace,
+      telemetry: {
+        ...baseTelemetry,
+        validationLatencyMs,
+        compilationLatencyMs,
+        failureClassification: null,
+      },
+      errorCode: null,
+      errorMessage: null,
+      updatedAt: this.now().toISOString(),
+    };
+
+    return persistOutcome(readyRecord, true);
+  }
+
+  async confirmDesignAdaptivePlan(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: ConfirmDesignAdaptivePlanInput,
+  ): Promise<DesignAdaptiveCampaignPlanView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest(input);
+    const existing = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existing) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existing.projectId);
+    const mediaById = new Map(readyMedia.map((m) => [m.id, m]));
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAdaptiveCampaignPlanView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_PLAN_CONFIRM',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (input.expectedRevision !== campaign.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Draft revision does not match the current revision.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'Cannot confirm campaign plan while an analysis or generation job is active.',
+        );
+      }
+
+      const record = this.readPersistedAdaptivePlan(campaign.settings);
+      if (!record || record.planId !== input.planId) {
+        throw new DesignDomainError('NOT_FOUND', 'Adaptive campaign plan not found.');
+      }
+      if (record.status !== 'PLAN_REVIEW' && record.status !== 'PLAN_CONFIRMED') {
+        throw new DesignDomainError(
+          'VALIDATION_ERROR',
+          `Cannot confirm an adaptive campaign plan in status "${record.status}".`,
+        );
+      }
+      if (!record.planDigest || record.planDigest !== input.expectedPlanDigest) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Campaign plan digest changed; reload and review the latest plan before confirming.',
+        );
+      }
+
+      const ownedRefs = campaign.referenceIds
+        .map((id) => mediaById.get(id))
+        .filter((m): m is OwnedProductMediaRecord => Boolean(m))
+        .map((m) => ({ mediaId: m.id, sha256: m.sha256 }));
+
+      const compat = evaluateAdaptivePlanCompatibility(record, {
+        approvedProfileId: campaign.approvedProfileId,
+        approvedVisualProfileId: campaign.approvedVisualProfileId,
+        ownedReferences: ownedRefs,
+        settings: campaign.settings,
+      });
+      if (compat.status !== 'CURRENT') {
+        throw new DesignDomainError(
+          'DESIGN_ANALYSIS_STALE',
+          'Campaign plan is stale because product profile, references, or Step 2 settings changed. Re-run planning before confirming.',
+          false,
+          { staleReasons: compat.staleReasons },
+        );
+      }
+
+      const now = this.now();
+      const confirmedRecord: PersistedAdaptiveCampaignPlanRecord = {
+        ...record,
+        status: 'PLAN_CONFIRMED',
+        confirmedAt: record.confirmedAt ?? now.toISOString(),
+        confirmedBy: record.confirmedBy ?? ownerUserId,
+        updatedAt: now.toISOString(),
+      };
+      const nextSettings: DesignSettings = {
+        ...campaign.settings,
+        adaptivePlan: confirmedRecord as unknown as Record<string, unknown>,
+      };
+
+      const nextRevision = campaign.revision + 1;
+      const updated = await tx.updateCampaignDraft({
+        campaignId: campaign.id,
+        expectedRevision: campaign.revision,
+        nextRevision,
+        state: campaign.state,
+        title: campaign.title,
+        referenceIds: campaign.referenceIds,
+        primaryMediaId: campaign.primaryMediaId,
+        settings: nextSettings,
+        approvedProfileId: campaign.approvedProfileId,
+        approvedVisualProfileId: campaign.approvedVisualProfileId,
+        identityDigest: campaign.identityDigest,
+        updatedAt: now,
+      });
+      if (!updated) {
+        throw new DesignDomainError('DESIGN_REVISION_CONFLICT', 'Draft revision changed concurrently.');
+      }
+
+      const view = this.toAdaptivePlanView(
+        {
+          ...campaign,
+          revision: nextRevision,
+          settings: nextSettings,
+          updatedAt: now,
+        },
+        ownedRefs,
+      );
+
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'ADAPTIVE_PLAN_CONFIRM',
+        targetId: campaignId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: view,
+        locationHeader: null,
+        createdAt: now,
+      });
+
+      return view;
+    });
   }
 
   async readDesignProductIntelligence(
@@ -450,7 +1437,6 @@ export class DesignCampaignService implements DesignGenerationService {
       }
 
       const nextTitle = input.title !== undefined ? input.title.trim() : campaign.title;
-      const nextSettings = input.settings ?? campaign.settings;
       const nextReferenceIds =
         input.referenceIds !== undefined ? [...input.referenceIds] : [...campaign.referenceIds];
       const nextPrimaryMediaId =
@@ -485,11 +1471,12 @@ export class DesignCampaignService implements DesignGenerationService {
         resolvedRefs.push({ mediaId: found.id, sha256: found.sha256 });
       }
 
+      const rawNextSettings = input.settings ?? campaign.settings;
       const nextIdentityDigest = identityDigest({
         product,
         primaryMediaId: nextPrimaryMediaId,
         references: resolvedRefs,
-        locale: nextSettings.locale,
+        locale: rawNextSettings.locale,
       });
 
       const identityChanged =
@@ -502,6 +1489,47 @@ export class DesignCampaignService implements DesignGenerationService {
       const nextState = identityChanged ? 'DRAFT' : campaign.state;
       const nextApprovedProfileId = identityChanged ? null : campaign.approvedProfileId;
       const nextApprovedVisualProfileId = identityChanged ? null : campaign.approvedVisualProfileId;
+
+      const mergedIncomingSettings: DesignSettings | undefined = input.settings
+        ? {
+            ...(campaign.settings.configurationVersion
+              ? {
+                  configurationVersion: campaign.settings.configurationVersion,
+                  imageCount: campaign.settings.imageCount,
+                  aspectRatio: campaign.settings.aspectRatio,
+                  humanPresence: campaign.settings.humanPresence,
+                  creativeBrief: campaign.settings.creativeBrief,
+                  approvedProductProfileId: campaign.settings.approvedProductProfileId,
+                  configuredAt: campaign.settings.configuredAt,
+                  ...(campaign.settings.adaptivePlan !== undefined
+                    ? { adaptivePlan: campaign.settings.adaptivePlan }
+                    : {}),
+                  ...(campaign.settings.adaptivePlanHistory !== undefined
+                    ? { adaptivePlanHistory: campaign.settings.adaptivePlanHistory }
+                    : {}),
+                }
+              : {}),
+            ...input.settings,
+          }
+        : undefined;
+
+      const nextSettings = mergedIncomingSettings
+        ? validateAndNormalizeDesignSettings(mergedIncomingSettings, {
+            campaignState: nextState,
+            approvedProfileId: nextApprovedProfileId,
+            referenceCount: resolvedRefs.length,
+          })
+        : campaign.settings;
+
+      if (input.settings?.configurationVersion === 'adaptive-studio.v1') {
+        const activeJobs = await tx.findActiveJobs(campaign.id);
+        if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+          throw new DesignDomainError(
+            'DESIGN_JOB_ACTIVE',
+            'Cannot update adaptive campaign configuration while analysis or generation is active.',
+          );
+        }
+      }
       const nextRevision = campaign.revision + 1;
       const updatedAt = this.now();
 
@@ -1261,7 +2289,7 @@ export class DesignCampaignService implements DesignGenerationService {
           visualProfileId: visualProfile.id,
           visualFacts: visualProfile.visualFacts,
           approvedFacts: visualProfile.approvedFacts,
-          settings: campaign.settings,
+          settings: toWireSettings(campaign.settings),
         };
         const snapDigest = snapshotDigest(contextWithoutDigest);
         const frozenContext: DesignCreativeContext = {

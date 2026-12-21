@@ -9,8 +9,11 @@ import { AppError } from '../../../../../shared/errors';
 import { DesignDomainError, type DesignErrorCode } from '../../../domain/model';
 import type { CampaignWorkspaceService, WorkspaceInput, WorkspaceQuery, WorkspaceUpdate } from '../../../application/use-cases/campaign-workspace';
 import type {
+  ConfirmDesignAdaptivePlanInput,
   ConfirmDesignProductInput,
+  CreateDesignAdaptivePlanInput,
   DesignAcceptedView,
+  DesignAdaptiveConfigurationInput,
   DesignExportSelection,
   DesignGenerationService,
   GenerateDesignCampaignInput,
@@ -64,6 +67,11 @@ const validators = {
   DesignCopyRegenerate: compileComponent('DesignCopyRegenerate'),
   DesignExportSelection: compileComponent('DesignExportSelection'),
   DesignCampaign: compileComponent('DesignCampaign'),
+  DesignAdaptiveConfigurationInput: compileComponent('DesignAdaptiveConfigurationInput'),
+  DesignAdaptiveConfiguration: compileComponent('DesignAdaptiveConfiguration'),
+  DesignAdaptivePlanCreateInput: compileComponent('DesignAdaptivePlanCreateInput'),
+  DesignAdaptivePlanConfirmInput: compileComponent('DesignAdaptivePlanConfirmInput'),
+  DesignAdaptiveCampaignPlan: compileComponent('DesignAdaptiveCampaignPlan'),
   DesignProductIntelligence: compileComponent('DesignProductIntelligence'),
   DesignDraft: compileComponent('DesignDraft'),
   DesignAccepted: compileComponent('DesignAccepted'),
@@ -78,6 +86,8 @@ type ResponseSchemaName =
   | 'DesignWorkspaceItem'
   | 'DesignWorkspaceList'
   | 'DesignCampaign'
+  | 'DesignAdaptiveConfiguration'
+  | 'DesignAdaptiveCampaignPlan'
   | 'DesignProductIntelligence'
   | 'DesignDraft'
   | 'DesignAccepted'
@@ -300,6 +310,81 @@ export function registerDesignGenerationRoutes(
           service.analyzeDesignProduct(request.ownerUserId, campaignId, key, body),
         );
         return sendAccepted(reply, 202, accepted);
+      },
+    );
+
+    app.get<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/adaptive-configuration',
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const config = await runCommand(() =>
+          service.readDesignAdaptiveConfiguration(request.ownerUserId, campaignId),
+        );
+        return sendJson(reply, 200, 'DesignAdaptiveConfiguration', config);
+      },
+    );
+
+    app.put<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/adaptive-configuration',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        assertJsonContentType(request);
+        const body = validateBody<DesignAdaptiveConfigurationInput>(
+          validators.DesignAdaptiveConfigurationInput,
+          request.body,
+        );
+        const config = await runCommand(() =>
+          service.saveDesignAdaptiveConfiguration(request.ownerUserId, campaignId, body),
+        );
+        return sendJson(reply, 200, 'DesignAdaptiveConfiguration', config);
+      },
+    );
+
+    app.get<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/plan',
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const plan = await runCommand(() =>
+          service.readDesignAdaptivePlan(request.ownerUserId, campaignId),
+        );
+        return sendJson(reply, 200, 'DesignAdaptiveCampaignPlan', plan);
+      },
+    );
+
+    app.post<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/plan',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const key = assertIdempotencyKey(request);
+        assertJsonContentType(request);
+        const body = validateBody<CreateDesignAdaptivePlanInput>(
+          validators.DesignAdaptivePlanCreateInput,
+          request.body,
+        );
+        const plan = await runCommand(() =>
+          service.createDesignAdaptivePlan(request.ownerUserId, campaignId, key, body),
+        );
+        return sendJson(reply, 200, 'DesignAdaptiveCampaignPlan', plan);
+      },
+    );
+
+    app.post<{ Params: { campaignId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/plan/confirm',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const key = assertIdempotencyKey(request);
+        assertJsonContentType(request);
+        const body = validateBody<ConfirmDesignAdaptivePlanInput>(
+          validators.DesignAdaptivePlanConfirmInput,
+          request.body,
+        );
+        const plan = await runCommand(() =>
+          service.confirmDesignAdaptivePlan(request.ownerUserId, campaignId, key, body),
+        );
+        return sendJson(reply, 200, 'DesignAdaptiveCampaignPlan', plan);
       },
     );
 
