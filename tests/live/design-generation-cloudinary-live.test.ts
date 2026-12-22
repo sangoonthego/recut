@@ -399,6 +399,9 @@ describe('RECUT-DG-I3A: Live Cloudinary Storage Verification (opt-in)', { skip: 
       async reviewDesignAsset() { throw new Error('unused'); },
       async updateDesignContent() { throw new Error('unused'); },
       async regenerateDesignContent() { throw new Error('unused'); },
+      async listDesignContentVersions() { throw new Error('unused'); },
+      async generateDesignAdaptiveContent() { throw new Error('unused'); },
+      async selectDesignContentVersion() { throw new Error('unused'); },
       async prepareDesignExport() { throw new Error('unused'); },
       async readDesignArtifact(ownerUserId, artifactId) {
         const entry = designArtifacts.get(artifactId);
