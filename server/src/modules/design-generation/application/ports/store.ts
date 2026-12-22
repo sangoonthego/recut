@@ -439,6 +439,11 @@ export interface DesignGenerationTransaction {
   findAssetsByIds(assetIds: readonly string[]): Promise<ReadonlyMap<string, DesignStoredAssetMeta>>;
   nextAssetVersionNo(slotId: string): Promise<number>;
   findLatestContentVersion(generationId: string): Promise<StoredContentVersionRecord | undefined>;
+  listContentVersions(generationId: string): Promise<readonly StoredContentVersionRecord[]>;
+  findContentVersionById(
+    generationId: string,
+    versionId: string,
+  ): Promise<StoredContentVersionRecord | undefined>;
   nextContentVersionNo(generationId: string): Promise<number>;
   updateAttemptState(input: {
     readonly attemptId: string;
@@ -549,6 +554,7 @@ export interface DesignGenerationStore {
   deleteUnreferencedDesignAsset?(assetId: string): Promise<void>;
   findAssetStatusById?(assetId: string): Promise<string | undefined>;
   findLatestContentVersion(generationId: string): Promise<StoredContentVersionRecord | undefined>;
+  listContentVersions(generationId: string): Promise<readonly StoredContentVersionRecord[]>;
   findContentVersionById(
     generationId: string,
     versionId: string,

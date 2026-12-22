@@ -4,7 +4,11 @@ import {
   cancelDesignJob,
   confirmDesignAdaptivePlan,
   createDesignAdaptivePlan,
+  fetchDesignArtifactBlob,
   generateDesignAdaptiveCampaign,
+  generateDesignAdaptiveContent,
+  listDesignContentVersions,
+  prepareDesignExport,
   readDesignAdaptiveConfiguration,
   readDesignAdaptiveGenerationExecution,
   readDesignAdaptivePlan,
@@ -12,16 +16,23 @@ import {
   refineDesignAdaptiveAsset,
   regenerateDesignAsset,
   retryDesignJob,
+  reviewDesignAsset,
   saveDesignAdaptiveConfiguration,
   selectDesignAdaptiveAssetVersion,
+  selectDesignContentVersion,
+  updateDesignContent,
   type DesignAcceptedDto,
   type DesignAdaptiveAssetRefineInputDto,
   type DesignAdaptiveCampaignPlanDto,
   type DesignAdaptiveConfigurationDto,
   type DesignAdaptiveGenerationExecutionDto,
+  type DesignContentHistoryDto,
+  type DesignContentRewriteIntentDto,
   type DesignJobDto,
 } from '@/api/design-generation';
 import { PublicApiError } from '@/api/client';
+import { verifyArtifact } from '../services/live/asset-access';
+import { triggerBlobDownload } from '../services/export-service';
 import type {
   CreativeThemeId,
   DesignProductProfile,
@@ -158,6 +169,43 @@ export function useDesignLiveController(input: StudioInput) {
     retry: false,
   });
 
+  const contentHistoryQueryKey = useMemo(
+    () => ['design-content-history', subject, campaignIdForQueries, activeGenerationIdForExecution] as const,
+    [subject, campaignIdForQueries, activeGenerationIdForExecution],
+  );
+  const contentHistoryQuery = useQuery({
+    queryKey: contentHistoryQueryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await listDesignContentVersions(
+          { campaignId: campaignIdForQueries!, generationId: activeGenerationIdForExecution! },
+          signal,
+        );
+      } catch (err) {
+        if (err instanceof PublicApiError && err.status === 404) {
+          return null;
+        }
+        throw err;
+      }
+    },
+    enabled: Boolean(
+      enabled
+      && campaignIdForQueries
+      && activeGenerationIdForExecution
+      && input.step === 'campaign',
+    ),
+    refetchInterval: (query) => {
+      const data = query.state.data as DesignContentHistoryDto | null | undefined;
+      if (!data) return false;
+      const inFlight =
+        data.contentStatus === 'QUEUED'
+        || data.contentStatus === 'RUNNING'
+        || Boolean(data.activeJobId);
+      return inFlight ? 1200 : false;
+    },
+    retry: false,
+  });
+
   const command = useLiveCommand(refresh, input.step);
   const { busy, error, run, replay, conflict } = command;
   const states = useDesignArtifacts(subject, campaign, adaptiveExecutionQuery.data ?? null);
@@ -187,19 +235,39 @@ export function useDesignLiveController(input: StudioInput) {
   const [adaptivePlanning, setAdaptivePlanning] = useState(false);
   const [adaptivePlanConfirming, setAdaptivePlanConfirming] = useState(false);
   const [adaptiveGenerating, setAdaptiveGenerating] = useState(false);
+  const [contentSubmitting, setContentSubmitting] = useState(false);
+  const [contentSaving, setContentSaving] = useState(false);
+  const [contentError, setContentError] = useState<string | null>(null);
+  const [approvingSlotId, setApprovingSlotId] = useState<string | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [planSubmittedLocally, setPlanSubmittedLocally] = useState(false);
 
   const adaptiveConfig: DesignAdaptiveConfigurationDto | null = adaptiveConfigQuery.data ?? null;
   const adaptivePlan: DesignAdaptiveCampaignPlanDto | null = adaptivePlanQuery.data ?? null;
   const adaptiveExecution: DesignAdaptiveGenerationExecutionDto | null = adaptiveExecutionQuery.data ?? null;
+  const contentHistory: DesignContentHistoryDto | null = contentHistoryQuery.data ?? null;
 
-  // Keep adaptive execution view synchronized whenever job polling advances or settles.
+  // Keep adaptive execution & content history synchronized whenever job polling advances or settles.
   useEffect(() => {
     if (!enabled || input.step !== 'campaign' || !campaignIdForQueries || !activeGenerationIdForExecution) {
       return;
     }
     void client.invalidateQueries({ queryKey: adaptiveExecutionQueryKey });
-  }, [enabled, input.step, campaignIdForQueries, activeGenerationIdForExecution, job?.state, job?.updatedAt, campaign?.generation?.revision, client, adaptiveExecutionQueryKey]);
+    void client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+  }, [enabled, input.step, campaignIdForQueries, activeGenerationIdForExecution, job?.state, job?.updatedAt, campaign?.generation?.revision, client, adaptiveExecutionQueryKey, contentHistoryQueryKey]);
+
+  // Surface failed CONTENT_REGEN job errors cleanly without erasing previous valid copy or images.
+  useEffect(() => {
+    if (job?.operation === 'CONTENT_REGEN' && (job.state === 'FAILED_FINAL' || job.state === 'FAILED_RETRYABLE')) {
+      setContentError(
+        job.error?.message
+          ? `Không thể tạo nội dung bài đăng: ${job.error.message}`
+          : 'Không thể tạo nội dung bài đăng lúc này. Nội dung và bộ ảnh trước đó vẫn được giữ nguyên.',
+      );
+    } else if (job?.operation === 'CONTENT_REGEN' && job.state === 'SUCCEEDED') {
+      setContentError(null);
+    }
+  }, [job?.operation, job?.state, job?.error?.message]);
 
   // Refresh campaign snapshot whenever adaptive completed count increases so artifact blobs hydrate promptly.
   const lastCompletedRef = useRef<number>(0);
@@ -547,6 +615,290 @@ export function useDesignLiveController(input: StudioInput) {
     return updated ?? null;
   }, [campaign, adaptiveExecution, run, replay, client, adaptiveExecutionQueryKey, campaignKey]);
 
+  const generateAdaptiveContent = useCallback(async (
+    rewriteIntent: DesignContentRewriteIntentDto = 'REGENERATE',
+    instruction?: string | null,
+  ): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    setContentSubmitting(true);
+    setContentError(null);
+    try {
+      const expectedVersion = contentHistory?.latestVersion ?? 0;
+      const accepted = await run(async (signal) => {
+        const receipt = await replay(
+          [
+            'adaptive-content-generate',
+            campaign.draft.id,
+            adaptiveExecution.generationId,
+            expectedVersion,
+            rewriteIntent,
+            instruction ?? '',
+          ],
+          (key) =>
+            generateDesignAdaptiveContent(
+              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+              {
+                expectedContentVersion: expectedVersion,
+                rewriteIntent,
+                instruction: instruction ?? null,
+              },
+              key,
+              signal,
+            ),
+        );
+        signal.throwIfAborted();
+        watch(receipt);
+        await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+        await client.invalidateQueries({ queryKey: campaignKey });
+        return receipt;
+      }, 'Không thể gửi yêu cầu tạo nội dung bài đăng.');
+      if (!accepted) {
+        setContentError('Không thể gửi yêu cầu tạo nội dung bài đăng. Vui lòng thử lại.');
+      }
+      return Boolean(accepted);
+    } finally {
+      setContentSubmitting(false);
+    }
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, watch, client, contentHistoryQueryKey, campaignKey]);
+
+  const saveAdaptiveContent = useCallback(async (fields: {
+    readonly headline: string;
+    readonly caption: string;
+    readonly cta: string;
+    readonly hashtags: string[];
+  }): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    setContentSaving(true);
+    setContentError(null);
+    try {
+      const expectedVersion = contentHistory?.latestVersion ?? 0;
+      const saved = await run(async (signal) => {
+        const result = await replay(
+          [
+            'adaptive-content-save',
+            campaign.draft.id,
+            adaptiveExecution.generationId,
+            expectedVersion,
+            fields,
+          ],
+          (key) =>
+            updateDesignContent(
+              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+              { expectedContentVersion: expectedVersion, fields },
+              key,
+              signal,
+            ),
+        );
+        signal.throwIfAborted();
+        await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+        await client.invalidateQueries({ queryKey: campaignKey });
+        return result;
+      }, 'Nội dung chứa thông tin chưa được duyệt hoặc chưa hợp lệ.');
+      if (!saved) {
+        setContentError('Nội dung chứa tuyên bố chưa được xác nhận, liên kết/giá tiền không hợp lệ hoặc hashtag trùng lặp.');
+      }
+      return Boolean(saved);
+    } finally {
+      setContentSaving(false);
+    }
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, client, contentHistoryQueryKey, campaignKey]);
+
+  const selectAdaptiveContentVersion = useCallback(async (contentVersionId: string): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    setContentSaving(true);
+    setContentError(null);
+    try {
+      const expectedVersion = contentHistory?.latestVersion ?? 0;
+      const updated = await run(async (signal) => {
+        const nextHistory = await replay(
+          [
+            'adaptive-content-select',
+            campaign.draft.id,
+            adaptiveExecution.generationId,
+            expectedVersion,
+            contentVersionId,
+          ],
+          (key) =>
+            selectDesignContentVersion(
+              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+              { expectedContentVersion: expectedVersion, contentVersionId },
+              key,
+              signal,
+            ),
+        );
+        signal.throwIfAborted();
+        client.setQueryData(contentHistoryQueryKey, nextHistory);
+        await client.invalidateQueries({ queryKey: campaignKey });
+        return nextHistory;
+      }, 'Không thể khôi phục phiên bản nội dung này.');
+      return Boolean(updated);
+    } finally {
+      setContentSaving(false);
+    }
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, client, contentHistoryQueryKey, campaignKey]);
+
+  const approveAdaptiveAssetVersion = useCallback(async (
+    slotId: string,
+    assetVersionId: string,
+  ): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
+    if (!targetItem) return false;
+    setApprovingSlotId(slotId);
+    try {
+      const reviewed = await run(async (signal) => {
+        const body = {
+          expectedSlotRevision: targetItem.slotRevision,
+          assetVersionId,
+          decision: 'APPROVE' as const,
+        };
+        const result = await replay(
+          ['adaptive-approve-asset', campaign.draft.id, adaptiveExecution.generationId, slotId, body],
+          (key) =>
+            reviewDesignAsset(
+              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId, slotId },
+              body,
+              key,
+              signal,
+            ),
+        );
+        signal.throwIfAborted();
+        await client.invalidateQueries({ queryKey: adaptiveExecutionQueryKey });
+        await client.invalidateQueries({ queryKey: campaignKey });
+        return result;
+      }, 'Không thể duyệt ảnh cho bước xuất.');
+      return Boolean(reviewed);
+    } finally {
+      setApprovingSlotId(null);
+    }
+  }, [campaign, adaptiveExecution, run, replay, client, adaptiveExecutionQueryKey, campaignKey]);
+
+  const exportAdaptiveImage = useCallback(async (
+    assetVersionId: string,
+    artifact: {
+      readonly id: string;
+      readonly mime: 'image/png' | 'image/webp';
+      readonly sizeBytes: number;
+      readonly sha256: string;
+      readonly width: number;
+      readonly height: number;
+    },
+  ): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    setExportingKey(`image:${assetVersionId}`);
+    try {
+      const ok = await run(async (signal) => {
+        const manifest = await prepareDesignExport(
+          { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+          { assetVersionIds: [assetVersionId], contentVersionId: null },
+          signal,
+        );
+        const file = manifest.assets[0];
+        if (!file || file.sha256 !== artifact.sha256) {
+          throw new PublicApiError({ code: 'DESIGN_INTEGRITY_FAILED', message: 'Mã kiểm tra tệp ảnh không khớp.' });
+        }
+        const blob = await fetchDesignArtifactBlob(file.artifactId, signal);
+        await verifyArtifact(blob, {
+          id: artifact.id,
+          kind: 'IMAGE',
+          sizeBytes: artifact.sizeBytes,
+          sha256: artifact.sha256,
+          mime: artifact.mime,
+          width: artifact.width,
+          height: artifact.height,
+        });
+        signal.throwIfAborted();
+        triggerBlobDownload(blob, file.filename.replace(/[\\/]/g, '_'));
+        return true;
+      }, 'Không thể tải xuống ảnh đã duyệt.');
+      return Boolean(ok);
+    } finally {
+      setExportingKey(null);
+    }
+  }, [campaign, adaptiveExecution, run]);
+
+  const exportAllApprovedAdaptiveImages = useCallback(async (
+    entries: readonly {
+      readonly assetVersionId: string;
+      readonly artifact: {
+        readonly id: string;
+        readonly mime: 'image/png' | 'image/webp';
+        readonly sizeBytes: number;
+        readonly sha256: string;
+        readonly width: number;
+        readonly height: number;
+      };
+    }[],
+  ): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution || entries.length === 0) return false;
+    setExportingKey('all-images');
+    try {
+      const ok = await run(async (signal) => {
+        const manifest = await prepareDesignExport(
+          { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+          { assetVersionIds: entries.map((e) => e.assetVersionId), contentVersionId: null },
+          signal,
+        );
+        const byVersionId = new Map(entries.map((e) => [e.assetVersionId, e.artifact]));
+        for (const file of manifest.assets) {
+          const expected = byVersionId.get(file.assetVersionId);
+          if (!expected || file.sha256 !== expected.sha256) {
+            throw new PublicApiError({ code: 'DESIGN_INTEGRITY_FAILED', message: 'Mã kiểm tra tệp ảnh không khớp.' });
+          }
+          const blob = await fetchDesignArtifactBlob(file.artifactId, signal);
+          await verifyArtifact(blob, {
+            id: expected.id,
+            kind: 'IMAGE',
+            sizeBytes: expected.sizeBytes,
+            sha256: expected.sha256,
+            mime: expected.mime,
+            width: expected.width,
+            height: expected.height,
+          });
+          signal.throwIfAborted();
+          triggerBlobDownload(blob, file.filename.replace(/[\\/]/g, '_'));
+        }
+        return true;
+      }, 'Không thể tải tất cả ảnh đã duyệt.');
+      return Boolean(ok);
+    } finally {
+      setExportingKey(null);
+    }
+  }, [campaign, adaptiveExecution, run]);
+
+  const exportAdaptiveContentTxt = useCallback(async (contentVersionId: string): Promise<boolean> => {
+    if (!campaign || !adaptiveExecution) return false;
+    setExportingKey(`copy:${contentVersionId}`);
+    try {
+      const ok = await run(async (signal) => {
+        const manifest = await prepareDesignExport(
+          { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+          { assetVersionIds: [], contentVersionId },
+          signal,
+        );
+        if (!manifest.copy) {
+          throw new PublicApiError({ code: 'DESIGN_INTEGRITY_FAILED', message: 'Không tìm thấy nội dung để xuất.' });
+        }
+        signal.throwIfAborted();
+        triggerBlobDownload(
+          new Blob([manifest.copy.text], { type: 'text/plain;charset=utf-8' }),
+          manifest.copy.filename.replace(/[\\/]/g, '_'),
+        );
+        return true;
+      }, 'Không thể xuất tệp nội dung (.txt).');
+      return Boolean(ok);
+    } finally {
+      setExportingKey(null);
+    }
+  }, [campaign, adaptiveExecution, run]);
+
+  const contentGenerating = Boolean(
+    contentSubmitting
+    || contentHistory?.contentStatus === 'QUEUED'
+    || contentHistory?.contentStatus === 'RUNNING'
+    || Boolean(contentHistory?.activeJobId),
+  );
+
   // Legacy generateCampaign retained strictly for backward-compatible programmatic callers (never invoked by adaptive Step 2 CTA).
   const digest = campaign?.eligibility.digest;
   const needsFallback = campaign?.eligibility.assignments.some(a => a.status === 'FALLBACK');
@@ -604,12 +956,25 @@ export function useDesignLiveController(input: StudioInput) {
     adaptivePlanConfirming,
     adaptiveExecution,
     adaptiveGenerating,
+    contentHistory,
+    contentGenerating,
+    contentSaving,
+    contentError,
+    approvingSlotId,
+    exportingKey,
     runAdaptivePlanning,
     confirmAdaptivePlan,
     startAdaptiveGeneration,
     retryAdaptiveImage,
     refineAdaptiveImage,
     selectAdaptiveImageVersion,
+    generateAdaptiveContent,
+    saveAdaptiveContent,
+    selectAdaptiveContentVersion,
+    approveAdaptiveAssetVersion,
+    exportAdaptiveImage,
+    exportAllApprovedAdaptiveImages,
+    exportAdaptiveContentTxt,
     planSubmittedLocally,
     canSaveAdaptiveConfiguration,
     saveAdaptiveConfiguration,

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { AdaptiveCampaignExecutionView } from '../../src/features/design-generation/ui/AdaptiveCampaignExecutionView';
+import {
+  AdaptiveCampaignExecutionView,
+  resolveComparisonVersions,
+} from '../../src/features/design-generation/ui/AdaptiveCampaignExecutionView';
 import type { DesignAdaptiveGenerationExecutionDto } from '../../src/api/design-generation';
 import type { DesignProductProfile } from '../../src/features/design-generation/model/types';
 
@@ -350,5 +353,218 @@ describe('RECUT-DG-S3-P03C — Stage C: Targeted Regeneration & Comparison UX (U
     expect(screen.getByTestId('adaptive-history-button-image-03')).toBeTruthy();
     // UX10: Responsive grid classes present without fixed horizontal overflow
     expect(screen.getByTestId('adaptive-step3-workspace').className).toContain('max-w-6xl');
+  });
+
+  it('W8-REG01–REG04: preserves V1 left / V2 right mapping before selection, after selecting V2, after reload, and under reversed array ordering', async () => {
+    const baseExec = makeExecution({ candidateVersionId: 'ver-2', selectedVersionId: 'ver-1' });
+    const v1 = baseExec.items[0]!.versions![0]!;
+    const v2 = baseExec.items[0]!.versions![1]!;
+
+    // 1. Before selection: V1 (selected) on left, V2 (pending candidate) on right
+    const beforeResolved = resolveComparisonVersions(baseExec.items[0]!);
+    expect(beforeResolved.sourceVersion?.versionId).toBe('ver-1');
+    expect(beforeResolved.refinedVersion?.versionId).toBe('ver-2');
+    expect(beforeResolved.sourceIsSelected).toBe(true);
+    expect(beforeResolved.refinedIsSelected).toBe(false);
+    expect(beforeResolved.isPendingCandidate).toBe(true);
+
+    // 2 & 3. After selecting V2 + fresh mount (reload) + reversed versions[] array order ([v2, v1])
+    const postSelectVersions = [
+      { ...v2, isSelected: true, isCandidate: false, reviewState: 'APPROVED' as const },
+      { ...v1, isSelected: false, isCandidate: false, reviewState: 'PENDING' as const },
+    ];
+    const postSelectExec: DesignAdaptiveGenerationExecutionDto = {
+      ...baseExec,
+      items: [
+        {
+          ...baseExec.items[0]!,
+          selectedVersionId: 'ver-2',
+          candidateVersionId: null,
+          outputAssetVersionId: 'ver-2',
+          artifact: v2.artifact,
+          versions: postSelectVersions,
+        },
+      ],
+    };
+
+    const onSelectVersion = vi.fn().mockResolvedValue(true);
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={postSelectExec}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={onSelectVersion}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    // Reloaded card displays selected V2 image
+    expect((screen.getByTestId('adaptive-output-image-image-03') as HTMLImageElement).src).toContain('blob:refined-v2');
+
+    // Reopening comparison MUST NOT swap V1 and V2
+    fireEvent.click(screen.getByTestId('adaptive-history-button-image-03'));
+    const leftPanel = screen.getByTestId('compare-original-panel');
+    const rightPanel = screen.getByTestId('compare-candidate-panel');
+
+    expect(leftPanel.getAttribute('data-version-id')).toBe('ver-1');
+    expect(leftPanel.getAttribute('data-version-number')).toBe('1');
+    expect(leftPanel.textContent).toContain('Ảnh gốc');
+    expect(leftPanel.textContent).toContain('v1 · seed 103');
+    expect((screen.getByTestId('compare-original-image') as HTMLImageElement).src).toContain('blob:original-v1');
+
+    expect(rightPanel.getAttribute('data-version-id')).toBe('ver-2');
+    expect(rightPanel.getAttribute('data-version-number')).toBe('2');
+    expect(rightPanel.textContent).toContain('Phiên bản mới');
+    expect(rightPanel.textContent).toContain('v2 · seed 103');
+    expect(screen.getByTestId('compare-candidate-selected-badge').textContent).toContain('Đang sử dụng');
+    expect((screen.getByTestId('compare-candidate-image') as HTMLImageElement).src).toContain('blob:refined-v2');
+
+    // Already-selected V2 button is truthfully disabled and never submits V1
+    expect((screen.getByTestId('compare-use-new-button') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('compare-use-new-button').textContent).toContain('Đang sử dụng phiên bản mới');
+
+    // Explicit revert action targets V1
+    fireEvent.click(screen.getByTestId('compare-revert-source-button'));
+    await waitFor(() => {
+      expect(onSelectVersion).toHaveBeenCalledWith('slot-3', 'ver-1', 'USE_VERSION');
+    });
+  });
+
+  it('W8-REG05: compares actual source V2 against V3 for future V2 -> V3 refinements (before and after selecting V3)', async () => {
+    const baseExec = makeExecution({ candidateVersionId: 'ver-2', selectedVersionId: 'ver-1' });
+    const v1 = baseExec.items[0]!.versions![0]!;
+    const v2 = {
+      ...baseExec.items[0]!.versions![1]!,
+      isSelected: true,
+      isCandidate: false,
+      reviewState: 'APPROVED' as const,
+    };
+    const v3 = {
+      ...v2,
+      versionId: 'ver-3',
+      version: 3,
+      kind: 'VARIATION' as const,
+      refinementIntent: 'SAME_CONCEPT_VARIATION' as const,
+      interventionMode: 'BASELINE_V3_1' as const,
+      seed: 907,
+      originalSeed: 103,
+      sourceVersionId: 'ver-2',
+      userReportedIssue: null,
+      reviewState: 'PENDING' as const,
+      isSelected: false,
+      isCandidate: true,
+      createdAt: '2026-12-22T12:00:00.000Z',
+      artifact: { ...v2.artifact, id: 'art-v3', sha256: 'e'.repeat(64) },
+    };
+
+    const execV2ToV3Pending: DesignAdaptiveGenerationExecutionDto = {
+      ...baseExec,
+      items: [
+        {
+          ...baseExec.items[0]!,
+          selectedVersionId: 'ver-2',
+          candidateVersionId: 'ver-3',
+          outputAssetVersionId: 'ver-2',
+          artifact: v2.artifact,
+          versions: [v1, v2, v3],
+        },
+      ],
+    };
+
+    // Pending V3: Left = V2 (sourceVersionId), Right = V3 (pending candidate)
+    const pendingResolved = resolveComparisonVersions(execV2ToV3Pending.items[0]!);
+    expect(pendingResolved.sourceVersion?.versionId).toBe('ver-2');
+    expect(pendingResolved.refinedVersion?.versionId).toBe('ver-3');
+    expect(pendingResolved.sourceIsSelected).toBe(true);
+    expect(pendingResolved.refinedIsSelected).toBe(false);
+
+    const onSelectVersion = vi.fn().mockResolvedValue(true);
+    const { rerender } = render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={execV2ToV3Pending}
+        artifactStates={{
+          ...ARTIFACT_STATES,
+          'art-v3': { status: 'ready', objectUrl: 'blob:variation-v3', error: null },
+        }}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={onSelectVersion}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('adaptive-compare-button-image-03'));
+    expect(screen.getByTestId('compare-original-panel').getAttribute('data-version-id')).toBe('ver-2');
+    expect(screen.getByTestId('compare-original-panel').textContent).toContain('Ảnh nguồn');
+    expect(screen.getByTestId('compare-candidate-panel').getAttribute('data-version-id')).toBe('ver-3');
+
+    fireEvent.click(screen.getByTestId('compare-use-new-button'));
+    await waitFor(() => {
+      expect(onSelectVersion).toHaveBeenCalledWith('slot-3', 'ver-3', 'USE_VERSION');
+    });
+
+    // After selecting V3: Left STILL = V2, Right STILL = V3 (marked Đang sử dụng)
+    const execV3Selected: DesignAdaptiveGenerationExecutionDto = {
+      ...execV2ToV3Pending,
+      items: [
+        {
+          ...execV2ToV3Pending.items[0]!,
+          selectedVersionId: 'ver-3',
+          candidateVersionId: null,
+          outputAssetVersionId: 'ver-3',
+          artifact: v3.artifact,
+          versions: [v1, { ...v2, isSelected: false }, { ...v3, isSelected: true, isCandidate: false, reviewState: 'APPROVED' }],
+        },
+      ],
+    };
+    const afterResolved = resolveComparisonVersions(execV3Selected.items[0]!);
+    expect(afterResolved.sourceVersion?.versionId).toBe('ver-2');
+    expect(afterResolved.refinedVersion?.versionId).toBe('ver-3');
+    expect(afterResolved.refinedIsSelected).toBe(true);
+    rerender(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={execV3Selected}
+        artifactStates={{
+          ...ARTIFACT_STATES,
+          'art-v3': { status: 'ready', objectUrl: 'blob:variation-v3', error: null },
+        }}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={onSelectVersion}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('adaptive-history-button-image-03'));
+    expect(screen.getByTestId('compare-original-panel').getAttribute('data-version-id')).toBe('ver-2');
+    expect(screen.getByTestId('compare-candidate-panel').getAttribute('data-version-id')).toBe('ver-3');
+    expect(screen.getByTestId('compare-candidate-selected-badge').textContent).toContain('Đang sử dụng');
   });
 });

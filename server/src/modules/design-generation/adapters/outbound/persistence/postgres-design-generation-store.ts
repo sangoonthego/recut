@@ -815,6 +815,15 @@ class SqlDesignGenerationQueries {
     return row ? mapContentVersionRow(row) : undefined;
   }
 
+  async listContentVersions(generationId: string): Promise<readonly StoredContentVersionRecord[]> {
+    const rows = await this.executor
+      .select()
+      .from(designContentVersions)
+      .where(eq(designContentVersions.generationId, generationId))
+      .orderBy(asc(designContentVersions.version));
+    return rows.map(mapContentVersionRow);
+  }
+
   async findContentVersionById(
     generationId: string,
     versionId: string,

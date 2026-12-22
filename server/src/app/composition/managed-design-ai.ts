@@ -10,10 +10,15 @@ import {
   ADAPTIVE_PLANNER_MAX_OUTPUT_TOKENS,
   assembleProductIntelligenceFromCelr,
   buildCompactPlannerProviderInput,
+  buildMarketingCopyProviderInput,
   createStructuredDesignAiCapabilities,
   DesignCapabilityError,
   GuardedDesignAiCapabilities,
   isCelrCompactPayload,
+  MARKETING_COPY_MAX_OUTPUT_TOKENS,
+  MARKETING_COPY_V2_PROMPT_SHA256,
+  MARKETING_COPY_V2_PROMPT_VERSION,
+  MARKETING_COPY_V2_SYSTEM_PROMPT,
   MAX_SELECTED_ANALYSIS_REFERENCES,
   normalizeAndValidateProductIntelligenceV2,
   PRODUCT_INTELLIGENCE_V2_0_SYSTEM_PROMPT,
@@ -21,6 +26,7 @@ import {
   PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
   PRODUCT_INTELLIGENCE_V2_1_SYSTEM_PROMPT,
   PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+  sanitizeProviderMarketingCopyPayload,
   type AdaptiveCampaignPlannerInput,
   type AdaptiveCampaignPlannerResult,
   type DesignAiCapabilitiesPort,
@@ -86,11 +92,7 @@ const instructions: Record<DesignCapability, string> = {
     'Match every slot and both roles exactly in order. Require at least one object with a positive integer count.',
     'Reference arrays use only the provided coverage labels. Do not invent packaging, texture or text overlays.',
   ].join(' '),
-  marketing_content: [
-    'Write Vietnamese Instagram copy grounded only in approved facts. No invented offers, testimonials, efficacy or clinical assertions.',
-    'Return {fields:{headline,caption,cta,hashtags:[]},factIds:[]}. Cite only approved fact IDs.',
-    'Max lengths: headline 120, caption 2200, cta 160. Up to 15 unique hashtags starting with #.',
-  ].join(' '),
+  marketing_content: MARKETING_COPY_V2_SYSTEM_PROMPT,
 };
 
 function buildAdjacentImageLabels(
@@ -125,7 +127,14 @@ function projectInput(step: DesignCapability, request: StructuredProviderRequest
   const { profile, approvedFacts, visualFacts, settings } = input.context;
   const common = { facts: profile.facts, approvedFacts, visualFacts, settings };
   if ('slots' in input) return { ...common, theme: input.theme, slots: input.slots, coverage: input.referenceCoverage };
-  return { ...common, concept: input.plan.concept, brandVoice: input.brandVoice };
+  return buildMarketingCopyProviderInput({
+    context: input.context,
+    concept: input.plan.concept,
+    adaptiveSnapshot: input.adaptiveSnapshot ?? null,
+    rewriteIntent: input.rewriteIntent,
+    instruction: input.instruction ?? null,
+    previousCopy: input.previousCopy ?? null,
+  });
 }
 
 function projectNonUnderstandingResult(
@@ -137,7 +146,8 @@ function projectNonUnderstandingResult(
     const { context, theme } = request.input as CampaignPlannerInput;
     return { ...result, plan: { ...(result.plan as object), generationId: context.generationId, theme } };
   }
-  return result;
+  const marketingInput = request.input as MarketingContentInput;
+  return sanitizeProviderMarketingCopyPayload(result, marketingInput.context.approvedFacts);
 }
 
 function mapConnectionError(error: unknown, fallbackMeta?: DesignProviderFailureMeta): never {
@@ -247,6 +257,7 @@ export function withManagedDesign(
       configurationVersion: configId + ':' + version.id,
       promptVersions: {
         'product-understanding': PRODUCT_INTELLIGENCE_V2_1_PROMPT_VERSION,
+        'marketing-content': MARKETING_COPY_V2_PROMPT_VERSION,
       },
       provider: {
         async invoke(request) {
@@ -429,6 +440,8 @@ export function withManagedDesign(
               };
             }
 
+            const isMarketingCopy = step === 'marketing_content';
+            const startedMs = Date.now();
             const invocation = await invokeDesignModelWithMeta(transport, version, key, {
               capability: step,
               model: selection.modelId,
@@ -436,7 +449,26 @@ export function withManagedDesign(
               input: projectInput(step, request),
               images: request.images,
               signal: request.signal,
+              ...(isMarketingCopy ? { maxTokens: MARKETING_COPY_MAX_OUTPUT_TOKENS } : {}),
             });
+            if (isMarketingCopy) {
+              process.stdout.write(`${JSON.stringify({
+                level: 'info',
+                event: 'design_marketing_copy_transport',
+                jobId: options.jobId,
+                promptVersion: MARKETING_COPY_V2_PROMPT_VERSION,
+                promptSha256: MARKETING_COPY_V2_PROMPT_SHA256,
+                provider: providerName,
+                model: selection.modelId,
+                httpStatus: invocation.httpStatus,
+                finishReason: invocation.finishReason,
+                providerRequestId: invocation.providerRequestId ?? null,
+                usage: invocation.usage ?? null,
+                maxOutputTokens: MARKETING_COPY_MAX_OUTPUT_TOKENS,
+                inferenceLatencyMs: Math.max(0, Date.now() - startedMs),
+                outcome: 'SUCCEEDED',
+              })}\n`);
+            }
             return {
               payload: projectNonUnderstandingResult(step, request, invocation.payload),
               modelRevision: selection.modelId,
@@ -490,7 +522,18 @@ export function withManagedDesign(
             },
           },
         }
-        : {}),
+        : step === 'marketing_content'
+          ? {
+            services: {
+              'marketing-content': {
+                providerId: 'groq',
+                modelId: selection.modelId,
+                modelRevision: selection.modelId,
+                timeoutMs: 45_000,
+              },
+            },
+          }
+          : {}),
     });
   }
   return {

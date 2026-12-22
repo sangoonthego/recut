@@ -258,11 +258,39 @@ export class MockDesignAiCapabilities implements DesignAiCapabilitiesPort {
 
     const facts = input.context.profile.facts;
     const brandTag = `#${facts.brand.replace(/[^a-zA-Z0-9\p{L}]/gu, '') || 'ReCut'}`;
+    const intent = input.rewriteIntent;
+    let headline = `${facts.name} — Chu trình chăm sóc da dịu nhẹ`;
+    let caption = `Khám phá ${facts.name} từ ${facts.brand}. ${facts.summary}`;
+    let cta = 'Tìm hiểu thêm';
+    let hashtags = [brandTag, '#ChamSocDa', '#SkincareRoutine'];
+
+    if (intent === 'SHORTER') {
+      headline = `${facts.name} — Tối giản cho làn da mỗi ngày`;
+      caption = `${facts.name} từ ${facts.brand}, điểm nhấn tinh gọn trong chu trình dưỡng da hằng ngày.`;
+      cta = 'Lưu lại cho chu trình dưỡng da của bạn.';
+      hashtags = [brandTag, '#ChamSocDa', '#MinimalSkincare'];
+    } else if (intent === 'MORE_PREMIUM') {
+      headline = `Nghệ thuật tối giản cùng ${facts.name}`;
+      caption = `${facts.name} từ ${facts.brand} mang đến dấu ấn thẩm mỹ tinh tế cho không gian chăm sóc da chuẩn editorial.\n\n${facts.summary}`;
+      cta = 'Khám phá trọn bộ cảm hứng chiến dịch.';
+      hashtags = [brandTag, '#BeautyEditorial', '#ChamSocDa', '#Skincare'];
+    } else if (intent === 'MORE_ENGAGING') {
+      headline = `Bạn đã thử thêm ${facts.name} vào chu trình tối nay chưa?`;
+      caption = `Một góc nhìn mới đầy cảm hứng cùng ${facts.name} từ ${facts.brand}.\n\n${facts.summary}`;
+      cta = 'Chia sẻ bước dưỡng da yêu thích của bạn ở phần bình luận nhé.';
+      hashtags = [brandTag, '#SkincareVietnam', '#ChamSocDa', '#DailyRoutine'];
+    } else if (intent === 'MORE_NATURAL') {
+      headline = `Nhịp dưỡng da nhẹ nhàng mỗi ngày cùng ${facts.name}`;
+      caption = `Không cần cầu kỳ, chỉ cần ${facts.name} từ ${facts.brand} đồng hành trong khoảnh khắc chăm sóc da thư thả.\n\n${facts.summary}`;
+      cta = 'Lưu bài viết để tham khảo cho chu trình của bạn.';
+      hashtags = [brandTag, '#ChamSocDaHangNgay', '#SkincareRoutine'];
+    }
+
     const fields = {
-      headline: `${facts.name} — Chu trình chăm sóc da dịu nhẹ`.slice(0, 120),
-      caption: `Khám phá ${facts.name} từ ${facts.brand}. ${facts.summary}`.slice(0, 2200),
-      cta: 'Tìm hiểu thêm',
-      hashtags: [brandTag, '#ChamSocDa'],
+      headline: headline.slice(0, 120),
+      caption: caption.slice(0, 2200),
+      cta: cta.slice(0, 160),
+      hashtags,
     };
     const factIds = input.context.approvedFacts.slice(0, 3).map((item) => item.factId);
     const outputDigest = canonicalDigest({ fields, factIds });

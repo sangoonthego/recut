@@ -25,7 +25,7 @@ export function useDesignDelivery(
     const version = published(slot);
     return version && !excluded.has(version.id) ? [version.id] : [];
   });
-  const copy = delivery?.settings.includeContent && delivery.contentStatus === 'READY' ? delivery.content : null;
+  const copy = delivery?.contentStatus === 'READY' ? delivery.content : null;
   const selection: DesignSelectionDto = {
     assetVersionIds: selected, contentVersionId: copy && !excluded.has(copy.id) ? copy.id : null,
   };

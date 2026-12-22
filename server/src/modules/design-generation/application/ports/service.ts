@@ -380,6 +380,55 @@ export interface DesignAdaptiveAssetSelectVersionInput {
   readonly decision: 'KEEP_CURRENT' | 'USE_VERSION';
 }
 
+export type DesignContentRewriteIntentView =
+  | 'REGENERATE'
+  | 'SHORTER'
+  | 'MORE_ENGAGING'
+  | 'MORE_PREMIUM'
+  | 'MORE_NATURAL';
+
+export interface DesignAdaptiveContentGenerateInput {
+  readonly expectedContentVersion: number;
+  readonly rewriteIntent?: DesignContentRewriteIntentView;
+  readonly instruction?: string | null;
+}
+
+export interface DesignAdaptiveContentSelectVersionInput {
+  readonly expectedContentVersion: number;
+  readonly contentVersionId: string;
+}
+
+export interface DesignContentVersionItemView {
+  readonly id: string;
+  readonly version: number;
+  readonly source: 'MODEL' | 'USER';
+  readonly locale: 'vi-VN';
+  readonly platform: 'instagram';
+  readonly objective: 'awareness' | 'consideration';
+  readonly fields: DesignCopyFields;
+  readonly factIds: readonly string[];
+  readonly rewriteIntent: DesignContentRewriteIntentView | null;
+  readonly restoredFromVersion: number | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly promptVersion: string | null;
+  readonly simulated: boolean;
+  readonly usage: {
+    readonly inputTokens?: number;
+    readonly outputTokens?: number;
+  } | null;
+  readonly latencyMs: number | null;
+  readonly createdAt: string;
+}
+
+export interface DesignContentHistoryView {
+  readonly generationId: string;
+  readonly contentStatus: DesignContentStatus;
+  readonly latestVersion: number;
+  readonly activeJobId: string | null;
+  readonly versions: readonly DesignContentVersionItemView[];
+}
+
 export interface DesignAdaptiveAssetVersionView {
   readonly versionId: string;
   readonly version: number;
@@ -677,6 +726,25 @@ export interface DesignGenerationService {
     idempotencyKey: string,
     input: { readonly expectedContentVersion: number },
   ): Promise<DesignAcceptedView>;
+  listDesignContentVersions(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+  ): Promise<DesignContentHistoryView>;
+  generateDesignAdaptiveContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveContentGenerateInput,
+  ): Promise<DesignAcceptedView>;
+  selectDesignContentVersion(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveContentSelectVersionInput,
+  ): Promise<DesignContentHistoryView>;
   readDesignArtifact(ownerUserId: string, artifactId: string): Promise<DesignArtifactBytesView>;
   prepareDesignExport(
     ownerUserId: string,

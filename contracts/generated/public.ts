@@ -1514,6 +1514,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable marketing content versions and status for a campaign generation */
+        get: operations["listDesignContentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue initial AI marketing content generation or targeted rewrite for an adaptive generation */
+        post: operations["generateDesignAdaptiveContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/select-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore/select a previous immutable marketing content version as the active version */
+        post: operations["selectDesignContentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3077,6 +3128,52 @@ export interface components {
             assetVersionId: string;
             /** @enum {string} */
             decision: "KEEP_CURRENT" | "USE_VERSION";
+        };
+        /** @enum {string} */
+        DesignContentRewriteIntent: "REGENERATE" | "SHORTER" | "MORE_ENGAGING" | "MORE_PREMIUM" | "MORE_NATURAL";
+        DesignAdaptiveContentGenerateInput: {
+            expectedContentVersion: number;
+            rewriteIntent?: components["schemas"]["DesignContentRewriteIntent"];
+            instruction?: string | null;
+        };
+        DesignAdaptiveContentSelectVersionInput: {
+            expectedContentVersion: number;
+            contentVersionId: string;
+        };
+        DesignContentVersionItem: {
+            id: string;
+            version: number;
+            /** @enum {string} */
+            source: "MODEL" | "USER";
+            /** @constant */
+            locale: "vi-VN";
+            /** @constant */
+            platform: "instagram";
+            /** @enum {string} */
+            objective: "awareness" | "consideration";
+            fields: components["schemas"]["DesignWireCopyFields"];
+            factIds: string[];
+            rewriteIntent: components["schemas"]["DesignContentRewriteIntent"] | null;
+            restoredFromVersion: number | null;
+            provider: string | null;
+            model: string | null;
+            promptVersion: string | null;
+            simulated: boolean;
+            usage: {
+                inputTokens?: number;
+                outputTokens?: number;
+            } | null;
+            latencyMs: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DesignContentHistory: {
+            generationId: string;
+            /** @enum {string} */
+            contentStatus: "DISABLED" | "QUEUED" | "RUNNING" | "READY" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCELLED";
+            latestVersion: number;
+            activeJobId: string | null;
+            versions: components["schemas"]["DesignContentVersionItem"][];
         };
         Id: string;
         DesignWireRevision: number;
@@ -9320,6 +9417,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesignAdaptiveGenerationExecution"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    listDesignContentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                generationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Immutable marketing content version history */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignContentHistory"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    generateDesignAdaptiveContent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+                generationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveContentGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Marketing content generation or rewrite job queued */
+            202: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWireAccepted"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    selectDesignContentVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+                generationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveContentSelectVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Selected content version recorded */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignContentHistory"];
                 };
             };
             400: components["responses"]["DesignErrorResponse"];

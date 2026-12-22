@@ -16,6 +16,8 @@ import type {
   DesignAdaptiveAssetRefineInput,
   DesignAdaptiveAssetSelectVersionInput,
   DesignAdaptiveConfigurationInput,
+  DesignAdaptiveContentGenerateInput,
+  DesignAdaptiveContentSelectVersionInput,
   DesignExportSelection,
   DesignGenerationService,
   GenerateDesignAdaptiveCampaignInput,
@@ -79,6 +81,9 @@ const validators = {
   DesignAdaptiveGenerationExecution: compileComponent('DesignAdaptiveGenerationExecution'),
   DesignAdaptiveAssetRefineInput: compileComponent('DesignAdaptiveAssetRefineInput'),
   DesignAdaptiveAssetSelectVersionInput: compileComponent('DesignAdaptiveAssetSelectVersionInput'),
+  DesignAdaptiveContentGenerateInput: compileComponent('DesignAdaptiveContentGenerateInput'),
+  DesignAdaptiveContentSelectVersionInput: compileComponent('DesignAdaptiveContentSelectVersionInput'),
+  DesignContentHistory: compileComponent('DesignContentHistory'),
   DesignProductIntelligence: compileComponent('DesignProductIntelligence'),
   DesignDraft: compileComponent('DesignDraft'),
   DesignAccepted: compileComponent('DesignAccepted'),
@@ -96,6 +101,7 @@ type ResponseSchemaName =
   | 'DesignAdaptiveConfiguration'
   | 'DesignAdaptiveCampaignPlan'
   | 'DesignAdaptiveGenerationExecution'
+  | 'DesignContentHistory'
   | 'DesignProductIntelligence'
   | 'DesignDraft'
   | 'DesignAccepted'
@@ -631,6 +637,56 @@ export function registerDesignGenerationRoutes(
           service.regenerateDesignContent(request.ownerUserId, campaignId, generationId, key, body),
         );
         return sendAccepted(reply, 202, accepted);
+      },
+    );
+
+    app.get<{ Params: { campaignId: string; generationId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/generations/:generationId/content/versions',
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const generationId = assertResourceId(request.params.generationId);
+        const history = await runCommand(() =>
+          service.listDesignContentVersions(request.ownerUserId, campaignId, generationId),
+        );
+        return sendJson(reply, 200, 'DesignContentHistory', history);
+      },
+    );
+
+    app.post<{ Params: { campaignId: string; generationId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/generations/:generationId/content/generate',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const generationId = assertResourceId(request.params.generationId);
+        const key = assertIdempotencyKey(request);
+        assertJsonContentType(request);
+        const body = validateBody<DesignAdaptiveContentGenerateInput>(
+          validators.DesignAdaptiveContentGenerateInput,
+          request.body,
+        );
+        const accepted = await runCommand(() =>
+          service.generateDesignAdaptiveContent(request.ownerUserId, campaignId, generationId, key, body),
+        );
+        return sendAccepted(reply, 202, accepted);
+      },
+    );
+
+    app.post<{ Params: { campaignId: string; generationId: string } }>(
+      '/api/v1/design-campaigns/:campaignId/generations/:generationId/content/select-version',
+      { bodyLimit: DESIGN_BODY_LIMIT_BYTES },
+      async (request, reply) => {
+        const campaignId = assertResourceId(request.params.campaignId);
+        const generationId = assertResourceId(request.params.generationId);
+        const key = assertIdempotencyKey(request);
+        assertJsonContentType(request);
+        const body = validateBody<DesignAdaptiveContentSelectVersionInput>(
+          validators.DesignAdaptiveContentSelectVersionInput,
+          request.body,
+        );
+        const history = await runCommand(() =>
+          service.selectDesignContentVersion(request.ownerUserId, campaignId, generationId, key, body),
+        );
+        return sendJson(reply, 200, 'DesignContentHistory', history);
       },
     );
 

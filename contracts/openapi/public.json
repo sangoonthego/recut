@@ -10631,6 +10631,170 @@
           "default": { "$ref": "#/components/responses/DesignErrorResponse" }
         }
       }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/versions": {
+      "get": {
+        "operationId": "listDesignContentVersions",
+        "summary": "List immutable marketing content versions and status for a campaign generation",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Immutable marketing content version history",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "private, no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DesignContentHistory" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/generate": {
+      "post": {
+        "operationId": "generateDesignAdaptiveContent",
+        "summary": "Queue initial AI marketing content generation or targeted rewrite for an adaptive generation",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveContentGenerateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Marketing content generation or rewrite job queued",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "private, no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DesignAccepted" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/select-version": {
+      "post": {
+        "operationId": "selectDesignContentVersion",
+        "summary": "Restore/select a previous immutable marketing content version as the active version",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveContentSelectVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Selected content version recorded",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "private, no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DesignContentHistory" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+        }
+      }
     }
   },
   "components": {
@@ -14440,6 +14604,168 @@
           }
         },
         "required": ["expectedSlotRevision", "assetVersionId", "decision"]
+      },
+      "DesignContentRewriteIntent": {
+        "type": "string",
+        "enum": [
+          "REGENERATE",
+          "SHORTER",
+          "MORE_ENGAGING",
+          "MORE_PREMIUM",
+          "MORE_NATURAL"
+        ]
+      },
+      "DesignAdaptiveContentGenerateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedContentVersion": { "type": "integer", "minimum": 0 },
+          "rewriteIntent": { "$ref": "#/components/schemas/DesignContentRewriteIntent" },
+          "instruction": {
+            "oneOf": [
+              { "type": "string", "maxLength": 200 },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["expectedContentVersion"]
+      },
+      "DesignAdaptiveContentSelectVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedContentVersion": { "type": "integer", "minimum": 1 },
+          "contentVersionId": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "required": ["expectedContentVersion", "contentVersionId"]
+      },
+      "DesignContentVersionItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "version": { "type": "integer", "minimum": 1 },
+          "source": { "type": "string", "enum": ["MODEL", "USER"] },
+          "locale": { "type": "string", "const": "vi-VN" },
+          "platform": { "type": "string", "const": "instagram" },
+          "objective": { "type": "string", "enum": ["awareness", "consideration"] },
+          "fields": {
+            "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireCopyFields"
+          },
+          "factIds": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "minItems": 0,
+            "maxItems": 24
+          },
+          "rewriteIntent": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/DesignContentRewriteIntent" },
+              { "type": "null" }
+            ]
+          },
+          "restoredFromVersion": {
+            "oneOf": [
+              { "type": "integer", "minimum": 1 },
+              { "type": "null" }
+            ]
+          },
+          "provider": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 120 },
+              { "type": "null" }
+            ]
+          },
+          "model": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 160 },
+              { "type": "null" }
+            ]
+          },
+          "promptVersion": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 120 },
+              { "type": "null" }
+            ]
+          },
+          "simulated": { "type": "boolean" },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "inputTokens": { "type": "integer", "minimum": 0 },
+                  "outputTokens": { "type": "integer", "minimum": 0 }
+                }
+              },
+              { "type": "null" }
+            ]
+          },
+          "latencyMs": {
+            "oneOf": [
+              { "type": "integer", "minimum": 0 },
+              { "type": "null" }
+            ]
+          },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "locale",
+          "platform",
+          "objective",
+          "fields",
+          "factIds",
+          "rewriteIntent",
+          "restoredFromVersion",
+          "provider",
+          "model",
+          "promptVersion",
+          "simulated",
+          "usage",
+          "latencyMs",
+          "createdAt"
+        ]
+      },
+      "DesignContentHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generationId": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "contentStatus": {
+            "type": "string",
+            "enum": [
+              "DISABLED",
+              "QUEUED",
+              "RUNNING",
+              "READY",
+              "FAILED_RETRYABLE",
+              "FAILED_FINAL",
+              "CANCELLED"
+            ]
+          },
+          "latestVersion": { "type": "integer", "minimum": 0 },
+          "activeJobId": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "maxLength": 100 },
+              { "type": "null" }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/DesignContentVersionItem" }
+          }
+        },
+        "required": [
+          "generationId",
+          "contentStatus",
+          "latestVersion",
+          "activeJobId",
+          "versions"
+        ]
       }
     }
   }

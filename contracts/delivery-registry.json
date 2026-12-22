@@ -681,6 +681,41 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-S3-P04",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/versions",
+          "operationId": "listDesignContentVersions",
+          "digest": "827df26cf3c7d9f292e5416b0008fa1448b6efc431ee48cb9d71170fefaef46d"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/generate",
+          "operationId": "generateDesignAdaptiveContent",
+          "digest": "59df23c4f7a8bd4ed5a069c9a53e37a4199c09243a06145db4a09283a44bb2b6"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/select-version",
+          "operationId": "selectDesignContentVersion",
+          "digest": "d2b20315e0e67da19a2411d3cdf799eb3901a148f7a84edad7c9434df9dad109"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignContentRewriteIntent": "1697a2a15baa1186863b96a6c8c658ea5f428c7a61de5a8cd689e8a107fd3c57",
+          "DesignAdaptiveContentGenerateInput": "99f9f94be0120a87a4106620db07ad91d5f1d88dbc11b02326f7794b27faf5f5",
+          "DesignAdaptiveContentSelectVersionInput": "4832b520f9b79a232603d983d16aa0760fe404aef9449c9e04ca789710bf3440",
+          "DesignContentVersionItem": "0bedbe9c45d81f357d35d14f6432a9b6676bc7ed90ada39cc18717f9c695c30a",
+          "DesignContentHistory": "bf5edbe43787e56f1e07a21b7be3570d983d6ea053e0bddfacb4771e79f4a60a"
+        },
+        "internal": {}
+      }
     }
   ]
 }

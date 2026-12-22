@@ -313,6 +313,11 @@ export async function fetchDesignArtifactBlob(
 type Wire = components['schemas'];
 export type DesignDeliveryDto = Wire['DesignWireDelivery'];
 export type DesignContentDto = Wire['DesignContent'];
+export type DesignContentRewriteIntentDto = Wire['DesignContentRewriteIntent'];
+export type DesignAdaptiveContentGenerateInputDto = Wire['DesignAdaptiveContentGenerateInput'];
+export type DesignAdaptiveContentSelectVersionInputDto = Wire['DesignAdaptiveContentSelectVersionInput'];
+export type DesignContentVersionItemDto = Wire['DesignContentVersionItem'];
+export type DesignContentHistoryDto = Wire['DesignContentHistory'];
 export type DesignManifestDto = Wire['DesignExportManifest'];
 export type DesignDecisionDto = Wire['DesignConfirm']['decisions'][number];
 export type DesignSelectionDto = Wire['DesignExportSelection'];
@@ -359,6 +364,33 @@ export function regenerateDesignContent(
   params: GenerationTarget, body: Wire['DesignCopyRegenerate'], idempotencyKey: string, signal?: AbortSignal,
 ) {
   return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/regenerate',
+    { params, body, idempotencyKey, signal });
+}
+
+export function listDesignContentVersions(
+  params: GenerationTarget, signal?: AbortSignal,
+): Promise<DesignContentHistoryDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/versions',
+    { params, signal });
+}
+
+export function generateDesignAdaptiveContent(
+  params: GenerationTarget,
+  body: DesignAdaptiveContentGenerateInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAcceptedDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/generate',
+    { params, body, idempotencyKey, signal });
+}
+
+export function selectDesignContentVersion(
+  params: GenerationTarget,
+  body: DesignAdaptiveContentSelectVersionInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignContentHistoryDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/select-version',
     { params, body, idempotencyKey, signal });
 }
 

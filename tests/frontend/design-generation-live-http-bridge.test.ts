@@ -720,6 +720,9 @@ function createUnifiedBridgeHarness(options: {
     async reviewDesignAsset() { throw new Error('unused'); },
     async updateDesignContent() { throw new Error('unused'); },
     async regenerateDesignContent() { throw new Error('unused'); },
+    async listDesignContentVersions() { throw new Error('unused'); },
+    async generateDesignAdaptiveContent() { throw new Error('unused'); },
+    async selectDesignContentVersion() { throw new Error('unused'); },
     async readDesignArtifact(_uid, artifactId) {
       const found = artifacts.get(artifactId)!;
       return { mime: found.mime, sha256: found.sha256, bytes: found.bytes };
