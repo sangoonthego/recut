@@ -581,6 +581,68 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           }
           onCancelJob={() => void live.cancelActiveJob()}
           onBackToDirection={() => navigate(live.link('direction'))}
+          contentHistory={live.contentHistory}
+          contentGenerating={live.contentGenerating}
+          contentSaving={live.contentSaving}
+          contentError={live.contentError}
+          approvingSlotId={live.approvingSlotId}
+          exportingKey={live.exportingKey}
+          onGenerateContent={(rewriteIntent, instruction) =>
+            live.generateAdaptiveContent(rewriteIntent, instruction).then((ok) => {
+              if (ok) {
+                toast.success('Đã gửi yêu cầu tạo nội dung bài đăng bằng AI.');
+              }
+              return ok;
+            })
+          }
+          onSaveContent={(fields) =>
+            live.saveAdaptiveContent(fields).then((ok) => {
+              if (ok) {
+                toast.success('Đã lưu phiên bản nội dung mới.');
+              }
+              return ok;
+            })
+          }
+          onSelectContentVersion={(contentVersionId) =>
+            live.selectAdaptiveContentVersion(contentVersionId).then((ok) => {
+              if (ok) {
+                toast.success('Đã khôi phục phiên bản nội dung đã chọn.');
+              }
+              return ok;
+            })
+          }
+          onApproveImage={(slotId, assetVersionId) =>
+            live.approveAdaptiveAssetVersion(slotId, assetVersionId).then((ok) => {
+              if (ok) {
+                toast.success('Đã duyệt ảnh để sẵn sàng xuất.');
+              }
+              return ok;
+            })
+          }
+          onExportImage={(assetVersionId, artifact) =>
+            live.exportAdaptiveImage(assetVersionId, artifact).then((ok) => {
+              if (ok) {
+                toast.success('Đã xác minh và tải xuống tệp ảnh.');
+              }
+              return ok;
+            })
+          }
+          onExportAllApprovedImages={(entries) =>
+            live.exportAllApprovedAdaptiveImages(entries).then((ok) => {
+              if (ok) {
+                toast.success(`Đã xác minh và tải xuống ${entries.length} ảnh đã duyệt.`);
+              }
+              return ok;
+            })
+          }
+          onExportContentTxt={(contentVersionId) =>
+            live.exportAdaptiveContentTxt(contentVersionId).then((ok) => {
+              if (ok) {
+                toast.success('Đã xuất tệp nội dung quảng cáo (.txt).');
+              }
+              return ok;
+            })
+          }
         />
       )}
       {activeStep === 'campaign' && (!live.isBackendMode || (!live.adaptiveExecution && !isAdaptivePlanConfirmed)) && (

@@ -27,15 +27,89 @@ import type {
   DesignAdaptiveAssetRefineInputDto,
   DesignAdaptiveCampaignPlanDto,
   DesignAdaptiveGenerationExecutionDto,
+  DesignContentHistoryDto,
+  DesignContentRewriteIntentDto,
 } from '@/api/design-generation';
 import { getCreativeThemeById } from '../model/theme-registry';
 import type { CreativeThemeId, DesignProductProfile } from '../model/types';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
+import {
+  AdaptivePostStudioSection,
+  type AdaptiveMarketingCopyFieldsInput,
+} from './AdaptivePostStudioSection';
 import { CreativePromptInspectorDialog } from './CreativePromptInspectorDialog';
 import { cn } from '@/lib/utils';
 
 type ExecutionItem = DesignAdaptiveGenerationExecutionDto['items'][number];
+type ExecutionAssetVersion = NonNullable<ExecutionItem['versions']>[number];
 type RefinementIntent = DesignAdaptiveAssetRefineInputDto['refinementIntent'];
+
+export interface ResolvedComparisonVersions {
+  readonly sourceVersion: ExecutionAssetVersion | null;
+  readonly refinedVersion: ExecutionAssetVersion | null;
+  readonly selectedVersion: ExecutionAssetVersion | null;
+  readonly isPendingCandidate: boolean;
+  readonly sourceIsSelected: boolean;
+  readonly refinedIsSelected: boolean;
+}
+
+/**
+ * Pure provenance-driven comparison role resolver.
+ * Keeps source version (left panel), refined version (right panel), and currently
+ * selected version as three strictly distinct concepts — never inferring source from
+ * `selectedVersionId` or array position.
+ */
+export function resolveComparisonVersions(item: ExecutionItem): ResolvedComparisonVersions {
+  const versions = item.versions ?? [];
+  const byId = new Map(versions.map((v) => [v.versionId, v]));
+  const selectedVersion =
+    (item.selectedVersionId ? byId.get(item.selectedVersionId) : undefined)
+    ?? versions.find((v) => v.isSelected)
+    ?? null;
+
+  const pendingCandidate = item.candidateVersionId ? byId.get(item.candidateVersionId) ?? null : null;
+
+  let refinedVersion: ExecutionAssetVersion | null = pendingCandidate;
+  if (!refinedVersion) {
+    const derivedVersions = versions
+      .filter((v) => Boolean(v.sourceVersionId) || v.kind !== 'ORIGINAL')
+      .sort((a, b) => b.version - a.version);
+    refinedVersion = derivedVersions[0] ?? null;
+  }
+  if (!refinedVersion && versions.length >= 2) {
+    const sortedDesc = [...versions].sort((a, b) => b.version - a.version);
+    refinedVersion = sortedDesc[0] ?? null;
+  }
+
+  let sourceVersion: ExecutionAssetVersion | null = null;
+  if (refinedVersion?.sourceVersionId) {
+    sourceVersion = byId.get(refinedVersion.sourceVersionId) ?? null;
+  }
+  if (!sourceVersion) {
+    sourceVersion =
+      versions.find((v) => v.kind === 'ORIGINAL' && v.versionId !== refinedVersion?.versionId)
+      ?? [...versions]
+        .filter((v) => v.versionId !== refinedVersion?.versionId)
+        .sort((a, b) => a.version - b.version)[0]
+      ?? null;
+  }
+
+  const isPendingCandidate = Boolean(
+    pendingCandidate && refinedVersion && pendingCandidate.versionId === refinedVersion.versionId,
+  );
+  const selectedId = selectedVersion?.versionId ?? item.selectedVersionId ?? null;
+  const sourceIsSelected = Boolean(sourceVersion && selectedId && sourceVersion.versionId === selectedId);
+  const refinedIsSelected = Boolean(refinedVersion && selectedId && refinedVersion.versionId === selectedId);
+
+  return {
+    sourceVersion,
+    refinedVersion,
+    selectedVersion,
+    isPendingCandidate,
+    sourceIsSelected,
+    refinedIsSelected,
+  };
+}
 
 const INTENT_LABELS_VI: Record<RefinementIntent, string> = {
   ANATOMY_REFINEMENT: 'Bàn tay hoặc tương tác chưa tự nhiên',
@@ -66,6 +140,44 @@ export interface AdaptiveCampaignExecutionViewProps {
   ) => Promise<boolean> | void;
   readonly onCancelJob: () => void;
   readonly onBackToDirection: () => void;
+  readonly contentHistory?: DesignContentHistoryDto | null;
+  readonly contentGenerating?: boolean;
+  readonly contentSaving?: boolean;
+  readonly contentError?: string | null;
+  readonly approvingSlotId?: string | null;
+  readonly exportingKey?: string | null;
+  readonly onGenerateContent?: (
+    rewriteIntent?: DesignContentRewriteIntentDto,
+    instruction?: string | null,
+  ) => Promise<boolean> | void;
+  readonly onSaveContent?: (fields: AdaptiveMarketingCopyFieldsInput) => Promise<boolean> | void;
+  readonly onSelectContentVersion?: (contentVersionId: string) => Promise<boolean> | void;
+  readonly onApproveImage?: (slotId: string, assetVersionId: string) => Promise<boolean> | void;
+  readonly onExportImage?: (
+    assetVersionId: string,
+    artifact: {
+      readonly id: string;
+      readonly mime: 'image/png' | 'image/webp';
+      readonly sizeBytes: number;
+      readonly sha256: string;
+      readonly width: number;
+      readonly height: number;
+    },
+  ) => Promise<boolean> | void;
+  readonly onExportAllApprovedImages?: (
+    entries: readonly {
+      readonly assetVersionId: string;
+      readonly artifact: {
+        readonly id: string;
+        readonly mime: 'image/png' | 'image/webp';
+        readonly sizeBytes: number;
+        readonly sha256: string;
+        readonly width: number;
+        readonly height: number;
+      };
+    }[],
+  ) => Promise<boolean> | void;
+  readonly onExportContentTxt?: (contentVersionId: string) => Promise<boolean> | void;
 }
 
 function StatusBadge({ state }: { readonly state: ExecutionItem['jobState'] | 'READY_TO_GENERATE' }) {
@@ -160,6 +272,19 @@ export function AdaptiveCampaignExecutionView({
   onSelectVersion,
   onCancelJob,
   onBackToDirection,
+  contentHistory = null,
+  contentGenerating = false,
+  contentSaving = false,
+  contentError = null,
+  approvingSlotId = null,
+  exportingKey = null,
+  onGenerateContent,
+  onSaveContent,
+  onSelectContentVersion,
+  onApproveImage,
+  onExportImage,
+  onExportAllApprovedImages,
+  onExportContentTxt,
 }: AdaptiveCampaignExecutionViewProps) {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<{ title: string; imageUrl: string; filename: string } | null>(null);
@@ -508,14 +633,31 @@ export function AdaptiveCampaignExecutionView({
                         >
                           <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                        <button
-                          type="button"
-                          aria-label={`Tải xuống ${item.title}`}
-                          onClick={() => triggerDownload(imageUrl, `${item.imagePlanId}.png`)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/65 text-white backdrop-blur-xs transition-colors hover:bg-black/80 cursor-pointer"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
+                        {(() => {
+                          const selectedVer =
+                            versions.find((v) => v.versionId === item.selectedVersionId)
+                            ?? versions.find((v) => v.isSelected)
+                            ?? versions[0]
+                            ?? null;
+                          const isApprovedForExport = selectedVer?.reviewState === 'APPROVED';
+                          if (!isApprovedForExport && onExportImage) return null;
+                          return (
+                            <button
+                              type="button"
+                              aria-label={`Tải xuống ${item.title}`}
+                              onClick={() => {
+                                if (onExportImage && selectedVer) {
+                                  void onExportImage(selectedVer.versionId, selectedVer.artifact);
+                                } else {
+                                  triggerDownload(imageUrl, `${item.imagePlanId}.png`);
+                                }
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/65 text-white backdrop-blur-xs transition-colors hover:bg-black/80 cursor-pointer"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          );
+                        })()}
                       </div>
                     </>
                   ) : isCompleted && artState?.loading ? (
@@ -696,6 +838,29 @@ export function AdaptiveCampaignExecutionView({
             </article>
           ))}
         </section>
+      )}
+
+      {/* Step 3 Integrated Marketing Content, Instagram Post Preview & Export Studio */}
+      {execution && execution.progress.completed > 0 && onGenerateContent && onSaveContent && onSelectContentVersion && onApproveImage && onExportImage && onExportAllApprovedImages && onExportContentTxt && (
+        <AdaptivePostStudioSection
+          campaignTitle={campaignTitle}
+          product={product}
+          execution={execution}
+          artifactStates={artifactStates}
+          contentHistory={contentHistory}
+          contentGenerating={contentGenerating}
+          contentSaving={contentSaving}
+          contentError={contentError}
+          approvingSlotId={approvingSlotId}
+          exportingKey={exportingKey}
+          onGenerateContent={onGenerateContent}
+          onSaveContent={onSaveContent}
+          onSelectContentVersion={onSelectContentVersion}
+          onApproveImage={onApproveImage}
+          onExportImage={onExportImage}
+          onExportAllApprovedImages={onExportAllApprovedImages}
+          onExportContentTxt={onExportContentTxt}
+        />
       )}
 
       {/* Reused Prompt Inspector Dialog (no duplicate modal implementation) */}
@@ -881,31 +1046,45 @@ export function AdaptiveCampaignExecutionView({
           </DialogDescription>
 
           {compareTargetItem && (() => {
-            const versions = compareTargetItem.versions ?? [];
-            const originalVersion =
-              versions.find((v) => v.versionId === compareTargetItem.selectedVersionId)
-              ?? versions[0]
-              ?? null;
-            const candidateVersion =
-              versions.find((v) => v.versionId === compareTargetItem.candidateVersionId)
-              ?? versions.find((v) => v.versionId !== originalVersion?.versionId)
-              ?? null;
-            const origUrl = originalVersion ? artifactStates[originalVersion.artifact.id]?.objectUrl ?? null : null;
-            const candUrl = candidateVersion ? artifactStates[candidateVersion.artifact.id]?.objectUrl ?? null : null;
+            const {
+              sourceVersion,
+              refinedVersion,
+              isPendingCandidate,
+              sourceIsSelected,
+              refinedIsSelected,
+            } = resolveComparisonVersions(compareTargetItem);
+            const origUrl = sourceVersion ? artifactStates[sourceVersion.artifact.id]?.objectUrl ?? null : null;
+            const candUrl = refinedVersion ? artifactStates[refinedVersion.artifact.id]?.objectUrl ?? null : null;
+            const sourcePanelLabel =
+              sourceVersion && sourceVersion.kind !== 'ORIGINAL' ? 'Ảnh nguồn' : 'Ảnh gốc';
 
             return (
               <div className="mt-2 space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {/* Original / Currently Selected */}
+                  {/* Source / Parent Version (always derived from provenance, never from current selection) */}
                   <div
                     data-testid="compare-original-panel"
-                    className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
+                    data-version-id={sourceVersion?.versionId ?? ''}
+                    data-version-number={sourceVersion?.version ?? ''}
+                    className={`flex flex-col overflow-hidden rounded-xl border bg-card ${
+                      sourceIsSelected ? 'border-primary/40' : 'border-border'
+                    }`}
                   >
-                    <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-xs">
-                      <span className="font-semibold text-foreground">Ảnh gốc</span>
-                      {originalVersion && (
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-foreground">{sourcePanelLabel}</span>
+                        {sourceIsSelected && (
+                          <span
+                            data-testid="compare-original-selected-badge"
+                            className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                          >
+                            Đang sử dụng
+                          </span>
+                        )}
+                      </div>
+                      {sourceVersion && (
                         <span className="tabular-nums text-[11px] text-muted-foreground">
-                          v{originalVersion.version} · seed {originalVersion.seed}
+                          v{sourceVersion.version} · seed {sourceVersion.seed}
                         </span>
                       )}
                     </div>
@@ -913,7 +1092,8 @@ export function AdaptiveCampaignExecutionView({
                       {origUrl ? (
                         <img
                           src={origUrl}
-                          alt="Ảnh gốc"
+                          alt={sourcePanelLabel}
+                          data-testid="compare-original-image"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -924,16 +1104,30 @@ export function AdaptiveCampaignExecutionView({
                     </div>
                   </div>
 
-                  {/* Candidate / Refined */}
+                  {/* Refined / Newly Generated Version */}
                   <div
                     data-testid="compare-candidate-panel"
-                    className="flex flex-col overflow-hidden rounded-xl border border-primary/40 bg-card"
+                    data-version-id={refinedVersion?.versionId ?? ''}
+                    data-version-number={refinedVersion?.version ?? ''}
+                    className={`flex flex-col overflow-hidden rounded-xl border bg-card ${
+                      refinedIsSelected || isPendingCandidate ? 'border-primary/40' : 'border-border'
+                    }`}
                   >
-                    <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-xs">
-                      <span className="font-semibold text-foreground">Phiên bản mới</span>
-                      {candidateVersion && (
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-foreground">Phiên bản mới</span>
+                        {refinedIsSelected && (
+                          <span
+                            data-testid="compare-candidate-selected-badge"
+                            className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                          >
+                            Đang sử dụng
+                          </span>
+                        )}
+                      </div>
+                      {refinedVersion && (
                         <span className="tabular-nums text-[11px] text-muted-foreground">
-                          v{candidateVersion.version} · seed {candidateVersion.seed}
+                          v{refinedVersion.version} · seed {refinedVersion.seed}
                         </span>
                       )}
                     </div>
@@ -942,6 +1136,7 @@ export function AdaptiveCampaignExecutionView({
                         <img
                           src={candUrl}
                           alt="Phiên bản mới"
+                          data-testid="compare-candidate-image"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -950,56 +1145,121 @@ export function AdaptiveCampaignExecutionView({
                         </div>
                       )}
                     </div>
-                    {candidateVersion && (
+                    {refinedVersion && (
                       <div className="space-y-0.5 border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
-                        {candidateVersion.refinementIntent && (
+                        {refinedVersion.refinementIntent && (
                           <p className="font-medium text-foreground">
-                            {INTENT_LABELS_VI[candidateVersion.refinementIntent]}
+                            {INTENT_LABELS_VI[refinedVersion.refinementIntent]}
                           </p>
                         )}
-                        {candidateVersion.userReportedIssue && (
-                          <p>Người dùng báo cáo: {candidateVersion.userReportedIssue}</p>
+                        {refinedVersion.userReportedIssue && (
+                          <p>Người dùng báo cáo: {refinedVersion.userReportedIssue}</p>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {candidateVersion && onSelectVersion && (
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      data-testid="compare-keep-current-button"
-                      disabled={selectingVersion || busy}
-                      onClick={() =>
-                        void handleSelectComparisonVersion(
-                          compareTargetItem.slotId,
-                          candidateVersion.versionId,
-                          'KEEP_CURRENT',
-                        )
-                      }
-                      className="text-xs"
-                    >
-                      Giữ ảnh hiện tại
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      data-testid="compare-use-new-button"
-                      disabled={selectingVersion || busy}
-                      onClick={() =>
-                        void handleSelectComparisonVersion(
-                          compareTargetItem.slotId,
-                          candidateVersion.versionId,
-                          'USE_VERSION',
-                        )
-                      }
-                      className="bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                    >
-                      Sử dụng phiên bản mới
-                    </Button>
+                {refinedVersion && onSelectVersion && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3">
+                    {isPendingCandidate ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          data-testid="compare-keep-current-button"
+                          disabled={selectingVersion || busy}
+                          onClick={() =>
+                            void handleSelectComparisonVersion(
+                              compareTargetItem.slotId,
+                              refinedVersion.versionId,
+                              'KEEP_CURRENT',
+                            )
+                          }
+                          className="text-xs"
+                        >
+                          Giữ ảnh hiện tại
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          data-testid="compare-use-new-button"
+                          disabled={selectingVersion || busy}
+                          onClick={() =>
+                            void handleSelectComparisonVersion(
+                              compareTargetItem.slotId,
+                              refinedVersion.versionId,
+                              'USE_VERSION',
+                            )
+                          }
+                          className="bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                        >
+                          Sử dụng phiên bản mới
+                        </Button>
+                      </>
+                    ) : refinedIsSelected ? (
+                      <>
+                        {sourceVersion && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="compare-revert-source-button"
+                            disabled={selectingVersion || busy}
+                            onClick={() =>
+                              void handleSelectComparisonVersion(
+                                compareTargetItem.slotId,
+                                sourceVersion.versionId,
+                                'USE_VERSION',
+                              )
+                            }
+                            className="text-xs"
+                          >
+                            {sourceVersion.kind === 'ORIGINAL' ? 'Quay lại ảnh gốc' : `Quay lại v${sourceVersion.version}`}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          data-testid="compare-use-new-button"
+                          disabled
+                          className="bg-primary text-xs font-semibold text-primary-foreground"
+                        >
+                          Đang sử dụng phiên bản mới
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          data-testid="compare-keep-current-button"
+                          disabled={selectingVersion || busy}
+                          onClick={() => setCompareSlotId(null)}
+                          className="text-xs"
+                        >
+                          Giữ ảnh hiện tại
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          data-testid="compare-use-new-button"
+                          disabled={selectingVersion || busy}
+                          onClick={() =>
+                            void handleSelectComparisonVersion(
+                              compareTargetItem.slotId,
+                              refinedVersion.versionId,
+                              'USE_VERSION',
+                            )
+                          }
+                          className="bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                        >
+                          Sử dụng phiên bản mới
+                        </Button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
