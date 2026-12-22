@@ -110,6 +110,18 @@ export class NotImplementedDesignGenerationService implements DesignGenerationSe
     return notImplemented('regenerateDesignContent');
   }
 
+  async listDesignContentVersions(): ReturnType<DesignGenerationService['listDesignContentVersions']> {
+    return notImplemented('listDesignContentVersions');
+  }
+
+  async generateDesignAdaptiveContent(): ReturnType<DesignGenerationService['generateDesignAdaptiveContent']> {
+    return notImplemented('generateDesignAdaptiveContent');
+  }
+
+  async selectDesignContentVersion(): ReturnType<DesignGenerationService['selectDesignContentVersion']> {
+    return notImplemented('selectDesignContentVersion');
+  }
+
   async readDesignArtifact(): ReturnType<DesignGenerationService['readDesignArtifact']> {
     return notImplemented('readDesignArtifact');
   }

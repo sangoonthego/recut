@@ -22,6 +22,8 @@ import type {
   AdaptivePlanningContext,
   AdaptivePlanTelemetry,
 } from '../../domain/adaptive-planning';
+import type { AdaptiveExecutionSnapshot } from '../../domain/adaptive-execution';
+import type { MarketingCopyRewriteIntent } from '../../domain/marketing-copy';
 
 export interface DesignAiAttachment {
   readonly mediaId: string;
@@ -94,6 +96,10 @@ export interface MarketingContentInput {
   readonly plan: DesignCampaignPlan;
   readonly patternVersion: string;
   readonly brandVoice?: string;
+  readonly adaptiveSnapshot?: AdaptiveExecutionSnapshot | null;
+  readonly rewriteIntent?: MarketingCopyRewriteIntent;
+  readonly instruction?: string | null;
+  readonly previousCopy?: DesignCopyFields | null;
 }
 
 export interface MarketingContentResult {

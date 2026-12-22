@@ -18,6 +18,12 @@ import {
 } from '../../domain/eligibility';
 import { assertMarketingCopyGrounded } from '../../domain/grounding';
 import {
+  encodeContentRegenRequestId,
+  isMarketingCopyRewriteIntent,
+  normalizeMarketingCopyFields,
+  type MarketingCopyRewriteIntent,
+} from '../../domain/marketing-copy';
+import {
   ADAPTIVE_CONFIGURATION_VERSION,
   ADAPTIVE_DEFAULT_HUMAN_PRESENCE,
   ADAPTIVE_DEFAULT_IMAGE_COUNT,
@@ -90,6 +96,8 @@ import type {
   DesignAdaptiveCampaignPlanView,
   DesignAdaptiveConfigurationInput,
   DesignAdaptiveConfigurationView,
+  DesignAdaptiveContentGenerateInput,
+  DesignAdaptiveContentSelectVersionInput,
   DesignAdaptiveGenerationExecutionItemView,
   DesignAdaptiveGenerationExecutionView,
   DesignArtifactBytesView,
@@ -98,6 +106,8 @@ import type {
   DesignAssetWorkView,
   DesignCampaignView,
   DesignConfirmedView,
+  DesignContentHistoryView,
+  DesignContentVersionItemView,
   DesignContentView,
   DesignDeliveryView,
   DesignDraftView,
@@ -367,6 +377,83 @@ function toContentView(content: StoredContentVersionRecord): DesignContentView {
     hashtags: [...content.fields.hashtags],
     factIds: [...content.factIds],
     createdAt: content.createdAt.toISOString(),
+  };
+}
+
+function toContentVersionItemView(content: StoredContentVersionRecord): DesignContentVersionItemView {
+  const ev = content.invocationEvidence as unknown as Record<string, unknown> | null;
+  const rawIntent = ev?.rewriteIntent;
+  const rewriteIntent = isMarketingCopyRewriteIntent(rawIntent) ? rawIntent : null;
+  const restoredFromVersion =
+    typeof ev?.restoredFromVersion === 'number' && Number.isInteger(ev.restoredFromVersion) && ev.restoredFromVersion >= 1
+      ? ev.restoredFromVersion
+      : null;
+  const provider = typeof ev?.provider === 'string' && ev.provider.trim().length > 0 ? ev.provider.trim() : null;
+  const model = typeof ev?.model === 'string' && ev.model.trim().length > 0 ? ev.model.trim() : null;
+  const promptVersion =
+    typeof ev?.templateVersion === 'string' && ev.templateVersion.trim().length > 0
+      ? ev.templateVersion.trim()
+      : null;
+  const simulated = typeof ev?.simulated === 'boolean' ? ev.simulated : false;
+  const rawUsage =
+    ev?.usage && typeof ev.usage === 'object' && !Array.isArray(ev.usage)
+      ? (ev.usage as Record<string, unknown>)
+      : null;
+  const usage =
+    rawUsage && (typeof rawUsage.inputTokens === 'number' || typeof rawUsage.outputTokens === 'number')
+      ? {
+          ...(typeof rawUsage.inputTokens === 'number' && Number.isInteger(rawUsage.inputTokens) && rawUsage.inputTokens >= 0
+            ? { inputTokens: rawUsage.inputTokens }
+            : {}),
+          ...(typeof rawUsage.outputTokens === 'number' && Number.isInteger(rawUsage.outputTokens) && rawUsage.outputTokens >= 0
+            ? { outputTokens: rawUsage.outputTokens }
+            : {}),
+        }
+      : null;
+  const latencyMs =
+    typeof ev?.latencyMs === 'number' && Number.isInteger(ev.latencyMs) && ev.latencyMs >= 0
+      ? ev.latencyMs
+      : null;
+
+  return {
+    id: content.id,
+    version: content.version,
+    source: content.source,
+    locale: content.locale,
+    platform: content.platform,
+    objective: content.objective,
+    fields: {
+      headline: content.fields.headline,
+      caption: content.fields.caption,
+      cta: content.fields.cta,
+      hashtags: [...content.fields.hashtags],
+    },
+    factIds: [...content.factIds],
+    rewriteIntent,
+    restoredFromVersion,
+    provider,
+    model,
+    promptVersion,
+    simulated,
+    usage: usage && Object.keys(usage).length > 0 ? usage : null,
+    latencyMs,
+    createdAt: content.createdAt.toISOString(),
+  };
+}
+
+function toContentHistoryView(
+  generation: Pick<StoredGenerationRecord, 'id' | 'contentStatus'>,
+  versions: readonly StoredContentVersionRecord[],
+  activeJobId: string | null,
+): DesignContentHistoryView {
+  const ordered = [...versions].sort((a, b) => a.version - b.version);
+  const latestVersion = ordered.length > 0 ? ordered[ordered.length - 1]!.version : 0;
+  return {
+    generationId: generation.id,
+    contentStatus: generation.contentStatus,
+    latestVersion,
+    activeJobId,
+    versions: ordered.map(toContentVersionItemView),
   };
 }
 
@@ -4160,7 +4247,9 @@ export class DesignCampaignService implements DesignGenerationService {
         );
       }
 
-      if (version.id !== slot.candidateVersionId || version.reviewState !== 'PENDING') {
+      const isPendingCandidate = version.id === slot.candidateVersionId;
+      const isPendingSelected = slot.candidateVersionId === null && version.id === slot.currentVersionId;
+      if ((!isPendingCandidate && !isPendingSelected) || version.reviewState !== 'PENDING') {
         throw new DesignDomainError(
           'DESIGN_ARTIFACT_NOT_ELIGIBLE',
           'Only the pending candidate asset version can be reviewed.',
@@ -4285,7 +4374,8 @@ export class DesignCampaignService implements DesignGenerationService {
       );
       if (replay) return replay;
 
-      if (!generation.settings.includeContent || generation.contentStatus === 'DISABLED') {
+      const isAdaptive = readAdaptiveExecutionSnapshot(generation.plan) !== null;
+      if (!isAdaptive && (!generation.settings.includeContent || generation.contentStatus === 'DISABLED')) {
         throw new DesignDomainError(
           'DESIGN_ARTIFACT_NOT_ELIGIBLE',
           'Marketing content is disabled for this generation.',
@@ -4317,9 +4407,10 @@ export class DesignCampaignService implements DesignGenerationService {
         );
       }
 
+      const normalizedFields = normalizeMarketingCopyFields(input.fields);
       const factIds = latest ? [...latest.factIds] : [];
       assertMarketingCopyGrounded({
-        fields: input.fields,
+        fields: normalizedFields,
         factIds,
         approvedFacts: generation.frozenContext.approvedFacts,
         approvedProfile: generation.frozenContext.profile.facts,
@@ -4336,10 +4427,10 @@ export class DesignCampaignService implements DesignGenerationService {
         platform: generation.settings.platform,
         objective: generation.settings.objective,
         fields: {
-          headline: input.fields.headline,
-          caption: input.fields.caption,
-          cta: input.fields.cta,
-          hashtags: [...input.fields.hashtags],
+          headline: normalizedFields.headline,
+          caption: normalizedFields.caption,
+          cta: normalizedFields.cta,
+          hashtags: [...normalizedFields.hashtags],
         },
         factIds,
         promptDigest: null,
@@ -4407,7 +4498,8 @@ export class DesignCampaignService implements DesignGenerationService {
       );
       if (replay) return replay;
 
-      if (!generation.settings.includeContent || generation.contentStatus === 'DISABLED') {
+      const isAdaptive = readAdaptiveExecutionSnapshot(generation.plan) !== null;
+      if (!isAdaptive && (!generation.settings.includeContent || generation.contentStatus === 'DISABLED')) {
         throw new DesignDomainError(
           'DESIGN_ARTIFACT_NOT_ELIGIBLE',
           'Marketing content is disabled for this generation.',
@@ -4421,8 +4513,9 @@ export class DesignCampaignService implements DesignGenerationService {
       }
 
       const activeJobs = await tx.findActiveJobs(campaign.id);
+      const canStartAdaptiveFromDisabled = isAdaptive && generation.contentStatus === 'DISABLED';
       if (
-        !REGENERABLE_COPY_STATUSES.includes(generation.contentStatus)
+        (!canStartAdaptiveFromDisabled && !REGENERABLE_COPY_STATUSES.includes(generation.contentStatus))
         || activeJobs.some(
           (job) =>
             job.operation === 'CAMPAIGN'
@@ -4501,6 +4594,299 @@ export class DesignCampaignService implements DesignGenerationService {
         createdAt: now,
       });
       return accepted;
+    });
+  }
+
+  async listDesignContentVersions(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+  ): Promise<DesignContentHistoryView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const generation = await this.store.findGenerationById(campaign.id, generationId);
+    if (!generation) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const [versions, activeJobs] = await Promise.all([
+      this.store.listContentVersions(generation.id),
+      this.store.findActiveJobs(campaign.id),
+    ]);
+    const activeCopyJob = activeJobs.find(
+      (job) =>
+        (job.operation === 'CONTENT_REGEN' || job.operation === 'CAMPAIGN')
+        && job.generationId === generation.id,
+    );
+    return toContentHistoryView(generation, versions, activeCopyJob?.id ?? null);
+  }
+
+  async generateDesignAdaptiveContent(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveContentGenerateInput,
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const rewriteIntent: MarketingCopyRewriteIntent =
+      input.rewriteIntent && isMarketingCopyRewriteIntent(input.rewriteIntent)
+        ? input.rewriteIntent
+        : 'REGENERATE';
+    const instruction = typeof input.instruction === 'string' && input.instruction.trim().length > 0
+      ? input.instruction.trim()
+      : null;
+    const requestDigest = canonicalDigest({
+      expectedContentVersion: input.expectedContentVersion,
+      rewriteIntent,
+      instruction,
+    });
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const ownedGeneration = await tx.findOwnedGeneration(ownerUserId, campaignId, generationId);
+      if (!ownedGeneration) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const generation = await tx.lockGeneration(ownedGeneration.id);
+      if (!generation) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'CONTENT_ADAPTIVE_GENERATE',
+        generationId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      const isAdaptive = readAdaptiveExecutionSnapshot(generation.plan) !== null;
+      if (!isAdaptive && (!generation.settings.includeContent || generation.contentStatus === 'DISABLED')) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Marketing content is disabled for this generation.',
+        );
+      }
+      if (!generation.plan || !generation.planDigest) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Generation plan is unavailable for marketing content generation.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      const canStartAdaptiveFromDisabled = isAdaptive && generation.contentStatus === 'DISABLED';
+      if (
+        (!canStartAdaptiveFromDisabled && !REGENERABLE_COPY_STATUSES.includes(generation.contentStatus))
+        || activeJobs.some(
+          (job) =>
+            job.operation === 'CAMPAIGN'
+            || (job.operation === 'CONTENT_REGEN' && job.generationId === generation.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is already modifying marketing content.',
+        );
+      }
+
+      const latest = await tx.findLatestContentVersion(generation.id);
+      const currentVersion = latest?.version ?? 0;
+      if (input.expectedContentVersion !== currentVersion) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Content version does not match the current version.',
+        );
+      }
+
+      const now = this.now();
+      await tx.updateGenerationOutcome({
+        generationId: generation.id,
+        initialOutcome: generation.initialOutcome,
+        contentStatus: 'QUEUED',
+        updatedAt: now,
+      });
+
+      const jobId = randomUUID();
+      const job: StoredJobRecord = {
+        id: jobId,
+        campaignId: campaign.id,
+        generationId: generation.id,
+        slotId: null,
+        operation: 'CONTENT_REGEN',
+        state: 'QUEUED',
+        stage: null,
+        attempt: 0,
+        maxAttempts: 2,
+        revision: 1,
+        simulated: this.aiSimulated,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        nextRunAt: null,
+        resultAnalysisId: null,
+        resultVersionId: null,
+        errorCode: null,
+        errorMessage: null,
+        errorRetryable: null,
+        requestId: encodeContentRegenRequestId(rewriteIntent, instruction),
+        createdAt: now,
+        updatedAt: now,
+        startedAt: null,
+        completedAt: null,
+      };
+      const inserted = await tx.insertJob(job);
+
+      const accepted: DesignAcceptedView = {
+        campaignId: campaign.id,
+        jobId,
+        generationId: generation.id,
+        statusUrl: acceptedUrl(jobId),
+        simulated: inserted?.simulated ?? job.simulated,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CONTENT_ADAPTIVE_GENERATE',
+        targetId: generationId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return accepted;
+    });
+  }
+
+  async selectDesignContentVersion(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveContentSelectVersionInput,
+  ): Promise<DesignContentHistoryView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({
+      expectedContentVersion: input.expectedContentVersion,
+      contentVersionId: input.contentVersionId,
+    });
+
+    return this.store.transaction(async (tx) => {
+      const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const ownedGeneration = await tx.findOwnedGeneration(ownerUserId, campaignId, generationId);
+      if (!ownedGeneration) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const generation = await tx.lockGeneration(ownedGeneration.id);
+      if (!generation) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignContentHistoryView>(
+        tx,
+        ownerUserId,
+        'CONTENT_SELECT_VERSION',
+        generationId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      const activeJobs = await tx.findActiveJobs(campaign.id);
+      if (
+        generation.contentStatus === 'QUEUED'
+        || generation.contentStatus === 'RUNNING'
+        || activeJobs.some(
+          (job) =>
+            job.operation === 'CAMPAIGN'
+            || (job.operation === 'CONTENT_REGEN' && job.generationId === generation.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is modifying marketing content.',
+        );
+      }
+
+      const latest = await tx.findLatestContentVersion(generation.id);
+      const currentVersion = latest?.version ?? 0;
+      if (input.expectedContentVersion !== currentVersion) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Content version does not match the current version.',
+        );
+      }
+
+      const target = await tx.findContentVersionById(generation.id, input.contentVersionId);
+      if (!target) {
+        throw new DesignDomainError('NOT_FOUND', 'Content version not found.');
+      }
+
+      const now = this.now();
+      if (latest && target.id !== latest.id) {
+        const nextVersion = await tx.nextContentVersionNo(generation.id);
+        const restoredEvidence = {
+          restoredFromVersionId: target.id,
+          restoredFromVersion: target.version,
+        } as unknown as StoredContentVersionRecord['invocationEvidence'];
+        await tx.insertContentVersion({
+          id: randomUUID(),
+          generationId: generation.id,
+          version: nextVersion,
+          source: 'USER',
+          locale: target.locale,
+          platform: target.platform,
+          objective: target.objective,
+          fields: {
+            headline: target.fields.headline,
+            caption: target.fields.caption,
+            cta: target.fields.cta,
+            hashtags: [...target.fields.hashtags],
+          },
+          factIds: [...target.factIds],
+          promptDigest: null,
+          invocationEvidence: restoredEvidence,
+          createdBy: ownerUserId,
+          createdAt: now,
+        });
+        await tx.updateGenerationOutcome({
+          generationId: generation.id,
+          initialOutcome: generation.initialOutcome,
+          contentStatus: 'READY',
+          updatedAt: now,
+        });
+      }
+
+      const versions = await tx.listContentVersions(generation.id);
+      const history = toContentHistoryView(
+        { ...generation, contentStatus: 'READY' },
+        versions,
+        null,
+      );
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'CONTENT_SELECT_VERSION',
+        targetId: generationId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 200,
+        responseBody: history,
+        locationHeader: null,
+        createdAt: now,
+      });
+      return history;
     });
   }
 

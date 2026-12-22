@@ -1,4 +1,23 @@
 export {
+  MARKETING_COPY_MAX_OUTPUT_TOKENS,
+  MARKETING_COPY_REWRITE_INTENTS,
+  MARKETING_COPY_REWRITE_INTENT_LABELS_VI,
+  MARKETING_COPY_V2_PROMPT_SHA256,
+  MARKETING_COPY_V2_PROMPT_VERSION,
+  MARKETING_COPY_V2_SYSTEM_PROMPT,
+  buildMarketingCopyProviderInput,
+  decodeContentRegenRequestId,
+  encodeContentRegenRequestId,
+  isMarketingCopyRewriteIntent,
+  normalizeMarketingCopyFields,
+  normalizeMarketingCopyHashtags,
+  sanitizeProviderMarketingCopyPayload,
+} from './domain/marketing-copy';
+export type {
+  AdaptiveMarketingCopyProviderPayload,
+  MarketingCopyRewriteIntent,
+} from './domain/marketing-copy';
+export {
   EVIDENCE_CONDITIONED_COMPILER_VERSION,
   INTERACTION_SPEC_VERSION,
   PRODUCT_ATTRIBUTE_ANCHOR_VERSION,
@@ -246,6 +265,8 @@ export type {
   DesignAdaptiveCampaignPlanView,
   DesignAdaptiveConfigurationInput,
   DesignAdaptiveConfigurationView,
+  DesignAdaptiveContentGenerateInput,
+  DesignAdaptiveContentSelectVersionInput,
   DesignAdaptiveGenerationExecutionItemView,
   DesignAdaptiveGenerationExecutionView,
   DesignArtifactBytesView,
@@ -254,6 +275,9 @@ export type {
   DesignAssetWorkView,
   DesignCampaignView,
   DesignConfirmedView,
+  DesignContentHistoryView,
+  DesignContentRewriteIntentView,
+  DesignContentVersionItemView,
   DesignContentView,
   DesignDeliveryView,
   DesignDraftView,

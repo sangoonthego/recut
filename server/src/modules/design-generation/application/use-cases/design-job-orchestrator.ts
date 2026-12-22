@@ -9,6 +9,11 @@ import {
 } from '../../domain/digests';
 import { assertMarketingCopyGrounded } from '../../domain/grounding';
 import {
+  MARKETING_COPY_V2_PROMPT_VERSION,
+  decodeContentRegenRequestId,
+  normalizeMarketingCopyFields,
+} from '../../domain/marketing-copy';
+import {
   DESIGN_FACT_FIELDS,
   DesignDomainError,
   REFERENCE_CLASSIFICATIONS,
@@ -1418,7 +1423,9 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       if (!campaign || !generation) {
         throw new DesignDomainError('NOT_FOUND', 'Campaign or generation not found.', false);
       }
-      if (!generation.settings.includeContent || generation.contentStatus === 'DISABLED') {
+      const adaptiveSnapshot = readAdaptiveExecutionSnapshot(generation.plan);
+      const isAdaptive = adaptiveSnapshot !== null;
+      if (!isAdaptive && (!generation.settings.includeContent || generation.contentStatus === 'DISABLED')) {
         throw new DesignDomainError(
           'DESIGN_ARTIFACT_NOT_ELIGIBLE',
           'Marketing content is disabled for this generation.',
@@ -1443,10 +1450,16 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       );
       if (!writingActive) return;
 
+      const latestBefore = await this.store.findLatestContentVersion(generationId);
+      const decoded = decodeContentRegenRequestId(job.requestId);
+      const previousCopy = latestBefore ? latestBefore.fields : null;
       const copyInputWithoutDigest = {
         context: generation.frozenContext,
         plan: generation.plan,
-        patternVersion: PATTERN_VERSION,
+        patternVersion: isAdaptive ? MARKETING_COPY_V2_PROMPT_VERSION : PATTERN_VERSION,
+        ...(adaptiveSnapshot ? { adaptiveSnapshot } : {}),
+        ...(previousCopy ? { rewriteIntent: decoded.intent, previousCopy } : {}),
+        ...(decoded.instruction ? { instruction: decoded.instruction } : {}),
       };
       const copyResult = await this.ai.writeMarketingContent(
         {
@@ -1455,13 +1468,19 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         },
         { jobId: job.id, ownerScope: campaign.projectId, bypassCache: true },
       );
+      const normalizedFields = normalizeMarketingCopyFields(copyResult.fields);
       assertMarketingCopyGrounded({
-        fields: copyResult.fields,
+        fields: normalizedFields,
         factIds: copyResult.factIds,
         approvedFacts: generation.frozenContext.approvedFacts,
         approvedProfile: generation.frozenContext.profile.facts,
       });
-      this.copyEvidenceByGeneration.set(generationId, copyResult.provenance);
+      const persistedProvenance = {
+        ...copyResult.provenance,
+        ...(previousCopy ? { rewriteIntent: decoded.intent } : {}),
+        ...(decoded.instruction ? { rewriteInstruction: decoded.instruction } : {}),
+      } as DesignInvocationEvidence;
+      this.copyEvidenceByGeneration.set(generationId, persistedProvenance);
 
       await this.store.transaction(async (tx) => {
         const lockedJob = await tx.lockJob(job.id);
@@ -1487,10 +1506,10 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           locale: lockedGeneration.settings.locale,
           platform: lockedGeneration.settings.platform,
           objective: lockedGeneration.settings.objective,
-          fields: copyResult.fields,
+          fields: normalizedFields,
           factIds: copyResult.factIds,
           promptDigest: canonicalDigest(copyInputWithoutDigest),
-          invocationEvidence: copyResult.provenance,
+          invocationEvidence: persistedProvenance,
           createdBy: null,
           createdAt: now,
         });
