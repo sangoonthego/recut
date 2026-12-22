@@ -10332,6 +10332,305 @@
           }
         }
       }
+    },
+    "/api/v1/design-campaigns/{campaignId}/plan/generate": {
+      "post": {
+        "operationId": "generateDesignAdaptiveCampaign",
+        "summary": "Admit an asynchronous adaptive generation run directly from the confirmed server-side campaign plan without replanning or recompiling",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptivePlanGenerateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted adaptive campaign generation job",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "415": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "429": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/execution": {
+      "get": {
+        "operationId": "readDesignAdaptiveGenerationExecution",
+        "summary": "Read the immutable adaptive generation execution state, per-image logical jobs, provenance, and generated outputs",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveGenerationExecution"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine": {
+      "post": {
+        "operationId": "refineDesignAdaptiveAsset",
+        "summary": "Submit a controlled single-intervention targeted regeneration for one adaptive campaign image without modifying confirmed plans or sibling images",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveAssetRefineInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Targeted regeneration accepted",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "private, no-store" }
+              },
+              "Location": {
+                "required": true,
+                "schema": { "type": "string", "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DesignAccepted" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+        }
+      }
+    },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/select-version": {
+      "post": {
+        "operationId": "selectDesignAdaptiveAssetVersion",
+        "summary": "Explicitly keep the current image version or select a refined image version while preserving immutable version history",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveAssetSelectVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Version selection recorded",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "private, no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DesignAdaptiveGenerationExecution" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
+          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+        }
+      }
     }
   },
   "components": {
@@ -13643,6 +13942,504 @@
           "confirmedAt",
           "historyCount"
         ]
+      },
+      "DesignAdaptivePlanGenerateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedPlanRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "expectedPlanDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "planId",
+          "expectedPlanRevision",
+          "expectedPlanDigest"
+        ]
+      },
+      "DesignAdaptiveGenerationExecution": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "const": "adaptive-execution-view.v1"
+          },
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "generationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "jobState": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED_RETRYABLE",
+              "FAILED_FINAL",
+              "CANCEL_PENDING",
+              "CANCELLED"
+            ]
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "planRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "planDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "productProfileVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "compilerVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "themeId": {
+            "type": "string",
+            "enum": [
+              "sculptural-luxury",
+              "optical-art",
+              "botanical-editorial",
+              "abstract-liquid",
+              "clinical-science",
+              "modern-bold"
+            ]
+          },
+          "aspectRatio": {
+            "type": "string",
+            "enum": [
+              "1:1"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "workerProfileId": {
+            "anyOf": [
+              { "type": "string", "minLength": 1, "maxLength": 120 },
+              { "type": "null" }
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "COMPLETED",
+                  "PARTIALLY_COMPLETED",
+                  "REVIEW_REQUIRED",
+                  "FAILED",
+                  "CANCELLED"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "admittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": { "type": "integer", "minimum": 1, "maximum": 5 },
+              "completed": { "type": "integer", "minimum": 0, "maximum": 5 },
+              "failed": { "type": "integer", "minimum": 0, "maximum": 5 },
+              "cancelled": { "type": "integer", "minimum": 0, "maximum": 5 },
+              "pending": { "type": "integer", "minimum": 0, "maximum": 5 }
+            },
+            "required": [
+              "total",
+              "completed",
+              "failed",
+              "cancelled",
+              "pending"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "imagePlanId": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "slotId": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "slotRevision": { "type": "integer", "minimum": 1 },
+                "ordinal": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "subjectType": {
+                  "type": "string",
+                  "enum": ["PRODUCT_ONLY", "HANDS", "HUMAN_MODEL"]
+                },
+                "concept": { "type": "string", "maxLength": 200 },
+                "title": { "type": "string", "maxLength": 200 },
+                "description": { "type": "string", "maxLength": 400 },
+                "compiledPromptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "compiledPromptBytes": { "type": "integer", "minimum": 1 },
+                "referenceBindings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "jobState": {
+                  "type": "string",
+                  "enum": [
+                    "QUEUED",
+                    "RUNNING",
+                    "VERIFYING",
+                    "READY",
+                    "REVIEW_REQUIRED",
+                    "FAILED_RETRYABLE",
+                    "FAILED_FINAL",
+                    "CANCELLED"
+                  ]
+                },
+                "attemptCount": { "type": "integer", "minimum": 0 },
+                "latestAttemptId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "workerRemoteId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 128 },
+                    { "type": "null" }
+                  ]
+                },
+                "activeRetryJobId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "outputAssetVersionId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "reviewState": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+                    { "type": "null" }
+                  ]
+                },
+                "artifact": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "mime": { "type": "string", "enum": ["image/png", "image/webp"] },
+                        "sizeBytes": { "type": "integer", "minimum": 1 },
+                        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                        "width": { "type": "integer", "minimum": 1 },
+                        "height": { "type": "integer", "minimum": 1 }
+                      },
+                      "required": ["id", "mime", "sizeBytes", "sha256", "width", "height"]
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": { "type": "string", "maxLength": 64 },
+                        "message": { "type": "string", "maxLength": 500 },
+                        "retryable": { "type": "boolean" }
+                      },
+                      "required": ["code", "message", "retryable"]
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "canRetry": { "type": "boolean" },
+                "canRefine": { "type": "boolean" },
+                "selectedVersionId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "candidateVersionId": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "lastRegenerationError": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": { "type": "string", "maxLength": 64 },
+                        "message": { "type": "string", "maxLength": 500 },
+                        "retryable": { "type": "boolean" }
+                      },
+                      "required": ["code", "message", "retryable"]
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "versionId": { "type": "string", "minLength": 1, "maxLength": 100 },
+                      "version": { "type": "integer", "minimum": 1 },
+                      "kind": { "type": "string", "enum": ["ORIGINAL", "REFINED", "VARIATION"] },
+                      "refinementIntent": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+                          },
+                          { "type": "null" }
+                        ]
+                      },
+                      "interventionMode": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "BASELINE_V3_1",
+                              "STRUCTURED_INTERACTION_ONLY",
+                              "EARLY_ATTRIBUTE_ANCHORING_ONLY",
+                              "COMBINED_EVIDENCE_CONDITIONED"
+                            ]
+                          },
+                          { "type": "null" }
+                        ]
+                      },
+                      "compilerVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+                      "promptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                      "originalPromptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                      "seed": { "type": "integer" },
+                      "originalSeed": { "type": "integer" },
+                      "sourceVersionId": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1, "maxLength": 100 },
+                          { "type": "null" }
+                        ]
+                      },
+                      "userReportedIssue": {
+                        "anyOf": [
+                          { "type": "string", "maxLength": 240 },
+                          { "type": "null" }
+                        ]
+                      },
+                      "reviewState": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+                      "isSelected": { "type": "boolean" },
+                      "isCandidate": { "type": "boolean" },
+                      "createdAt": { "type": "string", "format": "date-time" },
+                      "artifact": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                          "mime": { "type": "string", "enum": ["image/png", "image/webp"] },
+                          "sizeBytes": { "type": "integer", "minimum": 1 },
+                          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                          "width": { "type": "integer", "minimum": 1 },
+                          "height": { "type": "integer", "minimum": 1 }
+                        },
+                        "required": ["id", "mime", "sizeBytes", "sha256", "width", "height"]
+                      }
+                    },
+                    "required": [
+                      "versionId",
+                      "version",
+                      "kind",
+                      "refinementIntent",
+                      "interventionMode",
+                      "compilerVersion",
+                      "promptHash",
+                      "originalPromptHash",
+                      "seed",
+                      "originalSeed",
+                      "sourceVersionId",
+                      "userReportedIssue",
+                      "reviewState",
+                      "isSelected",
+                      "isCandidate",
+                      "createdAt",
+                      "artifact"
+                    ]
+                  }
+                },
+                "refinementOptions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "intent": {
+                        "type": "string",
+                        "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+                      },
+                      "supported": { "type": "boolean" },
+                      "applicabilityStatus": {
+                        "type": "string",
+                        "enum": ["APPLICABLE", "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE", "CONFLICTING_CONCEPT"]
+                      },
+                      "label": { "type": "string", "maxLength": 120 },
+                      "proposedChangeSummary": { "type": "string", "maxLength": 400 },
+                      "reason": { "type": "string", "maxLength": 400 }
+                    },
+                    "required": [
+                      "intent",
+                      "supported",
+                      "applicabilityStatus",
+                      "label",
+                      "proposedChangeSummary",
+                      "reason"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "imagePlanId",
+                "slotId",
+                "slotRevision",
+                "ordinal",
+                "subjectType",
+                "concept",
+                "title",
+                "description",
+                "compiledPromptHash",
+                "compiledPromptBytes",
+                "referenceBindings",
+                "jobState",
+                "attemptCount",
+                "latestAttemptId",
+                "workerRemoteId",
+                "activeRetryJobId",
+                "outputAssetVersionId",
+                "reviewState",
+                "artifact",
+                "error",
+                "canRetry"
+              ]
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "campaignId",
+          "generationId",
+          "jobId",
+          "jobState",
+          "planId",
+          "planRevision",
+          "planDigest",
+          "productProfileVersionId",
+          "compilerVersion",
+          "themeId",
+          "aspectRatio",
+          "width",
+          "height",
+          "workerProfileId",
+          "simulated",
+          "outcome",
+          "admittedAt",
+          "progress",
+          "items"
+        ]
+      },
+      "DesignAdaptiveAssetRefineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedSlotRevision": { "type": "integer", "minimum": 1 },
+          "refinementIntent": {
+            "type": "string",
+            "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+          },
+          "sourceOutputAssetVersionId": {
+            "anyOf": [
+              { "type": "string", "minLength": 1, "maxLength": 100 },
+              { "type": "null" }
+            ]
+          },
+          "userReportedIssue": {
+            "anyOf": [
+              { "type": "string", "maxLength": 240 },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["expectedSlotRevision", "refinementIntent"]
+      },
+      "DesignAdaptiveAssetSelectVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedSlotRevision": { "type": "integer", "minimum": 1 },
+          "assetVersionId": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "decision": {
+            "type": "string",
+            "enum": ["KEEP_CURRENT", "USE_VERSION"]
+          }
+        },
+        "required": ["expectedSlotRevision", "assetVersionId", "decision"]
       }
     }
   }

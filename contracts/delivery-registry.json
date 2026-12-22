@@ -629,6 +629,58 @@
         },
         "internal": {}
       }
+    },
+    {
+      "taskId": "RECUT-DG-S3-P01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/plan/generate",
+          "operationId": "generateDesignAdaptiveCampaign",
+          "digest": "b39603a7a026ecece4f25c7bb7d34d0462f46e6188b3109e16640d8e1597d9ec"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/execution",
+          "operationId": "readDesignAdaptiveGenerationExecution",
+          "digest": "105eba23af517bb0b3391579b7737eca0ecdbce78d2bc191c83a914a96f0b3fe"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAdaptivePlanGenerateInput": "16cc7a6f639bbb470397babc9652be776fcb080c1bb55851acf96e5171a5d98c",
+          "DesignAdaptiveGenerationExecution": "29b9b38bb06b682b126faa92e158591656c795e5828e9931efa9463aac353f73"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "RECUT-DG-S3-P03C",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine",
+          "operationId": "refineDesignAdaptiveAsset",
+          "digest": "b5a3f133430821db4260ede353a8a372dba563b975721be191e42e1375aaae7b"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/select-version",
+          "operationId": "selectDesignAdaptiveAssetVersion",
+          "digest": "39ca0e044f9bc37e15ccb12c37a6d129caea6b82e1b8da9de2bf92cbb0087c91"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAdaptiveAssetRefineInput": "2e8947723b3effc7ba31d7c1f4248887925dfc38d65da79429e1be8a1adc4922",
+          "DesignAdaptiveAssetSelectVersionInput": "067739ae18849aa029fabea8933a25a3a97034f3bf39e78463842aaca4a5d679"
+        },
+        "internal": {}
+      }
     }
   ]
 }

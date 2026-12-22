@@ -32,6 +32,7 @@ import {
   ADAPTIVE_COMPILER_VERSION,
   ADAPTIVE_PLAN_RECORD_VERSION,
   ADAPTIVE_PLANNING_CONTEXT_VERSION,
+  VERIFIED_FLUX_WORKER_LIMITS,
   buildAdaptivePlanConfigurationSnapshot,
   buildAdaptivePlanningContext,
   compileAdaptiveImagePrompt,
@@ -44,6 +45,18 @@ import {
   type CompiledAdaptiveImagePrompt,
   type PersistedAdaptiveCampaignPlanRecord,
 } from '../../domain/adaptive-planning';
+import {
+  assertWorkerSupportsAdaptivePlan,
+  buildAdaptiveExecutionSnapshot,
+  buildTargetedRegenerationPlan,
+  evaluateAdaptiveRefinementOptions,
+  readAdaptiveExecutionSnapshot,
+  TARGETED_REGENERATION_PROVENANCE_VERSION,
+  type AdaptiveWorkerCapabilityLimits,
+  type TargetedRegenerationPlan,
+} from '../../domain/adaptive-execution';
+import type { EvidenceAttributeInput } from '../../domain/evidence-conditioned-compiler';
+import type { DesignWorkerPort } from '../ports/worker';
 import {
   DesignCapabilityError,
   type DesignAiCapabilitiesPort,
@@ -71,9 +84,14 @@ import type {
   ConfirmDesignProductInput,
   CreateDesignAdaptivePlanInput,
   DesignAcceptedView,
+  DesignAdaptiveAssetRefineInput,
+  DesignAdaptiveAssetSelectVersionInput,
+  DesignAdaptiveAssetVersionView,
   DesignAdaptiveCampaignPlanView,
   DesignAdaptiveConfigurationInput,
   DesignAdaptiveConfigurationView,
+  DesignAdaptiveGenerationExecutionItemView,
+  DesignAdaptiveGenerationExecutionView,
   DesignArtifactBytesView,
   DesignAssetSlotView,
   DesignAssetVersionView,
@@ -89,6 +107,7 @@ import type {
   DesignJobView,
   DesignProductIntelligenceView,
   DesignProfileRevisionResultView,
+  GenerateDesignAdaptiveCampaignInput,
   GenerateDesignCampaignInput,
   PatchDesignDraftInput,
   ReviseDesignProductProfileInput,
@@ -136,6 +155,7 @@ export interface DesignCampaignServiceOptions {
   readonly aiSimulated?: boolean;
   readonly logger?: DesignAssetLifecycleLogger;
   readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
+  readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>;
 }
 
 interface PreparedDerivative {
@@ -404,6 +424,7 @@ export class DesignCampaignService implements DesignGenerationService {
   private readonly aiSimulated: boolean;
   private readonly logger?: DesignAssetLifecycleLogger;
   private readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
+  private readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>;
 
   constructor(
     private readonly store: DesignGenerationStore,
@@ -417,6 +438,7 @@ export class DesignCampaignService implements DesignGenerationService {
     this.aiSimulated = options.aiSimulated ?? defaultSimulated;
     this.logger = options.logger;
     this.ai = options.ai;
+    this.worker = options.worker;
   }
 
   async ensureDesignCampaign(
@@ -1152,6 +1174,8 @@ export class DesignCampaignService implements DesignGenerationService {
           artDirection: validated.output.artDirection,
           imagePlan,
           referenceBindings: ranking.bindings,
+          presentation: validated.output.presentationsByImageId?.[imagePlan.id],
+          productIntelligenceEn: validated.output.productIntelligenceEn,
         });
         compiledPrompts.push(compiled);
       }
@@ -2179,6 +2203,1142 @@ export class DesignCampaignService implements DesignGenerationService {
     });
   }
 
+  private async resolveAdmissionWorkerProfile(): Promise<AdaptiveWorkerCapabilityLimits> {
+    if (!this.workerPolicy.available) {
+      throw new DesignDomainError(
+        'DESIGN_WORKER_UNAVAILABLE',
+        'Image generation worker is currently unavailable.',
+        true,
+      );
+    }
+    if (!this.worker) {
+      return {
+        id: this.workerSimulated ? 'mock_flux_profile_1' : 'flux3-klein-int8-convrot-s2-4',
+        workflowDigest: '0'.repeat(64),
+        modelDigest: '0'.repeat(64),
+        runtimeRevision: this.workerSimulated ? 'mock_flux_runtime_1' : 'comfy-runtime',
+        maxReferences: VERIFIED_FLUX_WORKER_LIMITS.maxReferences,
+        maxConcurrency: 1,
+        maxPromptBytes: VERIFIED_FLUX_WORKER_LIMITS.maxPromptBytes,
+        maxReferenceBytes: VERIFIED_FLUX_WORKER_LIMITS.maxReferenceBytes,
+        maxTotalReferenceBytes: VERIFIED_FLUX_WORKER_LIMITS.maxTotalReferenceBytes,
+        maxOutputBytes: MAX_DESIGN_ARTIFACT_BYTES,
+        sizes: [{ width: VERIFIED_FLUX_WORKER_LIMITS.width, height: VERIFIED_FLUX_WORKER_LIMITS.height }],
+      };
+    }
+    let health: Awaited<ReturnType<DesignWorkerPort['getHealth']>>;
+    let capabilities: Awaited<ReturnType<DesignWorkerPort['getCapabilities']>>;
+    try {
+      [health, capabilities] = await Promise.all([
+        this.worker.getHealth(),
+        this.worker.getCapabilities(),
+      ]);
+    } catch {
+      throw new DesignDomainError(
+        'DESIGN_WORKER_UNAVAILABLE',
+        'Image generation worker is currently unavailable.',
+        true,
+      );
+    }
+    if (!health.ready || !capabilities.ready || capabilities.profiles.length === 0) {
+      throw new DesignDomainError(
+        'DESIGN_WORKER_UNAVAILABLE',
+        'Image generation worker is not ready.',
+        true,
+      );
+    }
+    return (
+      capabilities.profiles.find((p) =>
+        p.sizes.some(
+          (s) => s.width === VERIFIED_FLUX_WORKER_LIMITS.width && s.height === VERIFIED_FLUX_WORKER_LIMITS.height,
+        ),
+      ) ?? capabilities.profiles[0]!
+    );
+  }
+
+  private async validateAdaptiveGenerationPreconditions(
+    tx: DesignGenerationTransaction,
+    ownerUserId: string,
+    campaign: StoredCampaignRecord,
+    input: GenerateDesignAdaptiveCampaignInput,
+    readyMedia: readonly OwnedProductMediaRecord[],
+    workerProfile: AdaptiveWorkerCapabilityLimits,
+  ): Promise<{
+    readonly confirmedPlan: PersistedAdaptiveCampaignPlanRecord;
+    readonly approvedProfile: DesignApprovedProfile;
+    readonly visualProfile: StoredVisualProfileRecord;
+    readonly ownedReferencesById: Map<string, { readonly mediaId: string; readonly sha256: string; readonly sizeBytes: number }>;
+    readonly requiredMediaIds: readonly string[];
+    readonly eligibilityDigest: string;
+  }> {
+    if (input.expectedRevision !== campaign.revision) {
+      throw new DesignDomainError(
+        'DESIGN_REVISION_CONFLICT',
+        'Draft revision does not match the current revision.',
+      );
+    }
+    if (
+      campaign.state !== 'READY'
+      || !campaign.approvedProfileId
+      || !campaign.approvedVisualProfileId
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_CONFIRMATION_INCOMPLETE',
+        'Approve the Product Profile in Step 1 before generating images.',
+      );
+    }
+    if (campaign.settings.configurationVersion !== ADAPTIVE_CONFIGURATION_VERSION) {
+      throw new DesignDomainError(
+        'VALIDATION_ERROR',
+        'Campaign does not have an active adaptive Step 2 configuration.',
+      );
+    }
+
+    const plan = this.readPersistedAdaptivePlan(campaign.settings);
+    if (!plan || plan.status !== 'PLAN_CONFIRMED' || !plan.planDigest) {
+      throw new DesignDomainError(
+        'DESIGN_CONFIRMATION_INCOMPLETE',
+        'Confirm the adaptive campaign plan in Step 2 before generating images.',
+      );
+    }
+
+    if (
+      input.planId !== plan.planId
+      || input.expectedPlanRevision !== plan.planRevision
+      || input.expectedPlanDigest !== plan.planDigest
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_REVISION_CONFLICT',
+        'Requested campaign plan identity, revision, or digest does not match the confirmed plan.',
+        false,
+        {
+          expectedPlanId: plan.planId,
+          expectedPlanRevision: plan.planRevision,
+        },
+      );
+    }
+
+    const mediaById = new Map(readyMedia.map((m) => [m.id, m]));
+    const ownedRefsForCompat = campaign.referenceIds
+      .map((id) => mediaById.get(id))
+      .filter((m): m is OwnedProductMediaRecord => Boolean(m))
+      .map((m) => ({ mediaId: m.id, sha256: m.sha256 }));
+
+    const compat = evaluateAdaptivePlanCompatibility(plan, {
+      approvedProfileId: campaign.approvedProfileId,
+      approvedVisualProfileId: campaign.approvedVisualProfileId,
+      ownedReferences: ownedRefsForCompat,
+      settings: campaign.settings,
+    });
+    if (compat.status !== 'CURRENT') {
+      throw new DesignDomainError(
+        'DESIGN_ANALYSIS_STALE',
+        'Confirmed campaign plan is stale because product profile, references, or settings changed.',
+        false,
+        { staleReasons: [...compat.staleReasons] },
+      );
+    }
+
+    const visualProfile = await tx.findVisualProfileById(campaign.approvedVisualProfileId);
+    const approvedProfile = await tx.findApprovedProfileById(campaign.approvedProfileId);
+    const baseProduct = await tx.findOwnedProduct(ownerUserId, campaign.projectId);
+    if (!visualProfile || !approvedProfile || !baseProduct) {
+      throw new DesignDomainError(
+        'DESIGN_CONFIRMATION_INCOMPLETE',
+        'Confirmed Product Profile binding is incomplete or unavailable.',
+      );
+    }
+    if (
+      plan.configurationSnapshot.approvedProductProfileId !== approvedProfile.id
+      || plan.configurationSnapshot.approvedVisualProfileId !== visualProfile.id
+    ) {
+      throw new DesignDomainError(
+        'DESIGN_ANALYSIS_STALE',
+        'Confirmed campaign plan is pinned to an older Product Profile version.',
+        false,
+        { staleReasons: ['APPROVED_PRODUCT_PROFILE_CHANGED'] },
+      );
+    }
+
+    assertWorkerSupportsAdaptivePlan({ plan, workerProfile });
+
+    const ownedReferencesById = new Map<string, { readonly mediaId: string; readonly sha256: string; readonly sizeBytes: number }>();
+    for (const item of readyMedia) {
+      if (campaign.referenceIds.includes(item.id)) {
+        ownedReferencesById.set(item.id, {
+          mediaId: item.id,
+          sha256: item.sha256,
+          sizeBytes: item.sizeBytes,
+        });
+      }
+    }
+
+    // Dry-run snapshot validation to verify every compiled prompt hash & bound reference BEFORE blob work
+    const drySlotIds = new Map(plan.imagePlans.map((_, idx) => [idx + 1, `dry_slot_${idx + 1}`]));
+    const { requiredMediaIds } = buildAdaptiveExecutionSnapshot({
+      campaignId: campaign.id,
+      generationId: 'dry_generation',
+      plan,
+      ownedReferencesById,
+      slotIdsByOrdinal: drySlotIds,
+      workerProfile,
+      workerSimulated: this.workerSimulated,
+      admittedAt: this.now().toISOString(),
+    });
+
+    const activeJobs = await tx.findActiveJobs(campaign.id);
+    if (activeJobs.some((job) => job.operation === 'ANALYSIS' || job.operation === 'CAMPAIGN')) {
+      throw new DesignDomainError(
+        'DESIGN_JOB_ACTIVE',
+        'An active analysis or campaign generation job already exists.',
+      );
+    }
+
+    return {
+      confirmedPlan: plan,
+      approvedProfile,
+      visualProfile,
+      ownedReferencesById,
+      requiredMediaIds,
+      eligibilityDigest: plan.compatibilityDigest,
+    };
+  }
+
+  async generateDesignAdaptiveCampaign(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: GenerateDesignAdaptiveCampaignInput,
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest(input);
+    const existingCampaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!existingCampaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existingCampaign.projectId);
+
+    // Check idempotency replay BEFORE touching worker or blobs so replays succeed fast & cleanly
+    const replayCheck = await this.store.transaction(async (tx) => {
+      const campaign = await tx.findOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      return checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_GENERATE',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+    });
+    if (replayCheck) {
+      return replayCheck;
+    }
+
+    const workerProfile = await this.resolveAdmissionWorkerProfile();
+
+    const preflight = await this.store.transaction(async (tx) => {
+      const campaign = await tx.findOwnedCampaign(ownerUserId, campaignId);
+      if (!campaign) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_GENERATE',
+        campaignId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return { kind: 'replay' as const, accepted: replay };
+
+      const checked = await this.validateAdaptiveGenerationPreconditions(
+        tx,
+        ownerUserId,
+        campaign,
+        input,
+        readyMedia,
+        workerProfile,
+      );
+      return {
+        kind: 'proceed' as const,
+        campaign,
+        requiredMediaIds: checked.requiredMediaIds,
+      };
+    });
+
+    if (preflight.kind === 'replay') {
+      return preflight.accepted;
+    }
+
+    // Prepare ONLY the verified product references actually bound by the confirmed plan
+    const prepared = await this.prepareReferenceDerivatives(
+      ownerUserId,
+      preflight.campaign.projectId,
+      preflight.requiredMediaIds,
+      preflight.campaign.primaryMediaId,
+    );
+
+    try {
+      return await this.store.transaction(async (tx) => {
+        const campaign = await tx.lockOwnedCampaign(ownerUserId, campaignId);
+        if (!campaign) {
+          throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+        }
+
+        const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+          tx,
+          ownerUserId,
+          'ADAPTIVE_GENERATE',
+          campaignId,
+          idempotencyKey,
+          requestDigest,
+        );
+        if (replay) {
+          await this.cleanupPreparedBlobs(prepared);
+          return replay;
+        }
+
+        const {
+          confirmedPlan,
+          approvedProfile,
+          visualProfile,
+          ownedReferencesById,
+          requiredMediaIds,
+          eligibilityDigest: compatDigest,
+        } = await this.validateAdaptiveGenerationPreconditions(
+          tx,
+          ownerUserId,
+          campaign,
+          input,
+          readyMedia,
+          workerProfile,
+        );
+
+        if (
+          prepared.length !== requiredMediaIds.length
+          || prepared.some((item, idx) => item.media.id !== requiredMediaIds[idx])
+        ) {
+          throw new DesignDomainError(
+            'DESIGN_ANALYSIS_STALE',
+            'Confirmed plan references changed during generation admission.',
+          );
+        }
+
+        const now = this.now();
+        const generationId = randomUUID();
+        const jobId = randomUUID();
+        const generationNo = await tx.nextGenerationNo(campaign.id);
+
+        const slotIdsByOrdinal = new Map<number, string>();
+        confirmedPlan.imagePlans.forEach((_, idx) => {
+          slotIdsByOrdinal.set(idx + 1, randomUUID());
+        });
+
+        const { snapshot, planEnvelope } = buildAdaptiveExecutionSnapshot({
+          campaignId: campaign.id,
+          generationId,
+          plan: confirmedPlan,
+          ownedReferencesById,
+          slotIdsByOrdinal,
+          workerProfile,
+          workerSimulated: this.workerSimulated,
+          admittedAt: now.toISOString(),
+        });
+
+        const contextWithoutDigest: Omit<DesignCreativeContext, 'snapshotDigest'> = {
+          generationId,
+          profile: approvedProfile,
+          visualProfileId: visualProfile.id,
+          visualFacts: visualProfile.visualFacts,
+          approvedFacts: visualProfile.approvedFacts,
+          settings: toWireSettings({
+            ...campaign.settings,
+            requestedRoles: snapshot.images.map((img) => img.storageSlotRole),
+            includeContent: false,
+          }),
+        };
+        const snapDigest = snapshotDigest(contextWithoutDigest);
+        const frozenContext: DesignCreativeContext = {
+          ...contextWithoutDigest,
+          snapshotDigest: snapDigest,
+        };
+
+        const frozenSettings: DesignSettings = {
+          ...campaign.settings,
+          requestedRoles: snapshot.images.map((img) => img.storageSlotRole),
+          includeContent: false,
+          adaptivePlan: undefined,
+          adaptivePlanHistory: undefined,
+        };
+
+        const generationRecord: StoredGenerationRecord = {
+          id: generationId,
+          campaignId: campaign.id,
+          generationNo,
+          revision: 1,
+          title: campaign.title,
+          settings: frozenSettings,
+          frozenContext,
+          snapshotDigest: snapDigest,
+          plan: planEnvelope,
+          planDigest: confirmedPlan.planDigest!,
+          eligibilityDigest: compatDigest,
+          acceptedFallbacks: [],
+          initialOutcome: null,
+          // S3-P01: Adaptive image generation executes confirmed visual plans only (zero marketing copy LLM calls)
+          contentStatus: 'DISABLED',
+          createdAt: now,
+          updatedAt: now,
+        };
+        await tx.insertGeneration(generationRecord);
+
+        const slots: StoredSlotRecord[] = snapshot.images.map((img) => ({
+          id: img.slotId,
+          generationId,
+          ordinal: img.ordinal,
+          requestedRole: img.storageSlotRole,
+          effectiveRole: img.storageSlotRole,
+          revision: 1,
+          jobState: 'QUEUED',
+          currentVersionId: null,
+          candidateVersionId: null,
+          createdAt: now,
+          updatedAt: now,
+        }));
+        await tx.insertSlots(slots);
+
+        await this.persistPinnedDerivatives(
+          tx,
+          'GENERATION',
+          generationId,
+          campaign.projectId,
+          ownerUserId,
+          prepared,
+          now,
+        );
+
+        const job: StoredJobRecord = {
+          id: jobId,
+          campaignId: campaign.id,
+          generationId,
+          slotId: null,
+          operation: 'CAMPAIGN',
+          state: 'QUEUED',
+          stage: null,
+          attempt: 0,
+          maxAttempts: 3,
+          revision: 1,
+          simulated: this.workerSimulated,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          nextRunAt: null,
+          resultAnalysisId: null,
+          resultVersionId: null,
+          errorCode: null,
+          errorMessage: null,
+          errorRetryable: null,
+          requestId: null,
+          createdAt: now,
+          updatedAt: now,
+          startedAt: null,
+          completedAt: null,
+        };
+        const inserted = await tx.insertJob(job);
+
+        const accepted: DesignAcceptedView = {
+          campaignId: campaign.id,
+          jobId,
+          generationId,
+          statusUrl: acceptedUrl(jobId),
+          simulated: inserted?.simulated ?? job.simulated,
+        };
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'ADAPTIVE_GENERATE',
+          targetId: campaignId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 202,
+          responseBody: accepted,
+          locationHeader: accepted.statusUrl,
+          createdAt: now,
+        });
+        return accepted;
+      });
+    } catch (error) {
+      await this.cleanupPreparedBlobs(prepared);
+      throw error;
+    }
+  }
+
+  private async extractEvidenceAttributesForGeneration(
+    reader: Pick<DesignGenerationStore, 'findVisualProfileById' | 'findAnalysisById'>,
+    campaignId: string,
+    generation: StoredGenerationRecord,
+  ): Promise<readonly EvidenceAttributeInput[]> {
+    const attributes: EvidenceAttributeInput[] = [];
+    const visualProfile = await reader.findVisualProfileById(generation.frozenContext.visualProfileId);
+    const analysis = visualProfile
+      ? await reader.findAnalysisById(campaignId, visualProfile.analysisId)
+      : undefined;
+
+    const decisionByField = new Map<string, 'CONFIRM' | 'EDIT' | 'REJECT'>();
+    for (const raw of visualProfile?.decisions ?? []) {
+      const field = typeof raw.field === 'string' ? raw.field : null;
+      const action = typeof raw.action === 'string' ? raw.action : null;
+      if (field && (action === 'CONFIRM' || action === 'EDIT' || action === 'REJECT')) {
+        decisionByField.set(field, action);
+      }
+    }
+
+    if (analysis?.intelligence?.visualDna?.observations) {
+      for (const obs of analysis.intelligence.visualDna.observations) {
+        const linkedDecision = obs.linkedFactId ? decisionByField.get(obs.linkedFactId) : undefined;
+        attributes.push({
+          id: obs.id,
+          ...(obs.linkedFactId ? { factId: obs.linkedFactId } : {}),
+          group: obs.group,
+          attribute: obs.attribute,
+          value: obs.value,
+          status: obs.status,
+          ...(linkedDecision ? { decision: linkedDecision } : {}),
+          evidenceCount: obs.evidence?.length ?? 0,
+        });
+      }
+    }
+
+    // Fallback to confirmed visual facts when Product Intelligence V2.1 observations are absent (V1 baseline campaigns).
+    if (attributes.length === 0) {
+      for (const [idx, fact] of generation.frozenContext.visualFacts.entries()) {
+        if (!fact.value || !fact.value.trim()) continue;
+        const group: EvidenceAttributeInput['group'] =
+          fact.field === 'colors'
+            ? 'color_identity'
+            : fact.field === 'label'
+              ? 'label_anatomy'
+              : fact.field === 'materials'
+                ? 'material_appearance'
+                : 'packaging_anatomy';
+        const fallbackId = `vfact-${fact.field}-${idx + 1}`;
+        attributes.push({
+          id: fallbackId,
+          factId: fallbackId,
+          group,
+          attribute: fact.field.replace(/_/g, ' '),
+          value: fact.value,
+          status: 'OBSERVED',
+          decision: 'CONFIRM',
+          evidenceCount: 1,
+        });
+      }
+    }
+
+    return attributes;
+  }
+
+  async readDesignAdaptiveGenerationExecution(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+  ): Promise<DesignAdaptiveGenerationExecutionView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const generation = await this.store.findGenerationById(campaign.id, generationId);
+    if (!generation) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const snapshot = readAdaptiveExecutionSnapshot(generation.plan);
+    if (!snapshot) {
+      throw new DesignDomainError('NOT_FOUND', 'Adaptive generation execution snapshot not found.');
+    }
+
+    const [primaryJob, slots, activeJobs, evidenceAttributes] = await Promise.all([
+      this.store.findPrimaryJobForGeneration(generation.id),
+      this.store.listSlotsByGeneration(generation.id),
+      this.store.findActiveJobs(campaign.id),
+      this.extractEvidenceAttributesForGeneration(this.store, campaign.id, generation),
+    ]);
+    if (!primaryJob) {
+      throw new DesignDomainError('NOT_FOUND', 'Primary generation job not found.');
+    }
+
+    const slotById = new Map(slots.map((s) => [s.id, s]));
+    const activeRetryJobBySlotId = new Map<string, StoredJobRecord>();
+    for (const activeJob of activeJobs) {
+      if (activeJob.operation === 'ASSET_REGEN' && activeJob.slotId && activeJob.generationId === generation.id) {
+        activeRetryJobBySlotId.set(activeJob.slotId, activeJob);
+      }
+    }
+
+    const attemptsBySlotId = new Map<string, readonly StoredAttemptRecord[]>();
+    const versionsBySlotId = new Map<string, readonly StoredAssetVersionRecord[]>();
+    await Promise.all(
+      slots.map(async (slot) => {
+        const [attemptList, versionList] = await Promise.all([
+          this.store.listAttemptsBySlot(slot.id),
+          this.store.listAssetVersionsBySlot(slot.id),
+        ]);
+        attemptsBySlotId.set(slot.id, attemptList);
+        versionsBySlotId.set(slot.id, versionList);
+      }),
+    );
+
+    const versionById = new Map<string, StoredAssetVersionRecord>();
+    const assetIds: string[] = [];
+    for (const list of versionsBySlotId.values()) {
+      for (const version of list) {
+        versionById.set(version.id, version);
+        assetIds.push(version.artifactAssetId);
+      }
+    }
+    const assetById = await this.store.findAssetsByIds([...new Set(assetIds)]);
+
+    const campaignJobActive = activeJobs.some((j) => j.operation === 'CAMPAIGN');
+    const items: DesignAdaptiveGenerationExecutionItemView[] = snapshot.images.map((img) => {
+      const slot = slotById.get(img.slotId);
+      const jobState = slot?.jobState ?? 'QUEUED';
+      const attempts = attemptsBySlotId.get(img.slotId) ?? [];
+      const slotVersions = [...(versionsBySlotId.get(img.slotId) ?? [])].sort(
+        (a, b) => a.version - b.version,
+      );
+      const latestAttempt = attempts[attempts.length - 1] ?? null;
+      const activeRetryJob = activeRetryJobBySlotId.get(img.slotId) ?? null;
+
+      const selectedVersionId = slot?.currentVersionId ?? slot?.candidateVersionId ?? null;
+      const candidateVersionId =
+        slot?.currentVersionId && slot?.candidateVersionId && slot.candidateVersionId !== slot.currentVersionId
+          ? slot.candidateVersionId
+          : null;
+      const selectedVersion = selectedVersionId ? versionById.get(selectedVersionId) : undefined;
+      const assetMeta = selectedVersion ? assetById.get(selectedVersion.artifactAssetId) : undefined;
+
+      const versionViews: DesignAdaptiveAssetVersionView[] = [];
+      for (const ver of slotVersions) {
+        const verAsset = assetById.get(ver.artifactAssetId);
+        if (!verAsset) continue;
+        const prov = (ver.provenance ?? {}) as Record<string, unknown>;
+        const targeted = prov.targetedRegeneration as TargetedRegenerationPlan | undefined;
+        const isTargeted =
+          targeted !== undefined
+          && targeted.schemaVersion === TARGETED_REGENERATION_PROVENANCE_VERSION;
+        const kind: DesignAdaptiveAssetVersionView['kind'] = !isTargeted
+          ? 'ORIGINAL'
+          : targeted.refinementIntent === 'SAME_CONCEPT_VARIATION'
+            ? 'VARIATION'
+            : 'REFINED';
+
+        versionViews.push({
+          versionId: ver.id,
+          version: ver.version,
+          kind,
+          refinementIntent: isTargeted ? targeted.refinementIntent : null,
+          interventionMode: isTargeted ? targeted.interventionMode : null,
+          compilerVersion: isTargeted ? targeted.compilerVersion : snapshot.compilerVersion,
+          promptHash: isTargeted ? targeted.compiledPromptHash : img.compiledPromptHash,
+          originalPromptHash: isTargeted ? targeted.originalPromptHash : img.compiledPromptHash,
+          seed: isTargeted ? targeted.seed : img.generationSettings.seed,
+          originalSeed: isTargeted ? targeted.originalSeed : img.generationSettings.seed,
+          sourceVersionId: isTargeted ? targeted.sourceVersionId : null,
+          userReportedIssue: isTargeted ? targeted.userReportedIssue : null,
+          reviewState: ver.reviewState,
+          isSelected: ver.id === selectedVersionId,
+          isCandidate: ver.id === candidateVersionId,
+          createdAt: ver.createdAt.toISOString(),
+          artifact: {
+            id: verAsset.id,
+            mime: verAsset.mimeType,
+            sizeBytes: verAsset.sizeBytes,
+            sha256: verAsset.sha256,
+            width: verAsset.width,
+            height: verAsset.height,
+          },
+        });
+      }
+
+      const isFailed = jobState === 'FAILED_RETRYABLE' || jobState === 'FAILED_FINAL';
+      const isSlotBusy = jobState === 'QUEUED' || jobState === 'RUNNING' || jobState === 'VERIFYING';
+      const isOutcomeUnknown = latestAttempt?.state === 'OUTCOME_UNKNOWN';
+      const canRetry = Boolean(
+        slot
+        && isFailed
+        && !isOutcomeUnknown
+        && !campaignJobActive
+        && !activeRetryJob,
+      );
+      const canRefine = Boolean(
+        slot
+        && versionViews.length > 0
+        && !isSlotBusy
+        && !isOutcomeUnknown
+        && !campaignJobActive
+        && !activeRetryJob,
+      );
+
+      const latestVersion = slotVersions[slotVersions.length - 1] ?? null;
+      const latestAttemptFailedAfterVersion = Boolean(
+        selectedVersion
+        && latestAttempt
+        && (latestAttempt.state === 'FAILED_RETRYABLE'
+          || latestAttempt.state === 'FAILED_FINAL'
+          || latestAttempt.state === 'OUTCOME_UNKNOWN')
+        && (!latestVersion || latestAttempt.attemptNo > slotVersions.length),
+      );
+
+      const lastRegenerationError =
+        latestAttemptFailedAfterVersion && latestAttempt?.errorCode
+          ? {
+              code: latestAttempt.errorCode,
+              message:
+                latestAttempt.errorCode === 'DESIGN_WORKER_OUTCOME_UNKNOWN'
+                  ? 'Chưa xác minh được kết quả phiên bản mới từ worker. Ảnh gốc vẫn được giữ nguyên.'
+                  : 'Không thể tạo phiên bản mới. Ảnh gốc vẫn được giữ nguyên và bạn có thể thử lại.',
+              retryable: latestAttempt.errorRetryable ?? (latestAttempt.state === 'FAILED_RETRYABLE'),
+            }
+          : null;
+
+      const refinementOptions = evaluateAdaptiveRefinementOptions({
+        imageSnap: img,
+        approvedProfileVersion: snapshot.approvedProfileVersion,
+        evidenceAttributes,
+      });
+
+      return {
+        imagePlanId: img.imagePlanId,
+        slotId: img.slotId,
+        slotRevision: slot?.revision ?? 1,
+        ordinal: img.ordinal,
+        subjectType: img.subjectType,
+        concept: img.concept,
+        title: img.presentation?.title ?? img.concept,
+        description: img.presentation?.description ?? img.creativeIntent,
+        compiledPromptHash: img.compiledPromptHash,
+        compiledPromptBytes: img.compiledPromptBytes,
+        referenceBindings: img.referenceBindings,
+        jobState,
+        attemptCount: attempts.length,
+        latestAttemptId: latestAttempt?.id ?? null,
+        workerRemoteId: latestAttempt?.workerRemoteId ?? null,
+        activeRetryJobId: activeRetryJob?.id ?? null,
+        outputAssetVersionId: selectedVersion?.id ?? null,
+        reviewState: selectedVersion?.reviewState ?? null,
+        artifact: assetMeta
+          ? {
+              id: assetMeta.id,
+              mime: assetMeta.mimeType,
+              sizeBytes: assetMeta.sizeBytes,
+              sha256: assetMeta.sha256,
+              width: assetMeta.width,
+              height: assetMeta.height,
+            }
+          : null,
+        error:
+          isFailed && latestAttempt?.errorCode
+            ? {
+                code: latestAttempt.errorCode,
+                message:
+                  latestAttempt.errorCode === 'DESIGN_WORKER_OUTCOME_UNKNOWN'
+                    ? 'Chưa xác minh được kết quả từ worker.'
+                    : 'Không thể tạo ảnh này. Bạn có thể thử lại riêng ảnh này.',
+                retryable: latestAttempt.errorRetryable ?? (jobState === 'FAILED_RETRYABLE'),
+              }
+            : null,
+        canRetry,
+        canRefine,
+        selectedVersionId,
+        candidateVersionId,
+        lastRegenerationError,
+        versions: versionViews,
+        refinementOptions,
+      };
+    });
+
+    const completedCount = items.filter(
+      (item) =>
+        item.jobState === 'READY'
+        || item.jobState === 'REVIEW_REQUIRED'
+        || Boolean(item.selectedVersionId),
+    ).length;
+    const failedCount = items.filter(
+      (item) => (item.jobState === 'FAILED_RETRYABLE' || item.jobState === 'FAILED_FINAL') && !item.selectedVersionId,
+    ).length;
+    const cancelledCount = items.filter((item) => item.jobState === 'CANCELLED').length;
+    const pendingCount = items.filter(
+      (item) => item.jobState === 'QUEUED' || item.jobState === 'RUNNING' || item.jobState === 'VERIFYING',
+    ).length;
+    const effectiveJobState =
+      activeRetryJobBySlotId.size > 0
+        ? 'RUNNING'
+        : completedCount === items.length && failedCount === 0 && primaryJob.state === 'FAILED_RETRYABLE'
+          ? 'SUCCEEDED'
+          : primaryJob.state;
+    const liveOutcome = aggregateCampaignOutcome({
+      cancelledRun: primaryJob.state === 'CANCELLED',
+      slots: slots.map((slot) => ({
+        jobState: slot.jobState,
+        hasApprovedVersion: slot.currentVersionId !== null,
+      })),
+      contentStatus: generation.contentStatus,
+    });
+
+    return {
+      schemaVersion: 'adaptive-execution-view.v1',
+      campaignId: campaign.id,
+      generationId: generation.id,
+      jobId: primaryJob.id,
+      jobState: effectiveJobState,
+      planId: snapshot.planId,
+      planRevision: snapshot.planRevision,
+      planDigest: snapshot.planDigest,
+      productProfileVersionId: snapshot.productProfileVersionId,
+      compilerVersion: snapshot.compilerVersion,
+      themeId: snapshot.themeId,
+      aspectRatio: snapshot.aspectRatio,
+      width: snapshot.width,
+      height: snapshot.height,
+      workerProfileId: snapshot.workerProfileId,
+      simulated: primaryJob.simulated,
+      outcome: liveOutcome,
+      admittedAt: snapshot.admittedAt,
+      progress: {
+        total: items.length,
+        completed: completedCount,
+        failed: failedCount,
+        cancelled: cancelledCount,
+        pending: pendingCount,
+      },
+      items,
+    };
+  }
+
+  async refineDesignAdaptiveAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveAssetRefineInput,
+  ): Promise<DesignAcceptedView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({
+      expectedSlotRevision: input.expectedSlotRevision,
+      refinementIntent: input.refinementIntent,
+      sourceOutputAssetVersionId: input.sourceOutputAssetVersionId ?? null,
+      userReportedIssue: input.userReportedIssue ?? null,
+    });
+
+    return this.store.transaction(async (tx) => {
+      const slot = await tx.lockOwnedSlot(ownerUserId, campaignId, generationId, slotId);
+      if (!slot) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const replay = await checkIdempotencyReplay<DesignAcceptedView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_ASSET_REFINE',
+        slotId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (replay) return replay;
+
+      if (input.expectedSlotRevision !== slot.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision does not match the current revision.',
+        );
+      }
+
+      const activeJobs = await tx.findActiveJobs(campaignId);
+      if (
+        !REGENERABLE_SLOT_STATES.includes(slot.jobState)
+        || activeJobs.some(
+          (job) => job.operation === 'CAMPAIGN' || (job.operation === 'ASSET_REGEN' && job.slotId === slot.id),
+        )
+      ) {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is already modifying this image or campaign.',
+        );
+      }
+
+      const generation = await tx.findGenerationById(campaignId, generationId);
+      const snapshot = generation ? readAdaptiveExecutionSnapshot(generation.plan) : null;
+      const imageSnap = snapshot?.images.find((img) => img.slotId === slot.id) ?? null;
+      if (!generation || !snapshot || !imageSnap) {
+        throw new DesignDomainError(
+          'DESIGN_ARTIFACT_NOT_ELIGIBLE',
+          'Adaptive execution snapshot is unavailable for targeted regeneration.',
+        );
+      }
+
+      const [existingVersions, existingAttempts, evidenceAttributes] = await Promise.all([
+        tx.listAssetVersionsBySlot(slot.id),
+        tx.listAttemptsBySlot(slot.id),
+        this.extractEvidenceAttributesForGeneration(tx, campaignId, generation),
+      ]);
+
+      const sourceVersionId =
+        input.sourceOutputAssetVersionId
+        ?? slot.currentVersionId
+        ?? slot.candidateVersionId;
+      if (!sourceVersionId || !existingVersions.some((v) => v.id === sourceVersionId)) {
+        throw new DesignDomainError(
+          'NOT_FOUND',
+          'Source output asset version was not found on this slot.',
+        );
+      }
+
+      const existingAttemptSeeds: number[] = [];
+      for (const att of existingAttempts) {
+        const seedFromSpec = att.compiledSpec?.inference?.seed;
+        if (typeof seedFromSpec === 'number') existingAttemptSeeds.push(seedFromSpec);
+        const provSeed = (att.provenance?.targetedRegeneration as TargetedRegenerationPlan | undefined)?.seed;
+        if (typeof provSeed === 'number') existingAttemptSeeds.push(provSeed);
+      }
+
+      // Enforces ONE intervention, applicability guard, and 2800-byte budget before mutating any state.
+      const { plan: targetedPlan } = buildTargetedRegenerationPlan({
+        imageSnap,
+        refinementIntent: input.refinementIntent,
+        sourceVersionId,
+        approvedProfileVersion: snapshot.approvedProfileVersion,
+        evidenceAttributes,
+        existingAttemptSeeds,
+        userReportedIssue: input.userReportedIssue,
+      });
+
+      const now = this.now();
+      // Preserve existing visible version in currentVersionId so the original image stays visible
+      // during regeneration AND remains intact if the regeneration fails.
+      const preservedCurrentVersionId = slot.currentVersionId ?? slot.candidateVersionId ?? sourceVersionId;
+      const updated = await tx.updateSlotState({
+        slotId: slot.id,
+        expectedRevision: slot.revision,
+        jobState: 'QUEUED',
+        currentVersionId: preservedCurrentVersionId,
+        candidateVersionId: null,
+        updatedAt: now,
+      });
+      if (!updated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision changed concurrently.',
+        );
+      }
+
+      const jobId = randomUUID();
+      const job: StoredJobRecord = {
+        id: jobId,
+        campaignId,
+        generationId,
+        slotId: slot.id,
+        operation: 'ASSET_REGEN',
+        state: 'QUEUED',
+        stage: null,
+        attempt: 0,
+        maxAttempts: 2,
+        revision: 1,
+        simulated: this.workerSimulated,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        nextRunAt: null,
+        resultAnalysisId: null,
+        resultVersionId: null,
+        errorCode: null,
+        errorMessage: null,
+        errorRetryable: null,
+        requestId: null,
+        createdAt: now,
+        updatedAt: now,
+        startedAt: null,
+        completedAt: null,
+      };
+      const inserted = await tx.insertJob(job);
+
+      // Persist the immutable targeted regeneration plan in a QUEUED attempt row (zero DB migrations).
+      await tx.insertAttempt({
+        id: randomUUID(),
+        slotId: slot.id,
+        jobId,
+        attemptNo: existingAttempts.length + 1,
+        state: 'QUEUED',
+        specDigest: null,
+        requestDigest: null,
+        compiledSpec: null,
+        workerEpoch: null,
+        workerRemoteId: null,
+        stagedRefs: null,
+        receiptExpiresAt: null,
+        downloadExpiresAt: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        provenance: {
+          targetedRegeneration: targetedPlan,
+        },
+        errorCode: null,
+        errorRetryable: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const accepted: DesignAcceptedView = {
+        campaignId,
+        jobId,
+        generationId,
+        statusUrl: acceptedUrl(jobId),
+        simulated: inserted?.simulated ?? job.simulated,
+      };
+      await tx.recordIdempotencyKey({
+        id: randomUUID(),
+        ownerUserId,
+        operation: 'ADAPTIVE_ASSET_REFINE',
+        targetId: slotId,
+        idempotencyKey,
+        requestDigest,
+        responseStatus: 202,
+        responseBody: accepted,
+        locationHeader: accepted.statusUrl,
+        createdAt: now,
+      });
+      return accepted;
+    });
+  }
+
+  async selectDesignAdaptiveAssetVersion(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveAssetSelectVersionInput,
+  ): Promise<DesignAdaptiveGenerationExecutionView> {
+    assertValidIdempotencyKey(idempotencyKey);
+    const requestDigest = canonicalDigest({
+      expectedSlotRevision: input.expectedSlotRevision,
+      assetVersionId: input.assetVersionId,
+      decision: input.decision,
+    });
+
+    const replay = await this.store.transaction(async (tx) => {
+      const slot = await tx.lockOwnedSlot(ownerUserId, campaignId, generationId, slotId);
+      if (!slot) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const existingReplay = await checkIdempotencyReplay<DesignAdaptiveGenerationExecutionView>(
+        tx,
+        ownerUserId,
+        'ADAPTIVE_ASSET_SELECT_VERSION',
+        slotId,
+        idempotencyKey,
+        requestDigest,
+      );
+      if (existingReplay) return existingReplay;
+
+      if (input.expectedSlotRevision !== slot.revision) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision does not match the current revision.',
+        );
+      }
+
+      if (slot.jobState === 'QUEUED' || slot.jobState === 'RUNNING' || slot.jobState === 'VERIFYING') {
+        throw new DesignDomainError(
+          'DESIGN_JOB_ACTIVE',
+          'An active job is modifying this asset slot.',
+        );
+      }
+
+      const targetVersion = await tx.findAssetVersionForSlot(slot.id, input.assetVersionId);
+      if (!targetVersion) {
+        throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+      }
+
+      const now = this.now();
+      const nextCurrentVersionId =
+        input.decision === 'USE_VERSION'
+          ? targetVersion.id
+          : (slot.currentVersionId ?? targetVersion.id);
+
+      if (input.decision === 'USE_VERSION') {
+        await tx.updateAssetVersionReview({
+          assetVersionId: targetVersion.id,
+          reviewState: 'APPROVED',
+          exportEligible: true,
+        });
+      }
+
+      const nextRevision = slot.revision + 1;
+      const slotUpdated = await tx.updateSlotState({
+        slotId: slot.id,
+        expectedRevision: slot.revision,
+        jobState: 'READY',
+        currentVersionId: nextCurrentVersionId,
+        candidateVersionId: null,
+        updatedAt: now,
+      });
+      if (!slotUpdated) {
+        throw new DesignDomainError(
+          'DESIGN_REVISION_CONFLICT',
+          'Slot revision changed concurrently.',
+        );
+      }
+
+      await tx.insertReviewEvent({
+        id: randomUUID(),
+        slotId: slot.id,
+        assetVersionId: targetVersion.id,
+        actorUserId: ownerUserId,
+        decision: input.decision === 'USE_VERSION' ? 'APPROVE' : 'REJECT',
+        slotRevisionBefore: slot.revision,
+        slotRevisionAfter: nextRevision,
+        createdAt: now,
+      });
+
+      return null;
+    });
+
+    if (replay) return replay;
+
+    const execution = await this.readDesignAdaptiveGenerationExecution(
+      ownerUserId,
+      campaignId,
+      generationId,
+    );
+
+    await this.store.transaction(async (tx) => {
+      const existing = await tx.findIdempotencyKey(
+        ownerUserId,
+        'ADAPTIVE_ASSET_SELECT_VERSION',
+        slotId,
+        idempotencyKey,
+      );
+      if (!existing) {
+        await tx.recordIdempotencyKey({
+          id: randomUUID(),
+          ownerUserId,
+          operation: 'ADAPTIVE_ASSET_SELECT_VERSION',
+          targetId: slotId,
+          idempotencyKey,
+          requestDigest,
+          responseStatus: 200,
+          responseBody: execution,
+          locationHeader: null,
+          createdAt: this.now(),
+        });
+      }
+    });
+
+    return execution;
+  }
+
   async generateDesignCampaign(
     ownerUserId: string,
     campaignId: string,
@@ -2191,6 +3351,26 @@ export class DesignCampaignService implements DesignGenerationService {
     if (!existingCampaign) {
       throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
     }
+
+    // S3-P01: Adaptive campaigns must NEVER silently fall back to legacy role-based generation.
+    // Route confirmed non-stale adaptive campaigns through the confirmed adaptive plan path;
+    // reject unconfirmed or stale adaptive campaigns explicitly.
+    if (existingCampaign.settings.configurationVersion === ADAPTIVE_CONFIGURATION_VERSION) {
+      const persistedPlan = this.readPersistedAdaptivePlan(existingCampaign.settings);
+      if (!persistedPlan || persistedPlan.status !== 'PLAN_CONFIRMED' || !persistedPlan.planDigest) {
+        throw new DesignDomainError(
+          'DESIGN_CONFIRMATION_INCOMPLETE',
+          'Confirm the adaptive campaign plan in Step 2 before generating images.',
+        );
+      }
+      return this.generateDesignAdaptiveCampaign(ownerUserId, campaignId, idempotencyKey, {
+        expectedRevision: input.expectedRevision,
+        planId: persistedPlan.planId,
+        expectedPlanRevision: persistedPlan.planRevision,
+        expectedPlanDigest: persistedPlan.planDigest,
+      });
+    }
+
     const readyMedia = await this.media.listOwnedProductMedia(ownerUserId, existingCampaign.projectId);
 
     const preflight = await this.store.transaction(async (tx) => {
@@ -3589,7 +4769,7 @@ export class DesignCampaignService implements DesignGenerationService {
       revision: generation.revision,
       outcome: liveOutcome,
       title: generation.title,
-      settings: generation.settings,
+      settings: toWireSettings(generation.settings),
       assets: slotViews,
       content: latestContent ? toContentView(latestContent) : null,
       contentStatus: generation.contentStatus,
