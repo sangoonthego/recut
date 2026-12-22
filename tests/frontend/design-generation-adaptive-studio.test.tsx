@@ -224,7 +224,7 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.getByTestId('creative-customization-summary').textContent).toBe('Có người mẫu AI');
   });
 
-  it('UX16 & SG06: shows truthful CONFIGURATION_READY panel with saved humanPresence label after save', () => {
+  it('UX16 & UI03: omits redundant CONFIGURATION_READY/S2-P02 technical banner on main page and keeps Create Plan CTA functional when no plan exists', () => {
     const { onCreateCampaignPlan } = renderStudio({
       adaptiveDirty: false,
       adaptiveConfig: {
@@ -248,14 +248,13 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
       },
     });
 
-    const readyPanel = screen.getByTestId('adaptive-plan-ready-panel');
-    expect(readyPanel.textContent).toContain('CONFIGURATION_READY');
-    expect(readyPanel.textContent).toContain('S2-P02');
-    expect(readyPanel.textContent).toContain('4 ảnh');
-    expect(readyPanel.textContent).toContain('Có người mẫu AI');
-    expect(readyPanel.textContent).toContain('Minimal warm stone');
+    // Redundant CONFIGURATION_READY / S2-P02 / technical metadata banner removed (UI03)
+    expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
+    expect(screen.queryByText(/CONFIGURATION_READY|S2-P02|adaptive-studio\.v1/i)).toBeNull();
 
-    fireEvent.click(screen.getByTestId('create-campaign-plan-button'));
+    const cta = screen.getByTestId('create-campaign-plan-button');
+    expect(cta.textContent).toContain('Tạo kế hoạch cho 4 ảnh');
+    fireEvent.click(cta);
     expect(onCreateCampaignPlan).toHaveBeenCalledTimes(1);
   });
 
@@ -289,7 +288,7 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
   });
 
-  it('PI01–PI16: CreativePromptInspectorDialog opens on selected image & tab, displays exact prompt, copies verbatim, shows bound reference thumbnails & compiler metadata, navigates 1..N images, and triggers zero AI calls', async () => {
+  it('UI01–UI15, PI01–PI06 & RG01: replaces inline plan cards with compact summary, opens unified 2-tab Master-Detail dialog, hides technical metadata, preserves exact prompt copy, and supports explicit confirmation', async () => {
     const onConfirmAdaptivePlan = vi.fn();
     const onRunAdaptivePlanner = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -300,93 +299,325 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
 
     const exactPrompt1 = 'Botanical Editorial skincare advertising photograph featuring Good Molecules Discoloration Correcting Serum.\n\nPreserve original amber glass bottle and yellow label.';
     const exactPrompt2 = 'Botanical Editorial beauty portrait featuring synthetic adult female model holding Good Molecules Discoloration Correcting Serum beside cheek.';
+    const originalPlanDigest = 'a'.repeat(64);
+    const planPayload = {
+      campaignId: 'dc_1',
+      draftRevision: 5,
+      status: 'PLAN_REVIEW' as const,
+      compatibilityStatus: 'CURRENT' as const,
+      staleReasons: [],
+      planId: 'plan_1',
+      planRevision: 1,
+      planDigest: originalPlanDigest,
+      trustedContextVersion: 'adaptive-planning-context.v1',
+      plannerPromptVersion: 'adaptive_campaign_planner_v1',
+      compilerVersion: 'design-image-compiler.v3-adaptive',
+      configurationSnapshot: null,
+      artDirection: {
+        concept: 'Botanical Ritual — Good Molecules Serum',
+        narrative: 'A cohesive natural skincare campaign in warm daylight.',
+        visualStrategy: 'Organic editorial photography with subtle foliage shadows.',
+        paletteInterpretation: 'Warm linen and sunlit plaster.',
+        atmosphere: 'Natural, organic, refined daylight',
+        productStrategy: 'Preserve original amber bottle and yellow label.',
+      },
+      imagePlans: [
+        {
+          id: 'image-01',
+          concept: 'Botanical Signature Hero',
+          creativeIntent: 'Establish brand anchor.',
+          subjectType: 'PRODUCT_ONLY' as const,
+          scene: 'Amber serum bottle upright on warm linen with soft leaf shadows.',
+          productPlacement: 'Dominant foreground.',
+          camera: 'Eye-level three-quarter view',
+          composition: 'Asymmetric still life',
+          lighting: 'Soft directional morning daylight',
+          referenceIntent: 'Front label and bottle silhouette',
+        },
+        {
+          id: 'image-02',
+          concept: 'Beauty Editorial Portrait',
+          creativeIntent: 'Aspirational human connection.',
+          subjectType: 'HUMAN_MODEL' as const,
+          scene: 'Synthetic adult female model holding serum bottle beside cheek.',
+          productPlacement: 'Prominent beside face.',
+          camera: '85mm beauty portrait',
+          composition: 'Editorial asymmetric balance',
+          lighting: 'Warm natural window light',
+          humanInteraction: 'Model holds bottle lightly with fingers clear of label.',
+          referenceIntent: 'Front label and natural scale',
+        },
+      ],
+      compiledPrompts: [
+        {
+          imageId: 'image-01',
+          prompt: exactPrompt1,
+          promptBytes: new TextEncoder().encode(exactPrompt1).length,
+          referenceBindings: [{ slot: 1, mediaId: 'ref_1', sha256: 'a'.repeat(64), role: 'FRONT', rationale: 'Primary product identity anchor' }],
+          trace: {
+            maxPromptBytes: 2800,
+            finalPromptBytes: new TextEncoder().encode(exactPrompt1).length,
+            budgetStatus: 'WITHIN_BUDGET',
+            includedSectionIds: ['product_identity', 'locked_fidelity', 'safety_constraints'],
+            omittedSectionIds: [],
+            compressedSectionIds: [],
+          },
+        },
+        {
+          imageId: 'image-02',
+          prompt: exactPrompt2,
+          promptBytes: new TextEncoder().encode(exactPrompt2).length,
+          referenceBindings: [{ slot: 1, mediaId: 'ref_1', sha256: 'a'.repeat(64), role: 'FRONT', rationale: 'Product-only reference for human model scene' }],
+          trace: {
+            maxPromptBytes: 2800,
+            finalPromptBytes: new TextEncoder().encode(exactPrompt2).length,
+            budgetStatus: 'WITHIN_BUDGET',
+            includedSectionIds: ['product_identity', 'subject_human_model', 'locked_fidelity'],
+            omittedSectionIds: [],
+            compressedSectionIds: [],
+          },
+        },
+      ],
+      referenceRankings: [
+        { imageId: 'image-01', uncertaintyNote: null },
+        { imageId: 'image-02', uncertaintyNote: 'Human subject described via prompt text.' },
+      ],
+      validationTrace: { valid: true },
+      telemetry: null,
+      errorCode: null,
+      errorMessage: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+      confirmedAt: null,
+      historyCount: 0,
+    };
 
     renderStudio({
       adaptiveDirty: false,
       onRunAdaptivePlanner,
       onConfirmAdaptivePlan,
+      adaptivePlan: planPayload,
+    });
+
+    // UI01-UI03: Inline Image Plan cards & enum/technical text are removed; compact summary is rendered
+    expect(screen.queryByTestId('adaptive-image-plan-list')).toBeNull();
+    expect(screen.queryByTestId('adaptive-image-plan-card-image-01')).toBeNull();
+    const summaryCard = screen.getByTestId('adaptive-plan-summary-card');
+    expect(summaryCard.textContent).toContain('Kế hoạch sáng tạo');
+    expect(summaryCard.textContent).toContain('Cảm hứng thiên nhiên · 2 ý tưởng');
+    expect(screen.getByTestId('adaptive-plan-status-badge').textContent).toBe('Chờ xác nhận');
+    expect(summaryCard.textContent).not.toMatch(/PLAN_REVIEW|PLAN_CONFIRMED|plan rev|image-01|bytes|compiler/i);
+
+    // UI06-UI08: Single action opens centered Master-Detail Campaign Plan Dialog
+    expect(screen.queryByTestId('creative-prompt-inspector-dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId('open-campaign-plan-dialog'));
+    const dialog = screen.getByTestId('creative-prompt-inspector-dialog');
+    expect(dialog).toBeTruthy();
+
+    // W4: Left nav contains only number, concept title, and subject label (no camera/bytes/IDs)
+    const nav1 = screen.getByTestId('inspector-nav-image-01');
+    const nav2 = screen.getByTestId('inspector-nav-image-02');
+    expect(nav1.textContent).toContain('01');
+    expect(nav1.textContent).toContain('Botanical Signature Hero');
+    expect(nav1.textContent).toContain('Chỉ sản phẩm');
+    expect(nav1.textContent).not.toMatch(/image-01|bytes|Eye-level/i);
+
+    // UI09-UI10: Exactly 2 tabs (Ý tưởng | Prompt); Technical tab & technical metadata absent
+    expect(screen.getByTestId('inspector-tab-concept').textContent).toBe('Ý tưởng');
+    expect(screen.getByTestId('inspector-tab-prompt').textContent).toBe('Prompt');
+    expect(screen.queryByTestId('inspector-tab-technical')).toBeNull();
+    expect(screen.queryByText(/Kỹ thuật|design-image-compiler|flux3|bytes UTF-8|WITHIN_BUDGET/i)).toBeNull();
+
+    // W6: Default Concept tab renders 4 grouped creative attributes
+    const conceptPanel = screen.getByTestId('inspector-panel-concept');
+    expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Botanical Signature Hero');
+    expect(conceptPanel.textContent).toContain('Bối cảnh');
+    expect(conceptPanel.textContent).toContain('Bố cục');
+    expect(conceptPanel.textContent).toContain('Góc máy');
+    expect(conceptPanel.textContent).toContain('Ánh sáng');
+    expect(conceptPanel.textContent).toContain('Amber serum bottle upright on warm linen');
+
+    // UI07: Selecting image 2 updates detail panel in place without closing dialog
+    fireEvent.click(nav2);
+    expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Beauty Editorial Portrait');
+    expect(screen.getByTestId('inspector-subject-label').textContent).toContain('Người mẫu AI');
+    expect(screen.getByTestId('inspector-panel-concept').textContent).toContain('Model holds bottle lightly');
+
+    // W7 & PI01-PI06: Prompt tab displays exact verbatim persisted prompt, copies exact string, triggers zero AI calls
+    const promptTab = screen.getByTestId('inspector-tab-prompt');
+    fireEvent.mouseDown(promptTab);
+    fireEvent.click(promptTab);
+    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactPrompt2);
+    expect(screen.queryByTestId('inspector-prompt-bytes')).toBeNull();
+    fireEvent.click(screen.getByTestId('inspector-copy-prompt'));
+    expect(writeText).toHaveBeenCalledWith(exactPrompt2);
+
+    // Switch back to image 1 on Prompt tab and verify exact prompt 1
+    fireEvent.click(nav1);
+    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactPrompt1);
+    expect(onRunAdaptivePlanner).toHaveBeenCalledTimes(0);
+    expect(planPayload.planDigest).toBe(originalPlanDigest);
+    expect(planPayload.planRevision).toBe(1);
+
+    // RG01: Explicit confirmation works inside dialog
+    const confirmBtn = screen.getByTestId('confirm-adaptive-plan-button');
+    expect(confirmBtn).not.toBeDisabled();
+    fireEvent.click(confirmBtn);
+    expect(onConfirmAdaptivePlan).toHaveBeenCalledTimes(1);
+
+    // Close dialog via Đóng button
+    fireEvent.click(screen.getByTestId('close-campaign-plan-dialog'));
+    expect(screen.queryByTestId('creative-prompt-inspector-dialog')).toBeNull();
+  });
+
+  it('UI05, RG02 & W9: reflects PLAN_CONFIRMED and STALE states truthfully without redundant Create Plan CTAs', () => {
+    const basePlan = {
+      campaignId: 'dc_1',
+      draftRevision: 6,
+      status: 'PLAN_CONFIRMED' as const,
+      compatibilityStatus: 'CURRENT' as const,
+      staleReasons: [],
+      planId: 'plan_2',
+      planRevision: 1,
+      planDigest: 'b'.repeat(64),
+      trustedContextVersion: 'adaptive-planning-context.v1',
+      plannerPromptVersion: 'adaptive_campaign_planner_v1',
+      compilerVersion: 'design-image-compiler.v3-adaptive',
+      configurationSnapshot: null,
+      artDirection: null,
+      imagePlans: [
+        {
+          id: 'image-01',
+          concept: 'Champagne Silk Portrait',
+          creativeIntent: 'Hero luxury shot.',
+          subjectType: 'HUMAN_MODEL' as const,
+          scene: 'Champagne silk backdrop.',
+          productPlacement: 'Center.',
+          camera: '50mm prime',
+          composition: 'Hero center',
+          lighting: 'Warm directional key',
+          referenceIntent: 'Front label',
+        },
+      ],
+      compiledPrompts: [{ imageId: 'image-01', prompt: 'Full prompt text', promptBytes: 16 }],
+      referenceRankings: [],
+      validationTrace: { valid: true },
+      telemetry: null,
+      errorCode: null,
+      errorMessage: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+      confirmedAt: NOW,
+      historyCount: 0,
+    };
+
+    renderStudio({
+      adaptiveDirty: false,
+      adaptivePlan: basePlan,
+      onRunAdaptivePlanner: vi.fn(),
+      onConfirmAdaptivePlan: vi.fn(),
+    });
+
+    // Confirmed plan shows single human-readable status and hides Create Plan CTA
+    expect(screen.getByTestId('adaptive-plan-status-badge').textContent).toBe('Đã xác nhận');
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
+
+    // Open dialog: confirmed plan shows Đã xác nhận, hides Confirm CTA, keeps Thử ý tưởng khác secondary with inline confirmation
+    fireEvent.click(screen.getByTestId('open-campaign-plan-dialog'));
+    expect(screen.getByTestId('dialog-plan-status').textContent).toBe('Đã xác nhận');
+    expect(screen.queryByTestId('confirm-adaptive-plan-button')).toBeNull();
+    const tryOtherBtn = screen.getByTestId('try-another-idea-button');
+    expect(tryOtherBtn.textContent).toContain('Thử ý tưởng khác');
+    fireEvent.click(tryOtherBtn);
+    expect(screen.getByTestId('try-another-idea-confirm-bar').textContent).toContain(
+      'AI sẽ đề xuất bộ ý tưởng mới dựa trên cấu hình hiện tại.',
+    );
+
+    cleanup();
+
+    // Stale plan shows Cần cập nhật, surfaces Tạo lại kế hoạch CTA + stale guidance, and blocks confirmation inside dialog
+    renderStudio({
+      adaptiveDirty: false,
+      adaptivePlan: { ...basePlan, status: 'PLAN_REVIEW', compatibilityStatus: 'STALE', confirmedAt: null },
+      onRunAdaptivePlanner: vi.fn(),
+      onConfirmAdaptivePlan: vi.fn(),
+    });
+
+    expect(screen.getByTestId('adaptive-plan-status-badge').textContent).toBe('Cần cập nhật');
+    expect(screen.getByTestId('stale-plan-guidance').textContent).toContain(
+      'Bạn đã thay đổi cấu hình. Hãy tạo lại kế hoạch để cập nhật ý tưởng cho bộ ảnh.',
+    );
+    expect(screen.getByTestId('create-campaign-plan-button').textContent).toContain('Tạo lại kế hoạch');
+    fireEvent.click(screen.getByTestId('open-campaign-plan-dialog'));
+    expect(screen.getByTestId('inspector-stale-notice')).toBeTruthy();
+    expect(screen.queryByTestId('confirm-adaptive-plan-button')).toBeNull();
+    expect(screen.getByTestId('rerun-adaptive-planner-button').textContent).toContain('Tạo lại kế hoạch');
+  });
+
+  it('PL01–PL03 & LC01–LC04 & PI01–PI04: decouples palette card from image height, renders Vietnamese bilingual presentation & prompt switcher, copies exact original prompt, and preserves historical fallback', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const onRunAdaptivePlanner = vi.fn();
+
+    const exactOriginalPrompt =
+      'Sculptural Luxury skincare advertising photograph featuring Good Molecules Discoloration Correcting Serum.';
+    const viInterpretation =
+      'Sản phẩm chủ đạo: Ảnh quảng cáo phong cách Sang trọng nghệ thuật cho Good Molecules Discoloration Correcting Serum.\n\nBảo toàn nhận diện & bao bì gốc: Giữ nguyên nhãn vàng và ống nhỏ giọt trắng.';
+
+    renderStudio({
+      adaptiveDirty: false,
+      onRunAdaptivePlanner,
+      onConfirmAdaptivePlan: vi.fn(),
       adaptivePlan: {
         campaignId: 'dc_1',
-        draftRevision: 5,
+        draftRevision: 7,
         status: 'PLAN_REVIEW',
         compatibilityStatus: 'CURRENT',
         staleReasons: [],
-        planId: 'plan_1',
+        planId: 'plan_bi_1',
         planRevision: 1,
-        planDigest: 'a'.repeat(64),
+        planDigest: 'c'.repeat(64),
         trustedContextVersion: 'adaptive-planning-context.v1',
-        plannerPromptVersion: 'adaptive_campaign_planner_v1',
-        compilerVersion: 'design-image-compiler.v3-adaptive',
+        plannerPromptVersion: 'adaptive_campaign_planner_v2',
+        compilerVersion: 'design-image-compiler.v3.1-bilingual',
         configurationSnapshot: null,
-        artDirection: {
-          concept: 'Botanical Ritual — Good Molecules Serum',
-          narrative: 'A cohesive natural skincare campaign in warm daylight.',
-          visualStrategy: 'Organic editorial photography with subtle foliage shadows.',
-          paletteInterpretation: 'Warm linen and sunlit plaster.',
-          atmosphere: 'Natural, organic, refined daylight',
-          productStrategy: 'Preserve original amber bottle and yellow label.',
-        },
+        artDirection: null,
         imagePlans: [
           {
             id: 'image-01',
-            concept: 'Botanical Signature Hero',
-            creativeIntent: 'Establish brand anchor.',
-            subjectType: 'PRODUCT_ONLY',
-            scene: 'Amber serum bottle upright on warm linen with soft leaf shadows.',
-            productPlacement: 'Dominant foreground',
-            camera: 'Eye-level three-quarter view',
-            composition: 'Asymmetric still life',
-            lighting: 'Soft directional morning daylight',
-            referenceIntent: 'Front label and bottle silhouette',
-          },
-          {
-            id: 'image-02',
-            concept: 'Beauty Editorial Portrait',
-            creativeIntent: 'Aspirational human connection.',
+            concept: 'Champagne Silk Portrait',
+            creativeIntent: 'Elevate product in human luxury context.',
             subjectType: 'HUMAN_MODEL',
-            scene: 'Synthetic adult female model holding serum bottle beside cheek.',
-            productPlacement: 'Prominent beside face',
-            camera: '85mm beauty portrait',
-            composition: 'Editorial asymmetric balance',
-            lighting: 'Warm natural window light',
-            humanInteraction: 'Model holds bottle lightly with fingers clear of label.',
-            referenceIntent: 'Front label and natural scale',
+            scene: 'Flowing champagne silk satin folds.',
+            productPlacement: 'Held beside cheek.',
+            camera: '50mm prime, f/2.8',
+            composition: 'Editorial portrait',
+            lighting: 'Soft directional key light',
+            humanInteraction: 'Fingertips lightly hold lower bottle.',
+            referenceIntent: 'Front label clarity',
           },
         ],
         compiledPrompts: [
           {
             imageId: 'image-01',
-            prompt: exactPrompt1,
-            promptBytes: new TextEncoder().encode(exactPrompt1).length,
-            referenceBindings: [{ slot: 1, mediaId: 'ref_1', sha256: 'a'.repeat(64), role: 'FRONT', rationale: 'Primary product identity anchor' }],
-            trace: {
-              maxPromptBytes: 2800,
-              finalPromptBytes: new TextEncoder().encode(exactPrompt1).length,
-              budgetStatus: 'WITHIN_BUDGET',
-              includedSectionIds: ['product_identity', 'locked_fidelity', 'safety_constraints'],
-              omittedSectionIds: [],
-              compressedSectionIds: [],
-            },
-          },
-          {
-            imageId: 'image-02',
-            prompt: exactPrompt2,
-            promptBytes: new TextEncoder().encode(exactPrompt2).length,
-            referenceBindings: [{ slot: 1, mediaId: 'ref_1', sha256: 'a'.repeat(64), role: 'FRONT', rationale: 'Product-only reference for human model scene' }],
-            trace: {
-              maxPromptBytes: 2800,
-              finalPromptBytes: new TextEncoder().encode(exactPrompt2).length,
-              budgetStatus: 'WITHIN_BUDGET',
-              includedSectionIds: ['product_identity', 'subject_human_model', 'locked_fidelity'],
-              omittedSectionIds: [],
-              compressedSectionIds: [],
+            prompt: exactOriginalPrompt,
+            promptBytes: exactOriginalPrompt.length,
+            promptLanguage: 'en',
+            presentation: {
+              locale: 'vi-VN',
+              title: 'Serum giữa nếp lụa champagne',
+              description: 'Người mẫu nâng niu chai serum trong không gian sang trọng.',
+              scene: 'Lụa champagne với các nếp gấp mềm mại.',
+              composition: 'Chân dung người mẫu, sản phẩm nổi bật ở tiền cảnh.',
+              camera: 'Ống kính 50mm, f/2.8, góc hơi thấp.',
+              lighting: 'Ánh sáng định hướng dịu nhẹ.',
+              humanInteraction: 'Đầu ngón tay chạm nhẹ thân chai, không che chữ nhãn.',
+              promptInterpretationKind: 'FULL_INTERPRETATION',
+              promptInterpretation: viInterpretation,
             },
           },
         ],
-        referenceRankings: [
-          { imageId: 'image-01', uncertaintyNote: null },
-          { imageId: 'image-02', uncertaintyNote: 'Human subject described via prompt text.' },
-        ],
+        referenceRankings: [],
         validationTrace: { valid: true },
         telemetry: null,
         errorCode: null,
@@ -398,50 +629,44 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
       },
     });
 
-    const panel = screen.getByTestId('adaptive-plan-review-panel');
-    expect(panel.textContent).toContain('Botanical Ritual — Good Molecules Serum');
-    expect(panel.textContent).toContain('Chờ xác nhận (PLAN_REVIEW)');
-    expect(screen.getByTestId('adaptive-image-plan-card-image-01').textContent).toContain('Chỉ sản phẩm');
-    expect(screen.getByTestId('adaptive-image-plan-card-image-02').textContent).toContain('Có người mẫu AI');
+    // PL01-PL03: Palette card decoupled from hero image height (no flex-1 / justify-between / items-stretch)
+    const grid = screen.getByTestId('moodboard-bento-grid');
+    const paletteCard = screen.getByTestId('moodboard-palette-card');
+    expect(grid.className).toContain('md:items-start');
+    expect(grid.className).not.toContain('md:items-stretch');
+    expect(paletteCard.className).toContain('self-start');
+    expect(paletteCard.className).toContain('h-auto');
+    expect(paletteCard.className).not.toContain('flex-1');
+    expect(paletteCard.className).not.toContain('justify-between');
+    const swatches = screen.getAllByTestId('palette-swatch');
+    expect(swatches.length).toBeGreaterThan(0);
+    for (const sw of swatches) {
+      expect(sw.className).toContain('h-6');
+      expect(sw.className).toContain('w-6');
+      expect(sw.className).toContain('shrink-0');
+    }
 
-    // PI01, PI03: Open detail modal on Image 1 -> defaults to Concept tab
-    expect(screen.queryByTestId('creative-prompt-inspector-dialog')).toBeNull();
-    fireEvent.click(screen.getByTestId('open-detail-image-01'));
-    expect(screen.getByTestId('creative-prompt-inspector-dialog')).toBeTruthy();
-    expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Botanical Signature Hero');
-    expect(screen.getByTestId('inspector-panel-concept').textContent).toContain('Amber serum bottle upright on warm linen');
-    expect(screen.getByTestId('inspector-prev-image')).toBeDisabled();
-    expect(screen.getByTestId('inspector-position-indicator').textContent).toBe('1 / 2');
+    // Open dialog -> Vietnamese presentation displayed by default on Concept tab
+    fireEvent.click(screen.getByTestId('open-campaign-plan-dialog'));
+    expect(screen.getByTestId('inspector-nav-image-01').textContent).toContain('Serum giữa nếp lụa champagne');
+    expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Serum giữa nếp lụa champagne');
+    expect(screen.getByTestId('inspector-panel-concept').textContent).toContain('Lụa champagne với các nếp gấp mềm mại.');
 
-    // PI09: Navigate next to Image 2 without closing modal
-    fireEvent.click(screen.getByTestId('inspector-next-image'));
-    expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Beauty Editorial Portrait');
-    expect(screen.getByTestId('inspector-next-image')).toBeDisabled();
-    expect(screen.getByTestId('inspector-position-indicator').textContent).toBe('2 / 2');
-
-    // PI08: Direct nav back to Image 1 & close modal, then open via "Xem prompt" directly on Prompt tab (PI04, PI05)
-    fireEvent.click(screen.getByTestId('inspector-nav-image-01'));
-    expect(screen.getByTestId('inspector-position-indicator').textContent).toBe('1 / 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByTestId('creative-prompt-inspector-dialog')).toBeNull();
-
-    fireEvent.click(screen.getByTestId('inspect-compiled-prompt-image-01'));
-    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactPrompt1);
+    // Prompt tab defaults to Tiếng Việt interpretation, yet Sao chép prompt gốc ALWAYS copies exact original prompt
+    const promptTab = screen.getByTestId('inspector-tab-prompt');
+    fireEvent.mouseDown(promptTab);
+    fireEvent.click(promptTab);
+    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Bản diễn giải nội dung tạo ảnh');
+    expect(screen.getByTestId('inspector-vietnamese-prompt-text').textContent).toBe(viInterpretation);
+    expect(screen.getByTestId('inspector-copy-prompt').textContent).toContain('Sao chép prompt gốc');
     fireEvent.click(screen.getByTestId('inspector-copy-prompt'));
-    expect(writeText).toHaveBeenCalledWith(exactPrompt1);
+    expect(writeText).toHaveBeenCalledWith(exactOriginalPrompt);
 
-    // PI06, PI07: Technical tab shows compiler metadata and bound product reference thumbnail
-    const techTab = screen.getByTestId('inspector-tab-technical');
-    fireEvent.mouseDown(techTab);
-    fireEvent.click(techTab);
-    expect(onRunAdaptivePlanner).toHaveBeenCalledTimes(0); // PI15: zero AI requests on inspection
-
-    // Close modal & verify explicit confirmation callback
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    const confirmBtn = screen.getByTestId('confirm-adaptive-plan-button');
-    expect(confirmBtn).not.toBeDisabled();
-    fireEvent.click(confirmBtn);
-    expect(onConfirmAdaptivePlan).toHaveBeenCalledTimes(1);
+    // Switch to Bản gốc -> exact original prompt shown, zero AI calls triggered
+    fireEvent.click(screen.getByTestId('prompt-lang-original'));
+    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Prompt gốc');
+    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactOriginalPrompt);
+    expect(onRunAdaptivePlanner).toHaveBeenCalledTimes(0);
   });
 
   it('W4: displays truthful indeterminate planning state without fake progress bars and prevents duplicate submission', () => {
@@ -452,7 +677,7 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     });
 
     const loading = screen.getByTestId('adaptive-planning-loading');
-    expect(loading.textContent).toContain('AI đang xây dựng kế hoạch sáng tạo cho bộ ảnh của bạn.');
+    expect(loading.textContent).toContain('AI đang xây dựng kế hoạch sáng tạo cho bộ ảnh của bạn');
     expect(loading.textContent).not.toMatch(/%|giây|phút/);
     expect(screen.getByTestId('create-campaign-plan-button')).toBeDisabled();
   });

@@ -22,9 +22,17 @@ import type { DesignEffectiveRole, DesignWorkerRequest } from '../../../domain/m
 export interface MockDesignWorkerOptions {
   readonly initialEpoch?: string;
   readonly failSlotRoles?: readonly DesignEffectiveRole[];
+  /** Deterministically fail any request whose UTF-8 prompt SHA-256 is listed (every attempt). */
+  readonly failPromptDigests?: readonly string[];
+  /** Deterministically fail the first submission for each listed prompt SHA-256, allowing retry to succeed. */
+  readonly failOncePromptDigests?: readonly string[];
+  /** Deterministically fail the first submission matching a 1-based ordinal (seed - 100), allowing retry to succeed. */
+  readonly failOnceOrdinals?: readonly number[];
+  readonly failPredicate?: (request: DesignWorkerRequest, submitIndex: number) => boolean;
   readonly failAfterSubmit?: boolean;
   readonly cancellationMode?: 'QUEUED' | 'COOPERATIVE' | 'NONE';
   readonly onBeforeSubmit?: (input: SubmitDesignWorkerJobInput) => Promise<void> | void;
+  readonly onAfterSubmit?: (input: SubmitDesignWorkerJobInput, receipt: DesignWorkerReceipt) => Promise<void> | void;
   readonly onBeforeRead?: (input: ReadDesignWorkerJobInput) => Promise<void> | void;
   readonly clock?: () => Date;
 }
@@ -70,6 +78,8 @@ export class MockDesignWorker implements DesignWorkerPort {
   private workerEpoch: string;
   private readonly staged = new Map<string, StagedEntry>();
   private readonly jobs = new Map<string, WorkerJobEntry>();
+  private readonly failedOnceKeys = new Set<string>();
+  private submitCount = 0;
   private readonly now: () => Date;
 
   constructor(private readonly options: MockDesignWorkerOptions = {}) {
@@ -232,9 +242,26 @@ export class MockDesignWorker implements DesignWorkerPort {
       receiptExpiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
     };
 
+    this.submitCount += 1;
+    const promptDigest = sha256Hex(input.request.prompt);
+    const derivedOrdinal = input.request.inference.seed - 100;
+    const failOnceByPrompt =
+      this.options.failOncePromptDigests?.includes(promptDigest) === true
+      && !this.failedOnceKeys.has(`prompt:${promptDigest}`);
+    if (failOnceByPrompt) this.failedOnceKeys.add(`prompt:${promptDigest}`);
+
+    const failOnceByOrdinal =
+      this.options.failOnceOrdinals?.includes(derivedOrdinal) === true
+      && !this.failedOnceKeys.has(`ord:${input.request.generationId}:${derivedOrdinal}`);
+    if (failOnceByOrdinal) this.failedOnceKeys.add(`ord:${input.request.generationId}:${derivedOrdinal}`);
+
     const shouldFail =
       this.options.failAfterSubmit === true
-      || this.options.failSlotRoles?.includes(input.request.effectiveRole) === true;
+      || this.options.failSlotRoles?.includes(input.request.effectiveRole) === true
+      || this.options.failPromptDigests?.includes(promptDigest) === true
+      || failOnceByPrompt
+      || failOnceByOrdinal
+      || this.options.failPredicate?.(input.request, this.submitCount) === true;
 
     if (shouldFail) {
       this.jobs.set(input.request.attemptId, {
@@ -245,6 +272,7 @@ export class MockDesignWorker implements DesignWorkerPort {
         state: 'FAILED',
         error: { code: 'WORKER_INFERENCE_FAILED', retryable: true },
       });
+      await this.options.onAfterSubmit?.(input, receipt);
       return receipt;
     }
 
@@ -282,6 +310,7 @@ export class MockDesignWorker implements DesignWorkerPort {
       outputBytes,
     });
 
+    await this.options.onAfterSubmit?.(input, receipt);
     return receipt;
   }
 

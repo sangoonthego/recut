@@ -7,6 +7,10 @@ export type DesignAdaptiveConfigurationInputDto = components['schemas']['DesignA
 export type DesignAdaptiveCampaignPlanDto = components['schemas']['DesignAdaptiveCampaignPlan'];
 export type DesignAdaptivePlanCreateInputDto = components['schemas']['DesignAdaptivePlanCreateInput'];
 export type DesignAdaptivePlanConfirmInputDto = components['schemas']['DesignAdaptivePlanConfirmInput'];
+export type DesignAdaptivePlanGenerateInputDto = components['schemas']['DesignAdaptivePlanGenerateInput'];
+export type DesignAdaptiveGenerationExecutionDto = components['schemas']['DesignAdaptiveGenerationExecution'];
+export type DesignAdaptiveAssetRefineInputDto = components['schemas']['DesignAdaptiveAssetRefineInput'];
+export type DesignAdaptiveAssetSelectVersionInputDto = components['schemas']['DesignAdaptiveAssetSelectVersionInput'];
 export type DesignProductIntelligenceDto = components['schemas']['DesignProductIntelligence'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
 export type DesignPatchDraftDto = components['schemas']['DesignPatchDraft'];
@@ -157,6 +161,57 @@ export async function confirmDesignAdaptivePlan(
     idempotencyKey,
     signal,
   });
+}
+
+export async function generateDesignAdaptiveCampaign(
+  campaignId: string,
+  body: DesignAdaptivePlanGenerateInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAcceptedDto> {
+  return publicClient('post', '/api/v1/design-campaigns/{campaignId}/plan/generate', {
+    params: { campaignId },
+    body,
+    idempotencyKey,
+    signal,
+  });
+}
+
+export async function readDesignAdaptiveGenerationExecution(
+  campaignId: string,
+  generationId: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveGenerationExecutionDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/execution', {
+    params: { campaignId, generationId },
+    signal,
+  });
+}
+
+export async function refineDesignAdaptiveAsset(
+  params: { campaignId: string; generationId: string; slotId: string },
+  body: DesignAdaptiveAssetRefineInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAcceptedDto> {
+  return publicClient(
+    'post',
+    '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine',
+    { params, body, idempotencyKey, signal },
+  );
+}
+
+export async function selectDesignAdaptiveAssetVersion(
+  params: { campaignId: string; generationId: string; slotId: string },
+  body: DesignAdaptiveAssetSelectVersionInputDto,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveGenerationExecutionDto> {
+  return publicClient(
+    'post',
+    '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/select-version',
+    { params, body, idempotencyKey, signal },
+  );
 }
 
 export async function readDesignProductIntelligence(

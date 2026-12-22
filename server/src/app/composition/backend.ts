@@ -285,10 +285,20 @@ export function composeBackend(
   }
 
   const creativeSetup = new CreativeSetupApplicationService(foundation, new PostgresCreativeSetupRepository(database, hasActiveScriptWork));
+  const designAllowlist = (env.RECUT_DEV_DESIGN_CAMPAIGN_ALLOWLIST ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  const devMockFailOnceOrdinals = (env.RECUT_DEV_MOCK_WORKER_FAIL_ONCE_ORDINALS ?? '')
+    .split(',')
+    .map((n) => Number.parseInt(n.trim(), 10))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 5);
   const designGeneration = composeDesignGenerationCandidate(database, {
     runtimeConfig: loadDesignRuntimeConfig(env.RECUT_DEV_DESIGN_ANALYSIS_ONLY === 'true'
       ? { ...env, RECUT_DESIGN_WORKER_MODE: 'mock' } : env),
     analysisOnly: env.RECUT_DEV_DESIGN_ANALYSIS_ONLY === 'true',
+    ...(designAllowlist.length > 0 ? { claimCampaignAllowlist: designAllowlist } : {}),
+    ...(devMockFailOnceOrdinals.length > 0 ? { mockWorkerFailOnceOrdinals: devMockFailOnceOrdinals } : {}),
     ai: new DesignAiBaselineAdapter({ clock: clockFn }),
     wrapAi: base => withManagedDesign(base, connections, managedTransport),
     aiCache: new DesignAiDigestCache(),

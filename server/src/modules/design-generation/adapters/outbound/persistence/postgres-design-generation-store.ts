@@ -173,7 +173,8 @@ function mapCampaignRow(
 function mapAnalysisRow(row: typeof designAnalyses.$inferSelect): StoredAnalysisRecord {
   const rawEvidence = asObject(row.invocationEvidenceJson);
   const rawIntelligence = rawEvidence.productIntelligence;
-  const { productIntelligence: _omitted, ...cleanEvidence } = rawEvidence;
+  const cleanEvidence: Record<string, unknown> = { ...rawEvidence };
+  delete cleanEvidence.productIntelligence;
   const intelligence =
     rawIntelligence
     && typeof rawIntelligence === 'object'
@@ -434,6 +435,7 @@ class SqlDesignGenerationQueries {
     protected readonly executor: Executor,
     private readonly analysisOnly = false,
     protected readonly softDeleteReady: () => Promise<boolean> = () => Promise.resolve(false),
+    private readonly allowedCampaignIds?: readonly string[],
   ) {}
 
   async findCampaignByProject(ownerUserId: string, projectId: string): Promise<StoredCampaignRecord | undefined> {
@@ -919,6 +921,9 @@ class SqlDesignGenerationQueries {
           isNotNull(designJobs.leaseExpiresAt),
           lte(designJobs.leaseExpiresAt, now),
           this.analysisOnly ? eq(designJobs.operation, 'ANALYSIS') : undefined,
+          this.allowedCampaignIds && this.allowedCampaignIds.length > 0
+            ? inArray(designJobs.campaignId, [...this.allowedCampaignIds])
+            : undefined,
         ),
       )
       .orderBy(asc(designJobs.createdAt));
@@ -1900,8 +1905,9 @@ export class PostgresDesignGenerationStore
       readonly expectedAttempt?: number;
     },
     private readonly restrictClaimsToAnalysis = false,
+    private readonly claimCampaignAllowlist?: readonly string[],
   ) {
-    super(database, restrictClaimsToAnalysis, () => hasDesignCampaignSoftDeleteSchema(database));
+    super(database, restrictClaimsToAnalysis, () => hasDesignCampaignSoftDeleteSchema(database), claimCampaignAllowlist);
   }
 
   async insertPendingDesignAsset(input: {
@@ -1971,10 +1977,14 @@ export class PostgresDesignGenerationStore
     leaseExpiresAt: Date,
   ): Promise<StoredJobRecord | undefined> {
     const scope = this.analysisClaimScope;
+    const allowlist = this.claimCampaignAllowlist;
+    const allowlistFilter = allowlist && allowlist.length > 0
+      ? sql`and ${inArray(designJobs.campaignId, [...allowlist])}`
+      : sql``;
     const scopeFilter = scope ? sql`
       and ${designJobs.id} = ${scope.jobId} and ${designJobs.campaignId} = ${scope.campaignId}
       and ${designJobs.operation} = 'ANALYSIS' and ${designJobs.attempt} = ${scope.expectedAttempt ?? 0}
-    ` : this.restrictClaimsToAnalysis ? sql`and ${designJobs.operation} = 'ANALYSIS'` : sql``;
+    ` : this.restrictClaimsToAnalysis ? sql`and ${designJobs.operation} = 'ANALYSIS' ${allowlistFilter}` : allowlistFilter;
     return this.database.transaction(async (trx) => {
       const selected = await trx.execute<{ id: string; operation: DesignJobOperation }>(sql`
         select id, operation

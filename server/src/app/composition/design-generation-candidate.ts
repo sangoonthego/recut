@@ -43,6 +43,8 @@ export interface DesignGenerationCandidateOptions {
   readonly clock?: () => Date;
   readonly workerPolicy?: WorkerEligibilityPolicy;
   readonly analysisOnly?: boolean;
+  readonly claimCampaignAllowlist?: readonly string[];
+  readonly mockWorkerFailOnceOrdinals?: readonly number[];
   readonly runtimeConfig?: DesignRuntimeConfig;
   readonly workerHttp?: HttpDesignWorkerAdapterOptions;
   readonly providerKeyResolver?: Pick<ProviderKeyResolver, 'resolve'>;
@@ -115,7 +117,12 @@ function resolveBaseWorker(options: DesignGenerationCandidateOptions): DesignWor
       allowLoopbackHttp: httpCfg.allowLoopbackHttp,
     });
   }
-  return new MockDesignWorker({ clock: options.clock });
+  return new MockDesignWorker({
+    clock: options.clock,
+    ...(options.mockWorkerFailOnceOrdinals && options.mockWorkerFailOnceOrdinals.length > 0
+      ? { failOnceOrdinals: options.mockWorkerFailOnceOrdinals }
+      : {}),
+  });
 }
 
 function resolveBaseAi(options: DesignGenerationCandidateOptions): DesignAiCapabilitiesPort {
@@ -153,7 +160,12 @@ export function composeDesignGenerationCandidate(
   database: RecutDatabase,
   options: DesignGenerationCandidateOptions = {},
 ): DesignGenerationCandidateComposition {
-  const store = new PostgresDesignGenerationStore(database, undefined, options.analysisOnly);
+  const store = new PostgresDesignGenerationStore(
+    database,
+    undefined,
+    options.analysisOnly,
+    options.claimCampaignAllowlist,
+  );
   const blobStore = options.blobStore ?? new MemoryMediaBlobStore();
   const blobProvider =
     options.blobProvider
@@ -180,6 +192,7 @@ export function composeDesignGenerationCandidate(
       workerSimulated: simulationFlags.workerSimulated,
       aiSimulated: simulationFlags.aiSimulated,
       ai,
+      worker,
     });
   const orchestrator =
     options.orchestrator

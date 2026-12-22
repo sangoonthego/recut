@@ -298,6 +298,18 @@ function createUnifiedBridgeHarness(options: {
     async reviseDesignProductProfile() {
       throw new Error('unused in S7.5 bridge test');
     },
+    async generateDesignAdaptiveCampaign() {
+      throw new Error('unused in S7.5 bridge test');
+    },
+    async readDesignAdaptiveGenerationExecution() {
+      throw new Error('unused in S7.5 bridge test');
+    },
+    async refineDesignAdaptiveAsset() {
+      throw new Error('unused in S7.5 bridge test');
+    },
+    async selectDesignAdaptiveAssetVersion() {
+      throw new Error('unused in S7.5 bridge test');
+    },
     async readDesignCampaign() {
       return buildView();
     },

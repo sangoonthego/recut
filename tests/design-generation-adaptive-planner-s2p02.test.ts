@@ -1457,3 +1457,542 @@ test('W14 (LC08–LC09): Interrupted/expired PLANNING lease recovers safely with
   // Newer configuration was NOT overwritten by the stale planning response
   assert.equal(hRace.getCampaign().settings.themeId, 'optical-art');
 });
+
+// ============================================================================
+// GROUP BL — Bilingual Planner v2 & English-First Compiler v3.1 (AI01–AI05)
+// ============================================================================
+test('AI01–AI05: Bilingual representation validates Vietnamese presentation + English productIntelligenceEn, compiles English FLUX prompt + full Vietnamese interpretation, and never silently drops untranslated constraints', () => {
+  const vnBoundary = {
+    ...makeBoundary(false),
+    trustedFidelityLocked: [
+      {
+        id: 'f1',
+        attribute: 'label_text',
+        requirement: 'Giữ nguyên chữ GOOD MOLECULES DISCOLORATION CORRECTING SERUM trên nhãn vàng.',
+        avoid: 'Biến dạng font hoặc dịch sai tên sản phẩm.',
+        reason: 'Observed on front label',
+        status: 'PROPOSED' as const,
+        sourceObservationIds: ['obs_label'],
+        sourceFactIds: ['fact_label'],
+      },
+      {
+        id: 'f2',
+        attribute: 'cap_applicator',
+        requirement: 'Chai luôn có ống nhỏ giọt màu trắng.',
+        avoid: 'Đổi sang nắp bơm màu đen.',
+        reason: 'Observed on cap',
+        status: 'PROPOSED' as const,
+        sourceObservationIds: ['obs_cap'],
+        sourceFactIds: ['fact_cap'],
+      },
+    ],
+    trustedPhotographyGuidance: [
+      {
+        id: 'p1',
+        aspect: 'lighting' as const,
+        relevantObservation: 'Nhãn vàng sáng',
+        recommendation: 'Dùng ánh sáng khuếch tán mềm để giữ rõ viền chữ trên nhãn vàng.',
+        reason: 'Preserve yellow label contrast',
+        status: 'PROPOSED' as const,
+        sourceObservationIds: ['obs_label'],
+        sourceFactIds: ['fact_label'],
+      },
+    ],
+  };
+
+  const ctx = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 5,
+    boundary: vnBoundary,
+    settings: makeAdaptiveSettings({
+      themeId: 'sculptural-luxury',
+      imageCount: 2,
+      humanPresence: 'INCLUDE_MODEL',
+      creativeBrief: 'Ưu tiên ánh sáng ấm dịu cùng lụa champagne.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+
+  // AI01 & AI02: Valid bilingual response with English productIntelligenceEn + Vietnamese presentation
+  const bilingualRaw = {
+    artDirection: {
+      concept: 'Sculptural champagne silk campaign for Good Molecules serum',
+      narrative: 'Editorial luxury imagery celebrating amber glass craftsmanship.',
+      visualStrategy: 'Directional warm key lighting over champagne silk and travertine.',
+      paletteInterpretation: 'Champagne silk and warm studio sand frame the amber bottle.',
+      atmosphere: 'Calm, refined, tactile warmth',
+      productStrategy: 'Preserve exact amber bottle, white dropper, and yellow front label.',
+    },
+    productIntelligenceEn: {
+      locked: {
+        f1: 'Preserve exact GOOD MOLECULES DISCOLORATION CORRECTING SERUM lettering on the yellow label (avoid distorted typography or translated product name)',
+        f2: 'Keep the original white dropper cap intact (avoid replacing with a black pump cap)',
+      },
+      photography: {
+        p1: 'Use soft diffused fill light to keep yellow label lettering crisp and legible',
+      },
+    },
+    images: [
+      {
+        id: 'image-01',
+        concept: 'Model presenting serum against champagne silk',
+        creativeIntent: 'Showcase aspirational luxury ritual.',
+        subjectType: 'HUMAN_MODEL',
+        scene: 'Flowing champagne silk satin folds in a warm studio.',
+        productPlacement: 'Held prominently near the cheek with front label facing camera.',
+        camera: '50mm prime lens, f/2.8, slight upward angle',
+        composition: 'Editorial portrait with serum anchored in foreground',
+        lighting: 'Soft directional key light with subtle rim on glass',
+        humanInteraction: 'Adult model fingertips lightly hold lower bottle, clear of brand text, natural anatomy',
+        referenceIntent: 'Front label readability and bottle scale',
+        presentation: {
+          locale: 'vi-VN',
+          title: 'Serum giữa nếp lụa champagne',
+          description: 'Người mẫu nâng niu chai serum trong không gian sang trọng.',
+          scene: 'Phông nền lụa champagne với nếp gấp mềm mại trong studio ấm áp.',
+          composition: 'Chân dung người mẫu, sản phẩm đặt rõ nét ở tiền cảnh gần khuôn mặt.',
+          camera: 'Ống kính 50mm, f/2.8, góc máy hơi thấp tôn dáng chai.',
+          lighting: 'Ánh sáng định hướng dịu nhẹ kết hợp viền sáng tinh tế trên thân chai.',
+          humanInteraction: 'Đầu ngón tay chạm nhẹ phần thân dưới của chai, không che tên thương hiệu.',
+        },
+      },
+      {
+        id: 'image-02',
+        concept: 'Serum solo on matte travertine stone plinth',
+        creativeIntent: 'Highlight sculptural bottle geometry in pure still life.',
+        subjectType: 'PRODUCT_ONLY',
+        scene: 'Matte warm travertine stone slab against soft taupe studio backdrop.',
+        productPlacement: 'Centered upright hero with front label sharp.',
+        camera: '85mm macro lens, f/4, eye-level straight-on',
+        composition: 'Symmetrical editorial framing with balanced negative space',
+        lighting: 'Controlled 45-degree studio key light with velvety shadow falloff',
+        referenceIntent: 'Primary label sharpness and bottle silhouette',
+        presentation: {
+          locale: 'vi-VN',
+          title: 'Tĩnh vật serum trên khối đá travertine',
+          description: 'Tôn vinh hình dáng chai thủy tinh hổ phách tối giản trên nền đá tự nhiên.',
+          scene: 'Phiến đá travertine màu cát ấm với phông nền studio nâu dịu.',
+          composition: 'Bố cục đối xứng chính diện, nhiều khoảng thở thẩm mỹ.',
+          camera: 'Ống kính macro 85mm, f/4, góc ngang tầm mắt.',
+          lighting: 'Đèn studio định hướng 45 độ tạo độ chuyển bóng mịn màng.',
+        },
+      },
+    ],
+  };
+
+  const validated = normalizeAndValidateAdaptivePlanOutput(bilingualRaw, ctx);
+  assert.equal(validated.trace.valid, true, JSON.stringify(validated.trace));
+  assert.ok(validated.output?.presentationsByImageId?.['image-01']);
+  assert.equal(validated.output?.presentationsByImageId?.['image-01']?.title, 'Serum giữa nếp lụa champagne');
+
+  // AI03 & AI04: Compiled prompt is clean English (no Vietnamese diacritics) <= 2800B AND carries full Vietnamese interpretation
+  const img1 = validated.output!.images[0]!;
+  const ranking1 = rankAdaptivePlanReferences({ imagePlan: img1, context: ctx });
+  const compiledEn = compileAdaptiveImagePrompt({
+    context: ctx,
+    artDirection: validated.output!.artDirection,
+    imagePlan: img1,
+    referenceBindings: ranking1.bindings,
+    presentation: validated.output!.presentationsByImageId?.['image-01'],
+    productIntelligenceEn: validated.output!.productIntelligenceEn,
+  });
+
+  assert.equal(compiledEn.promptLanguage, 'en');
+  assert.equal(compiledEn.trace.untranslatedConstraintIds.length, 0);
+  assert.ok(compiledEn.promptBytes <= 2800);
+  assert.ok(compiledEn.prompt.includes('GOOD MOLECULES DISCOLORATION CORRECTING SERUM'));
+  assert.ok(compiledEn.prompt.includes('white dropper cap'));
+  assert.ok(compiledEn.presentation?.promptInterpretationKind === 'FULL_INTERPRETATION');
+  assert.ok(compiledEn.presentation?.promptInterpretation.includes('Bảo toàn nhận diện & bao bì gốc'));
+  assert.ok(compiledEn.presentation?.promptInterpretation.includes('Chai luôn có ống nhỏ giọt màu trắng'));
+
+  // AI05: Missing English rendering for a locked Vietnamese constraint NEVER silently drops it; preserves verbatim & marks 'mixed'
+  const compiledPartial = compileAdaptiveImagePrompt({
+    context: ctx,
+    artDirection: validated.output!.artDirection,
+    imagePlan: img1,
+    referenceBindings: ranking1.bindings,
+    presentation: validated.output!.presentationsByImageId?.['image-01'],
+    productIntelligenceEn: {
+      locked: { f2: 'Keep the original white dropper cap intact' }, // f1 omitted!
+      photography: {},
+    },
+  });
+  assert.equal(compiledPartial.promptLanguage, 'mixed');
+  assert.ok(compiledPartial.trace.untranslatedConstraintIds.includes('f1'));
+  assert.ok(compiledPartial.prompt.includes('Giữ nguyên chữ GOOD MOLECULES DISCOLORATION CORRECTING SERUM'));
+  assert.ok(compiledPartial.presentation?.languageFallbackReason);
+
+  // AI02 negative check: Vietnamese presentation mentioning human model under PRODUCT_ONLY is rejected
+  const productOnlyCtx = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 5,
+    boundary: vnBoundary,
+    settings: makeAdaptiveSettings({ themeId: 'sculptural-luxury', imageCount: 1, humanPresence: 'PRODUCT_ONLY' }),
+    ownedReferences: makeOwnedRefs(1),
+  });
+  const violatingVi = normalizeAndValidateAdaptivePlanOutput(
+    {
+      ...bilingualRaw,
+      images: [
+        {
+          ...bilingualRaw.images[1],
+          id: 'image-01',
+          presentation: {
+            ...bilingualRaw.images[1]!.presentation,
+            scene: 'Người mẫu cầm sản phẩm trên nền đá ấm.',
+          },
+        },
+      ],
+    },
+    productOnlyCtx,
+  );
+  assert.equal(violatingVi.trace.valid, false);
+  assert.ok(violatingVi.trace.semanticErrors.some((e) => e.includes('PRODUCT_ONLY')));
+});
+
+// ============================================================================
+// GROUP DV — Campaign-Level Creative Diversity Refinement (DV01–DV16)
+// ============================================================================
+test('DV01–DV04: Hard duplicate rejection catches exact copies, renamed-title duplicates, and focal-length-only swaps while accepting distinct creative intentions sharing Art Direction', () => {
+  const ctx = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({
+      themeId: 'sculptural-luxury',
+      imageCount: 3,
+      humanPresence: 'INCLUDE_MODEL',
+      creativeBrief: 'Chụp ảnh quảng cáo nghệ thuật cao cấp tôn vinh chất liệu.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+
+  const base = generateDeterministicBaselineAdaptivePlan(ctx);
+  const validDiverse = normalizeAndValidateAdaptivePlanOutput(base, ctx);
+
+  // DV04: Distinct creative intentions with shared Art Direction accepted cleanly with zero warnings
+  assert.equal(validDiverse.trace.valid, true, JSON.stringify(validDiverse.trace));
+  assert.equal(validDiverse.trace.diversity.exactDuplicatePairs.length, 0);
+  assert.equal(validDiverse.trace.diversity.uniqueCreativeIntentions, 3);
+  assert.equal(validDiverse.trace.diversity.uniqueSubjects, 3);
+  assert.ok(validDiverse.trace.diversity.structuralDiversityScore >= 0.7);
+  assert.equal(
+    validDiverse.trace.diversity.heuristicWarnings.some((w) => w.code === 'EXCESSIVE_SUBJECT_CONCENTRATION'),
+    false,
+  );
+
+  // DV01: Exact duplicate Image Plans rejected
+  const dv01 = normalizeAndValidateAdaptivePlanOutput(
+    {
+      ...base,
+      images: [base.images[0]!, { ...base.images[0]!, id: 'image-02' }, base.images[2]!],
+    },
+    ctx,
+  );
+  assert.equal(dv01.trace.valid, false);
+  assert.ok(dv01.trace.diversity.exactDuplicatePairs.length >= 1);
+
+  // DV02: Renamed titles only with identical normalized structure rejected
+  const dv02 = normalizeAndValidateAdaptivePlanOutput(
+    {
+      ...base,
+      images: [
+        base.images[0]!,
+        {
+          ...base.images[0]!,
+          id: 'image-02',
+          concept: 'Completely Different Title Only',
+          creativeIntent: 'Different marketing summary only',
+        },
+        base.images[2]!,
+      ],
+    },
+    ctx,
+  );
+  assert.equal(dv02.trace.valid, false);
+  assert.ok(dv02.trace.diversity.exactDuplicatePairs.some(([a, b]) => a === 'image-01' && b === 'image-02'));
+
+  // DV03: Camera focal-length / aperture tweak only (85mm f/2.0 -> 50mm f/2.8) rejected as duplicate!
+  const imgA = {
+    ...base.images[0]!,
+    camera: '85mm lens f/2.0 shallow depth of field',
+    scene: 'Champagne silk folds draped over travertine stone plinth',
+    composition: 'Centered portrait framing with soft foreground balance',
+    productPlacement: 'Held beside cheek with front label toward camera',
+  };
+  const imgB = {
+    ...imgA,
+    id: 'image-02',
+    concept: 'Slightly Rephrased Title',
+    camera: '50mm macro lens f/2.8 shallow depth of field',
+  };
+  const dv03 = normalizeAndValidateAdaptivePlanOutput(
+    {
+      ...base,
+      images: [imgA, imgB, base.images[2]!],
+    },
+    ctx,
+  );
+  assert.equal(dv03.trace.valid, false);
+  assert.ok(dv03.trace.diversity.exactDuplicatePairs.some(([a, b]) => a === 'image-01' && b === 'image-02'));
+});
+
+test('DV05–DV11: Campaign-level Human Presence semantics, heuristic concentration warnings, explicit all-model brief override, conflicting brief precedence, 1-image and 5-image bounds', () => {
+  // DV05: PRODUCT_ONLY 3-image campaign stays strictly human-free yet achieves high creative diversity
+  const ctxProd = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({ themeId: 'optical-art', imageCount: 3, humanPresence: 'PRODUCT_ONLY' }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const resProd = normalizeAndValidateAdaptivePlanOutput(generateDeterministicBaselineAdaptivePlan(ctxProd), ctxProd);
+  assert.equal(resProd.trace.valid, true);
+  assert.ok(resProd.output!.images.every((i) => i.subjectType === 'PRODUCT_ONLY'));
+  assert.equal(resProd.trace.diversity.uniqueCreativeIntentions, 3);
+  assert.ok(resProd.trace.diversity.structuralDiversityScore >= 0.65);
+
+  // DV06: INCLUDE_MODEL multi-image campaign:
+  // (a) Mixed subjects passes cleanly with zero concentration warning
+  const ctxModel = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({
+      themeId: 'sculptural-luxury',
+      imageCount: 3,
+      humanPresence: 'INCLUDE_MODEL',
+      creativeBrief: 'Quảng cáo mỹ phẩm sang trọng nghệ thuật.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const mixedModel = normalizeAndValidateAdaptivePlanOutput(generateDeterministicBaselineAdaptivePlan(ctxModel), ctxModel);
+  assert.equal(mixedModel.trace.valid, true);
+  assert.equal(mixedModel.trace.humanPresenceCompliance.countsBySubject.HUMAN_MODEL, 1);
+  assert.equal(mixedModel.trace.diversity.heuristicWarnings.length, 0);
+
+  // (b) All 3 images as HUMAN_MODEL without an explicit all-model brief triggers EXCESSIVE_SUBJECT_CONCENTRATION warning (non-blocking)
+  const threeDifferentModels = {
+    artDirection: generateDeterministicBaselineAdaptivePlan(ctxModel).artDirection,
+    images: [
+      {
+        id: 'image-01',
+        concept: 'Sculptural Silk Portrait',
+        creativeIntent: 'Emotional connection with brand luxury.',
+        subjectType: 'HUMAN_MODEL',
+        creativeProfile: {
+          creativeIntention: 'emotional_connection',
+          productInteraction: 'model_portrait',
+          compositionStrategy: 'rule_of_thirds_portrait',
+          visualTechnique: 'specular_silk',
+        },
+        scene: 'Champagne silk drapery inside warm sunlit travertine studio.',
+        productPlacement: 'Cradled beside cheek facing lens',
+        camera: '85mm portrait eye-level',
+        composition: 'Rule-of-thirds vertical beauty framing',
+        lighting: 'Warm key light with soft cheek highlight',
+        humanInteraction: 'Model holds base of bottle with fingertips clear of label, natural gaze.',
+        referenceIntent: 'Front bottle label visibility',
+      },
+      {
+        id: 'image-02',
+        concept: 'Architectural Mirror Reflection Ritual',
+        creativeIntent: 'Visual storytelling around evening skincare.',
+        subjectType: 'HUMAN_MODEL',
+        creativeProfile: {
+          creativeIntention: 'visual_storytelling',
+          productInteraction: 'environmental_ritual',
+          compositionStrategy: 'layered_depth',
+          visualTechnique: 'directional_shadow',
+        },
+        scene: 'Brushed bronze vanity mirror reflecting warm limestone columns.',
+        productPlacement: 'Raised near collarbone angled three-quarter',
+        camera: '50mm medium environmental frame',
+        composition: 'Layered mirror reflection with bottle sharp in foreground',
+        lighting: 'Raking architectural side beam creating long soft shadows',
+        humanInteraction: 'Model turns shoulder toward mirror while holding bottle lower body cleanly.',
+        referenceIntent: 'Alternate silhouette and bottle proportions',
+      },
+      {
+        id: 'image-03',
+        concept: 'Dropper Application Editorial Study',
+        creativeIntent: 'Usage context showing serum application mood.',
+        subjectType: 'HUMAN_MODEL',
+        creativeProfile: {
+          creativeIntention: 'usage_context',
+          productInteraction: 'dropper_application',
+          compositionStrategy: 'macro_detail',
+          visualTechnique: 'backlit_rim',
+        },
+        scene: 'Minimal ivory stone alcove with luminous warm backdrop.',
+        productPlacement: 'Bottle held upright below chin with dropper ready',
+        camera: '100mm tight editorial detail shot',
+        composition: 'Close-up asymmetric crop focusing on bottle and lower face',
+        lighting: 'Backlit rim glow paired with soft frontal fill on label',
+        humanInteraction: 'Model holds bottle steadily with relaxed fingers clear of typography.',
+        referenceIntent: 'Cap detail and crisp front label text',
+      },
+    ],
+  };
+
+  const unrequestedAllModels = normalizeAndValidateAdaptivePlanOutput(threeDifferentModels, ctxModel);
+  assert.equal(unrequestedAllModels.trace.valid, true);
+  assert.ok(
+    unrequestedAllModels.trace.diversity.heuristicWarnings.some((w) => w.code === 'EXCESSIVE_SUBJECT_CONCENTRATION'),
+    'Expected EXCESSIVE_SUBJECT_CONCENTRATION warning when all 3 images are HUMAN_MODEL without explicit brief request',
+  );
+
+  // DV08: Explicit brief requesting models in EVERY image suppresses EXCESSIVE_SUBJECT_CONCENTRATION warning when concepts are differentiated
+  const ctxAllModelsBrief = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({
+      themeId: 'sculptural-luxury',
+      imageCount: 3,
+      humanPresence: 'INCLUDE_MODEL',
+      creativeBrief: 'Use a human model in every image to create a 3-part beauty portrait series.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const explicitAllModels = normalizeAndValidateAdaptivePlanOutput(threeDifferentModels, ctxAllModelsBrief);
+  assert.equal(explicitAllModels.trace.valid, true);
+  assert.equal(
+    explicitAllModels.trace.diversity.heuristicWarnings.some((w) => w.code === 'EXCESSIVE_SUBJECT_CONCENTRATION'),
+    false,
+  );
+
+  // DV07: INCLUDE_HANDS multi-image satisfies contract with complementary mix
+  const ctxHands = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({ themeId: 'botanical-editorial', imageCount: 3, humanPresence: 'INCLUDE_HANDS' }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const resHands = normalizeAndValidateAdaptivePlanOutput(generateDeterministicBaselineAdaptivePlan(ctxHands), ctxHands);
+  assert.equal(resHands.trace.valid, true);
+  assert.ok(resHands.trace.humanPresenceCompliance.countsBySubject.HANDS >= 1);
+  assert.ok(resHands.trace.humanPresenceCompliance.countsBySubject.PRODUCT_ONLY >= 1);
+
+  // DV09: Conflicting brief asking for model under PRODUCT_ONLY keeps PRODUCT_ONLY authoritative
+  const ctxConflict = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({
+      themeId: 'sculptural-luxury',
+      imageCount: 3,
+      humanPresence: 'PRODUCT_ONLY',
+      creativeBrief: 'Model in every image holding the serum.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const rejectedConflict = normalizeAndValidateAdaptivePlanOutput(threeDifferentModels, ctxConflict);
+  assert.equal(rejectedConflict.trace.valid, false);
+  assert.ok(rejectedConflict.trace.conflictNotices.some((c) => c.code === 'BRIEF_CONFLICTS_WITH_PRODUCT_ONLY'));
+
+  // DV10: 1-image campaign skips cross-image diversity requirement
+  const ctxOne = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(false),
+    settings: makeAdaptiveSettings({ themeId: 'botanical-editorial', imageCount: 1, humanPresence: 'AUTO' }),
+    ownedReferences: makeOwnedRefs(1),
+  });
+  const resOne = normalizeAndValidateAdaptivePlanOutput(generateDeterministicBaselineAdaptivePlan(ctxOne), ctxOne);
+  assert.equal(resOne.trace.valid, true);
+  assert.equal(resOne.trace.diversity.crossImageDiversityApplicable, false);
+  assert.equal(resOne.trace.diversity.heuristicWarnings.length, 0);
+
+  // DV11: 5-image campaign produces 5 distinct intentions without legacy fixed roles
+  const ctxFive = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({ themeId: 'botanical-editorial', imageCount: 5, humanPresence: 'AUTO' }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const resFive = normalizeAndValidateAdaptivePlanOutput(generateDeterministicBaselineAdaptivePlan(ctxFive), ctxFive);
+  assert.equal(resFive.trace.valid, true);
+  assert.equal(resFive.output!.images.length, 5);
+  assert.equal(resFive.trace.diversity.uniqueCreativeIntentions, 5);
+  assert.equal(resFive.trace.diversity.exactDuplicatePairs.length, 0);
+});
+
+test('DV12–DV16: Shared product fidelity preserved across diverse concepts, bilingual intent consistency, <=2800B worker limits, legacy v1/v2 backward compatibility, and plan confirmation/staleness safeguards intact', async () => {
+  const ctx = buildAdaptivePlanningContext({
+    campaignId: CAMPAIGN_ID,
+    draftRevision: 6,
+    boundary: makeBoundary(true),
+    settings: makeAdaptiveSettings({
+      themeId: 'botanical-editorial',
+      imageCount: 4,
+      humanPresence: 'AUTO',
+      creativeBrief: 'Tạo bộ ảnh thiên nhiên trong trẻo với ánh sáng buổi sáng.',
+    }),
+    ownedReferences: makeOwnedRefs(5),
+  });
+  const base = generateDeterministicBaselineAdaptivePlan(ctx);
+  const validated = normalizeAndValidateAdaptivePlanOutput(base, ctx);
+  assert.equal(validated.trace.valid, true);
+
+  // DV12, DV13, DV14: Every compiled prompt preserves product fidelity, stays <= 2800B, keeps clean EN prompt + VI interpretation
+  for (const img of validated.output!.images) {
+    const ranking = rankAdaptivePlanReferences({ imagePlan: img, context: ctx });
+    const compiled = compileAdaptiveImagePrompt({
+      context: ctx,
+      artDirection: validated.output!.artDirection,
+      imagePlan: img,
+      referenceBindings: ranking.bindings,
+      presentation: validated.output!.presentationsByImageId?.[img.id],
+    });
+    assert.ok(compiled.promptBytes <= VERIFIED_FLUX_WORKER_LIMITS.maxPromptBytes);
+    assert.ok(compiled.prompt.includes('Good Molecules Discoloration Correcting Serum'));
+    assert.ok(compiled.prompt.includes('amber tinted glass'));
+    assert.equal(compiled.promptLanguage, 'en');
+    assert.equal(compiled.presentation?.locale, 'vi-VN');
+    assert.equal(compiled.presentation?.promptInterpretationKind, 'FULL_INTERPRETATION');
+  }
+
+  // DV15: Historical v1/v2 plan outputs without `creativeProfile` remain valid and backward-compatible
+  const legacyV2WithoutProfile = {
+    artDirection: base.artDirection,
+    images: base.images, // no creativeProfile attached on image items, no creativeProfilesByImageId
+  };
+  const legacyCheck = normalizeAndValidateAdaptivePlanOutput(legacyV2WithoutProfile, ctx);
+  assert.equal(legacyCheck.trace.valid, true);
+  assert.equal(legacyCheck.trace.diversity.exactDuplicatePairs.length, 0);
+  assert.equal(legacyCheck.trace.diversity.creativeProfilesByImageId, undefined);
+
+  // DV16: Confirmation and stale-plan invalidation safeguards remain unchanged
+  const h = makeLifecycleHarness({
+    refCount: 5,
+    settings: makeAdaptiveSettings({ themeId: 'sculptural-luxury', imageCount: 3, humanPresence: 'INCLUDE_MODEL' }),
+  });
+  const created = await h.service.createDesignAdaptivePlan(OWNER_A, CAMPAIGN_ID, 'dv16-plan-01', {
+    expectedRevision: 4,
+  });
+  assert.equal(created.status, 'PLAN_REVIEW');
+  assert.equal(created.plannerPromptVersion, 'adaptive_campaign_planner_v3');
+  assert.equal(created.compilerVersion, ADAPTIVE_COMPILER_VERSION);
+  assert.equal(h.getGpuJobsInserted(), 0);
+
+  const confirmed = await h.service.confirmDesignAdaptivePlan(OWNER_A, CAMPAIGN_ID, 'dv16-confirm-01', {
+    expectedRevision: created.draftRevision,
+    planId: created.planId!,
+    expectedPlanDigest: created.planDigest!,
+  });
+  assert.equal(confirmed.status, 'PLAN_CONFIRMED');
+
+  // Changing humanPresence makes confirmed plan STALE cleanly
+  const cur = h.getCampaign();
+  h.setCampaign({
+    revision: cur.revision + 1,
+    settings: { ...cur.settings, humanPresence: 'PRODUCT_ONLY' },
+  });
+  const afterChange = await h.service.readDesignAdaptivePlan(OWNER_A, CAMPAIGN_ID);
+  assert.equal(afterChange.compatibilityStatus, 'STALE');
+  assert.ok(afterChange.staleReasons.includes('HUMAN_PRESENCE_CHANGED'));
+});

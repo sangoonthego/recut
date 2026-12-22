@@ -1446,6 +1446,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/plan/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admit an asynchronous adaptive generation run directly from the confirmed server-side campaign plan without replanning or recompiling */
+        post: operations["generateDesignAdaptiveCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the immutable adaptive generation execution state, per-image logical jobs, provenance, and generated outputs */
+        get: operations["readDesignAdaptiveGenerationExecution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a controlled single-intervention targeted regeneration for one adaptive campaign image without modifying confirmed plans or sibling images */
+        post: operations["refineDesignAdaptiveAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/select-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explicitly keep the current image version or select a refined image version while preserving immutable version history */
+        post: operations["selectDesignAdaptiveAssetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2871,6 +2939,144 @@ export interface components {
             updatedAt: string | null;
             confirmedAt: string | null;
             historyCount: number;
+        };
+        DesignAdaptivePlanGenerateInput: {
+            expectedRevision: number;
+            planId: string;
+            expectedPlanRevision: number;
+            expectedPlanDigest: string;
+        };
+        DesignAdaptiveGenerationExecution: {
+            /** @constant */
+            schemaVersion: "adaptive-execution-view.v1";
+            campaignId: string;
+            generationId: string;
+            jobId: string;
+            /** @enum {string} */
+            jobState: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCEL_PENDING" | "CANCELLED";
+            planId: string;
+            planRevision: number;
+            planDigest: string;
+            productProfileVersionId: string;
+            compilerVersion: string;
+            /** @enum {string} */
+            themeId: "sculptural-luxury" | "optical-art" | "botanical-editorial" | "abstract-liquid" | "clinical-science" | "modern-bold";
+            /** @enum {string} */
+            aspectRatio: "1:1";
+            width: number;
+            height: number;
+            workerProfileId: string | null;
+            simulated: boolean;
+            outcome: ("COMPLETED" | "PARTIALLY_COMPLETED" | "REVIEW_REQUIRED" | "FAILED" | "CANCELLED") | null;
+            /** Format: date-time */
+            admittedAt: string;
+            progress: {
+                total: number;
+                completed: number;
+                failed: number;
+                cancelled: number;
+                pending: number;
+            };
+            items: {
+                imagePlanId: string;
+                slotId: string;
+                slotRevision: number;
+                ordinal: number;
+                /** @enum {string} */
+                subjectType: "PRODUCT_ONLY" | "HANDS" | "HUMAN_MODEL";
+                concept: string;
+                title: string;
+                description: string;
+                compiledPromptHash: string;
+                compiledPromptBytes: number;
+                referenceBindings: {
+                    [key: string]: unknown;
+                }[];
+                /** @enum {string} */
+                jobState: "QUEUED" | "RUNNING" | "VERIFYING" | "READY" | "REVIEW_REQUIRED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "CANCELLED";
+                attemptCount: number;
+                latestAttemptId: string | null;
+                workerRemoteId: string | null;
+                activeRetryJobId: string | null;
+                outputAssetVersionId: string | null;
+                reviewState: ("PENDING" | "APPROVED" | "REJECTED") | null;
+                artifact: {
+                    id: string;
+                    /** @enum {string} */
+                    mime: "image/png" | "image/webp";
+                    sizeBytes: number;
+                    sha256: string;
+                    width: number;
+                    height: number;
+                } | null;
+                error: {
+                    code: string;
+                    message: string;
+                    retryable: boolean;
+                } | null;
+                canRetry: boolean;
+                canRefine?: boolean;
+                selectedVersionId?: string | null;
+                candidateVersionId?: string | null;
+                lastRegenerationError?: {
+                    code: string;
+                    message: string;
+                    retryable: boolean;
+                } | null;
+                versions?: {
+                    versionId: string;
+                    version: number;
+                    /** @enum {string} */
+                    kind: "ORIGINAL" | "REFINED" | "VARIATION";
+                    refinementIntent: ("ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION") | null;
+                    interventionMode: ("BASELINE_V3_1" | "STRUCTURED_INTERACTION_ONLY" | "EARLY_ATTRIBUTE_ANCHORING_ONLY" | "COMBINED_EVIDENCE_CONDITIONED") | null;
+                    compilerVersion: string;
+                    promptHash: string;
+                    originalPromptHash: string;
+                    seed: number;
+                    originalSeed: number;
+                    sourceVersionId: string | null;
+                    userReportedIssue: string | null;
+                    /** @enum {string} */
+                    reviewState: "PENDING" | "APPROVED" | "REJECTED";
+                    isSelected: boolean;
+                    isCandidate: boolean;
+                    /** Format: date-time */
+                    createdAt: string;
+                    artifact: {
+                        id: string;
+                        /** @enum {string} */
+                        mime: "image/png" | "image/webp";
+                        sizeBytes: number;
+                        sha256: string;
+                        width: number;
+                        height: number;
+                    };
+                }[];
+                refinementOptions?: {
+                    /** @enum {string} */
+                    intent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION";
+                    supported: boolean;
+                    /** @enum {string} */
+                    applicabilityStatus: "APPLICABLE" | "NOT_APPLICABLE" | "INSUFFICIENT_EVIDENCE" | "CONFLICTING_CONCEPT";
+                    label: string;
+                    proposedChangeSummary: string;
+                    reason: string;
+                }[];
+            }[];
+        };
+        DesignAdaptiveAssetRefineInput: {
+            expectedSlotRevision: number;
+            /** @enum {string} */
+            refinementIntent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION";
+            sourceOutputAssetVersionId?: string | null;
+            userReportedIssue?: string | null;
+        };
+        DesignAdaptiveAssetSelectVersionInput: {
+            expectedSlotRevision: number;
+            assetVersionId: string;
+            /** @enum {string} */
+            decision: "KEEP_CURRENT" | "USE_VERSION";
         };
         Id: string;
         DesignWireRevision: number;
@@ -8975,6 +9181,151 @@ export interface operations {
             404: components["responses"]["DesignErrorResponse"];
             409: components["responses"]["DesignErrorResponse"];
             415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    generateDesignAdaptiveCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptivePlanGenerateInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted adaptive campaign generation job */
+            202: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWireAccepted"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            415: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            429: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            503: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    readDesignAdaptiveGenerationExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                generationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveGenerationExecution"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    refineDesignAdaptiveAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+                generationId: string;
+                slotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveAssetRefineInput"];
+            };
+        };
+        responses: {
+            /** @description Targeted regeneration accepted */
+            202: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignWireAccepted"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    selectDesignAdaptiveAssetVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                campaignId: string;
+                generationId: string;
+                slotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveAssetSelectVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Version selection recorded */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveGenerationExecution"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            409: components["responses"]["DesignErrorResponse"];
             422: components["responses"]["DesignErrorResponse"];
             500: components["responses"]["DesignErrorResponse"];
             default: components["responses"]["DesignErrorResponse"];

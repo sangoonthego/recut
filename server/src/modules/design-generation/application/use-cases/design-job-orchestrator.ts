@@ -32,6 +32,15 @@ import {
 } from '../../domain/reference-selection';
 import { normalizeAndValidateProductIntelligenceV2 } from '../../domain/product-intelligence';
 import {
+  ADAPTIVE_EXECUTION_PROVENANCE_VERSION,
+  TARGETED_REGENERATION_PROVENANCE_VERSION,
+  buildAdaptiveImageSpecFromSnapshot,
+  readAdaptiveExecutionSnapshot,
+  type AdaptiveExecutionImageSnapshot,
+  type AdaptiveExecutionSnapshot,
+  type TargetedRegenerationPlan,
+} from '../../domain/adaptive-execution';
+import {
   DesignCapabilityError,
   type DesignAiAttachment,
   type DesignAiAttachmentBinary,
@@ -1336,6 +1345,21 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
 
       const existingAttempts = await this.store.listAttemptsBySlot(slot.id);
       const nextAttemptNo = existingAttempts.length + 1;
+      const adaptiveSnapshot = readAdaptiveExecutionSnapshot(generation.plan);
+      const adaptiveImage = adaptiveSnapshot?.images.find((img) => img.slotId === slot.id) ?? null;
+      const pinnedRefsByMediaId = new Map(pinnedRefs.map((ref) => [ref.mediaId, ref]));
+
+      // S3-P03C: Check for a pre-compiled QUEUED targeted regeneration attempt (immutable refinement provenance).
+      const queuedRegenAttempt = [...existingAttempts]
+        .reverse()
+        .find((a) => a.jobId === job.id && a.state === 'QUEUED') ?? null;
+      const rawTargeted = queuedRegenAttempt?.provenance?.targetedRegeneration as
+        | TargetedRegenerationPlan
+        | undefined;
+      const targetedRegeneration =
+        rawTargeted?.schemaVersion === TARGETED_REGENERATION_PROVENANCE_VERSION
+          ? rawTargeted
+          : null;
 
       await this.runWorkerSlotAttempt({
         mode: 'ASSET_REGEN',
@@ -1346,12 +1370,21 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         plan: generation.plan,
         planDigest: generation.planDigest,
         slot,
-        seed: 100 + slot.ordinal + nextAttemptNo,
+        seed: targetedRegeneration
+          ? targetedRegeneration.seed
+          : adaptiveImage
+            ? adaptiveImage.generationSettings.seed
+            : 100 + slot.ordinal + nextAttemptNo,
         profile,
         workerEpoch: capabilities.workerEpoch,
         workerRuntimeRevision: profile.runtimeRevision,
         orderedRefs,
+        pinnedRefsByMediaId,
         refBytesByMediaId,
+        adaptiveSnapshot,
+        adaptiveImage,
+        queuedAttemptId: queuedRegenAttempt?.id ?? null,
+        targetedRegeneration,
       });
     } catch (error) {
       if (error instanceof FencedJobError) {
@@ -1624,8 +1657,11 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           primaryRef,
           ...pinnedRefs.filter((ref) => ref.mediaId !== primaryRef.mediaId),
         ].slice(0, Math.min(2, profile.maxReferences));
+        const adaptiveSnapshot = readAdaptiveExecutionSnapshot(plan);
+        const pinnedRefsByMediaId = new Map(pinnedRefs.map((ref) => [ref.mediaId, ref]));
 
         for (const slot of unsettledSlots) {
+          const adaptiveImage = adaptiveSnapshot?.images.find((img) => img.slotId === slot.id) ?? null;
           await this.processCampaignSlot({
             jobId: job.id,
             leaseToken,
@@ -1638,7 +1674,10 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
             workerEpoch: capabilities.workerEpoch,
             workerRuntimeRevision: profile.runtimeRevision,
             orderedRefs,
+            pinnedRefsByMediaId,
             refBytesByMediaId,
+            adaptiveSnapshot,
+            adaptiveImage,
           });
         }
       }
@@ -1858,12 +1897,17 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     readonly workerEpoch: string;
     readonly workerRuntimeRevision: string;
     readonly orderedRefs: readonly StoredPinnedReferenceRecord[];
+    readonly pinnedRefsByMediaId: ReadonlyMap<string, StoredPinnedReferenceRecord>;
     readonly refBytesByMediaId: ReadonlyMap<string, Uint8Array>;
+    readonly adaptiveSnapshot: AdaptiveExecutionSnapshot | null;
+    readonly adaptiveImage: AdaptiveExecutionImageSnapshot | null;
+    readonly queuedAttemptId?: string | null;
+    readonly targetedRegeneration?: TargetedRegenerationPlan | null;
   }): Promise<void> {
     await this.runWorkerSlotAttempt({
       ...input,
       mode: 'CAMPAIGN',
-      seed: 100 + input.slot.ordinal,
+      seed: input.adaptiveImage ? input.adaptiveImage.generationSettings.seed : 100 + input.slot.ordinal,
     });
   }
 
@@ -1881,7 +1925,12 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     readonly workerEpoch: string;
     readonly workerRuntimeRevision: string;
     readonly orderedRefs: readonly StoredPinnedReferenceRecord[];
+    readonly pinnedRefsByMediaId: ReadonlyMap<string, StoredPinnedReferenceRecord>;
     readonly refBytesByMediaId: ReadonlyMap<string, Uint8Array>;
+    readonly adaptiveSnapshot: AdaptiveExecutionSnapshot | null;
+    readonly adaptiveImage: AdaptiveExecutionImageSnapshot | null;
+    readonly queuedAttemptId?: string | null;
+    readonly targetedRegeneration?: TargetedRegenerationPlan | null;
   }): Promise<void> {
     let currentSlotRevision = input.slot.revision;
     const cancelSlotState: DesignSlotState =
@@ -1989,55 +2038,110 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         throw new FencedJobError(startOk === 'cancelled');
       }
 
-      const bindings: DesignReferenceBinding[] = input.orderedRefs.map((ref, idx) => ({
-        slot: idx + 1,
-        mediaId: ref.mediaId,
-        derivativeAssetId: ref.assetId,
-        sha256: ref.derivativeSha256,
-        role: idx === 0 ? 'FRONT' : 'ALTERNATE',
-      }));
-
-      const size = input.profile.sizes.find((s) => s.width === 1024 && s.height === 1024)
-        ?? input.profile.sizes[0]!;
       const resolvedInferenceDefaults =
         this.inferenceDefaultsOverride
         ?? PROFILE_INFERENCE_DEFAULTS[input.profile.id]
         ?? FALLBACK_INFERENCE_DEFAULTS;
-      const inference = {
-        width: size.width,
-        height: size.height,
-        seed: input.seed,
-        steps: resolvedInferenceDefaults.steps,
-        sampler: resolvedInferenceDefaults.sampler,
-        scheduler: resolvedInferenceDefaults.scheduler,
-        guidance: resolvedInferenceDefaults.guidance,
-      };
 
-      const compilerInputBase = {
-        context: input.generation.frozenContext,
-        plan: input.plan,
-        slotId: input.slot.id,
-        bindings,
-        limits: {
-          maxPromptBytes: input.profile.maxPromptBytes,
-          maxPromptTokens: input.profile.maxPromptBytes,
-          constraintsVersion: CONSTRAINTS_VERSION,
-        },
-        modelProfileId: input.profile.id,
-        inference,
-        workflowDigest: input.profile.workflowDigest,
-        modelDigest: input.profile.modelDigest,
-      };
-      spec = await this.ai.compileImagePrompt(
-        {
-          ...compilerInputBase,
-          inputDigest: canonicalDigest(compilerInputBase),
-        },
-        { ownerScope: input.campaign.projectId, signal: undefined },
-      );
+      let bindings: DesignReferenceBinding[];
+      let effectiveOrderedRefs: readonly StoredPinnedReferenceRecord[];
+
+      if (input.adaptiveSnapshot) {
+        if (!input.adaptiveImage) {
+          throw new DesignDomainError(
+            'DESIGN_INTEGRITY_FAILED',
+            `Adaptive execution snapshot is missing slot "${input.slot.id}".`,
+            false,
+          );
+        }
+        // S3-P01 / S3-P03C: Consume exact persisted compiledPrompt (or targeted regeneration refined prompt)
+        // and exact ordered referenceBindings directly — ZERO Planner / VLM calls!
+        const effectiveSnapshot = input.targetedRegeneration
+          ? {
+              ...input.adaptiveSnapshot,
+              compilerVersion: input.targetedRegeneration.compilerVersion,
+            }
+          : input.adaptiveSnapshot;
+        const effectiveImage = input.targetedRegeneration
+          ? {
+              ...input.adaptiveImage,
+              compiledPrompt: input.targetedRegeneration.compiledPrompt,
+              compiledPromptHash: input.targetedRegeneration.compiledPromptHash,
+              compiledPromptBytes: input.targetedRegeneration.compiledPromptBytes,
+            }
+          : input.adaptiveImage;
+
+        const built = buildAdaptiveImageSpecFromSnapshot({
+          generationId: input.generation.id,
+          snapshot: effectiveSnapshot,
+          imageSnap: effectiveImage,
+          slot: input.slot,
+          pinnedRefsByMediaId: input.pinnedRefsByMediaId,
+          workerProfile: input.profile,
+          seed: input.seed,
+          inferenceDefaults: resolvedInferenceDefaults,
+        });
+        spec = built.spec;
+        bindings = [...spec.bindings];
+        effectiveOrderedRefs = built.orderedPinnedRefs.map((ref) => {
+          const full = input.pinnedRefsByMediaId.get(ref.mediaId);
+          if (!full) {
+            throw new DesignDomainError(
+              'DESIGN_REFERENCE_REQUIRED',
+              `Pinned product reference "${ref.mediaId}" is unavailable.`,
+              false,
+            );
+          }
+          return full;
+        });
+      } else {
+        bindings = input.orderedRefs.map((ref, idx) => ({
+          slot: idx + 1,
+          mediaId: ref.mediaId,
+          derivativeAssetId: ref.assetId,
+          sha256: ref.derivativeSha256,
+          role: idx === 0 ? 'FRONT' : 'ALTERNATE',
+        }));
+        effectiveOrderedRefs = input.orderedRefs;
+
+        const size = input.profile.sizes.find((s) => s.width === 1024 && s.height === 1024)
+          ?? input.profile.sizes[0]!;
+        const inference = {
+          width: size.width,
+          height: size.height,
+          seed: input.seed,
+          steps: resolvedInferenceDefaults.steps,
+          sampler: resolvedInferenceDefaults.sampler,
+          scheduler: resolvedInferenceDefaults.scheduler,
+          guidance: resolvedInferenceDefaults.guidance,
+        };
+
+        const compilerInputBase = {
+          context: input.generation.frozenContext,
+          plan: input.plan,
+          slotId: input.slot.id,
+          bindings,
+          limits: {
+            maxPromptBytes: input.profile.maxPromptBytes,
+            maxPromptTokens: input.profile.maxPromptBytes,
+            constraintsVersion: CONSTRAINTS_VERSION,
+          },
+          modelProfileId: input.profile.id,
+          inference,
+          workflowDigest: input.profile.workflowDigest,
+          modelDigest: input.profile.modelDigest,
+        };
+        spec = await this.ai.compileImagePrompt(
+          {
+            ...compilerInputBase,
+            inputDigest: canonicalDigest(compilerInputBase),
+          },
+          { ownerScope: input.campaign.projectId, signal: undefined },
+        );
+      }
       validateCompiledSpec(spec, input.generation.id, input.slot, input.profile.maxPromptBytes);
 
-      attemptId = randomUUID();
+      attemptId = input.queuedAttemptId ?? randomUUID();
 
       const stagingOk = await this.store.transaction(async (tx) => {
         const lockedJob = await tx.lockJob(input.jobId);
@@ -2051,30 +2155,43 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           return 'fenced' as const;
         }
 
-        const existingAttempts = await tx.listAttemptsBySlot(input.slot.id);
-        const attemptNo = existingAttempts.length + 1;
-        await tx.insertAttempt({
-          id: attemptId,
-          slotId: input.slot.id,
-          jobId: input.jobId,
-          attemptNo,
-          state: 'STAGING',
-          specDigest: spec.specDigest,
-          requestDigest: null,
-          compiledSpec: spec,
-          workerEpoch: input.workerEpoch,
-          workerRemoteId: null,
-          stagedRefs: null,
-          receiptExpiresAt: null,
-          downloadExpiresAt: null,
-          leaseToken: input.leaseToken,
-          leaseExpiresAt: lockedJob.leaseExpiresAt,
-          provenance: null,
-          errorCode: null,
-          errorRetryable: null,
-          createdAt: now,
-          updatedAt: now,
-        });
+        if (input.queuedAttemptId) {
+          await tx.updateAttemptState({
+            attemptId,
+            state: 'STAGING',
+            specDigest: spec.specDigest,
+            compiledSpec: spec,
+            workerEpoch: input.workerEpoch,
+            leaseToken: input.leaseToken,
+            leaseExpiresAt: lockedJob.leaseExpiresAt,
+            updatedAt: now,
+          });
+        } else {
+          const existingAttempts = await tx.listAttemptsBySlot(input.slot.id);
+          const attemptNo = existingAttempts.length + 1;
+          await tx.insertAttempt({
+            id: attemptId,
+            slotId: input.slot.id,
+            jobId: input.jobId,
+            attemptNo,
+            state: 'STAGING',
+            specDigest: spec.specDigest,
+            requestDigest: null,
+            compiledSpec: spec,
+            workerEpoch: input.workerEpoch,
+            workerRemoteId: null,
+            stagedRefs: null,
+            receiptExpiresAt: null,
+            downloadExpiresAt: null,
+            leaseToken: input.leaseToken,
+            leaseExpiresAt: lockedJob.leaseExpiresAt,
+            provenance: null,
+            errorCode: null,
+            errorRetryable: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
 
         await tx.updateSlotState({
           slotId: input.slot.id,
@@ -2109,7 +2226,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       try {
         for (const binding of bindings) {
           const bytes = input.refBytesByMediaId.get(binding.mediaId);
-          const ref = input.orderedRefs.find((r) => r.mediaId === binding.mediaId);
+          const ref = effectiveOrderedRefs.find((r) => r.mediaId === binding.mediaId);
           if (!bytes || !ref) {
             throw new DesignDomainError('DESIGN_INTEGRITY_FAILED', 'Reference bytes missing.', false);
           }
@@ -2640,6 +2757,38 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
               inferenceMs: status.output.inferenceMs,
               transferMs,
             },
+            ...(input.adaptiveSnapshot && input.adaptiveImage
+              ? {
+                  adaptiveProvenance: {
+                    schemaVersion: ADAPTIVE_EXECUTION_PROVENANCE_VERSION,
+                    campaignId: input.campaign.id,
+                    generationId: input.generation.id,
+                    planId: input.adaptiveSnapshot.planId,
+                    planRevision: input.adaptiveSnapshot.planRevision,
+                    planDigest: input.adaptiveSnapshot.planDigest,
+                    productProfileVersionId: input.adaptiveSnapshot.productProfileVersionId,
+                    compilerVersion: input.adaptiveSnapshot.compilerVersion,
+                    imagePlanId: input.adaptiveImage.imagePlanId,
+                    slotId: input.slot.id,
+                    ordinal: input.adaptiveImage.ordinal,
+                    jobId: input.jobId,
+                    attemptId,
+                    workerRemoteId: receipt.remoteId,
+                    workerProfileId: input.profile.id,
+                    compiledPromptHash: input.adaptiveImage.compiledPromptHash,
+                    referenceBindings: input.adaptiveImage.referenceBindings,
+                    outputMediaId: assetId,
+                    outputSha256: verified.sha256,
+                    simulated: lockedJob.simulated,
+                    status: 'SUCCEEDED',
+                  },
+                }
+              : {}),
+            ...(input.targetedRegeneration
+              ? {
+                  targetedRegeneration: input.targetedRegeneration,
+                }
+              : {}),
           };
 
           await tx.insertAssetAndVersion({

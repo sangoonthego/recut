@@ -32,7 +32,9 @@ import type {
   AdaptivePlanStatus,
   AdaptivePlanTelemetry,
   AdaptivePlanValidationTrace,
+  AdaptiveReferenceBinding,
   AdaptiveReferenceRankingResult,
+  AdaptiveSubjectType,
   CompiledAdaptiveImagePrompt,
 } from '../../domain/adaptive-planning';
 import type { OwnedProductMediaRecord } from './media';
@@ -355,6 +357,155 @@ export interface ConfirmDesignAdaptivePlanInput {
   readonly expectedPlanDigest: string;
 }
 
+export interface GenerateDesignAdaptiveCampaignInput {
+  readonly expectedRevision: number;
+  readonly planId: string;
+  readonly expectedPlanRevision: number;
+  readonly expectedPlanDigest: string;
+}
+
+export interface DesignAdaptiveAssetRefineInput {
+  readonly expectedSlotRevision: number;
+  readonly refinementIntent:
+    | 'ANATOMY_REFINEMENT'
+    | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'SAME_CONCEPT_VARIATION';
+  readonly sourceOutputAssetVersionId?: string | null;
+  readonly userReportedIssue?: string | null;
+}
+
+export interface DesignAdaptiveAssetSelectVersionInput {
+  readonly expectedSlotRevision: number;
+  readonly assetVersionId: string;
+  readonly decision: 'KEEP_CURRENT' | 'USE_VERSION';
+}
+
+export interface DesignAdaptiveAssetVersionView {
+  readonly versionId: string;
+  readonly version: number;
+  readonly kind: 'ORIGINAL' | 'REFINED' | 'VARIATION';
+  readonly refinementIntent:
+    | 'ANATOMY_REFINEMENT'
+    | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'SAME_CONCEPT_VARIATION'
+    | null;
+  readonly interventionMode:
+    | 'BASELINE_V3_1'
+    | 'STRUCTURED_INTERACTION_ONLY'
+    | 'EARLY_ATTRIBUTE_ANCHORING_ONLY'
+    | 'COMBINED_EVIDENCE_CONDITIONED'
+    | null;
+  readonly compilerVersion: string;
+  readonly promptHash: string;
+  readonly originalPromptHash: string;
+  readonly seed: number;
+  readonly originalSeed: number;
+  readonly sourceVersionId: string | null;
+  readonly userReportedIssue: string | null;
+  readonly reviewState: DesignReviewState;
+  readonly isSelected: boolean;
+  readonly isCandidate: boolean;
+  readonly createdAt: string;
+  readonly artifact: {
+    readonly id: string;
+    readonly mime: 'image/png' | 'image/webp';
+    readonly sizeBytes: number;
+    readonly sha256: string;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+export interface DesignAdaptiveRefinementOptionView {
+  readonly intent:
+    | 'ANATOMY_REFINEMENT'
+    | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'SAME_CONCEPT_VARIATION';
+  readonly supported: boolean;
+  readonly applicabilityStatus:
+    | 'APPLICABLE'
+    | 'NOT_APPLICABLE'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'CONFLICTING_CONCEPT';
+  readonly label: string;
+  readonly proposedChangeSummary: string;
+  readonly reason: string;
+}
+
+export interface DesignAdaptiveGenerationExecutionItemView {
+  readonly imagePlanId: string;
+  readonly slotId: string;
+  readonly slotRevision: number;
+  readonly ordinal: number;
+  readonly subjectType: AdaptiveSubjectType;
+  readonly concept: string;
+  readonly title: string;
+  readonly description: string;
+  readonly compiledPromptHash: string;
+  readonly compiledPromptBytes: number;
+  readonly referenceBindings: readonly AdaptiveReferenceBinding[];
+  readonly jobState: DesignSlotState;
+  readonly attemptCount: number;
+  readonly latestAttemptId: string | null;
+  readonly workerRemoteId: string | null;
+  readonly activeRetryJobId: string | null;
+  readonly outputAssetVersionId: string | null;
+  readonly reviewState: DesignReviewState | null;
+  readonly artifact: {
+    readonly id: string;
+    readonly mime: 'image/png' | 'image/webp';
+    readonly sizeBytes: number;
+    readonly sha256: string;
+    readonly width: number;
+    readonly height: number;
+  } | null;
+  readonly error: {
+    readonly code: string;
+    readonly message: string;
+    readonly retryable: boolean;
+  } | null;
+  readonly canRetry: boolean;
+  readonly canRefine?: boolean;
+  readonly selectedVersionId?: string | null;
+  readonly candidateVersionId?: string | null;
+  readonly lastRegenerationError?: {
+    readonly code: string;
+    readonly message: string;
+    readonly retryable: boolean;
+  } | null;
+  readonly versions?: readonly DesignAdaptiveAssetVersionView[];
+  readonly refinementOptions?: readonly DesignAdaptiveRefinementOptionView[];
+}
+
+export interface DesignAdaptiveGenerationExecutionView {
+  readonly schemaVersion: 'adaptive-execution-view.v1';
+  readonly campaignId: string;
+  readonly generationId: string;
+  readonly jobId: string;
+  readonly jobState: DesignJobState;
+  readonly planId: string;
+  readonly planRevision: number;
+  readonly planDigest: string;
+  readonly productProfileVersionId: string;
+  readonly compilerVersion: string;
+  readonly themeId: DesignThemeId;
+  readonly aspectRatio: DesignAspectRatio;
+  readonly width: number;
+  readonly height: number;
+  readonly workerProfileId: string | null;
+  readonly simulated: boolean;
+  readonly outcome: DesignOutcome | null;
+  readonly admittedAt: string;
+  readonly progress: {
+    readonly total: number;
+    readonly completed: number;
+    readonly failed: number;
+    readonly cancelled: number;
+    readonly pending: number;
+  };
+  readonly items: readonly DesignAdaptiveGenerationExecutionItemView[];
+}
+
 export interface DesignAdaptiveCampaignPlanView {
   readonly campaignId: string;
   readonly draftRevision: number;
@@ -420,6 +571,33 @@ export interface DesignGenerationService {
     idempotencyKey: string,
     input: ConfirmDesignAdaptivePlanInput,
   ): Promise<DesignAdaptiveCampaignPlanView>;
+  generateDesignAdaptiveCampaign(
+    ownerUserId: string,
+    campaignId: string,
+    idempotencyKey: string,
+    input: GenerateDesignAdaptiveCampaignInput,
+  ): Promise<DesignAcceptedView>;
+  readDesignAdaptiveGenerationExecution(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+  ): Promise<DesignAdaptiveGenerationExecutionView>;
+  refineDesignAdaptiveAsset(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveAssetRefineInput,
+  ): Promise<DesignAcceptedView>;
+  selectDesignAdaptiveAssetVersion(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    idempotencyKey: string,
+    input: DesignAdaptiveAssetSelectVersionInput,
+  ): Promise<DesignAdaptiveGenerationExecutionView>;
   readDesignProductIntelligence(
     ownerUserId: string,
     campaignId: string,
