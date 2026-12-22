@@ -20,6 +20,7 @@ import { isRunning } from '../hooks/use-design-generation-job';
 import { LiveFactReview } from '../ui/LiveFactReview';
 import { Button } from '@/components/ui/button';
 import { ArtDirectionStep } from '../ui/ArtDirectionStep';
+import { AdaptiveCampaignExecutionView } from '../ui/AdaptiveCampaignExecutionView';
 import { CampaignProductionStep } from '../ui/CampaignProductionStep';
 import { DesignWorkspaceShell } from '../ui/DesignWorkspaceShell';
 import {
@@ -87,6 +88,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
 
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [dismissedFailedJobId, setDismissedFailedJobId] = useState<string | null>(null);
   const [syncAnalysisFailure, setSyncAnalysisFailure] = useState<string | null>(null);
   const lastFocusedAnalysisId = useRef<string | null>(null);
@@ -126,12 +128,29 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     ? live.ready
     : productValidation.canContinue;
 
+  const adaptivePlan = live.adaptivePlan;
+  const hasAdaptivePlan = Boolean(
+    adaptivePlan
+    && adaptivePlan.status !== 'NOT_PLANNED'
+    && adaptivePlan.status !== 'PLAN_FAILED'
+    && adaptivePlan.imagePlans.length > 0,
+  );
+  const isAdaptivePlanStale = Boolean(
+    hasAdaptivePlan && (adaptivePlan?.compatibilityStatus === 'STALE' || live.adaptiveDirty),
+  );
+  const isAdaptivePlanReview = Boolean(
+    hasAdaptivePlan && adaptivePlan?.status === 'PLAN_REVIEW' && !isAdaptivePlanStale,
+  );
+  const isAdaptivePlanConfirmed = Boolean(
+    hasAdaptivePlan && adaptivePlan?.status === 'PLAN_CONFIRMED' && !isAdaptivePlanStale,
+  );
+
   const activeSnapshot = live.isBackendMode ? live.liveSnapshot : snapshot;
   const hasCampaign = live.isBackendMode
     ? Boolean(live.ids.activeGenerationId || live.campaign?.generation)
     : Boolean(snapshot && assets.length > 0);
   const canAccessCampaign = live.isBackendMode
-    ? live.isHydrating || hasCampaign
+    ? live.isHydrating || hasCampaign || isAdaptivePlanConfirmed || Boolean(live.adaptiveExecution)
     : canAccessDirection && hasCampaign;
 
   const mockProgress = useMemo(() => deriveGenerationProgress(assets), [assets]);
@@ -266,6 +285,14 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     if (activeStep === 'direction') {
       if (isGenerating || live.adaptivePlanning) return;
       if (live.isBackendMode) {
+        if (isAdaptivePlanConfirmed) {
+          navigate(live.link('campaign'));
+          return;
+        }
+        if (isAdaptivePlanReview) {
+          setPlanDialogOpen(true);
+          return;
+        }
         void live.runAdaptivePlanning().then((planned) => {
           if (planned) {
             toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
@@ -292,10 +319,16 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       : activeStep === 'direction'
         ? live.isBackendMode
           ? live.adaptivePlanning
-            ? 'Đang lập kế hoạch…'
+            ? 'Đang lập kế hoạch...'
             : live.adaptiveSaving
-              ? 'Đang lưu cấu hình…'
-              : `Tạo kế hoạch cho ${spec.imageCount} ảnh`
+              ? 'Đang lưu cấu hình...'
+              : isAdaptivePlanConfirmed
+                ? 'Tiếp tục tạo ảnh'
+                : isAdaptivePlanReview
+                  ? 'Xem và xác nhận kế hoạch'
+                  : isAdaptivePlanStale
+                    ? 'Tạo lại kế hoạch'
+                    : `Tạo kế hoạch cho ${spec.imageCount} ảnh`
           : isGenerating
             ? 'Đang tạo ảnh…'
             : `Tạo ${plannedCount} ảnh quảng cáo`
@@ -306,7 +339,11 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const primaryActionDisabled =
     activeStep === 'direction'
       ? live.isBackendMode
-        ? !live.canSaveAdaptiveConfiguration || live.adaptiveSaving || live.adaptivePlanning
+        ? isAdaptivePlanConfirmed
+          ? false
+          : isAdaptivePlanReview
+            ? false
+            : !live.canSaveAdaptiveConfiguration || live.adaptiveSaving || live.adaptivePlanning
         : !canAccessDirection || isGenerating
       : activeStep === 'campaign'
         ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
@@ -337,7 +374,10 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       productCompleted={live.isBackendMode ? live.ready : product.confirmed && canAccessDirection}
       directionCompleted={hasCampaign}
       campaignCompleted={live.isBackendMode ? live.delivery?.delivery.outcome === 'COMPLETED' : progress.status === 'completed'}
-      showHeaderPrimaryAction={activeStep !== 'product'}
+      showHeaderPrimaryAction={
+        activeStep === 'direction'
+        || (activeStep === 'campaign' && (!live.isBackendMode || (!live.adaptiveExecution && !isAdaptivePlanConfirmed)))
+      }
       primaryActionLabel={primaryActionLabel}
       primaryActionDisabled={primaryActionDisabled}
       primaryActionLoading={activeStep === 'direction' && (isGenerating || live.adaptivePlanning)}
@@ -470,6 +510,8 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                   adaptivePlan: live.adaptivePlan,
                   adaptivePlanning: live.adaptivePlanning,
                   adaptivePlanConfirming: live.adaptivePlanConfirming,
+                  planDialogOpen,
+                  onPlanDialogOpenChange: setPlanDialogOpen,
                   onRunAdaptivePlanner: () => {
                     void live.runAdaptivePlanning().then((planned) => {
                       if (planned) {
@@ -489,7 +531,59 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           }
         />
       )}
-      {activeStep === 'campaign' && (
+      {activeStep === 'campaign' && live.isBackendMode && (Boolean(live.adaptiveExecution) || isAdaptivePlanConfirmed) && (
+        <AdaptiveCampaignExecutionView
+          campaignTitle={displayCampaignName}
+          product={product}
+          plan={live.adaptivePlan}
+          execution={live.adaptiveExecution}
+          artifactStates={live.states}
+          submitting={live.adaptiveGenerating}
+          busy={live.busy || live.active || live.onHold}
+          cancelling={live.busy || live.job?.state === 'CANCEL_PENDING'}
+          error={live.liveError}
+          onGenerate={() => {
+            void live.startAdaptiveGeneration().then((accepted) => {
+              if (accepted) {
+                if (accepted.generationId) {
+                  navigate(live.link('campaign', accepted.generationId), { replace: true });
+                }
+                toast.success('Đã gửi yêu cầu tạo bộ ảnh quảng cáo.');
+              }
+            });
+          }}
+          onRetryItem={(slotId) => {
+            void live.retryAdaptiveImage(slotId).then((accepted) => {
+              if (accepted) {
+                toast.success('Đang thử lại ảnh vừa chọn.');
+              }
+            });
+          }}
+          onRefineItem={(slotId, payload) =>
+            live.refineAdaptiveImage(slotId, payload).then((accepted) => {
+              if (accepted) {
+                toast.success('Đã gửi yêu cầu tạo phiên bản mới cho ảnh này.');
+              }
+              return Boolean(accepted);
+            })
+          }
+          onSelectVersion={(slotId, assetVersionId, decision) =>
+            live.selectAdaptiveImageVersion(slotId, assetVersionId, decision).then((updated) => {
+              if (updated) {
+                toast.success(
+                  decision === 'USE_VERSION'
+                    ? 'Đã chọn sử dụng phiên bản mới.'
+                    : 'Đã giữ lại ảnh hiện tại.',
+                );
+              }
+              return Boolean(updated);
+            })
+          }
+          onCancelJob={() => void live.cancelActiveJob()}
+          onBackToDirection={() => navigate(live.link('direction'))}
+        />
+      )}
+      {activeStep === 'campaign' && (!live.isBackendMode || (!live.adaptiveExecution && !isAdaptivePlanConfirmed)) && (
         <CampaignProductionStep
           key={activeSnapshot?.snapshotId}
           exportDialogOpen={exportDialogOpen}

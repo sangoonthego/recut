@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   ChevronDown,
   Eye,
   Info,
@@ -65,31 +64,31 @@ const HUMAN_PRESENCE_OPTIONS: ReadonlyArray<{
   readonly collapsedSummary: string;
   readonly hint: string;
 }> = [
-  {
-    value: 'AUTO',
-    label: 'AI tự đề xuất',
-    collapsedSummary: 'AI tự đề xuất concept',
-    hint: 'AI sẽ tự cân bằng bố cục chỉ sản phẩm hoặc có yếu tố con người phù hợp với phong cách đã chọn.',
-  },
-  {
-    value: 'PRODUCT_ONLY',
-    label: 'Chỉ sản phẩm',
-    collapsedSummary: 'Chỉ sản phẩm',
-    hint: 'Tập trung hoàn toàn vào sản phẩm và bối cảnh nghệ thuật, không có người mẫu hay bàn tay.',
-  },
-  {
-    value: 'INCLUDE_HANDS',
-    label: 'Có tương tác bàn tay',
-    collapsedSummary: 'Có tương tác bàn tay',
-    hint: 'Ưu tiên thêm concept cầm nắm, nhỏ giọt hoặc thoa sản phẩm tự nhiên bằng bàn tay.',
-  },
-  {
-    value: 'INCLUDE_MODEL',
-    label: 'Có người mẫu AI',
-    collapsedSummary: 'Có người mẫu AI',
-    hint: 'Ưu tiên concept có người mẫu AI phù hợp phong cách — không cần tải ảnh người mẫu riêng.',
-  },
-];
+    {
+      value: 'AUTO',
+      label: 'AI tự đề xuất',
+      collapsedSummary: 'AI tự đề xuất concept',
+      hint: 'AI sẽ tự cân bằng bố cục chỉ sản phẩm hoặc có yếu tố con người phù hợp với phong cách đã chọn.',
+    },
+    {
+      value: 'PRODUCT_ONLY',
+      label: 'Chỉ sản phẩm',
+      collapsedSummary: 'Chỉ sản phẩm',
+      hint: 'Tập trung hoàn toàn vào sản phẩm và bối cảnh nghệ thuật, không có người mẫu hay bàn tay.',
+    },
+    {
+      value: 'INCLUDE_HANDS',
+      label: 'Có tương tác bàn tay',
+      collapsedSummary: 'Có tương tác bàn tay',
+      hint: 'Ưu tiên thêm concept cầm nắm, nhỏ giọt hoặc thoa sản phẩm tự nhiên bằng bàn tay.',
+    },
+    {
+      value: 'INCLUDE_MODEL',
+      label: 'Có người mẫu AI',
+      collapsedSummary: 'Có người mẫu AI',
+      hint: 'Ưu tiên concept có người mẫu AI phù hợp phong cách — không cần tải ảnh người mẫu riêng.',
+    },
+  ];
 
 function getHumanPresenceOption(value: HumanPresencePreference) {
   return (
@@ -113,6 +112,8 @@ export interface ArtDirectionStepLiveMode {
   readonly adaptivePlan?: DesignAdaptiveCampaignPlanDto | null;
   readonly adaptivePlanning?: boolean;
   readonly adaptivePlanConfirming?: boolean;
+  readonly planDialogOpen?: boolean;
+  readonly onPlanDialogOpenChange?: (open: boolean) => void;
   readonly onRunAdaptivePlanner?: () => void;
   readonly onConfirmAdaptivePlan?: () => void;
 }
@@ -188,11 +189,22 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
   const briefTooLong = briefLength > MAX_CREATIVE_BRIEF_LENGTH;
   const isBackendMode = Boolean(liveMode?.isBackendMode);
   const adaptiveConfig = liveMode?.adaptiveConfig ?? null;
-  const isConfigurationReady =
-    isBackendMode
-    && adaptiveConfig?.state === 'CONFIGURATION_READY'
-    && adaptiveConfig.profileBindingStatus === 'CURRENT'
-    && !liveMode?.adaptiveDirty;
+  const adaptivePlan = liveMode?.adaptivePlan ?? null;
+  const hasActivePlan = Boolean(
+    adaptivePlan
+    && adaptivePlan.status !== 'NOT_PLANNED'
+    && adaptivePlan.status !== 'PLAN_FAILED'
+    && adaptivePlan.imagePlans.length > 0,
+  );
+  const isPlanStale = Boolean(
+    hasActivePlan && (adaptivePlan?.compatibilityStatus === 'STALE' || liveMode?.adaptiveDirty),
+  );
+  const isPlanConfirmed = Boolean(
+    hasActivePlan && adaptivePlan?.status === 'PLAN_CONFIRMED' && !isPlanStale,
+  );
+  const isPlanReview = Boolean(
+    hasActivePlan && adaptivePlan?.status === 'PLAN_REVIEW' && !isPlanStale,
+  );
 
   const disabledReason = useMemo(() => {
     if (!isBackendMode || !liveMode) return null;
@@ -358,11 +370,11 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </span>
           </div>
 
-          {/* Aspect-Ratio-Aware Bento Grid (~55:45 Desktop Ratio) */}
+          {/* Aspect-Ratio-Aware Bento Grid (~55:45 Desktop Ratio, decoupled vertical alignment) */}
           <div
             data-testid="moodboard-bento-grid"
             data-orientation={activeTheme.imageDimensions?.orientation ?? 'square'}
-            className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] md:items-stretch"
+            className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] md:items-start"
           >
             {/* Left Bento Cell (55%): Main Moodboard Image preserving natural aspect ratio */}
             <div
@@ -417,10 +429,10 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                 </p>
               </div>
 
-              {/* Bottom Bento Card: Readable Color Palette (no unnecessary truncation) */}
+              {/* Bottom Bento Card: Content-Driven Color Palette (decoupled from image height) */}
               <div
                 data-testid="moodboard-palette-card"
-                className="flex flex-1 flex-col justify-between rounded-2xl border border-border bg-card p-4"
+                className="w-full flex-none self-start h-auto rounded-2xl border border-border bg-card p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-heading text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -432,7 +444,7 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                 </div>
                 <ul
                   data-testid="moodboard-color-palette"
-                  className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2"
+                  className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2"
                 >
                   {activeTheme.illustrativePalette.map((swatch) => (
                     <li
@@ -441,7 +453,8 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                     >
                       <span
                         aria-hidden="true"
-                        className="h-7 w-7 shrink-0 rounded-lg border border-border-strong/60 shadow-2xs"
+                        data-testid="palette-swatch"
+                        className="h-6 w-6 shrink-0 rounded-md border border-border-strong/60 shadow-2xs"
                         style={{ backgroundColor: swatch.hex }}
                       />
                       <div className="min-w-0 flex-1">
@@ -476,35 +489,13 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
           data-testid="adaptive-campaign-config"
           className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div>
-              <h2 className="font-heading text-sm font-bold text-foreground">
-                Thiết lập bộ ảnh
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Chọn số lượng, định dạng và tùy chỉnh sáng tạo — AI sẽ tự xử lý chi tiết chụp ảnh.
-              </p>
-            </div>
-            {isBackendMode && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  data-testid="adaptive-config-state-badge"
-                  className={cn(
-                    'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                    isConfigurationReady
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-border bg-surface-raised text-foreground-secondary',
-                  )}
-                >
-                  {isConfigurationReady ? 'Cấu hình đã sẵn sàng' : 'Đang thiết lập'}
-                </span>
-                {adaptiveConfig && (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">
-                    Bản nháp #{adaptiveConfig.draftRevision}
-                  </span>
-                )}
-              </div>
-            )}
+          <div className="border-b border-border/70 pb-3">
+            <h2 className="font-heading text-sm font-semibold text-foreground">
+              Thiết lập bộ ảnh
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Chọn số lượng, định dạng và tùy chỉnh sáng tạo — AI sẽ tự xử lý chi tiết chụp ảnh.
+            </p>
           </div>
 
           {/* Stale Profile Binding Warning (SG06) */}
@@ -909,122 +900,84 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </div>
           </div>
 
-          {/* Action Bar & Truthful CONFIGURATION_READY State (Live Backend Mode) */}
+          {/* Action Bar & Compact Campaign Plan Summary (Live Backend Mode) */}
           {isBackendMode && liveMode && (
-            <div className="mt-3.5 space-y-3 border-t border-border/70 pt-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 text-xs text-muted-foreground">
-                  {disabledReason ? (
-                    <span className="text-destructive" role="status">
-                      {disabledReason}
-                    </span>
-                  ) : liveMode.adaptiveDirty ? (
-                    <span>Có thay đổi chưa lưu — bấm lưu hoặc tạo kế hoạch để ghi nhận cấu hình.</span>
-                  ) : isConfigurationReady ? (
-                    <span className="text-emerald-700 dark:text-emerald-400">
-                      Cấu hình đã được lưu vào chiến dịch.
-                    </span>
-                  ) : (
-                    <span>Hoàn tất cấu hình và lưu để sẵn sàng cho bước lập kế hoạch AI.</span>
-                  )}
-                </div>
+            <div className="mt-4 space-y-3.5 border-t border-border/70 pt-3.5">
+              {(disabledReason || liveMode.adaptiveDirty || (!isPlanConfirmed && !isPlanReview)) && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 text-xs text-muted-foreground">
+                    {disabledReason ? (
+                      <span className="text-destructive" role="status">
+                        {disabledReason}
+                      </span>
+                    ) : isPlanStale ? (
+                      <span data-testid="stale-plan-guidance" className="text-warning" role="status">
+                        Bạn đã thay đổi cấu hình. Hãy tạo lại kế hoạch để cập nhật ý tưởng cho bộ ảnh.
+                      </span>
+                    ) : liveMode.adaptiveDirty ? (
+                      <span>Có thay đổi chưa lưu.</span>
+                    ) : null}
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="save-adaptive-config-button"
-                    disabled={!liveMode.canSaveAdaptiveConfiguration || liveMode.adaptiveSaving}
-                    onClick={liveMode.onSaveConfiguration}
-                    className="gap-1.5"
-                  >
-                    {liveMode.adaptiveSaving ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {liveMode.adaptiveDirty && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid="save-adaptive-config-button"
+                        disabled={!liveMode.canSaveAdaptiveConfiguration || liveMode.adaptiveSaving}
+                        onClick={liveMode.onSaveConfiguration}
+                        className="gap-1.5"
+                      >
+                        {liveMode.adaptiveSaving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        Lưu cấu hình
+                      </Button>
                     )}
-                    Lưu cấu hình
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    data-testid="create-campaign-plan-button"
-                    disabled={
-                      !liveMode.canSaveAdaptiveConfiguration
-                      || liveMode.adaptiveSaving
-                      || Boolean(liveMode.adaptivePlanning)
-                    }
-                    onClick={liveMode.onCreateCampaignPlan}
-                    className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
-                    {liveMode.adaptiveSaving || liveMode.adaptivePlanning ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    {liveMode.adaptivePlanning
-                      ? 'Đang lập kế hoạch...'
-                      : `Tạo kế hoạch cho ${spec.imageCount} ảnh`}
-                  </Button>
-                </div>
-              </div>
 
-              {isConfigurationReady && adaptiveConfig && (
-                <div
-                  role="status"
-                  data-testid="adaptive-plan-ready-panel"
-                  className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-3.5 text-xs"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-foreground">
-                          Cấu hình chiến dịch đã sẵn sàng lập kế hoạch (CONFIGURATION_READY)
-                        </p>
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {adaptiveConfig.configurationVersion} · rev #{adaptiveConfig.draftRevision}
-                        </span>
-                      </div>
-                      <p className="text-foreground-secondary">
-                        Phong cách: <strong className="text-foreground">{activeTheme.displayName}</strong> ·{' '}
-                        Số lượng: <strong className="text-foreground">{adaptiveConfig.imageCount} ảnh</strong> ·{' '}
-                        Định dạng: <strong className="text-foreground">{adaptiveConfig.aspectRatio}</strong> ·{' '}
-                        Con người:{' '}
-                        <strong className="text-foreground">
-                          {getHumanPresenceOption(adaptiveConfig.humanPresence).label}
-                        </strong>{' '}
-                        · Nội dung quảng cáo:{' '}
-                        <strong className="text-foreground">
-                          {adaptiveConfig.includeContent ? 'Có' : 'Không'}
-                        </strong>
-                      </p>
-                      <p className="text-foreground-secondary">
-                        Ý tưởng bổ sung:{' '}
-                        <span className="text-foreground">
-                          {adaptiveConfig.creativeBrief || 'Không có ý tưởng bổ sung'}
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        AI Campaign Planner thích ứng sẽ được kết nối ở mốc tiếp theo (S2-P02). Hệ thống chưa tạo CampaignSpec hoặc gọi mô hình tạo ảnh ở bước này.
-                      </p>
-                    </div>
+                    {!isPlanConfirmed && !isPlanReview && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        data-testid="create-campaign-plan-button"
+                        disabled={
+                          !liveMode.canSaveAdaptiveConfiguration
+                          || liveMode.adaptiveSaving
+                          || Boolean(liveMode.adaptivePlanning)
+                        }
+                        onClick={liveMode.onCreateCampaignPlan}
+                        className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+                      >
+                        {liveMode.adaptiveSaving || liveMode.adaptivePlanning ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {liveMode.adaptivePlanning
+                          ? 'Đang lập kế hoạch...'
+                          : isPlanStale
+                            ? 'Tạo lại kế hoạch'
+                            : `Tạo kế hoạch cho ${spec.imageCount} ảnh`}
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
 
-              {(liveMode.adaptivePlan || liveMode.onRunAdaptivePlanner) && (
+              {(liveMode.adaptivePlan || liveMode.adaptivePlanning) && (
                 <AdaptivePlanReviewPanel
                   plan={liveMode.adaptivePlan ?? null}
                   themeDisplayName={activeTheme.displayName}
-                  references={references}
                   canRunPlanner={liveMode.canSaveAdaptiveConfiguration}
+                  configDirty={liveMode.adaptiveDirty}
                   planning={Boolean(liveMode.adaptivePlanning)}
                   confirming={Boolean(liveMode.adaptivePlanConfirming)}
+                  dialogOpen={liveMode.planDialogOpen}
+                  onDialogOpenChange={liveMode.onPlanDialogOpenChange}
                   onRunPlanner={() => liveMode.onRunAdaptivePlanner?.()}
                   onConfirmPlan={() => liveMode.onConfirmAdaptivePlan?.()}
                 />

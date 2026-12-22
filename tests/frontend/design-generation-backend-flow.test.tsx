@@ -36,6 +36,7 @@ interface MockServerState {
   cancelReturnsPending: boolean;
   preexistingGeneration: boolean;
   artifactFetchIds: string[];
+  lastAdaptivePlan: Record<string, unknown> | null;
 }
 
 function createMockServerState(): MockServerState {
@@ -62,6 +63,7 @@ function createMockServerState(): MockServerState {
     cancelReturnsPending: false,
     preexistingGeneration: false,
     artifactFetchIds: [],
+    lastAdaptivePlan: null,
   };
 }
 
@@ -245,61 +247,69 @@ function installMockBackendFetch(state: MockServerState) {
     if (method === 'POST' && path === '/api/v1/design-campaigns/dc_live_1/plan') {
       state.revision += 2;
       const count = state.adaptiveImageCount ?? 3;
-      return new Response(
-        JSON.stringify({
-          campaignId: 'dc_live_1',
-          draftRevision: state.revision,
-          status: 'PLAN_REVIEW',
-          compatibilityStatus: 'CURRENT',
-          staleReasons: [],
-          planId: 'plan_mock_1',
-          planRevision: 1,
-          planDigest: 'b'.repeat(64),
-          trustedContextVersion: 'adaptive-planning-context.v1',
-          plannerPromptVersion: 'adaptive_campaign_planner_v1',
-          compilerVersion: 'design-image-compiler.v3-adaptive',
-          configurationSnapshot: null,
-          artDirection: {
-            concept: 'Clinical Science Campaign',
-            narrative: 'Cohesive skincare imagery.',
-            visualStrategy: 'Clean glass studio aesthetics.',
-            paletteInterpretation: 'Pure lab white.',
-            atmosphere: 'Precise and refined',
-            productStrategy: 'Preserve original serum identity.',
-          },
-          imagePlans: Array.from({ length: count }, (_, i) => ({
-            id: `image-0${i + 1}`,
-            concept: `Concept ${i + 1}`,
-            creativeIntent: `Intent ${i + 1}`,
-            subjectType: 'PRODUCT_ONLY',
-            scene: `Scene ${i + 1}`,
-            productPlacement: 'Center hero',
-            camera: 'Front three-quarter',
-            composition: 'Clean symmetry',
-            lighting: 'Crisp studio daylight',
-            referenceIntent: 'Front label',
-          })),
-          compiledPrompts: Array.from({ length: count }, (_, i) => ({
-            imageId: `image-0${i + 1}`,
-            prompt: `Compiled prompt ${i + 1}`,
-            promptBytes: 420,
-            referenceBindings: [{ slot: 1, mediaId: 'med_1', sha256: 'e'.repeat(64), role: 'FRONT' }],
-          })),
-          referenceRankings: [],
-          validationTrace: { valid: true },
-          telemetry: null,
-          errorCode: null,
-          errorMessage: null,
-          createdAt: '2026-12-16T00:05:00Z',
-          updatedAt: '2026-12-16T00:05:00Z',
-          confirmedAt: null,
-          historyCount: 0,
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      const planBody = {
+        campaignId: 'dc_live_1',
+        draftRevision: state.revision,
+        status: 'PLAN_REVIEW',
+        compatibilityStatus: 'CURRENT',
+        staleReasons: [],
+        planId: 'plan_mock_1',
+        planRevision: 1,
+        planDigest: 'b'.repeat(64),
+        trustedContextVersion: 'adaptive-planning-context.v1',
+        plannerPromptVersion: 'adaptive_campaign_planner_v1',
+        compilerVersion: 'design-image-compiler.v3-adaptive',
+        configurationSnapshot: null,
+        artDirection: {
+          concept: 'Clinical Science Campaign',
+          narrative: 'Cohesive skincare imagery.',
+          visualStrategy: 'Clean glass studio aesthetics.',
+          paletteInterpretation: 'Pure lab white.',
+          atmosphere: 'Precise and refined',
+          productStrategy: 'Preserve original serum identity.',
+        },
+        imagePlans: Array.from({ length: count }, (_, i) => ({
+          id: `image-0${i + 1}`,
+          concept: `Concept ${i + 1}`,
+          creativeIntent: `Intent ${i + 1}`,
+          subjectType: 'PRODUCT_ONLY',
+          scene: `Scene ${i + 1}`,
+          productPlacement: 'Center hero',
+          camera: 'Front three-quarter',
+          composition: 'Clean symmetry',
+          lighting: 'Crisp studio daylight',
+          referenceIntent: 'Front label',
+        })),
+        compiledPrompts: Array.from({ length: count }, (_, i) => ({
+          imageId: `image-0${i + 1}`,
+          prompt: `Compiled prompt ${i + 1}`,
+          promptBytes: 420,
+          referenceBindings: [{ slot: 1, mediaId: 'med_1', sha256: 'e'.repeat(64), role: 'FRONT' }],
+        })),
+        referenceRankings: [],
+        validationTrace: { valid: true },
+        telemetry: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: '2026-12-16T00:05:00Z',
+        updatedAt: '2026-12-16T00:05:00Z',
+        confirmedAt: null,
+        historyCount: 0,
+      };
+      state.lastAdaptivePlan = planBody;
+      return new Response(JSON.stringify(planBody), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     }
 
     if (method === 'GET' && path === '/api/v1/design-campaigns/dc_live_1/plan') {
+      if (state.lastAdaptivePlan) {
+        return new Response(JSON.stringify(state.lastAdaptivePlan), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       return new Response(
         JSON.stringify({
           campaignId: 'dc_live_1',
@@ -607,8 +617,10 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     expect(planBtn.disabled).toBe(false);
     fireEvent.click(planBtn);
     await waitFor(() => {
-      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
+      expect(screen.getByTestId('adaptive-plan-summary-card')).toBeTruthy();
     });
+    expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
+    expect(screen.getByTestId('design-primary-action').textContent).toContain('Xem và xác nhận kế hoạch');
     expect(server.adaptiveSaveCalls).toHaveLength(1);
     expect(server.adaptiveSaveCalls[0].themeId).toBe('clinical-science');
     expect(server.adaptiveSaveCalls[0].imageCount).toBe(4);
@@ -652,8 +664,10 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     server.failGenerateWith503 = false;
     fireEvent.click(planBtn);
     await waitFor(() => {
-      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
+      expect(screen.getByTestId('adaptive-plan-summary-card')).toBeTruthy();
     });
+    expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
+    expect(screen.getByTestId('design-primary-action').textContent).toContain('Xem và xác nhận kế hoạch');
     expect(server.adaptiveSaveCalls).toHaveLength(1);
     expect(server.generateCalls).toHaveLength(0);
   });
@@ -742,8 +756,10 @@ describe('Design Generation S7.5 backend-mode three-step UI integration', () => 
     expect(planBtn.disabled).toBe(false);
     fireEvent.click(planBtn);
     await waitFor(() => {
-      expect(screen.getByTestId('adaptive-plan-ready-panel')).toBeTruthy();
+      expect(screen.getByTestId('adaptive-plan-summary-card')).toBeTruthy();
     });
+    expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
+    expect(screen.getByTestId('design-primary-action').textContent).toContain('Xem và xác nhận kế hoạch');
     expect(server.adaptiveSaveCalls.at(-1)?.imageCount).toBe(4);
     expect(server.adaptiveSaveCalls.at(-1)?.humanPresence).toBe('AUTO');
     expect(server.generateCalls).toHaveLength(0);

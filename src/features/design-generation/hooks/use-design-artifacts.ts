@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { fetchDesignArtifactBlob, type DesignCampaignDto } from '@/api/design-generation';
+import {
+  fetchDesignArtifactBlob,
+  type DesignAdaptiveGenerationExecutionDto,
+  type DesignCampaignDto,
+} from '@/api/design-generation';
 import { fetchProductMediaBlob } from '@/api/product-media';
 import { pending, published } from '../services/live/asset-access';
 import { designMessage } from '../services/live/commands';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
 
-export function useDesignArtifacts(subject: string, campaign: DesignCampaignDto | null) {
+export function useDesignArtifacts(
+  subject: string,
+  campaign: DesignCampaignDto | null,
+  adaptiveExecution?: DesignAdaptiveGenerationExecutionDto | null,
+) {
   const delivery = campaign?.generation;
-  const sources = [
+  const rawSources = [
     ...(campaign?.references ?? []).filter(ref => campaign?.draft.referenceIds.includes(ref.id))
       .map(ref => ({ id: ref.id, key: ['reference', ref.id, ref.sha256], read: fetchProductMediaBlob })),
     ...(delivery?.assets ?? []).flatMap(asset => [published(asset), pending(asset)])
@@ -16,7 +24,20 @@ export function useDesignArtifacts(subject: string, campaign: DesignCampaignDto 
         id: version.artifact.id, key: ['image', delivery?.id, version.id, version.artifact.id, version.artifact.sha256],
         read: fetchDesignArtifactBlob,
       }] : []),
+    ...(adaptiveExecution?.items ?? []).flatMap(item =>
+      (item.versions ?? []).map(ver => ({
+        id: ver.artifact.id,
+        key: ['image', adaptiveExecution?.generationId, ver.versionId, ver.artifact.id, ver.artifact.sha256],
+        read: fetchDesignArtifactBlob,
+      })),
+    ),
   ];
+  const seenIds = new Set<string>();
+  const sources = rawSources.filter((src) => {
+    if (seenIds.has(src.id)) return false;
+    seenIds.add(src.id);
+    return true;
+  });
   const blobs = useQueries({ queries: sources.map(source => ({
     queryKey: ['design-generation', subject, campaign?.draft.projectId, 'blob', campaign?.draft.id, ...source.key],
     queryFn: ({ signal }: { signal: AbortSignal }) => source.read(source.id, signal),

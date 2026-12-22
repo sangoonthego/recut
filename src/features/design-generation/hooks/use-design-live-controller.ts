@@ -4,14 +4,21 @@ import {
   cancelDesignJob,
   confirmDesignAdaptivePlan,
   createDesignAdaptivePlan,
+  generateDesignAdaptiveCampaign,
   readDesignAdaptiveConfiguration,
+  readDesignAdaptiveGenerationExecution,
   readDesignAdaptivePlan,
   readDesignProductIntelligence,
+  refineDesignAdaptiveAsset,
+  regenerateDesignAsset,
   retryDesignJob,
   saveDesignAdaptiveConfiguration,
+  selectDesignAdaptiveAssetVersion,
   type DesignAcceptedDto,
+  type DesignAdaptiveAssetRefineInputDto,
   type DesignAdaptiveCampaignPlanDto,
   type DesignAdaptiveConfigurationDto,
+  type DesignAdaptiveGenerationExecutionDto,
   type DesignJobDto,
 } from '@/api/design-generation';
 import { PublicApiError } from '@/api/client';
@@ -100,19 +107,65 @@ export function useDesignLiveController(input: StudioInput) {
   const adaptivePlanQuery = useQuery({
     queryKey: adaptivePlanQueryKey,
     queryFn: ({ signal }) => readDesignAdaptivePlan(campaignIdForQueries!, signal),
-    enabled: Boolean(enabled && campaignIdForQueries && input.step === 'direction'),
+    enabled: Boolean(
+      enabled && campaignIdForQueries && (input.step === 'direction' || input.step === 'campaign'),
+    ),
     staleTime: 15_000,
+    retry: false,
+  });
+
+  const activeGenerationIdForExecution = ids.activeGenerationId ?? campaign?.generation?.id ?? null;
+  const adaptiveExecutionQueryKey = useMemo(
+    () => ['design-adaptive-execution', subject, campaignIdForQueries, activeGenerationIdForExecution] as const,
+    [subject, campaignIdForQueries, activeGenerationIdForExecution],
+  );
+  const adaptiveExecutionQuery = useQuery({
+    queryKey: adaptiveExecutionQueryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        const res = await readDesignAdaptiveGenerationExecution(
+          campaignIdForQueries!,
+          activeGenerationIdForExecution!,
+          signal,
+        );
+        if (!res || typeof res !== 'object' || !res.progress || !Array.isArray(res.items)) {
+          return null;
+        }
+        return res;
+      } catch (err) {
+        if (err instanceof PublicApiError && err.status === 404) {
+          return null;
+        }
+        throw err;
+      }
+    },
+    enabled: Boolean(
+      enabled
+      && campaignIdForQueries
+      && activeGenerationIdForExecution
+      && input.step === 'campaign',
+    ),
+    refetchInterval: (query) => {
+      const data = query.state.data as DesignAdaptiveGenerationExecutionDto | null | undefined;
+      if (!data || !Array.isArray(data.items)) return false;
+      const inFlight =
+        data.jobState === 'QUEUED'
+        || data.jobState === 'RUNNING'
+        || data.jobState === 'CANCEL_PENDING'
+        || data.items.some((item) => item.jobState === 'QUEUED' || item.jobState === 'RUNNING' || item.jobState === 'VERIFYING');
+      return inFlight ? 1200 : false;
+    },
     retry: false,
   });
 
   const command = useLiveCommand(refresh, input.step);
   const { busy, error, run, replay, conflict } = command;
-  const states = useDesignArtifacts(subject, campaign);
-  const watch = (receipt: DesignAcceptedDto) => {
+  const states = useDesignArtifacts(subject, campaign, adaptiveExecutionQuery.data ?? null);
+  const watch = useCallback((receipt: DesignAcceptedDto) => {
     if (!receipt.jobId || receipt.campaignId !== campaign?.draft.id) throw new PublicApiError({ code: 'BAD_RESPONSE' });
     update({ activeJobId: receipt.jobId, campaignId: receipt.campaignId,
       ...(receipt.generationId ? { activeGenerationId: receipt.generationId } : {}) });
-  };
+  }, [campaign?.draft.id, update]);
   const draft = useDesignDraft(enabled, subject, ids.projectId, input.step, observer, command, states,
     (projectId, campaignId) => update({ projectId, campaignId }), watch);
   const delivery = useDesignDelivery(campaign, command, refresh, watch);
@@ -133,10 +186,32 @@ export function useDesignLiveController(input: StudioInput) {
   const [adaptiveSaving, setAdaptiveSaving] = useState(false);
   const [adaptivePlanning, setAdaptivePlanning] = useState(false);
   const [adaptivePlanConfirming, setAdaptivePlanConfirming] = useState(false);
+  const [adaptiveGenerating, setAdaptiveGenerating] = useState(false);
   const [planSubmittedLocally, setPlanSubmittedLocally] = useState(false);
 
   const adaptiveConfig: DesignAdaptiveConfigurationDto | null = adaptiveConfigQuery.data ?? null;
   const adaptivePlan: DesignAdaptiveCampaignPlanDto | null = adaptivePlanQuery.data ?? null;
+  const adaptiveExecution: DesignAdaptiveGenerationExecutionDto | null = adaptiveExecutionQuery.data ?? null;
+
+  // Keep adaptive execution view synchronized whenever job polling advances or settles.
+  useEffect(() => {
+    if (!enabled || input.step !== 'campaign' || !campaignIdForQueries || !activeGenerationIdForExecution) {
+      return;
+    }
+    void client.invalidateQueries({ queryKey: adaptiveExecutionQueryKey });
+  }, [enabled, input.step, campaignIdForQueries, activeGenerationIdForExecution, job?.state, job?.updatedAt, campaign?.generation?.revision, client, adaptiveExecutionQueryKey]);
+
+  // Refresh campaign snapshot whenever adaptive completed count increases so artifact blobs hydrate promptly.
+  const lastCompletedRef = useRef<number>(0);
+  useEffect(() => {
+    const completed = adaptiveExecution?.progress?.completed ?? 0;
+    if (completed > lastCompletedRef.current) {
+      lastCompletedRef.current = completed;
+      void client.invalidateQueries({ queryKey: campaignKey });
+    } else if (completed === 0) {
+      lastCompletedRef.current = 0;
+    }
+  }, [adaptiveExecution?.progress?.completed, client, campaignKey]);
   const active = observer.jobs.some(isRunning) || Boolean(campaign?.activeJobIds.some(id =>
     !observer.jobs.some(item => item.id === id)));
   const onHold = observer.jobs.some(item => item.error?.code === 'DESIGN_WORKER_OUTCOME_UNKNOWN');
@@ -305,6 +380,173 @@ export function useDesignLiveController(input: StudioInput) {
     }
   }, [campaign, adaptivePlan, adaptivePlanConfirming, run, replay, client, adaptivePlanQueryKey, campaignKey]);
 
+  const startAdaptiveGeneration = useCallback(async () => {
+    if (
+      !campaign
+      || !adaptivePlan
+      || adaptivePlan.status !== 'PLAN_CONFIRMED'
+      || adaptivePlan.compatibilityStatus !== 'CURRENT'
+      || !adaptivePlan.planId
+      || !adaptivePlan.planRevision
+      || !adaptivePlan.planDigest
+      || adaptiveGenerating
+    ) {
+      return null;
+    }
+    setAdaptiveGenerating(true);
+    try {
+      const accepted = await run(async (signal) => {
+        const receipt = await replay(
+          [
+            'adaptive-generate',
+            campaign.draft.id,
+            campaign.draft.revision,
+            adaptivePlan.planId,
+            adaptivePlan.planRevision,
+            adaptivePlan.planDigest,
+          ],
+          (key) =>
+            generateDesignAdaptiveCampaign(
+              campaign.draft.id,
+              {
+                expectedRevision: campaign.draft.revision,
+                planId: adaptivePlan.planId!,
+                expectedPlanRevision: adaptivePlan.planRevision!,
+                expectedPlanDigest: adaptivePlan.planDigest!,
+              },
+              key,
+              signal,
+            ),
+        );
+        signal.throwIfAborted();
+        watch(receipt);
+        await client.invalidateQueries({ queryKey: campaignKey });
+        await client.invalidateQueries({
+          queryKey: ['design-adaptive-execution', subject, campaign.draft.id],
+        });
+        return receipt;
+      }, 'Không thể bắt đầu tạo bộ ảnh quảng cáo.');
+      return accepted ?? null;
+    } finally {
+      setAdaptiveGenerating(false);
+    }
+  }, [campaign, adaptivePlan, adaptiveGenerating, run, replay, watch, client, campaignKey, subject]);
+
+  const retryAdaptiveImage = useCallback(async (slotId: string) => {
+    if (!campaign || !adaptiveExecution) return null;
+    const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
+    if (!targetItem || !targetItem.canRetry) return null;
+    const accepted = await run(async (signal) => {
+      const receipt = await replay(
+        ['adaptive-retry-slot', campaign.draft.id, adaptiveExecution.generationId, slotId, targetItem.slotRevision],
+        (key) =>
+          regenerateDesignAsset(
+            {
+              campaignId: campaign.draft.id,
+              generationId: adaptiveExecution.generationId,
+              slotId,
+            },
+            { expectedSlotRevision: targetItem.slotRevision },
+            key,
+            signal,
+          ),
+      );
+      signal.throwIfAborted();
+      watch(receipt);
+      await client.invalidateQueries({ queryKey: adaptiveExecutionQueryKey });
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return receipt;
+    }, 'Không thể thử lại ảnh này.');
+    return accepted ?? null;
+  }, [campaign, adaptiveExecution, run, replay, watch, client, adaptiveExecutionQueryKey, campaignKey]);
+
+  const refineAdaptiveImage = useCallback(async (
+    slotId: string,
+    payload: Omit<DesignAdaptiveAssetRefineInputDto, 'expectedSlotRevision'>,
+  ) => {
+    if (!campaign || !adaptiveExecution) return null;
+    const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
+    if (!targetItem || !targetItem.canRefine) return null;
+    const accepted = await run(async (signal) => {
+      const receipt = await replay(
+        [
+          'adaptive-refine-slot',
+          campaign.draft.id,
+          adaptiveExecution.generationId,
+          slotId,
+          targetItem.slotRevision,
+          payload.refinementIntent,
+          payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? '',
+        ],
+        (key) =>
+          refineDesignAdaptiveAsset(
+            {
+              campaignId: campaign.draft.id,
+              generationId: adaptiveExecution.generationId,
+              slotId,
+            },
+            {
+              expectedSlotRevision: targetItem.slotRevision,
+              refinementIntent: payload.refinementIntent,
+              sourceOutputAssetVersionId: payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? null,
+              userReportedIssue: payload.userReportedIssue ?? null,
+            },
+            key,
+            signal,
+          ),
+      );
+      signal.throwIfAborted();
+      watch(receipt);
+      await client.invalidateQueries({ queryKey: adaptiveExecutionQueryKey });
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return receipt;
+    }, 'Không thể tạo phiên bản mới cho ảnh này.');
+    return accepted ?? null;
+  }, [campaign, adaptiveExecution, run, replay, watch, client, adaptiveExecutionQueryKey, campaignKey]);
+
+  const selectAdaptiveImageVersion = useCallback(async (
+    slotId: string,
+    assetVersionId: string,
+    decision: 'KEEP_CURRENT' | 'USE_VERSION',
+  ) => {
+    if (!campaign || !adaptiveExecution) return null;
+    const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
+    if (!targetItem) return null;
+    const updated = await run(async (signal) => {
+      const nextExec = await replay(
+        [
+          'adaptive-select-version',
+          campaign.draft.id,
+          adaptiveExecution.generationId,
+          slotId,
+          targetItem.slotRevision,
+          assetVersionId,
+          decision,
+        ],
+        (key) =>
+          selectDesignAdaptiveAssetVersion(
+            {
+              campaignId: campaign.draft.id,
+              generationId: adaptiveExecution.generationId,
+              slotId,
+            },
+            {
+              expectedSlotRevision: targetItem.slotRevision,
+              assetVersionId,
+              decision,
+            },
+            key,
+            signal,
+          ),
+      );
+      signal.throwIfAborted();
+      client.setQueryData(adaptiveExecutionQueryKey, nextExec);
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return nextExec;
+    }, 'Không thể cập nhật phiên bản ảnh đã chọn.');
+    return updated ?? null;
+  }, [campaign, adaptiveExecution, run, replay, client, adaptiveExecutionQueryKey, campaignKey]);
+
   // Legacy generateCampaign retained strictly for backward-compatible programmatic callers (never invoked by adaptive Step 2 CTA).
   const digest = campaign?.eligibility.digest;
   const needsFallback = campaign?.eligibility.assignments.some(a => a.status === 'FALLBACK');
@@ -360,8 +602,14 @@ export function useDesignLiveController(input: StudioInput) {
     adaptivePlan,
     adaptivePlanning,
     adaptivePlanConfirming,
+    adaptiveExecution,
+    adaptiveGenerating,
     runAdaptivePlanning,
     confirmAdaptivePlan,
+    startAdaptiveGeneration,
+    retryAdaptiveImage,
+    refineAdaptiveImage,
+    selectAdaptiveImageVersion,
     planSubmittedLocally,
     canSaveAdaptiveConfiguration,
     saveAdaptiveConfiguration,
