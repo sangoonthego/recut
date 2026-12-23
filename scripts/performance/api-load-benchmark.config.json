@@ -1,0 +1,142 @@
+{
+  "benchmarkId": "RECUT-API-LOAD-BENCHMARK-V1",
+  "title": "ReCut Multi-Endpoint API Load Benchmark",
+  "notes": {
+    "gpuInferenceExcluded": true,
+    "executionMode": "mock",
+    "existingThresholdsPreserved": true,
+    "thresholdConflictNote": "Multi-endpoint load benchmark thresholds (avg<=1000ms, p95<=2000ms, p99<=3000ms, error_rate<1%) are looser than existing single-endpoint CS-13 (p95<500ms, error=0%) and PI/CA (p95<1500ms, error=0%) thresholds. Existing scripts and workbooks are preserved unchanged."
+  },
+  "defaults": {
+    "targetOrigin": "http://127.0.0.1:4313",
+    "executor": "constant-vus",
+    "steadyStateDurationSeconds": 60,
+    "warmupRequestsPerVu": 1,
+    "cooldownSeconds": 15,
+    "gracefulStopSeconds": 6,
+    "thinkTimeSeconds": 0.5,
+    "requestTimeout": "10s"
+  },
+  "thresholds": {
+    "businessAvgMs": 1000,
+    "businessP95Ms": 2000,
+    "businessP99Ms": 3000,
+    "businessErrorRateMax": 0.01
+  },
+  "workloadMix": [
+    {
+      "key": "projects_list",
+      "method": "GET",
+      "pathTemplate": "/api/v1/projects",
+      "domain": "Foundation",
+      "kind": "read",
+      "weight": 15,
+      "expectedStatus": 200
+    },
+    {
+      "key": "product_read",
+      "method": "GET",
+      "pathTemplate": "/api/v1/projects/:projectId/product",
+      "domain": "Product Information",
+      "kind": "read",
+      "weight": 15,
+      "expectedStatus": 200
+    },
+    {
+      "key": "product_save",
+      "method": "PUT",
+      "pathTemplate": "/api/v1/projects/:projectId/product",
+      "domain": "Product Information",
+      "kind": "write",
+      "weight": 20,
+      "expectedStatus": 200
+    },
+    {
+      "key": "creative_setup_save",
+      "method": "PUT",
+      "pathTemplate": "/api/v1/projects/:projectId/creative-setup",
+      "domain": "Creative Planning",
+      "kind": "write",
+      "weight": 20,
+      "expectedStatus": 200
+    },
+    {
+      "key": "design_campaign_read",
+      "method": "GET",
+      "pathTemplate": "/api/v1/projects/:projectId/design-campaign",
+      "domain": "Design Generation",
+      "kind": "read",
+      "weight": 15,
+      "expectedStatus": 200
+    },
+    {
+      "key": "job_status_read",
+      "method": "GET",
+      "pathTemplate": "/api/v1/jobs/:jobId",
+      "domain": "Async Jobs",
+      "kind": "read",
+      "weight": 10,
+      "expectedStatus": 200
+    },
+    {
+      "key": "job_submit_mock",
+      "method": "POST",
+      "pathTemplate": "/api/v1/projects/:projectId/product-profile-jobs",
+      "domain": "Async Job Submission (Mock, No GPU)",
+      "kind": "write_enqueue",
+      "weight": 5,
+      "expectedStatus": 202
+    }
+  ],
+  "fixtures": {
+    "productInput": {
+      "name": "ReCut Hydra Barrier Serum",
+      "brand": "ReCut Lab Fixture",
+      "category": "Skincare",
+      "description": "Synthetic lightweight hydrating serum formulated for isolated performance benchmarking.",
+      "benefits": ["Deep hydration", "Barrier support"],
+      "ingredients": ["Hyaluronic Acid", "Ceramide NP"],
+      "claims": ["Dermatologically tested fixture claim"]
+    },
+    "creativeSetupInput": {
+      "platform": "TikTok",
+      "objective": "Chuyển đổi",
+      "durationSeconds": 30,
+      "aspectRatio": "9:16",
+      "language": "vi",
+      "tone": "Chuyên nghiệp"
+    }
+  },
+  "scenarios": {
+    "PT-01": {
+      "id": "PT-01",
+      "name": "Baseline Single-User Load",
+      "vus": 1,
+      "durationSeconds": 60
+    },
+    "PT-02": {
+      "id": "PT-02",
+      "name": "Low Concurrent Load",
+      "vus": 5,
+      "durationSeconds": 60
+    },
+    "PT-03": {
+      "id": "PT-03",
+      "name": "Moderate Concurrent Load",
+      "vus": 10,
+      "durationSeconds": 60
+    },
+    "PT-04": {
+      "id": "PT-04",
+      "name": "Peak Target Concurrent Load",
+      "vus": 20,
+      "durationSeconds": 60
+    },
+    "SMOKE": {
+      "id": "SMOKE",
+      "name": "Minimal Isolated Verification Smoke",
+      "vus": 1,
+      "durationSeconds": 5
+    }
+  }
+}
