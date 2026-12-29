@@ -761,3 +761,72 @@ def test_ordered_reference_rejection_and_cli_integration(tmp_path, capsys):
     assert rc == 2
     err = json.loads(capsys.readouterr().err)
     assert err["status"] == "PENDING_RELEASE_GATE"
+
+
+def test_campaign_queue_index_m15000_s08_batch_support(tmp_path: Path, capsys) -> None:
+    """Verify backward-compatible M15000/S08 campaign queue_index.json batch loading via CLI."""
+    store, service = _seed_production_store(tmp_path, prod_pair_count=2)
+    with service._open_registry() as registry:
+        batch_ids = service._resolve_batch_ids(registry, snapshot_id=SNAPSHOT)
+        population = service._load_population(registry, batch_ids)
+
+    routes = [r for r in population["routing_records"] if r.pair_id.startswith("codex_acquisition_v1:prod_pair_")][:2]
+    queue_root = store / "silver/annotations/agent_assisted/production/m15000/s07_optimization/s08_queue"
+    manifest_rel = "silver/annotations/agent_assisted/production/m15000/s07_optimization/s08_queue/batches/s08-b001/tasks/task_manifest.jsonl"
+    manifest_rows = []
+    for route in routes:
+        refs = [population["asset_info"][aid] for aid in route.reference_asset_ids]
+        tgt = population["asset_info"][route.target_asset_id]
+        manifest_rows.append(
+            {
+                "pair_id": route.pair_id,
+                "canonical_sku_id": route.sku_id,
+                "sku_id": route.sku_id,
+                "reference_asset_ids": route.reference_asset_ids,
+                "target_asset_id": route.target_asset_id,
+                "reference_content_sha256s": [x["content_sha256"] for x in refs],
+                "target_content_sha256": tgt["content_sha256"],
+                "reference_silver_paths": [x["image_path"] for x in refs],
+                "target_silver_path": tgt["image_path"],
+                "category": "serum",
+                "provisional_role": "hero",
+                "risk_category": "STANDARD",
+                "technical_status": "VALID_READY",
+                "review_flags": [],
+                "targeted_semantic_checks": ["verify_reference_target_product_identity"],
+            }
+        )
+    write_jsonl(store / manifest_rel, manifest_rows)
+    atomic_write_json(
+        queue_root / "queue_index.json",
+        {
+            "campaign": "m15000_s08_optimized",
+            "batches": [
+                {
+                    "batch_id": "s08-b001",
+                    "manifest_path": manifest_rel,
+                    "pair_count": len(manifest_rows),
+                }
+            ],
+        },
+    )
+
+    rc = cli_main(
+        [
+            "agent-annotation",
+            "--storage-root",
+            str(store),
+            "--profile",
+            "production_v2",
+            "--batch",
+            "s08-b001",
+            "status",
+        ]
+    )
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["batch_identifier"] == "s08-b001"
+    assert out["total"] == 2
+    assert out["pending"] == 2
+    assert out["completed"] == 0
+

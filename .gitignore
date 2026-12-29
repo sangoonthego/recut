@@ -46,5 +46,6 @@ playwright-report/
 !public/mock-media/design-generation/**/*.png
 # Reproducible persistent delivery artifacts; retained on disk, never source authority.
 ai/export/
+artifacts/
 !ai/kaggle-runtime/runtime/requirements.txt
 !ai/kaggle-t4-runtime/runtime/requirements.txt

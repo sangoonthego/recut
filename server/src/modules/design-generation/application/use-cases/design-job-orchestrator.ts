@@ -165,6 +165,12 @@ const PROFILE_INFERENCE_DEFAULTS: Readonly<
     scheduler: 'simple',
     guidance: 1,
   },
+  'flux3-klein-base-bf16-lora-v3-s4': {
+    steps: 28,
+    sampler: 'euler',
+    scheduler: 'simple',
+    guidance: 4,
+  },
 };
 
 const FALLBACK_INFERENCE_DEFAULTS = {

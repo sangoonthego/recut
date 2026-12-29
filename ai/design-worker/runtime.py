@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -19,10 +20,16 @@ from comfy import Comfy
 from historical import load_profile, validate_reference_schema
 from http_api import Listener
 from jobs import Worker
+from profiles import VARIANTS, apply_lora_strength, describe_profile, load_variant_profile
 from protocol import Fault, HttpTransport, parse_json, private_path
-from workflow import validate_graph
+from workflow import LORA_LAYOUT, FluxProfile, validate_graph, validate_lora_strength
 
-MODEL_DIRECTORIES = {"diffusion": "diffusion_models", "text_encoder": "text_encoders", "vae": "vae"}
+MODEL_DIRECTORIES = {
+    "diffusion": "diffusion_models",
+    "text_encoder": "text_encoders",
+    "vae": "vae",
+    "lora": "loras",
+}
 
 
 def verify_file(path, pin):
@@ -56,7 +63,12 @@ def verify_models(profile, models_root, cache=None):
         verify_file(destination, pin)
     loaders = {"UNETLoader": ("unet_name", "diffusion"), "CLIPLoader": ("clip_name", "text_encoder"),
                "VAELoader": ("vae_name", "vae")}
+    if "lora" in profile.models:
+        loaders["LoraLoaderModelOnly"] = ("lora_name", "lora")
     for template in profile.templates.values():
+        if "lora" not in profile.models and any(node["class_type"] == "LoraLoaderModelOnly"
+                                                for node in template["graph"].values()):
+            raise ValueError("DESIGN_MODEL_GRAPH_MISMATCH")
         for kind, (socket, role) in loaders.items():
             actual = [node["inputs"][socket] for node in template["graph"].values() if node["class_type"] == kind]
             if actual != [Path(profile.models[role]["path"]).name]:
@@ -92,9 +104,28 @@ def verify_historical_runtime(profile, env):
         raise ValueError("DESIGN_TORCH_CUDA_GPU_MISMATCH")
 
 
+def verify_cuda_runtime(env):
+    probe = (
+        "import json, sys, torch\n"
+        "available = torch.cuda.is_available()\n"
+        "device = torch.cuda.get_device_name(0) if available else None\n"
+        "bf16 = bool(torch.cuda.is_bf16_supported()) if available else False\n"
+        "print(json.dumps({'python': '.'.join(map(str, sys.version_info[:3])), "
+        "'torch': torch.__version__, 'cuda': torch.version.cuda, 'gpu': device, 'bf16': bf16}))\n"
+    )
+    try:
+        observed = parse_json(subprocess.check_output(
+            [sys.executable, "-c", probe], env=env, timeout=60, stderr=subprocess.DEVNULL))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise ValueError("DESIGN_TORCH_CUDA_UNAVAILABLE") from None
+    if not isinstance(observed, dict) or not observed.get("gpu") or not observed.get("cuda"):
+        raise ValueError("DESIGN_TORCH_CUDA_UNAVAILABLE")
+    return observed
+
+
 def model_location(args, profile, root, scratch):
     models = private_path(args.model_root or root / "models")
-    if not (profile.historical_layout or args.model_root):
+    if not (profile.multilatent_layout or args.model_root):
         return models, []
     # The pinned ComfyUI loads adjacent extra paths and searches the legacy unet alias first.
     unet_alias = models / "unet" / Path(profile.models["diffusion"]["path"]).name
@@ -117,8 +148,14 @@ def open_comfy(args, profile, scratch):
     env = {key: value for key, value in os.environ.items()
            if key not in ("RECUT_DESIGN_WORKER_TOKEN", "NGROK_AUTHTOKEN")}
     env["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
-    if profile.historical_layout:
+    if profile.historical_layout and not getattr(args, "allow_compatible_gpu", False):
         verify_historical_runtime(profile, env)
+    else:
+        observed_runtime = verify_cuda_runtime(env)
+        print(f"[RUNTIME_CUDA] {json.dumps(observed_runtime, sort_keys=True)}", flush=True)
+        if profile.lora_layout and not observed_runtime.get("bf16"):
+            print("[RUNTIME_WARN] Active GPU lacks native BF16 tensor cores; ComfyUI will use slower fallback/offload.",
+                  flush=True)
     gpu_preflight(args.gpu, profile.document["minFreeMiB"])
     verify_models(profile, models, private_path(args.model_cache) if args.model_cache else None)
     engine = Comfy(HttpTransport(f"http://127.0.0.1:{args.comfy_port}", loopback_only=True))
@@ -145,7 +182,7 @@ def open_comfy(args, profile, scratch):
             except OSError:
                 time.sleep(1)
                 continue
-            if profile.historical_layout:
+            if profile.multilatent_layout:
                 validate_reference_schema(definitions)
             for template in profile.templates.values():
                 validate_graph(template["graph"], template["output"], definitions)
@@ -186,12 +223,36 @@ class MockEngine:
         return ("SUCCEEDED", image) if image else ("UNKNOWN", None)
 
 
+def resolve_cli_profile(args, *, simulation):
+    if args.profile and args.variant:
+        raise ValueError("WORKFLOW_VARIANT_INVALID")
+    if args.variant:
+        if simulation:
+            raise ValueError("WORKFLOW_PROFILE_EVIDENCE")
+        return load_variant_profile(args.variant, lora_strength=args.lora_strength, simulation=False)
+    if args.profile:
+        if args.lora_strength is not None:
+            validate_lora_strength(args.lora_strength)
+        profile = load_profile(args.profile, simulation=simulation)
+        if args.lora_strength is not None and profile.document.get("graphLayout") == LORA_LAYOUT:
+            updated = apply_lora_strength(profile.document, args.lora_strength)
+            profile = FluxProfile(updated, simulation=simulation)
+        return profile
+    if args.lora_strength is not None:
+        validate_lora_strength(args.lora_strength)
+    return load_profile(Path(__file__).with_name("mock-profile.json"), simulation=simulation)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("mock", "live"))
     parser.add_argument("--state", required=True, help="Dedicated SQLite file outside the repository")
     parser.add_argument("--port", type=int, default=8189)
-    parser.add_argument("--profile", help="Explicit locally approved FLUX manifest, required for live mode")
+    parser.add_argument("--profile", help="Explicit locally approved FLUX manifest, required for live mode unless --variant is set")
+    parser.add_argument("--variant", choices=VARIANTS, help="Switchable S4 runtime variant (baseline | v3)")
+    parser.add_argument("--lora-strength", type=float, default=None, help="LoRA model strength in [0.0, 2.0] for v3 variant (default 1.0)")
+    parser.add_argument("--allow-compatible-gpu", action="store_true",
+                        help="Verify live CUDA availability instead of enforcing the S2.4 Tesla T4 hardware pin")
     parser.add_argument("--comfy-root")
     parser.add_argument("--comfy-port", type=int, default=8188)
     model_source = parser.add_mutually_exclusive_group()
@@ -203,13 +264,15 @@ def main():
     try:
         os.umask(0o077)
         state = private_path(args.state)
-        if args.mode == "live" and not (args.profile and args.comfy_root):
+        if args.mode == "live" and not ((args.profile or args.variant) and args.comfy_root):
             raise ValueError("DESIGN_LIVE_CONFIGURATION_REQUIRED")
         token = os.environ.get("RECUT_DESIGN_WORKER_TOKEN")
         if not token or not re.fullmatch(r"[A-Za-z0-9._~-]{24,512}", token):
             raise ValueError("WORKER_TOKEN_INVALID")
         simulation = args.mode == "mock"
-        profile = load_profile(args.profile or Path(__file__).with_name("mock-profile.json"), simulation=simulation)
+        profile = resolve_cli_profile(args, simulation=simulation)
+        summary = describe_profile(profile, variant=args.variant)
+        print(f"[ACTIVE_CONFIG] {json.dumps(summary, sort_keys=True)}", flush=True)
         if simulation:
             engine, definitions = MockEngine(), None
         else:
@@ -229,7 +292,9 @@ def main():
         with Listener(args.port, worker, token) as listener:
             executor = Thread(target=pump)
             executor.start()
-            print(f"{'SIMULATED' if simulation else 'LIVE CONFIGURED'} worker on loopback port {listener.server_port}",
+            print(f"{'SIMULATED' if simulation else 'LIVE CONFIGURED'} worker on loopback port {listener.server_port} "
+                  f"(variant={summary['variant']} profile={summary['profileId']} "
+                  f"lora={summary['loraFilename'] or 'none'} strength={summary['loraStrength']})",
                   flush=True)
             try:
                 listener.serve_forever()

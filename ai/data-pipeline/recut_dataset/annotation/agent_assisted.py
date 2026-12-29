@@ -18,7 +18,14 @@ from ..core.cache import ArtifactCache, atomic_write_bytes, atomic_write_json
 from ..core.hashing import canonical_hash, hash_bytes_sha256, hash_file_sha256
 from ..core.registry import ProcessingRegistry
 from ..core.schemas import AnnotationEntityType, AnnotationLevel, PipelineRunStatus, StageRunStatus, utc_now
-from .contracts import JointPairAnnotationPayload, PilotSampleRecord, PromptCompilerConfig, SemanticDecision
+from .contracts import (
+    JointPairAnnotationPayload,
+    PilotSampleRecord,
+    PromptCompilerConfig,
+    RiskCategory,
+    RiskRoutingRecord,
+    SemanticDecision,
+)
 from .profiles import (
     DEFAULT_PRODUCTION_PLAN_FILENAME,
     DEFAULT_SNAPSHOT_ID,
@@ -295,10 +302,223 @@ class AgentAnnotation:
             tasks.append(task)
         return batch_ids[0], tasks, routes
 
+    def _resolve_campaign_queue_batch(self) -> tuple[Path, dict[str, Any]] | None:
+        """Resolve an M15000/S08 campaign queue_index.json batch when not served by legacy Phase 04C plans."""
+        candidates: list[Path] = []
+        if self.profile.plan_filename:
+            raw_p = Path(self.profile.plan_filename)
+            if raw_p.is_absolute():
+                candidates.append(raw_p)
+            else:
+                candidates.append(self.store / self.profile.plan_filename)
+                candidates.append(self.reports / self.profile.plan_filename)
+        prod_root = self.store / self.service.config.storage.annotations_dir / "agent_assisted" / "production"
+        candidates.extend(
+            [
+                prod_root / "m15000" / "s07_optimization" / "s08_queue" / "queue_index.json",
+                prod_root / "m15000" / "queue_index.json",
+            ]
+        )
+        seen: set[Path] = set()
+        for qpath in candidates:
+            try:
+                resolved = qpath.resolve()
+            except OSError:
+                continue
+            if resolved in seen or not resolved.is_file():
+                continue
+            seen.add(resolved)
+            try:
+                doc = json.loads(resolved.read_text(encoding="utf-8-sig"))
+            except (ValueError, OSError):
+                continue
+            batches = doc.get("batches")
+            if not isinstance(batches, list):
+                continue
+            matches = [
+                b
+                for b in batches
+                if isinstance(b, dict) and b.get("batch_id") == self.profile.batch_id and b.get("manifest_path")
+            ]
+            if len(matches) == 1:
+                return resolved, matches[0]
+        return None
+
+    def _campaign_batch_tasks(
+        self,
+        registry: ProcessingRegistry,
+        queue_index_path: Path,
+        batch_entry: dict[str, Any],
+    ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+        """Load a non-legacy M15000/S08 production annotation batch manifest cleanly."""
+        manifest_rel = str(batch_entry["manifest_path"])
+        manifest_path = existing_file(self.store, manifest_rel)
+        rows = read_jsonl(manifest_path)
+        if not rows:
+            raise ValueError(f"Campaign batch manifest is empty: {manifest_rel}")
+
+        prompt_fp = self.prompt_fingerprint()
+        compiler_cfg = self.effective_compiler_config()
+        comp_fp = compute_compiler_fingerprint(compiler_cfg)
+        plan_sha = hash_file_sha256(queue_index_path)
+
+        conn = registry.connect()
+        needed_aids = sorted(
+            {
+                aid
+                for r in rows
+                for aid in [*r["reference_asset_ids"], r["target_asset_id"]]
+            }
+        )
+        db_assets: dict[str, dict[str, Any]] = {}
+        for start in range(0, len(needed_aids), 500):
+            chunk = needed_aids[start : start + 500]
+            ph = ",".join("?" for _ in chunk)
+            for db_row in conn.execute(
+                f"SELECT asset_id, content_sha256, source_batch_id, training_rights_status FROM assets WHERE asset_id IN ({ph})",
+                chunk,
+            ):
+                db_assets[str(db_row[0])] = {
+                    "asset_id": str(db_row[0]),
+                    "content_sha256": str(db_row[1]),
+                    "source_batch_id": str(db_row[2]),
+                    "training_rights_status": str(db_row[3]),
+                }
+
+        risk_map = {
+            "STANDARD": RiskCategory.STANDARD,
+            "IDENTITY_REVIEW": RiskCategory.IDENTITY_CONFLICT,
+            "IDENTITY_CONFLICT": RiskCategory.IDENTITY_CONFLICT,
+            "MULTI_RISK": RiskCategory.MULTI_RISK,
+            "TARGET_REVIEW": RiskCategory.TARGET_REVIEW,
+            "QUALITY_REVIEW": RiskCategory.REFERENCE_REVIEW,
+            "QUALITY_OR_TARGET_REVIEW": RiskCategory.TARGET_REVIEW,
+            "REFERENCE_REVIEW": RiskCategory.REFERENCE_REVIEW,
+            "REVIEW_FLAGGED": RiskCategory.MULTI_RISK,
+            "SCREENED_OUT": RiskCategory.MULTI_RISK,
+        }
+
+        batch_dir = manifest_path.parent.parent
+        sheet_cache: dict[int, dict[str, Any] | None] = {}
+        tasks: list[dict[str, Any]] = []
+        routes: dict[str, RiskRoutingRecord] = {}
+        first_ingestion_batch = "m15000_campaign"
+
+        for rank, spec in enumerate(rows, 1):
+            pair_id = str(spec["pair_id"])
+            sku_id = str(spec.get("canonical_sku_id") or spec["sku_id"])
+            ref_ids = [str(a) for a in spec["reference_asset_ids"]]
+            target_id = str(spec["target_asset_id"])
+            ref_shas = [str(s) for s in spec["reference_content_sha256s"]]
+            tgt_sha = str(spec["target_content_sha256"])
+            ref_paths = [str(p) for p in (spec.get("reference_silver_paths") or spec["reference_bronze_paths"])]
+            tgt_path = str(spec.get("target_silver_path") or spec["target_bronze_path"])
+
+            bound_inputs: list[dict[str, Any]] = []
+            ingestion_batch = first_ingestion_batch
+            for aid, csha, img_rel in zip([*ref_ids, target_id], [*ref_shas, tgt_sha], [*ref_paths, tgt_path], strict=True):
+                if aid not in db_assets:
+                    raise ValueError(f"Campaign batch asset missing from registry: {aid}")
+                asset = db_assets[aid]
+                if asset["content_sha256"] != csha:
+                    raise ValueError(f"Campaign batch content hash mismatch for {aid}")
+                ingestion_batch = asset["source_batch_id"]
+                if first_ingestion_batch == "m15000_campaign":
+                    first_ingestion_batch = ingestion_batch
+                img_file = existing_file(self.store, img_rel)
+                img_sha = hash_file_sha256(img_file)
+                bound_inputs.append(
+                    {
+                        "asset_id": aid,
+                        "content_sha256": csha,
+                        "training_rights_status": asset["training_rights_status"],
+                        "representations": {"manifest_image": {"path": img_rel, "sha256": img_sha}},
+                    }
+                )
+
+            raw_risk = str(spec.get("risk_category", "STANDARD"))
+            mapped_risk = risk_map.get(raw_risk, RiskCategory.MULTI_RISK)
+            flags = [str(f) for f in (spec.get("review_flags") or [])]
+            routes[pair_id] = RiskRoutingRecord(
+                pair_id=pair_id,
+                sku_id=sku_id,
+                reference_asset_ids=ref_ids,
+                target_asset_id=target_id,
+                phase3_pair_decision=str(spec.get("technical_status", "VALID_READY")),
+                pilot_stratum=raw_risk,
+                risk_category=mapped_risk,
+                phase3_pair_reason_codes=flags,
+                phase3_reference_reason_codes=[],
+                phase3_target_reason_codes=[],
+                targeted_semantic_checks=[str(c) for c in (spec.get("targeted_semantic_checks") or [])],
+                has_cross_sku_conflict=(raw_risk == "IDENTITY_REVIEW" or any("CROSS_SKU" in f for f in flags)),
+                duplicate_candidate_edge_count=0,
+                producer_category=str(spec.get("category", "serum")),
+                producer_target_role=str(spec.get("provisional_role", "unknown")),
+                producer_target_theme="unknown",
+            )
+
+            task_core = {
+                "annotation_method": PROFILE,
+                "annotation_profile_id": self.profile.profile_id,
+                "snapshot_id": "m15000",
+                "ingestion_batch_id": ingestion_batch,
+                "plan_sha256": plan_sha,
+                "batch_id": self.profile.batch_id,
+                "batch_rank": rank,
+                "pair_id": pair_id,
+                "sku_id": sku_id,
+                "reference_asset_ids": ref_ids,
+                "target_asset_id": target_id,
+                "pilot_stratum": raw_risk,
+                "risk_category": mapped_risk.value,
+                "targeted_semantic_checks": [str(c) for c in (spec.get("targeted_semantic_checks") or [])],
+                "inputs": bound_inputs,
+                "prompt_version": self.profile.prompt_version,
+                "prompt_sha256": prompt_fp.canonical_sha256,
+                "prompt_fingerprint_policy": prompt_fp.policy_version,
+                "taxonomy_version": self.profile.taxonomy_version,
+                "schema_version": self.schema_version,
+                "blocked": False,
+            }
+            task_fp = str(spec.get("task_fingerprint") or canonical_hash(task_core))
+
+            sheet_idx = (rank - 1) // 5 + 1
+            if sheet_idx not in sheet_cache:
+                cand_sheet = batch_dir / "tasks" / "contact_sheets" / f"{self.profile.batch_id}_sheet_{sheet_idx:02d}.jpg"
+                if cand_sheet.is_file():
+                    sheet_rel = cand_sheet.relative_to(self.store).as_posix()
+                    sheet_cache[sheet_idx] = {
+                        "path": sheet_rel,
+                        "sha256": hash_file_sha256(cand_sheet),
+                        "sheet_index": sheet_idx,
+                    }
+                else:
+                    sheet_cache[sheet_idx] = None
+
+            task = json.loads(json.dumps(task_core))
+            if sheet_cache[sheet_idx] is not None:
+                row_meta = {**sheet_cache[sheet_idx], "row": (rank - 1) % 5 + 1}
+                for item in task["inputs"]:
+                    item["representations"]["contact_sheet"] = dict(row_meta)
+            task["task_fingerprint"] = task_fp
+            task["category"] = str(spec.get("category", "serum"))
+            task["phase3_decision"] = str(spec.get("technical_status", "VALID_READY"))
+            task["target_role"] = str(spec.get("provisional_role", "unknown"))
+            task["target_theme"] = "unknown"
+            task["compiler_version"] = compiler_cfg.template_version
+            task["compiler_fingerprint"] = comp_fp
+            tasks.append(task)
+
+        return first_ingestion_batch, tasks, routes
+
     def _production_tasks(self, registry) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
         assert self.profile.plan_filename is not None
         plan_path = self.reports / self.profile.plan_filename
         if not plan_path.is_file():
+            campaign_match = self._resolve_campaign_queue_batch()
+            if campaign_match is not None:
+                return self._campaign_batch_tasks(registry, campaign_match[0], campaign_match[1])
             raise ValueError(f"Frozen production annotation plan not found: {plan_path}")
         plan_sha = hash_file_sha256(plan_path)
         is_default_prod = self.store == self.service.default_production_store
@@ -310,6 +530,13 @@ class AgentAnnotation:
             raise ValueError("Phase 04C production plan SHA-256 differs from the verified frozen plan")
 
         plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
+        matching_batches = [b for b in plan.get("batches", []) if b.get("batch_id") == self.profile.batch_id]
+        if len(matching_batches) != 1:
+            campaign_match = self._resolve_campaign_queue_batch()
+            if campaign_match is not None:
+                return self._campaign_batch_tasks(registry, campaign_match[0], campaign_match[1])
+            raise ValueError(f"Requested batch {self.profile.batch_id!r} was not found uniquely in production plan")
+
         prompt_fp = self.prompt_fingerprint()
         phase3_path = self.reports / "phase_03_annotation_input_manifest.jsonl"
         phase3_sha = hash_file_sha256(phase3_path)
@@ -326,10 +553,6 @@ class AgentAnnotation:
             or set(plan.get("excluded_completed_pilot_pairs", [])) != pilot_ids
         ):
             raise ValueError("Frozen production plan lineage disagrees with configured prompt or manifests")
-
-        matching_batches = [b for b in plan.get("batches", []) if b.get("batch_id") == self.profile.batch_id]
-        if len(matching_batches) != 1:
-            raise ValueError(f"Requested batch {self.profile.batch_id!r} was not found uniquely in production plan")
         batch = matching_batches[0]
         selected = batch.get("pairs", [])
         selected_ids = [spec["pair_id"] for spec in selected]

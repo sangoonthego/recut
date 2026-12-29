@@ -1,5 +1,6 @@
 """Pinned image graphs for a selectable FLUX profile, independent of the Worker wire schema."""
 
+import math
 import re
 from copy import deepcopy
 
@@ -9,6 +10,8 @@ FILE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 GRAPH_ID = re.compile(r"[1-9][0-9]{0,6}")
 SETTINGS = {"steps", "guidance", "sampler", "scheduler"}
 DYNAMIC = {"prompt", "seed", "width", "height", "output"}
+LORA_STRENGTH_MIN = 0.0
+LORA_STRENGTH_MAX = 2.0
 CORE_NODES = {"UNETLoader", "CLIPLoader", "VAELoader", "CLIPTextEncode", "ConditioningZeroOut", "RandomNoise",
               "KSamplerSelect", "Flux2Scheduler", "EmptyFlux2LatentImage", "LoadImage", "VAEEncode",
               "ReferenceLatent", "CFGGuider", "SamplerCustomAdvanced", "VAEDecode", "SaveImage",
@@ -23,6 +26,8 @@ SOCKETS = {
 HISTORICAL_LAYOUT = "flux3-reference-multilatent"
 HISTORICAL_NODES = {"UNETLoader", "CLIPLoader", "VAELoader", "CLIPTextEncode", "ConditioningZeroOut",
                     "EmptyFlux2LatentImage", "LoadImage", "ReferenceMultiLatent", "KSampler", "VAEDecode", "SaveImage"}
+LORA_LAYOUT = "flux3-lora-reference-multilatent"
+LORA_NODES = (HISTORICAL_NODES - {"ConditioningZeroOut"}) | {"LoraLoaderModelOnly"}
 HISTORICAL_SOCKETS = {
     **SOCKETS,
     "seed": {("KSampler", "seed")}, "steps": {("KSampler", "steps")},
@@ -30,6 +35,15 @@ HISTORICAL_SOCKETS = {
     "scheduler": {("KSampler", "scheduler")},
     "width": {("EmptyFlux2LatentImage", "width")}, "height": {("EmptyFlux2LatentImage", "height")},
 }
+
+
+def validate_lora_strength(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("WORKFLOW_LORA_STRENGTH_INVALID")
+    numeric = float(value)
+    if not math.isfinite(numeric) or not (LORA_STRENGTH_MIN <= numeric <= LORA_STRENGTH_MAX):
+        raise ValueError("WORKFLOW_LORA_STRENGTH_INVALID")
+    return round(numeric, 4)
 
 
 def require(condition, code):
@@ -144,6 +158,8 @@ class FluxProfile:
         self.settings = self.document["settings"]
         self.models = self.document["models"]
         self.historical_layout = self.document.get("graphLayout") == HISTORICAL_LAYOUT
+        self.lora_layout = self.document.get("graphLayout") == LORA_LAYOUT
+        self.multilatent_layout = self.historical_layout or self.lora_layout
         accepted = {"SYNTHETIC"} if simulation else {"OPERATOR_PINNED", "HISTORICAL_STATIC"}
         require(self.document["evidence"] in accepted,
                 "WORKFLOW_PROFILE_EVIDENCE")
@@ -153,8 +169,9 @@ class FluxProfile:
                 and self.capabilities["modelDigest"] == digest(self.models), "WORKFLOW_PROFILE_DIGEST")
         require(set(self.templates) == {str(i) for i in range(1, self.capabilities["maxReferences"] + 1)}
                 and set(self.settings) == SETTINGS, "WORKFLOW_PROFILE_SHAPE")
-        require(set(self.models) == {"diffusion", "text_encoder", "vae"}
-                and len({entry["path"] for entry in self.models.values()}) == 3, "WORKFLOW_MODEL_PINS")
+        expected_roles = {"diffusion", "text_encoder", "vae", "lora"} if self.lora_layout else {"diffusion", "text_encoder", "vae"}
+        require(set(self.models) == expected_roles
+                and len({entry["path"] for entry in self.models.values()}) == len(expected_roles), "WORKFLOW_MODEL_PINS")
         for entry in self.models.values():
             require(type(entry["sizeBytes"]) is int and entry["sizeBytes"] > 0 and SHA.fullmatch(entry["sha256"])
                     and all(isinstance(entry[field], str) and entry[field] for field in
@@ -162,6 +179,7 @@ class FluxProfile:
         require(isinstance(self.document["comfyRevision"], str) and self.document["comfyRevision"]
                 and isinstance(self.document["workflowVersion"], str) and self.document["workflowVersion"],
                 "WORKFLOW_RUNTIME_PINS")
+        observed_strengths = set()
         for count, template in self.templates.items():
             count = int(count)
             expected = DYNAMIC | {f"reference{i}" for i in range(1, count + 1)}
@@ -170,12 +188,15 @@ class FluxProfile:
             if self.historical_layout:
                 require(nodes == HISTORICAL_NODES and names == expected | SETTINGS, "WORKFLOW_CORE_NODE_REQUIRED")
                 self._validate_historical_path(template, count)
+            elif self.lora_layout:
+                require(nodes == LORA_NODES and names == expected | SETTINGS, "WORKFLOW_CORE_NODE_REQUIRED")
+                observed_strengths.add(self._validate_lora_path(template, count))
             else:
                 require(nodes <= CORE_NODES and {"ReferenceLatent", "Flux2Scheduler"} <= nodes,
                         "WORKFLOW_CORE_NODE_REQUIRED")
                 require(expected <= names <= expected | (SETTINGS - {"scheduler"})
                         and self.settings["scheduler"] == "flux2", "WORKFLOW_BINDINGS_INVALID")
-            for field, allowed in (HISTORICAL_SOCKETS if self.historical_layout else SOCKETS).items():
+            for field, allowed in (HISTORICAL_SOCKETS if self.multilatent_layout else SOCKETS).items():
                 if field in names:
                     require({(template["graph"][node]["class_type"], socket)
                              for node, socket in template["bindings"][field]} == allowed, "WORKFLOW_BINDINGS_INVALID")
@@ -183,8 +204,20 @@ class FluxProfile:
                     "WORKFLOW_BINDINGS_INVALID")
             self._bind(template, {name: template["graph"][sockets[0][0]]["inputs"][sockets[0][1]]
                                   for name, sockets in template["bindings"].items()})
+        if self.lora_layout:
+            require(len(observed_strengths) == 1, "WORKFLOW_LORA_STRENGTH_INVALID")
+            lora_pin = self.models["lora"]
+            self.lora_info = {
+                "filename": lora_pin["path"].split("/")[-1],
+                "path": lora_pin["path"],
+                "sha256": lora_pin["sha256"],
+                "sizeBytes": lora_pin["sizeBytes"],
+                "strengthModel": next(iter(observed_strengths)),
+            }
+        else:
+            self.lora_info = None
 
-    def _validate_historical_path(self, template, count):
+    def _validate_multilatent_conditioning(self, template, count):
         graph, bindings = template["graph"], template["bindings"]
         multi_ids = [key for key, node in graph.items() if node["class_type"] == "ReferenceMultiLatent"]
         require(len(multi_ids) == 1, "WORKFLOW_REFERENCE_CONDITIONING")
@@ -208,6 +241,35 @@ class FluxProfile:
                 and sampler["denoise"] == 1.0 and output[1] == 0 and graph[output[0]]["class_type"] == "VAEDecode"
                 and graph[output[0]]["inputs"] == {"samples": [sampler_id, 0], "vae": multi["vae"]},
                 "WORKFLOW_REFERENCE_CONDITIONING")
+        return sampler_id, multi_id
+
+    def _validate_historical_path(self, template, count):
+        self._validate_multilatent_conditioning(template, count)
+
+    def _validate_lora_path(self, template, count):
+        graph, bindings = template["graph"], template["bindings"]
+        sampler_id, multi_id = self._validate_multilatent_conditioning(template, count)
+        unet_ids = [key for key, node in graph.items() if node["class_type"] == "UNETLoader"]
+        lora_ids = [key for key, node in graph.items() if node["class_type"] == "LoraLoaderModelOnly"]
+        require(len(unet_ids) == 1 and len(lora_ids) == 1, "WORKFLOW_LORA_PATH_INVALID")
+        unet_id, lora_id = unet_ids[0], lora_ids[0]
+        lora_inputs = graph[lora_id]["inputs"]
+        expected_lora = self.models["lora"]["path"].split("/")[-1]
+        require(lora_inputs.get("model") == [unet_id, 0]
+                and lora_inputs.get("lora_name") == expected_lora
+                and graph[sampler_id]["inputs"].get("model") == [lora_id, 0],
+                "WORKFLOW_LORA_PATH_INVALID")
+        strength = validate_lora_strength(lora_inputs.get("strength_model"))
+        (pos_id, _), = bindings["prompt"]
+        multi = graph[multi_id]["inputs"]
+        neg_ref = multi.get("negative")
+        require(multi.get("positive") == [pos_id, 0]
+                and isinstance(neg_ref, list) and len(neg_ref) == 2 and neg_ref[1] == 0
+                and neg_ref[0] != pos_id and graph[neg_ref[0]]["class_type"] == "CLIPTextEncode"
+                and graph[neg_ref[0]]["inputs"].get("text") == ""
+                and graph[neg_ref[0]]["inputs"].get("clip") == graph[pos_id]["inputs"].get("clip"),
+                "WORKFLOW_REFERENCE_CONDITIONING")
+        return strength
 
     def _bind(self, template, values):
         graph = deepcopy(template["graph"])

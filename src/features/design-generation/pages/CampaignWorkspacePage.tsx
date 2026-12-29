@@ -234,7 +234,7 @@ function CampaignDialog({ action, onClose, onSaved }: {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Hủy</Button>
-            <Button type="submit" variant={action.kind === 'delete' ? 'destructive' : 'default'} disabled={busy}>
+            <Button type="submit" variant="default" disabled={busy}>
               {busy ? 'Đang lưu…' : actionSubmitLabels[action.kind]}
             </Button>
           </DialogFooter>

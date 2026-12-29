@@ -171,7 +171,10 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
     const designCapabilityUnavailable = error.status === 503
       && (path.startsWith('/api/v1/design-campaigns/') || path.startsWith('/api/v1/design-jobs/'))
       && ['DESIGN_WORKER_UNAVAILABLE', 'DESIGN_BUDGET_EXHAUSTED', 'AI_PROVIDER_UNAVAILABLE', 'AI_UPSTREAM_UNAVAILABLE', 'AI_QUOTA_LIMITED', 'AI_TIMEOUT'].includes(error.code);
-    if (!designConfigUnavailable && !defaultsUnavailable && !designCapabilityUnavailable) publishResult(subject, error);
+    const featureNotImplemented = error.status === 501 && error.code === 'DESIGN_NOT_IMPLEMENTED';
+    if (!designConfigUnavailable && !defaultsUnavailable && !designCapabilityUnavailable && !featureNotImplemented) {
+      publishResult(subject, error);
+    }
     throw error;
   }
 }
