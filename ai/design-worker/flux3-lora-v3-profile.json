@@ -1,0 +1,539 @@
+{
+  "evidence": "OPERATOR_PINNED",
+  "graphLayout": "flux3-lora-reference-multilatent",
+  "comfyRevision": "d01a94788a03b30ee1772a764e438686dcdc0408",
+  "workflowVersion": "flux3-base-bf16-lora-v3-s4.v1",
+  "variant": "v3",
+  "source": {
+    "foundationRepository": "black-forest-labs/flux-3-image-klein-base",
+    "foundationRevision": "617a460237d514f6affc64684ca4e7fb2edecd5c",
+    "comfyAssetRepository": "black-forest-labs/flux-3-image-klein-comfy",
+    "comfyAssetRevision": "09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51",
+    "loraArtifact": "MyDrive/Recut/creative_generation/experiments/serum_lora_v3/l4_bf16_v2/artifacts/recut_serum_lora_v3_bf16.safetensors",
+    "loraSha256": "214049f44569cca80c50a722f09f8998571b1129409d544bf2f242d7c9be82d8",
+    "loraConversion": "NONE_REQUIRED (516/516 tensors, 258/258 modules match ComfyUI Flux3 natively)",
+    "gpuInference": "PENDING_GPU_VALIDATION",
+    "workerProtocolLive": "PENDING_GPU_VALIDATION"
+  },
+  "lora": {
+    "adapterFilename": "recut_serum_lora_v3_bf16.safetensors",
+    "sha256": "214049f44569cca80c50a722f09f8998571b1129409d544bf2f242d7c9be82d8",
+    "rank": 16,
+    "alpha": 16,
+    "tensorCount": 516,
+    "moduleCount": 258,
+    "strengthModel": 1.0,
+    "minStrength": 0.0,
+    "maxStrength": 2.0,
+    "defaultStrength": 1.0,
+    "textEncoderFineTuned": false
+  },
+  "requiredNodes": [
+    "CLIPLoader",
+    "CLIPTextEncode",
+    "EmptyFlux2LatentImage",
+    "KSampler",
+    "LoadImage",
+    "LoraLoaderModelOnly",
+    "ReferenceMultiLatent",
+    "SaveImage",
+    "UNETLoader",
+    "VAEDecode",
+    "VAELoader"
+  ],
+  "runtime": {
+    "recommendedGpu": "NVIDIA L4",
+    "supportedGpus": [
+      "NVIDIA L4",
+      "Tesla T4 (lowvram offload / slower; no native BF16)"
+    ],
+    "notes": "FLUX.3 Klein Base BF16 (10.32 GiB) + LoRA V3 (76.66 MiB); L4 fits resident in VRAM."
+  },
+  "minFreeMiB": 1,
+  "baselineHeroSeed": 42,
+  "capabilities": {
+    "id": "flux3-klein-base-bf16-lora-v3-s4",
+    "runtimeRevision": "comfy-d01a94788a03b30ee1772a764e438686dcdc0408",
+    "maxReferences": 2,
+    "maxConcurrency": 1,
+    "maxPromptBytes": 2800,
+    "maxReferenceBytes": 2097152,
+    "maxTotalReferenceBytes": 4194304,
+    "maxOutputBytes": 16777216,
+    "sizes": [
+      {
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "cancellation": "QUEUED",
+    "modelDigest": "e2a91e1dfc12ae33591756af5d0bd804f6034430d505c1f9b4080b2e65809f2b",
+    "workflowDigest": "cb2440f1519829ae80af3984a22d241c62eac4b5999c7629e6b86eb9ca68dd6f"
+  },
+  "settings": {
+    "steps": 28,
+    "guidance": 4.0,
+    "sampler": "euler",
+    "scheduler": "simple"
+  },
+  "models": {
+    "diffusion": {
+      "path": "diffusion_models/flux3-image-klein-base-bf16.safetensors",
+      "sizeBytes": 11076957072,
+      "sha256": "5c921759dc03663dbb67df11d8e3d317d2d5b893b31b969c95dc77ebf861b19c",
+      "revision": "617a460237d514f6affc64684ca4e7fb2edecd5c",
+      "quantization": "BF16"
+    },
+    "text_encoder": {
+      "path": "text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+      "sizeBytes": 4858559240,
+      "sha256": "32de113cbf8282b02cbff0794b637b9d6676da09314a1db5a30bcea9bf4ee01c",
+      "revision": "09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51",
+      "quantization": "INT8 ConvRot"
+    },
+    "vae": {
+      "path": "vae/flux2-vae.safetensors",
+      "sizeBytes": 336211292,
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "revision": "09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51",
+      "quantization": "FP32/BF16 (byte-identical to ae.safetensors)"
+    },
+    "lora": {
+      "path": "loras/recut_serum_lora_v3_bf16.safetensors",
+      "sizeBytes": 80381272,
+      "sha256": "214049f44569cca80c50a722f09f8998571b1129409d544bf2f242d7c9be82d8",
+      "revision": "serum-lora-v3-l4-bf16-v2-step760",
+      "quantization": "FP16 LoRA rank=16 alpha=16"
+    }
+  },
+  "templates": {
+    "1": {
+      "graph": {
+        "1": {
+          "class_type": "UNETLoader",
+          "inputs": {
+            "unet_name": "flux3-image-klein-base-bf16.safetensors",
+            "weight_dtype": "default"
+          }
+        },
+        "14": {
+          "class_type": "LoraLoaderModelOnly",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "lora_name": "recut_serum_lora_v3_bf16.safetensors",
+            "strength_model": 1.0
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+            "type": "flux3",
+            "device": "default"
+          }
+        },
+        "3": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "flux2-vae.safetensors"
+          }
+        },
+        "4": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "5": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "staged_reference_1.png"
+          }
+        },
+        "6": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "7": {
+          "class_type": "ReferenceMultiLatent",
+          "inputs": {
+            "positive": [
+              "4",
+              0
+            ],
+            "negative": [
+              "6",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ],
+            "resolution": "resize",
+            "resolution.megapixels": 0.5,
+            "images.image0": [
+              "5",
+              0
+            ]
+          }
+        },
+        "8": {
+          "class_type": "EmptyFlux2LatentImage",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "batch_size": 1
+          }
+        },
+        "9": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "14",
+              0
+            ],
+            "positive": [
+              "7",
+              0
+            ],
+            "negative": [
+              "7",
+              1
+            ],
+            "latent_image": [
+              "8",
+              0
+            ],
+            "seed": 42,
+            "steps": 28,
+            "cfg": 4.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": 1.0
+          }
+        },
+        "10": {
+          "class_type": "VAEDecode",
+          "inputs": {
+            "samples": [
+              "9",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "12": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "10",
+              0
+            ],
+            "filename_prefix": "recut_output"
+          }
+        }
+      },
+      "output": "12",
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "reference1": [
+          [
+            "5",
+            "image"
+          ]
+        ],
+        "width": [
+          [
+            "8",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "8",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "9",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "9",
+            "steps"
+          ]
+        ],
+        "guidance": [
+          [
+            "9",
+            "cfg"
+          ]
+        ],
+        "sampler": [
+          [
+            "9",
+            "sampler_name"
+          ]
+        ],
+        "scheduler": [
+          [
+            "9",
+            "scheduler"
+          ]
+        ],
+        "output": [
+          [
+            "12",
+            "filename_prefix"
+          ]
+        ]
+      }
+    },
+    "2": {
+      "graph": {
+        "1": {
+          "class_type": "UNETLoader",
+          "inputs": {
+            "unet_name": "flux3-image-klein-base-bf16.safetensors",
+            "weight_dtype": "default"
+          }
+        },
+        "14": {
+          "class_type": "LoraLoaderModelOnly",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "lora_name": "recut_serum_lora_v3_bf16.safetensors",
+            "strength_model": 1.0
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+            "type": "flux3",
+            "device": "default"
+          }
+        },
+        "3": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "flux2-vae.safetensors"
+          }
+        },
+        "4": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "5": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "staged_reference_1.png"
+          }
+        },
+        "6": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": ""
+          }
+        },
+        "7": {
+          "class_type": "ReferenceMultiLatent",
+          "inputs": {
+            "positive": [
+              "4",
+              0
+            ],
+            "negative": [
+              "6",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ],
+            "resolution": "resize",
+            "resolution.megapixels": 0.5,
+            "images.image0": [
+              "5",
+              0
+            ],
+            "images.image1": [
+              "13",
+              0
+            ]
+          }
+        },
+        "8": {
+          "class_type": "EmptyFlux2LatentImage",
+          "inputs": {
+            "width": 1024,
+            "height": 1024,
+            "batch_size": 1
+          }
+        },
+        "9": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "14",
+              0
+            ],
+            "positive": [
+              "7",
+              0
+            ],
+            "negative": [
+              "7",
+              1
+            ],
+            "latent_image": [
+              "8",
+              0
+            ],
+            "seed": 42,
+            "steps": 28,
+            "cfg": 4.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": 1.0
+          }
+        },
+        "10": {
+          "class_type": "VAEDecode",
+          "inputs": {
+            "samples": [
+              "9",
+              0
+            ],
+            "vae": [
+              "3",
+              0
+            ]
+          }
+        },
+        "12": {
+          "class_type": "SaveImage",
+          "inputs": {
+            "images": [
+              "10",
+              0
+            ],
+            "filename_prefix": "recut_output"
+          }
+        },
+        "13": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "staged_reference_2.png"
+          }
+        }
+      },
+      "output": "12",
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "reference1": [
+          [
+            "5",
+            "image"
+          ]
+        ],
+        "reference2": [
+          [
+            "13",
+            "image"
+          ]
+        ],
+        "width": [
+          [
+            "8",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "8",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "9",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "9",
+            "steps"
+          ]
+        ],
+        "guidance": [
+          [
+            "9",
+            "cfg"
+          ]
+        ],
+        "sampler": [
+          [
+            "9",
+            "sampler_name"
+          ]
+        ],
+        "scheduler": [
+          [
+            "9",
+            "scheduler"
+          ]
+        ],
+        "output": [
+          [
+            "12",
+            "filename_prefix"
+          ]
+        ]
+      }
+    }
+  }
+}
