@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   deriveCampaignTitle,
@@ -369,6 +369,9 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     <DesignWorkspaceShell
       activeStep={activeStep}
       campaignName={displayCampaignName}
+      backToWorkspaceHref={live.isBackendMode && isCampaignWorkspaceEnabled() ? '/app/design-generation' : null}
+      onBackToWorkspace={live.isBackendMode && !isCampaignWorkspaceEnabled() ? startNew : undefined}
+      backToWorkspaceLabel={isCampaignWorkspaceEnabled() ? 'Về danh sách chiến dịch' : 'Khởi tạo chiến dịch mới'}
       canAccessDirection={canAccessDirection}
       canAccessCampaign={canAccessCampaign}
       productCompleted={live.isBackendMode ? live.ready : product.confirmed && canAccessDirection}
@@ -398,11 +401,6 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           </Button>
         </div>
       )}
-      {activeStep === 'product' && !showDedicatedAnalysisView && isCampaignWorkspaceEnabled() && (
-        <div className="px-4 pt-3 sm:px-6">
-          <Button asChild variant="ghost" size="sm"><Link to="/app/design-generation">Về danh sách chiến dịch</Link></Button>
-        </div>
-      )}
       {activeStep === 'product' && showDedicatedAnalysisView && (
         <DedicatedAnalysisView
           mode={isAnalysisActive ? 'active' : 'failed'}
@@ -413,7 +411,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           isPollingError={live.isPollingError}
           busy={live.busy}
           errorMessage={live.liveError ?? syncAnalysisFailure}
-          showWorkspaceLink={isCampaignWorkspaceEnabled()}
+          showWorkspaceLink={false}
           onCancel={
             isAnalysisActive && live.analysisJob && (live.analysisJob.state === 'QUEUED' || live.analysisJob.state === 'RUNNING')
               ? () => void live.changeJob(live.analysisJob!, false)

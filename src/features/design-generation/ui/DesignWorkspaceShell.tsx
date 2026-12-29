@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   Download,
@@ -13,6 +15,9 @@ import type { DesignStep } from '../model/types';
 export interface DesignWorkspaceShellProps {
   activeStep: DesignStep;
   campaignName: string;
+  backToWorkspaceHref?: string | null;
+  onBackToWorkspace?: () => void;
+  backToWorkspaceLabel?: string;
   canAccessDirection: boolean;
   canAccessCampaign: boolean;
   productCompleted: boolean;
@@ -39,6 +44,9 @@ interface StepMeta {
 export function DesignWorkspaceShell({
   activeStep,
   campaignName,
+  backToWorkspaceHref = null,
+  onBackToWorkspace,
+  backToWorkspaceLabel,
   canAccessDirection,
   canAccessCampaign,
   productCompleted,
@@ -96,8 +104,33 @@ export function DesignWorkspaceShell({
       {/* Persistent Compact Creative Workspace Header */}
       <header className="sticky top-0 z-20 shrink-0 border-b border-border/80 bg-card/90 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          {/* Left: Module & Synchronized Campaign Identity */}
-          <div className="flex min-w-0 items-center gap-3">
+          {/* Left: Back Navigation + Module & Synchronized Campaign Identity */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            {backToWorkspaceHref ? (
+              <Link
+                to={backToWorkspaceHref}
+                data-testid="workspace-back-link"
+                aria-label={backToWorkspaceLabel ?? 'Về danh sách chiến dịch'}
+                title={backToWorkspaceLabel ?? 'Về danh sách chiến dịch'}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised text-muted-foreground transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : onBackToWorkspace ? (
+              <button
+                type="button"
+                data-testid="workspace-back-button"
+                onClick={onBackToWorkspace}
+                aria-label={backToWorkspaceLabel ?? 'Khởi tạo chiến dịch mới'}
+                title={backToWorkspaceLabel ?? 'Khởi tạo chiến dịch mới'}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised text-muted-foreground transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            {(backToWorkspaceHref || onBackToWorkspace) && (
+              <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border/80" />
+            )}
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
                 <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
@@ -105,7 +138,7 @@ export function DesignWorkspaceShell({
               </span>
               <p
                 data-testid="workspace-campaign-title"
-                className="mt-0.5 max-w-[240px] truncate text-sm font-semibold text-foreground sm:max-w-[300px]"
+                className="mt-0.5 max-w-[220px] truncate text-sm font-semibold text-foreground sm:max-w-[280px]"
                 title={campaignName}
               >
                 {campaignName}

@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -40,6 +40,7 @@ const target = flags['--target'] ?? 'local-docker'; // local-docker | neon-branc
 const k6Bin = flags['--k6'] ?? 'C:\\Program Files\\k6\\k6.exe';
 const dashboard = flags['--dashboard'] !== 'false';
 const poolMax = Number(flags['--pool-max'] ?? process.env.DATABASE_POOL_MAX ?? '20');
+const outputDirFlag = flags['--output-dir'];
 
 if (!['inspect', 'smoke', 'run'].includes(mode ?? '')
   || !['local-docker', 'neon-branch'].includes(target)
@@ -71,7 +72,9 @@ const runId = randomBytes(16).toString('hex');
 const token = randomBytes(24).toString('hex');
 const containerName = `recut-load-${runId.slice(0, 16)}`;
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const evidence = mkdtempSync(join(tmpdir(), `recut-api-load-${scenarioId}-${stamp}-`));
+const evidence = outputDirFlag
+  ? (mkdirSync(outputDirFlag, { recursive: true }), outputDirFlag)
+  : mkdtempSync(join(tmpdir(), `recut-api-load-${scenarioId}-${stamp}-`));
 const k6ConfigFile = join(evidence, 'k6-defaults.json');
 const dashboardFile = join(evidence, `k6-${scenarioId}-dashboard.html`);
 
@@ -123,12 +126,17 @@ async function seedVuFixture(backend: Backend, vuNumber: number) {
   const job = await req('POST', `/api/v1/products/${productId}/product-profile-jobs`, 202, {});
   const jobId = assertUuid(job.jobId, 'job');
   const worker = backend.composition.workers.find(w => w.jobType === 'PRODUCT_PROFILE');
-  if (!worker || job.simulated !== true || !await worker.processNext()) {
-    throw new Error('Mock PRODUCT_PROFILE worker did not complete fixture job.');
+  if (!worker || job.simulated !== true) {
+    throw new Error('Mock PRODUCT_PROFILE worker is unavailable.');
   }
-  const completedJob = await req('GET', `/api/v1/jobs/${jobId}`, 200);
+  let completedJob = await req('GET', `/api/v1/jobs/${jobId}`, 200);
+  for (let i = 0; i < 500 && completedJob.state !== 'SUCCEEDED'; i++) {
+    const processed = await worker.processNext();
+    completedJob = await req('GET', `/api/v1/jobs/${jobId}`, 200);
+    if (!processed) break;
+  }
   if (completedJob.state !== 'SUCCEEDED' || completedJob.result?.kind !== 'PRODUCT_PROFILE') {
-    throw new Error('Fixture Product Profile job did not reach SUCCEEDED.');
+    throw new Error(`Fixture Product Profile job did not reach SUCCEEDED (state=${completedJob.state}).`);
   }
   const profileId = assertUuid(completedJob.result.id, 'profile');
   const confirmed = await req('POST', `/api/v1/product-profiles/${profileId}/confirm`, 200, {});
@@ -169,7 +177,7 @@ try {
     ]),
   );
 
-  writeFileSync(k6ConfigFile, '{}', { flag: 'wx' });
+  writeFileSync(k6ConfigFile, '{}');
 
   const k6Env: NodeJS.ProcessEnv = {
     SystemRoot: process.env.SystemRoot,
@@ -341,10 +349,10 @@ try {
   });
 
   if (mode === 'inspect') {
-    writeFileSync(join(evidence, 'k6-inspect.json'), Buffer.concat(stdoutChunks), { flag: 'wx' });
+    writeFileSync(join(evidence, 'k6-inspect.json'), Buffer.concat(stdoutChunks));
   } else {
-    writeFileSync(join(evidence, 'k6-stdout.log'), Buffer.concat(stdoutChunks), { flag: 'wx' });
-    writeFileSync(join(evidence, 'k6-stderr.log'), Buffer.concat(stderrChunks), { flag: 'wx' });
+    writeFileSync(join(evidence, 'k6-stdout.log'), Buffer.concat(stdoutChunks));
+    writeFileSync(join(evidence, 'k6-stderr.log'), Buffer.concat(stderrChunks));
   }
   metadata.k6ExitCode = result;
   exitCode = result;
@@ -365,7 +373,7 @@ try {
   }
   metadata.exitCode = exitCode;
   metadata.endedUtc = new Date().toISOString();
-  writeFileSync(join(evidence, 'run.json'), `${JSON.stringify(metadata, null, 2)}\n`, { flag: 'wx' });
+  writeFileSync(join(evidence, 'run.json'), `${JSON.stringify(metadata, null, 2)}\n`);
 }
 
 process.exitCode = exitCode;
