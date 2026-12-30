@@ -199,11 +199,12 @@ describe('RECUT-DG-S3-P03C — Stage C: Targeted Regeneration & Comparison UX (U
     expect(screen.getByText('Bàn tay hoặc tương tác chưa tự nhiên')).toBeTruthy();
     expect(screen.getByText('Hình dáng hoặc màu sắc sản phẩm bị sai')).toBeTruthy();
     expect(screen.getByText('Thử phiên bản khác của cùng ý tưởng')).toBeTruthy();
+    expect(screen.queryByTestId('refine-proposed-change')).toBeNull();
+    expect(screen.queryByText(/Giữ nguyên (?:100%\s+)?prompt/i)).toBeNull();
 
     fireEvent.click(screen.getByTestId('refine-option-PRODUCT_FIDELITY_REFINEMENT'));
-    expect(screen.getByTestId('refine-proposed-change').textContent).toContain('Neo sớm đặc điểm sản phẩm');
 
-    fireEvent.change(screen.getByLabelText(/Ghi chú vấn đề bạn quan sát thấy/i), {
+    fireEvent.change(screen.getByLabelText('Vấn đề quan sát được (tùy chọn)'), {
       target: { value: 'Nắp bị ngả màu ánh kim' },
     });
     fireEvent.click(screen.getByTestId('refine-submit-button'));
@@ -419,13 +420,15 @@ describe('RECUT-DG-S3-P03C — Stage C: Targeted Regeneration & Comparison UX (U
     expect(leftPanel.getAttribute('data-version-id')).toBe('ver-1');
     expect(leftPanel.getAttribute('data-version-number')).toBe('1');
     expect(leftPanel.textContent).toContain('Ảnh gốc');
-    expect(leftPanel.textContent).toContain('v1 · seed 103');
+    expect(leftPanel.textContent).not.toMatch(/seed\s*\d+/i);
+    expect(leftPanel.textContent).not.toMatch(/\bv\d+\b/i);
     expect((screen.getByTestId('compare-original-image') as HTMLImageElement).src).toContain('blob:original-v1');
 
     expect(rightPanel.getAttribute('data-version-id')).toBe('ver-2');
     expect(rightPanel.getAttribute('data-version-number')).toBe('2');
     expect(rightPanel.textContent).toContain('Phiên bản mới');
-    expect(rightPanel.textContent).toContain('v2 · seed 103');
+    expect(rightPanel.textContent).not.toMatch(/seed\s*\d+/i);
+    expect(rightPanel.textContent).not.toMatch(/\bv\d+\b/i);
     expect(screen.getByTestId('compare-candidate-selected-badge').textContent).toContain('Đang sử dụng');
     expect((screen.getByTestId('compare-candidate-image') as HTMLImageElement).src).toContain('blob:refined-v2');
 
@@ -566,5 +569,156 @@ describe('RECUT-DG-S3-P03C — Stage C: Targeted Regeneration & Comparison UX (U
     expect(screen.getByTestId('compare-original-panel').getAttribute('data-version-id')).toBe('ver-2');
     expect(screen.getByTestId('compare-candidate-panel').getAttribute('data-version-id')).toBe('ver-3');
     expect(screen.getByTestId('compare-candidate-selected-badge').textContent).toContain('Đang sử dụng');
+  });
+
+  it('REGEN-REC-FE01: shows "Thử lại" action on confirmed FAILED_FINAL regeneration (jobState READY) while preserving original image and version history', () => {
+    const onRetryItem = vi.fn();
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={makeExecution({
+          jobState: 'READY',
+          canRetry: true,
+          canRefine: true,
+          lastRegenerationError: {
+            code: 'DESIGN_WORKER_UNAVAILABLE',
+            message: 'Không thể tạo phiên bản mới. Ảnh gốc vẫn được giữ nguyên và bạn có thể thử lại.',
+            retryable: false,
+          },
+        })}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={onRetryItem}
+        onRefineItem={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect((screen.getByTestId('adaptive-output-image-image-03') as HTMLImageElement).src).toContain('blob:original-v1');
+    expect(screen.getByTestId('adaptive-regen-error-image-03').textContent).toContain('Ảnh gốc vẫn được giữ nguyên');
+    const retryBtn = screen.getByTestId('adaptive-retry-item-image-03');
+    expect(retryBtn.textContent).toContain('Thử lại');
+    expect(screen.getByTestId('adaptive-refine-button-image-03')).toBeTruthy();
+
+    fireEvent.click(retryBtn);
+    expect(onRetryItem).toHaveBeenCalledWith('slot-3');
+  });
+
+  it('REGEN-REC-FE02: shows "Kiểm tra & thử lại" and hides new refine button on timed-out/unverified OUTCOME_UNKNOWN regeneration until reconciled', () => {
+    const onRetryItem = vi.fn();
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={makeExecution({
+          jobState: 'READY',
+          canRetry: true,
+          canRefine: false,
+          lastRegenerationError: {
+            code: 'DESIGN_WORKER_OUTCOME_UNKNOWN',
+            message: 'Chưa xác minh được kết quả phiên bản mới từ worker. Ảnh gốc vẫn được giữ nguyên — bạn có thể kiểm tra và thử lại.',
+            retryable: false,
+          },
+        })}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={onRetryItem}
+        onRefineItem={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect((screen.getByTestId('adaptive-output-image-image-03') as HTMLImageElement).src).toContain('blob:original-v1');
+    const retryBtn = screen.getByTestId('adaptive-retry-item-image-03');
+    expect(retryBtn.textContent).toContain('Kiểm tra & thử lại');
+    expect(screen.queryByTestId('adaptive-refine-button-image-03')).toBeNull();
+
+    fireEvent.click(retryBtn);
+    expect(onRetryItem).toHaveBeenCalledWith('slot-3');
+  });
+
+  it('REGEN-REC-FE03: hides retry/refine buttons and stale error while regeneration is RUNNING to prevent duplicate submissions', () => {
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={makeExecution({
+          jobState: 'RUNNING',
+          canRetry: false,
+          canRefine: false,
+          lastRegenerationError: {
+            code: 'DESIGN_WORKER_UNAVAILABLE',
+            message: 'Stale error must stay hidden while running',
+            retryable: true,
+          },
+        })}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect((screen.getByTestId('adaptive-output-image-image-03') as HTMLImageElement).src).toContain('blob:original-v1');
+    expect(screen.getByTestId('adaptive-regenerating-badge-image-03')).toBeTruthy();
+    expect(screen.queryByTestId('adaptive-retry-item-image-03')).toBeNull();
+    expect(screen.queryByTestId('adaptive-refine-button-image-03')).toBeNull();
+    expect(screen.queryByTestId('adaptive-regen-error-image-03')).toBeNull();
+  });
+
+  it('REGEN-REC-FE04: clears error/retry button and exposes comparison on successful regeneration', () => {
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch Serum"
+        product={PRODUCT}
+        plan={null}
+        execution={makeExecution({
+          jobState: 'READY',
+          canRetry: false,
+          canRefine: true,
+          candidateVersionId: 'ver-2',
+          selectedVersionId: 'ver-1',
+          lastRegenerationError: null,
+        })}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('adaptive-compare-button-image-03')).toBeTruthy();
+    expect(screen.queryByTestId('adaptive-retry-item-image-03')).toBeNull();
+    expect(screen.queryByTestId('adaptive-regen-error-image-03')).toBeNull();
   });
 });

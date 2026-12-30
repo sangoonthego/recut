@@ -537,7 +537,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           execution={live.adaptiveExecution}
           artifactStates={live.states}
           submitting={live.adaptiveGenerating}
-          busy={live.busy || live.active || live.onHold}
+          busy={live.busy || live.active}
           cancelling={live.busy || live.job?.state === 'CANCEL_PENDING'}
           error={live.liveError}
           onGenerate={() => {

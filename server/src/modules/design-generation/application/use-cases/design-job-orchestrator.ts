@@ -1961,12 +1961,28 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     const cancelSlotState: DesignSlotState =
       input.mode === 'ASSET_REGEN' && input.slot.currentVersionId ? 'READY' : 'CANCELLED';
 
-    // Check whether an existing in-flight worker attempt (SUBMITTING / RUNNING) for this job+slot
+    // Check whether an existing in-flight worker attempt (SUBMITTING / RUNNING) for this job+slot,
+    // or a reconciled attempt referenced via queuedAttempt.provenance.reconcileAttemptId,
     // can be resumed without issuing a duplicate worker submission.
     const existingSlotAttempts = await this.store.listAttemptsBySlot(input.slot.id);
-    const resumableAttempt = [...existingSlotAttempts]
-      .reverse()
-      .find((a) => a.jobId === input.jobId && (a.state === 'SUBMITTING' || a.state === 'RUNNING'));
+    const queuedCarrierAttempt = input.queuedAttemptId
+      ? existingSlotAttempts.find((a) => a.id === input.queuedAttemptId) ?? null
+      : null;
+    const reconcileAttemptId =
+      typeof queuedCarrierAttempt?.provenance?.reconcileAttemptId === 'string'
+        ? queuedCarrierAttempt.provenance.reconcileAttemptId
+        : null;
+    const resumableAttempt =
+      (reconcileAttemptId
+        ? existingSlotAttempts.find(
+            (a) =>
+              a.id === reconcileAttemptId
+              && (a.state === 'RUNNING' || a.state === 'SUBMITTING' || a.state === 'OUTCOME_UNKNOWN'),
+          )
+        : undefined)
+      ?? [...existingSlotAttempts]
+        .reverse()
+        .find((a) => a.jobId === input.jobId && (a.state === 'SUBMITTING' || a.state === 'RUNNING'));
 
     let attemptId: string;
     let spec: ImageGenerationSpec;
@@ -2020,11 +2036,18 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         }
         await tx.updateAttemptState({
           attemptId,
-          state: resumableAttempt.state,
+          state: resumableAttempt.state === 'OUTCOME_UNKNOWN' ? 'RUNNING' : resumableAttempt.state,
           leaseToken: input.leaseToken,
           leaseExpiresAt: lockedJob.leaseExpiresAt,
           updatedAt: now,
         });
+        if (queuedCarrierAttempt && queuedCarrierAttempt.id !== attemptId && queuedCarrierAttempt.state === 'QUEUED') {
+          await tx.updateAttemptState({
+            attemptId: queuedCarrierAttempt.id,
+            state: 'CANCELLED',
+            updatedAt: now,
+          });
+        }
         await tx.transitionJobState({
           jobId: lockedJob.id,
           expectedRevision: lockedJob.revision,
@@ -2579,6 +2602,7 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         return;
       }
       if (status.state !== 'SUCCEEDED') {
+        const stillInFlight = status.state === 'QUEUED' || status.state === 'RUNNING';
         await this.recordSlotFailure(
           input.mode,
           input.jobId,
@@ -2586,7 +2610,13 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           input.slot.id,
           currentSlotRevision,
           attemptId,
-          new DesignDomainError('DESIGN_WORKER_UNAVAILABLE', 'Worker did not reach terminal state.', true),
+          stillInFlight
+            ? new DesignDomainError(
+                'DESIGN_WORKER_OUTCOME_UNKNOWN',
+                'Worker did not reach terminal state before polling timeout; reconciliation required.',
+                false,
+              )
+            : new DesignDomainError('DESIGN_WORKER_UNAVAILABLE', 'Worker did not reach terminal state.', true),
         );
         return;
       }

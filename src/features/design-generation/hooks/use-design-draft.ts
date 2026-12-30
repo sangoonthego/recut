@@ -67,6 +67,7 @@ export function useDesignDraft(
   const pendingAnalysis = useRef<{ signature: string; revision: number }>();
   const [settingsBase, setSettingsBase] = useState<DesignCampaignDto['draft']['settings']>();
   const fileKeys = useRef(new WeakMap<File, string>());
+  const localPreviewsRef = useRef<Map<string, string>>(new Map());
   const latestProduct = useQuery({
     queryKey: ['design-generation', subject, projectId, 'product'],
     enabled: enabled && !!projectId && !!campaign,
@@ -159,8 +160,14 @@ export function useDesignDraft(
     const list: ProductReference[] = campaign.draft.referenceIds.flatMap(id => {
       const item = byId.get(id);
       if (!item) return [];
+      const serverUrl = states[id]?.objectUrl;
+      const localUrl = localPreviewsRef.current.get(id);
+      if (serverUrl && localUrl) {
+        URL.revokeObjectURL(localUrl);
+        localPreviewsRef.current.delete(id);
+      }
       return [{
-        id, name: item.originalFilename || id, role: 'unclassified', imageUrl: states[id]?.objectUrl ?? '',
+        id, name: item.originalFilename || id, role: 'unclassified', imageUrl: serverUrl || localUrl || '',
         isPrimary: id === campaign.draft.primaryMediaId, source: 'upload', fileName: item.originalFilename,
         fileSizeBytes: item.sizeBytes, mimeType: item.mediaType, addedAt: item.createdAt,
       }];
@@ -206,6 +213,10 @@ export function useDesignDraft(
     for (const item of pendingUploadsRef.current) {
       URL.revokeObjectURL(item.previewUrl);
     }
+    for (const url of localPreviewsRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    localPreviewsRef.current.clear();
   }, []);
 
   const updatePending = (next: PendingUploadPreview[]) => {
@@ -247,6 +258,22 @@ export function useDesignDraft(
       if (!files.includes(item.file)) return [item];
       if (failed.includes(item.file)) return [{ ...item, status: 'failed' }];
       URL.revokeObjectURL(item.previewUrl);
+      return [];
+    }));
+  };
+
+  const adoptPendingPreview = (file: File, mediaId: string) => {
+    let adopted = false;
+    updatePending(pendingUploadsRef.current.flatMap(item => {
+      if (item.file !== file) return [item];
+      if (!adopted) {
+        adopted = true;
+        const previous = localPreviewsRef.current.get(mediaId);
+        if (previous && previous !== item.previewUrl) URL.revokeObjectURL(previous);
+        localPreviewsRef.current.set(mediaId, item.previewUrl);
+      } else {
+        URL.revokeObjectURL(item.previewUrl);
+      }
       return [];
     }));
   };
@@ -297,7 +324,10 @@ export function useDesignDraft(
             throw new PublicApiError({ code: 'BAD_RESPONSE' });
           }
           signal.throwIfAborted();
-          if (cancelledUploads.current.has(file) || draft.referenceIds.includes(item.id)) continue;
+          if (cancelledUploads.current.has(file) || draft.referenceIds.includes(item.id)) {
+            settleUploads([file], []);
+            continue;
+          }
           draft = await patchRefs(
             { ...current, draft },
             [...draft.referenceIds, item.id],
@@ -309,6 +339,7 @@ export function useDesignDraft(
             const remaining = draft.referenceIds.filter(id => id !== item.id);
             const primary = draft.primaryMediaId === item.id ? remaining[0] ?? null : draft.primaryMediaId;
             draft = await patchRefs({ ...current, draft }, remaining, primary, signal);
+            settleUploads([file], []);
             continue;
           }
           uploaded.push(item);
@@ -316,6 +347,7 @@ export function useDesignDraft(
             id: item.id, name: item.originalFilename || file.name, imageUrl: '', role: 'unclassified',
             source: 'upload', isPrimary: draft.primaryMediaId === item.id, addedAt: item.createdAt,
           });
+          adoptPendingPreview(file, item.id);
           client.setQueryData(
             ['design-generation', subject, draft.projectId, 'campaign', campaignKey[4]],
             { ...current, draft, references: uploaded.slice(), analysis: null },
@@ -327,6 +359,7 @@ export function useDesignDraft(
           signal.throwIfAborted();
           if (error instanceof PublicApiError && error.status === 409) throw error;
           failed.push(file);
+          settleUploads([file], [file]);
           rejected.push(file.name + ': ' + designMessage(error, 'Tải ảnh không thành công.'));
         } finally {
           if (!signal.aborted) setUploadingCount((n) => Math.max(0, n - 1));

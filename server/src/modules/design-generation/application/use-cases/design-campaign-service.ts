@@ -165,7 +165,8 @@ export interface DesignCampaignServiceOptions {
   readonly aiSimulated?: boolean;
   readonly logger?: DesignAssetLifecycleLogger;
   readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
-  readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>;
+  readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>
+    & Partial<Pick<DesignWorkerPort, 'readJob'>>;
 }
 
 interface PreparedDerivative {
@@ -174,6 +175,21 @@ interface PreparedDerivative {
   readonly isPrimary: boolean;
   readonly derivative: NormalizedDerivative;
   readonly intent: DurableDesignAssetIntent;
+}
+
+function findLatestEffectiveAttempt(
+  attempts: readonly StoredAttemptRecord[],
+): StoredAttemptRecord | null {
+  for (let i = attempts.length - 1; i >= 0; i -= 1) {
+    const candidate = attempts[i];
+    if (
+      candidate
+      && !(candidate.state === 'CANCELLED' && typeof candidate.provenance?.reconcileAttemptId === 'string')
+    ) {
+      return candidate;
+    }
+  }
+  return attempts[attempts.length - 1] ?? null;
 }
 
 function acceptedUrl(jobId: string): string {
@@ -511,7 +527,8 @@ export class DesignCampaignService implements DesignGenerationService {
   private readonly aiSimulated: boolean;
   private readonly logger?: DesignAssetLifecycleLogger;
   private readonly ai?: Pick<DesignAiCapabilitiesPort, 'planAdaptiveCampaign'>;
-  private readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>;
+  private readonly worker?: Pick<DesignWorkerPort, 'getHealth' | 'getCapabilities'>
+    & Partial<Pick<DesignWorkerPort, 'readJob'>>;
 
   constructor(
     private readonly store: DesignGenerationStore,
@@ -2894,7 +2911,7 @@ export class DesignCampaignService implements DesignGenerationService {
       const slotVersions = [...(versionsBySlotId.get(img.slotId) ?? [])].sort(
         (a, b) => a.version - b.version,
       );
-      const latestAttempt = attempts[attempts.length - 1] ?? null;
+      const latestAttempt = findLatestEffectiveAttempt(attempts);
       const activeRetryJob = activeRetryJobBySlotId.get(img.slotId) ?? null;
 
       const selectedVersionId = slot?.currentVersionId ?? slot?.candidateVersionId ?? null;
@@ -2951,12 +2968,25 @@ export class DesignCampaignService implements DesignGenerationService {
       const isFailed = jobState === 'FAILED_RETRYABLE' || jobState === 'FAILED_FINAL';
       const isSlotBusy = jobState === 'QUEUED' || jobState === 'RUNNING' || jobState === 'VERIFYING';
       const isOutcomeUnknown = latestAttempt?.state === 'OUTCOME_UNKNOWN';
+
+      const latestVersion = slotVersions[slotVersions.length - 1] ?? null;
+      const latestAttemptFailedAfterVersion = Boolean(
+        selectedVersion
+        && latestAttempt
+        && !isSlotBusy
+        && !activeRetryJob
+        && (latestAttempt.state === 'FAILED_RETRYABLE'
+          || latestAttempt.state === 'FAILED_FINAL'
+          || latestAttempt.state === 'OUTCOME_UNKNOWN')
+        && (!latestVersion || latestAttempt.attemptNo > slotVersions.length),
+      );
+
       const canRetry = Boolean(
         slot
-        && isFailed
-        && !isOutcomeUnknown
+        && !isSlotBusy
         && !campaignJobActive
-        && !activeRetryJob,
+        && !activeRetryJob
+        && (isFailed || latestAttemptFailedAfterVersion || isOutcomeUnknown),
       );
       const canRefine = Boolean(
         slot
@@ -2967,23 +2997,13 @@ export class DesignCampaignService implements DesignGenerationService {
         && !activeRetryJob,
       );
 
-      const latestVersion = slotVersions[slotVersions.length - 1] ?? null;
-      const latestAttemptFailedAfterVersion = Boolean(
-        selectedVersion
-        && latestAttempt
-        && (latestAttempt.state === 'FAILED_RETRYABLE'
-          || latestAttempt.state === 'FAILED_FINAL'
-          || latestAttempt.state === 'OUTCOME_UNKNOWN')
-        && (!latestVersion || latestAttempt.attemptNo > slotVersions.length),
-      );
-
       const lastRegenerationError =
         latestAttemptFailedAfterVersion && latestAttempt?.errorCode
           ? {
               code: latestAttempt.errorCode,
               message:
                 latestAttempt.errorCode === 'DESIGN_WORKER_OUTCOME_UNKNOWN'
-                  ? 'Chưa xác minh được kết quả phiên bản mới từ worker. Ảnh gốc vẫn được giữ nguyên.'
+                  ? 'Chưa xác minh được kết quả phiên bản mới từ worker. Ảnh gốc vẫn được giữ nguyên — bạn có thể kiểm tra và thử lại.'
                   : 'Không thể tạo phiên bản mới. Ảnh gốc vẫn được giữ nguyên và bạn có thể thử lại.',
               retryable: latestAttempt.errorRetryable ?? (latestAttempt.state === 'FAILED_RETRYABLE'),
             }
@@ -4083,6 +4103,73 @@ export class DesignCampaignService implements DesignGenerationService {
     assertValidIdempotencyKey(idempotencyKey);
     const requestDigest = canonicalDigest({ expectedSlotRevision: input.expectedSlotRevision });
 
+    // Reconcile any unverified/timed-out worker attempt BEFORE opening the write transaction
+    // so we never submit a duplicate GPU job while the prior worker attempt is still active or completed.
+    type WorkerReconcileDecision =
+      | { readonly kind: 'resume'; readonly attemptId: string; readonly workerRemoteId: string; readonly receiptExpiresAt: Date }
+      | { readonly kind: 'confirmed_dead'; readonly attemptId: string }
+      | null;
+    let reconciliation: WorkerReconcileDecision = null;
+
+    const preCampaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    const preGeneration = preCampaign ? await this.store.findGenerationById(campaignId, generationId) : undefined;
+    const preSlot = preGeneration ? await this.store.findSlotById(slotId) : undefined;
+    if (preSlot && preSlot.generationId === generationId) {
+      const preAttempts = await this.store.listAttemptsBySlot(slotId);
+      const preLatest = findLatestEffectiveAttempt(preAttempts);
+      const needsReconcile = Boolean(
+        preLatest
+        && (preLatest.state === 'OUTCOME_UNKNOWN' || preLatest.errorCode === 'DESIGN_WORKER_OUTCOME_UNKNOWN'),
+      );
+      if (needsReconcile && preLatest) {
+        if (preLatest.workerEpoch && this.worker?.readJob) {
+          try {
+            const status = await this.worker.readJob({
+              attemptId: preLatest.id,
+              workerEpoch: preLatest.workerEpoch,
+            });
+            const receiptValid =
+              status.receipt.attemptId === preLatest.id
+              && status.receipt.workerEpoch === preLatest.workerEpoch
+              && (!preLatest.requestDigest || status.receipt.requestDigest === preLatest.requestDigest)
+              && (!preLatest.specDigest || status.receipt.specDigest === preLatest.specDigest);
+
+            if (
+              receiptValid
+              && (status.state === 'QUEUED' || status.state === 'RUNNING' || status.state === 'SUCCEEDED')
+            ) {
+              reconciliation = {
+                kind: 'resume',
+                attemptId: preLatest.id,
+                workerRemoteId: status.receipt.remoteId,
+                receiptExpiresAt: new Date(status.receipt.receiptExpiresAt),
+              };
+            } else {
+              reconciliation = { kind: 'confirmed_dead', attemptId: preLatest.id };
+            }
+          } catch (error) {
+            const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+            const unreconcilable =
+              code === 'WORKER_NOT_FOUND'
+              || code === 'WORKER_EPOCH_MISMATCH'
+              || code === 'WORKER_OUTCOME_UNKNOWN'
+              || code === 'WORKER_INTEGRITY_FAILED';
+            if (unreconcilable) {
+              reconciliation = { kind: 'confirmed_dead', attemptId: preLatest.id };
+            } else {
+              throw new DesignDomainError(
+                'DESIGN_WORKER_UNAVAILABLE',
+                'Không thể liên hệ worker để xác minh kết quả trước đó. Vui lòng thử lại sau.',
+                true,
+              );
+            }
+          }
+        } else {
+          reconciliation = { kind: 'confirmed_dead', attemptId: preLatest.id };
+        }
+      }
+    }
+
     return this.store.transaction(async (tx) => {
       const slot = await tx.lockOwnedSlot(ownerUserId, campaignId, generationId, slotId);
       if (!slot) {
@@ -4127,11 +4214,35 @@ export class DesignCampaignService implements DesignGenerationService {
         );
       }
 
+      const [existingVersions, existingAttempts] = await Promise.all([
+        tx.listAssetVersionsBySlot(slot.id),
+        tx.listAttemptsBySlot(slot.id),
+      ]);
+      const latestAttempt = findLatestEffectiveAttempt(existingAttempts);
+
       const now = this.now();
+      if (
+        reconciliation?.kind === 'confirmed_dead'
+        && latestAttempt?.id === reconciliation.attemptId
+        && latestAttempt.state === 'OUTCOME_UNKNOWN'
+      ) {
+        await tx.updateAttemptState({
+          attemptId: latestAttempt.id,
+          state: 'FAILED_FINAL',
+          errorCode: latestAttempt.errorCode ?? 'DESIGN_WORKER_OUTCOME_UNKNOWN',
+          errorRetryable: false,
+          updatedAt: now,
+        });
+      }
+
+      const preservedCurrentVersionId = slot.currentVersionId ?? slot.candidateVersionId ?? null;
       const updated = await tx.updateSlotState({
         slotId: slot.id,
         expectedRevision: slot.revision,
         jobState: 'QUEUED',
+        ...(preservedCurrentVersionId
+          ? { currentVersionId: preservedCurrentVersionId, candidateVersionId: null }
+          : {}),
         updatedAt: now,
       });
       if (!updated) {
@@ -4169,6 +4280,97 @@ export class DesignCampaignService implements DesignGenerationService {
         completedAt: null,
       };
       const inserted = await tx.insertJob(job);
+
+      if (reconciliation?.kind === 'resume' && latestAttempt?.id === reconciliation.attemptId) {
+        await tx.updateAttemptState({
+          attemptId: latestAttempt.id,
+          state: 'RUNNING',
+          workerRemoteId: reconciliation.workerRemoteId,
+          receiptExpiresAt: reconciliation.receiptExpiresAt,
+          errorCode: null,
+          errorRetryable: null,
+          updatedAt: now,
+        });
+        await tx.insertAttempt({
+          id: randomUUID(),
+          slotId: slot.id,
+          jobId,
+          attemptNo: existingAttempts.length + 1,
+          state: 'QUEUED',
+          specDigest: null,
+          requestDigest: null,
+          compiledSpec: null,
+          workerEpoch: null,
+          workerRemoteId: null,
+          stagedRefs: null,
+          receiptExpiresAt: null,
+          downloadExpiresAt: null,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          provenance: {
+            ...(latestAttempt.provenance ?? {}),
+            reconcileAttemptId: latestAttempt.id,
+          },
+          errorCode: null,
+          errorRetryable: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } else {
+        const prevTargeted = latestAttempt?.provenance?.targetedRegeneration as
+          | TargetedRegenerationPlan
+          | undefined;
+        const snapshot = readAdaptiveExecutionSnapshot(generation.plan);
+        const imageSnap = snapshot?.images.find((img) => img.slotId === slot.id) ?? null;
+        if (
+          prevTargeted?.schemaVersion === TARGETED_REGENERATION_PROVENANCE_VERSION
+          && snapshot
+          && imageSnap
+          && existingVersions.some((v) => v.id === prevTargeted.sourceVersionId)
+        ) {
+          const evidenceAttributes = await this.extractEvidenceAttributesForGeneration(tx, campaignId, generation);
+          const existingAttemptSeeds: number[] = [];
+          for (const att of existingAttempts) {
+            const seedFromSpec = att.compiledSpec?.inference?.seed;
+            if (typeof seedFromSpec === 'number') existingAttemptSeeds.push(seedFromSpec);
+            const provSeed = (att.provenance?.targetedRegeneration as TargetedRegenerationPlan | undefined)?.seed;
+            if (typeof provSeed === 'number') existingAttemptSeeds.push(provSeed);
+          }
+          const { plan: targetedPlan } = buildTargetedRegenerationPlan({
+            imageSnap,
+            refinementIntent: prevTargeted.refinementIntent,
+            sourceVersionId: prevTargeted.sourceVersionId,
+            approvedProfileVersion: snapshot.approvedProfileVersion,
+            evidenceAttributes,
+            existingAttemptSeeds,
+            userReportedIssue: prevTargeted.userReportedIssue,
+          });
+          await tx.insertAttempt({
+            id: randomUUID(),
+            slotId: slot.id,
+            jobId,
+            attemptNo: existingAttempts.length + 1,
+            state: 'QUEUED',
+            specDigest: null,
+            requestDigest: null,
+            compiledSpec: null,
+            workerEpoch: null,
+            workerRemoteId: null,
+            stagedRefs: null,
+            receiptExpiresAt: null,
+            downloadExpiresAt: null,
+            leaseToken: null,
+            leaseExpiresAt: null,
+            provenance: {
+              targetedRegeneration: targetedPlan,
+            },
+            errorCode: null,
+            errorRetryable: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      }
 
       const accepted: DesignAcceptedView = {
         campaignId,

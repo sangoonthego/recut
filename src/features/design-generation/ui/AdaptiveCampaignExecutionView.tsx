@@ -198,9 +198,9 @@ function StatusBadge({ state }: { readonly state: ExecutionItem['jobState'] | 'R
       return (
         <span
           data-testid="adaptive-item-status-badge"
-          className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+          className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
         >
-          <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
           Đang tạo ảnh
         </span>
       );
@@ -526,7 +526,7 @@ export function AdaptiveCampaignExecutionView({
           >
             <div className="flex flex-wrap items-center gap-2">
               {isJobRunning ? (
-                <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
               ) : execution.progress.failed > 0 ? (
                 <AlertCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
               ) : execution.progress.completed === execution.progress.total ? (
@@ -703,7 +703,7 @@ export function AdaptiveCampaignExecutionView({
                     <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
                       {item.title}
                     </h2>
-                    {item.lastRegenerationError && (
+                    {item.lastRegenerationError && !isRegeneratingOverExisting && (
                       <div
                         role="alert"
                         data-testid={`adaptive-regen-error-${item.imagePlanId}`}
@@ -716,7 +716,7 @@ export function AdaptiveCampaignExecutionView({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {item.canRetry && (
+                      {item.canRetry && !isRunningItem && !isQueuedItem && (
                         <Button
                           type="button"
                           size="sm"
@@ -730,7 +730,11 @@ export function AdaptiveCampaignExecutionView({
                             className={cn('h-3.5 w-3.5', retryingSlotId === item.slotId && 'animate-spin')}
                             aria-hidden="true"
                           />
-                          Thử lại ảnh này
+                          {item.lastRegenerationError?.code === 'DESIGN_WORKER_OUTCOME_UNKNOWN'
+                            ? 'Kiểm tra & thử lại'
+                            : item.lastRegenerationError
+                              ? 'Thử lại'
+                              : 'Thử lại ảnh này'}
                         </Button>
                       )}
 
@@ -905,8 +909,7 @@ export function AdaptiveCampaignExecutionView({
                       supported: true,
                       applicabilityStatus: 'APPLICABLE',
                       label: INTENT_LABELS_VI.SAME_CONCEPT_VARIATION,
-                      proposedChangeSummary:
-                        'Giữ nguyên 100% prompt đã xác nhận và tạo một phiên bản mới với seed khác để bạn so sánh với ảnh gốc.',
+                      proposedChangeSummary: '',
                       reason: 'Khả dụng cho mọi ảnh đã hoàn thành.',
                     },
                   ];
@@ -962,26 +965,22 @@ export function AdaptiveCampaignExecutionView({
                           <span className="block font-semibold text-foreground">
                             {INTENT_LABELS_VI[opt.intent] ?? opt.label}
                           </span>
-                          <span className="block text-[11px] text-muted-foreground">
-                            {opt.proposedChangeSummary}
-                          </span>
+                          {opt.proposedChangeSummary
+                            && opt.intent !== 'SAME_CONCEPT_VARIATION'
+                            && !/^Giữ nguyên (?:100%\s+)?prompt/i.test(opt.proposedChangeSummary.trim()) && (
+                              <span className="block text-[11px] text-muted-foreground">
+                                {opt.proposedChangeSummary}
+                              </span>
+                            )}
                         </span>
                       </label>
                     );
                   })}
                 </fieldset>
 
-                <div
-                  data-testid="refine-proposed-change"
-                  className="rounded-xl border border-border/70 bg-surface-raised p-3 text-xs"
-                >
-                  <p className="font-semibold text-foreground">Thay đổi dự kiến</p>
-                  <p className="mt-1 text-muted-foreground">{activeOption.proposedChangeSummary}</p>
-                </div>
-
                 <div className="space-y-1">
                   <label htmlFor="user-reported-issue" className="text-xs font-medium text-foreground">
-                    Ghi chú vấn đề bạn quan sát thấy (tùy chọn · người dùng tự báo cáo)
+                    Vấn đề quan sát được (tùy chọn)
                   </label>
                   <input
                     id="user-reported-issue"
@@ -1082,11 +1081,6 @@ export function AdaptiveCampaignExecutionView({
                           </span>
                         )}
                       </div>
-                      {sourceVersion && (
-                        <span className="tabular-nums text-[11px] text-muted-foreground">
-                          v{sourceVersion.version} · seed {sourceVersion.seed}
-                        </span>
-                      )}
                     </div>
                     <div className="aspect-square w-full bg-surface-raised">
                       {origUrl ? (
@@ -1125,11 +1119,6 @@ export function AdaptiveCampaignExecutionView({
                           </span>
                         )}
                       </div>
-                      {refinedVersion && (
-                        <span className="tabular-nums text-[11px] text-muted-foreground">
-                          v{refinedVersion.version} · seed {refinedVersion.seed}
-                        </span>
-                      )}
                     </div>
                     <div className="aspect-square w-full bg-surface-raised">
                       {candUrl ? (
@@ -1216,7 +1205,7 @@ export function AdaptiveCampaignExecutionView({
                             }
                             className="text-xs"
                           >
-                            {sourceVersion.kind === 'ORIGINAL' ? 'Quay lại ảnh gốc' : `Quay lại v${sourceVersion.version}`}
+                            {sourceVersion.kind === 'ORIGINAL' ? 'Quay lại ảnh gốc' : 'Quay lại ảnh nguồn'}
                           </Button>
                         )}
                         <Button

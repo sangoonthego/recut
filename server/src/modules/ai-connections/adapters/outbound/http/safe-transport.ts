@@ -157,7 +157,10 @@ export class SafeEndpointTransport implements ConnectionTransport {
       ]);
       signal.throwIfAborted();
       if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) throw blocked();
-      const address = addresses[0];
+      // Prefer IPv4 first and supply all verified public addresses so Node's autoSelectFamily
+      // can fail over cleanly when a single IPv6 route stalls or blackholes packets.
+      const ordered = [...addresses].sort((a, b) => a.family - b.family);
+      const primary = ordered[0];
       const payload = body === undefined ? undefined : JSON.stringify(body);
       // Up to 12 MiB of validated Design attachments after base64 encoding, plus bounded JSON.
       const requestLimit = payloadKind === 'design-images' && suffix !== '/models' ? 17 * MAX_BYTES : MAX_BYTES;
@@ -166,7 +169,7 @@ export class SafeEndpointTransport implements ConnectionTransport {
         method: body === undefined ? 'GET' : 'POST', agent: false, rejectUnauthorized: true,
         servername: isIP(hostname) ? undefined : hostname,
         lookup: (_host, options, callback) => options.all
-          ? callback(null, [address]) : callback(null, address.address, address.family),
+          ? callback(null, ordered) : callback(null, primary.address, primary.family),
         headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json',
           ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(payload)) } : {}) },
       }, payload, signal);
