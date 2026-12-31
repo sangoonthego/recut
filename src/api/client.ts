@@ -159,20 +159,28 @@ export async function publicClient<M extends HttpMethod, P extends PathFor<M>, T
     }
     if (options.signal?.aborted || error.code === 'REQUEST_ABORTED') throw error;
     if (error.code !== 'AUTH_UNAVAILABLE') await assertIdentity(port, subject);
-    // Design configuration and image-worker/AI capability 503s can be unavailable while the
-    // authenticated workspace and backend remain healthy. Let the feature handle them locally
-    // without locking the user out of persisted projects or earlier workflow steps.
+    // Design configuration and Design Generation feature/job failures (5xx, 503, timeouts,
+    // transient provider/network errors) must stay isolated inside the Design Generation workspace
+    // so an already-authenticated user never loses their loaded campaign, generated images, or profile.
     const designConfigUnavailable = error.status === 503 && error.code === 'DESIGN_CONFIG_UNAVAILABLE'
       && (path === '/api/v1/admin/ai-projects/{projectId}/design-config'
         || path === '/api/v1/admin/ai-model-selections/{selectionId}/design-tests');
     const defaultsUnavailable = error.status === 503
       && (path === '/api/v1/admin/ai-defaults/video' || path === '/api/v1/admin/ai-defaults/design')
       && ['AI_DEFAULTS_UNAVAILABLE', 'CREDENTIAL_STORE_DISABLED', 'DESIGN_CONFIG_UNAVAILABLE'].includes(error.code);
-    const designCapabilityUnavailable = error.status === 503
-      && (path.startsWith('/api/v1/design-campaigns/') || path.startsWith('/api/v1/design-jobs/'))
-      && ['DESIGN_WORKER_UNAVAILABLE', 'DESIGN_BUDGET_EXHAUSTED', 'AI_PROVIDER_UNAVAILABLE', 'AI_UPSTREAM_UNAVAILABLE', 'AI_QUOTA_LIMITED', 'AI_TIMEOUT'].includes(error.code);
+    const isDesignFeatureEndpoint =
+      path.startsWith('/api/v1/design-campaigns/')
+      || path.startsWith('/api/v1/design-jobs/')
+      || path === '/api/v1/projects/{projectId}/design-campaign';
+    const isAuthRejection = error.status === 401 || error.code === 'IDENTITY_COLLISION';
+    const designFeatureLocalFailure = isDesignFeatureEndpoint && !isAuthRejection
+      && ((error.status !== undefined && error.status >= 500)
+        || ['NETWORK_ERROR', 'TIMEOUT', 'SERVER_UNAVAILABLE', 'SERVICE_UNAVAILABLE',
+          'DESIGN_WORKER_UNAVAILABLE', 'DESIGN_BUDGET_EXHAUSTED', 'AI_PROVIDER_UNAVAILABLE',
+          'AI_UPSTREAM_UNAVAILABLE', 'AI_QUOTA_LIMITED', 'AI_TIMEOUT',
+          'DESIGN_CAPABILITY_INVALID_OUTPUT', 'INTERNAL_ERROR'].includes(error.code));
     const featureNotImplemented = error.status === 501 && error.code === 'DESIGN_NOT_IMPLEMENTED';
-    if (!designConfigUnavailable && !defaultsUnavailable && !designCapabilityUnavailable && !featureNotImplemented) {
+    if (!designConfigUnavailable && !defaultsUnavailable && !designFeatureLocalFailure && !featureNotImplemented) {
       publishResult(subject, error);
     }
     throw error;

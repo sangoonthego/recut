@@ -43,3 +43,11 @@ export async function fetchProductMediaBlob(mediaId: string, signal?: AbortSigna
     timeoutMs: 30_000,
   });
 }
+
+export async function deleteProductMedia(mediaId: string, signal?: AbortSignal): Promise<void> {
+  await publicClient('delete', '/api/v1/product-media/{mediaId}', {
+    params: { mediaId },
+    signal,
+    timeoutMs: 15_000,
+  });
+}

@@ -9981,6 +9981,69 @@
         }
       }
     },
+    "/api/v1/design-campaigns/{campaignId}/profiles/{visualProfileId}/intelligence": {
+      "get": {
+        "operationId": "readDesignConfirmedProductIntelligence",
+        "summary": "Read structured Product Intelligence bound to a specific confirmed visual profile version",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "visualProfileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignProductIntelligence"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
     "/api/v1/design-campaigns/{campaignId}/adaptive-configuration": {
       "get": {
         "operationId": "readDesignAdaptiveConfiguration",
@@ -10494,6 +10557,87 @@
         }
       }
     },
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine-preview": {
+      "post": {
+        "operationId": "previewDesignAdaptiveAssetRefinement",
+        "summary": "Preview the structured feedback interpretation and controlled prompt intervention for one adaptive campaign image without mutating state or triggering inference",
+        "tags": [
+          "Design Generation"
+        ],
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "generationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignAdaptiveAssetRefinePreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Structured feedback correction preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveAssetRefinePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
+        }
+      }
+    },
     "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine": {
       "post": {
         "operationId": "refineDesignAdaptiveAsset",
@@ -10506,25 +10650,40 @@
             "name": "campaignId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "generationId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "slotId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
           }
         ],
         "requestBody": {
@@ -10542,26 +10701,48 @@
             "description": "Targeted regeneration accepted",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "private, no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
               },
               "Location": {
                 "required": true,
-                "schema": { "type": "string", "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$" }
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/api/v1/design-jobs/[a-zA-Z0-9_-]{1,100}$"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DesignAccepted" }
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
         }
       }
     },
@@ -10577,25 +10758,40 @@
             "name": "campaignId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "generationId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "slotId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
           }
         ],
         "requestBody": {
@@ -10613,22 +10809,41 @@
             "description": "Version selection recorded",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "private, no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DesignAdaptiveGenerationExecution" }
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAdaptiveGenerationExecution"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
         }
       }
     },
@@ -10644,13 +10859,21 @@
             "name": "campaignId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "generationId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -10658,19 +10881,32 @@
             "description": "Immutable marketing content version history",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "private, no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DesignContentHistory" }
+                "schema": {
+                  "$ref": "#/components/schemas/DesignContentHistory"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
         }
       }
     },
@@ -10686,19 +10922,30 @@
             "name": "campaignId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "generationId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
           }
         ],
         "requestBody": {
@@ -10716,22 +10963,41 @@
             "description": "Marketing content generation or rewrite job queued",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "private, no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DesignAccepted" }
+                "schema": {
+                  "$ref": "#/components/schemas/DesignAccepted"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
         }
       }
     },
@@ -10747,19 +11013,30 @@
             "name": "campaignId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "generationId",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" }
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
           }
         ],
         "requestBody": {
@@ -10777,22 +11054,41 @@
             "description": "Selected content version recorded",
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string", "const": "private, no-store" }
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
               }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DesignContentHistory" }
+                "schema": {
+                  "$ref": "#/components/schemas/DesignContentHistory"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "401": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "404": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "409": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "422": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "500": { "$ref": "#/components/responses/DesignErrorResponse" },
-          "default": { "$ref": "#/components/responses/DesignErrorResponse" }
+          "400": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "422": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "500": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/DesignErrorResponse"
+          }
         }
       }
     }
@@ -13949,12 +14245,30 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
-                  "concept": { "type": "string", "maxLength": 160 },
-                  "narrative": { "type": "string", "maxLength": 320 },
-                  "visualStrategy": { "type": "string", "maxLength": 320 },
-                  "paletteInterpretation": { "type": "string", "maxLength": 320 },
-                  "atmosphere": { "type": "string", "maxLength": 320 },
-                  "productStrategy": { "type": "string", "maxLength": 320 }
+                  "concept": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "narrative": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "visualStrategy": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "paletteInterpretation": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "atmosphere": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "productStrategy": {
+                    "type": "string",
+                    "maxLength": 320
+                  }
                 },
                 "required": [
                   "concept",
@@ -13977,21 +14291,58 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "id": { "type": "string", "maxLength": 40 },
-                "concept": { "type": "string", "maxLength": 160 },
-                "creativeIntent": { "type": "string", "maxLength": 320 },
+                "id": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "concept": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "creativeIntent": {
+                  "type": "string",
+                  "maxLength": 320
+                },
                 "subjectType": {
                   "type": "string",
-                  "enum": ["PRODUCT_ONLY", "HANDS", "HUMAN_MODEL"]
+                  "enum": [
+                    "PRODUCT_ONLY",
+                    "HANDS",
+                    "HUMAN_MODEL"
+                  ]
                 },
-                "scene": { "type": "string", "maxLength": 320 },
-                "productPlacement": { "type": "string", "maxLength": 160 },
-                "camera": { "type": "string", "maxLength": 160 },
-                "composition": { "type": "string", "maxLength": 160 },
-                "lighting": { "type": "string", "maxLength": 160 },
-                "humanInteraction": { "type": "string", "maxLength": 320 },
-                "referenceIntent": { "type": "string", "maxLength": 320 },
-                "fidelityNotes": { "type": "string", "maxLength": 320 }
+                "scene": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "productPlacement": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "camera": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "composition": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "lighting": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "humanInteraction": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "referenceIntent": {
+                  "type": "string",
+                  "maxLength": 320
+                },
+                "fidelityNotes": {
+                  "type": "string",
+                  "maxLength": 320
+                }
               },
               "required": [
                 "id",
@@ -14047,32 +14398,57 @@
           },
           "errorCode": {
             "anyOf": [
-              { "type": "string", "maxLength": 64 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "errorMessage": {
             "anyOf": [
-              { "type": "string", "maxLength": 500 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "createdAt": {
             "anyOf": [
-              { "type": "string", "format": "date-time" },
-              { "type": "null" }
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "updatedAt": {
             "anyOf": [
-              { "type": "string", "format": "date-time" },
-              { "type": "null" }
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "confirmedAt": {
             "anyOf": [
-              { "type": "string", "format": "date-time" },
-              { "type": "null" }
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "historyCount": {
@@ -14223,8 +14599,14 @@
           },
           "workerProfileId": {
             "anyOf": [
-              { "type": "string", "minLength": 1, "maxLength": 120 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "simulated": {
@@ -14242,7 +14624,9 @@
                   "CANCELLED"
                 ]
               },
-              { "type": "null" }
+              {
+                "type": "null"
+              }
             ]
           },
           "admittedAt": {
@@ -14253,11 +14637,31 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "total": { "type": "integer", "minimum": 1, "maximum": 5 },
-              "completed": { "type": "integer", "minimum": 0, "maximum": 5 },
-              "failed": { "type": "integer", "minimum": 0, "maximum": 5 },
-              "cancelled": { "type": "integer", "minimum": 0, "maximum": 5 },
-              "pending": { "type": "integer", "minimum": 0, "maximum": 5 }
+              "total": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "completed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              }
             },
             "required": [
               "total",
@@ -14275,19 +14679,53 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "imagePlanId": { "type": "string", "minLength": 1, "maxLength": 40 },
-                "slotId": { "type": "string", "minLength": 1, "maxLength": 100 },
-                "slotRevision": { "type": "integer", "minimum": 1 },
-                "ordinal": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "imagePlanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "slotId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "slotRevision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "ordinal": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
                 "subjectType": {
                   "type": "string",
-                  "enum": ["PRODUCT_ONLY", "HANDS", "HUMAN_MODEL"]
+                  "enum": [
+                    "PRODUCT_ONLY",
+                    "HANDS",
+                    "HUMAN_MODEL"
+                  ]
                 },
-                "concept": { "type": "string", "maxLength": 200 },
-                "title": { "type": "string", "maxLength": 200 },
-                "description": { "type": "string", "maxLength": 400 },
-                "compiledPromptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                "compiledPromptBytes": { "type": "integer", "minimum": 1 },
+                "concept": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "compiledPromptHash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "compiledPromptBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
                 "referenceBindings": {
                   "type": "array",
                   "items": {
@@ -14308,35 +14746,71 @@
                     "CANCELLED"
                   ]
                 },
-                "attemptCount": { "type": "integer", "minimum": 0 },
+                "attemptCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "latestAttemptId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 100 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "workerRemoteId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 128 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "activeRetryJobId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 100 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "outputAssetVersionId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 100 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "reviewState": {
                   "anyOf": [
-                    { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "APPROVED",
+                        "REJECTED"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "artifact": {
@@ -14345,16 +14819,47 @@
                       "type": "object",
                       "additionalProperties": false,
                       "properties": {
-                        "id": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "mime": { "type": "string", "enum": ["image/png", "image/webp"] },
-                        "sizeBytes": { "type": "integer", "minimum": 1 },
-                        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                        "width": { "type": "integer", "minimum": 1 },
-                        "height": { "type": "integer", "minimum": 1 }
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "mime": {
+                          "type": "string",
+                          "enum": [
+                            "image/png",
+                            "image/webp"
+                          ]
+                        },
+                        "sizeBytes": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
                       },
-                      "required": ["id", "mime", "sizeBytes", "sha256", "width", "height"]
+                      "required": [
+                        "id",
+                        "mime",
+                        "sizeBytes",
+                        "sha256",
+                        "width",
+                        "height"
+                      ]
                     },
-                    { "type": "null" }
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "error": {
@@ -14363,27 +14868,57 @@
                       "type": "object",
                       "additionalProperties": false,
                       "properties": {
-                        "code": { "type": "string", "maxLength": 64 },
-                        "message": { "type": "string", "maxLength": 500 },
-                        "retryable": { "type": "boolean" }
+                        "code": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "message": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
                       },
-                      "required": ["code", "message", "retryable"]
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ]
                     },
-                    { "type": "null" }
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
-                "canRetry": { "type": "boolean" },
-                "canRefine": { "type": "boolean" },
+                "canRetry": {
+                  "type": "boolean"
+                },
+                "canRefine": {
+                  "type": "boolean"
+                },
                 "selectedVersionId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 100 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "candidateVersionId": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1, "maxLength": 100 },
-                    { "type": "null" }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "lastRegenerationError": {
@@ -14392,13 +14927,27 @@
                       "type": "object",
                       "additionalProperties": false,
                       "properties": {
-                        "code": { "type": "string", "maxLength": 64 },
-                        "message": { "type": "string", "maxLength": 500 },
-                        "retryable": { "type": "boolean" }
+                        "code": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "message": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
                       },
-                      "required": ["code", "message", "retryable"]
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ]
                     },
-                    { "type": "null" }
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "versions": {
@@ -14407,16 +14956,37 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                      "versionId": { "type": "string", "minLength": 1, "maxLength": 100 },
-                      "version": { "type": "integer", "minimum": 1 },
-                      "kind": { "type": "string", "enum": ["ORIGINAL", "REFINED", "VARIATION"] },
+                      "versionId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "ORIGINAL",
+                          "REFINED",
+                          "VARIATION"
+                        ]
+                      },
                       "refinementIntent": {
                         "anyOf": [
                           {
                             "type": "string",
-                            "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+                            "enum": [
+                              "ANATOMY_REFINEMENT",
+                              "PRODUCT_FIDELITY_REFINEMENT",
+                              "FEEDBACK_GUIDED_CORRECTION",
+                              "SAME_CONCEPT_VARIATION"
+                            ]
                           },
-                          { "type": "null" }
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "interventionMode": {
@@ -14427,45 +14997,159 @@
                               "BASELINE_V3_1",
                               "STRUCTURED_INTERACTION_ONLY",
                               "EARLY_ATTRIBUTE_ANCHORING_ONLY",
-                              "COMBINED_EVIDENCE_CONDITIONED"
+                              "COMBINED_EVIDENCE_CONDITIONED",
+                              "FEEDBACK_GUIDED_ONLY"
                             ]
                           },
-                          { "type": "null" }
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
-                      "compilerVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
-                      "promptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                      "originalPromptHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                      "seed": { "type": "integer" },
-                      "originalSeed": { "type": "integer" },
+                      "compilerVersion": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "promptHash": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "originalPromptHash": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "seed": {
+                        "type": "integer"
+                      },
+                      "originalSeed": {
+                        "type": "integer"
+                      },
+                      "seedPolicy": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "LOCKED_TO_SOURCE_VERSION",
+                              "NEW_VARIATION_SEED"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "sourceVersionId": {
                         "anyOf": [
-                          { "type": "string", "minLength": 1, "maxLength": 100 },
-                          { "type": "null" }
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "userReportedIssue": {
                         "anyOf": [
-                          { "type": "string", "maxLength": 240 },
-                          { "type": "null" }
+                          {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
-                      "reviewState": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
-                      "isSelected": { "type": "boolean" },
-                      "isCandidate": { "type": "boolean" },
-                      "createdAt": { "type": "string", "format": "date-time" },
+                      "feedbackCategory": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "EXTRA_OR_DUPLICATE_PART",
+                              "WRONG_OBJECT_COUNT",
+                              "COLOR_OR_MATERIAL_DRIFT",
+                              "UNNATURAL_HAND_POSE",
+                              "LABEL_OCCLUSION_OR_DISTORTION",
+                              "UNWANTED_BACKGROUND_PROP"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "appliedFeedbackSummary": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reviewState": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "APPROVED",
+                          "REJECTED"
+                        ]
+                      },
+                      "isSelected": {
+                        "type": "boolean"
+                      },
+                      "isCandidate": {
+                        "type": "boolean"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
                       "artifact": {
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                          "id": { "type": "string", "minLength": 1, "maxLength": 100 },
-                          "mime": { "type": "string", "enum": ["image/png", "image/webp"] },
-                          "sizeBytes": { "type": "integer", "minimum": 1 },
-                          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                          "width": { "type": "integer", "minimum": 1 },
-                          "height": { "type": "integer", "minimum": 1 }
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "mime": {
+                            "type": "string",
+                            "enum": [
+                              "image/png",
+                              "image/webp"
+                            ]
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
                         },
-                        "required": ["id", "mime", "sizeBytes", "sha256", "width", "height"]
+                        "required": [
+                          "id",
+                          "mime",
+                          "sizeBytes",
+                          "sha256",
+                          "width",
+                          "height"
+                        ]
                       }
                     },
                     "required": [
@@ -14497,16 +15181,37 @@
                     "properties": {
                       "intent": {
                         "type": "string",
-                        "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+                        "enum": [
+                          "ANATOMY_REFINEMENT",
+                          "PRODUCT_FIDELITY_REFINEMENT",
+                          "FEEDBACK_GUIDED_CORRECTION",
+                          "SAME_CONCEPT_VARIATION"
+                        ]
                       },
-                      "supported": { "type": "boolean" },
+                      "supported": {
+                        "type": "boolean"
+                      },
                       "applicabilityStatus": {
                         "type": "string",
-                        "enum": ["APPLICABLE", "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE", "CONFLICTING_CONCEPT"]
+                        "enum": [
+                          "APPLICABLE",
+                          "NOT_APPLICABLE",
+                          "INSUFFICIENT_EVIDENCE",
+                          "CONFLICTING_CONCEPT"
+                        ]
                       },
-                      "label": { "type": "string", "maxLength": 120 },
-                      "proposedChangeSummary": { "type": "string", "maxLength": 400 },
-                      "reason": { "type": "string", "maxLength": 400 }
+                      "label": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "proposedChangeSummary": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 400
+                      }
                     },
                     "required": [
                       "intent",
@@ -14572,38 +15277,253 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "expectedSlotRevision": { "type": "integer", "minimum": 1 },
+          "expectedSlotRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
           "refinementIntent": {
             "type": "string",
-            "enum": ["ANATOMY_REFINEMENT", "PRODUCT_FIDELITY_REFINEMENT", "SAME_CONCEPT_VARIATION"]
+            "enum": [
+              "ANATOMY_REFINEMENT",
+              "PRODUCT_FIDELITY_REFINEMENT",
+              "FEEDBACK_GUIDED_CORRECTION",
+              "SAME_CONCEPT_VARIATION"
+            ]
           },
           "sourceOutputAssetVersionId": {
             "anyOf": [
-              { "type": "string", "minLength": 1, "maxLength": 100 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "userReportedIssue": {
             "anyOf": [
-              { "type": "string", "maxLength": 240 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
-        "required": ["expectedSlotRevision", "refinementIntent"]
+        "required": [
+          "expectedSlotRevision",
+          "refinementIntent"
+        ]
+      },
+      "DesignAdaptiveAssetRefinePreviewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceOutputAssetVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "userReportedIssue": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "userReportedIssue"
+        ]
+      },
+      "DesignAdaptiveAssetRefinePreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "supported": {
+            "type": "boolean"
+          },
+          "rejectionCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "EMPTY_OR_TOO_VAGUE",
+                  "MULTIPLE_INTERVENTIONS_REQUESTED",
+                  "CONFLICTS_WITH_LOCKED_IDENTITY",
+                  "CONFLICTS_WITH_CONCEPT",
+                  "INSUFFICIENT_EVIDENCE",
+                  "UNSUPPORTED_FEEDBACK",
+                  "PROMPT_BYTE_BUDGET_EXCEEDED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejectionReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defectCategory": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "EXTRA_OR_DUPLICATE_PART",
+                  "WRONG_OBJECT_COUNT",
+                  "COLOR_OR_MATERIAL_DRIFT",
+                  "UNNATURAL_HAND_POSE",
+                  "LABEL_OCCLUSION_OR_DISTORTION",
+                  "UNWANTED_BACKGROUND_PROP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defectCategoryLabelVi": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interpretedSummaryVi": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packagingStatePreserved": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "OPEN_DISPENSING",
+                  "CLOSED_INTACT",
+                  "UNSPECIFIED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seedPolicy": {
+            "type": "string",
+            "enum": [
+              "LOCKED_TO_SOURCE_VERSION",
+              "NEW_VARIATION_SEED"
+            ]
+          },
+          "effectiveSeed": {
+            "type": "integer"
+          },
+          "originalPromptHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "compiledPromptHash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promptBytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxPromptBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "executionDisclosure": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "required": [
+          "supported",
+          "rejectionCode",
+          "rejectionReason",
+          "defectCategory",
+          "defectCategoryLabelVi",
+          "interpretedSummaryVi",
+          "packagingStatePreserved",
+          "seedPolicy",
+          "effectiveSeed",
+          "originalPromptHash",
+          "compiledPromptHash",
+          "promptBytes",
+          "maxPromptBytes",
+          "executionDisclosure"
+        ]
       },
       "DesignAdaptiveAssetSelectVersionInput": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "expectedSlotRevision": { "type": "integer", "minimum": 1 },
-          "assetVersionId": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "expectedSlotRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "assetVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
           "decision": {
             "type": "string",
-            "enum": ["KEEP_CURRENT", "USE_VERSION"]
+            "enum": [
+              "KEEP_CURRENT",
+              "USE_VERSION"
+            ]
           }
         },
-        "required": ["expectedSlotRevision", "assetVersionId", "decision"]
+        "required": [
+          "expectedSlotRevision",
+          "assetVersionId",
+          "decision"
+        ]
       },
       "DesignContentRewriteIntent": {
         "type": "string",
@@ -14619,96 +15539,192 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "expectedContentVersion": { "type": "integer", "minimum": 0 },
-          "rewriteIntent": { "$ref": "#/components/schemas/DesignContentRewriteIntent" },
+          "expectedContentVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rewriteIntent": {
+            "$ref": "#/components/schemas/DesignContentRewriteIntent"
+          },
           "instruction": {
             "oneOf": [
-              { "type": "string", "maxLength": 200 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
-        "required": ["expectedContentVersion"]
+        "required": [
+          "expectedContentVersion"
+        ]
       },
       "DesignAdaptiveContentSelectVersionInput": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "expectedContentVersion": { "type": "integer", "minimum": 1 },
-          "contentVersionId": { "type": "string", "minLength": 1, "maxLength": 100 }
+          "expectedContentVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contentVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
         },
-        "required": ["expectedContentVersion", "contentVersionId"]
+        "required": [
+          "expectedContentVersion",
+          "contentVersionId"
+        ]
       },
       "DesignContentVersionItem": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "version": { "type": "integer", "minimum": 1 },
-          "source": { "type": "string", "enum": ["MODEL", "USER"] },
-          "locale": { "type": "string", "const": "vi-VN" },
-          "platform": { "type": "string", "const": "instagram" },
-          "objective": { "type": "string", "enum": ["awareness", "consideration"] },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MODEL",
+              "USER"
+            ]
+          },
+          "locale": {
+            "type": "string",
+            "const": "vi-VN"
+          },
+          "platform": {
+            "type": "string",
+            "const": "instagram"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "awareness",
+              "consideration"
+            ]
+          },
           "fields": {
             "$ref": "../schemas/design-generation-v1.json#/$defs/DesignWireCopyFields"
           },
           "factIds": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
             "minItems": 0,
             "maxItems": 24
           },
           "rewriteIntent": {
             "oneOf": [
-              { "$ref": "#/components/schemas/DesignContentRewriteIntent" },
-              { "type": "null" }
+              {
+                "$ref": "#/components/schemas/DesignContentRewriteIntent"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "restoredFromVersion": {
             "oneOf": [
-              { "type": "integer", "minimum": 1 },
-              { "type": "null" }
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "provider": {
             "oneOf": [
-              { "type": "string", "minLength": 1, "maxLength": 120 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "model": {
             "oneOf": [
-              { "type": "string", "minLength": 1, "maxLength": 160 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "promptVersion": {
             "oneOf": [
-              { "type": "string", "minLength": 1, "maxLength": 120 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "simulated": { "type": "boolean" },
+          "simulated": {
+            "type": "boolean"
+          },
           "usage": {
             "oneOf": [
               {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
-                  "inputTokens": { "type": "integer", "minimum": 0 },
-                  "outputTokens": { "type": "integer", "minimum": 0 }
+                  "inputTokens": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "outputTokens": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
                 }
               },
-              { "type": "null" }
+              {
+                "type": "null"
+              }
             ]
           },
           "latencyMs": {
             "oneOf": [
-              { "type": "integer", "minimum": 0 },
-              { "type": "null" }
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         },
         "required": [
           "id",
@@ -14734,7 +15750,11 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "generationId": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "generationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
           "contentStatus": {
             "type": "string",
             "enum": [
@@ -14747,16 +15767,27 @@
               "CANCELLED"
             ]
           },
-          "latestVersion": { "type": "integer", "minimum": 0 },
+          "latestVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
           "activeJobId": {
             "oneOf": [
-              { "type": "string", "minLength": 1, "maxLength": 100 },
-              { "type": "null" }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "versions": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/DesignContentVersionItem" }
+            "items": {
+              "$ref": "#/components/schemas/DesignContentVersionItem"
+            }
           }
         },
         "required": [

@@ -10,6 +10,10 @@ export type DesignAdaptivePlanConfirmInputDto = components['schemas']['DesignAda
 export type DesignAdaptivePlanGenerateInputDto = components['schemas']['DesignAdaptivePlanGenerateInput'];
 export type DesignAdaptiveGenerationExecutionDto = components['schemas']['DesignAdaptiveGenerationExecution'];
 export type DesignAdaptiveAssetRefineInputDto = components['schemas']['DesignAdaptiveAssetRefineInput'];
+export type DesignAdaptiveAssetRefinePreviewInputDto =
+  components['schemas']['DesignAdaptiveAssetRefinePreviewInput'];
+export type DesignAdaptiveAssetRefinePreviewDto =
+  components['schemas']['DesignAdaptiveAssetRefinePreview'];
 export type DesignAdaptiveAssetSelectVersionInputDto = components['schemas']['DesignAdaptiveAssetSelectVersionInput'];
 export type DesignProductIntelligenceDto = components['schemas']['DesignProductIntelligence'];
 export type DesignDraftDto = components['schemas']['DesignDraft'];
@@ -188,6 +192,18 @@ export async function readDesignAdaptiveGenerationExecution(
   });
 }
 
+export async function previewDesignAdaptiveAssetRefinement(
+  params: { campaignId: string; generationId: string; slotId: string },
+  body: DesignAdaptiveAssetRefinePreviewInputDto,
+  signal?: AbortSignal,
+): Promise<DesignAdaptiveAssetRefinePreviewDto> {
+  return publicClient(
+    'post',
+    '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine-preview',
+    { params, body, signal },
+  );
+}
+
 export async function refineDesignAdaptiveAsset(
   params: { campaignId: string; generationId: string; slotId: string },
   body: DesignAdaptiveAssetRefineInputDto,
@@ -221,6 +237,17 @@ export async function readDesignProductIntelligence(
 ): Promise<DesignProductIntelligenceDto> {
   return publicClient('get', '/api/v1/design-campaigns/{campaignId}/analyses/{analysisId}/intelligence', {
     params: { campaignId, analysisId },
+    signal,
+  });
+}
+
+export async function readDesignConfirmedProductIntelligence(
+  campaignId: string,
+  visualProfileId: string,
+  signal?: AbortSignal,
+): Promise<DesignProductIntelligenceDto> {
+  return publicClient('get', '/api/v1/design-campaigns/{campaignId}/profiles/{visualProfileId}/intelligence', {
+    params: { campaignId, visualProfileId },
     signal,
   });
 }

@@ -1393,6 +1393,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-campaigns/{campaignId}/profiles/{visualProfileId}/intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read structured Product Intelligence bound to a specific confirmed visual profile version */
+        get: operations["readDesignConfirmedProductIntelligence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/design-campaigns/{campaignId}/adaptive-configuration": {
         parameters: {
             query?: never;
@@ -1474,6 +1491,23 @@ export interface paths {
         get: operations["readDesignAdaptiveGenerationExecution"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the structured feedback interpretation and controlled prompt intervention for one adaptive campaign image without mutating state or triggering inference */
+        post: operations["previewDesignAdaptiveAssetRefinement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3079,15 +3113,18 @@ export interface components {
                     version: number;
                     /** @enum {string} */
                     kind: "ORIGINAL" | "REFINED" | "VARIATION";
-                    refinementIntent: ("ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION") | null;
-                    interventionMode: ("BASELINE_V3_1" | "STRUCTURED_INTERACTION_ONLY" | "EARLY_ATTRIBUTE_ANCHORING_ONLY" | "COMBINED_EVIDENCE_CONDITIONED") | null;
+                    refinementIntent: ("ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "FEEDBACK_GUIDED_CORRECTION" | "SAME_CONCEPT_VARIATION") | null;
+                    interventionMode: ("BASELINE_V3_1" | "STRUCTURED_INTERACTION_ONLY" | "EARLY_ATTRIBUTE_ANCHORING_ONLY" | "COMBINED_EVIDENCE_CONDITIONED" | "FEEDBACK_GUIDED_ONLY") | null;
                     compilerVersion: string;
                     promptHash: string;
                     originalPromptHash: string;
                     seed: number;
                     originalSeed: number;
+                    seedPolicy?: ("LOCKED_TO_SOURCE_VERSION" | "NEW_VARIATION_SEED") | null;
                     sourceVersionId: string | null;
                     userReportedIssue: string | null;
+                    feedbackCategory?: ("EXTRA_OR_DUPLICATE_PART" | "WRONG_OBJECT_COUNT" | "COLOR_OR_MATERIAL_DRIFT" | "UNNATURAL_HAND_POSE" | "LABEL_OCCLUSION_OR_DISTORTION" | "UNWANTED_BACKGROUND_PROP") | null;
+                    appliedFeedbackSummary?: string | null;
                     /** @enum {string} */
                     reviewState: "PENDING" | "APPROVED" | "REJECTED";
                     isSelected: boolean;
@@ -3106,7 +3143,7 @@ export interface components {
                 }[];
                 refinementOptions?: {
                     /** @enum {string} */
-                    intent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION";
+                    intent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "FEEDBACK_GUIDED_CORRECTION" | "SAME_CONCEPT_VARIATION";
                     supported: boolean;
                     /** @enum {string} */
                     applicabilityStatus: "APPLICABLE" | "NOT_APPLICABLE" | "INSUFFICIENT_EVIDENCE" | "CONFLICTING_CONCEPT";
@@ -3119,9 +3156,30 @@ export interface components {
         DesignAdaptiveAssetRefineInput: {
             expectedSlotRevision: number;
             /** @enum {string} */
-            refinementIntent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "SAME_CONCEPT_VARIATION";
+            refinementIntent: "ANATOMY_REFINEMENT" | "PRODUCT_FIDELITY_REFINEMENT" | "FEEDBACK_GUIDED_CORRECTION" | "SAME_CONCEPT_VARIATION";
             sourceOutputAssetVersionId?: string | null;
             userReportedIssue?: string | null;
+        };
+        DesignAdaptiveAssetRefinePreviewInput: {
+            sourceOutputAssetVersionId?: string | null;
+            userReportedIssue: string;
+        };
+        DesignAdaptiveAssetRefinePreview: {
+            supported: boolean;
+            rejectionCode: ("EMPTY_OR_TOO_VAGUE" | "MULTIPLE_INTERVENTIONS_REQUESTED" | "CONFLICTS_WITH_LOCKED_IDENTITY" | "CONFLICTS_WITH_CONCEPT" | "INSUFFICIENT_EVIDENCE" | "UNSUPPORTED_FEEDBACK" | "PROMPT_BYTE_BUDGET_EXCEEDED") | null;
+            rejectionReason: string | null;
+            defectCategory: ("EXTRA_OR_DUPLICATE_PART" | "WRONG_OBJECT_COUNT" | "COLOR_OR_MATERIAL_DRIFT" | "UNNATURAL_HAND_POSE" | "LABEL_OCCLUSION_OR_DISTORTION" | "UNWANTED_BACKGROUND_PROP") | null;
+            defectCategoryLabelVi: string | null;
+            interpretedSummaryVi: string | null;
+            packagingStatePreserved: ("OPEN_DISPENSING" | "CLOSED_INTACT" | "UNSPECIFIED") | null;
+            /** @enum {string} */
+            seedPolicy: "LOCKED_TO_SOURCE_VERSION" | "NEW_VARIATION_SEED";
+            effectiveSeed: number;
+            originalPromptHash: string;
+            compiledPromptHash: string | null;
+            promptBytes: number | null;
+            maxPromptBytes: number;
+            executionDisclosure: string;
         };
         DesignAdaptiveAssetSelectVersionInput: {
             expectedSlotRevision: number;
@@ -9119,6 +9177,34 @@ export interface operations {
             default: components["responses"]["DesignErrorResponse"];
         };
     };
+    readDesignConfirmedProductIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                visualProfileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignProductIntelligence"];
+                };
+            };
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
     readDesignAdaptiveConfiguration: {
         parameters: {
             query?: never;
@@ -9347,6 +9433,40 @@ export interface operations {
             };
             401: components["responses"]["DesignErrorResponse"];
             404: components["responses"]["DesignErrorResponse"];
+            500: components["responses"]["DesignErrorResponse"];
+            default: components["responses"]["DesignErrorResponse"];
+        };
+    };
+    previewDesignAdaptiveAssetRefinement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                generationId: string;
+                slotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignAdaptiveAssetRefinePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Structured feedback correction preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignAdaptiveAssetRefinePreview"];
+                };
+            };
+            400: components["responses"]["DesignErrorResponse"];
+            401: components["responses"]["DesignErrorResponse"];
+            404: components["responses"]["DesignErrorResponse"];
+            422: components["responses"]["DesignErrorResponse"];
             500: components["responses"]["DesignErrorResponse"];
             default: components["responses"]["DesignErrorResponse"];
         };

@@ -651,7 +651,7 @@
       "components": {
         "public": {
           "DesignAdaptivePlanGenerateInput": "16cc7a6f639bbb470397babc9652be776fcb080c1bb55851acf96e5171a5d98c",
-          "DesignAdaptiveGenerationExecution": "29b9b38bb06b682b126faa92e158591656c795e5828e9931efa9463aac353f73"
+          "DesignAdaptiveGenerationExecution": "9e5765f804b98050720f06f85218b0b59fbf7264228aed29f3c44d3102e720b7"
         },
         "internal": {}
       }
@@ -676,7 +676,7 @@
       "definitions": {},
       "components": {
         "public": {
-          "DesignAdaptiveAssetRefineInput": "2e8947723b3effc7ba31d7c1f4248887925dfc38d65da79429e1be8a1adc4922",
+          "DesignAdaptiveAssetRefineInput": "a46ef3f69496003d609407f5ea31b5af54530501f5f2250a7959494dc3f7e89e",
           "DesignAdaptiveAssetSelectVersionInput": "067739ae18849aa029fabea8933a25a3a97034f3bf39e78463842aaca4a5d679"
         },
         "internal": {}
@@ -713,6 +713,43 @@
           "DesignAdaptiveContentSelectVersionInput": "4832b520f9b79a232603d983d16aa0760fe404aef9449c9e04ca789710bf3440",
           "DesignContentVersionItem": "0bedbe9c45d81f357d35d14f6432a9b6676bc7ed90ada39cc18717f9c695c30a",
           "DesignContentHistory": "bf5edbe43787e56f1e07a21b7be3570d983d6ea053e0bddfacb4771e79f4a60a"
+        },
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "RECUT-DG-PROFILE-VIEWER-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/api/v1/design-campaigns/{campaignId}/profiles/{visualProfileId}/intelligence",
+          "operationId": "readDesignConfirmedProductIntelligence",
+          "digest": "ecf159581836ff91c883db889cd77b0e7606f893c0452cc8ef017a334f523bcb"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {},
+        "internal": {}
+      }
+    },
+    {
+      "taskId": "RECUT-DG-FEEDBACK-GUIDED-REGEN-01",
+      "status": "delivered",
+      "operations": [
+        {
+          "method": "POST",
+          "path": "/api/v1/design-campaigns/{campaignId}/generations/{generationId}/assets/{slotId}/refine-preview",
+          "operationId": "previewDesignAdaptiveAssetRefinement",
+          "digest": "2b611011fd04f734b0f4aa061a810c13ade613193124f5b74835aa1027335bee"
+        }
+      ],
+      "definitions": {},
+      "components": {
+        "public": {
+          "DesignAdaptiveAssetRefinePreviewInput": "aa0e3c1eb64d163a353dfdb1479cf42292d8b6f32975a6c863d0090572657487",
+          "DesignAdaptiveAssetRefinePreview": "77d7ee6e1089a2001fc94ce920f1a2096909a692309a4c01c4c891f61a07eed2"
         },
         "internal": {}
       }
