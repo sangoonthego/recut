@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Eye,
   Info,
   Loader2,
   Package,
@@ -82,6 +83,11 @@ export interface ProductInformationCardProps {
   readonly onUpdateBenefit: (index: number, value: string) => void;
   readonly onAddVisualAttribute: (attribute: string) => void;
   readonly onRemoveVisualAttribute: (index: number) => void;
+  readonly onViewProductProfile?: () => void;
+  readonly hasAnalyzedProfile?: boolean;
+  readonly savingProduct?: boolean;
+  readonly productSaveError?: string | null;
+  readonly onRetryProductSave?: () => void;
 }
 
 interface LocalRevisionDraft {
@@ -156,6 +162,11 @@ export function ProductInformationCard({
   onUpdateBenefit,
   onAddVisualAttribute,
   onRemoveVisualAttribute,
+  onViewProductProfile,
+  hasAnalyzedProfile = false,
+  savingProduct = false,
+  productSaveError = null,
+  onRetryProductSave,
 }: ProductInformationCardProps) {
   const [isEditingConfirmed, setIsEditingConfirmed] = useState(false);
   const [revisionDraft, setRevisionDraft] = useState<LocalRevisionDraft | null>(null);
@@ -369,6 +380,16 @@ export function ProductInformationCard({
                   Phiên bản #{confirmedProfileMeta.version}
                 </span>
               )}
+              {isBackendMode && savingProduct && workflowState !== 'confirmed' && (
+                <span
+                  data-testid="product-autosave-indicator"
+                  role="status"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
+                >
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  Đang lưu nháp…
+                </span>
+              )}
             </div>
             <p data-testid="product-info-subtitle" className="text-xs text-muted-foreground">
               Giúp AI hiểu chính xác sản phẩm của bạn.
@@ -377,6 +398,22 @@ export function ProductInformationCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onViewProductProfile
+            && workflowState !== 'analyzing'
+            && (workflowState === 'confirmed' || hasAnalyzedProfile) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="step1-open-profile-viewer"
+                onClick={onViewProductProfile}
+                className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Xem hồ sơ sản phẩm
+              </Button>
+            )}
+
           {workflowState === 'confirmed' && (
             <Button
               type="button"
@@ -392,7 +429,9 @@ export function ProductInformationCard({
             </Button>
           )}
 
-          {workflowState !== 'editing-confirmed' && (
+          {/* FIX-04: Avoid duplicate "Phân tích sản phẩm" button in backend pre-analysis/error states (canonical CTA lives in sticky footer) */}
+          {workflowState !== 'editing-confirmed'
+            && (!isBackendMode || workflowState === 'confirmed' || workflowState === 'review-pending' || isAnalyzing) && (
             <Button
               type="button"
               variant="secondary"
@@ -611,6 +650,31 @@ export function ProductInformationCard({
               <span>
                 Bạn vừa chỉnh sửa thông tin sản phẩm. Hãy bấm <strong>Phân tích sản phẩm</strong> để xác nhận lại hồ sơ trước khi sang bước Phong cách.
               </span>
+            </div>
+          )}
+
+          {productSaveError && !isLocalRevisionMode && (
+            <div
+              role="alert"
+              data-testid="product-autosave-error"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{productSaveError}</span>
+              </div>
+              {onRetryProductSave && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="retry-product-autosave-button"
+                  onClick={onRetryProductSave}
+                  className="h-7 px-2.5 text-[11px]"
+                >
+                  Thử lưu lại
+                </Button>
+              )}
             </div>
           )}
 

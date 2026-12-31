@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import {
   PHOTOGRAPHY_ASPECT_LABELS,
   VISUAL_DNA_GROUP_LABELS,
+  formatCelrAttributeLabel,
+  formatCelrEvidenceText,
   type ClientDerivedConsistency,
   type FlexibleConstraintDto,
   type LockedConstraintDto,
@@ -30,6 +32,10 @@ export function VisualDnaObservationRow({
   readonly onSelect: () => void;
   readonly onOpenMobileEvidence?: () => void;
 }) {
+  const displayAttribute = formatCelrAttributeLabel(
+    observation.attribute,
+    VISUAL_DNA_GROUP_LABELS[observation.group] ?? 'Đặc điểm sản phẩm',
+  );
   return (
     <div
       data-testid={`visual-dna-row-${observation.id}`}
@@ -55,7 +61,7 @@ export function VisualDnaObservationRow({
             </span>
             <span className="text-[11px] text-border-strong">·</span>
             <span className="text-[11px] font-medium text-foreground-secondary">
-              {observation.attribute}
+              {displayAttribute}
             </span>
             <span
               className={cn(
@@ -78,7 +84,7 @@ export function VisualDnaObservationRow({
             type="button"
             size="icon"
             variant="ghost"
-            aria-label={`Xem bằng chứng cho ${observation.attribute}`}
+            aria-label={`Xem bằng chứng cho ${displayAttribute}`}
             onClick={() => {
               onSelect();
               onOpenMobileEvidence();
@@ -95,6 +101,7 @@ export function VisualDnaObservationRow({
 
 export function LockedConstraintRow({
   constraint,
+  allObservations,
   isSelected,
   dismissed,
   consistency,
@@ -102,6 +109,7 @@ export function LockedConstraintRow({
   onToggleDismiss,
 }: {
   readonly constraint: LockedConstraintDto;
+  readonly allObservations?: readonly VisualDnaObservationDto[];
   readonly isSelected: boolean;
   readonly dismissed: boolean;
   readonly consistency?: ClientDerivedConsistency;
@@ -109,6 +117,15 @@ export function LockedConstraintRow({
   readonly onToggleDismiss: () => void;
 }) {
   const affected = consistency && consistency.status !== 'VALID';
+  const displayAttribute = formatCelrAttributeLabel(
+    constraint.attribute,
+    'Đặc trưng cần bảo toàn',
+  );
+  const displayReason = formatCelrEvidenceText(
+    constraint.reason,
+    allObservations,
+    constraint.sourceObservationIds,
+  );
   return (
     <div
       data-testid={`fidelity-locked-row-${constraint.id}`}
@@ -132,7 +149,7 @@ export function LockedConstraintRow({
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <Lock className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
-            <span className="text-xs font-semibold text-foreground">{constraint.attribute}</span>
+            <span className="text-xs font-semibold text-foreground">{displayAttribute}</span>
             <span className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
               Giữ nguyên · Đề xuất
             </span>
@@ -154,9 +171,11 @@ export function LockedConstraintRow({
           <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
             <span className="font-medium text-foreground-secondary">Tránh:</span> {constraint.avoid}
           </p>
-          <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
-            {constraint.reason}
-          </p>
+          {displayReason && (
+            <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
+              {displayReason}
+            </p>
+          )}
         </button>
 
         <Button
@@ -189,6 +208,7 @@ export function LockedConstraintRow({
 
 export function FlexibleConstraintRow({
   constraint,
+  allObservations,
   isSelected,
   dismissed,
   consistency,
@@ -196,6 +216,7 @@ export function FlexibleConstraintRow({
   onToggleDismiss,
 }: {
   readonly constraint: FlexibleConstraintDto;
+  readonly allObservations?: readonly VisualDnaObservationDto[];
   readonly isSelected: boolean;
   readonly dismissed: boolean;
   readonly consistency?: ClientDerivedConsistency;
@@ -203,6 +224,15 @@ export function FlexibleConstraintRow({
   readonly onToggleDismiss: () => void;
 }) {
   const affected = consistency && consistency.status !== 'VALID';
+  const displayAttribute = formatCelrAttributeLabel(
+    constraint.attribute,
+    'Yếu tố linh hoạt theo bối cảnh',
+  );
+  const displayCondition = formatCelrEvidenceText(
+    constraint.condition,
+    allObservations,
+    constraint.sourceObservationIds,
+  );
   return (
     <div
       data-testid={`fidelity-flexible-row-${constraint.id}`}
@@ -226,7 +256,7 @@ export function FlexibleConstraintRow({
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <SlidersHorizontal className="h-3 w-3 shrink-0 text-foreground-secondary" aria-hidden="true" />
-            <span className="text-xs font-semibold text-foreground">{constraint.attribute}</span>
+            <span className="text-xs font-semibold text-foreground">{displayAttribute}</span>
             <span className="rounded border border-border-strong bg-surface-interactive px-1.5 py-0.5 text-[10px] font-medium text-foreground-secondary">
               Linh hoạt có điều kiện
             </span>
@@ -246,7 +276,7 @@ export function FlexibleConstraintRow({
             {constraint.guidance}
           </p>
           <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
-            <span className="font-medium text-foreground-secondary">Điều kiện:</span> {constraint.condition}
+            <span className="font-medium text-foreground-secondary">Điều kiện:</span> {displayCondition}
           </p>
         </button>
 
@@ -270,16 +300,26 @@ export function FlexibleConstraintRow({
 
 export function PhotographyRecommendationRow({
   item,
+  allObservations,
   isSelected,
   consistency,
   onSelect,
 }: {
   readonly item: PhotographyItemDto;
+  readonly allObservations?: readonly VisualDnaObservationDto[];
   readonly isSelected: boolean;
   readonly consistency?: ClientDerivedConsistency;
   readonly onSelect: () => void;
 }) {
   const affected = consistency && consistency.status !== 'VALID';
+  const displayAspect =
+    PHOTOGRAPHY_ASPECT_LABELS[item.aspect]
+    ?? formatCelrAttributeLabel(item.aspect, 'Khuyến nghị nhiếp ảnh');
+  const displayReason = formatCelrEvidenceText(
+    item.reason,
+    allObservations,
+    item.sourceObservationIds,
+  );
   return (
     <div
       data-testid={`photography-row-${item.id}`}
@@ -303,7 +343,7 @@ export function PhotographyRecommendationRow({
         <div className="flex flex-wrap items-center gap-1.5">
           <Camera className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="text-xs font-semibold text-foreground">
-            {PHOTOGRAPHY_ASPECT_LABELS[item.aspect]}
+            {displayAspect}
           </span>
           <span className="rounded border border-border bg-surface-interactive px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
             Tham khảo
@@ -323,9 +363,11 @@ export function PhotographyRecommendationRow({
         <p className="mt-1 break-words text-xs font-medium leading-snug text-foreground">
           {item.recommendation}
         </p>
-        <p className="mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
-          {item.reason}
-        </p>
+        {displayReason && (
+          <p className="mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
+            {displayReason}
+          </p>
+        )}
       </button>
     </div>
   );

@@ -46,6 +46,8 @@ import { ProductInformationCard } from './product/ProductInformationCard';
 import { VisualIntelligenceScanner } from './scanner/VisualIntelligenceScanner';
 import type { ScannerJobView } from './scanner/scanner-model';
 
+const EMPTY_PENDING_UPLOADS: readonly PendingUploadPreview[] = [];
+
 const DEMO_SCANNER_JOB: ScannerJobView = {
   id: 'demo-analysis',
   state: 'RUNNING',
@@ -82,6 +84,10 @@ export interface ProductReferenceStepLiveMode {
   readonly changeReference: (id: string, remove: boolean) => void;
   readonly onUploadFiles: (files: File[]) => Promise<AddFilesOutcome>;
   readonly uploadingCount?: number;
+  readonly mutatingReferences?: boolean;
+  readonly savingProduct?: boolean;
+  readonly productSaveError?: string | null;
+  readonly onRetryProductSave?: () => void;
   readonly uploadErrors?: readonly string[];
   readonly pendingUploads?: readonly PendingUploadPreview[];
   readonly onRemovePendingUpload?: (id: string) => void;
@@ -92,12 +98,16 @@ export interface ProductReferenceStepLiveMode {
 export interface ProductReferenceStepProps {
   showValidationErrors: boolean;
   onContinueToDirection: () => void;
+  onViewProductProfile?: () => void;
+  hasAnalyzedProfile?: boolean;
   liveMode?: ProductReferenceStepLiveMode;
 }
 
 export function ProductReferenceStep({
   showValidationErrors,
   onContinueToDirection,
+  onViewProductProfile,
+  hasAnalyzedProfile = false,
   liveMode,
 }: ProductReferenceStepProps) {
   const product = useDesignGenerationStore((s) => s.product);
@@ -125,12 +135,25 @@ export function ProductReferenceStep({
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [previewRef, setPreviewRef] = useState<ProductReference | null>(null);
 
-  const pendingUploads = liveMode?.pendingUploads ?? [];
+  const pendingUploads = liveMode?.pendingUploads ?? EMPTY_PENDING_UPLOADS;
+  const activePendingUploads = useMemo(
+    () => pendingUploads.filter((item) => item.status !== 'failed'),
+    [pendingUploads],
+  );
+  const failedUploads = useMemo(
+    () => pendingUploads.filter((item) => item.status === 'failed'),
+    [pendingUploads],
+  );
+  const hasFailedUploads = Boolean(liveMode?.isBackendMode && failedUploads.length > 0);
+  const isUploading = Boolean(
+    liveMode?.isBackendMode
+    && ((liveMode.uploadingCount ?? 0) > 0 || activePendingUploads.some((item) => item.status === 'uploading')),
+  );
   const totalSelectedCount = references.length + pendingUploads.length;
 
   const validation = useMemo<ProductStepValidation>(() => {
     const base = validateProductStep(product, references);
-    if (references.length === 0 && pendingUploads.length > 0) {
+    if (references.length === 0 && activePendingUploads.length > 0) {
       const restErrors: ProductStepValidation['errors'] = { ...base.errors };
       delete restErrors.references;
       return {
@@ -139,7 +162,7 @@ export function ProductReferenceStep({
       };
     }
     return base;
-  }, [product, references, pendingUploads.length]);
+  }, [product, references, activePendingUploads.length]);
 
   const handleIncomingFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -163,10 +186,11 @@ export function ProductReferenceStep({
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files) {
-      handleIncomingFiles(event.target.files);
-    }
+    const selected = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = '';
+    if (selected.length > 0) {
+      void handleIncomingFiles(selected);
+    }
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -232,7 +256,7 @@ export function ProductReferenceStep({
         ref={fileInputRef}
         type="file"
         data-testid="reference-file-input"
-        disabled={liveMode?.busy}
+        disabled={Boolean(liveMode?.busy || isAnalyzing)}
         accept="image/jpeg,image/png,image/webp"
         multiple
         onChange={handleFileChange}
@@ -590,11 +614,23 @@ export function ProductReferenceStep({
                 data-testid="reference-count-badge"
                 className="text-xs font-medium tabular-nums text-muted-foreground"
               >
-                {references.length > 0 && pendingUploads.length > 0
-                  ? `Đã tải lên ${references.length} ảnh · ${pendingUploads.length} ảnh chờ tải lên`
-                  : pendingUploads.length > 0
-                    ? `Đã chọn ${pendingUploads.length} ảnh · Chưa lưu`
-                    : `Đã tải lên ${references.length} ảnh`}
+                {(() => {
+                  const parts: string[] = [];
+                  if (references.length > 0) {
+                    parts.push(`Đã tải lên ${references.length} ảnh`);
+                  }
+                  if (activePendingUploads.length > 0) {
+                    parts.push(
+                      references.length === 0 && failedUploads.length === 0
+                        ? `Đã chọn ${activePendingUploads.length} ảnh · Chưa lưu`
+                        : `${activePendingUploads.length} ảnh chờ tải lên`,
+                    );
+                  }
+                  if (failedUploads.length > 0) {
+                    parts.push(`${failedUploads.length} ảnh tải thất bại`);
+                  }
+                  return parts.join(' · ');
+                })()}
               </p>
             </div>
           )}
@@ -630,6 +666,11 @@ export function ProductReferenceStep({
           onUpdateBenefit={handleUpdateBenefit}
           onAddVisualAttribute={addVisualAttribute}
           onRemoveVisualAttribute={removeVisualAttribute}
+          onViewProductProfile={onViewProductProfile}
+          hasAnalyzedProfile={hasAnalyzedProfile}
+          savingProduct={Boolean(liveMode?.savingProduct)}
+          productSaveError={liveMode?.productSaveError ?? null}
+          onRetryProductSave={liveMode?.onRetryProductSave}
         />
       </div>
 
@@ -640,7 +681,46 @@ export function ProductReferenceStep({
       >
         <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            {validation.canContinue ? (
+            {hasFailedUploads ? (
+              <>
+                <AlertCircle
+                  className="h-4 w-4 shrink-0 text-destructive"
+                  aria-hidden="true"
+                />
+                <span
+                  data-testid="step-product-failed-uploads-warning"
+                  className="truncate font-medium text-destructive"
+                >
+                  Có {failedUploads.length} ảnh tải thất bại — hãy thử tải lại hoặc gỡ ảnh lỗi trước khi phân tích
+                </span>
+                {references.length > 0 && (
+                  <span
+                    data-testid="step-product-footer-reference-count"
+                    className="hidden sm:inline text-muted-foreground"
+                  >
+                    · {references.length} ảnh hợp lệ
+                  </span>
+                )}
+              </>
+            ) : isUploading ? (
+              <>
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="truncate font-medium text-foreground-secondary">
+                  Đang tải ảnh sản phẩm…
+                </span>
+                {references.length > 0 && (
+                  <span
+                    data-testid="step-product-footer-reference-count"
+                    className="hidden sm:inline text-muted-foreground"
+                  >
+                    · {references.length} ảnh đã tải lên
+                  </span>
+                )}
+              </>
+            ) : validation.canContinue ? (
               <>
                 <CheckCircle2
                   className="h-4 w-4 shrink-0 text-success"
@@ -655,8 +735,11 @@ export function ProductReferenceStep({
                         : 'Đã nhập thông tin bắt buộc'
                     : 'Sản phẩm đã sẵn sàng'}
                 </span>
-                <span className="hidden sm:inline text-muted-foreground">
-                  · {totalSelectedCount} ảnh · {product.brand} {product.name}
+                <span
+                  data-testid="step-product-footer-reference-count"
+                  className="hidden sm:inline text-muted-foreground"
+                >
+                  · {references.length > 0 ? `${references.length} ảnh` : `${activePendingUploads.length} ảnh chờ tải lên`} · {product.brand} {product.name}
                 </span>
               </>
             ) : (
@@ -679,11 +762,22 @@ export function ProductReferenceStep({
             type="button"
             size="sm"
             data-testid="design-primary-action"
-            disabled={Boolean(liveMode?.busy || liveMode?.reviewIncomplete)}
+            disabled={Boolean(
+              liveMode?.busy
+              || liveMode?.reviewIncomplete
+              || isUploading
+              || hasFailedUploads,
+            )}
             onClick={onContinueToDirection}
             className="h-9 rounded-lg bg-primary px-5 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
           >
-            <span>{liveMode?.busy ? 'Đang xử lý…' : liveMode?.actionLabel ?? 'Tiếp tục chọn phong cách'}</span>
+            <span>
+              {isUploading
+                ? 'Đang tải ảnh…'
+                : liveMode?.busy
+                  ? 'Đang xử lý…'
+                  : liveMode?.actionLabel ?? 'Tiếp tục chọn phong cách'}
+            </span>
             <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
