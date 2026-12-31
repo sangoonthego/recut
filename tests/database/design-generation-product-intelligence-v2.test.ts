@@ -16,14 +16,10 @@ import { createHttpServer } from '../../server/src/app/server/http';
 import { createDatabaseContext, type DatabaseContext } from '../../server/src/infrastructure/database/client';
 import { DevIdentityVerifier } from '../../server/src/modules/auth/infrastructure/adapters/devIdentityVerifier';
 import {
-  DesignJobOrchestrator,
-  DesignMediaAdapter,
   MockDesignAiCapabilities,
   MockDesignWorker,
-  PostgresDesignGenerationStore,
   PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
   PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
-  SharpDesignReferenceAssessor,
   type DesignAiCapabilitiesPort,
   type DesignCampaignView,
   type DesignConfirmedView,

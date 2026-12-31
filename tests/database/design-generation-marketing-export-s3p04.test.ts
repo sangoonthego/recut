@@ -49,7 +49,7 @@ let sharedBlobStore: MemoryMediaBlobStore;
 let testMediaService: ProductMediaService;
 let designApp: ReturnType<typeof createHttpServer>;
 let candidate: ReturnType<typeof composeDesignGenerationCandidate>;
-let workerRequests: DesignWorkerRequest[] = [];
+const workerRequests: DesignWorkerRequest[] = [];
 let failNextCopy = false;
 const aiCallCounts = {
   understandProduct: 0,

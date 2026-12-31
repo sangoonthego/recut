@@ -25,10 +25,15 @@ import {
   type AdaptiveRankableReferenceInput,
   type DesignApprovedProfile,
   type DesignCampaignServiceOptions,
+  type DesignGenerationStore,
+  type DesignGenerationTransaction,
+  type DesignInvocationEvidence,
   type DesignMediaPort,
   type DesignSettings,
   type OwnedProductMediaRecord,
   type ProductIntelligenceV2,
+  type StoredCampaignRecord,
+  type StoredJobRecord,
 } from '../server/src/modules/design-generation';
 import { withManagedDesign } from '../server/src/app/composition/managed-design-ai';
 import { ConnectionError, type ConnectionTransport } from '../server/src/modules/ai-connections';
@@ -348,7 +353,7 @@ function makeLifecycleHarness(opts: {
     createdAt: '2026-12-20T08:00:00.000Z',
   }));
 
-  let campaign: any = {
+  let campaign: StoredCampaignRecord = {
     id: CAMPAIGN_ID,
     projectId: PROJECT_ID,
     productId: PRODUCT_ID,
@@ -416,17 +421,18 @@ function makeLifecycleHarness(opts: {
       : [
           { mediaId: 'med_1', sha256: SHA_1, roles: ['FRONT' as const], identityMatch: 'MATCH' as const, quality: 'USABLE' as const, evidence: [{ mediaId: 'med_1', observation: 'Front bottle' }] },
         ],
-    invocationEvidence: {} as any,
+    invocationEvidence: {} as DesignInvocationEvidence,
     intelligence: makeGoodMoleculesIntelligence(),
     createdAt: new Date('2026-12-20T08:55:00.000Z'),
   };
 
-  const idempotency = new Map<string, any>();
+  type IdempotencyInput = Parameters<DesignGenerationTransaction['recordIdempotencyKey']>[0];
+  const idempotency = new Map<string, IdempotencyInput>();
   let gpuJobsInserted = 0;
 
-  const store: any = {
-    async transaction(fn: (tx: any) => Promise<any>) {
-      return fn(store);
+  const store: Partial<DesignGenerationStore & DesignGenerationTransaction> = {
+    async transaction<T>(fn: (tx: DesignGenerationTransaction) => Promise<T>): Promise<T> {
+      return fn(store as unknown as DesignGenerationTransaction);
     },
     async findOwnedCampaign(uid: string, cid: string) {
       return uid === OWNER_A && cid === CAMPAIGN_ID ? campaign : undefined;
@@ -444,18 +450,24 @@ function makeLifecycleHarness(opts: {
       return id === ANALYSIS_ID ? analysis : undefined;
     },
     async findActiveJobs() {
-      return opts.activeJobOp ? [{ id: 'job_active', operation: opts.activeJobOp, state: 'RUNNING' }] : [];
+      return opts.activeJobOp ? [{ id: 'job_active', operation: opts.activeJobOp, state: 'RUNNING' } as StoredJobRecord] : [];
     },
     async findIdempotencyKey(uid: string, op: string, tid: string, key: string) {
-      return idempotency.get(`${uid}:${op}:${tid}:${key}`);
+      const rec = idempotency.get(`${uid}:${op}:${tid}:${key}`);
+      return rec
+        ? {
+            ...rec,
+            createdAt: new Date('2026-12-20T09:00:00.000Z'),
+          }
+        : undefined;
     },
-    async recordIdempotencyKey(rec: any) {
+    async recordIdempotencyKey(rec: IdempotencyInput) {
       idempotency.set(`${rec.ownerUserId}:${rec.operation}:${rec.targetId}:${rec.idempotencyKey}`, rec);
     },
     async insertJob() {
       gpuJobsInserted += 1;
     },
-    async updateCampaignDraft(patch: any) {
+    async updateCampaignDraft(patch: Parameters<DesignGenerationTransaction['updateCampaignDraft']>[0]) {
       if (patch.expectedRevision !== campaign.revision) return false;
       campaign = {
         ...campaign,
@@ -480,10 +492,14 @@ function makeLifecycleHarness(opts: {
     },
   };
 
-  const service = new DesignCampaignService(store, media as DesignMediaPort, {
-    clock: () => new Date('2026-12-21T03:45:00.000Z'),
-    ai: opts.ai,
-  });
+  const service = new DesignCampaignService(
+    store as unknown as DesignGenerationStore,
+    media as DesignMediaPort,
+    {
+      clock: () => new Date('2026-12-21T03:45:00.000Z'),
+      ai: opts.ai,
+    },
+  );
 
   return {
     service,
@@ -1158,7 +1174,8 @@ test('TM01–TM08: Managed planner rejects truncated/malformed JSON, captures us
       };
     },
   };
-  const managedTrunc = withManagedDesign(new DesignAiBaselineAdapter(), fakeService as any, truncTransport);
+  const fakeServiceTyped = fakeService as unknown as Parameters<typeof withManagedDesign>[1];
+  const managedTrunc = withManagedDesign(new DesignAiBaselineAdapter(), fakeServiceTyped, truncTransport);
   await assert.rejects(
     () => managedTrunc.planAdaptiveCampaign!({ projectId: PROJECT_ID, campaignId: CAMPAIGN_ID, context: ctx }),
     (err: unknown) => {
@@ -1186,7 +1203,7 @@ test('TM01–TM08: Managed planner rejects truncated/malformed JSON, captures us
       };
     },
   };
-  const managedMalformed = withManagedDesign(new DesignAiBaselineAdapter(), fakeService as any, malformedTransport);
+  const managedMalformed = withManagedDesign(new DesignAiBaselineAdapter(), fakeServiceTyped, malformedTransport);
   await assert.rejects(
     () => managedMalformed.planAdaptiveCampaign!({ projectId: PROJECT_ID, campaignId: CAMPAIGN_ID, context: ctx }),
     (err: unknown) =>
@@ -1205,7 +1222,7 @@ test('TM01–TM08: Managed planner rejects truncated/malformed JSON, captures us
       };
     },
   };
-  const managed429 = withManagedDesign(new DesignAiBaselineAdapter(), fakeService as any, rateLimitTransport);
+  const managed429 = withManagedDesign(new DesignAiBaselineAdapter(), fakeServiceTyped, rateLimitTransport);
   await assert.rejects(
     () => managed429.planAdaptiveCampaign!({ projectId: PROJECT_ID, campaignId: CAMPAIGN_ID, context: ctx }),
     (err: unknown) =>
@@ -1220,7 +1237,7 @@ test('TM01–TM08: Managed planner rejects truncated/malformed JSON, captures us
       throw new ConnectionError(429, 'AI_LOCAL_BUDGET_EXHAUSTED');
     },
   };
-  const managedLocalBudget = withManagedDesign(new DesignAiBaselineAdapter(), fakeService as any, localBudgetTransport);
+  const managedLocalBudget = withManagedDesign(new DesignAiBaselineAdapter(), fakeServiceTyped, localBudgetTransport);
   await assert.rejects(
     () => managedLocalBudget.planAdaptiveCampaign!({ projectId: PROJECT_ID, campaignId: CAMPAIGN_ID, context: ctx }),
     (err: unknown) =>
