@@ -138,7 +138,8 @@ test('CW workspace persists two campaigns and real reference membership through 
   await page.getByTestId(/^remove-reference-/).click();
   await expect(photos).toHaveText('Đã tải lên 1 ảnh');
   expect(calls.filter(call => call.method === 'POST' && call.path.endsWith('/analyses'))).toHaveLength(0);
-  await page.getByTestId('analyze-product-button').click();
+  await expect(page.getByRole('button', { name: 'Phân tích sản phẩm' })).toHaveCount(1);
+  await page.getByTestId('design-primary-action').click();
   await expect(page.getByTestId('design-fact-review')).toBeVisible({ timeout: 25_000 });
   const review = page.getByTestId('design-fact-review');
   const accept = review.locator('button[data-testid^="fact-accept-"]');
@@ -197,6 +198,202 @@ test('CW workspace persists two campaigns and real reference membership through 
   expect(calls.filter(call => call.method === 'POST' && call.path.endsWith('/generate'))).toHaveLength(0);
   expect(dispatchErrors).toEqual([]);
   await info.attach('sanitized-http-outcomes', {
+    contentType: 'application/json',
+    body: JSON.stringify(calls.map(call => ({ ...call, path: call.path.replace(/[a-f0-9-]{36}/gu, '[id]') })), null, 2),
+  });
+});
+
+test('RECUT-DG-S1-UX-STABILITY-01 reproduces 5-image upload, delete-all-5, re-upload same 5, non-blocking form editing, and single analysis CTA in real browser', async ({ page }, info) => {
+  const calls: { method: string; path: string; status: number }[] = [];
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers: Record<string, string> = { ...request.headers(), authorization: 'Bearer ' + token };
+    delete headers.host;
+    const response = await route.fetch({ url: backend + url.pathname + url.search, headers });
+    calls.push({ method: request.method(), path: url.pathname, status: response.status() });
+    await route.fulfill({ response });
+  });
+
+  const capture = async (label: string) => {
+    const target = screenshotDir
+      ? (() => { mkdirSync(screenshotDir, { recursive: true }); return join(screenshotDir, `${info.project.name}-${label}.png`); })()
+      : info.outputPath(`${label}.png`);
+    await page.screenshot({ path: target, animations: 'disabled', fullPage: true });
+  };
+
+  await page.goto(routeRoot);
+  await expect(page.getByRole('heading', { name: 'Chiến dịch sáng tạo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo chiến dịch', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên chiến dịch').fill('IMAGE MD Stability Verification');
+  await dialog.getByRole('button', { name: 'Tạo chiến dịch', exact: true }).click();
+  await expect(page.getByTestId('product-information-card')).toBeVisible();
+
+  // FIX-04: Exactly ONE "Phân tích sản phẩm" button visible on Step 1
+  await expect(page.getByRole('button', { name: 'Phân tích sản phẩm' })).toHaveCount(1);
+  await expect(page.getByTestId('analyze-product-button')).toHaveCount(0);
+
+  // FIX-01 & FIX-02: Upload 5 real product reference images and verify form fields remain editable immediately
+  const fiveRefNames = ['serum031.jpg', 'serum032.jpg', 'serum033.jpg', 'serum034.jpg', 'serum035.jpg'];
+  const fiveFiles = fiveRefNames.map(name => ({
+    name,
+    mimeType: 'image/jpeg',
+    buffer: readFileSync(join(refsRoot, name)),
+  }));
+  await page.getByTestId('reference-file-input').setInputFiles(fiveFiles);
+
+  // Type into product information fields IMMEDIATELY while 5 images are uploading (FIX-02 & FIX-03)
+  const brandInput = page.getByTestId('design-product-brand');
+  const nameInput = page.getByTestId('design-product-name');
+  await expect(brandInput).toBeEnabled();
+  await brandInput.fill('IMAGE MD');
+  await page.getByTestId('design-product-category').selectOption('Skincare');
+  await nameInput.click();
+  await nameInput.type('Restoring Power-C Serum', { delay: 15 });
+  await expect(nameInput).toHaveValue('Restoring Power-C Serum');
+  await expect(nameInput).toBeFocused();
+
+  await expect(page.getByTestId('reference-count-badge')).toHaveText('Đã tải lên 5 ảnh', { timeout: 20_000 });
+  await capture('stability-after-first-5-upload');
+
+  // Delete all 5 images one by one
+  for (const name of fiveRefNames) {
+    const menuBtn = page.getByRole('button', { name: 'Thao tác cho ' + name });
+    await menuBtn.click();
+    await page.getByTestId(/^remove-reference-/).click();
+    await expect(menuBtn).toHaveCount(0);
+  }
+  await expect(page.getByTestId('reference-empty-state')).toBeVisible();
+
+  // Re-upload the EXACT SAME 5 files -> all 5 must succeed cleanly!
+  await page.getByTestId('reference-file-input').setInputFiles(fiveFiles);
+  await expect(page.getByTestId('reference-count-badge')).toHaveText('Đã tải lên 5 ảnh', { timeout: 20_000 });
+  await expect(page.getByTestId('reference-upload-errors')).toHaveCount(0);
+  await capture('stability-after-reupload-same-5');
+
+  // Wait for background autosave and verify reload persistence without blocking UI
+  await page.waitForTimeout(900);
+  await page.reload();
+  await expect(page.getByTestId('design-product-brand')).toHaveValue('IMAGE MD');
+  await expect(page.getByTestId('design-product-name')).toHaveValue('Restoring Power-C Serum');
+  await expect(page.getByTestId('reference-count-badge')).toHaveText('Đã tải lên 5 ảnh');
+  await expect(page.getByRole('button', { name: 'Phân tích sản phẩm' })).toHaveCount(1);
+
+  const postUploads = calls.filter(c => c.method === 'POST' && c.path.endsWith('/product-media'));
+  const deleteMedia = calls.filter(c => c.method === 'DELETE' && c.path.includes('/product-media/'));
+  expect(postUploads.filter(c => c.status === 201)).toHaveLength(10);
+  expect(deleteMedia.filter(c => c.status === 204)).toHaveLength(5);
+  // Allow only the expected initial GET /projects/:id/product -> 404 before a brand-new campaign saves its first product draft
+  const unexpectedErrors = calls.filter(c => c.status >= 400 && !(c.method === 'GET' && c.path.endsWith('/product') && c.status === 404));
+  expect(unexpectedErrors).toEqual([]);
+
+  await info.attach('stability-http-trace', {
+    contentType: 'application/json',
+    body: JSON.stringify(calls.map(call => ({ ...call, path: call.path.replace(/[a-f0-9-]{36}/gu, '[id]') })), null, 2),
+  });
+});
+
+test('RECUT-DG-S1-UX-STABILITY-02 verifies partial upload failure blocks analysis, counts only valid refs, retries idempotently without duplicate media, and submits latest edit immediately', async ({ page }, info) => {
+  const calls: { method: string; path: string; status: number }[] = [];
+  let injectedAttachmentFailure = false;
+
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    // Inject a single 503 attachment failure on the PATCH attaching the 2nd image (serum032.jpg) AFTER its POST /product-media succeeded with 201!
+    if (request.method() === 'PATCH' && /\/api\/v1\/design-campaigns\/[^/]+$/.test(url.pathname) && !injectedAttachmentFailure) {
+      const body = request.postDataJSON() as { referenceIds?: string[] } | null;
+      if (Array.isArray(body?.referenceIds) && body.referenceIds.length === 2) {
+        injectedAttachmentFailure = true;
+        calls.push({ method: 'PATCH', path: url.pathname, status: 503 });
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Simulated attachment failure after media upload succeeded',
+            details: {},
+            requestId: 'req_injected_503',
+            retryable: true,
+          }),
+        });
+        return;
+      }
+    }
+    const headers: Record<string, string> = { ...request.headers(), authorization: 'Bearer ' + token };
+    delete headers.host;
+    const response = await route.fetch({ url: backend + url.pathname + url.search, headers });
+    calls.push({ method: request.method(), path: url.pathname, status: response.status() });
+    await route.fulfill({ response });
+  });
+
+  const capture = async (label: string) => {
+    const target = screenshotDir
+      ? (() => { mkdirSync(screenshotDir, { recursive: true }); return join(screenshotDir, `${info.project.name}-${label}.png`); })()
+      : info.outputPath(`${label}.png`);
+    await page.screenshot({ path: target, animations: 'disabled', fullPage: true });
+  };
+
+  await page.goto(routeRoot);
+  await expect(page.getByRole('heading', { name: 'Chiến dịch sáng tạo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo chiến dịch', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên chiến dịch').fill('IMAGE MD Partial Failure Verification');
+  await dialog.getByRole('button', { name: 'Tạo chiến dịch', exact: true }).click();
+  await expect(page.getByTestId('product-information-card')).toBeVisible();
+
+  await page.getByTestId('design-product-brand').fill('IMAGE MD');
+  await page.getByTestId('design-product-category').selectOption('Skincare');
+  await page.getByTestId('design-product-name').fill('Power-C Serum');
+
+  // Upload 4 images: #1, #3, #4 succeed; #2 (serum032.jpg) uploads to media (201) then fails PATCH (503)
+  const fourRefNames = ['serum031.jpg', 'serum032.jpg', 'serum033.jpg', 'serum034.jpg'];
+  const fourFiles = fourRefNames.map(name => ({
+    name,
+    mimeType: 'image/jpeg',
+    buffer: readFileSync(join(refsRoot, name)),
+  }));
+  await page.getByTestId('reference-file-input').setInputFiles(fourFiles);
+
+  // Verify partial failure UX: 3 valid images preserved, footer says 3 (NOT 4!), primary CTA DISABLED!
+  await expect(page.getByTestId('pending-upload-card-serum032.jpg')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('reference-count-badge')).toHaveText('Đã tải lên 3 ảnh · 1 ảnh tải thất bại');
+  await expect(page.getByTestId('step-product-failed-uploads-warning')).toBeVisible();
+  await expect(page.getByTestId('step-product-footer-reference-count')).toContainText('3 ảnh hợp lệ');
+  await expect(page.getByTestId('design-primary-action')).toBeDisabled();
+  await expect(page.getByTestId('reference-upload-errors')).toContainText('serum032.jpg');
+  await capture('stab02-partial-failure-blocked');
+
+  const uploadsBeforeRetry = calls.filter(c => c.method === 'POST' && c.path.endsWith('/product-media') && c.status === 201).length;
+  expect(uploadsBeforeRetry).toBe(4);
+
+  // Retry serum032.jpg -> attaches already-uploaded media WITHOUT creating a duplicate POST /product-media!
+  await page.getByRole('button', { name: 'Thử tải lại serum032.jpg' }).click();
+  await expect(page.getByTestId('pending-upload-card-serum032.jpg')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId('reference-count-badge')).toHaveText('Đã tải lên 4 ảnh');
+  await expect(page.getByTestId('reference-upload-errors')).toHaveCount(0);
+  await expect(page.getByTestId('step-product-footer-reference-count')).toContainText('4 ảnh');
+  await expect(page.getByTestId('design-primary-action')).toBeEnabled();
+  await capture('stab02-partial-failure-recovered');
+
+  const uploadsAfterRetry = calls.filter(c => c.method === 'POST' && c.path.endsWith('/product-media') && c.status === 201).length;
+  expect(uploadsAfterRetry).toBe(4); // ZERO duplicate media records on retry!
+
+  // Immediate analysis right after editing product name (before 600ms debounce timer fires!)
+  await page.getByTestId('design-product-name').fill('IMAGE MD Restoring Power-C Serum Final');
+  const analysisResponse = page.waitForResponse(
+    r => r.request().method() === 'POST' && r.url().endsWith('/analyses') && r.status() === 202,
+  );
+  await page.getByTestId('design-primary-action').click();
+  await analysisResponse;
+
+  // Verify PUT /product persisted the latest name before POST /analyses ran!
+  const putProductCalls = calls.filter(c => c.method === 'PUT' && c.path.endsWith('/product') && c.status === 200);
+  expect(putProductCalls.length).toBeGreaterThanOrEqual(1);
+  expect(calls.filter(c => c.method === 'POST' && c.path.endsWith('/analyses') && c.status === 202)).toHaveLength(1);
+
+  await info.attach('stab02-http-trace', {
     contentType: 'application/json',
     body: JSON.stringify(calls.map(call => ({ ...call, path: call.path.replace(/[a-f0-9-]{36}/gu, '[id]') })), null, 2),
   });

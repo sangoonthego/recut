@@ -179,7 +179,8 @@ describe('RECUT-DG-HOTFIX-01 UX reliability and Step 2 eligibility consistency',
     );
 
     expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
-    expect(screen.getByTestId('create-campaign-plan-button')).not.toBeDisabled();
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
+    expect(screen.getByTestId('design-primary-action')).not.toBeDisabled();
     expect(screen.queryByTestId('packaging-fallback-warning')).toBeNull();
   });
 

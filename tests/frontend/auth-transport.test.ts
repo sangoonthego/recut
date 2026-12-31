@@ -375,4 +375,41 @@ describe('Supabase access JWT → ReCut public API', () => {
       signal: controller.signal,
     })).rejects.toMatchObject({ code: 'REQUEST_ABORTED' });
   });
+
+  it('RECUT-DG-MARKETING-CONTENT-CRASH-01: keeps Design Generation 500/503/timeout failures local without triggering global backend unavailable lockout', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(json(errorBody('INTERNAL_ERROR'), 500))
+      .mockResolvedValueOnce(json(errorBody('SERVICE_UNAVAILABLE', true), 503))
+      .mockResolvedValueOnce(json(errorBody('INTERNAL_ERROR'), 500))
+      .mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401))
+      .mockResolvedValueOnce(json(errorBody('UNAUTHORIZED'), 401)));
+    const { publicClient, subscribeBackendAuth } = await import('../../src/api/client');
+    const observer = vi.fn();
+    const unsubscribe = subscribeBackendAuth(observer);
+    try {
+      await expect(publicClient('get', '/api/v1/design-jobs/{jobId}', {
+        params: { jobId: 'job-failed-copy' },
+      })).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+      await expect(publicClient('post', '/api/v1/design-campaigns/{campaignId}/generations/{generationId}/content/generate', {
+        params: { campaignId: 'camp-1', generationId: 'gen-1' },
+        body: { expectedContentVersion: 0, rewriteIntent: 'REGENERATE', instruction: null },
+        idempotencyKey: 'idem-copy-1',
+      })).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+      await expect(publicClient('get', '/api/v1/projects/{projectId}/design-campaign', {
+        params: { projectId: 'proj-1' },
+      })).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+
+      // None of the Design feature 5xx/503 failures emitted global unavailable lockout
+      expect(observer).not.toHaveBeenCalled();
+
+      // Auth rejection (401) STILL notifies the auth observer
+      await expect(publicClient('get', '/api/v1/design-jobs/{jobId}', {
+        params: { jobId: 'job-failed-copy' },
+      })).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+      expect(observer).toHaveBeenCalledTimes(1);
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rejected', status: 401 }));
+    } finally {
+      unsubscribe();
+    }
+  });
 });

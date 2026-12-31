@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ArtDirectionStep, type ArtDirectionStepLiveMode } from '@/features/design-generation/ui/ArtDirectionStep';
+import {
+  BILINGUAL_PROMPT_EXPLANATORY_NOTE,
+  resolveBilingualPromptReview,
+} from '@/features/design-generation/model/bilingual-prompt-review';
 import { CREATIVE_THEME_REGISTRY } from '@/features/design-generation/model/theme-registry';
 import { StudioContext } from '@/features/design-generation/store/studio-context';
 import { createLiveStudio } from '@/features/design-generation/store/useDesignGenerationStore';
@@ -140,11 +144,13 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     const decBtn = screen.getByTestId('image-count-decrement');
     const incBtn = screen.getByTestId('image-count-increment');
     const valEl = screen.getByTestId('image-count-value');
-    const ctaBtn = screen.getByTestId('create-campaign-plan-button');
+    const ctaBtn = screen.getByTestId('design-primary-action');
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
 
     expect(stepper).toBeTruthy();
     expect(valEl).toHaveAttribute('aria-valuenow', '4');
-    expect(ctaBtn.textContent).toContain('Tạo kế hoạch cho 4 ảnh');
+    // Before a plan is prepared and reviewed, the single primary CTA prepares the creative plan (never directly generates!)
+    expect(ctaBtn.textContent).toContain('Xây dựng kế hoạch sáng tạo');
 
     // UI10-UI11: Increment to upper bound 5 disables increment button
     fireEvent.click(incBtn);
@@ -152,7 +158,7 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(valEl).toHaveAttribute('aria-valuenow', '5');
     expect(incBtn).toBeDisabled();
     expect(decBtn).not.toBeDisabled();
-    expect(ctaBtn.textContent).toContain('Tạo kế hoạch cho 5 ảnh');
+    expect(ctaBtn.textContent).toContain('Xây dựng kế hoạch sáng tạo');
 
     // UI11: Keyboard Home jumps to lower bound 1 and disables decrement button
     fireEvent.keyDown(valEl, { key: 'Home' });
@@ -160,12 +166,10 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(valEl).toHaveAttribute('aria-valuenow', '1');
     expect(decBtn).toBeDisabled();
     expect(incBtn).not.toBeDisabled();
-    expect(ctaBtn.textContent).toContain('Tạo kế hoạch cho 1 ảnh');
 
     // Keyboard ArrowUp increments to 2
     fireEvent.keyDown(valEl, { key: 'ArrowUp' });
     expect(store.getState().spec.imageCount).toBe(2);
-    expect(ctaBtn.textContent).toContain('Tạo kế hoạch cho 2 ảnh');
 
     // Truthful image format: 1:1 active, 4:5 and 9:16 disabled pending FLUX worker
     expect(screen.getByTestId('aspect-ratio-1-1')).toHaveAttribute('aria-pressed', 'true');
@@ -252,8 +256,9 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
     expect(screen.queryByText(/CONFIGURATION_READY|S2-P02|adaptive-studio\.v1/i)).toBeNull();
 
-    const cta = screen.getByTestId('create-campaign-plan-button');
-    expect(cta.textContent).toContain('Tạo kế hoạch cho 4 ảnh');
+    const cta = screen.getByTestId('design-primary-action');
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
+    expect(cta.textContent).toContain('Xây dựng kế hoạch sáng tạo');
     fireEvent.click(cta);
     expect(onCreateCampaignPlan).toHaveBeenCalledTimes(1);
   });
@@ -284,7 +289,8 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     });
 
     expect(screen.getByTestId('stale-profile-binding-alert')).toBeTruthy();
-    expect(screen.getByTestId('create-campaign-plan-button')).toBeDisabled();
+    expect(screen.getByTestId('design-primary-action')).toBeDisabled();
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
     expect(screen.queryByTestId('adaptive-plan-ready-panel')).toBeNull();
   });
 
@@ -396,17 +402,36 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
       adaptiveDirty: false,
       onRunAdaptivePlanner,
       onConfirmAdaptivePlan,
+      onApproveAndGenerate: vi.fn(),
+      planReadyForApproval: true,
+      planIsStale: false,
       adaptivePlan: planPayload,
     });
 
-    // UI01-UI03: Inline Image Plan cards & enum/technical text are removed; compact summary is rendered
-    expect(screen.queryByTestId('adaptive-image-plan-list')).toBeNull();
-    expect(screen.queryByTestId('adaptive-image-plan-card-image-01')).toBeNull();
+    // S2-PLAN-REVIEW-GATE: Compact expandable review cards expose every image's concept, role, refs, fidelity constraints, and actual compiled prompt
     const summaryCard = screen.getByTestId('adaptive-plan-summary-card');
     expect(summaryCard.textContent).toContain('Kế hoạch sáng tạo');
     expect(summaryCard.textContent).toContain('Cảm hứng thiên nhiên · 2 ý tưởng');
     expect(screen.getByTestId('adaptive-plan-status-badge').textContent).toBe('Chờ xác nhận');
-    expect(summaryCard.textContent).not.toMatch(/PLAN_REVIEW|PLAN_CONFIRMED|plan rev|image-01|bytes|compiler/i);
+    expect(screen.getByTestId('plan-review-card-image-01')).toBeTruthy();
+    expect(screen.getByTestId('plan-review-card-image-02')).toBeTruthy();
+    expect(screen.getByTestId('plan-review-title-image-01').textContent).toContain('Botanical Signature Hero');
+    expect(screen.getByTestId('plan-review-role-image-02').textContent).toContain('Người mẫu AI');
+    expect(screen.getByTestId('plan-review-refs-image-01')).toBeTruthy();
+    expect(screen.getByTestId('plan-review-fidelity-image-01').textContent).toContain('Giữ nguyên gốc');
+    // Expand card 1: defaults to Tiếng Việt tab with explanatory note, switching to English (gốc) reveals verbatim English prompt
+    fireEvent.click(screen.getByTestId('plan-review-expand-image-01'));
+    expect(screen.getByTestId('plan-review-tab-vi-image-01')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('plan-review-bilingual-note-image-01').textContent).toBe(
+      BILINGUAL_PROMPT_EXPLANATORY_NOTE,
+    );
+    expect(screen.getByTestId('plan-review-prompt-text-image-01').textContent).toContain(
+      'Good Molecules Discoloration Correcting Serum',
+    );
+    fireEvent.click(screen.getByTestId('plan-review-tab-en-image-01'));
+    expect(screen.getByTestId('plan-review-prompt-text-image-01').textContent).toBe(exactPrompt1);
+    // Single explicit approval CTA in sticky footer reflects reviewed image count
+    expect(screen.getByTestId('design-primary-action').textContent).toContain('Xác nhận và tạo 2 ảnh');
 
     // UI06-UI08: Single action opens centered Master-Detail Campaign Plan Dialog
     expect(screen.queryByTestId('creative-prompt-inspector-dialog')).toBeNull();
@@ -443,16 +468,21 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.getByTestId('inspector-subject-label').textContent).toContain('Người mẫu AI');
     expect(screen.getByTestId('inspector-panel-concept').textContent).toContain('Model holds bottle lightly');
 
-    // W7 & PI01-PI06: Prompt tab displays exact verbatim persisted prompt, copies exact string, triggers zero AI calls
+    // W7 & PI01-PI06: Prompt tab defaults to Tiếng Việt, switching to English (gốc) displays exact verbatim persisted prompt and copies selected language
     const promptTab = screen.getByTestId('inspector-tab-prompt');
     fireEvent.mouseDown(promptTab);
     fireEvent.click(promptTab);
+    expect(screen.getByTestId('prompt-lang-vi')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('inspector-bilingual-note').textContent).toBe(
+      BILINGUAL_PROMPT_EXPLANATORY_NOTE,
+    );
+    fireEvent.click(screen.getByTestId('prompt-lang-original'));
     expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactPrompt2);
     expect(screen.queryByTestId('inspector-prompt-bytes')).toBeNull();
     fireEvent.click(screen.getByTestId('inspector-copy-prompt'));
     expect(writeText).toHaveBeenCalledWith(exactPrompt2);
 
-    // Switch back to image 1 on Prompt tab and verify exact prompt 1
+    // Switch back to image 1 on English (gốc) tab and verify exact prompt 1
     fireEvent.click(nav1);
     expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactPrompt1);
     expect(onRunAdaptivePlanner).toHaveBeenCalledTimes(0);
@@ -535,9 +565,11 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
 
     cleanup();
 
-    // Stale plan shows Cần cập nhật, surfaces Tạo lại kế hoạch CTA + stale guidance, and blocks confirmation inside dialog
+    // Stale plan shows Cần cập nhật, surfaces stale guidance, switches CTA back to Xây dựng kế hoạch sáng tạo, and blocks confirmation inside dialog
     renderStudio({
       adaptiveDirty: false,
+      planIsStale: true,
+      planReadyForApproval: false,
       adaptivePlan: { ...basePlan, status: 'PLAN_REVIEW', compatibilityStatus: 'STALE', confirmedAt: null },
       onRunAdaptivePlanner: vi.fn(),
       onConfirmAdaptivePlan: vi.fn(),
@@ -547,7 +579,8 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.getByTestId('stale-plan-guidance').textContent).toContain(
       'Bạn đã thay đổi cấu hình. Hãy tạo lại kế hoạch để cập nhật ý tưởng cho bộ ảnh.',
     );
-    expect(screen.getByTestId('create-campaign-plan-button').textContent).toContain('Tạo lại kế hoạch');
+    expect(screen.getByTestId('design-primary-action').textContent).toContain('Xây dựng kế hoạch sáng tạo');
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
     fireEvent.click(screen.getByTestId('open-campaign-plan-dialog'));
     expect(screen.getByTestId('inspector-stale-notice')).toBeTruthy();
     expect(screen.queryByTestId('confirm-adaptive-plan-button')).toBeNull();
@@ -652,21 +685,54 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     expect(screen.getByTestId('inspector-concept-title').textContent).toBe('Serum giữa nếp lụa champagne');
     expect(screen.getByTestId('inspector-panel-concept').textContent).toContain('Lụa champagne với các nếp gấp mềm mại.');
 
-    // Prompt tab defaults to Tiếng Việt interpretation, yet Sao chép prompt gốc ALWAYS copies exact original prompt
+    // Prompt tab defaults to Tiếng Việt; Copy button copies the currently selected language (Vietnamese on VI tab, English on English (gốc) tab)
     const promptTab = screen.getByTestId('inspector-tab-prompt');
     fireEvent.mouseDown(promptTab);
     fireEvent.click(promptTab);
-    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Bản diễn giải nội dung tạo ảnh');
+    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Bản tiếng Việt đầy đủ');
+    expect(screen.getByTestId('inspector-bilingual-note').textContent).toBe(
+      BILINGUAL_PROMPT_EXPLANATORY_NOTE,
+    );
     expect(screen.getByTestId('inspector-vietnamese-prompt-text').textContent).toBe(viInterpretation);
-    expect(screen.getByTestId('inspector-copy-prompt').textContent).toContain('Sao chép prompt gốc');
+    expect(screen.getByTestId('inspector-copy-prompt').textContent).toContain('Sao chép bản tiếng Việt');
+    fireEvent.click(screen.getByTestId('inspector-copy-prompt'));
+    expect(writeText).toHaveBeenCalledWith(viInterpretation);
+
+    // Switch to English (gốc) -> exact original English prompt shown and copied, zero AI calls triggered
+    fireEvent.click(screen.getByTestId('prompt-lang-original'));
+    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Prompt tiếng Anh gốc');
+    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactOriginalPrompt);
+    expect(screen.getByTestId('inspector-copy-prompt').textContent).toContain('Sao chép prompt tiếng Anh');
     fireEvent.click(screen.getByTestId('inspector-copy-prompt'));
     expect(writeText).toHaveBeenCalledWith(exactOriginalPrompt);
-
-    // Switch to Bản gốc -> exact original prompt shown, zero AI calls triggered
-    fireEvent.click(screen.getByTestId('prompt-lang-original'));
-    expect(screen.getByTestId('prompt-view-label').textContent).toBe('Prompt gốc');
-    expect(screen.getByTestId('inspector-compiled-prompt-text').textContent).toBe(exactOriginalPrompt);
     expect(onRunAdaptivePlanner).toHaveBeenCalledTimes(0);
+  });
+
+  it('RECUT-DG-S2-BILINGUAL-PROMPT-REVIEW-01: invalidates stale Vietnamese translation when English prompt digest changes and translates deterministically without extra API calls', () => {
+    const updatedEnglish =
+      'Sculptural Luxury skincare advertising photograph featuring IMAGE MD Restoring Power-C Serum. The exact IMAGE MD Restoring Power-C Serum shown in <ref_image_0> is the hero product.\n\nSubject restriction: product-only still life composition with zero people, models, faces, or visible hands.\n\nOnly the original product packaging contains printed lettering; keep all surrounding surfaces free of added headlines, slogans, extra logos, or watermarks.';
+
+    const resolved = resolveBilingualPromptReview({
+      compiledPrompt: {
+        imageId: 'image-01',
+        prompt: updatedEnglish,
+        textDigest: '2'.repeat(64),
+        presentation: {
+          locale: 'vi-VN',
+          promptInterpretation: 'OLD_STALE_VIETNAMESE_TRANSLATION_FROM_REV_1',
+          sourcePromptDigest: '1'.repeat(64),
+        },
+      },
+    });
+
+    expect(resolved.invalidatedStaleTranslation).toBe(true);
+    expect(resolved.source).toBe('deterministic_template');
+    expect(resolved.englishPrompt).toBe(updatedEnglish);
+    expect(resolved.vietnamesePrompt).not.toContain('OLD_STALE_VIETNAMESE_TRANSLATION_FROM_REV_1');
+    expect(resolved.vietnamesePrompt).toContain('IMAGE MD Restoring Power-C Serum');
+    expect(resolved.vietnamesePrompt).toContain('Giới hạn chủ thể:');
+    expect(resolved.vietnamesePrompt).toContain('Chỉ bao bì gốc của sản phẩm chứa chữ in');
+    expect(resolved.partialTranslationNotice).toContain('hết hiệu lực');
   });
 
   it('W4: displays truthful indeterminate planning state without fake progress bars and prevents duplicate submission', () => {
@@ -677,8 +743,9 @@ describe('RECUT-DG-STEP2-ADAPTIVE-STUDIO-01 — Adaptive Creative Studio UI (UX0
     });
 
     const loading = screen.getByTestId('adaptive-planning-loading');
-    expect(loading.textContent).toContain('AI đang xây dựng kế hoạch sáng tạo cho bộ ảnh của bạn');
+    expect(loading.textContent).toContain('AI đang xây dựng kế hoạch sáng tạo');
     expect(loading.textContent).not.toMatch(/%|giây|phút/);
-    expect(screen.getByTestId('create-campaign-plan-button')).toBeDisabled();
+    expect(screen.getByTestId('design-primary-action')).toBeDisabled();
+    expect(screen.queryByTestId('create-campaign-plan-button')).toBeNull();
   });
 });

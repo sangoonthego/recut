@@ -6,7 +6,12 @@ if (!server || Array.isArray(server)) throw new Error('Expected one isolated FE 
 
 export default defineConfig({
   ...baseline,
-  testMatch: ['design-generation.browser.ts', 'design-generation-step1.browser.ts'],
+  testMatch: [
+    'design-generation.browser.ts',
+    'design-generation-step1.browser.ts',
+    'design-generation-one-click.browser.ts',
+    'design-generation-plan-review-gate.browser.ts',
+  ],
   projects: [
     ...(baseline.projects ?? []),
     { name: '1024-dark', use: { viewport: { width: 1024, height: 768 }, colorScheme: 'dark' } },

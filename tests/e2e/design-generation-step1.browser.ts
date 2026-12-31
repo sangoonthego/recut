@@ -321,11 +321,12 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   ]);
   await expect(page.getByTestId('reference-card-ref_1')).toBeVisible();
   await expect(page.getByTestId('reference-card-ref_2')).toBeVisible();
-  await expect(page.getByTestId('analyze-product-button')).toBeEnabled();
+  await expect(page.getByTestId('analyze-product-button')).toHaveCount(0);
+  await expect(page.getByTestId('design-primary-action')).toBeEnabled();
   await capture('03-analysis-ready');
 
-  // 4 & 5. Trigger analysis -> observe Visual Intelligence Scanner
-  await page.getByTestId('analyze-product-button').click();
+  // 4 & 5. Trigger analysis via the single canonical CTA -> observe Visual Intelligence Scanner
+  await page.getByTestId('design-primary-action').click();
   await expect(page.getByTestId('visual-intelligence-scanner')).toBeVisible();
   await capture('04-visual-intelligence-scanner');
 
@@ -443,7 +444,7 @@ test('STEP1-CLOSURE-02 E2E: Basic info -> Upload -> Analyze -> Scanner -> Review
   expect(productWrites).toBe(inputWritesBeforeReferenceEdit);
   expect(analysisCalls).toBe(1);
   await capture('10-reference-change-needs-analysis');
-  await page.getByTestId('analyze-product-button').click();
+  await page.getByTestId('design-primary-action').click();
   await expect(page.getByText(/Đã hết lượt xử lý AI/)).toBeVisible();
   expect(rejectedDraftAnalysis).toBe(1);
   await expect(page.getByRole('button', { name: 'Tiếp tục với lựa chọn của tôi' })).toHaveCount(0);

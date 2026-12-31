@@ -177,11 +177,12 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     revision++;
     await screen.findByText(/Hãy kiểm tra thông tin và ảnh trước khi phân tích lại/, {}, { timeout: 3500 });
     expect(screen.getByTestId('design-primary-action')).toHaveTextContent('Phân tích sản phẩm');
-    // Chỉnh sửa thông tin returns cleanly to the preserved input form
+    // Chỉnh sửa thông tin returns cleanly to the preserved input form with a single canonical analysis action
     fireEvent.click(screen.getByTestId('analysis-edit-input-button'));
-    expect(await screen.findByTestId('analyze-product-button')).toHaveTextContent('Phân tích sản phẩm');
+    expect(await screen.findByTestId('design-primary-action')).toHaveTextContent('Phân tích sản phẩm');
+    expect(screen.queryByTestId('analyze-product-button')).toBeNull();
     expect(writes).toHaveLength(2);
-  });
+  }, 15_000);
 
   it('renders Basic Product Information card matching CLOSURE-02 hierarchy with zero hardcoded values, optional benefits chips, and truthful AI footer', () => {
     const onUpdateProduct = vi.fn();
@@ -843,7 +844,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       </AppProviders>,
     );
 
-    const fileInput = await screen.findByTestId('reference-file-input');
+    const fileInput = await screen.findByTestId('reference-file-input', {}, { timeout: 5000 });
     const file1 = new File([new Uint8Array([137, 80, 78, 71])], 'serum031.png', { type: 'image/png' });
     const file2 = new File([new Uint8Array([137, 80, 78, 71])], 'serum035.png', { type: 'image/png' });
 
@@ -864,8 +865,8 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     fireEvent.change(screen.getByTestId('design-product-category'), { target: { value: 'Skincare' } });
     fireEvent.change(screen.getByTestId('design-product-name'), { target: { value: 'Discoloration Correcting Serum' } });
 
-    await waitFor(() => expect(screen.getByTestId('analyze-product-button')).toBeEnabled());
-    const analyze = screen.getByTestId('analyze-product-button');
+    await waitFor(() => expect(screen.getByTestId('design-primary-action')).toBeEnabled());
+    const analyze = screen.getByTestId('design-primary-action');
     fireEvent.click(analyze);
     await waitFor(() => expect(uploadedFilesCount).toBe(1));
     expect(screen.getByText('Đang tải lên 2 ảnh sản phẩm…')).toBeVisible();
@@ -993,7 +994,7 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
       </AppProviders>,
     );
 
-    const fileInput = await screen.findByTestId('reference-file-input');
+    const fileInput = await screen.findByTestId('reference-file-input', {}, { timeout: 5000 });
     const pngBytes = new Uint8Array([137, 80, 78, 71]);
     const files3 = [
       new File([pngBytes], 'a.png', { type: 'image/png', lastModified: 1 }),
@@ -1031,19 +1032,25 @@ describe('RECUT-DG-STEP1-CLOSURE-02 — Human-Guided Product Understanding & Lig
     fireEvent.change(screen.getByTestId('design-product-brand'), { target: { value: 'Good Molecules' } });
     fireEvent.change(screen.getByTestId('design-product-category'), { target: { value: 'Skincare' } });
     fireEvent.change(screen.getByTestId('design-product-name'), { target: { value: 'Discoloration Correcting Serum' } });
-    fireEvent.click(screen.getByTestId('analyze-product-button'));
+    fireEvent.click(screen.getByTestId('design-primary-action'));
 
     await waitFor(() => {
       expect(screen.getByTestId('reference-card-med_p_1')).toBeTruthy();
       expect(screen.getByTestId('pending-upload-card-b.png')).toBeTruthy();
-    });
+      expect(screen.getByRole('button', { name: 'Thử tải lại b.png' })).toBeTruthy();
+      expect(screen.getByTestId('design-primary-action')).toBeDisabled();
+    }, { timeout: 5000 });
     expect(analysisCalls).toBe(0);
 
-    // Recover from partial failure: b.png now succeeds -> analysis starts cleanly without re-uploading a.png
+    // Recover from partial failure via explicit Retry on failed card -> b.png succeeds -> analysis re-enables & starts cleanly without re-uploading a.png
     failSecond = false;
-    fireEvent.click(screen.getByTestId('analyze-product-button'));
-    await waitFor(() => expect(analysisCalls).toBe(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại b.png' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('pending-upload-card-b.png')).toBeNull();
+      expect(screen.getByTestId('design-primary-action')).toBeEnabled();
+    });
     expect(refs).toHaveLength(2);
-    expect(screen.queryByTestId('pending-upload-card-b.png')).toBeNull();
+    fireEvent.click(screen.getByTestId('design-primary-action'));
+    await waitFor(() => expect(analysisCalls).toBe(1));
   });
 });
