@@ -369,9 +369,47 @@ export interface DesignAdaptiveAssetRefineInput {
   readonly refinementIntent:
     | 'ANATOMY_REFINEMENT'
     | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'FEEDBACK_GUIDED_CORRECTION'
     | 'SAME_CONCEPT_VARIATION';
   readonly sourceOutputAssetVersionId?: string | null;
   readonly userReportedIssue?: string | null;
+}
+
+export interface DesignAdaptiveAssetRefinePreviewInput {
+  readonly sourceOutputAssetVersionId?: string | null;
+  readonly userReportedIssue: string;
+}
+
+export interface DesignAdaptiveAssetRefinePreviewView {
+  readonly supported: boolean;
+  readonly rejectionCode:
+    | 'EMPTY_OR_TOO_VAGUE'
+    | 'MULTIPLE_INTERVENTIONS_REQUESTED'
+    | 'CONFLICTS_WITH_LOCKED_IDENTITY'
+    | 'CONFLICTS_WITH_CONCEPT'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'UNSUPPORTED_FEEDBACK'
+    | 'PROMPT_BYTE_BUDGET_EXCEEDED'
+    | null;
+  readonly rejectionReason: string | null;
+  readonly defectCategory:
+    | 'EXTRA_OR_DUPLICATE_PART'
+    | 'WRONG_OBJECT_COUNT'
+    | 'COLOR_OR_MATERIAL_DRIFT'
+    | 'UNNATURAL_HAND_POSE'
+    | 'LABEL_OCCLUSION_OR_DISTORTION'
+    | 'UNWANTED_BACKGROUND_PROP'
+    | null;
+  readonly defectCategoryLabelVi: string | null;
+  readonly interpretedSummaryVi: string | null;
+  readonly packagingStatePreserved: 'OPEN_DISPENSING' | 'CLOSED_INTACT' | 'UNSPECIFIED' | null;
+  readonly seedPolicy: 'LOCKED_TO_SOURCE_VERSION' | 'NEW_VARIATION_SEED';
+  readonly effectiveSeed: number;
+  readonly originalPromptHash: string;
+  readonly compiledPromptHash: string | null;
+  readonly promptBytes: number | null;
+  readonly maxPromptBytes: number;
+  readonly executionDisclosure: string;
 }
 
 export interface DesignAdaptiveAssetSelectVersionInput {
@@ -436,6 +474,7 @@ export interface DesignAdaptiveAssetVersionView {
   readonly refinementIntent:
     | 'ANATOMY_REFINEMENT'
     | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'FEEDBACK_GUIDED_CORRECTION'
     | 'SAME_CONCEPT_VARIATION'
     | null;
   readonly interventionMode:
@@ -443,14 +482,25 @@ export interface DesignAdaptiveAssetVersionView {
     | 'STRUCTURED_INTERACTION_ONLY'
     | 'EARLY_ATTRIBUTE_ANCHORING_ONLY'
     | 'COMBINED_EVIDENCE_CONDITIONED'
+    | 'FEEDBACK_GUIDED_ONLY'
     | null;
   readonly compilerVersion: string;
   readonly promptHash: string;
   readonly originalPromptHash: string;
   readonly seed: number;
   readonly originalSeed: number;
+  readonly seedPolicy?: 'LOCKED_TO_SOURCE_VERSION' | 'NEW_VARIATION_SEED' | null;
   readonly sourceVersionId: string | null;
   readonly userReportedIssue: string | null;
+  readonly feedbackCategory?:
+    | 'EXTRA_OR_DUPLICATE_PART'
+    | 'WRONG_OBJECT_COUNT'
+    | 'COLOR_OR_MATERIAL_DRIFT'
+    | 'UNNATURAL_HAND_POSE'
+    | 'LABEL_OCCLUSION_OR_DISTORTION'
+    | 'UNWANTED_BACKGROUND_PROP'
+    | null;
+  readonly appliedFeedbackSummary?: string | null;
   readonly reviewState: DesignReviewState;
   readonly isSelected: boolean;
   readonly isCandidate: boolean;
@@ -469,6 +519,7 @@ export interface DesignAdaptiveRefinementOptionView {
   readonly intent:
     | 'ANATOMY_REFINEMENT'
     | 'PRODUCT_FIDELITY_REFINEMENT'
+    | 'FEEDBACK_GUIDED_CORRECTION'
     | 'SAME_CONCEPT_VARIATION';
   readonly supported: boolean;
   readonly applicabilityStatus:
@@ -631,6 +682,13 @@ export interface DesignGenerationService {
     campaignId: string,
     generationId: string,
   ): Promise<DesignAdaptiveGenerationExecutionView>;
+  previewDesignAdaptiveAssetRefinement(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    input: DesignAdaptiveAssetRefinePreviewInput,
+  ): Promise<DesignAdaptiveAssetRefinePreviewView>;
   refineDesignAdaptiveAsset(
     ownerUserId: string,
     campaignId: string,
@@ -651,6 +709,11 @@ export interface DesignGenerationService {
     ownerUserId: string,
     campaignId: string,
     analysisId: string,
+  ): Promise<DesignProductIntelligenceView>;
+  readDesignConfirmedProductIntelligence(
+    ownerUserId: string,
+    campaignId: string,
+    visualProfileId: string,
   ): Promise<DesignProductIntelligenceView>;
   updateDesignDraft(
     ownerUserId: string,

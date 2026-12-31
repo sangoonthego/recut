@@ -251,3 +251,89 @@ test('DGA-08 normalizes unambiguous plain-string evidence while preserving prove
     { category: 'BAD_OUTPUT' },
   );
 });
+
+test('P0-G06 managed marketing_content projects authoritativeProductBrief, brandVoice, requiredCta, creativeBrief, secondary visualContextPolicy and groundingRepair to the LLM', async () => {
+  const options = { ownerScope: randomUUID(), jobId: randomUUID() };
+  const configId = randomUUID();
+  const lookup = async () => ({
+    configId,
+    selection: { ...selection, modelId: 'model-marketing_content' },
+    key,
+    version,
+  });
+
+  let capturedSystem = '';
+  const captured: { payload: Record<string, unknown> | null } = { payload: null };
+  const transport: ConnectionTransport = {
+    async request(_url, _secret, _suffix, body) {
+      const messages = (body as { messages: Array<{ role: string; content: string }> }).messages;
+      capturedSystem = messages[0]?.content ?? '';
+      captured.payload = JSON.parse(messages[1]?.content ?? '{}') as Record<string, unknown>;
+      return chat({
+        fields: {
+          headline: 'Đánh thức vẻ rạng rỡ khoa học cùng IMAGE MD Restoring Power-C Serum',
+          caption:
+            'IMAGE MD Restoring Power-C Serum hỗ trợ làm sáng da, tăng cường vẻ rạng rỡ và chăm sóc chống oxy hóa tinh tế dành cho làn da xỉn màu, không đều màu.',
+          cta: 'Discover Your Radiance.',
+          hashtags: ['#IMAGEMD', '#RestoringPowerCSerum', '#LamSangDa'],
+        },
+        factIds: ['fact_name'],
+      });
+    },
+  };
+
+  const ai = withManagedDesign(new DesignAiBaselineAdapter(), { designExecution: lookup }, transport);
+  const baseInput = example<MarketingContentInput>('MarketingContentInput');
+  const input: MarketingContentInput = {
+    ...baseInput,
+    patternVersion: 'marketing-copy.v2',
+    brandVoice: 'premium, scientific, sophisticated, trustworthy',
+    preferredCta: 'Discover Your Radiance',
+    creativeBrief: 'Focus on radiance and antioxidant skincare value.',
+    validationFeedback: ['/fields/caption: Unsupported fragrance or scent claim'],
+    context: {
+      ...baseInput.context,
+      approvedFacts: [
+        { factId: 'fact_container', field: 'container', value: 'Amber glass cylindrical bottle' },
+        { factId: 'fact_name', field: 'name', value: 'IMAGE MD Restoring Power-C Serum' },
+      ],
+      profile: {
+        ...baseInput.context.profile,
+        facts: {
+          ...baseInput.context.profile.facts,
+          brand: 'IMAGE MD',
+          name: 'IMAGE MD Restoring Power-C Serum',
+          benefits: ['brightening', 'radiance enhancement', 'antioxidant care'],
+          targetAudience: 'adults concerned with dull skin and uneven skin tone',
+        },
+      },
+    },
+  };
+
+  const result = await ai.writeMarketingContent(input, options);
+  assert.equal(result.provenance.templateVersion, 'marketing-copy.v2');
+  assert.match(capturedSystem, /authoritativeProductBrief/);
+  assert.match(capturedSystem, /30–70 từ tiếng Việt/);
+  assert.match(capturedSystem, /3–6 hashtag/);
+  assert.match(capturedSystem, /hương nước hoa|hương đại dương/);
+  assert.match(capturedSystem, /không có hộp giấy/);
+  assert.match(capturedSystem, /thân thiện môi trường/);
+  assert.match(capturedSystem, /giúp da thở/);
+
+  assert.ok(captured.payload !== null);
+  const brief = captured.payload.authoritativeProductBrief as Record<string, unknown>;
+  assert.equal(brief.fullProductName, 'IMAGE MD Restoring Power-C Serum');
+  assert.deepEqual(brief.approvedBenefits, ['brightening', 'radiance enhancement', 'antioxidant care']);
+  assert.equal(brief.targetAudience, 'adults concerned with dull skin and uneven skin tone');
+  assert.equal(brief.brandVoice, 'premium, scientific, sophisticated, trustworthy');
+  assert.equal(brief.requiredCta, 'Discover Your Radiance');
+  assert.equal(brief.creativeBrief, 'Focus on radiance and antioxidant skincare value.');
+  assert.equal(
+    (captured.payload.visualContextPolicy as Record<string, unknown>)?.role,
+    'SECONDARY_ARTISTIC_SUPPORT_ONLY',
+  );
+  assert.equal(
+    ((captured.payload.groundingRepair as Record<string, unknown>)?.violations as string[])?.[0],
+    '/fields/caption: Unsupported fragrance or scent claim',
+  );
+});

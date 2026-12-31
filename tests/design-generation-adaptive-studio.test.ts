@@ -10,10 +10,17 @@ import {
   registerDesignGenerationRoutes,
   validateAndNormalizeDesignSettings,
   type DesignApprovedProfile,
+  type DesignGenerationStore,
+  type DesignGenerationTransaction,
+  type DesignInvocationEvidence,
   type DesignMediaPort,
   type DesignSettings,
   type OwnedProductMediaRecord,
   type ProductIntelligenceV2,
+  type StoredAnalysisRecord,
+  type StoredCampaignRecord,
+  type StoredJobRecord,
+  type StoredVisualProfileRecord,
 } from '../server/src/modules/design-generation';
 import { AppError } from '../server/src/shared/errors';
 
@@ -53,7 +60,7 @@ function makeInMemoryHarness(opts: {
   activeJobOp?: 'ANALYSIS' | 'CAMPAIGN' | null;
   mediaList?: OwnedProductMediaRecord[];
 }) {
-  let campaign: any = {
+  let campaign: StoredCampaignRecord = {
     id: CAMPAIGN_ID,
     projectId: PROJECT_ID,
     productId: PRODUCT_ID,
@@ -92,19 +99,21 @@ function makeInMemoryHarness(opts: {
     updatedAt: '2026-12-20T00:00:00.000Z',
   };
 
-  const visualProfile = {
+  const visualProfile: StoredVisualProfileRecord = {
     id: VISUAL_PROFILE_ID,
     campaignId: CAMPAIGN_ID,
     analysisId: 'ana_1',
+    productProfileVersionId: PROFILE_V1_ID,
     profileVersionNo: 1,
     decisions: [],
     visualFacts: [],
     approvedFacts: [],
     confirmedBy: OWNER_A,
     confirmedAt: new Date('2026-12-20T00:05:00.000Z'),
+    createdAt: new Date('2026-12-20T00:05:00.000Z'),
   };
 
-  const latestAnalysis = {
+  const latestAnalysis: StoredAnalysisRecord = {
     id: 'ana_1',
     campaignId: CAMPAIGN_ID,
     sourceDraftRevision: 3,
@@ -121,16 +130,16 @@ function makeInMemoryHarness(opts: {
         evidence: [{ mediaId: 'med_1', observation: 'Front bottle only (no packaging/texture/lifestyle).' }],
       },
     ],
-    invocationEvidence: {},
+    invocationEvidence: {} as DesignInvocationEvidence,
     createdAt: new Date('2026-12-20T00:04:00.000Z'),
   };
 
   const mediaList = opts.mediaList ?? (opts.referenceIds ?? ['med_1']).map((id, i) => makeMedia(id, `ref_${i + 1}.jpg`));
   let aiCallCount = 0;
 
-  const store: any = {
-    async transaction(fn: (tx: any) => Promise<any>) {
-      return fn(store);
+  const store: Partial<DesignGenerationStore & DesignGenerationTransaction> = {
+    async transaction<T>(fn: (tx: DesignGenerationTransaction) => Promise<T>): Promise<T> {
+      return fn(store as unknown as DesignGenerationTransaction);
     },
     async findCampaignByProject(uid: string, pid: string) {
       return uid === OWNER_A && pid === PROJECT_ID ? campaign : undefined;
@@ -155,7 +164,7 @@ function makeInMemoryHarness(opts: {
     },
     async findActiveJobs() {
       return opts.activeJobOp
-        ? [{ id: 'job_active_1', operation: opts.activeJobOp, state: 'RUNNING' }]
+        ? [{ id: 'job_active_1', operation: opts.activeJobOp, state: 'RUNNING' } as StoredJobRecord]
         : [];
     },
     async findLatestAnalysisJob() {
@@ -164,10 +173,7 @@ function makeInMemoryHarness(opts: {
     async findLatestGenerationForCampaign() {
       return undefined;
     },
-    async findLatestGeneration() {
-      return undefined;
-    },
-    async updateCampaignDraft(patch: any) {
+    async updateCampaignDraft(patch: Parameters<DesignGenerationTransaction['updateCampaignDraft']>[0]) {
       if (patch.expectedRevision !== campaign.revision) return false;
       campaign = {
         ...campaign,
@@ -193,9 +199,13 @@ function makeInMemoryHarness(opts: {
     },
   };
 
-  const service = new DesignCampaignService(store, media as DesignMediaPort, {
-    clock: () => new Date('2026-12-20T12:00:00.000Z'),
-  });
+  const service = new DesignCampaignService(
+    store as unknown as DesignGenerationStore,
+    media as DesignMediaPort,
+    {
+      clock: () => new Date('2026-12-20T12:00:00.000Z'),
+    },
+  );
 
   return {
     service,

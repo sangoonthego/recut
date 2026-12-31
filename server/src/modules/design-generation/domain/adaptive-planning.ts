@@ -1600,6 +1600,8 @@ export interface CompiledAdaptivePromptPresentation {
   readonly humanInteraction?: string;
   readonly promptInterpretationKind: 'FULL_INTERPRETATION';
   readonly promptInterpretation: string;
+  /** Exact SHA-256 hex digest of the canonical English prompt this Vietnamese view translates. */
+  readonly sourcePromptDigest?: string;
   readonly languageFallbackReason?: string | null;
 }
 
@@ -1943,43 +1945,96 @@ export function compileAdaptiveImagePrompt(input: {
   // final compiled sections (never a short concept summary).
   let compiledPresentation: CompiledAdaptivePromptPresentation | undefined;
   if (presentation) {
+    const themeCatalogEntry = getAdaptiveThemeMetadata(context.theme.themeId);
     const includedSet = new Set(working.map((s) => s.id));
+    const categoryVi =
+      context.productIdentity.category.toLowerCase() === 'cosmetics'
+        ? 'mỹ phẩm trang điểm'
+        : 'chăm sóc da';
     const viParts: string[] = [];
+    let hasPreservedEnglishDynamicFragment = false;
 
     if (includedSet.has('product_identity')) {
       viParts.push(
-        `Sản phẩm chủ đạo: Ảnh quảng cáo phong cách ${context.theme.displayName} cho ${productLabel}, bám sát hình dáng và nhận diện sản phẩm gốc từ ${referenceBindings.length >= 2 ? '2 ảnh tham chiếu đã chọn' : 'ảnh tham chiếu sản phẩm'}.`,
+        `Sản phẩm chủ đạo: Ảnh quảng cáo ${categoryVi} theo phong cách ${context.theme.displayName} (${context.theme.englishName}) giới thiệu ${productLabel}. Sản phẩm ${productLabel} trong <ref_image_0> là chủ thể trung tâm${referenceBindings.length >= 2 ? '; sử dụng <ref_image_1> làm ảnh tham chiếu bổ sung cho hình dáng và tỷ lệ' : ''}.`,
       );
     }
     if (includedSet.has('subject_human_model')) {
       viParts.push(
-        `Người mẫu AI: ${cleanSentence(presentation.humanInteraction ?? 'Người mẫu cầm sản phẩm tự nhiên, giữ nhãn chính diện rõ nét và bàn tay không che tên thương hiệu')} Giữ sản phẩm nổi bật, tỷ lệ thực tế, làn da và giải phẫu bàn tay tự nhiên.`,
+        `Chủ thể người mẫu AI: ${cleanSentence(presentation.humanInteraction ?? 'Người mẫu trưởng thành cầm sản phẩm tự nhiên bên cạnh khuôn mặt, giữ nhãn chính diện rõ nét và ngón tay không che tên thương hiệu')} Giữ sản phẩm nổi bật, chữ nhãn chính diện đọc rõ hướng về ống kính, ngón tay tránh che tên thương hiệu, làn da chân thực, tỷ lệ sản phẩm tự nhiên và giải phẫu bàn tay chuẩn.`,
       );
     } else if (includedSet.has('subject_hands')) {
       viParts.push(
-        `Tương tác bàn tay: ${cleanSentence(presentation.humanInteraction ?? 'Bàn tay cầm nhẹ thân sản phẩm, giữ nhãn chính diện rõ nét và giải phẫu tự nhiên')} Không che tên thương hiệu.`,
+        `Tương tác bàn tay: ${cleanSentence(presentation.humanInteraction ?? 'Bàn tay cầm nhẹ sản phẩm tự nhiên, ngón tay tránh che nhãn chính diện')} Giữ nhãn chính diện không bị che khuất hướng về ống kính, làn da chân thực, tỷ lệ sản phẩm tự nhiên và giải phẫu bàn tay chuẩn.`,
       );
     } else if (includedSet.has('subject_product_only')) {
       viParts.push(
-        'Chủ thể: Bố cục tĩnh vật chỉ có sản phẩm, không có người mẫu, khuôn mặt hay bàn tay.',
+        'Giới hạn chủ thể: Bố cục tĩnh vật chỉ có sản phẩm, tuyệt đối không có người, người mẫu, khuôn mặt hay bàn tay.',
       );
     }
     if (includedSet.has('image_concept')) {
+      const conceptParts = [
+        `Bối cảnh (${presentation.title}): ${cleanSentence(presentation.scene)}`,
+        ...(imagePlan.productPlacement
+          ? [`Vị trí đặt sản phẩm: ${cleanSentence(imagePlan.productPlacement)}`]
+          : []),
+        `Góc máy: ${cleanSentence(presentation.camera)}`,
+        `Bố cục: ${cleanSentence(presentation.composition)}`,
+        `Ánh sáng: ${cleanSentence(presentation.lighting)}`,
+      ];
+      if (imagePlan.productPlacement && !VIETNAMESE_DIACRITIC_RE.test(imagePlan.productPlacement)) {
+        hasPreservedEnglishDynamicFragment = true;
+      }
+      viParts.push(conceptParts.join(' '));
+    }
+    if (includedSet.has('shared_art_direction')) {
+      if (
+        !VIETNAMESE_DIACRITIC_RE.test(artDirection.visualStrategy)
+        || !VIETNAMESE_DIACRITIC_RE.test(artDirection.atmosphere)
+      ) {
+        hasPreservedEnglishDynamicFragment = true;
+      }
       viParts.push(
-        [
-          `Ý tưởng & bối cảnh (${presentation.title}): ${cleanSentence(presentation.scene)}`,
-          `Bố cục: ${cleanSentence(presentation.composition)}`,
-          `Góc máy: ${cleanSentence(presentation.camera)}`,
-          `Ánh sáng: ${cleanSentence(presentation.lighting)}`,
-        ].join(' '),
+        `Định hướng chiến dịch (${artDirection.concept}): ${cleanSentence(artDirection.visualStrategy)} Bầu không khí: ${cleanSentence(artDirection.atmosphere)}`,
       );
     }
-    if (includedSet.has('theme_photography') && context.photographyIntelligence.length > 0) {
+    if (includedSet.has('theme_photography')) {
+      const viLight = (
+        context.theme.viLightingCharacteristics
+        ?? themeCatalogEntry?.viLightingCharacteristics
+        ?? context.theme.lightingCharacteristics
+      )
+        .slice(0, 2)
+        .join(', ');
+      const viComp = (
+        context.theme.viCompositionGuidance
+        ?? themeCatalogEntry?.viCompositionGuidance
+        ?? context.theme.compositionGuidance
+      )
+        .slice(0, 2)
+        .join(', ');
       const viPhotoNotes = context.photographyIntelligence
         .slice(0, 2)
         .map((p) => p.recommendation)
         .join('; ');
-      viParts.push(`Lưu ý chụp ảnh sản phẩm: ${cleanSentence(viPhotoNotes)}`);
+      viParts.push(
+        `Phong cách nhiếp ảnh: ${viLight}; ${viComp}.${viPhotoNotes ? ` Lưu ý chụp ảnh sản phẩm: ${cleanSentence(viPhotoNotes)}` : ''}`,
+      );
+    }
+    if (includedSet.has('scene_materials_palette')) {
+      const viMaterials = (
+        context.theme.viSceneMaterials
+        ?? themeCatalogEntry?.viSceneMaterials
+        ?? context.theme.sceneMaterials
+      )
+        .slice(0, 3)
+        .join(', ');
+      if (!VIETNAMESE_DIACRITIC_RE.test(artDirection.paletteInterpretation)) {
+        hasPreservedEnglishDynamicFragment = true;
+      }
+      viParts.push(
+        `Bảng màu & chất liệu bối cảnh: ${cleanSentence(artDirection.paletteInterpretation)} Chất liệu lấy cảm hứng từ ${viMaterials}.`,
+      );
     }
     if (includedSet.has('locked_fidelity')) {
       const viLocked = context.fidelityConstraints.locked
@@ -1989,12 +2044,25 @@ export function compileAdaptiveImagePrompt(input: {
       viParts.push(
         viLocked
           ? `Bảo toàn nhận diện & bao bì gốc: ${cleanSentence(viLocked)}`
-          : 'Bảo toàn nhận diện & bao bì gốc: Giữ nguyên kiểu dáng chai, nắp, chất liệu và thiết kế nhãn chính diện của sản phẩm.',
+          : visualTraits
+            ? `Bảo toàn nhận diện, kiểu dáng, nắp và nhãn gốc: ${cleanSentence(visualTraits)}`
+            : 'Bảo toàn nhận diện & bao bì gốc: Giữ nguyên kiểu dáng chai, nắp, bề mặt chất liệu, tỷ lệ và thiết kế nhãn chính diện gốc theo ảnh tham chiếu, không thiết kế lại bao bì.',
       );
     }
+    if (includedSet.has('image_fidelity_refinement') && imagePlan.fidelityNotes) {
+      if (!VIETNAMESE_DIACRITIC_RE.test(imagePlan.fidelityNotes)) {
+        hasPreservedEnglishDynamicFragment = true;
+      }
+      viParts.push(`Lưu ý bảo toàn bổ sung: ${cleanSentence(imagePlan.fidelityNotes)}`);
+    }
     if (includedSet.has('safety_constraints')) {
+      const viThemeSafety =
+        context.theme.viSafetyRules?.[0]
+        ?? themeCatalogEntry?.viSafetyRules?.[0]
+        ?? context.theme.safetyRules[0]
+        ?? '';
       viParts.push(
-        'Quy tắc an toàn hiển thị: Chỉ bao bì gốc của sản phẩm chứa chữ in; giữ mọi bề mặt xung quanh sạch chữ, không thêm tiêu đề, khẩu hiệu, logo phụ hay watermark. Không tự bịa thêm bao bì, thành phần hay kết cấu chưa được xác nhận.',
+        `Quy tắc an toàn & ràng buộc phủ định: Chỉ bao bì gốc của sản phẩm chứa chữ in; giữ mọi bề mặt xung quanh sạch chữ, không thêm tiêu đề, khẩu hiệu, logo phụ hay watermark. Không tự bịa thêm bao bì, thành phần hay kết cấu sản phẩm chưa được xác nhận.${viThemeSafety ? ` ${cleanSentence(viThemeSafety)}` : ''}`,
       );
     }
 
@@ -2009,10 +2077,13 @@ export function compileAdaptiveImagePrompt(input: {
       ...(presentation.humanInteraction ? { humanInteraction: presentation.humanInteraction } : {}),
       promptInterpretationKind: 'FULL_INTERPRETATION',
       promptInterpretation: viParts.join('\n\n'),
+      sourcePromptDigest: digest,
       languageFallbackReason:
         promptLanguage === 'mixed'
           ? 'Một số ràng buộc bảo toàn sản phẩm được giữ nguyên ngôn ngữ gốc để tránh sai lệch nội dung.'
-          : null,
+          : hasPreservedEnglishDynamicFragment
+            ? 'Một số cụm mô tả định hướng động được giữ nguyên cụm tiếng Anh gốc để không bỏ sót hoặc diễn giải sai chi tiết tạo ảnh.'
+            : null,
     };
   }
 

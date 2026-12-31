@@ -25,7 +25,7 @@ import {
   sha256Hex,
   type ProductUnderstandingInput,
 } from '../server/src/modules/design-generation';
-import { ConnectionError, type ConnectionTransport } from '../server/src/modules/ai-connections';
+import type { ConnectionTransport } from '../server/src/modules/ai-connections';
 
 const NOW = '2026-12-20T16:30:00.000Z';
 

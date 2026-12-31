@@ -96,6 +96,9 @@ export interface MarketingContentInput {
   readonly plan: DesignCampaignPlan;
   readonly patternVersion: string;
   readonly brandVoice?: string;
+  readonly creativeBrief?: string | null;
+  readonly preferredCta?: string | null;
+  readonly validationFeedback?: readonly string[] | null;
   readonly adaptiveSnapshot?: AdaptiveExecutionSnapshot | null;
   readonly rewriteIntent?: MarketingCopyRewriteIntent;
   readonly instruction?: string | null;

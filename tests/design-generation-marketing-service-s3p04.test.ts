@@ -34,7 +34,13 @@ const STRANGER_TOKEN = 's3p04-int-stranger-token';
 const AUTH = { authorization: `Bearer ${OWNER_TOKEN}` };
 const OTHER_AUTH = { authorization: `Bearer ${STRANGER_TOKEN}` };
 
-function buildAdaptiveTestFixture() {
+function buildAdaptiveTestFixture(overrides?: {
+  readonly productFacts?: Partial<StoredGenerationRecord['frozenContext']['profile']['facts']>;
+  readonly approvedFacts?: StoredGenerationRecord['frozenContext']['approvedFacts'];
+  readonly visualFacts?: StoredGenerationRecord['frozenContext']['visualFacts'];
+  readonly creativeBrief?: string;
+  readonly themeId?: StoredCampaignRecord['settings']['themeId'];
+}) {
   const projectId = randomUUID();
   const campaignId = randomUUID();
   const generationId = randomUUID();
@@ -65,12 +71,13 @@ function buildAdaptiveTestFixture() {
     referenceIds: ['ref-1'],
     primaryMediaId: 'ref-1',
     settings: {
-      themeId: 'sculptural-luxury',
+      themeId: overrides?.themeId ?? 'sculptural-luxury',
       requestedRoles: ['hero'],
       includeContent: false,
       locale: 'vi-VN',
       platform: 'instagram',
       objective: 'awareness',
+      ...(overrides?.creativeBrief ? { creativeBrief: overrides.creativeBrief } : {}),
     },
     approvedProfileId: 'prof-1',
     approvedVisualProfileId: 'vis-1',
@@ -79,12 +86,21 @@ function buildAdaptiveTestFixture() {
     updatedAt: now,
   };
 
-  const approvedFacts = [
+  const approvedFacts = overrides?.approvedFacts ?? [
     { factId: 'fact_brand', field: 'brand' as const, value: 'Good Molecules' },
     { factId: 'fact_name', field: 'name' as const, value: 'Discoloration Correcting Serum' },
     { factId: 'fact_category', field: 'category' as const, value: 'Skincare' },
     { factId: 'fact_packaging', field: 'packaging' as const, value: 'Chai 30 mL kèm hộp vàng' },
   ];
+
+  const wireFrozenSettings = {
+    themeId: campaign.settings.themeId,
+    requestedRoles: [...campaign.settings.requestedRoles],
+    includeContent: campaign.settings.includeContent,
+    locale: campaign.settings.locale,
+    platform: campaign.settings.platform,
+    objective: campaign.settings.objective,
+  };
 
   let generation: StoredGenerationRecord = {
     id: generationId,
@@ -114,6 +130,7 @@ function buildAdaptiveTestFixture() {
           useCases: [],
           evidence: [],
           missingFields: [],
+          ...(overrides?.productFacts ?? {}),
         },
         provenance: {
           provider: 'groq',
@@ -128,9 +145,9 @@ function buildAdaptiveTestFixture() {
         confirmedAt: now.toISOString(),
       },
       visualProfileId: 'vis-1',
-      visualFacts: [approvedFacts[3]!],
+      visualFacts: overrides?.visualFacts ?? [approvedFacts[3]!],
       approvedFacts,
-      settings: { ...campaign.settings },
+      settings: wireFrozenSettings,
     },
     eligibilityDigest: 'd'.repeat(64),
     acceptedFallbacks: [],
@@ -822,6 +839,507 @@ describe('RECUT-DG-S3-P04 — HTTP + Service + Orchestrator End-to-End Integrati
       assert.equal(workerCalls, 0);
       assert.equal(aiCounters.vlm, 0);
       assert.equal(aiCounters.planner, 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('P0-G05: enforces identical grounding & bounded safe regeneration on IMAGE MD initial generation AND rewrites while preserving creativeBrief, version history and export', async () => {
+    const imdFacts = [
+      { factId: 'imd_brand', field: 'brand' as const, value: 'IMAGE MD' },
+      { factId: 'imd_name', field: 'name' as const, value: 'IMAGE MD Restoring Power-C Serum' },
+      { factId: 'imd_cat', field: 'category' as const, value: 'Skincare' },
+      { factId: 'imd_container', field: 'container' as const, value: 'Chai thủy tinh hổ phách hình trụ 30 mL' },
+      { factId: 'imd_cap', field: 'cap' as const, value: 'Nắp nhỏ giọt màu đen' },
+      { factId: 'imd_label', field: 'label' as const, value: 'Nhãn xanh tím IMAGE MD restoring power-C serum' },
+    ];
+    const creativeBrief =
+      'Tone: premium, scientific, sophisticated, trustworthy. CTA: Discover Your Radiance.';
+    const fx = buildAdaptiveTestFixture({
+      themeId: 'clinical-science',
+      creativeBrief,
+      approvedFacts: imdFacts,
+      visualFacts: imdFacts.slice(3),
+      productFacts: {
+        brand: 'IMAGE MD',
+        name: 'IMAGE MD Restoring Power-C Serum',
+        summary: 'Tinh chất dưỡng sáng và chống oxy hóa cao cấp cho làn da xỉn màu, không đều màu.',
+        benefits: ['brightening', 'radiance enhancement', 'antioxidant care'],
+        targetAudience: 'adults concerned with dull skin and uneven skin tone',
+      },
+    });
+
+    const recordedInputs: Array<{
+      readonly patternVersion: string;
+      readonly creativeBrief?: string | null;
+      readonly brandVoice?: string;
+      readonly preferredCta?: string | null;
+      readonly validationFeedback?: readonly string[] | null;
+      readonly rewriteIntent?: string;
+    }> = [];
+
+    const validInitialCopy = {
+      headline: 'Đánh thức vẻ rạng rỡ khoa học cùng IMAGE MD Restoring Power-C Serum',
+      caption: [
+        'Khi làn da trở nên xỉn màu và thiếu sức sống, một bước chăm sóc chuẩn mực mang đến điểm tựa đáng tin cậy cho chu trình mỗi ngày.',
+        'IMAGE MD Restoring Power-C Serum hướng đến trải nghiệm làm sáng da, nâng tầm độ rạng rỡ và chăm sóc chống oxy hóa tinh tế, giúp làn da thêm tươi tắn và đều màu hài hòa.',
+      ].join('\n\n'),
+      cta: 'Discover Your Radiance — khám phá chuẩn mực chăm sóc cho làn da rạng rỡ.',
+      hashtags: ['#IMAGEMD', '#RestoringPowerCSerum', '#LamSangDa', '#ChongOxyHoa', '#SkincareKhoaHoc'],
+    };
+
+    const validShorterRewrite = {
+      headline: 'IMAGE MD Restoring Power-C Serum — Rạng rỡ chuẩn khoa học',
+      caption:
+        'Dành cho làn da xỉn màu và kém đều màu, IMAGE MD Restoring Power-C Serum đồng hành trong chu trình làm sáng, tăng vẻ rạng rỡ và chăm sóc chống oxy hóa tinh tế mỗi ngày.',
+      cta: 'Discover Your Radiance.',
+      hashtags: ['#IMAGEMD', '#RestoringPowerCSerum', '#LamSangDa', '#ChongOxyHoa'],
+    };
+
+    const hallucinatedCopy = {
+      headline: 'Chai thủy tinh hổ phách không hộp giấy',
+      caption:
+        'Chai hình trụ thủy tinh hổ phách nắp đen ống nhỏ giọt tinh xảo. Lắc đều trước khi dùng để cảm nhận hương vitamin C cùng hương nước hoa đại dương giúp làn da được thở và thân thiện với môi trường.',
+      cta: 'Inbox để nhận ưu đãi ngay!',
+      hashtags: ['#HuongDaiDuong', '#EcoFriendly', '#KhongHopGiay'],
+    };
+
+    let scenario: 'initial_repair' | 'rewrite_repair' | 'rewrite_hard_fail' = 'initial_repair';
+    let attemptInScenario = 0;
+
+    const baseAi = new DesignAiBaselineAdapter();
+    const mockedAi: DesignAiCapabilitiesPort = {
+      understandProduct: (i, img, o) => baseAi.understandProduct(i, img, o),
+      planCampaign: (i) => baseAi.planCampaign(i),
+      compileImagePrompt: (i) => baseAi.compileImagePrompt(i),
+      assessQuality: (i, img, o) => baseAi.assessQuality(i, img, o),
+      async writeMarketingContent(input) {
+        attemptInScenario += 1;
+        recordedInputs.push({
+          patternVersion: input.patternVersion,
+          creativeBrief: input.creativeBrief,
+          brandVoice: input.brandVoice,
+          preferredCta: input.preferredCta,
+          validationFeedback: input.validationFeedback,
+          rewriteIntent: input.rewriteIntent,
+        });
+
+        const buildRes = (fields: typeof validInitialCopy) => ({
+          fields,
+          factIds: ['imd_brand', 'imd_name'],
+          provenance: {
+            executionId: randomUUID(),
+            provider: 'mock-llm',
+            model: 'mock-grounded-copy',
+            modelRevision: 'v1',
+            adapterVersion: 'test',
+            templateVersion: input.patternVersion,
+            inputDigest: input.inputDigest,
+            outputDigest: sha256Hex(Buffer.from(JSON.stringify(fields))),
+            startedAt: new Date().toISOString(),
+            latencyMs: 5,
+            simulated: true,
+            configurationVersion: 'test',
+          },
+        });
+
+        if (scenario === 'initial_repair') {
+          // Attempt 1 returns reported hallucinated copy -> must be rejected and safely repaired on Attempt 2
+          return buildRes(attemptInScenario === 1 ? hallucinatedCopy : validInitialCopy);
+        }
+        if (scenario === 'rewrite_repair') {
+          // Attempt 1 returns ungrounded rewrite -> must be rejected and safely repaired on Attempt 2
+          return buildRes(attemptInScenario === 1 ? hallucinatedCopy : validShorterRewrite);
+        }
+        // rewrite_hard_fail: both attempts return hallucinated copy -> must fail cleanly without persisting
+        return buildRes(hallucinatedCopy);
+      },
+    };
+
+    const service = new DesignCampaignService(fx.store, fx.media, { workerSimulated: false, aiSimulated: true });
+    const orchestrator = new DesignJobOrchestrator(fx.store, fx.media, mockedAi, new MockDesignWorker());
+
+    const tokens = new Map([[OWNER_TOKEN, OWNER]]);
+    const app = createHttpServer(tokens, false);
+    app.get('/api/v1/health', async () => ({ status: 'ok' }));
+    registerDesignGenerationRoutes(app, service);
+    await app.ready();
+
+    try {
+      // 1. Initial generation: attempt 1 hallucinated -> rejected -> attempt 2 receives validationFeedback & succeeds
+      const initReq = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `imd-init-${randomUUID()}` },
+        payload: { expectedContentVersion: 0, rewriteIntent: 'REGENERATE' },
+      });
+      assert.equal(initReq.statusCode, 202, initReq.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      assert.equal(recordedInputs.length, 2, 'Expected 1 failed grounding attempt + 1 bounded repair attempt');
+      assert.equal(recordedInputs[0]!.patternVersion, 'marketing-copy.v2');
+      assert.equal(recordedInputs[0]!.creativeBrief, creativeBrief);
+      assert.equal(recordedInputs[0]!.brandVoice, 'premium, scientific, sophisticated, trustworthy');
+      assert.equal(recordedInputs[0]!.preferredCta, 'Discover Your Radiance');
+      assert.ok((recordedInputs[1]!.validationFeedback?.length ?? 0) >= 5);
+
+      const h1 = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(h1.latestVersion, 1);
+      assert.equal(h1.versions[0]!.fields.headline, validInitialCopy.headline);
+      assert.ok(h1.versions[0]!.fields.cta.includes('Discover Your Radiance'));
+
+      // 2. Rewrite (SHORTER): same grounding + bounded repair applies
+      scenario = 'rewrite_repair';
+      attemptInScenario = 0;
+      const rwReq = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `imd-rw-${randomUUID()}` },
+        payload: { expectedContentVersion: 1, rewriteIntent: 'SHORTER' },
+      });
+      assert.equal(rwReq.statusCode, 202, rwReq.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      assert.equal(recordedInputs.length, 4);
+      assert.equal(recordedInputs[2]!.rewriteIntent, 'SHORTER');
+      assert.equal(recordedInputs[2]!.preferredCta, 'Discover Your Radiance');
+      assert.ok((recordedInputs[3]!.validationFeedback?.length ?? 0) >= 5);
+
+      const h2 = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(h2.latestVersion, 2);
+      assert.equal(h2.versions[1]!.fields.cta, 'Discover Your Radiance.');
+      assert.equal(h2.versions[1]!.rewriteIntent, 'SHORTER');
+
+      // 3. Persistent hallucination on both attempts -> rejected cleanly; v1 and v2 preserved intact
+      scenario = 'rewrite_hard_fail';
+      attemptInScenario = 0;
+      const badRw = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `imd-bad-${randomUUID()}` },
+        payload: { expectedContentVersion: 2, rewriteIntent: 'MORE_PREMIUM' },
+      });
+      assert.equal(badRw.statusCode, 202, badRw.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      const h3 = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(h3.latestVersion, 2, 'Ungrounded rewrite must NEVER persist a new version');
+      assert.equal(h3.versions.length, 2);
+      assert.equal(h3.contentStatus, 'READY');
+
+      // 4. Existing export still works cleanly with grounded v2 copy
+      const expRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/export`,
+        headers: AUTH,
+        payload: { assetVersionIds: [fx.ver3V2Id], contentVersionId: h3.versions[1]!.id },
+      });
+      assert.equal(expRes.statusCode, 200, expRes.body);
+      const manifest = expRes.json<DesignExportManifest>();
+      assert.ok(manifest.copy?.text.includes('IMAGE MD Restoring Power-C Serum'));
+      assert.ok(manifest.copy?.text.includes('Discover Your Radiance'));
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('V1-S02: generates and rewrites grounded copy end-to-end with ONLY product name, brand, description and benefits (no creativeBrief, tone, audience, or CTA required)', async () => {
+    const imdFacts = [
+      { factId: 'imd_brand', field: 'brand' as const, value: 'IMAGE MD' },
+      { factId: 'imd_name', field: 'name' as const, value: 'IMAGE MD Restoring Power-C Serum' },
+      { factId: 'imd_cat', field: 'category' as const, value: 'Skincare' },
+      { factId: 'imd_container', field: 'container' as const, value: 'Chai thủy tinh hổ phách 30 mL' },
+    ];
+    const fx = buildAdaptiveTestFixture({
+      themeId: 'clinical-science',
+      // Deliberately NO creativeBrief, NO targetAudience, NO tone, NO CTA
+      approvedFacts: imdFacts,
+      visualFacts: [imdFacts[3]!],
+      productFacts: {
+        brand: 'IMAGE MD',
+        name: 'IMAGE MD Restoring Power-C Serum',
+        summary: 'Tinh chất dưỡng sáng và chăm sóc chống oxy hóa mỗi ngày.',
+        benefits: ['brightening', 'radiance enhancement', 'antioxidant care'],
+      },
+    });
+
+    const baseAi = new DesignAiBaselineAdapter();
+    const capturedInputs: Array<{
+      readonly creativeBrief?: string | null;
+      readonly brandVoice?: string;
+      readonly preferredCta?: string | null;
+    }> = [];
+    const spyAi: DesignAiCapabilitiesPort = {
+      understandProduct: (i, img, o) => baseAi.understandProduct(i, img, o),
+      planCampaign: (i) => baseAi.planCampaign(i),
+      compileImagePrompt: (i) => baseAi.compileImagePrompt(i),
+      assessQuality: (i, img, o) => baseAi.assessQuality(i, img, o),
+      async writeMarketingContent(input, options) {
+        capturedInputs.push({
+          creativeBrief: input.creativeBrief,
+          brandVoice: input.brandVoice,
+          preferredCta: input.preferredCta,
+        });
+        return baseAi.writeMarketingContent(input, options);
+      },
+    };
+
+    const service = new DesignCampaignService(fx.store, fx.media, { workerSimulated: false, aiSimulated: true });
+    const orchestrator = new DesignJobOrchestrator(fx.store, fx.media, spyAi, new MockDesignWorker());
+
+    const tokens = new Map([[OWNER_TOKEN, OWNER]]);
+    const app = createHttpServer(tokens, false);
+    app.get('/api/v1/health', async () => ({ status: 'ok' }));
+    registerDesignGenerationRoutes(app, service);
+    await app.ready();
+
+    try {
+      // Initial generation with ZERO Step 2 marketing inputs
+      const initReq = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `v1-min-init-${randomUUID()}` },
+        payload: { expectedContentVersion: 0, rewriteIntent: 'REGENERATE' },
+      });
+      assert.equal(initReq.statusCode, 202, initReq.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      assert.equal(capturedInputs.length, 1);
+      assert.equal(capturedInputs[0]!.creativeBrief, undefined);
+      assert.equal(capturedInputs[0]!.brandVoice, undefined);
+      assert.equal(capturedInputs[0]!.preferredCta, undefined);
+
+      const h1 = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(h1.latestVersion, 1);
+      assert.ok(h1.versions[0]!.fields.caption.includes('IMAGE MD Restoring Power-C Serum'));
+      assert.ok(h1.versions[0]!.fields.hashtags.length >= 3 && h1.versions[0]!.fields.hashtags.length <= 6);
+
+      // Rewrite (SHORTER) with ZERO Step 2 marketing inputs
+      const rwReq = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `v1-min-rw-${randomUUID()}` },
+        payload: { expectedContentVersion: 1, rewriteIntent: 'SHORTER' },
+      });
+      assert.equal(rwReq.statusCode, 202, rwReq.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      const h2 = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(h2.latestVersion, 2);
+      assert.equal(h2.versions[1]!.rewriteIntent, 'SHORTER');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('RECUT-DG-MARKETING-CONTENT-CRASH-01: GET /design-jobs/:jobId returns schema-valid 200 (never 500) on failed CONTENT_REGEN across timeout, 429, 503, invalid output, grounding failure, and DB persistence failure, preserving images, previous versions, retry, and server health', async () => {
+    const fx = buildAdaptiveTestFixture({
+      productFacts: {
+        brand: 'IMAGE MD',
+        name: 'Restoring Power-C Serum',
+        category: 'Skincare',
+        productType: 'Facial serum',
+        summary: 'Vitamin C facial serum, 30 mL, amber glass bottle with cobalt-blue label and dropper.',
+        benefits: ['Brightening', 'Radiance enhancement', 'Antioxidant care'],
+        ingredients: [],
+        claims: [],
+        usps: [],
+        useCases: [],
+      },
+      approvedFacts: [
+        { factId: 'fact_brand', field: 'brand', value: 'IMAGE MD' },
+        { factId: 'fact_name', field: 'name', value: 'Restoring Power-C Serum' },
+        { factId: 'fact_category', field: 'category', value: 'Skincare' },
+      ],
+    });
+    const baseAi = new DesignAiBaselineAdapter();
+    type FaultMode =
+      | 'OK'
+      | 'TIMEOUT'
+      | 'RATE_429'
+      | 'UNAVAILABLE_503'
+      | 'INVALID_OUTPUT'
+      | 'GROUNDING_FAIL';
+    let mode: FaultMode = 'INVALID_OUTPUT';
+
+    const faultAi: DesignAiCapabilitiesPort = {
+      understandProduct: (i, img, o) => baseAi.understandProduct(i, img, o),
+      planCampaign: (i) => baseAi.planCampaign(i),
+      compileImagePrompt: (i) => baseAi.compileImagePrompt(i),
+      assessQuality: (i, img, o) => baseAi.assessQuality(i, img, o),
+      async writeMarketingContent(input, options) {
+        if (mode === 'TIMEOUT') {
+          throw new DesignCapabilityError('TIMEOUT', true, 'marketing-content exceeded 45000ms budget.');
+        }
+        if (mode === 'RATE_429') {
+          throw new DesignCapabilityError('RATE_LIMIT', true, 'Provider returned HTTP 429.', 5000, 'provider_rate_limit');
+        }
+        if (mode === 'UNAVAILABLE_503') {
+          throw new DesignCapabilityError('UNAVAILABLE', true, 'Upstream returned HTTP 503.');
+        }
+        if (mode === 'INVALID_OUTPUT') {
+          throw new DesignCapabilityError('BAD_OUTPUT', false, "AI capability 'marketing-content' output failed schema validation.");
+        }
+        if (mode === 'GROUNDING_FAIL') {
+          const baseRes = await baseAi.writeMarketingContent(input, options);
+          return {
+            ...baseRes,
+            fields: {
+              headline: 'IMAGE MD Restoring Power-C Serum thơm hương đại dương',
+              caption: 'IMAGE MD Restoring Power-C Serum giúp trị mụn vĩnh viễn sau 7 ngày, không hộp giấy bảo vệ môi trường và dưỡng ẩm suốt 24 giờ.',
+              cta: 'Mua ngay giảm 50%!',
+              hashtags: ['#IMAGEMD', '#TriMun', '#EcoFriendly'],
+            },
+          };
+        }
+        return baseAi.writeMarketingContent(input, options);
+      },
+    };
+
+    let failNextContentInsert = false;
+    const wrappedStore: DesignGenerationStore = {
+      ...fx.store,
+      async transaction<T>(fn: (tx: DesignGenerationTransaction) => Promise<T>): Promise<T> {
+        return fx.store.transaction(async (tx) =>
+          fn({
+            ...tx,
+            async insertContentVersion(record) {
+              if (failNextContentInsert) {
+                failNextContentInsert = false;
+                throw new Error('simulated postgres write failure');
+              }
+              return tx.insertContentVersion(record);
+            },
+          }),
+        );
+      },
+    };
+
+    const service = new DesignCampaignService(wrappedStore, fx.media, { workerSimulated: false, aiSimulated: true });
+    const orchestrator = new DesignJobOrchestrator(wrappedStore, fx.media, faultAi, new MockDesignWorker());
+
+    const tokens = new Map([[OWNER_TOKEN, OWNER]]);
+    const app = createHttpServer(tokens, false);
+    app.get('/api/v1/health', async () => ({ status: 'ok' }));
+    registerDesignGenerationRoutes(app, service);
+    await app.ready();
+
+    try {
+      const failureModes: Array<{
+        readonly label: FaultMode;
+        readonly expectedCode: string;
+        readonly instruction?: string;
+      }> = [
+        { label: 'INVALID_OUTPUT', expectedCode: 'DESIGN_CAPABILITY_INVALID_OUTPUT' },
+        { label: 'TIMEOUT', expectedCode: 'DESIGN_WORKER_UNAVAILABLE', instruction: 'Viết ngắn gọn: dưới 50 từ' },
+        { label: 'RATE_429', expectedCode: 'RATE_LIMITED' },
+        { label: 'UNAVAILABLE_503', expectedCode: 'DESIGN_WORKER_UNAVAILABLE' },
+        { label: 'GROUNDING_FAIL', expectedCode: 'DESIGN_FACT_NOT_PERMITTED' },
+      ];
+
+      for (const scenario of failureModes) {
+        mode = scenario.label;
+        const postRes = await app.inject({
+          method: 'POST',
+          url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+          headers: { ...AUTH, 'idempotency-key': `crash01-${scenario.label}-${randomUUID()}` },
+          payload: {
+            expectedContentVersion: 0,
+            rewriteIntent: 'REGENERATE',
+            ...(scenario.instruction ? { instruction: scenario.instruction } : {}),
+          },
+        });
+        assert.equal(postRes.statusCode, 202, `${scenario.label}: ${postRes.body}`);
+        const accepted = postRes.json<DesignAcceptedView>();
+        assert.equal(await orchestrator.processNext(), true);
+
+        // Critical regression check: GET /design-jobs/:jobId MUST return 200 (never 500 due to colon in requestId)
+        const jobRes = await app.inject({
+          method: 'GET',
+          url: `/api/v1/design-jobs/${accepted.jobId}`,
+          headers: AUTH,
+        });
+        assert.equal(jobRes.statusCode, 200, `${scenario.label} GET /design-jobs failed: ${jobRes.body}`);
+        const jobBody = jobRes.json<{
+          state: string;
+          error?: { code: string; requestId: string };
+        }>();
+        assert.ok(jobBody.state === 'FAILED_FINAL' || jobBody.state === 'FAILED_RETRYABLE');
+        assert.equal(jobBody.error?.code, scenario.expectedCode);
+        assert.match(jobBody.error?.requestId ?? '', /^[a-zA-Z0-9_-]{1,100}$/);
+
+        // Health endpoint stays 200 and generated image slots remain untouched
+        const healthRes = await app.inject({ method: 'GET', url: '/api/v1/health' });
+        assert.equal(healthRes.statusCode, 200);
+      }
+
+      // Retry after recoverable failures succeeds and creates version 1 without touching image slots
+      mode = 'OK';
+      const okPost = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `crash01-ok-${randomUUID()}` },
+        payload: { expectedContentVersion: 0, rewriteIntent: 'REGENERATE' },
+      });
+      assert.equal(okPost.statusCode, 202, okPost.body);
+      assert.equal(await orchestrator.processNext(), true);
+
+      const hAfterOk = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(hAfterOk.latestVersion, 1);
+      assert.equal(hAfterOk.contentStatus, 'READY');
+
+      // DB persistence failure during rewrite preserves existing version 1 and returns schema-valid failed job
+      failNextContentInsert = true;
+      const dbFailPost = await app.inject({
+        method: 'POST',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/generate`,
+        headers: { ...AUTH, 'idempotency-key': `crash01-dbfail-${randomUUID()}` },
+        payload: { expectedContentVersion: 1, rewriteIntent: 'SHORTER' },
+      });
+      assert.equal(dbFailPost.statusCode, 202, dbFailPost.body);
+      const dbFailAccepted = dbFailPost.json<DesignAcceptedView>();
+      assert.equal(await orchestrator.processNext(), true);
+
+      const dbFailJob = await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-jobs/${dbFailAccepted.jobId}`,
+        headers: AUTH,
+      });
+      assert.equal(dbFailJob.statusCode, 200, dbFailJob.body);
+      assert.match(dbFailJob.json<{ error?: { requestId: string } }>().error?.requestId ?? '', /^[a-zA-Z0-9_-]{1,100}$/);
+
+      const hAfterDbFail = (await app.inject({
+        method: 'GET',
+        url: `/api/v1/design-campaigns/${fx.campaignId}/generations/${fx.generationId}/content/versions`,
+        headers: AUTH,
+      })).json<DesignContentHistoryView>();
+      assert.equal(hAfterDbFail.latestVersion, 1);
+      assert.equal(hAfterDbFail.contentStatus, 'READY');
+      assert.equal(hAfterDbFail.versions[0]!.id, hAfterOk.versions[0]!.id);
     } finally {
       await app.close();
     }

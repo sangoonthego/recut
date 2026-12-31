@@ -26,6 +26,8 @@ const feedback: Record<string, string> = {
   DESIGN_FACT_NOT_PERMITTED: 'Một mục thông tin chưa hợp lệ hoặc chưa đủ bằng chứng. Hãy chỉnh sửa hoặc bỏ qua mục đó rồi xác nhận lại.',
   DESIGN_CONFIRMATION_INCOMPLETE: 'Cần kiểm tra đủ các mục bắt buộc (danh mục phải là Skincare hoặc Cosmetics) trước khi tiếp tục. Thông tin đã chọn vẫn được giữ.',
   DESIGN_REFERENCE_REQUIRED: 'Cần bổ sung ảnh sản phẩm phù hợp cho loại ảnh đã chọn.',
+  MEDIA_LIMIT_REACHED: 'Mỗi sản phẩm có tối đa 10 ảnh. Hãy gỡ bớt ảnh không dùng trước khi tải thêm.',
+  MEDIA_IN_USE: 'Ảnh này đang được dùng trong lịch sử phân tích nên được giữ lại để bảo toàn dữ liệu.',
   DESIGN_FALLBACK_NOT_ACKNOWLEDGED: 'Hãy đánh dấu xác nhận phương án ảnh thay thế trước khi tạo bộ ảnh.',
   DESIGN_WORKER_OUTCOME_UNKNOWN: 'Chưa xác định được kết quả xử lý của bộ ảnh. Dữ liệu dự án vẫn an toàn — hãy liên hệ người vận hành kiểm tra trước khi tạo lại.',
   DESIGN_BUDGET_EXHAUSTED: 'Đã hết lượt xử lý AI dành cho tác vụ này. Dữ liệu chiến dịch của bạn vẫn được giữ.',

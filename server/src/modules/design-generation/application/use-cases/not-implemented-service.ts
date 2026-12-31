@@ -50,6 +50,10 @@ export class NotImplementedDesignGenerationService implements DesignGenerationSe
     return notImplemented('readDesignAdaptiveGenerationExecution');
   }
 
+  async previewDesignAdaptiveAssetRefinement(): ReturnType<DesignGenerationService['previewDesignAdaptiveAssetRefinement']> {
+    return notImplemented('previewDesignAdaptiveAssetRefinement');
+  }
+
   async refineDesignAdaptiveAsset(): ReturnType<DesignGenerationService['refineDesignAdaptiveAsset']> {
     return notImplemented('refineDesignAdaptiveAsset');
   }
@@ -60,6 +64,10 @@ export class NotImplementedDesignGenerationService implements DesignGenerationSe
 
   async readDesignProductIntelligence(): ReturnType<DesignGenerationService['readDesignProductIntelligence']> {
     return notImplemented('readDesignProductIntelligence');
+  }
+
+  async readDesignConfirmedProductIntelligence(): ReturnType<DesignGenerationService['readDesignConfirmedProductIntelligence']> {
+    return notImplemented('readDesignConfirmedProductIntelligence');
   }
 
   async updateDesignDraft(): ReturnType<DesignGenerationService['updateDesignDraft']> {

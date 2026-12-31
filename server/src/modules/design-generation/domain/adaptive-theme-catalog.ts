@@ -28,6 +28,10 @@ export interface AdaptiveThemeMetadata {
   readonly lightingCharacteristics: readonly string[];
   readonly compositionGuidance: readonly string[];
   readonly safetyRules: readonly string[];
+  readonly viSceneMaterials?: readonly string[];
+  readonly viLightingCharacteristics?: readonly string[];
+  readonly viCompositionGuidance?: readonly string[];
+  readonly viSafetyRules?: readonly string[];
 }
 
 export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThemeMetadata>> = {
@@ -52,6 +56,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     safetyRules: [
       'Botanical elements are decorative mood motifs only; never imply they are ingredients inside the product unless verified in approved facts.',
     ],
+    viSceneMaterials: ['vải lanh tự nhiên', 'tường vữa ánh nắng ấm', 'gỗ tự nhiên điêu khắc', 'cành thực vật khô tinh tế'],
+    viLightingCharacteristics: ['ánh nắng ban mai định hướng dịu nhẹ', 'bóng lá tự nhiên sắc nét', 'ánh sáng phụ ấm mềm'],
+    viCompositionGuidance: ['khoảng thở biên tập tinh tế', 'bố cục tĩnh vật bất đối xứng cân bằng', 'nhịp điệu dọc tự nhiên'],
+    viSafetyRules: [
+      'Các chi tiết thực vật chỉ mang tính trang trí bối cảnh; tuyệt đối không ngụ ý là thành phần bên trong sản phẩm trừ khi đã được xác nhận.',
+    ],
   },
   'sculptural-luxury': {
     themeId: 'sculptural-luxury',
@@ -73,6 +83,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     compositionGuidance: ['monumental hero framing', 'sweeping fabric movement', 'clean tonal luxury backdrop'],
     safetyRules: [
       'Luxury stone and metallic accents are environmental styling only; never alter the actual product bottle material or cap finish.',
+    ],
+    viSceneMaterials: ['nếp lụa satin champagne mềm mại', 'đá khoáng travertine lì', 'kim loại phay xước tông champagne', 'da lộn mềm'],
+    viLightingCharacteristics: ['đèn studio chính định hướng có kiểm soát', 'ánh phản chiếu mượt trên nếp lụa', 'độ chuyển bóng đổ mịn như nhung'],
+    viCompositionGuidance: ['khung hình chủ thể bề thế', 'chuyển động dải lụa mềm uyển chuyển', 'phông nền cao cấp đồng điệu sắc độ'],
+    viSafetyRules: [
+      'Đá cao cấp và chi tiết ánh kim chỉ dùng cho bối cảnh; tuyệt đối không làm thay đổi chất liệu chai hoặc bề mặt nắp thật của sản phẩm.',
     ],
   },
   'optical-art': {
@@ -96,6 +112,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     safetyRules: [
       'Optical refraction must frame the surroundings without distorting, blurring, or duplicating the referenced product silhouette or label text.',
     ],
+    viSceneMaterials: ['thấu kính thủy tinh lồi quang học', 'viền crôm bóng', 'bục acrylic đen obsidian', 'cạnh thủy tinh lăng kính'],
+    viLightingCharacteristics: ['ánh sáng viền tương phản cao', 'điểm nhấn tán sắc ánh sáng tinh tế', 'kiểm soát ánh sáng nền tối chuyên sâu'],
+    viCompositionGuidance: ['chiều sâu hình học nhiều lớp', 'đường chéo tạo lực hút sắc nét', 'điểm hội tụ làm rõ nhãn sản phẩm'],
+    viSafetyRules: [
+      'Hiệu ứng khúc xạ quang học chỉ bao quanh bối cảnh; tuyệt đối không làm méo, mờ hoặc nhân đôi hình dáng chai hay chữ trên nhãn sản phẩm.',
+    ],
   },
   'abstract-liquid': {
     themeId: 'abstract-liquid',
@@ -117,6 +139,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     compositionGuidance: ['sweeping horizontal fluid motion', 'layered macro depth', 'weightless energetic framing'],
     safetyRules: [
       'Environmental liquid ribbons and droplets are decorative studio water or lighting effects only; never depict unverified product formulation color or texture unless explicitly verified.',
+    ],
+    viSceneMaterials: ['dải nước trang trí bóng mượt', 'bề mặt gợn sóng thủy tinh trong mờ', 'giọt nước trong suốt lơ lửng', 'thủy tinh màu ngà ấm'],
+    viLightingCharacteristics: ['ánh sáng ngược tông vàng rực rỡ', 'điểm sáng phản chiếu độ bóng cao', 'ánh phát sáng chất lỏng trong mờ'],
+    viCompositionGuidance: ['chuyển động chất lỏng ngang mềm mại', 'chiều sâu cận cảnh nhiều lớp', 'khung hình nhẹ nhàng giàu năng lượng'],
+    viSafetyRules: [
+      'Các dải chất lỏng và giọt nước xung quanh chỉ là hiệu ứng nước và ánh sáng trang trí trong studio; không mô tả màu sắc hay kết cấu tinh chất chưa được xác nhận.',
     ],
   },
   'clinical-science': {
@@ -140,6 +168,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     safetyRules: [
       'Laboratory glassware is aesthetic styling only; never depict fabricated clinical trial numbers, medical symbols, or unverified efficacy claims.',
     ],
+    viSceneMaterials: ['thủy tinh phòng thí nghiệm borosilicate', 'bề mặt acrylic phản chiếu sạch', 'lăng kính nước trong tối giản', 'bục trắng lì phong cách phòng lab'],
+    viLightingCharacteristics: ['ánh sáng ban ngày đồng đều sắc nét', 'viền sáng phản chiếu rõ trên cạnh thủy tinh', 'phản chiếu mặt gương được kiểm soát'],
+    viCompositionGuidance: ['hình học đối xứng cân bằng', 'đường chân trời gọn gàng chuẩn xác', 'tập trung tối đa vào sản phẩm không rối nền'],
+    viSafetyRules: [
+      'Dụng cụ thủy tinh phòng lab chỉ mang tính thẩm mỹ; tuyệt đối không hiển thị số liệu thử nghiệm lâm sàng bịa đặt, biểu tượng y tế hay công dụng chưa xác nhận.',
+    ],
   },
   'modern-bold': {
     themeId: 'modern-bold',
@@ -161,6 +195,12 @@ export const ADAPTIVE_THEME_CATALOG: Readonly<Record<DesignThemeId, AdaptiveThem
     compositionGuidance: ['architectural framing arches', 'dynamic stepped geometry', 'high-contrast color blocking keeping product legible'],
     safetyRules: [
       'Color-blocked backdrops and lighting gels must preserve true product label colors and never tint or obscure the product packaging identity.',
+    ],
+    viSceneMaterials: ['vữa kiến trúc sơn lì', 'vòm hình học giật cấp', 'phông nền studio chia mảng màu gọn gàng'],
+    viLightingCharacteristics: ['đèn softbox studio định hướng nổi khối', 'đường bóng đổ đồ họa sắc nét', 'viền sáng nổi bật rực rỡ'],
+    viCompositionGuidance: ['khung vòm kiến trúc tôn chủ thể', 'hình học giật cấp năng động', 'mảng màu tương phản cao nhưng vẫn giữ chữ nhãn rõ ràng'],
+    viSafetyRules: [
+      'Phông nền mảng màu và ánh sáng màu phải giữ nguyên màu sắc thật của nhãn sản phẩm, tuyệt đối không làm ám màu hoặc che mờ nhận diện bao bì.',
     ],
   },
 };

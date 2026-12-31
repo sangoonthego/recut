@@ -25,6 +25,7 @@ import {
   PRODUCT_FACT_LABELS,
   VISUAL_DNA_GROUP_LABELS,
   extractUniqueEvidenceMediaIds,
+  formatCelrAttributeLabel,
   type DerivedInspectorSelection,
   type DesignFactFieldKey,
   type DesignFactItemDto,
@@ -376,7 +377,11 @@ export function ProductEvidenceInspector({
           <div data-testid="inspector-visual-dna-state" className="space-y-3">
             <div className="rounded-lg border border-border/70 bg-background/50 p-2.5">
               <span className="block text-[11px] font-medium text-muted-foreground">
-                {VISUAL_DNA_GROUP_LABELS[selectedVisualObservation.group]} · {selectedVisualObservation.attribute}
+                {VISUAL_DNA_GROUP_LABELS[selectedVisualObservation.group]} ·{' '}
+                {formatCelrAttributeLabel(
+                  selectedVisualObservation.attribute,
+                  VISUAL_DNA_GROUP_LABELS[selectedVisualObservation.group] ?? 'Đặc điểm sản phẩm',
+                )}
               </span>
               <p
                 data-testid="inspector-selected-value"
@@ -437,7 +442,7 @@ export function ProductEvidenceInspector({
                       >
                         <p className="break-words text-foreground">{entry.observation}</p>
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          Nguồn: {refById.get(entry.mediaId)?.originalFilename || entry.mediaId}
+                          Nguồn: {refById.get(entry.mediaId)?.originalFilename || 'Ảnh tham chiếu'}
                         </p>
                       </li>
                     ),
@@ -520,7 +525,11 @@ export function ProductEvidenceInspector({
                     className="rounded-lg border border-border/70 bg-background/50 p-2.5 text-xs"
                   >
                     <span className="block text-[10px] font-medium text-muted-foreground">
-                      {VISUAL_DNA_GROUP_LABELS[obs.group]} · {obs.attribute}
+                      {VISUAL_DNA_GROUP_LABELS[obs.group]} ·{' '}
+                      {formatCelrAttributeLabel(
+                        obs.attribute,
+                        VISUAL_DNA_GROUP_LABELS[obs.group] ?? 'Đặc điểm sản phẩm',
+                      )}
                     </span>
                     <p className="mt-0.5 break-words text-foreground">{obs.value}</p>
                   </li>

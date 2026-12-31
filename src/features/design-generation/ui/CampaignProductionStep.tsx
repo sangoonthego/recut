@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Download,
+  Eye,
   FileJson,
   FileText,
   Images,
@@ -60,6 +61,7 @@ import {
 } from '../services/export-service';
 import { useStudio as useDesignGenerationStore } from '../store/studio-context';
 import { CampaignImageLightbox } from './CampaignImageLightbox';
+import { CreativeGenerationPlaceholder } from './CreativeGenerationPlaceholder';
 import { SocialPostPreview } from './SocialPostPreview';
 
 import { LiveExportDialog, LiveImageReview, type DeliveryActions } from './LiveDeliveryControls';
@@ -84,6 +86,7 @@ export interface CampaignProductionStepProps {
   exportDialogOpen: boolean;
   onExportDialogOpenChange: (open: boolean) => void;
   onBackToDirection: () => void;
+  onViewProductProfile?: () => void;
   liveMode?: CampaignProductionStepLiveMode;
 }
 
@@ -176,6 +179,7 @@ export function CampaignProductionStep({
   exportDialogOpen,
   onExportDialogOpenChange,
   onBackToDirection,
+  onViewProductProfile,
   liveMode,
 }: CampaignProductionStepProps) {
   const customCampaignTitle = useDesignGenerationStore((s) => s.customCampaignTitle);
@@ -539,6 +543,20 @@ export function CampaignProductionStep({
                 {snapshot.dimensions.width} × {snapshot.dimensions.height} px
               </span>
             </div>
+
+            {onViewProductProfile && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="step3-open-profile-viewer"
+                onClick={onViewProductProfile}
+                className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Xem hồ sơ sản phẩm
+              </Button>
+            )}
           </div>
 
           {/* Derived Generation Status & Progress */}
@@ -695,15 +713,12 @@ export function CampaignProductionStep({
                           <img
                             src={asset.imageUrl}
                             alt={`${asset.title} — ${snapshot.product.name}`}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] recut-artwork-reveal"
                           />
                         ) : asset.status === 'completed' ? (
-                          <div className="flex h-full items-center justify-center text-xs" role="status">Đang tải ảnh…</div>
+                          <CreativeGenerationPlaceholder status="loading-result" compact />
                         ) : asset.status === 'generating' ? (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                            <Loader2 className="h-6 w-6 animate-spin text-foreground" />
-                            <span className="text-xs font-medium">Đang tạo ảnh…</span>
-                          </div>
+                          <CreativeGenerationPlaceholder status="generating" compact />
                         ) : asset.status === 'failed' ? (
                           <div
                             data-testid={`gallery-failed-state-${asset.roleId}`}
@@ -714,15 +729,15 @@ export function CampaignProductionStep({
                               Tạo ảnh thất bại
                             </span>
                           </div>
+                        ) : asset.status === 'queued' ? (
+                          <CreativeGenerationPlaceholder status="queued" compact />
                         ) : (
                           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
                             <Clock className="h-6 w-6" />
                             <span className="text-xs">
                               {asset.status === 'cancelled'
                                 ? 'Đã hủy'
-                                : asset.status === 'queued'
-                                  ? 'Đang chờ'
-                                  : 'Chưa bắt đầu'}
+                                : 'Chưa bắt đầu'}
                             </span>
                           </div>
                         )}

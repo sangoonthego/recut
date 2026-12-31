@@ -15,6 +15,15 @@ import {
   type RefinementApplicabilityStatus,
 } from './evidence-conditioned-compiler';
 import {
+  FEEDBACK_CATEGORY_LABELS_VI,
+  FEEDBACK_EXECUTION_DISCLOSURE_VI,
+  interpretUserFeedbackForRegeneration,
+  type FeedbackDefectCategory,
+  type FeedbackPackagingState,
+  type FeedbackRejectionCode,
+  type StructuredFeedbackCorrection,
+} from './feedback-correction';
+import {
   ADAPTIVE_MAX_IMAGE_COUNT,
   ADAPTIVE_MIN_IMAGE_COUNT,
 } from './adaptive-configuration';
@@ -42,7 +51,21 @@ export const TARGETED_REGENERATION_PROVENANCE_VERSION = 'targeted-regeneration-p
 export type TargetedRegenerationIntent =
   | 'ANATOMY_REFINEMENT'
   | 'PRODUCT_FIDELITY_REFINEMENT'
+  | 'FEEDBACK_GUIDED_CORRECTION'
   | 'SAME_CONCEPT_VARIATION';
+
+export type TargetedRegenerationSeedPolicy =
+  | 'LOCKED_TO_SOURCE_VERSION'
+  | 'NEW_VARIATION_SEED';
+
+export interface EffectiveRegenerationConfig {
+  readonly aspectRatio: DesignAspectRatio;
+  readonly width: number;
+  readonly height: number;
+  readonly seed: number;
+  readonly referenceBindingCount: number;
+  readonly workerProfileId: string | null;
+}
 
 export interface TargetedRegenerationPlan {
   readonly schemaVersion: typeof TARGETED_REGENERATION_PROVENANCE_VERSION;
@@ -57,10 +80,31 @@ export interface TargetedRegenerationPlan {
   readonly compiledPromptBytes: number;
   readonly originalSeed: number;
   readonly seed: number;
+  readonly seedPolicy: TargetedRegenerationSeedPolicy;
   readonly sourceObservationIds: readonly string[];
   readonly sourceFactIds: readonly string[];
   readonly userReportedIssue: string | null;
+  readonly feedbackCategory: FeedbackDefectCategory | null;
+  readonly appliedFeedbackCorrection: StructuredFeedbackCorrection | null;
+  readonly effectiveGenerationConfig?: EffectiveRegenerationConfig;
   readonly proposedChangeSummary: string;
+}
+
+export interface FeedbackGuidedRegenerationPreview {
+  readonly supported: boolean;
+  readonly rejectionCode: FeedbackRejectionCode | 'PROMPT_BYTE_BUDGET_EXCEEDED' | null;
+  readonly rejectionReason: string | null;
+  readonly defectCategory: FeedbackDefectCategory | null;
+  readonly defectCategoryLabelVi: string | null;
+  readonly interpretedSummaryVi: string | null;
+  readonly packagingStatePreserved: FeedbackPackagingState | null;
+  readonly seedPolicy: TargetedRegenerationSeedPolicy;
+  readonly effectiveSeed: number;
+  readonly originalPromptHash: string;
+  readonly compiledPromptHash: string | null;
+  readonly promptBytes: number | null;
+  readonly maxPromptBytes: number;
+  readonly executionDisclosure: string;
 }
 
 export interface AdaptiveRefinementOption {
@@ -107,6 +151,16 @@ export function evaluateAdaptiveRefinementOptions(input: {
 
   return [
     {
+      intent: 'FEEDBACK_GUIDED_CORRECTION',
+      supported: true,
+      applicabilityStatus: 'APPLICABLE',
+      label: 'Khắc phục vấn đề cụ thể',
+      proposedChangeSummary:
+        'Phân tích mô tả lỗi cụ thể của bạn thành điều chỉnh prompt có kiểm soát, giữ nguyên seed, bối cảnh và ảnh sản phẩm gốc.',
+      reason:
+        'Hỗ trợ các nhóm lỗi đã kiểm chứng: dư nắp/ống dropper, sai số lượng sản phẩm, sai màu/chất liệu, tư thế tay, nhãn bị che/méo, hoặc vật thể thừa ở nền.',
+    },
+    {
       intent: 'ANATOMY_REFINEMENT',
       supported: sirSupported,
       applicabilityStatus: sir.sirApplicability.status,
@@ -142,6 +196,110 @@ export function evaluateAdaptiveRefinementOptions(input: {
   ];
 }
 
+export function previewFeedbackGuidedRegeneration(input: {
+  readonly imageSnap: AdaptiveExecutionImageSnapshot;
+  readonly approvedProfileVersion: number;
+  readonly evidenceAttributes: readonly EvidenceAttributeInput[];
+  readonly userReportedIssue: string | null | undefined;
+  readonly sourceBasePrompt?: string;
+  readonly sourceBasePromptHash?: string;
+  readonly sourceCompilerVersion?: string;
+  readonly sourceEffectiveSeed?: number;
+  readonly maxPromptBytes?: number;
+}): FeedbackGuidedRegenerationPreview {
+  const maxPromptBytes = input.maxPromptBytes ?? VERIFIED_FLUX_WORKER_LIMITS.maxPromptBytes;
+  const basePrompt = input.sourceBasePrompt ?? input.imageSnap.compiledPrompt;
+  const originalPromptHash = input.sourceBasePromptHash ?? sha256Hex(basePrompt);
+  const effectiveSeed = input.sourceEffectiveSeed ?? input.imageSnap.generationSettings.seed;
+
+  const interpreted = interpretUserFeedbackForRegeneration({
+    userReportedIssue: input.userReportedIssue,
+    basePrompt,
+    subjectType: input.imageSnap.subjectType,
+    concept: input.imageSnap.concept,
+    creativeIntent: input.imageSnap.creativeIntent,
+    evidenceAttributes: input.evidenceAttributes,
+  });
+
+  if (!interpreted.ok) {
+    return {
+      supported: false,
+      rejectionCode: interpreted.code,
+      rejectionReason: interpreted.messageVi,
+      defectCategory: interpreted.matchedCategories.length === 1 ? interpreted.matchedCategories[0]! : null,
+      defectCategoryLabelVi:
+        interpreted.matchedCategories.length === 1
+          ? FEEDBACK_CATEGORY_LABELS_VI[interpreted.matchedCategories[0]!]
+          : null,
+      interpretedSummaryVi: null,
+      packagingStatePreserved: null,
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+      effectiveSeed,
+      originalPromptHash,
+      compiledPromptHash: null,
+      promptBytes: null,
+      maxPromptBytes,
+      executionDisclosure: FEEDBACK_EXECUTION_DISCLOSURE_VI,
+    };
+  }
+
+  const compiled = compileEvidenceConditionedPrompt({
+    interventionMode: 'FEEDBACK_GUIDED_ONLY',
+    basePrompt,
+    baseCompilerVersion: input.sourceCompilerVersion,
+    imagePlanId: input.imageSnap.imagePlanId,
+    subjectType: input.imageSnap.subjectType,
+    concept: input.imageSnap.concept,
+    creativeIntent: input.imageSnap.creativeIntent,
+    approvedProfileVersion: input.approvedProfileVersion,
+    evidenceAttributes: input.evidenceAttributes,
+    feedbackCorrection: interpreted.correction,
+    maxPromptBytes,
+  });
+
+  if (!compiled.ok || !compiled.appliedInterventions.includes('FEEDBACK')) {
+    return {
+      supported: false,
+      rejectionCode:
+        compiled.errorCode === 'PROMPT_BYTE_BUDGET_EXCEEDED'
+          ? 'PROMPT_BYTE_BUDGET_EXCEEDED'
+          : 'CONFLICTS_WITH_CONCEPT',
+      rejectionReason:
+        compiled.errorCode === 'PROMPT_BYTE_BUDGET_EXCEEDED'
+          ? `Hướng dẫn hiệu chỉnh vượt quá giới hạn dung lượng prompt (${compiled.promptBytes}/${maxPromptBytes} byte UTF-8); hệ thống không thể tự ý cắt bỏ ràng buộc bảo toàn sản phẩm.`
+          : (compiled.fallbackReason ?? 'Không thể biên dịch hướng dẫn hiệu chỉnh phù hợp với ràng buộc sản phẩm.'),
+      defectCategory: interpreted.correction.category,
+      defectCategoryLabelVi: FEEDBACK_CATEGORY_LABELS_VI[interpreted.correction.category],
+      interpretedSummaryVi: null,
+      packagingStatePreserved: interpreted.correction.packagingStatePreserved,
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+      effectiveSeed,
+      originalPromptHash,
+      compiledPromptHash: null,
+      promptBytes: compiled.promptBytes,
+      maxPromptBytes,
+      executionDisclosure: FEEDBACK_EXECUTION_DISCLOSURE_VI,
+    };
+  }
+
+  return {
+    supported: true,
+    rejectionCode: null,
+    rejectionReason: null,
+    defectCategory: interpreted.correction.category,
+    defectCategoryLabelVi: FEEDBACK_CATEGORY_LABELS_VI[interpreted.correction.category],
+    interpretedSummaryVi: interpreted.correction.summaryVi,
+    packagingStatePreserved: interpreted.correction.packagingStatePreserved,
+    seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+    effectiveSeed,
+    originalPromptHash: compiled.originalPromptHash,
+    compiledPromptHash: compiled.refinedPromptHash,
+    promptBytes: compiled.promptBytes,
+    maxPromptBytes,
+    executionDisclosure: FEEDBACK_EXECUTION_DISCLOSURE_VI,
+  };
+}
+
 export function buildTargetedRegenerationPlan(input: {
   readonly imageSnap: AdaptiveExecutionImageSnapshot;
   readonly refinementIntent: TargetedRegenerationIntent;
@@ -150,10 +308,27 @@ export function buildTargetedRegenerationPlan(input: {
   readonly evidenceAttributes: readonly EvidenceAttributeInput[];
   readonly existingAttemptSeeds: readonly number[];
   readonly userReportedIssue?: string | null;
+  readonly sourceBasePrompt?: string;
+  readonly sourceBasePromptHash?: string;
+  readonly sourceCompilerVersion?: string;
+  readonly sourceEffectiveSeed?: number;
+  readonly workerProfileId?: string | null;
   readonly maxPromptBytes?: number;
 }): { readonly plan: TargetedRegenerationPlan; readonly compileResult: EvidenceConditionedCompileResult | null } {
-  const originalSeed = input.imageSnap.generationSettings.seed;
+  const basePrompt = input.sourceBasePrompt ?? input.imageSnap.compiledPrompt;
+  const basePromptHash = input.sourceBasePromptHash ?? sha256Hex(basePrompt);
+  const basePromptBytes = Buffer.byteLength(basePrompt, 'utf8');
+  const baseCompilerVersion = input.sourceCompilerVersion ?? 'design-image-compiler.v3.1-bilingual';
+  const originalSeed = input.sourceEffectiveSeed ?? input.imageSnap.generationSettings.seed;
   const trimmedIssue = input.userReportedIssue?.trim() || null;
+  const buildEffectiveConfig = (seed: number): EffectiveRegenerationConfig => ({
+    aspectRatio: input.imageSnap.generationSettings.aspectRatio,
+    width: input.imageSnap.generationSettings.width,
+    height: input.imageSnap.generationSettings.height,
+    seed,
+    referenceBindingCount: input.imageSnap.referenceBindings.length,
+    workerProfileId: input.workerProfileId ?? null,
+  });
 
   if (input.refinementIntent === 'SAME_CONCEPT_VARIATION') {
     const usedSeeds = new Set<number>([originalSeed, ...input.existingAttemptSeeds]);
@@ -167,19 +342,104 @@ export function buildTargetedRegenerationPlan(input: {
         schemaVersion: TARGETED_REGENERATION_PROVENANCE_VERSION,
         refinementIntent: 'SAME_CONCEPT_VARIATION',
         interventionMode: 'BASELINE_V3_1',
-        compilerVersion: 'design-image-compiler.v3.1-bilingual',
+        compilerVersion: baseCompilerVersion,
         applicabilityStatus: 'APPLICABLE',
         sourceVersionId: input.sourceVersionId,
-        originalPromptHash: input.imageSnap.compiledPromptHash,
-        compiledPrompt: input.imageSnap.compiledPrompt,
-        compiledPromptHash: input.imageSnap.compiledPromptHash,
-        compiledPromptBytes: input.imageSnap.compiledPromptBytes,
+        originalPromptHash: basePromptHash,
+        compiledPrompt: basePrompt,
+        compiledPromptHash: basePromptHash,
+        compiledPromptBytes: basePromptBytes,
         originalSeed,
         seed: candidateSeed,
+        seedPolicy: 'NEW_VARIATION_SEED',
         sourceObservationIds: [],
         sourceFactIds: [],
         userReportedIssue: trimmedIssue,
+        feedbackCategory: null,
+        appliedFeedbackCorrection: null,
+        effectiveGenerationConfig: buildEffectiveConfig(candidateSeed),
         proposedChangeSummary: 'Giữ nguyên prompt đã xác nhận; chỉ thay đổi seed để tạo biến thể cùng ý tưởng.',
+      },
+    };
+  }
+
+  if (input.refinementIntent === 'FEEDBACK_GUIDED_CORRECTION') {
+    const interpreted = interpretUserFeedbackForRegeneration({
+      userReportedIssue: trimmedIssue,
+      basePrompt,
+      subjectType: input.imageSnap.subjectType,
+      concept: input.imageSnap.concept,
+      creativeIntent: input.imageSnap.creativeIntent,
+      evidenceAttributes: input.evidenceAttributes,
+    });
+    if (!interpreted.ok) {
+      throw new DesignDomainError(
+        'VALIDATION_ERROR',
+        interpreted.messageVi,
+        false,
+        {
+          refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+          feedbackRejectionCode: interpreted.code,
+          matchedCategories: interpreted.matchedCategories,
+          suggestedAlternative: 'SAME_CONCEPT_VARIATION',
+        },
+      );
+    }
+
+    const compiled = compileEvidenceConditionedPrompt({
+      interventionMode: 'FEEDBACK_GUIDED_ONLY',
+      basePrompt,
+      baseCompilerVersion,
+      imagePlanId: input.imageSnap.imagePlanId,
+      subjectType: input.imageSnap.subjectType,
+      concept: input.imageSnap.concept,
+      creativeIntent: input.imageSnap.creativeIntent,
+      approvedProfileVersion: input.approvedProfileVersion,
+      evidenceAttributes: input.evidenceAttributes,
+      feedbackCorrection: interpreted.correction,
+      maxPromptBytes: input.maxPromptBytes,
+    });
+
+    if (!compiled.ok || !compiled.appliedInterventions.includes('FEEDBACK')) {
+      throw new DesignDomainError(
+        'VALIDATION_ERROR',
+        compiled.errorCode === 'PROMPT_BYTE_BUDGET_EXCEEDED'
+          ? `Hướng dẫn hiệu chỉnh vượt quá giới hạn dung lượng prompt (${compiled.promptBytes}/${compiled.maxPromptBytes} byte UTF-8); hệ thống không tự ý cắt bỏ ràng buộc bảo toàn sản phẩm.`
+          : (compiled.fallbackReason ?? 'Không thể biên dịch hướng dẫn hiệu chỉnh phù hợp với ràng buộc sản phẩm.'),
+        false,
+        {
+          refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+          errorCode: compiled.errorCode,
+          promptBytes: compiled.promptBytes,
+          maxPromptBytes: compiled.maxPromptBytes,
+          suggestedAlternative: 'SAME_CONCEPT_VARIATION',
+        },
+      );
+    }
+
+    return {
+      compileResult: compiled,
+      plan: {
+        schemaVersion: TARGETED_REGENERATION_PROVENANCE_VERSION,
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        interventionMode: 'FEEDBACK_GUIDED_ONLY',
+        compilerVersion: compiled.compilerVersion,
+        applicabilityStatus: 'APPLICABLE',
+        sourceVersionId: input.sourceVersionId,
+        originalPromptHash: compiled.originalPromptHash,
+        compiledPrompt: compiled.refinedPrompt,
+        compiledPromptHash: compiled.refinedPromptHash,
+        compiledPromptBytes: compiled.promptBytes,
+        originalSeed,
+        seed: originalSeed,
+        seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+        sourceObservationIds: compiled.sourceObservationIds,
+        sourceFactIds: compiled.sourceFactIds,
+        userReportedIssue: trimmedIssue,
+        feedbackCategory: interpreted.correction.category,
+        appliedFeedbackCorrection: interpreted.correction,
+        effectiveGenerationConfig: buildEffectiveConfig(originalSeed),
+        proposedChangeSummary: interpreted.correction.summaryVi,
       },
     };
   }
@@ -191,7 +451,8 @@ export function buildTargetedRegenerationPlan(input: {
 
   const compiled = compileEvidenceConditionedPrompt({
     interventionMode: mode,
-    basePrompt: input.imageSnap.compiledPrompt,
+    basePrompt,
+    baseCompilerVersion,
     imagePlanId: input.imageSnap.imagePlanId,
     subjectType: input.imageSnap.subjectType,
     concept: input.imageSnap.concept,
@@ -236,9 +497,13 @@ export function buildTargetedRegenerationPlan(input: {
       compiledPromptBytes: compiled.promptBytes,
       originalSeed,
       seed: originalSeed,
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
       sourceObservationIds: compiled.sourceObservationIds,
       sourceFactIds: compiled.sourceFactIds,
       userReportedIssue: trimmedIssue,
+      feedbackCategory: null,
+      appliedFeedbackCorrection: null,
+      effectiveGenerationConfig: buildEffectiveConfig(originalSeed),
       proposedChangeSummary:
         input.refinementIntent === 'ANATOMY_REFINEMENT'
           ? 'Chuẩn hóa mô tả tương tác hai tay có cấu trúc và giữ nguyên seed gốc.'

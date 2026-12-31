@@ -12,7 +12,13 @@ import type {
   DesignProductIntelligenceDto,
 } from '@/api/design-generation';
 import { LiveFactReview } from '@/features/design-generation/ui/LiveFactReview';
-import { computeReviewProgress } from '@/features/design-generation/ui/review/product-review-model';
+import {
+  CELR_ATTRIBUTE_DISPLAY_LABELS,
+  computeReviewProgress,
+  formatCelrAttributeLabel,
+  formatCelrEvidenceText,
+  resolveTechnicalAttributeKey,
+} from '@/features/design-generation/ui/review/product-review-model';
 
 const NOW = '2026-12-20T16:30:00.000Z';
 
@@ -418,8 +424,12 @@ describe('RECUT-DG-STEP1-PRODUCT-INTELLIGENCE-V2-03 — Four-Layer Review UI (UI
     expect(screen.getByTestId('attribute-group-fidelity')).toBeInTheDocument();
     expect(screen.getByTestId('attribute-group-photography')).toBeInTheDocument();
 
-    // PU05: Unknown attributes render honestly and do not block mandatory confirmation progress
-    expect(screen.getByTestId('visual-dna-unknowns')).toHaveTextContent('liquid_color, product_texture');
+    // PU05: Unknown attributes render localized Vietnamese labels honestly and do not block mandatory confirmation progress
+    expect(screen.getByTestId('visual-dna-unknowns')).toHaveTextContent(
+      'Màu dung dịch bên trong, Kết cấu sản phẩm',
+    );
+    expect(screen.getByTestId('visual-dna-unknowns').textContent ?? '').not.toContain('liquid_color');
+    expect(screen.getByTestId('visual-dna-unknowns').textContent ?? '').not.toContain('product_texture');
     expect(screen.getByTestId('product-review-progress')).toHaveTextContent('3/3 mục');
 
     // PU06 + PU07: Evidence Inspector resolves CELR observation dependency and flags stale derived item on correction
@@ -433,5 +443,281 @@ describe('RECUT-DG-STEP1-PRODUCT-INTELLIGENCE-V2-03 — Four-Layer Review UI (UI
       'data-consistency',
       'STALE_DUE_TO_CORRECTION',
     );
+    // Internal observation IDs (o1, o3) are replaced with human-readable labels in both row and inspector
+    expect(screen.getByTestId('fidelity-locked-row-f1').textContent ?? '').not.toMatch(/\bo[13]\b/);
+    expect(inspector.textContent ?? '').not.toMatch(/\bo[13]\b/);
+  });
+
+  it('RECUT-DG-CELR-LOCALIZATION-02: localizes all Step 1 Review Panel CELR labels, replaces/omits internal observation IDs (o2, o4, o5, o9), and preserves selection, dismissal, confirmation & evidence linkage', () => {
+    // 1. Verify centralized registry & helpers directly
+    expect(CELR_ATTRIBUTE_DISPLAY_LABELS.container_color).toBe('Màu sắc thân chai');
+    expect(CELR_ATTRIBUTE_DISPLAY_LABELS.cap_applicator).toBe('Nắp chai và dụng cụ lấy sản phẩm');
+    expect(CELR_ATTRIBUTE_DISPLAY_LABELS.label_text).toBe('Nội dung trên nhãn');
+    expect(CELR_ATTRIBUTE_DISPLAY_LABELS.color_palette).toBe('Bảng màu sản phẩm');
+    expect(formatCelrAttributeLabel('color_palette')).toBe('Bảng màu sản phẩm');
+    expect(resolveTechnicalAttributeKey('unknown_raw_key', 'Thuộc tính sản phẩm')).toBe('Thuộc tính sản phẩm');
+    expect(formatCelrAttributeLabel('viscosity', 'Đặc trưng cần bảo toàn')).toBe('Đặc trưng cần bảo toàn');
+
+    const rawCelrIntelligence: DesignProductIntelligenceDto = {
+      schemaVersion: 'product-intelligence.v2',
+      campaignId: 'camp_loc_02',
+      analysisId: 'an_v2_ui_1',
+      productIdentity: {
+        consistency: 'MATCH',
+        consistencyNote: 'Nhãn ảnh khớp với IMAGE MD Restoring Power-C Serum.',
+        visibleLabelText: 'IMAGE MD RESTORING POWER-C SERUM',
+        visibleVolume: '30 mL',
+        unknownFields: ['opacity'],
+      },
+      visualDna: {
+        observations: [
+          {
+            id: 'o2',
+            group: 'color_identity',
+            attribute: 'container_color',
+            value: 'Thân chai thủy tinh màu nâu hổ phách đậm.',
+            status: 'OBSERVED',
+            linkedFactId: 'fact_container',
+            evidence: [{ mediaId: 'med_1', observation: 'Màu thủy tinh nâu hổ phách rõ nét.' }],
+          },
+          {
+            id: 'o4',
+            group: 'packaging_anatomy',
+            attribute: 'cap_applicator',
+            value: 'Nắp vặn đen kết hợp ống nhỏ giọt thủy tinh.',
+            status: 'OBSERVED',
+            linkedFactId: 'fact_cap',
+            evidence: [{ mediaId: 'med_2', observation: 'Nắp nhỏ giọt rõ ở ảnh góc nghiêng.' }],
+          },
+          {
+            id: 'o5',
+            group: 'label_anatomy',
+            attribute: 'label_text',
+            value: 'Nhãn xanh cobalt in rõ IMAGE MD Restoring Power-C Serum.',
+            status: 'OBSERVED',
+            evidence: [{ mediaId: 'med_1', observation: 'Chữ in sắc nét trên mặt trước nhãn.' }],
+          },
+          {
+            id: 'o6',
+            group: 'color_identity',
+            attribute: 'color_palette',
+            value: 'Nâu hổ phách, xanh cobalt và chữ trắng.',
+            status: 'OBSERVED',
+            evidence: [{ mediaId: 'med_1', observation: 'Tông màu đối lập rõ giữa nhãn và chai.' }],
+          },
+          {
+            id: 'o7',
+            group: 'material_appearance',
+            attribute: 'unmapped_surface_token',
+            value: 'Bề mặt thủy tinh phản chiếu ánh sáng nhẹ.',
+            status: 'OBSERVED',
+            evidence: [{ mediaId: 'med_1', observation: 'Ánh phản xạ dọc thân chai.' }],
+          },
+        ],
+        unknownAttributes: ['liquid_color', 'product_texture', 'opacity'],
+      },
+      fidelityConstraints: {
+        locked: [
+          {
+            id: 'f_color',
+            attribute: 'container_color',
+            requirement: 'Giữ nguyên màu nâu hổ phách đặc trưng của thân chai.',
+            avoid: 'Không chuyển sang chai trong suốt hoặc đổi tông màu.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o2).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o2'],
+            sourceFactIds: ['fact_container'],
+          },
+          {
+            id: 'f_cap',
+            attribute: 'cap_applicator',
+            requirement: 'Giữ nguyên cụm nắp vặn và đầu ống nhỏ giọt.',
+            avoid: 'Không thay thế bằng đầu xịt hoặc vòi nhấn.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o4).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o4'],
+            sourceFactIds: ['fact_cap'],
+          },
+          {
+            id: 'f_label',
+            attribute: 'label_text',
+            requirement: 'Giữ đúng chữ in trên nhãn chính không sai chính tả.',
+            avoid: 'Không làm mờ hoặc biến dạng tên sản phẩm.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o5, o9).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o5', 'o9'],
+            sourceFactIds: [],
+          },
+          {
+            id: 'f_palette',
+            attribute: 'color_palette',
+            requirement: 'Giữ cân bằng bảng màu nâu hổ phách và xanh cobalt.',
+            avoid: 'Không đổi sang bảng màu pastel khác.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o2, o6).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o2', 'o6'],
+            sourceFactIds: [],
+          },
+          {
+            id: 'f_unknown',
+            attribute: 'custom_internal_constraint',
+            requirement: 'Giữ nguyên tỉ lệ chi tiết cổ chai.',
+            avoid: 'Không làm méo cổ chai.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o9).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o9'],
+            sourceFactIds: [],
+          },
+        ],
+        flexible: [
+          {
+            id: 'flex_raw',
+            attribute: 'unmappedFlexKey',
+            guidance: 'Có thể điều chỉnh phông nền theo chủ đề chiến dịch.',
+            condition: 'Không che khuất đặc trưng o5 trên mặt nhãn.',
+            reason: 'Dựa trên đặc trưng đã quan sát (o5).',
+            status: 'PROPOSED',
+            sourceObservationIds: ['o5'],
+            sourceFactIds: [],
+          },
+        ],
+      },
+      photographyIntelligence: [
+        {
+          id: 'photo_1',
+          aspect: 'reflection_management',
+          relevantObservation: 'Quan sát o2 cho thấy thân chai thủy tinh dễ phản sáng.',
+          recommendation: 'Sử dụng ánh sáng mềm khuếch tán để tránh lóa.',
+          reason: 'Bảo toàn chi tiết theo (o2, o5).',
+          status: 'PROPOSED',
+          sourceObservationIds: ['o2', 'o5'],
+          sourceFactIds: ['fact_container'],
+        },
+      ],
+    };
+
+    expect(
+      formatCelrEvidenceText(
+        'Dựa trên đặc trưng đã quan sát (o2, o4, o5).',
+        rawCelrIntelligence.visualDna?.observations,
+        ['o2', 'o4', 'o5'],
+      ),
+    ).toBe(
+      'Dựa trên đặc trưng đã quan sát (Màu sắc thân chai, Nắp chai và dụng cụ lấy sản phẩm, Nội dung trên nhãn).',
+    );
+    expect(
+      formatCelrEvidenceText(
+        'Dựa trên đặc trưng đã quan sát (o9).',
+        rawCelrIntelligence.visualDna?.observations,
+        ['o9'],
+      ),
+    ).toBe('Dựa trên đặc trưng đã quan sát.');
+
+    const onChange = vi.fn();
+    render(
+      <LiveFactReview
+        analysis={ANALYSIS}
+        intelligence={rawCelrIntelligence}
+        references={REFS}
+        decisions={[
+          { factId: 'fact_brand', action: 'ACCEPT' },
+          { factId: 'fact_container', action: 'ACCEPT' },
+          { factId: 'fact_cap', action: 'ACCEPT' },
+        ]}
+        change={onChange}
+        busy={false}
+        mediaStates={{
+          med_1: { loading: false, objectUrl: 'blob:serum036' },
+          med_2: { loading: false, objectUrl: 'blob:serum035' },
+        }}
+      />,
+    );
+
+    const reviewPanel = screen.getByTestId('design-fact-review');
+    const fidelityGroup = screen.getByTestId('attribute-group-fidelity');
+    const fidelityText = fidelityGroup.textContent ?? '';
+    const fullText = reviewPanel.textContent ?? '';
+
+    // 2. All four required labels render in Vietnamese inside "Yếu tố cần bảo toàn"
+    expect(screen.getByTestId('fidelity-locked-row-f_color')).toHaveTextContent('Màu sắc thân chai');
+    expect(screen.getByTestId('fidelity-locked-row-f_cap')).toHaveTextContent(
+      'Nắp chai và dụng cụ lấy sản phẩm',
+    );
+    expect(screen.getByTestId('fidelity-locked-row-f_label')).toHaveTextContent('Nội dung trên nhãn');
+    expect(screen.getByTestId('fidelity-locked-row-f_palette')).toHaveTextContent('Bảng màu sản phẩm');
+
+    // 3. Unknown technical keys use strict Vietnamese fallbacks
+    expect(screen.getByTestId('fidelity-locked-row-f_unknown')).toHaveTextContent(
+      'Đặc trưng cần bảo toàn',
+    );
+    expect(screen.getByTestId('fidelity-flexible-row-flex_raw')).toHaveTextContent(
+      'Yếu tố linh hoạt theo bối cảnh',
+    );
+    expect(screen.getByTestId('visual-dna-row-o7')).toHaveTextContent('Bề mặt & chất liệu');
+    expect(screen.getByTestId('visual-dna-unknowns')).toHaveTextContent(
+      'Màu dung dịch bên trong, Kết cấu sản phẩm, Thuộc tính chưa xác định',
+    );
+
+    // 4. Internal observation IDs replaced with human-readable descriptions or omitted cleanly
+    expect(screen.getByTestId('fidelity-locked-row-f_color')).toHaveTextContent(
+      'Dựa trên đặc trưng đã quan sát (Màu sắc thân chai).',
+    );
+    expect(screen.getByTestId('fidelity-locked-row-f_palette')).toHaveTextContent(
+      'Dựa trên đặc trưng đã quan sát (Màu sắc thân chai, Bảng màu sản phẩm).',
+    );
+    expect(screen.getByTestId('fidelity-locked-row-f_unknown')).toHaveTextContent(
+      'Dựa trên đặc trưng đã quan sát.',
+    );
+
+    // 5. ZERO raw CELR attribute identifiers or raw internal observation IDs exposed anywhere in Step 1 Review Panel
+    for (const rawToken of [
+      'container_color',
+      'cap_applicator',
+      'label_text',
+      'color_palette',
+      'liquid_color',
+      'product_texture',
+      'unmapped_surface_token',
+      'custom_internal_constraint',
+      'unmappedFlexKey',
+      'opacity',
+    ]) {
+      expect(fullText).not.toContain(rawToken);
+      expect(fidelityText).not.toContain(rawToken);
+    }
+    expect(fullText).not.toMatch(/\bo[245679]\b/);
+
+    // 6. Constraint selection, dismissal, confirmation progress, and Evidence Inspector linkage remain intact
+    fireEvent.click(screen.getByTestId('fidelity-locked-select-f_cap'));
+    expect(screen.getByTestId('fidelity-locked-row-f_cap')).toHaveAttribute('data-selected', 'true');
+    const inspector = screen.getByTestId('product-evidence-inspector');
+    expect(inspector).toHaveTextContent('Nắp chai và dụng cụ lấy sản phẩm');
+    expect(within(inspector).getByTestId('inspector-supporting-observations')).toHaveTextContent(
+      'Nắp vặn đen kết hợp ống nhỏ giọt thủy tinh.',
+    );
+    expect(within(inspector).getByTestId('inspector-evidence-image')).toHaveAttribute(
+      'src',
+      'blob:serum035',
+    );
+    expect(inspector.textContent ?? '').not.toContain('cap_applicator');
+    expect(inspector.textContent ?? '').not.toMatch(/\bo[245679]\b/);
+
+    // Toggle dismiss on locked constraint preserves interactive behavior
+    const toggleBtn = screen.getByTestId('fidelity-locked-toggle-f_cap');
+    expect(toggleBtn).toHaveTextContent('Bỏ qua');
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveTextContent('Giữ lại');
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveTextContent('Bỏ qua');
+
+    // Selecting a Visual DNA observation updates inspector with localized label and no raw keys
+    fireEvent.click(screen.getByTestId('visual-dna-select-o6'));
+    expect(inspector).toHaveTextContent('Bảng màu sản phẩm');
+    expect(inspector.textContent ?? '').not.toContain('color_palette');
+
+    // Selecting a fact and confirming decision still fires change callback with canonical factId
+    fireEvent.click(screen.getByTestId('fact-accept-fact_brand'));
+    expect(onChange).toHaveBeenCalled();
+    expect(screen.getByTestId('product-review-progress')).toHaveTextContent('3/3 mục');
   });
 });

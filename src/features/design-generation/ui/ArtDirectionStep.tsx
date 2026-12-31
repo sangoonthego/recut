@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   AlertTriangle,
   Check,
+  CheckCircle2,
   ChevronDown,
   Eye,
   Info,
@@ -109,21 +111,40 @@ export interface ArtDirectionStepLiveMode {
   readonly activeJobRunning: boolean;
   readonly onSaveConfiguration: () => void;
   readonly onCreateCampaignPlan: () => void;
+  readonly onApproveAndGenerate?: () => void;
   readonly adaptivePlan?: DesignAdaptiveCampaignPlanDto | null;
   readonly adaptivePlanning?: boolean;
   readonly adaptivePlanConfirming?: boolean;
+  readonly adaptiveGenerating?: boolean;
+  readonly planReadyForApproval?: boolean;
+  readonly planIsStale?: boolean;
+  readonly step2Error?: string | null;
   readonly planDialogOpen?: boolean;
   readonly onPlanDialogOpenChange?: (open: boolean) => void;
   readonly onRunAdaptivePlanner?: () => void;
   readonly onConfirmAdaptivePlan?: () => void;
 }
 
+export interface ArtDirectionPrimaryAction {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly loading: boolean;
+  readonly onAction: () => void;
+}
+
 export interface ArtDirectionStepProps {
   onBackToProduct: () => void;
+  onViewProductProfile?: () => void;
+  primaryAction?: ArtDirectionPrimaryAction;
   liveMode?: ArtDirectionStepLiveMode;
 }
 
-export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStepProps) {
+export function ArtDirectionStep({
+  onBackToProduct,
+  onViewProductProfile,
+  primaryAction,
+  liveMode,
+}: ArtDirectionStepProps) {
   const [searchParams] = useSearchParams();
   const showDevSimControls = searchParams.get('simDebug') === '1';
 
@@ -194,16 +215,31 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
     adaptivePlan
     && adaptivePlan.status !== 'NOT_PLANNED'
     && adaptivePlan.status !== 'PLAN_FAILED'
+    && Array.isArray(adaptivePlan.imagePlans)
     && adaptivePlan.imagePlans.length > 0,
   );
-  const isPlanStale = Boolean(
-    hasActivePlan && (adaptivePlan?.compatibilityStatus === 'STALE' || liveMode?.adaptiveDirty),
+  const allPromptsCompiled = Boolean(
+    hasActivePlan
+    && adaptivePlan!.imagePlans.every((img) => {
+      const compiled = adaptivePlan!.compiledPrompts?.find((item) => item.imageId === img.id);
+      return Boolean(compiled && typeof compiled.prompt === 'string' && compiled.prompt.trim().length > 0);
+    }),
+  );
+  const isPlanStale = liveMode?.planIsStale ?? Boolean(
+    hasActivePlan
+    && (adaptivePlan?.compatibilityStatus === 'STALE' || liveMode?.adaptiveDirty),
   );
   const isPlanConfirmed = Boolean(
     hasActivePlan && adaptivePlan?.status === 'PLAN_CONFIRMED' && !isPlanStale,
   );
   const isPlanReview = Boolean(
     hasActivePlan && adaptivePlan?.status === 'PLAN_REVIEW' && !isPlanStale,
+  );
+  const isPlanReadyForApproval = liveMode?.planReadyForApproval ?? Boolean(
+    hasActivePlan
+    && allPromptsCompiled
+    && !isPlanStale
+    && (adaptivePlan?.status === 'PLAN_REVIEW' || adaptivePlan?.status === 'PLAN_CONFIRMED'),
   );
 
   const disabledReason = useMemo(() => {
@@ -248,11 +284,45 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
     nextButton?.focus();
   };
 
+  const resolvedPrimaryAction = useMemo<ArtDirectionPrimaryAction | null>(() => {
+    if (primaryAction) return primaryAction;
+    if (!isBackendMode || !liveMode) return null;
+    const isBusyStep2 =
+      liveMode.adaptiveSaving
+      || Boolean(liveMode.adaptivePlanning)
+      || Boolean(liveMode.adaptivePlanConfirming)
+      || Boolean(liveMode.adaptiveGenerating);
+    const readyToGenerate = isPlanReadyForApproval && Boolean(liveMode.onApproveAndGenerate);
+    const countForApproval = adaptivePlan?.imagePlans.length ?? spec.imageCount;
+    return {
+      label: liveMode.adaptiveSaving
+        ? 'Đang lưu cấu hình...'
+        : liveMode.adaptivePlanning
+          ? 'Đang xây dựng kế hoạch...'
+          : liveMode.adaptivePlanConfirming
+            ? 'Đang xác nhận kế hoạch...'
+            : liveMode.adaptiveGenerating
+              ? 'Đang gửi yêu cầu tạo ảnh...'
+              : readyToGenerate
+                ? `Xác nhận và tạo ${countForApproval} ảnh`
+                : 'Xây dựng kế hoạch sáng tạo',
+      disabled:
+        !liveMode.canSaveAdaptiveConfiguration
+        || isBusyStep2
+        || Boolean(liveMode.activeJobRunning),
+      loading: isBusyStep2,
+      onAction: readyToGenerate
+        ? liveMode.onApproveAndGenerate!
+        : liveMode.onCreateCampaignPlan,
+    };
+  }, [primaryAction, isBackendMode, liveMode, isPlanReadyForApproval, adaptivePlan?.imagePlans.length, spec.imageCount]);
+
   return (
     <div
       data-testid="step-direction-studio"
-      className="flex min-h-0 flex-1 flex-col lg:flex-row"
+      className="flex min-h-0 flex-1 flex-col"
     >
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       {/* LEFT COLUMN: Six Creative Themes */}
       <aside
         aria-label="Phong cách thiết kế"
@@ -560,15 +630,28 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              data-testid="edit-product-step-link"
-              onClick={onBackToProduct}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
-            >
-              <Pencil className="h-3 w-3" aria-hidden="true" />
-              Chỉnh sửa
-            </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {onViewProductProfile && (
+                <button
+                  type="button"
+                  data-testid="step2-open-profile-viewer"
+                  onClick={onViewProductProfile}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-medium text-foreground-secondary transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
+                >
+                  <Eye className="h-3 w-3" aria-hidden="true" />
+                  Xem hồ sơ sản phẩm
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="edit-product-step-link"
+                onClick={onBackToProduct}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
+              >
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                Chỉnh sửa
+              </button>
+            </div>
           </div>
 
           {/* Compact Primary Controls Row: Quantity Stepper + Image Format */}
@@ -900,10 +983,10 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
             </div>
           </div>
 
-          {/* Action Bar & Compact Campaign Plan Summary (Live Backend Mode) */}
+          {/* Secondary Status / Save Bar & Compact Campaign Plan Summary (Live Backend Mode) */}
           {isBackendMode && liveMode && (
             <div className="mt-4 space-y-3.5 border-t border-border/70 pt-3.5">
-              {(disabledReason || liveMode.adaptiveDirty || (!isPlanConfirmed && !isPlanReview)) && (
+              {(disabledReason || isPlanStale || liveMode.adaptiveDirty) && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 text-xs text-muted-foreground">
                     {disabledReason ? (
@@ -919,8 +1002,8 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {liveMode.adaptiveDirty && (
+                  {liveMode.adaptiveDirty && (
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -937,55 +1020,116 @@ export function ArtDirectionStep({ onBackToProduct, liveMode }: ArtDirectionStep
                         )}
                         Lưu cấu hình
                       </Button>
-                    )}
-
-                    {!isPlanConfirmed && !isPlanReview && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        data-testid="create-campaign-plan-button"
-                        disabled={
-                          !liveMode.canSaveAdaptiveConfiguration
-                          || liveMode.adaptiveSaving
-                          || Boolean(liveMode.adaptivePlanning)
-                        }
-                        onClick={liveMode.onCreateCampaignPlan}
-                        className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        {liveMode.adaptiveSaving || liveMode.adaptivePlanning ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {liveMode.adaptivePlanning
-                          ? 'Đang lập kế hoạch...'
-                          : isPlanStale
-                            ? 'Tạo lại kế hoạch'
-                            : `Tạo kế hoạch cho ${spec.imageCount} ảnh`}
-                      </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {(liveMode.adaptivePlan || liveMode.adaptivePlanning) && (
+              {liveMode.step2Error && (
+                <div
+                  role="alert"
+                  data-testid="step2-action-error"
+                  className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{liveMode.step2Error}</span>
+                </div>
+              )}
+
+              {(liveMode.adaptivePlan || liveMode.adaptivePlanning || liveMode.adaptiveSaving) && (
                 <AdaptivePlanReviewPanel
                   plan={liveMode.adaptivePlan ?? null}
                   themeDisplayName={activeTheme.displayName}
+                  references={references}
                   canRunPlanner={liveMode.canSaveAdaptiveConfiguration}
                   configDirty={liveMode.adaptiveDirty}
-                  planning={Boolean(liveMode.adaptivePlanning)}
-                  confirming={Boolean(liveMode.adaptivePlanConfirming)}
+                  isStaleOverride={isPlanStale}
+                  planning={Boolean(liveMode.adaptivePlanning || liveMode.adaptiveSaving)}
+                  planningStageLabel={
+                    liveMode.adaptiveSaving
+                      ? 'Đang lưu cấu hình sáng tạo…'
+                      : 'AI đang xây dựng kế hoạch sáng tạo và biên dịch prompt cho từng ảnh…'
+                  }
+                  confirming={Boolean(liveMode.adaptivePlanConfirming || liveMode.adaptiveGenerating)}
                   dialogOpen={liveMode.planDialogOpen}
                   onDialogOpenChange={liveMode.onPlanDialogOpenChange}
-                  onRunPlanner={() => liveMode.onRunAdaptivePlanner?.()}
-                  onConfirmPlan={() => liveMode.onConfirmAdaptivePlan?.()}
+                  onRunPlanner={() => (liveMode.onRunAdaptivePlanner ?? liveMode.onCreateCampaignPlan)()}
+                  onConfirmPlan={liveMode.onConfirmAdaptivePlan}
                 />
               )}
             </div>
           )}
         </div>
       </section>
+      </div>
+
+      {/* Canonical Sticky Bottom Action Bar (Single Primary CTA for Step 02) */}
+      {resolvedPrimaryAction && (
+        <div
+          data-testid="step-direction-action-bar"
+          className="sticky bottom-0 z-20 mt-auto border-t border-border/80 bg-card/95 backdrop-blur-md"
+        >
+          <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              {disabledReason ? (
+                <>
+                  <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                  <span className="truncate font-medium text-destructive">{disabledReason}</span>
+                </>
+              ) : isPlanStale ? (
+                <>
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                  <span className="truncate font-medium text-warning">
+                    Cấu hình đã thay đổi — cần xây dựng lại kế hoạch trước khi tạo ảnh
+                  </span>
+                </>
+              ) : isPlanConfirmed ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span className="truncate font-medium text-foreground">
+                    Kế hoạch đã xác nhận · {activeTheme.displayName} · {adaptivePlan?.imagePlans.length ?? spec.imageCount} ảnh
+                  </span>
+                </>
+              ) : isPlanReview ? (
+                <>
+                  <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate font-medium text-foreground">
+                    Đã biên dịch {adaptivePlan?.imagePlans.length ?? spec.imageCount} prompt — hãy duyệt trước khi xác nhận tạo ảnh
+                  </span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span className="truncate font-medium text-foreground">
+                    {activeTheme.displayName} · {spec.imageCount} ảnh · 1:1
+                  </span>
+                  {spec.includeMarketingContent && (
+                    <span className="hidden text-muted-foreground sm:inline">
+                      · Kèm nội dung quảng cáo
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              data-testid="design-primary-action"
+              disabled={resolvedPrimaryAction.disabled || resolvedPrimaryAction.loading}
+              onClick={resolvedPrimaryAction.onAction}
+              className="h-9 gap-1.5 rounded-lg bg-primary px-5 text-xs font-bold text-primary-foreground shadow-theme-action hover:bg-primary-hover active:bg-primary-active"
+            >
+              {resolvedPrimaryAction.loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{resolvedPrimaryAction.label}</span>
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Full-Screen Moodboard Reference Modal */}
       <Dialog open={moodboardLightboxOpen} onOpenChange={setMoodboardLightboxOpen}>

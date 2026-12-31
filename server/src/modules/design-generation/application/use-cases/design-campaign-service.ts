@@ -56,8 +56,11 @@ import {
   buildAdaptiveExecutionSnapshot,
   buildTargetedRegenerationPlan,
   evaluateAdaptiveRefinementOptions,
+  previewFeedbackGuidedRegeneration,
   readAdaptiveExecutionSnapshot,
   TARGETED_REGENERATION_PROVENANCE_VERSION,
+  type AdaptiveExecutionImageSnapshot,
+  type AdaptiveExecutionSnapshot,
   type AdaptiveWorkerCapabilityLimits,
   type TargetedRegenerationPlan,
 } from '../../domain/adaptive-execution';
@@ -91,6 +94,8 @@ import type {
   CreateDesignAdaptivePlanInput,
   DesignAcceptedView,
   DesignAdaptiveAssetRefineInput,
+  DesignAdaptiveAssetRefinePreviewInput,
+  DesignAdaptiveAssetRefinePreviewView,
   DesignAdaptiveAssetSelectVersionInput,
   DesignAdaptiveAssetVersionView,
   DesignAdaptiveCampaignPlanView,
@@ -1505,6 +1510,46 @@ export class DesignCampaignService implements DesignGenerationService {
       throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
     }
     const analysis = await this.store.findAnalysisById(campaign.id, analysisId);
+    if (!analysis) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const v2 = analysis.intelligence;
+    if (!v2 || v2.schemaVersion !== PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION) {
+      return {
+        schemaVersion: PRODUCT_INTELLIGENCE_V1_SCHEMA_VERSION,
+        campaignId: campaign.id,
+        analysisId: analysis.id,
+        productIdentity: null,
+        visualDna: null,
+        fidelityConstraints: null,
+        photographyIntelligence: null,
+      };
+    }
+    return {
+      schemaVersion: PRODUCT_INTELLIGENCE_V2_SCHEMA_VERSION,
+      campaignId: campaign.id,
+      analysisId: analysis.id,
+      productIdentity: v2.productIdentity,
+      visualDna: v2.visualDna,
+      fidelityConstraints: v2.fidelityConstraints,
+      photographyIntelligence: v2.photographyIntelligence,
+    };
+  }
+
+  async readDesignConfirmedProductIntelligence(
+    ownerUserId: string,
+    campaignId: string,
+    visualProfileId: string,
+  ): Promise<DesignProductIntelligenceView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const visualProfile = await this.store.findVisualProfileById(visualProfileId);
+    if (!visualProfile || visualProfile.campaignId !== campaign.id) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const analysis = await this.store.findAnalysisById(campaign.id, visualProfile.analysisId);
     if (!analysis) {
       throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
     }
@@ -2948,8 +2993,15 @@ export class DesignCampaignService implements DesignGenerationService {
           originalPromptHash: isTargeted ? targeted.originalPromptHash : img.compiledPromptHash,
           seed: isTargeted ? targeted.seed : img.generationSettings.seed,
           originalSeed: isTargeted ? targeted.originalSeed : img.generationSettings.seed,
+          seedPolicy: isTargeted
+            ? (targeted.seedPolicy ?? (targeted.refinementIntent === 'SAME_CONCEPT_VARIATION' ? 'NEW_VARIATION_SEED' : 'LOCKED_TO_SOURCE_VERSION'))
+            : null,
           sourceVersionId: isTargeted ? targeted.sourceVersionId : null,
           userReportedIssue: isTargeted ? targeted.userReportedIssue : null,
+          feedbackCategory: isTargeted ? (targeted.feedbackCategory ?? null) : null,
+          appliedFeedbackSummary: isTargeted
+            ? (targeted.appliedFeedbackCorrection?.summaryVi ?? null)
+            : null,
           reviewState: ver.reviewState,
           isSelected: ver.id === selectedVersionId,
           isCandidate: ver.id === candidateVersionId,
@@ -3123,6 +3175,123 @@ export class DesignCampaignService implements DesignGenerationService {
     };
   }
 
+  private resolveSourceVersionLineage(
+    sourceVersion: StoredAssetVersionRecord | undefined,
+    existingAttempts: readonly StoredAttemptRecord[],
+    imageSnap: AdaptiveExecutionImageSnapshot,
+    snapshot: AdaptiveExecutionSnapshot,
+  ): {
+    readonly prompt: string;
+    readonly promptHash: string;
+    readonly compilerVersion: string;
+    readonly seed: number;
+  } {
+    const versionTargeted = sourceVersion?.provenance?.targetedRegeneration as
+      | TargetedRegenerationPlan
+      | undefined;
+    if (
+      versionTargeted?.schemaVersion === TARGETED_REGENERATION_PROVENANCE_VERSION
+      && typeof versionTargeted.compiledPrompt === 'string'
+      && versionTargeted.compiledPrompt.length > 0
+      && typeof versionTargeted.seed === 'number'
+    ) {
+      return {
+        prompt: versionTargeted.compiledPrompt,
+        promptHash: versionTargeted.compiledPromptHash,
+        compilerVersion: versionTargeted.compilerVersion,
+        seed: versionTargeted.seed,
+      };
+    }
+
+    const linkedAttempt = sourceVersion
+      ? existingAttempts.find((a) => a.id === sourceVersion.attemptId)
+      : undefined;
+    if (
+      linkedAttempt?.compiledSpec?.prompt?.text
+      && typeof linkedAttempt.compiledSpec.inference?.seed === 'number'
+    ) {
+      return {
+        prompt: linkedAttempt.compiledSpec.prompt.text,
+        promptHash: linkedAttempt.compiledSpec.prompt.textDigest,
+        compilerVersion: linkedAttempt.compiledSpec.prompt.compilerVersion,
+        seed: linkedAttempt.compiledSpec.inference.seed,
+      };
+    }
+
+    const attemptTargeted = linkedAttempt?.provenance?.targetedRegeneration as
+      | TargetedRegenerationPlan
+      | undefined;
+    if (
+      attemptTargeted?.schemaVersion === TARGETED_REGENERATION_PROVENANCE_VERSION
+      && typeof attemptTargeted.compiledPrompt === 'string'
+      && attemptTargeted.compiledPrompt.length > 0
+      && typeof attemptTargeted.seed === 'number'
+    ) {
+      return {
+        prompt: attemptTargeted.compiledPrompt,
+        promptHash: attemptTargeted.compiledPromptHash,
+        compilerVersion: attemptTargeted.compilerVersion,
+        seed: attemptTargeted.seed,
+      };
+    }
+
+    return {
+      prompt: imageSnap.compiledPrompt,
+      promptHash: imageSnap.compiledPromptHash,
+      compilerVersion: snapshot.compilerVersion,
+      seed: imageSnap.generationSettings.seed,
+    };
+  }
+
+  async previewDesignAdaptiveAssetRefinement(
+    ownerUserId: string,
+    campaignId: string,
+    generationId: string,
+    slotId: string,
+    input: DesignAdaptiveAssetRefinePreviewInput,
+  ): Promise<DesignAdaptiveAssetRefinePreviewView> {
+    const campaign = await this.store.findOwnedCampaign(ownerUserId, campaignId);
+    if (!campaign) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+    const generation = await this.store.findGenerationById(campaignId, generationId);
+    const snapshot = generation ? readAdaptiveExecutionSnapshot(generation.plan) : null;
+    const slot = generation ? await this.store.findSlotById(slotId) : undefined;
+    const imageSnap = snapshot?.images.find((img) => img.slotId === slotId) ?? null;
+    if (!generation || !snapshot || !slot || slot.generationId !== generation.id || !imageSnap) {
+      throw new DesignDomainError('NOT_FOUND', 'Resource not found.');
+    }
+
+    const [existingVersions, existingAttempts, evidenceAttributes] = await Promise.all([
+      this.store.listAssetVersionsBySlot(slot.id),
+      this.store.listAttemptsBySlot(slot.id),
+      this.extractEvidenceAttributesForGeneration(this.store, campaignId, generation),
+    ]);
+
+    const sourceVersionId =
+      input.sourceOutputAssetVersionId
+      ?? slot.currentVersionId
+      ?? slot.candidateVersionId;
+    const sourceVersion = sourceVersionId
+      ? existingVersions.find((v) => v.id === sourceVersionId)
+      : undefined;
+    if (input.sourceOutputAssetVersionId && !sourceVersion) {
+      throw new DesignDomainError('NOT_FOUND', 'Source output asset version was not found on this slot.');
+    }
+
+    const lineage = this.resolveSourceVersionLineage(sourceVersion, existingAttempts, imageSnap, snapshot);
+    return previewFeedbackGuidedRegeneration({
+      imageSnap,
+      approvedProfileVersion: snapshot.approvedProfileVersion,
+      evidenceAttributes,
+      userReportedIssue: input.userReportedIssue,
+      sourceBasePrompt: lineage.prompt,
+      sourceBasePromptHash: lineage.promptHash,
+      sourceCompilerVersion: lineage.compilerVersion,
+      sourceEffectiveSeed: lineage.seed,
+    });
+  }
+
   async refineDesignAdaptiveAsset(
     ownerUserId: string,
     campaignId: string,
@@ -3195,12 +3364,22 @@ export class DesignCampaignService implements DesignGenerationService {
         input.sourceOutputAssetVersionId
         ?? slot.currentVersionId
         ?? slot.candidateVersionId;
-      if (!sourceVersionId || !existingVersions.some((v) => v.id === sourceVersionId)) {
+      const sourceVersion = sourceVersionId
+        ? existingVersions.find((v) => v.id === sourceVersionId)
+        : undefined;
+      if (!sourceVersionId || !sourceVersion) {
         throw new DesignDomainError(
           'NOT_FOUND',
           'Source output asset version was not found on this slot.',
         );
       }
+
+      const sourceLineage = this.resolveSourceVersionLineage(
+        sourceVersion,
+        existingAttempts,
+        imageSnap,
+        snapshot,
+      );
 
       const existingAttemptSeeds: number[] = [];
       for (const att of existingAttempts) {
@@ -3210,7 +3389,7 @@ export class DesignCampaignService implements DesignGenerationService {
         if (typeof provSeed === 'number') existingAttemptSeeds.push(provSeed);
       }
 
-      // Enforces ONE intervention, applicability guard, and 2800-byte budget before mutating any state.
+      // Enforces ONE intervention, applicability guard, source-version lineage, and 2800-byte budget before mutating any state.
       const { plan: targetedPlan } = buildTargetedRegenerationPlan({
         imageSnap,
         refinementIntent: input.refinementIntent,
@@ -3219,6 +3398,11 @@ export class DesignCampaignService implements DesignGenerationService {
         evidenceAttributes,
         existingAttemptSeeds,
         userReportedIssue: input.userReportedIssue,
+        sourceBasePrompt: sourceLineage.prompt,
+        sourceBasePromptHash: sourceLineage.promptHash,
+        sourceCompilerVersion: sourceLineage.compilerVersion,
+        sourceEffectiveSeed: sourceLineage.seed,
+        workerProfileId: snapshot.workerProfileId,
       });
 
       const now = this.now();
@@ -3749,6 +3933,10 @@ export class DesignCampaignService implements DesignGenerationService {
       : undefined;
 
     const showJobError = job.state === 'FAILED_RETRYABLE' || job.state === 'FAILED_FINAL';
+    const safeErrorRequestId =
+      job.requestId && /^[a-zA-Z0-9_-]{1,100}$/.test(job.requestId)
+        ? job.requestId
+        : `job_${job.id}`;
 
     return {
       id: job.id,
@@ -3783,7 +3971,7 @@ export class DesignCampaignService implements DesignGenerationService {
             code: job.errorCode ?? 'DESIGN_WORKER_UNAVAILABLE',
             message: job.errorMessage ?? 'Design job failed.',
             details: {},
-            requestId: job.requestId ?? `job_${job.id}`,
+            requestId: safeErrorRequestId,
             retryable: job.errorRetryable ?? (job.state === 'FAILED_RETRYABLE'),
           },
         }
@@ -4336,6 +4524,13 @@ export class DesignCampaignService implements DesignGenerationService {
             const provSeed = (att.provenance?.targetedRegeneration as TargetedRegenerationPlan | undefined)?.seed;
             if (typeof provSeed === 'number') existingAttemptSeeds.push(provSeed);
           }
+          const retrySourceVersion = existingVersions.find((v) => v.id === prevTargeted.sourceVersionId);
+          const retryLineage = this.resolveSourceVersionLineage(
+            retrySourceVersion,
+            existingAttempts,
+            imageSnap,
+            snapshot,
+          );
           const { plan: targetedPlan } = buildTargetedRegenerationPlan({
             imageSnap,
             refinementIntent: prevTargeted.refinementIntent,
@@ -4344,6 +4539,11 @@ export class DesignCampaignService implements DesignGenerationService {
             evidenceAttributes,
             existingAttemptSeeds,
             userReportedIssue: prevTargeted.userReportedIssue,
+            sourceBasePrompt: retryLineage.prompt,
+            sourceBasePromptHash: retryLineage.promptHash,
+            sourceCompilerVersion: retryLineage.compilerVersion,
+            sourceEffectiveSeed: retryLineage.seed,
+            workerProfileId: snapshot.workerProfileId,
           });
           await tx.insertAttempt({
             id: randomUUID(),
@@ -4616,6 +4816,8 @@ export class DesignCampaignService implements DesignGenerationService {
         factIds,
         approvedFacts: generation.frozenContext.approvedFacts,
         approvedProfile: generation.frozenContext.profile.facts,
+        creativeBrief: generation.settings.creativeBrief ?? generation.frozenContext.settings.creativeBrief ?? null,
+        mode: 'USER',
       });
 
       const now = this.now();

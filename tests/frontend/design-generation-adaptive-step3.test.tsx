@@ -259,7 +259,7 @@ describe('RECUT-DG-S3-P01 — Step 3 Adaptive Generation UI', () => {
   afterEach(() => {
     cleanup();
   });
-  it('renders initial confirmed plan cards without auto-submitting or dumping raw prompts, and triggers generation only on explicit button click', () => {
+  it('renders Step 3 as monitoring-only without a second generation CTA or auto-submitting on mount', () => {
     const onGenerate = vi.fn();
     render(
       <AdaptiveCampaignExecutionView
@@ -267,6 +267,7 @@ describe('RECUT-DG-S3-P01 — Step 3 Adaptive Generation UI', () => {
         product={PRODUCT}
         plan={makePlan()}
         execution={null}
+        executionPending={true}
         artifactStates={{}}
         submitting={false}
         busy={false}
@@ -279,19 +280,18 @@ describe('RECUT-DG-S3-P01 — Step 3 Adaptive Generation UI', () => {
       />,
     );
 
-    // Must NOT auto-submit on mount
+    // Must NOT auto-submit on mount and must NOT render a redundant second generation CTA in Step 3
     expect(onGenerate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('adaptive-generate-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('adaptive-step3-preparing-banner')).toHaveTextContent(
+      'Đang kết nối tiến độ tạo ảnh từ kế hoạch đã xác nhận...',
+    );
 
     // Displays Vietnamese concept titles without dumping full compiled prompt text inside cards
     expect(screen.getByText('Người mẫu cùng serum trong không gian lụa champagne')).toBeInTheDocument();
     expect(screen.getByText('Tĩnh vật serum trên khối đá travertine')).toBeInTheDocument();
     expect(screen.getByText('Bàn tay thực hiện nghi thức chăm sóc da')).toBeInTheDocument();
     expect(screen.queryByText(/EXACT_PROMPT_1_DO_NOT_DUMP_IN_CARD/)).not.toBeInTheDocument();
-
-    const genBtn = screen.getByTestId('adaptive-generate-button');
-    expect(genBtn).toHaveTextContent('Tạo 3 ảnh quảng cáo');
-    fireEvent.click(genBtn);
-    expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 
   it('displays simulated badge, truthful completed count (2/3), preserves successful outputs, and retries ONLY the failed image', () => {
@@ -375,5 +375,188 @@ describe('RECUT-DG-S3-P01 — Step 3 Adaptive Generation UI', () => {
     expect(screen.queryByTestId('simulated-worker-badge')).not.toBeInTheDocument();
     expect(screen.queryByTestId('adaptive-generate-button')).not.toBeInTheDocument();
     expect(screen.getByTestId('adaptive-execution-progress')).toHaveTextContent('Đã hoàn thành 3/3 ảnh');
+  });
+
+  it('RECUT-DG-S2-PLAN-REVIEW-GATE-01: Step 3 shows monitoring restoration state and surfaces Step 3 errors without planning or duplicate generation CTAs', () => {
+    const onGenerate = vi.fn();
+    const { rerender } = render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Good Molecules — Sang trọng nghệ thuật"
+        product={PRODUCT}
+        plan={makePlan()}
+        execution={null}
+        configuredImageCount={3}
+        executionPending={true}
+        artifactStates={{}}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={onGenerate}
+        onRetryItem={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect(onGenerate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('adaptive-generate-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('adaptive-step3-preparing-banner')).toHaveTextContent(
+      'Đang kết nối tiến độ tạo ảnh từ kế hoạch đã xác nhận...',
+    );
+    expect(screen.getByTestId('adaptive-step3-count')).toHaveTextContent('3 ảnh');
+
+    rerender(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Good Molecules — Sang trọng nghệ thuật"
+        product={PRODUCT}
+        plan={makePlan()}
+        execution={null}
+        configuredImageCount={3}
+        executionPending={false}
+        artifactStates={{}}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error="Không thể tải tiến độ tạo ảnh lúc này."
+        onGenerate={onGenerate}
+        onRetryItem={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('adaptive-step3-preparing-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('adaptive-generate-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('adaptive-step3-error')).toHaveTextContent(
+      'Không thể tải tiến độ tạo ảnh lúc này.',
+    );
+  });
+
+  it('RECUT-DG-S3-CREATIVE-LOADING renders distinct Creative Aurora placeholders for queued and generating states, never fabricates percentages, and transitions cleanly to completed output', () => {
+    const base = makePartialExecution();
+    const mixedExecution: DesignAdaptiveGenerationExecutionDto = {
+      ...base,
+      jobState: 'RUNNING',
+      simulated: false,
+      outcome: 'IN_PROGRESS',
+      progress: { total: 3, completed: 0, failed: 1, cancelled: 0, pending: 2 },
+      items: [
+        {
+          ...base.items[0]!,
+          jobState: 'RUNNING',
+          artifact: null,
+          outputAssetVersionId: null,
+          reviewState: null,
+          error: null,
+          canRetry: false,
+        },
+        {
+          ...base.items[1]!,
+          jobState: 'QUEUED',
+          artifact: null,
+          outputAssetVersionId: null,
+          reviewState: null,
+          error: null,
+          canRetry: false,
+        },
+        {
+          ...base.items[2]!,
+          jobState: 'FAILED_RETRYABLE',
+          artifact: null,
+          outputAssetVersionId: null,
+          reviewState: null,
+          error: { code: 'DESIGN_WORKER_UNAVAILABLE', message: 'Worker tạm thời bận.', retryable: true },
+          canRetry: true,
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Good Molecules — Sang trọng nghệ thuật"
+        product={PRODUCT}
+        plan={makePlan()}
+        execution={mixedExecution}
+        artifactStates={{}}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+        onViewProductProfile={vi.fn()}
+      />,
+    );
+
+    const card1 = screen.getByTestId('adaptive-execution-card-image-01');
+    const card2 = screen.getByTestId('adaptive-execution-card-image-02');
+    const card3 = screen.getByTestId('adaptive-execution-card-image-03');
+
+    // Generating card shows Creative Aurora placeholder with required copy & signature, and no fabricated %
+    const ph1 = card1.querySelector('[data-testid="creative-generation-placeholder"]');
+    expect(ph1).toHaveAttribute('data-status', 'generating');
+    expect(ph1).toHaveTextContent('Đang tạo tác phẩm của bạn');
+    expect(ph1).toHaveTextContent('AI đang hiện thực hóa ý tưởng sáng tạo');
+    expect(ph1).toHaveTextContent('RECUT CREATIVE AI');
+    expect(ph1?.textContent).not.toMatch(/\d+\s*%/);
+
+    // Queued card is differentiated cleanly from actively generating card
+    const ph2 = card2.querySelector('[data-testid="creative-generation-placeholder"]');
+    expect(ph2).toHaveAttribute('data-status', 'queued');
+    expect(ph2).toHaveTextContent('Đang chờ đến lượt tạo ảnh');
+    expect(ph2).toHaveTextContent('RECUT CREATIVE AI');
+
+    // Failed card preserves distinct error state + retry control (never wrapped in aurora loading)
+    expect(card3.querySelector('[data-testid="creative-generation-placeholder"]')).toBeNull();
+    expect(card3).toHaveTextContent('Tạo ảnh thất bại');
+    expect(card3).toHaveTextContent('Worker tạm thời bận.');
+    expect(screen.getByTestId('adaptive-retry-item-image-03')).toBeInTheDocument();
+
+    // Transition card 1 -> completed and card 2 queued -> generating
+    const transitionedExecution: DesignAdaptiveGenerationExecutionDto = {
+      ...mixedExecution,
+      items: [
+        {
+          ...mixedExecution.items[0]!,
+          jobState: 'REVIEW_REQUIRED',
+          artifact: { id: 'art_1', mime: 'image/png', sizeBytes: 1200, sha256: '1'.repeat(64), width: 1024, height: 1024 },
+          outputAssetVersionId: 'ver_1',
+          reviewState: 'PENDING',
+        },
+        {
+          ...mixedExecution.items[1]!,
+          jobState: 'RUNNING',
+        },
+        mixedExecution.items[2]!,
+      ],
+      progress: { total: 3, completed: 1, failed: 1, cancelled: 0, pending: 1 },
+    };
+
+    rerender(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Good Molecules — Sang trọng nghệ thuật"
+        product={PRODUCT}
+        plan={makePlan()}
+        execution={transitionedExecution}
+        artifactStates={{ art_1: { objectUrl: 'blob:completed-1' } }}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+        onViewProductProfile={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('adaptive-output-image-image-01')).toHaveAttribute('src', 'blob:completed-1');
+    expect(card1.querySelector('[data-testid="creative-generation-placeholder"]')).toBeNull();
+    expect(card2.querySelector('[data-testid="creative-generation-placeholder"]')).toHaveAttribute('data-status', 'generating');
+    expect(card2).toHaveTextContent('Đang tạo tác phẩm của bạn');
   });
 });

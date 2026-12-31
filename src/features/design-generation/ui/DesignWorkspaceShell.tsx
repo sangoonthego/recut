@@ -212,7 +212,7 @@ export function DesignWorkspaceShell({
             </ol>
           </nav>
 
-          {/* Right: Optional Single Header Primary CTA (omitted on Step 01 where sticky footer owns CTA) */}
+          {/* Right: Optional Single Header Primary CTA (omitted on Steps 01 & 02 where sticky footer owns CTA) */}
           {showHeaderPrimaryAction && (
             <div className="order-2 flex shrink-0 items-center lg:order-3">
               <Button

@@ -5,6 +5,7 @@ import {
   saveDesignProjectProduct, type DesignAcceptedDto, type DesignCampaignDto, type DesignDecisionDto,
   type DesignProfileFieldChangesDto, type DesignProfileRevisionResultDto,
 } from '@/api/design-generation';
+import { deleteProductMedia } from '@/api/product-media';
 import { PublicApiError } from '@/api/client';
 import { StudioContext, useStudio } from '../store/studio-context';
 import { validateReferenceFile } from '../model/planner';
@@ -29,6 +30,36 @@ export interface PendingUploadPreview {
   readonly name: string;
   readonly previewUrl: string;
   readonly status: 'pending' | 'uploading' | 'failed';
+  readonly error?: string;
+}
+
+async function readFileBytes(file: File): Promise<ArrayBuffer | null> {
+  if (typeof file.arrayBuffer === 'function') {
+    return file.arrayBuffer();
+  }
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<ArrayBuffer | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result instanceof ArrayBuffer ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsArrayBuffer(file);
+    });
+  }
+  return null;
+}
+
+async function computeFileSha256(file: File): Promise<string | null> {
+  try {
+    if (typeof crypto === 'undefined' || !crypto.subtle) {
+      return null;
+    }
+    const buffer = await readFileBytes(file);
+    if (!buffer) return null;
+    const digest = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null;
+  }
 }
 
 export function useDesignDraft(
@@ -44,13 +75,38 @@ export function useDesignDraft(
   const product = useStudio(s => s.product);
   const refs = useStudio(s => s.references);
   const [uploadingCount, setUploadingCount] = useState(0);
+  const [uploadActive, setUploadActive] = useState(false);
+  const [mutatingReferenceCount, setMutatingReferenceCount] = useState(0);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productSaveError, setProductSaveError] = useState<string | null>(null);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const batchValidationErrorsRef = useRef<string[]>([]);
   const [submittingAnalysis, setSubmittingAnalysis] = useState(false);
   const [analyzedInput, setAnalyzedInput] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<DesignDecisionDto[]>([]);
   const [pendingUploads, setPendingUploads] = useState<PendingUploadPreview[]>([]);
   const pendingUploadsRef = useRef<PendingUploadPreview[]>([]);
   const cancelledUploads = useRef(new WeakSet<File>());
+  const uploadedMediaByFileRef = useRef(
+    new WeakMap<File, { readonly projectId: string; readonly campaignId: string; readonly media: DesignCampaignDto['references'][number] }>(),
+  );
+  const deletingMediaIdsRef = useRef(new Set<string>());
+  const deletedMediaIdsRef = useRef(new Set<string>());
+  const deleteInFlightRef = useRef(new Map<string, Promise<void>>());
+  const lifecycleAbortRef = useRef<AbortController>(new AbortController());
+  const autosaveTimerRef = useRef<number | null>(null);
+  const draftQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const uploadInFlightRef = useRef<Promise<void> | null>(null);
+  const productSaveInFlightRef = useRef<Promise<void> | null>(null);
+  const localEditVersionRef = useRef(0);
+  const productSaveSeqRef = useRef(0);
+  const activeContextRef = useRef<{ projectId: string | null; campaignId: string | null }>({
+    projectId,
+    campaignId: campaign?.draft.id ?? null,
+  });
+  activeContextRef.current = { projectId, campaignId: campaign?.draft.id ?? null };
+  const campaignRef = useRef<DesignCampaignDto | null>(campaign);
+  campaignRef.current = campaign;
   const workspaceEnabled = isCampaignWorkspaceEnabled();
   const retryFiles = pendingUploads.map((item) => item.file);
   const [initialized, setInitialized] = useState(false);
@@ -76,7 +132,14 @@ export function useDesignDraft(
   });
   const pinnedProfile = campaign?.draft.state === 'READY' ? campaign.draft.profile : null;
   const approvedProfile = useQuery({
-    queryKey: ['design-generation', subject, projectId, 'product-profile', pinnedProfile?.id ?? null],
+    queryKey: [
+      'design-generation',
+      subject,
+      projectId,
+      'product-profile',
+      pinnedProfile?.id ?? null,
+      pinnedProfile?.version ?? null,
+    ],
     enabled: enabled && Boolean(pinnedProfile?.id),
     queryFn: async ({ signal }) => {
       const profile = await readDesignProductProfile(pinnedProfile!.id, signal);
@@ -125,7 +188,7 @@ export function useDesignDraft(
   useEffect(() => {
     const item = latestProduct.data;
     if (!item || item.id !== campaign?.draft.productId || item.projectId !== projectId ||
-        loadedProduct.current || productChanged.current || hydratedProfileId.current) return;
+        loadedProduct.current || productChanged.current || localEditVersionRef.current > 0 || hydratedProfileId.current) return;
     if (pinnedProfile) return;
     loadedProduct.current = true;
     store.getState().updateProduct({
@@ -186,9 +249,41 @@ export function useDesignDraft(
     (analyzedInput === signature || (!edited && !analyzedInput && campaign.analysis.sourceDraftRevision === campaign.draft.revision)) ? campaign.analysis : null;
   useEffect(() => setDecisions([]), [analysis?.id]);
 
-  const remember = (value: DesignCampaignDto) => {
-    client.setQueryData(campaignKey, value);
+  const campaignKeyForProject = (targetProjectId: string) =>
+    ['design-generation', subject, targetProjectId, 'campaign', campaignKey[4]] as const;
+
+  const getLatestCampaign = (targetProjectId?: string | null): DesignCampaignDto | null => {
+    const resolvedProjectId = targetProjectId ?? campaignRef.current?.draft.projectId ?? projectId;
+    if (resolvedProjectId) {
+      const cached = client.getQueryData<DesignCampaignDto>(campaignKeyForProject(resolvedProjectId));
+      if (cached) return cached;
+    }
+    if (campaignRef.current && (!resolvedProjectId || campaignRef.current.draft.projectId === resolvedProjectId)) {
+      return campaignRef.current;
+    }
+    return null;
   };
+
+  const remember = (value: DesignCampaignDto) => {
+    const sanitizedReferences = value.references.filter(
+      (item) => !deletedMediaIdsRef.current.has(item.id) || value.draft.referenceIds.includes(item.id),
+    );
+    const sanitizedValue = sanitizedReferences.length === value.references.length
+      ? value
+      : { ...value, references: sanitizedReferences };
+    if (!activeContextRef.current.projectId || activeContextRef.current.projectId === sanitizedValue.draft.projectId) {
+      campaignRef.current = sanitizedValue;
+    }
+    client.setQueryData(campaignKeyForProject(sanitizedValue.draft.projectId), sanitizedValue);
+  };
+
+  const enqueueDraftPatch = <T,>(task: () => Promise<T>): Promise<T> => {
+    const runTask = () => task();
+    const next = draftQueueRef.current.then(runTask, runTask);
+    draftQueueRef.current = next.then(() => undefined, () => undefined);
+    return next;
+  };
+
   const patchRefs = async (value: DesignCampaignDto, ids: string[], primary: string | null, signal: AbortSignal) => {
     const updated = await patchDesignDraft(value.draft.id, {
       expectedRevision: value.draft.revision, referenceIds: ids, primaryMediaId: primary,
@@ -196,27 +291,229 @@ export function useDesignDraft(
     if (updated.id !== value.draft.id) throw new PublicApiError({ code: 'BAD_RESPONSE' });
     return updated;
   };
-  const changeReference = (id: string, remove: boolean) => run(async signal => {
-    if (!campaign || !campaign.draft.referenceIds.includes(id)) return;
-    const ids = campaign.draft.referenceIds.filter(x => !remove || x !== id);
-    const primary = !remove ? id : campaign.draft.primaryMediaId === id ? ids[0] ?? null : campaign.draft.primaryMediaId;
-    const draft = await patchRefs(campaign, ids, primary, signal);
-    signal.throwIfAborted();
-    remember({ ...campaign, draft, analysis: null });
-    pendingAnalysis.current = undefined;
-    setEdited(true);
-    setAnalyzedInput(null);
-    await refresh();
-  }, remove ? 'Không thể gỡ ảnh khỏi chiến dịch.' : 'Không thể đổi ảnh chính.');
 
-  useEffect(() => () => {
-    for (const item of pendingUploadsRef.current) {
-      URL.revokeObjectURL(item.previewUrl);
+  const patchLatestDraft = (
+    targetProjectId: string,
+    computeNext: (current: DesignCampaignDto) => {
+      readonly ids: string[];
+      readonly primary: string | null;
+      readonly mergeRef?: DesignCampaignDto['references'][number];
+      readonly skip?: boolean;
+    },
+    signal: AbortSignal,
+    expectedCampaignId?: string,
+  ): Promise<DesignCampaignDto | null> =>
+    enqueueDraftPatch(async () => {
+      const applyOnce = async (current: DesignCampaignDto): Promise<DesignCampaignDto> => {
+        if (current.draft.projectId !== targetProjectId) {
+          throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
+        }
+        if (expectedCampaignId && current.draft.id !== expectedCampaignId) {
+          throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
+        }
+        const plan = computeNext(current);
+        if (plan.skip) return current;
+        const draft = await patchRefs(current, plan.ids, plan.primary, signal);
+        signal.throwIfAborted();
+        const latestAfter = getLatestCampaign(targetProjectId) ?? current;
+        const baseReferences = latestAfter.references.filter(
+          (r) => !deletedMediaIdsRef.current.has(r.id) || draft.referenceIds.includes(r.id),
+        );
+        const references = plan.mergeRef
+          ? (baseReferences.some((r) => r.id === plan.mergeRef!.id)
+              ? baseReferences.map((r) => (r.id === plan.mergeRef!.id ? plan.mergeRef! : r))
+              : [...baseReferences, plan.mergeRef])
+          : baseReferences;
+        const nextCampaign: DesignCampaignDto = { ...latestAfter, draft, references, analysis: null };
+        remember(nextCampaign);
+        return nextCampaign;
+      };
+
+      const initial = getLatestCampaign(targetProjectId);
+      if (!initial) return null;
+      try {
+        return await applyOnce(initial);
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof PublicApiError && error.code === 'DESIGN_REVISION_CONFLICT') {
+          const fresh = await readDesignCampaign(targetProjectId, campaignKey[4] ?? undefined, signal);
+          signal.throwIfAborted();
+          if (expectedCampaignId && fresh.draft.id !== expectedCampaignId) {
+            throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
+          }
+          remember(fresh);
+          return applyOnce(fresh);
+        }
+        throw error;
+      }
+    });
+
+  const bestEffortDeleteMedia = (targetProjectId: string, mediaId: string, signal: AbortSignal): Promise<void> => {
+    const existing = deleteInFlightRef.current.get(mediaId);
+    if (existing) return existing;
+    deletingMediaIdsRef.current.add(mediaId);
+    const runDelete = async () => {
+      try {
+        await deleteProductMedia(mediaId, signal);
+        deletedMediaIdsRef.current.add(mediaId);
+        if (signal.aborted) return;
+        const latest = getLatestCampaign(targetProjectId);
+        if (latest && !latest.draft.referenceIds.includes(mediaId)) {
+          remember({
+            ...latest,
+            references: latest.references.filter((item) => item.id !== mediaId),
+          });
+        }
+      } catch (error) {
+        if (error instanceof PublicApiError && error.status === 404) {
+          deletedMediaIdsRef.current.add(mediaId);
+          if (!signal.aborted) {
+            const latest = getLatestCampaign(targetProjectId);
+            if (latest && !latest.draft.referenceIds.includes(mediaId)) {
+              remember({
+                ...latest,
+                references: latest.references.filter((item) => item.id !== mediaId),
+              });
+            }
+          }
+          return;
+        }
+        if (signal.aborted) return;
+        // 409 MEDIA_IN_USE (pinned in historical analysis/generation) is expected; keep it available for safe reuse.
+        if (error instanceof PublicApiError && (error.code === 'MEDIA_IN_USE' || error.status === 409)) {
+          return;
+        }
+      } finally {
+        deletingMediaIdsRef.current.delete(mediaId);
+      }
+    };
+    const task: Promise<void> = runDelete().finally(() => {
+      if (deleteInFlightRef.current.get(mediaId) === task) {
+        deleteInFlightRef.current.delete(mediaId);
+      }
+    });
+    deleteInFlightRef.current.set(mediaId, task);
+    return task;
+  };
+
+  const syncUploadErrors = (nextValidationErrors?: string[]) => {
+    if (nextValidationErrors !== undefined) {
+      batchValidationErrorsRef.current = nextValidationErrors;
     }
-    for (const url of localPreviewsRef.current.values()) {
-      URL.revokeObjectURL(url);
+    const failedMessages = pendingUploadsRef.current
+      .filter((item) => item.status === 'failed' && item.error)
+      .map((item) => item.error!);
+    setUploadErrors([...batchValidationErrorsRef.current, ...failedMessages]);
+  };
+
+  const changeReference = (id: string, remove: boolean) => {
+    const currentCampaign = getLatestCampaign();
+    if (!currentCampaign || !currentCampaign.draft.referenceIds.includes(id)) return;
+    const targetProjectId = currentCampaign.draft.projectId;
+    const targetCampaignId = currentCampaign.draft.id;
+    const signal = lifecycleAbortRef.current.signal;
+    if (remove) {
+      deletingMediaIdsRef.current.add(id);
     }
-    localPreviewsRef.current.clear();
+    setMutatingReferenceCount((n) => n + 1);
+    syncUploadErrors([]);
+    void (async () => {
+      try {
+        await patchLatestDraft(
+          targetProjectId,
+          (latest) => {
+            if (!latest.draft.referenceIds.includes(id)) {
+              return { ids: latest.draft.referenceIds, primary: latest.draft.primaryMediaId, skip: true };
+            }
+            const ids = latest.draft.referenceIds.filter((x) => !remove || x !== id);
+            const primary = !remove
+              ? id
+              : latest.draft.primaryMediaId === id
+                ? ids[0] ?? null
+                : latest.draft.primaryMediaId;
+            return { ids, primary };
+          },
+          signal,
+          targetCampaignId,
+        );
+        if (signal.aborted) return;
+        pendingAnalysis.current = undefined;
+        setEdited(true);
+        setAnalyzedInput(null);
+        if (remove) {
+          await bestEffortDeleteMedia(targetProjectId, id, signal);
+        }
+      } catch (error) {
+        if (remove) {
+          deletingMediaIdsRef.current.delete(id);
+        }
+        if (!signal.aborted) {
+          const fallback = remove ? 'Không thể gỡ ảnh khỏi chiến dịch.' : 'Không thể đổi ảnh chính.';
+          syncUploadErrors([`${fallback} ${designMessage(error)}`]);
+        }
+      } finally {
+        if (!signal.aborted) {
+          setMutatingReferenceCount((n) => Math.max(0, n - 1));
+        }
+      }
+    })();
+  };
+
+  const previousProjectIdRef = useRef<string | null>(projectId);
+  useEffect(() => {
+    const prev = previousProjectIdRef.current;
+    previousProjectIdRef.current = projectId;
+    if (prev && projectId && prev !== projectId) {
+      lifecycleAbortRef.current.abort();
+      lifecycleAbortRef.current = new AbortController();
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      for (const item of pendingUploadsRef.current) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+      pendingUploadsRef.current = [];
+      setPendingUploads([]);
+      batchValidationErrorsRef.current = [];
+      setUploadErrors([]);
+      setUploadingCount(0);
+      setUploadActive(false);
+      setMutatingReferenceCount(0);
+      setSavingProduct(false);
+      setProductSaveError(null);
+      deletingMediaIdsRef.current.clear();
+      deletedMediaIdsRef.current.clear();
+      deleteInFlightRef.current.clear();
+      localEditVersionRef.current = 0;
+      productSaveSeqRef.current = 0;
+      productChanged.current = false;
+      loadedProduct.current = false;
+      hydrated.current = false;
+      hydratedProfileId.current = null;
+      provisionalProfileId.current = null;
+      pendingAnalysis.current = undefined;
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    lifecycleAbortRef.current = controller;
+    const localPreviews = localPreviewsRef.current;
+    return () => {
+      controller.abort();
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      for (const item of pendingUploadsRef.current) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+      for (const url of localPreviews.values()) {
+        URL.revokeObjectURL(url);
+      }
+      localPreviews.clear();
+    };
   }, []);
 
   const updatePending = (next: PendingUploadPreview[]) => {
@@ -239,24 +536,70 @@ export function useDesignDraft(
     const target = pendingUploadsRef.current.find(item => item.id === id);
     if (!target) return;
     cancelledUploads.current.add(target.file);
+    fileKeys.current.delete(target.file);
+    const priorUploaded = uploadedMediaByFileRef.current.get(target.file);
+    if (priorUploaded) {
+      uploadedMediaByFileRef.current.delete(target.file);
+      const latest = getLatestCampaign(priorUploaded.projectId);
+      if (!latest || !latest.draft.referenceIds.includes(priorUploaded.media.id)) {
+        void bestEffortDeleteMedia(priorUploaded.projectId, priorUploaded.media.id, lifecycleAbortRef.current.signal);
+      }
+    }
     URL.revokeObjectURL(target.previewUrl);
     updatePending(pendingUploadsRef.current.filter(item => item.id !== id));
+    syncUploadErrors();
   };
 
   const retryPendingUpload = (id: string) => {
     const target = pendingUploadsRef.current.find(item => item.id === id && item.status === 'failed');
     if (!target) return;
-    updatePending(pendingUploadsRef.current.map(item => item === target ? { ...item, status: 'pending' } : item));
-    if (!workspaceEnabled) void uploadFiles([]);
+    cancelledUploads.current.delete(target.file);
+    const currentProduct = store.getState().product;
+    const hasIdentity = Boolean(
+      currentProduct.name.trim() && currentProduct.brand.trim() && currentProduct.category.trim(),
+    );
+    if (workspaceEnabled && projectId) {
+      // Workspace auto-flush useEffect picks up status === 'pending' once without double-starting
+      updatePending(
+        pendingUploadsRef.current.map(item =>
+          item === target ? { ...item, status: 'pending', error: undefined } : item,
+        ),
+      );
+      syncUploadErrors([]);
+    } else if (!workspaceEnabled && (projectId || hasIdentity)) {
+      updatePending(
+        pendingUploadsRef.current.map(item =>
+          item === target ? { ...item, status: 'uploading', error: undefined } : item,
+        ),
+      );
+      syncUploadErrors([]);
+      void startIndependentUpload([target.file]);
+    } else {
+      updatePending(
+        pendingUploadsRef.current.map(item =>
+          item === target ? { ...item, status: 'pending', error: undefined } : item,
+        ),
+      );
+      syncUploadErrors([]);
+    }
   };
 
   const markUploadStatus = (files: File[], status: PendingUploadPreview['status']) =>
-    updatePending(pendingUploadsRef.current.map(item => files.includes(item.file) ? { ...item, status } : item));
+    updatePending(
+      pendingUploadsRef.current.map(item =>
+        files.includes(item.file)
+          ? { ...item, status, ...(status === 'uploading' ? { error: undefined } : {}) }
+          : item,
+      ),
+    );
 
-  const settleUploads = (files: File[], failed: File[]) => {
+  const settleUploads = (files: File[], failed: File[], errorByFile?: ReadonlyMap<File, string>) => {
     updatePending(pendingUploadsRef.current.flatMap(item => {
       if (!files.includes(item.file)) return [item];
-      if (failed.includes(item.file)) return [{ ...item, status: 'failed' }];
+      if (failed.includes(item.file)) {
+        const message = errorByFile?.get(item.file) ?? item.error;
+        return [{ ...item, status: 'failed', ...(message ? { error: message } : {}) }];
+      }
       URL.revokeObjectURL(item.previewUrl);
       return [];
     }));
@@ -292,101 +635,309 @@ export function useDesignDraft(
     const added: ProductReference[] = [];
     const failed: File[] = [];
     const rejected: string[] = [];
+    const errorByFile = new Map<File, string>();
     appendPendingFiles(filesToUpload.filter(file => !cancelledUploads.current.has(file)));
     markUploadStatus(filesToUpload, 'uploading');
-    setUploadingCount(filesToUpload.length);
+    setUploadActive(true);
+    setUploadingCount((n) => n + filesToUpload.length);
     try {
-      const ensured = campaign
-        ? { projectId: campaign.draft.projectId, campaign }
+      // Wait for any in-flight reference deletions to commit & prune cache before inspecting stored media or uploading.
+      if (deleteInFlightRef.current.size > 0) {
+        await Promise.allSettled([...deleteInFlightRef.current.values()]);
+        signal.throwIfAborted();
+      }
+      const existingCampaign = getLatestCampaign();
+      const ensured = existingCampaign
+        ? { projectId: existingCampaign.draft.projectId, campaign: existingCampaign }
         : await replay(['project', targetProduct], (key) => ensureLiveProjectAndCampaign({
             existingProjectId: projectId, product: targetProduct, projectKey: key, signal,
           }));
-      const current = ensured.campaign;
-      let draft = current.draft;
+      const targetProjectId = ensured.projectId;
+      const targetCampaignId = ensured.campaign.draft.id;
       if (!projectId) {
         signal.throwIfAborted();
         loadedProduct.current = true;
-        client.setQueryData(['design-generation', subject, ensured.projectId, 'campaign', null], current);
-        setProject(ensured.projectId, draft.id);
+        remember(ensured.campaign);
+        setProject(targetProjectId, targetCampaignId);
       }
-      const uploaded = [...current.references];
+
+      const uploadFreshForCampaign = async (
+        file: File,
+        currentCampaign: DesignCampaignDto,
+      ): Promise<DesignCampaignDto['references'][number]> => {
+        const uploadId = fileKeys.current.get(file) ?? crypto.randomUUID();
+        fileKeys.current.set(file, uploadId);
+        signal.throwIfAborted();
+        const item = await replay(['upload', currentCampaign.draft.id, uploadId], (key) => uploadLiveProductFile({
+          projectId: targetProjectId, file, isFirst: currentCampaign.draft.referenceIds.length === 0, key, signal,
+        }));
+        if (item.projectId !== currentCampaign.draft.projectId || item.productId !== currentCampaign.draft.productId) {
+          throw new PublicApiError({ code: 'BAD_RESPONSE' });
+        }
+        signal.throwIfAborted();
+        uploadedMediaByFileRef.current.set(file, {
+          projectId: targetProjectId,
+          campaignId: currentCampaign.draft.id,
+          media: item,
+        });
+        deletedMediaIdsRef.current.delete(item.id);
+        return item;
+      };
+
+      const attachItemToDraft = (
+        file: File,
+        item: DesignCampaignDto['references'][number],
+      ) =>
+        patchLatestDraft(
+          targetProjectId,
+          (latest) => {
+            if (cancelledUploads.current.has(file) || latest.draft.referenceIds.includes(item.id)) {
+              return { ids: latest.draft.referenceIds, primary: latest.draft.primaryMediaId, skip: true };
+            }
+            return {
+              ids: [...latest.draft.referenceIds, item.id],
+              primary: latest.draft.primaryMediaId ?? item.id,
+              mergeRef: item,
+            };
+          },
+          signal,
+          targetCampaignId,
+        );
+
       for (const file of filesToUpload) {
         try {
-          if (cancelledUploads.current.has(file)) continue;
-          // A retry keeps the original File and key. The server deduplicates the bytes.
-          const uploadId = fileKeys.current.get(file) ?? crypto.randomUUID();
-          fileKeys.current.set(file, uploadId);
-          signal.throwIfAborted();
-          const item = await replay(['upload', draft.id, uploadId], (key) => uploadLiveProductFile({
-            projectId: ensured.projectId, file, isFirst: !draft.referenceIds.length, key, signal,
-          }));
-          if (item.projectId !== draft.projectId || item.productId !== draft.productId) {
-            throw new PublicApiError({ code: 'BAD_RESPONSE' });
-          }
-          signal.throwIfAborted();
-          if (cancelledUploads.current.has(file) || draft.referenceIds.includes(item.id)) {
-            settleUploads([file], []);
-            continue;
-          }
-          draft = await patchRefs(
-            { ...current, draft },
-            [...draft.referenceIds, item.id],
-            draft.primaryMediaId ?? item.id,
-            signal,
-          );
-          signal.throwIfAborted();
           if (cancelledUploads.current.has(file)) {
-            const remaining = draft.referenceIds.filter(id => id !== item.id);
-            const primary = draft.primaryMediaId === item.id ? remaining[0] ?? null : draft.primaryMediaId;
-            draft = await patchRefs({ ...current, draft }, remaining, primary, signal);
             settleUploads([file], []);
             continue;
           }
-          uploaded.push(item);
-          added.push({
-            id: item.id, name: item.originalFilename || file.name, imageUrl: '', role: 'unclassified',
-            source: 'upload', isPrimary: draft.primaryMediaId === item.id, addedAt: item.createdAt,
-          });
-          adoptPendingPreview(file, item.id);
-          client.setQueryData(
-            ['design-generation', subject, draft.projectId, 'campaign', campaignKey[4]],
-            { ...current, draft, references: uploaded.slice(), analysis: null },
+          if (deleteInFlightRef.current.size > 0) {
+            await Promise.allSettled([...deleteInFlightRef.current.values()]);
+            signal.throwIfAborted();
+          }
+          const latestBefore = getLatestCampaign(targetProjectId) ?? ensured.campaign;
+          if (latestBefore.draft.id !== targetCampaignId) {
+            throw new PublicApiError({ code: 'REQUEST_ABORTED', retryable: false });
+          }
+          const fileSha256 = await computeFileSha256(file);
+          signal.throwIfAborted();
+
+          // 1) Active-reference deduplication: prevent duplicate active references of identical file + content
+          const activeDuplicate = latestBefore.references.find(
+            (ref) =>
+              latestBefore.draft.referenceIds.includes(ref.id)
+              && ref.originalFilename === file.name
+              && (fileSha256 ? ref.sha256 === fileSha256 : ref.sizeBytes === file.size),
           );
+          if (activeDuplicate) {
+            fileKeys.current.delete(file);
+            uploadedMediaByFileRef.current.delete(file);
+            settleUploads([file], []);
+            rejected.push(`${file.name}: Ảnh này đã có trong chiến dịch.`);
+            continue;
+          }
+
+          // 2) Idempotent retry: if this exact File already uploaded to this campaign but prior PATCH failed, reuse it without re-uploading!
+          const priorUploaded = uploadedMediaByFileRef.current.get(file);
+          const canReusePriorUpload = Boolean(
+            priorUploaded
+            && priorUploaded.projectId === targetProjectId
+            && priorUploaded.campaignId === targetCampaignId
+            && !deletingMediaIdsRef.current.has(priorUploaded.media.id)
+            && !deletedMediaIdsRef.current.has(priorUploaded.media.id),
+          );
+
+          // 3) Safe reuse: if a previously detached (pinned/retained) stored asset for this campaign has identical SHA-256 and is NOT deleting/deleted, re-attach it directly
+          const reusableStored = !canReusePriorUpload && fileSha256
+            ? latestBefore.references.find(
+                (ref) =>
+                  !latestBefore.draft.referenceIds.includes(ref.id)
+                  && !deletingMediaIdsRef.current.has(ref.id)
+                  && !deletedMediaIdsRef.current.has(ref.id)
+                  && ref.projectId === targetProjectId
+                  && ref.productId === latestBefore.draft.productId
+                  && ref.sha256 === fileSha256,
+              )
+            : undefined;
+
+          let resolvedItem: DesignCampaignDto['references'][number];
+          let uploadedFreshly = false;
+          let reusedCandidate = false;
+
+          if (canReusePriorUpload && priorUploaded) {
+            resolvedItem = priorUploaded.media;
+            reusedCandidate = true;
+          } else if (reusableStored) {
+            resolvedItem = reusableStored;
+            reusedCandidate = true;
+          } else {
+            const item = await uploadFreshForCampaign(file, latestBefore);
+            if (cancelledUploads.current.has(file)) {
+              fileKeys.current.delete(file);
+              uploadedMediaByFileRef.current.delete(file);
+              settleUploads([file], []);
+              void bestEffortDeleteMedia(targetProjectId, item.id, lifecycleAbortRef.current.signal);
+              continue;
+            }
+            resolvedItem = item;
+            uploadedFreshly = true;
+          }
+
+          let updatedCampaign: DesignCampaignDto | null;
+          try {
+            updatedCampaign = await attachItemToDraft(file, resolvedItem);
+          } catch (patchError) {
+            signal.throwIfAborted();
+            // If PATCH returned 404 NOT_FOUND, verify whether the campaign still exists and only a stale media ID was gone.
+            if (patchError instanceof PublicApiError && patchError.status === 404 && patchError.code === 'NOT_FOUND') {
+              const fresh = await readDesignCampaign(targetProjectId, campaignKey[4] ?? undefined, signal);
+              signal.throwIfAborted();
+              if (fresh.draft.id !== targetCampaignId) {
+                throw patchError;
+              }
+              remember(fresh);
+              const candidateStillExists = fresh.references.some((ref) => ref.id === resolvedItem.id);
+              if (!candidateStillExists && reusedCandidate) {
+                deletedMediaIdsRef.current.add(resolvedItem.id);
+                uploadedMediaByFileRef.current.delete(file);
+                const freshItem = await uploadFreshForCampaign(file, fresh);
+                if (cancelledUploads.current.has(file)) {
+                  fileKeys.current.delete(file);
+                  uploadedMediaByFileRef.current.delete(file);
+                  settleUploads([file], []);
+                  void bestEffortDeleteMedia(targetProjectId, freshItem.id, lifecycleAbortRef.current.signal);
+                  continue;
+                }
+                resolvedItem = freshItem;
+                uploadedFreshly = true;
+                updatedCampaign = await attachItemToDraft(file, resolvedItem);
+              } else if (candidateStillExists) {
+                // Another stale reference ID in client cache caused 404; retry once against authoritative server referenceIds.
+                updatedCampaign = await attachItemToDraft(file, resolvedItem);
+              } else {
+                throw patchError;
+              }
+            } else {
+              throw patchError;
+            }
+          }
+          signal.throwIfAborted();
+
+          // If cancelled while patch was in flight, immediately detach and clean up if freshly uploaded
+          if (cancelledUploads.current.has(file)) {
+            await patchLatestDraft(
+              targetProjectId,
+              (latest) => {
+                if (!latest.draft.referenceIds.includes(resolvedItem.id)) {
+                  return { ids: latest.draft.referenceIds, primary: latest.draft.primaryMediaId, skip: true };
+                }
+                const remaining = latest.draft.referenceIds.filter((id) => id !== resolvedItem.id);
+                const primary = latest.draft.primaryMediaId === resolvedItem.id ? remaining[0] ?? null : latest.draft.primaryMediaId;
+                return { ids: remaining, primary };
+              },
+              lifecycleAbortRef.current.signal,
+              targetCampaignId,
+            );
+            if (uploadedFreshly) {
+              void bestEffortDeleteMedia(targetProjectId, resolvedItem.id, lifecycleAbortRef.current.signal);
+            }
+            fileKeys.current.delete(file);
+            uploadedMediaByFileRef.current.delete(file);
+            settleUploads([file], []);
+            continue;
+          }
+
+          fileKeys.current.delete(file);
+          uploadedMediaByFileRef.current.delete(file);
+          const activeDraft = updatedCampaign?.draft ?? latestBefore.draft;
+          added.push({
+            id: resolvedItem.id,
+            name: resolvedItem.originalFilename || file.name,
+            imageUrl: '',
+            role: 'unclassified',
+            source: 'upload',
+            isPrimary: activeDraft.primaryMediaId === resolvedItem.id,
+            addedAt: resolvedItem.createdAt,
+          });
+          adoptPendingPreview(file, resolvedItem.id);
           pendingAnalysis.current = undefined;
           setEdited(true);
           setAnalyzedInput(null);
         } catch (error) {
-          signal.throwIfAborted();
-          if (error instanceof PublicApiError && error.status === 409) throw error;
+          if (signal.aborted || (error instanceof PublicApiError && error.code === 'REQUEST_ABORTED')) {
+            throw error;
+          }
           failed.push(file);
-          settleUploads([file], [file]);
-          rejected.push(file.name + ': ' + designMessage(error, 'Tải ảnh không thành công.'));
+          const message = file.name + ': ' + designMessage(error, 'Tải ảnh không thành công.');
+          errorByFile.set(file, message);
+          settleUploads([file], [file], errorByFile);
+          rejected.push(message);
         } finally {
           if (!signal.aborted) setUploadingCount((n) => Math.max(0, n - 1));
         }
       }
-      settleUploads(filesToUpload, failed);
-      const nextCampaign: DesignCampaignDto = { ...current, draft, references: uploaded.slice(), analysis: null };
-      await client.invalidateQueries({ queryKey: ['design-generation', subject, draft.projectId, 'campaign'] });
-      return { projectId: ensured.projectId, campaign: nextCampaign, added, failed, rejected };
+      settleUploads(filesToUpload, failed, errorByFile);
+      syncUploadErrors();
+      const finalCampaign = getLatestCampaign(targetProjectId) ?? ensured.campaign;
+      return { projectId: targetProjectId, campaign: finalCampaign, added, failed, rejected };
     } finally {
       if (!signal.aborted) {
-        setUploadingCount(0);
-        const unsettled = pendingUploadsRef.current.filter(item => item.status === 'uploading' && filesToUpload.includes(item.file));
-        if (unsettled.length) markUploadStatus(unsettled.map(item => item.file), 'failed');
+        setUploadActive(false);
+        const unsettled = pendingUploadsRef.current.filter(
+          (item) => item.status === 'uploading' && filesToUpload.includes(item.file),
+        );
+        if (unsettled.length) markUploadStatus(unsettled.map((item) => item.file), 'failed');
+        syncUploadErrors();
       }
     }
+  };
+
+  const startIndependentUpload = (files: File[]): Promise<{
+    readonly added: ProductReference[];
+    readonly rejected: string[];
+  }> => {
+    const signal = lifecycleAbortRef.current.signal;
+    const prev = uploadInFlightRef.current ?? Promise.resolve();
+    let resultAdded: ProductReference[] = [];
+    let resultRejected: string[] = [];
+    const runPromise = prev.then(async () => {
+      if (signal.aborted) return;
+      const outcome = await uploadBatchInternal(files, store.getState().product, signal);
+      resultAdded = outcome.added;
+      resultRejected = outcome.rejected;
+      if (!signal.aborted) {
+        const nonFailedRejections = outcome.rejected.filter(
+          (msg) => !pendingUploadsRef.current.some((item) => item.status === 'failed' && item.error === msg),
+        );
+        syncUploadErrors(nonFailedRejections);
+      }
+    }).catch((error) => {
+      if (!signal.aborted && !(error instanceof PublicApiError && error.code === 'REQUEST_ABORTED')) {
+        const msg = designMessage(error, 'Không thể tải ảnh.');
+        resultRejected = [msg];
+        syncUploadErrors([msg]);
+      }
+    });
+    const tracked = runPromise.finally(() => {
+      if (uploadInFlightRef.current === tracked) {
+        uploadInFlightRef.current = null;
+      }
+    });
+    uploadInFlightRef.current = tracked;
+    return tracked.then(() => ({ added: resultAdded, rejected: resultRejected }));
   };
 
   const uploadFiles = async (files: File[]) => {
     const added: ProductReference[] = [], rejected: string[] = [];
     const valid: File[] = [];
     const currentProduct = store.getState().product;
-    const existingPending = pendingUploadsRef.current.map((item) => item.file);
+    const existingPending = pendingUploadsRef.current
+      .filter((item) => item.status === 'pending')
+      .map((item) => item.file);
+    const activeCount = (getLatestCampaign()?.draft.referenceIds.length ?? refs.length);
     for (const file of files) {
       const check = validateReferenceFile(file, []);
       if (!check.valid) rejected.push(check.reason!);
-      else if (refs.length + existingPending.length + valid.length >= 10) rejected.push('Mỗi sản phẩm có tối đa 10 ảnh.');
+      else if (activeCount + pendingUploadsRef.current.length + valid.length >= 10) rejected.push('Mỗi sản phẩm có tối đa 10 ảnh.');
       else valid.push(file);
     }
     const hasIdentity = Boolean(
@@ -398,84 +949,150 @@ export function useDesignDraft(
       // Queue locally with immediate visual preview; auto-uploads seamlessly once required basic info is entered.
       appendPendingFiles(valid);
     } else if (valid.length || (existingPending.length && (projectId || hasIdentity))) {
-      // Merge any previously queued pending files with newly selected files so nothing is ever lost.
       const batch: File[] = [...existingPending];
       for (const file of valid) {
         if (!batch.includes(file)) batch.push(file);
       }
       if (batch.length) {
-        await run(async (signal) => {
-          const outcome = await uploadBatchInternal(batch, currentProduct, signal);
-          added.push(...outcome.added);
-          rejected.push(...outcome.rejected);
-        });
+        const outcome = await startIndependentUpload(batch);
+        added.push(...outcome.added);
+        rejected.push(...outcome.rejected);
       }
     }
-    setUploadErrors(rejected);
+    const validationOnly = rejected.filter(
+      (msg) => !pendingUploadsRef.current.some((item) => item.status === 'failed' && item.error === msg),
+    );
+    syncUploadErrors(validationOnly);
     return { added, rejected };
   };
 
   const flushPending = useRef<(files: File[]) => void>();
-  flushPending.current = files => {
-    void run(async signal => {
-      const outcome = await uploadBatchInternal(files, store.getState().product, signal);
-      setUploadErrors(outcome.rejected);
-    }, 'Không thể tải ảnh.');
+  flushPending.current = (files) => {
+    void startIndependentUpload(files);
   };
 
   useEffect(() => {
-    if (!workspaceEnabled || !projectId || !campaign || step !== 'product' || busy || campaign.activeJobIds.length) return;
+    if (!workspaceEnabled || !projectId || !campaign || step !== 'product' || busy || uploadActive || campaign.activeJobIds.length) return;
     const files = pendingUploads.filter(item => item.status === 'pending').map(item => item.file);
     if (files.length) flushPending.current?.(files);
-  }, [workspaceEnabled, projectId, campaign, step, busy, pendingUploads]);
+  }, [workspaceEnabled, projectId, campaign, step, busy, uploadActive, pendingUploads]);
 
-  const savePendingProduct = useRef<() => void>();
-  savePendingProduct.current = () => {
-    if (!projectId || !campaign || !productChanged.current) return;
-    const input = store.getState().product;
-    const payload = normalizeProductPayload(input);
-    const signature = JSON.stringify(payload);
-    void run(async signal => {
-      const saved = await saveDesignProjectProduct(projectId, payload, signal);
-      if (saved.id !== campaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
-      signal.throwIfAborted();
-      const draft = await patchRefs(campaign, campaign.draft.referenceIds, campaign.draft.primaryMediaId, signal);
-      signal.throwIfAborted();
-      client.setQueryData(['design-generation', subject, projectId, 'product'], saved);
-      remember({ ...campaign, draft, analysis: null });
-      pendingAnalysis.current = undefined;
-      if (JSON.stringify(normalizeProductPayload(store.getState().product)) === signature) productChanged.current = false;
-    }, 'Không thể lưu thông tin sản phẩm.');
+  const runBackgroundProductSave = useRef<() => Promise<void>>();
+  runBackgroundProductSave.current = async () => {
+    const currentCampaign = getLatestCampaign();
+    if (!projectId || !currentCampaign || !productChanged.current) return;
+    const signal = lifecycleAbortRef.current.signal;
+    const editVersion = localEditVersionRef.current;
+    const seq = ++productSaveSeqRef.current;
+    const payload = normalizeProductPayload(store.getState().product);
+    setSavingProduct(true);
+    setProductSaveError(null);
+    const task = (async () => {
+      try {
+        const saved = await saveDesignProjectProduct(projectId, payload, signal);
+        if (saved.id !== currentCampaign.draft.productId) {
+          throw new PublicApiError({ code: 'BAD_RESPONSE' });
+        }
+        signal.throwIfAborted();
+        // Ignore stale out-of-order responses; never overwrite newer local edits
+        if (seq !== productSaveSeqRef.current) return;
+        client.setQueryData(['design-generation', subject, projectId, 'product'], saved);
+        await patchLatestDraft(
+          projectId,
+          (latest) => ({ ids: latest.draft.referenceIds, primary: latest.draft.primaryMediaId }),
+          signal,
+          currentCampaign.draft.id,
+        );
+        signal.throwIfAborted();
+        pendingAnalysis.current = undefined;
+        // Clear dirty flag ONLY if no newer local edits occurred while this save was in flight
+        if (localEditVersionRef.current === editVersion) {
+          productChanged.current = false;
+        }
+      } catch (error) {
+        if (!signal.aborted && seq === productSaveSeqRef.current) {
+          setProductSaveError(`Chưa lưu được thông tin sản phẩm. ${designMessage(error)}`);
+        }
+      } finally {
+        if (!signal.aborted && seq === productSaveSeqRef.current) {
+          setSavingProduct(false);
+        }
+      }
+    })();
+    productSaveInFlightRef.current = task.finally(() => {
+      if (productSaveInFlightRef.current === task) {
+        productSaveInFlightRef.current = null;
+      }
+    });
+    await task;
   };
 
+  const autosaveCampaignId = campaign?.draft.id ?? null;
+  const autosaveActiveJobCount = campaign?.activeJobIds.length ?? 0;
+
   useEffect(() => {
-    if (!workspaceEnabled || !projectId || !campaign || pinnedProfile || step !== 'product' || busy ||
-        command.error || campaign.activeJobIds.length || !productChanged.current ||
+    if (!workspaceEnabled || !projectId || !autosaveCampaignId || pinnedProfile || step !== 'product' || busy ||
+        autosaveActiveJobCount > 0 || !productChanged.current ||
         !product.name.trim() || !product.brand.trim() || !product.category.trim()) return;
-    const timer = window.setTimeout(() => savePendingProduct.current?.(), 450);
-    return () => window.clearTimeout(timer);
-  }, [workspaceEnabled, projectId, campaign, pinnedProfile, step, busy, command.error, product]);
+    const timer = window.setTimeout(() => {
+      autosaveTimerRef.current = null;
+      void runBackgroundProductSave.current?.();
+    }, 600);
+    autosaveTimerRef.current = timer;
+    return () => {
+      window.clearTimeout(timer);
+      if (autosaveTimerRef.current === timer) {
+        autosaveTimerRef.current = null;
+      }
+    };
+  }, [workspaceEnabled, projectId, autosaveCampaignId, pinnedProfile, step, busy, autosaveActiveJobCount, product]);
 
   const analyze = (productOverride?: typeof product) => {
     const reanalyzingApproved = Boolean(pinnedProfile && !edited && !productOverride && pendingUploadsRef.current.length === 0);
     return run(async signal => {
+      // Cancel any pending debounced autosave timer; analyze() will persist latest product directly below
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      // Wait for any in-flight background upload, delete, or autosave to settle before snapshotting
+      if (uploadInFlightRef.current) {
+        await uploadInFlightRef.current;
+        signal.throwIfAborted();
+      }
+      if (deleteInFlightRef.current.size > 0) {
+        await Promise.allSettled([...deleteInFlightRef.current.values()]);
+        signal.throwIfAborted();
+      }
+      if (productSaveInFlightRef.current) {
+        await productSaveInFlightRef.current;
+        signal.throwIfAborted();
+      }
+      const failedPending = pendingUploadsRef.current.filter((item) => item.status === 'failed');
+      if (failedPending.length > 0) {
+        setError('Có ảnh tải lên thất bại. Vui lòng thử tải lại hoặc gỡ ảnh lỗi trước khi phân tích.');
+        return 'validation' as const;
+      }
       const targetProduct = productOverride ?? store.getState().product;
-      const currentPending = pendingUploadsRef.current.map((item) => item.file);
-      const hasAnyImage = refs.length > 0 || currentPending.length > 0;
+      const queuedPending = pendingUploadsRef.current
+        .filter((item) => item.status === 'pending')
+        .map((item) => item.file);
+      const latestRefsCount = getLatestCampaign()?.draft.referenceIds.length ?? refs.length;
+      const hasAnyImage = latestRefsCount > 0 || queuedPending.length > 0;
       if (!hasAnyImage || !targetProduct.name.trim() || !targetProduct.brand.trim() || !targetProduct.category.trim()) {
         setError('Hãy nhập thông tin bắt buộc và tải ảnh lên trước khi phân tích.');
         return 'validation' as const;
       }
       setReanalysisRequirement(null);
       setRevisionSuccessMessage(null);
+      setProductSaveError(null);
       try {
-        let activeCampaign = campaign;
+        let activeCampaign = getLatestCampaign();
         let activeProjectId = projectId;
-        if (currentPending.length > 0) {
-          const uploadOutcome = await uploadBatchInternal(currentPending, targetProduct, signal);
-          setUploadErrors(uploadOutcome.rejected);
+        if (queuedPending.length > 0) {
+          const uploadOutcome = await uploadBatchInternal(queuedPending, targetProduct, signal);
           if (uploadOutcome.failed.length > 0) {
-            setError('Một số ảnh chưa tải lên được. Vui lòng thử lại trước khi phân tích.');
+            setError('Một số ảnh chưa tải lên được. Vui lòng thử lại hoặc gỡ ảnh lỗi trước khi phân tích.');
             return 'validation' as const;
           }
           activeCampaign = uploadOutcome.campaign;
@@ -502,18 +1119,16 @@ export function useDesignDraft(
           } else {
             const saved = await saveDesignProjectProduct(activeProjectId, normalizeProductPayload(targetProduct), signal);
             if (saved.id !== activeCampaign.draft.productId) throw new PublicApiError({ code: 'BAD_RESPONSE' });
-            const draft = await patchRefs(
-              activeCampaign,
-              activeCampaign.draft.referenceIds,
-              activeCampaign.draft.primaryMediaId,
+            const patched = await patchLatestDraft(
+              activeProjectId,
+              (latest) => ({ ids: latest.draft.referenceIds, primary: latest.draft.primaryMediaId }),
               signal,
             );
             signal.throwIfAborted();
             productChanged.current = false;
             client.setQueryData(['design-generation', subject, activeProjectId, 'product'], saved);
-            pendingAnalysis.current = { signature: targetSignature, revision: draft.revision };
-            remember({ ...activeCampaign, draft, analysis: null });
-            activeCampaign = { ...activeCampaign, draft, analysis: null };
+            if (patched) activeCampaign = patched;
+            pendingAnalysis.current = { signature: targetSignature, revision: activeCampaign.draft.revision };
             setEdited(true);
           }
         }
@@ -648,6 +1263,9 @@ export function useDesignDraft(
       void client.invalidateQueries({
         queryKey: ['design-generation', subject, projectId, 'product-profile'],
       });
+      void client.invalidateQueries({
+        queryKey: ['design-confirmed-product-intelligence', subject, campaign.draft.id],
+      });
     }
     return result;
   }, 'Không thể cập nhật hồ sơ sản phẩm.');
@@ -679,17 +1297,30 @@ export function useDesignDraft(
     revisionSuccessMessage,
     clearRevisionSuccessMessage: () => setRevisionSuccessMessage(null),
     changeReference,
-    uploadFiles, uploadingCount, uploadErrors, retryFiles, pendingUploads, removePendingUpload, retryPendingUpload,
+    uploadFiles, uploadingCount, uploadActive, mutatingReferenceCount,
+    savingProduct, productSaveError,
+    retryProductSave: () => { void runBackgroundProductSave.current?.(); },
+    uploadErrors, retryFiles, pendingUploads, removePendingUpload, retryPendingUpload,
     submittingAnalysis, confirmedProfileMeta, edited,
+    approvedProfile:
+      approvedProfile.data
+      && pinnedProfile
+      && approvedProfile.data.id === pinnedProfile.id
+      && approvedProfile.data.version === pinnedProfile.version
+      && approvedProfile.data.projectId === projectId
+        ? approvedProfile.data
+        : null,
     approvedProfileLoading: awaitingApprovedProfile && !approvedProfile.isError,
     approvedProfileUnavailable: awaitingApprovedProfile && approvedProfile.isError,
     canRetrySavedAnalysis: pendingUploads.length === 0 && (!edited || analyzedInput === signature),
     markEdited: () => {
       productChanged.current = true;
+      localEditVersionRef.current += 1;
       pendingAnalysis.current = undefined;
       setEdited(true);
       setAnalyzedInput(null);
       setRevisionSuccessMessage(null);
+      setProductSaveError(null);
     },
   };
 }

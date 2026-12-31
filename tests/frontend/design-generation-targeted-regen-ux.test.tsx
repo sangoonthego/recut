@@ -5,7 +5,11 @@ import {
   AdaptiveCampaignExecutionView,
   resolveComparisonVersions,
 } from '../../src/features/design-generation/ui/AdaptiveCampaignExecutionView';
-import type { DesignAdaptiveGenerationExecutionDto } from '../../src/api/design-generation';
+import { buildAdaptiveRefineReplayKey } from '../../src/features/design-generation/hooks/use-design-live-controller';
+import type {
+  DesignAdaptiveAssetRefinePreviewDto,
+  DesignAdaptiveGenerationExecutionDto,
+} from '../../src/api/design-generation';
 import type { DesignProductProfile } from '../../src/features/design-generation/model/types';
 
 afterEach(() => {
@@ -720,5 +724,221 @@ describe('RECUT-DG-S3-P03C — Stage C: Targeted Regeneration & Comparison UX (U
     expect(screen.getByTestId('adaptive-compare-button-image-03')).toBeTruthy();
     expect(screen.queryByTestId('adaptive-retry-item-image-03')).toBeNull();
     expect(screen.queryByTestId('adaptive-regen-error-image-03')).toBeNull();
+  });
+
+  it('FGR-FE01–FE03: previews supported feedback before submission, blocks unsupported feedback, and hides feedback box for SAME_CONCEPT_VARIATION', async () => {
+    const supportedPreview: DesignAdaptiveAssetRefinePreviewDto = {
+      supported: true,
+      rejectionCode: null,
+      rejectionReason: null,
+      defectCategory: 'EXTRA_OR_DUPLICATE_PART',
+      defectCategoryLabelVi: 'Dư hoặc lặp bộ phận sản phẩm',
+      interpretedSummaryVi:
+        'Loại bỏ nắp / ống nhỏ giọt (dropper) bị dư: giữ đúng bố cục mở nắp/nhỏ giọt gốc với duy nhất một ống nhỏ giọt đang sử dụng.',
+      packagingStatePreserved: 'OPEN_DISPENSING',
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+      effectiveSeed: 103,
+      originalPromptHash: 'a'.repeat(64),
+      compiledPromptHash: 'b'.repeat(64),
+      promptBytes: 1850,
+      maxPromptBytes: 2800,
+      executionDisclosure:
+        'Hệ thống sẽ tạo lại ảnh từ cùng seed và ảnh sản phẩm gốc với hướng dẫn prompt có kiểm soát (không phải chỉnh sửa trực tiếp từng điểm ảnh trên ảnh cũ).',
+    };
+    const unsupportedPreview: DesignAdaptiveAssetRefinePreviewDto = {
+      supported: false,
+      rejectionCode: 'MULTIPLE_INTERVENTIONS_REQUESTED',
+      rejectionReason: 'Mỗi lần tạo lại chỉ áp dụng một điều chỉnh duy nhất để kiểm soát chất lượng.',
+      defectCategory: null,
+      defectCategoryLabelVi: null,
+      interpretedSummaryVi: null,
+      packagingStatePreserved: null,
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+      effectiveSeed: 103,
+      originalPromptHash: 'a'.repeat(64),
+      compiledPromptHash: null,
+      promptBytes: null,
+      maxPromptBytes: 2800,
+      executionDisclosure: supportedPreview.executionDisclosure,
+    };
+
+    const onPreviewRefineItem = vi.fn().mockImplementation(async (_slotId, payload) => {
+      if (payload.userReportedIssue.includes('và màu chai')) {
+        return unsupportedPreview;
+      }
+      return supportedPreview;
+    });
+    const onRefineItem = vi.fn().mockResolvedValue(true);
+
+    const exec = makeExecution();
+    exec.items[0]!.refinementOptions = [
+      {
+        intent: 'FEEDBACK_GUIDED_CORRECTION',
+        supported: true,
+        applicabilityStatus: 'APPLICABLE',
+        label: 'Khắc phục vấn đề cụ thể',
+        proposedChangeSummary: 'Phân tích mô tả lỗi cụ thể thành điều chỉnh có kiểm soát.',
+        reason: 'Supported.',
+      },
+      ...(exec.items[0]!.refinementOptions ?? []),
+    ];
+
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch IMAGE MD"
+        product={PRODUCT}
+        plan={null}
+        execution={exec}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onPreviewRefineItem={onPreviewRefineItem}
+        onRefineItem={onRefineItem}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('adaptive-refine-button-image-03'));
+    // Submit starts disabled until a valid supported description is previewed
+    expect((screen.getByTestId('refine-submit-button') as HTMLButtonElement).disabled).toBe(true);
+
+    // 1. Multi-intervention / unsupported description is explicitly rejected and blocks submission
+    fireEvent.change(screen.getByLabelText('Mô tả vấn đề cụ thể cần khắc phục'), {
+      target: { value: 'Dư nắp dropper và màu chai bị sai' },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('refine-feedback-unsupported').textContent).toContain(
+        'Mỗi lần tạo lại chỉ áp dụng một điều chỉnh duy nhất',
+      );
+    });
+    expect((screen.getByTestId('refine-submit-button') as HTMLButtonElement).disabled).toBe(true);
+
+    // 2. Supported duplicate-dropper feedback renders interpreted summary + non-pixel-editing disclosure and enables submit
+    fireEvent.change(screen.getByLabelText('Mô tả vấn đề cụ thể cần khắc phục'), {
+      target: { value: 'Ảnh hiện tại bị dư nắp serum (ống dropper).' },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('refine-feedback-preview').textContent).toContain(
+        'Loại bỏ nắp / ống nhỏ giọt (dropper) bị dư',
+      );
+      expect(screen.getByTestId('refine-feedback-disclosure').textContent).toContain(
+        'không phải chỉnh sửa trực tiếp từng điểm ảnh',
+      );
+    });
+    expect((screen.getByTestId('refine-submit-button') as HTMLButtonElement).disabled).toBe(false);
+
+    // 3. Switching to SAME_CONCEPT_VARIATION hides the feedback box and submits null userReportedIssue
+    fireEvent.click(screen.getByTestId('refine-option-SAME_CONCEPT_VARIATION'));
+    expect(screen.queryByLabelText('Mô tả vấn đề cụ thể cần khắc phục')).toBeNull();
+    expect(screen.getByTestId('refine-variation-disclosure')).toBeTruthy();
+
+    // Switch back to FEEDBACK_GUIDED_CORRECTION and submit supported correction
+    fireEvent.click(screen.getByTestId('refine-option-FEEDBACK_GUIDED_CORRECTION'));
+    await waitFor(() => {
+      expect((screen.getByTestId('refine-submit-button') as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('refine-submit-button'));
+    await waitFor(() => {
+      expect(onRefineItem).toHaveBeenCalledWith('slot-3', {
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        sourceOutputAssetVersionId: 'ver-1',
+        userReportedIssue: 'Ảnh hiện tại bị dư nắp serum (ống dropper).',
+      });
+    });
+  });
+
+  it('FGR-FE04: buildAdaptiveRefineReplayKey differentiates distinct feedback text and source versions while normalizing whitespace', () => {
+    const keyA = JSON.stringify(
+      buildAdaptiveRefineReplayKey({
+        campaignId: 'camp-1',
+        generationId: 'gen-1',
+        slotId: 'slot-3',
+        slotRevision: 2,
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        sourceOutputAssetVersionId: 'ver-1',
+        userReportedIssue: 'Ảnh hiện tại bị dư nắp serum (ống dropper).',
+      }),
+    );
+    const keyANorm = JSON.stringify(
+      buildAdaptiveRefineReplayKey({
+        campaignId: 'camp-1',
+        generationId: 'gen-1',
+        slotId: 'slot-3',
+        slotRevision: 2,
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        sourceOutputAssetVersionId: 'ver-1',
+        userReportedIssue: '  ẢNH HIỆN TẠI  bị dư nắp serum (ống dropper). ',
+      }),
+    );
+    const keyB = JSON.stringify(
+      buildAdaptiveRefineReplayKey({
+        campaignId: 'camp-1',
+        generationId: 'gen-1',
+        slotId: 'slot-3',
+        slotRevision: 2,
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        sourceOutputAssetVersionId: 'ver-1',
+        userReportedIssue: 'Ảnh bị dư 2 chai serum',
+      }),
+    );
+    const keyV2 = JSON.stringify(
+      buildAdaptiveRefineReplayKey({
+        campaignId: 'camp-1',
+        generationId: 'gen-1',
+        slotId: 'slot-3',
+        slotRevision: 2,
+        refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+        sourceOutputAssetVersionId: 'ver-2',
+        userReportedIssue: 'Ảnh hiện tại bị dư nắp serum (ống dropper).',
+      }),
+    );
+
+    expect(keyA).toBe(keyANorm);
+    expect(keyA).not.toBe(keyB);
+    expect(keyA).not.toBe(keyV2);
+  });
+
+  it('FGR-FE05: displays applied feedback summary in side-by-side comparison modal', () => {
+    const base = makeExecution({ candidateVersionId: 'ver-2', selectedVersionId: 'ver-1' });
+    base.items[0]!.versions![1] = {
+      ...base.items[0]!.versions![1]!,
+      refinementIntent: 'FEEDBACK_GUIDED_CORRECTION',
+      interventionMode: 'FEEDBACK_GUIDED_ONLY',
+      seedPolicy: 'LOCKED_TO_SOURCE_VERSION',
+      feedbackCategory: 'EXTRA_OR_DUPLICATE_PART',
+      userReportedIssue: 'Ảnh hiện tại bị dư nắp serum (ống dropper).',
+      appliedFeedbackSummary: 'Loại bỏ nắp / ống nhỏ giọt (dropper) bị dư, giữ nguyên trạng thái mở chai.',
+    };
+
+    render(
+      <AdaptiveCampaignExecutionView
+        campaignTitle="Chiến dịch IMAGE MD"
+        product={PRODUCT}
+        plan={null}
+        execution={base}
+        artifactStates={ARTIFACT_STATES}
+        submitting={false}
+        busy={false}
+        cancelling={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onRetryItem={vi.fn()}
+        onRefineItem={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onCancelJob={vi.fn()}
+        onBackToDirection={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('adaptive-compare-button-image-03'));
+    expect(screen.getByTestId('compare-applied-feedback-summary').textContent).toContain(
+      'Loại bỏ nắp / ống nhỏ giọt (dropper) bị dư',
+    );
   });
 });

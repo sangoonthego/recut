@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Heart,
   Images,
   MessageCircle,
@@ -12,7 +10,6 @@ import {
   Repeat2,
   Send,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type {
   CampaignAsset,
@@ -25,9 +22,9 @@ export interface SocialPostPreviewProps {
   assets: readonly CampaignAsset[];
   marketingContent: MarketingContent;
   includeMarketingContent: boolean;
-  onCopyCaption: () => void;
-  copiedJustNow: boolean;
-  onEditCopy: () => void;
+  onCopyCaption?: () => void;
+  copiedJustNow?: boolean;
+  onEditCopy?: () => void;
   canEdit?: boolean;
 }
 
@@ -59,10 +56,6 @@ export function SocialPostPreview({
   assets,
   marketingContent,
   includeMarketingContent,
-  onCopyCaption,
-  copiedJustNow,
-  onEditCopy,
-  canEdit = true,
 }: SocialPostPreviewProps) {
   const slides = useMemo(
     () =>
@@ -151,37 +144,6 @@ export function SocialPostPreview({
           <span className="shrink-0 whitespace-nowrap rounded-md border border-border bg-surface-raised px-2 py-0.5 text-[11px] font-semibold text-foreground">
             Xem trước bài đăng
           </span>
-          <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-            Instagram · Bản nháp
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!canEdit}
-            onClick={onEditCopy}
-            className="h-7 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            Chỉnh sửa
-          </Button>
-          {includeMarketingContent && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onCopyCaption}
-              className="h-7 gap-1 rounded-md px-2 text-[11px] font-semibold"
-            >
-              {copiedJustNow ? (
-                <Check className="h-3 w-3 text-success" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3 w-3" aria-hidden="true" />
-              )}
-              {copiedJustNow ? 'Đã sao chép' : 'Sao chép'}
-            </Button>
-          )}
         </div>
       </div>
 

@@ -29,9 +29,11 @@ import {
 import { ProductReviewHeader } from './review/ProductReviewHeader';
 import {
   PRODUCT_FACT_LABELS,
+  VISUAL_DNA_GROUP_LABELS,
   buildDerivedInspectorSelection,
   computeReviewProgress,
   evaluateClientDerivedConsistency,
+  formatCelrAttributeLabel,
   groupProductReviewItems,
   isDecisionComplete,
   resolveSelectedReviewTarget,
@@ -146,7 +148,6 @@ export function LiveFactReview({
   const missingGroup = groups.find((g) => g.id === 'missing');
 
   const visualDnaObservations = intelligence?.visualDna?.observations ?? [];
-  const visualDnaUnknowns = intelligence?.visualDna?.unknownAttributes ?? [];
   const lockedConstraints = intelligence?.fidelityConstraints?.locked ?? [];
   const flexibleConstraints = intelligence?.fidelityConstraints?.flexible ?? [];
   const photographyItems = intelligence?.photographyIntelligence ?? [];
@@ -160,12 +161,29 @@ export function LiveFactReview({
       || photographyItems.length > 0
     ));
 
+  const visualDnaUnknownLabels = useMemo(() => {
+    const rawUnknowns = intelligence?.visualDna?.unknownAttributes ?? [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of rawUnknowns) {
+      const label = formatCelrAttributeLabel(raw, 'Thuộc tính chưa xác định');
+      if (label && !seen.has(label)) {
+        seen.add(label);
+        out.push(label);
+      }
+    }
+    return out;
+  }, [intelligence]);
+
   const selectedLabel = selectedFact
     ? PRODUCT_FACT_LABELS[selectedFact.field]
     : selectedMissingField
       ? PRODUCT_FACT_LABELS[selectedMissingField]
       : selectedVisualObservation
-        ? selectedVisualObservation.attribute
+        ? formatCelrAttributeLabel(
+            selectedVisualObservation.attribute,
+            VISUAL_DNA_GROUP_LABELS[selectedVisualObservation.group] ?? 'Đặc điểm sản phẩm',
+          )
         : selectedDerived
           ? selectedDerived.title
           : null;
@@ -329,13 +347,13 @@ export function LiveFactReview({
                         </div>
                       )}
 
-                      {visualDnaUnknowns.length > 0 && (
+                      {visualDnaUnknownLabels.length > 0 && (
                         <div
                           data-testid="visual-dna-unknowns"
                           className="mx-1 mt-1 rounded-md border border-dashed border-border px-2.5 py-2 text-[11px] text-muted-foreground"
                         >
                           <span className="font-medium text-foreground-secondary">Chưa quan sát được từ ảnh hiện tại (tùy chọn): </span>
-                          {visualDnaUnknowns.join(', ')}
+                          {visualDnaUnknownLabels.join(', ')}
                         </div>
                       )}
                     </ProductAttributeGroup>
@@ -359,6 +377,7 @@ export function LiveFactReview({
                             <LockedConstraintRow
                               key={constraint.id}
                               constraint={constraint}
+                              allObservations={visualDnaObservations}
                               isSelected={
                                 selection?.kind === 'locked_constraint'
                                 && selection.constraintId === constraint.id
@@ -375,6 +394,7 @@ export function LiveFactReview({
                             <FlexibleConstraintRow
                               key={constraint.id}
                               constraint={constraint}
+                              allObservations={visualDnaObservations}
                               isSelected={
                                 selection?.kind === 'flexible_constraint'
                                 && selection.constraintId === constraint.id
@@ -409,6 +429,7 @@ export function LiveFactReview({
                           <PhotographyRecommendationRow
                             key={item.id}
                             item={item}
+                            allObservations={visualDnaObservations}
                             isSelected={selection?.kind === 'photography' && selection.itemId === item.id}
                             consistency={derivedConsistency.get(`photo:${item.id}`)}
                             onSelect={() => setRawSelection({ kind: 'photography', itemId: item.id })}
