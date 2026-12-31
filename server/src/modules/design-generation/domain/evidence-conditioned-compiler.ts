@@ -15,6 +15,7 @@ import {
   VERIFIED_FLUX_WORKER_LIMITS,
   type AdaptiveSubjectType,
 } from './adaptive-planning';
+import type { StructuredFeedbackCorrection } from './feedback-correction';
 
 export const EVIDENCE_CONDITIONED_COMPILER_VERSION =
   'design-image-compiler.v4-evidence-conditioned' as const;
@@ -26,7 +27,8 @@ export type EvidenceCompilerInterventionMode =
   | 'BASELINE_V3_1'
   | 'STRUCTURED_INTERACTION_ONLY'
   | 'EARLY_ATTRIBUTE_ANCHORING_ONLY'
-  | 'COMBINED_EVIDENCE_CONDITIONED';
+  | 'COMBINED_EVIDENCE_CONDITIONED'
+  | 'FEEDBACK_GUIDED_ONLY';
 
 export type RefinementApplicabilityStatus =
   | 'APPLICABLE'
@@ -121,6 +123,7 @@ export interface EvidenceConditionedCompileInput {
   readonly composition?: string;
   readonly approvedProfileVersion: number;
   readonly evidenceAttributes?: readonly EvidenceAttributeInput[];
+  readonly feedbackCorrection?: StructuredFeedbackCorrection | null;
   readonly maxPromptBytes?: number;
 }
 
@@ -129,11 +132,12 @@ export interface EvidenceConditionedCompileResult {
   readonly ok: boolean;
   readonly compilerVersion: string;
   readonly interventionMode: EvidenceCompilerInterventionMode;
-  readonly appliedInterventions: readonly ('SIR' | 'EPAA')[];
+  readonly appliedInterventions: readonly ('SIR' | 'EPAA' | 'FEEDBACK')[];
   readonly sirApplicability: ApplicabilityDecision;
   readonly epaaApplicability: ApplicabilityDecision;
   readonly interactionSpec: StructuredInteractionSpec | null;
   readonly attributeAnchorSpec: ProductAttributeAnchorSpec | null;
+  readonly feedbackCorrection: StructuredFeedbackCorrection | null;
   readonly sourceConceptId: string;
   readonly approvedProfileVersion: number;
   readonly sourceObservationIds: readonly string[];
@@ -581,11 +585,112 @@ function applyEarlyAttributeAnchorToPrompt(
   };
 }
 
+const FEEDBACK_CLAUSE_PREFIX_PATTERN =
+  /^(?:Single-assembly integrity|Strict object count|Color and material fidelity|Hand anatomy refinement|Label clarity and unobstructed framing|Background restraint):/i;
+
+const TRAILING_GUARD_PARAGRAPH_PATTERN =
+  /^(?:Safety|Negative|Avoid|Constraints|Guardrails|Restrictions|Keep the):/i;
+
+function applyFeedbackCorrectionToPrompt(
+  basePrompt: string,
+  correction: StructuredFeedbackCorrection,
+): {
+  readonly prompt: string;
+  readonly deduplicatedClauses: readonly string[];
+  readonly preservedConstraints: readonly string[];
+} {
+  const rawParagraphs = basePrompt.split('\n\n');
+  const deduplicatedClauses: string[] = [];
+  const preservedConstraints: string[] = [
+    'feedback_guided_controlled_intervention',
+    `feedback_category_${correction.category.toLowerCase()}`,
+  ];
+
+  // Determine the prefix of the incoming corrective clause so re-applying on V2 -> V3
+  // replaces any earlier paragraph for the same category cleanly instead of bloating.
+  const incomingPrefixMatch = correction.correctiveClauseEn.match(/^([^:]+:)/);
+  const incomingPrefix = incomingPrefixMatch ? incomingPrefixMatch[1]!.toLowerCase() : null;
+
+  const filteredParagraphs: string[] = [];
+  for (const para of rawParagraphs) {
+    const trimmed = para.trim();
+    if (
+      incomingPrefix
+      && FEEDBACK_CLAUSE_PREFIX_PATTERN.test(trimmed)
+      && trimmed.toLowerCase().startsWith(incomingPrefix)
+    ) {
+      deduplicatedClauses.push(para);
+      continue;
+    }
+
+    let nextPara = para;
+    if (!TRAILING_GUARD_PARAGRAPH_PATTERN.test(trimmed)) {
+      if (correction.conflictPatternsToResolve.includes('CLOSED_CAP_CONFLICT')) {
+        const replaced = nextPara
+          .replace(/\b(?:closed|sealed|unopened)\s+(?:serum\s+)?bottle\b/gi, 'open serum bottle')
+          .replace(/\bcap\s+(?:firmly\s+)?closed\b/gi, 'open neck with single detached dropper')
+          .replace(
+            /\bwith\s+the\s+cap\s+(?:firmly\s+)?(?:on|closed|attached)\b/gi,
+            'with the single dropper detached for open use',
+          );
+        if (replaced !== nextPara) {
+          deduplicatedClauses.push(nextPara);
+          nextPara = replaced;
+          preservedConstraints.push('resolved_closed_cap_conflict');
+        }
+      }
+
+      if (correction.conflictPatternsToResolve.includes('DETACHED_DROPPER_CONFLICT')) {
+        const replaced = nextPara
+          .replace(/\bdetached\s+(?:white\s+)?dropper\b/gi, 'single intact closed dropper cap')
+          .replace(
+            /\bdropper\s+(?:tip\s+)?poised\s+(?:directly\s+)?above\s+(?:the\s+)?(?:open\s+)?(?:bottle\s+)?(?:neck|opening)\b/gi,
+            'single intact dropper cap properly fitted on the bottle',
+          )
+          .replace(/\bopen\s+neck\b/gi, 'closed bottle neck');
+        if (replaced !== nextPara) {
+          deduplicatedClauses.push(nextPara);
+          nextPara = replaced;
+          preservedConstraints.push('resolved_detached_dropper_conflict');
+        }
+      }
+    }
+
+    filteredParagraphs.push(nextPara);
+  }
+
+  if (filteredParagraphs.length === 0) {
+    filteredParagraphs.push(basePrompt);
+  }
+
+  // Anchor concise high-priority constraint into paragraph 0 without duplicating it.
+  if (correction.anchorParagraph0En && !filteredParagraphs[0]!.includes(correction.anchorParagraph0En)) {
+    filteredParagraphs[0] = `${filteredParagraphs[0]!} ${correction.anchorParagraph0En}`;
+    preservedConstraints.push('early_feedback_anchor');
+  }
+
+  // Insert structured corrective clause right before trailing guard paragraph (or append).
+  const guardIdx = filteredParagraphs.findIndex(
+    (p, idx) => idx > 0 && TRAILING_GUARD_PARAGRAPH_PATTERN.test(p.trim()),
+  );
+  if (guardIdx !== -1) {
+    filteredParagraphs.splice(guardIdx, 0, correction.correctiveClauseEn);
+  } else {
+    filteredParagraphs.push(correction.correctiveClauseEn);
+  }
+
+  return {
+    prompt: filteredParagraphs.join('\n\n'),
+    deduplicatedClauses,
+    preservedConstraints,
+  };
+}
+
 /**
  * Deterministic versioned candidate compiler (`design-image-compiler.v4-evidence-conditioned`).
  * Supports BASELINE_V3_1, STRUCTURED_INTERACTION_ONLY, EARLY_ATTRIBUTE_ANCHORING_ONLY,
- * and COMBINED_EVIDENCE_CONDITIONED independently with fail-closed applicability guards
- * and strict UTF-8 byte-limit validation.
+ * COMBINED_EVIDENCE_CONDITIONED, and FEEDBACK_GUIDED_ONLY independently with fail-closed
+ * applicability guards and strict UTF-8 byte-limit validation.
  */
 export function compileEvidenceConditionedPrompt(
   input: EvidenceConditionedCompileInput,
@@ -621,6 +726,7 @@ export function compileEvidenceConditionedPrompt(
       epaaApplicability: epaaEval.applicability,
       interactionSpec: null,
       attributeAnchorSpec: null,
+      feedbackCorrection: null,
       sourceConceptId: input.imagePlanId,
       approvedProfileVersion: input.approvedProfileVersion,
       sourceObservationIds: [],
@@ -638,12 +744,52 @@ export function compileEvidenceConditionedPrompt(
   }
 
   let workingPrompt = input.basePrompt;
-  const appliedInterventions: ('SIR' | 'EPAA')[] = [];
+  const appliedInterventions: ('SIR' | 'EPAA' | 'FEEDBACK')[] = [];
   const preservedConstraints = new Set<string>(['original_product_identity', 'original_art_direction']);
   const deduplicatedClauses: string[] = [];
   let interactionSpec: StructuredInteractionSpec | null = null;
   let attributeAnchorSpec: ProductAttributeAnchorSpec | null = null;
+  let appliedFeedbackCorrection: StructuredFeedbackCorrection | null = null;
   let fallbackReason: string | null = null;
+
+  if (input.interventionMode === 'FEEDBACK_GUIDED_ONLY') {
+    const correction = input.feedbackCorrection ?? null;
+    if (!correction || !correction.correctiveClauseEn.trim()) {
+      const promptBytes = Buffer.byteLength(input.basePrompt, 'utf8');
+      return {
+        schemaVersion: PROMPT_REFINEMENT_SPEC_VERSION,
+        ok: false,
+        compilerVersion: baseCompiler,
+        interventionMode: 'FEEDBACK_GUIDED_ONLY',
+        appliedInterventions: [],
+        sirApplicability,
+        epaaApplicability: epaaEval.applicability,
+        interactionSpec: null,
+        attributeAnchorSpec: null,
+        feedbackCorrection: null,
+        sourceConceptId: input.imagePlanId,
+        approvedProfileVersion: input.approvedProfileVersion,
+        sourceObservationIds: [],
+        sourceFactIds: [],
+        originalPromptHash,
+        refinedPrompt: input.basePrompt,
+        refinedPromptHash: originalPromptHash,
+        promptBytes,
+        maxPromptBytes,
+        preservedConstraints: [...preservedConstraints],
+        deduplicatedClauses: [],
+        fallbackReason: 'Missing structured feedback correction specification.',
+        errorCode: 'CONFLICTING_CONSTRAINTS',
+      };
+    }
+
+    const patched = applyFeedbackCorrectionToPrompt(workingPrompt, correction);
+    workingPrompt = patched.prompt;
+    appliedFeedbackCorrection = correction;
+    appliedInterventions.push('FEEDBACK');
+    deduplicatedClauses.push(...patched.deduplicatedClauses);
+    for (const c of patched.preservedConstraints) preservedConstraints.add(c);
+  }
 
   const wantSir =
     input.interventionMode === 'STRUCTURED_INTERACTION_ONLY'
@@ -665,6 +811,7 @@ export function compileEvidenceConditionedPrompt(
         epaaApplicability: epaaEval.applicability,
         interactionSpec: null,
         attributeAnchorSpec: null,
+        feedbackCorrection: null,
         sourceConceptId: input.imagePlanId,
         approvedProfileVersion: input.approvedProfileVersion,
         sourceObservationIds: [],
@@ -712,6 +859,21 @@ export function compileEvidenceConditionedPrompt(
     }
   }
 
+  const combinedSourceObservationIds = Array.from(
+    new Set([
+      ...(attributeAnchorSpec?.anchoredAttributes.map((a) => a.sourceObservationId) ?? []),
+      ...(appliedFeedbackCorrection?.sourceObservationIds ?? []),
+    ]),
+  );
+  const combinedSourceFactIds = Array.from(
+    new Set([
+      ...(attributeAnchorSpec?.anchoredAttributes
+        .map((a) => a.sourceFactId)
+        .filter((id): id is string => Boolean(id)) ?? []),
+      ...(appliedFeedbackCorrection?.sourceFactIds ?? []),
+    ]),
+  );
+
   const finalBytes = Buffer.byteLength(workingPrompt, 'utf8');
   if (finalBytes > maxPromptBytes) {
     // Never silently drop a protected constraint to fit the byte limit.
@@ -725,13 +887,11 @@ export function compileEvidenceConditionedPrompt(
       epaaApplicability: epaaEval.applicability,
       interactionSpec,
       attributeAnchorSpec,
+      feedbackCorrection: appliedFeedbackCorrection,
       sourceConceptId: input.imagePlanId,
       approvedProfileVersion: input.approvedProfileVersion,
-      sourceObservationIds: attributeAnchorSpec?.anchoredAttributes.map((a) => a.sourceObservationId) ?? [],
-      sourceFactIds:
-        attributeAnchorSpec?.anchoredAttributes
-          .map((a) => a.sourceFactId)
-          .filter((id): id is string => Boolean(id)) ?? [],
+      sourceObservationIds: combinedSourceObservationIds,
+      sourceFactIds: combinedSourceFactIds,
       originalPromptHash,
       refinedPrompt: input.basePrompt,
       refinedPromptHash: originalPromptHash,
@@ -757,13 +917,11 @@ export function compileEvidenceConditionedPrompt(
     epaaApplicability: epaaEval.applicability,
     interactionSpec,
     attributeAnchorSpec,
+    feedbackCorrection: appliedFeedbackCorrection,
     sourceConceptId: input.imagePlanId,
     approvedProfileVersion: input.approvedProfileVersion,
-    sourceObservationIds: attributeAnchorSpec?.anchoredAttributes.map((a) => a.sourceObservationId) ?? [],
-    sourceFactIds:
-      attributeAnchorSpec?.anchoredAttributes
-        .map((a) => a.sourceFactId)
-        .filter((id): id is string => Boolean(id)) ?? [],
+    sourceObservationIds: combinedSourceObservationIds,
+    sourceFactIds: combinedSourceFactIds,
     originalPromptHash,
     refinedPrompt: workingPrompt,
     refinedPromptHash,
