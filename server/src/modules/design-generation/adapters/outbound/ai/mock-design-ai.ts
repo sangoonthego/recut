@@ -20,6 +20,7 @@ import {
   generateDeterministicBaselineAdaptivePlan,
 } from '../../../domain/adaptive-planning';
 import { canonicalDigest, specDigest, textDigest } from '../../../domain/digests';
+import { resolveMarketingBriefContext } from '../../../domain/marketing-copy';
 import type {
   DesignAssetPlanSpec,
   DesignInvocationEvidence,
@@ -257,40 +258,87 @@ export class MockDesignAiCapabilities implements DesignAiCapabilitiesPort {
     }
 
     const facts = input.context.profile.facts;
-    const brandTag = `#${facts.brand.replace(/[^a-zA-Z0-9\p{L}]/gu, '') || 'ReCut'}`;
+    const brief = resolveMarketingBriefContext({
+      profileFacts: facts,
+      objective: input.context.settings.objective,
+      themeId: input.adaptiveSnapshot?.themeId ?? input.context.settings.themeId,
+      creativeBrief: input.creativeBrief ?? input.context.settings.creativeBrief ?? null,
+      brandVoice: input.brandVoice ?? null,
+      preferredCta: input.preferredCta ?? null,
+    });
+
+    const fullName = brief.fullProductName;
+    const brandTag = `#${brief.brand.replace(/[^a-zA-Z0-9\p{L}]/gu, '') || 'ReCut'}`;
+    const productTag = `#${brief.productName.replace(/[^a-zA-Z0-9\p{L}]/gu, '').slice(0, 32) || 'Skincare'}`;
     const intent = input.rewriteIntent;
-    let headline = `${facts.name} — Chu trình chăm sóc da dịu nhẹ`;
-    let caption = `Khám phá ${facts.name} từ ${facts.brand}. ${facts.summary}`;
-    let cta = 'Tìm hiểu thêm';
-    let hashtags = [brandTag, '#ChamSocDa', '#SkincareRoutine'];
+
+    const benefitPhrase = brief.approvedBenefits.length > 0
+      ? brief.approvedBenefits.slice(0, 3).join(', ')
+      : null;
+    const groundedCta = brief.requiredCta
+      ? `${brief.requiredCta} — khám phá ${fullName} cho chu trình chăm sóc da mỗi ngày.`
+      : `Khám phá ${fullName} và lưu bài viết để tham khảo cho chu trình chăm sóc da hằng ngày.`;
+
+    let headline = `${fullName} — Điểm nhấn tinh gọn cho chu trình chăm sóc da`;
+    let caption = benefitPhrase
+      ? `${fullName} từ ${brief.brand} tập trung vào các công dụng đã xác nhận gồm ${benefitPhrase}.\n\nMột bước chăm sóc da súc tích, rõ ràng về giá trị cốt lõi cho chu trình dưỡng da của bạn.`
+      : `${fullName} từ ${brief.brand} là lựa chọn tinh gọn cho chu trình chăm sóc da hằng ngày.\n\n${brief.summary}`;
+    let cta = groundedCta;
+    let hashtags = [brandTag, productTag, '#ChamSocDa', '#SkincareRoutine'];
 
     if (intent === 'SHORTER') {
-      headline = `${facts.name} — Tối giản cho làn da mỗi ngày`;
-      caption = `${facts.name} từ ${facts.brand}, điểm nhấn tinh gọn trong chu trình dưỡng da hằng ngày.`;
-      cta = 'Lưu lại cho chu trình dưỡng da của bạn.';
-      hashtags = [brandTag, '#ChamSocDa', '#MinimalSkincare'];
+      headline = `${fullName} — Chăm sóc da tinh gọn mỗi ngày`;
+      caption = benefitPhrase
+        ? `${fullName} từ ${brief.brand} tập trung vào ${benefitPhrase}, mang lại bước chăm sóc da gọn gàng và đáng tin cậy cho chu trình hằng ngày.`
+        : `${fullName} từ ${brief.brand} mang đến bước chăm sóc da tinh gọn, dễ duy trì và phù hợp với nhịp sống hằng ngày.`;
+      cta = brief.requiredCta
+        ? `${brief.requiredCta}.`
+        : 'Lưu bài viết để tham khảo cho chu trình dưỡng da của bạn.';
+      hashtags = [brandTag, productTag, '#ChamSocDa'];
     } else if (intent === 'MORE_PREMIUM') {
-      headline = `Nghệ thuật tối giản cùng ${facts.name}`;
-      caption = `${facts.name} từ ${facts.brand} mang đến dấu ấn thẩm mỹ tinh tế cho không gian chăm sóc da chuẩn editorial.\n\n${facts.summary}`;
-      cta = 'Khám phá trọn bộ cảm hứng chiến dịch.';
-      hashtags = [brandTag, '#BeautyEditorial', '#ChamSocDa', '#Skincare'];
+      headline = `Chuẩn mực tinh tế cùng ${fullName}`;
+      caption = benefitPhrase
+        ? `${fullName} từ ${brief.brand} khẳng định sự chỉn chu trong chu trình chăm sóc da với trọng tâm ${benefitPhrase}.\n\nMỗi bước chăm sóc được tinh giản để tôn vinh giá trị cốt lõi của sản phẩm, mang lại trải nghiệm dưỡng da thanh lịch và bền bỉ mỗi ngày.`
+        : `${fullName} từ ${brief.brand} mang đến trải nghiệm chăm sóc da tinh giản và thanh lịch cho chu trình hằng ngày.\n\n${brief.summary} Sự chỉn chu trong từng bước dưỡng giúp bạn duy trì nhịp chăm sóc bản thân đầy cảm hứng.`;
+      cta = brief.requiredCta
+        ? `${brief.requiredCta} — trải nghiệm bước chăm sóc tinh tế cùng ${brief.brand}.`
+        : `Khám phá trải nghiệm chăm sóc da tinh tế cùng ${fullName}.`;
+      hashtags = [brandTag, productTag, '#ChamSocDa', '#Skincare'];
     } else if (intent === 'MORE_ENGAGING') {
-      headline = `Bạn đã thử thêm ${facts.name} vào chu trình tối nay chưa?`;
-      caption = `Một góc nhìn mới đầy cảm hứng cùng ${facts.name} từ ${facts.brand}.\n\n${facts.summary}`;
-      cta = 'Chia sẻ bước dưỡng da yêu thích của bạn ở phần bình luận nhé.';
-      hashtags = [brandTag, '#SkincareVietnam', '#ChamSocDa', '#DailyRoutine'];
+      headline = `Bạn đã thêm ${fullName} vào chu trình chăm sóc da chưa?`;
+      caption = benefitPhrase
+        ? `${fullName} từ ${brief.brand} là lựa chọn đáng cân nhắc khi bạn ưu tiên ${benefitPhrase} trong chu trình dưỡng da mỗi ngày.\n\nMột bước chăm sóc rõ ràng, dễ kết hợp giúp việc chăm chút cho làn da trở nên nhẹ nhàng và thú vị hơn mỗi ngày.`
+        : `${fullName} từ ${brief.brand} mang đến một gợi ý tinh gọn cho chu trình chăm sóc da mỗi ngày của bạn.\n\n${brief.summary} Chỉ một bước chăm sóc đều đặn cũng đủ làm mới cảm hứng dưỡng da hằng ngày.`;
+      cta = brief.requiredCta
+        ? `${brief.requiredCta} — chia sẻ cảm nhận của bạn ở phần bình luận nhé.`
+        : 'Chia sẻ bước dưỡng da yêu thích của bạn ở phần bình luận nhé.';
+      hashtags = [brandTag, productTag, '#ChamSocDa', '#SkincareVietnam'];
     } else if (intent === 'MORE_NATURAL') {
-      headline = `Nhịp dưỡng da nhẹ nhàng mỗi ngày cùng ${facts.name}`;
-      caption = `Không cần cầu kỳ, chỉ cần ${facts.name} từ ${facts.brand} đồng hành trong khoảnh khắc chăm sóc da thư thả.\n\n${facts.summary}`;
-      cta = 'Lưu bài viết để tham khảo cho chu trình của bạn.';
-      hashtags = [brandTag, '#ChamSocDaHangNgay', '#SkincareRoutine'];
+      headline = `Nhịp chăm sóc da nhẹ nhàng mỗi ngày cùng ${fullName}`;
+      caption = benefitPhrase
+        ? `${fullName} từ ${brief.brand} đồng hành thật tự nhiên trong thói quen dưỡng da với định hướng ${benefitPhrase}.\n\nKhông cần quá nhiều bước phức tạp, chỉ cần duy trì chăm sóc đều đặn để làn da luôn được nâng niu một cách nhẹ nhàng và bền bỉ.`
+        : `${fullName} từ ${brief.brand} đồng hành nhẹ nhàng trong từng khoảnh khắc chăm sóc da thư thả hằng ngày.\n\n${brief.summary} Không cần cầu kỳ, sự đều đặn mỗi ngày luôn là nền tảng cho một chu trình dưỡng da dễ chịu.`;
+      cta = brief.requiredCta
+        ? `${brief.requiredCta} — lưu bài viết cho chu trình hằng ngày của bạn.`
+        : 'Lưu bài viết để tham khảo cho chu trình chăm sóc da hằng ngày.';
+      hashtags = [brandTag, productTag, '#ChamSocDaHangNgay', '#SkincareRoutine'];
+    }
+
+    const dedupedTags: string[] = [];
+    const seen = new Set<string>();
+    for (const tag of hashtags) {
+      const key = tag.toLowerCase();
+      if (tag.length > 1 && !seen.has(key)) {
+        seen.add(key);
+        dedupedTags.push(tag.slice(0, 40));
+      }
     }
 
     const fields = {
       headline: headline.slice(0, 120),
       caption: caption.slice(0, 2200),
       cta: cta.slice(0, 160),
-      hashtags,
+      hashtags: dedupedTags,
     };
     const factIds = input.context.approvedFacts.slice(0, 3).map((item) => item.factId);
     const outputDigest = canonicalDigest({ fields, factIds });

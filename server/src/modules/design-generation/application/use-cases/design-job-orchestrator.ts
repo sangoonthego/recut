@@ -7,11 +7,18 @@ import {
   textDigest,
   workerRequestDigest,
 } from '../../domain/digests';
-import { assertMarketingCopyGrounded } from '../../domain/grounding';
 import {
+  MARKETING_COPY_GROUNDING_VALIDATOR_VERSION,
+  assertMarketingCopyGrounded,
+  validateMarketingCopyGrounding,
+} from '../../domain/grounding';
+import {
+  MARKETING_COPY_V2_PROMPT_SHA256,
   MARKETING_COPY_V2_PROMPT_VERSION,
   decodeContentRegenRequestId,
   normalizeMarketingCopyFields,
+  resolveMarketingBriefContext,
+  type MarketingCopyRewriteIntent,
 } from '../../domain/marketing-copy';
 import {
   DESIGN_FACT_FIELDS,
@@ -19,6 +26,7 @@ import {
   REFERENCE_CLASSIFICATIONS,
   type DesignCampaignPlan,
   type DesignContentStatus,
+  type DesignCopyFields,
   type DesignInvocationEvidence,
   type DesignReferenceBinding,
   type DesignSlotState,
@@ -83,7 +91,7 @@ const DEFAULT_WORKER_POLL_INTERVAL_MS = 250;
 const DEFAULT_WORKER_MAX_POLL_ATTEMPTS = 120;
 const DEFAULT_MAX_OUTPUT_DOWNLOAD_RETRIES = 2;
 const CONSTRAINTS_VERSION = 'design_constraints_v1';
-const PATTERN_VERSION = 'neutral_v1';
+const MAX_COPY_GROUNDING_REPAIR_ATTEMPTS = 1;
 
 const THEME_SPECS: Record<DesignThemeId, DesignThemeSpec> = {
   'sculptural-luxury': {
@@ -1408,6 +1416,127 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
     }
   }
 
+  private async generateGroundedMarketingCopy(params: {
+    readonly jobId: string;
+    readonly ownerScope: string;
+    readonly generation: StoredGenerationRecord;
+    readonly plan: DesignCampaignPlan;
+    readonly adaptiveSnapshot: AdaptiveExecutionSnapshot | null;
+    readonly rewriteIntent?: MarketingCopyRewriteIntent;
+    readonly instruction?: string | null;
+    readonly previousCopy?: DesignCopyFields | null;
+    readonly bypassCache: boolean;
+  }): Promise<{
+    readonly fields: DesignCopyFields;
+    readonly factIds: readonly string[];
+    readonly promptDigest: string;
+    readonly provenance: DesignInvocationEvidence;
+  }> {
+    const {
+      jobId,
+      ownerScope,
+      generation,
+      plan,
+      adaptiveSnapshot,
+      rewriteIntent,
+      instruction,
+      previousCopy,
+      bypassCache,
+    } = params;
+    const effectiveCreativeBrief =
+      generation.settings.creativeBrief?.trim()
+      || generation.frozenContext.settings.creativeBrief?.trim()
+      || null;
+    const themeId = adaptiveSnapshot?.themeId ?? generation.frozenContext.settings.themeId;
+    const resolvedBrief = resolveMarketingBriefContext({
+      profileFacts: generation.frozenContext.profile.facts,
+      objective: generation.frozenContext.settings.objective,
+      themeId,
+      creativeBrief: effectiveCreativeBrief,
+    });
+
+    let validationFeedback: readonly string[] | null = null;
+
+    for (let attempt = 0; attempt <= MAX_COPY_GROUNDING_REPAIR_ATTEMPTS; attempt += 1) {
+      const copyInputWithoutDigest = {
+        context: generation.frozenContext,
+        plan,
+        patternVersion: MARKETING_COPY_V2_PROMPT_VERSION,
+        ...(resolvedBrief.brandVoice ? { brandVoice: resolvedBrief.brandVoice } : {}),
+        ...(effectiveCreativeBrief ? { creativeBrief: effectiveCreativeBrief } : {}),
+        ...(resolvedBrief.requiredCta ? { preferredCta: resolvedBrief.requiredCta } : {}),
+        ...(adaptiveSnapshot ? { adaptiveSnapshot } : {}),
+        ...(previousCopy ? { rewriteIntent: rewriteIntent ?? 'REGENERATE', previousCopy } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(validationFeedback ? { validationFeedback } : {}),
+      };
+      const promptDigest = canonicalDigest({
+        ...copyInputWithoutDigest,
+        promptSha256: MARKETING_COPY_V2_PROMPT_SHA256,
+        validatorVersion: MARKETING_COPY_GROUNDING_VALIDATOR_VERSION,
+      });
+      const copyResult = await this.ai.writeMarketingContent(
+        {
+          ...copyInputWithoutDigest,
+          inputDigest: promptDigest,
+        },
+        {
+          jobId,
+          ownerScope,
+          bypassCache: bypassCache || attempt > 0,
+        },
+      );
+      const normalizedFields = normalizeMarketingCopyFields(copyResult.fields);
+      const groundingInput = {
+        fields: normalizedFields,
+        factIds: copyResult.factIds,
+        approvedFacts: generation.frozenContext.approvedFacts,
+        approvedProfile: generation.frozenContext.profile.facts,
+        ...(effectiveCreativeBrief ? { creativeBrief: effectiveCreativeBrief } : {}),
+        rewriteIntent: previousCopy ? (rewriteIntent ?? 'REGENERATE') : null,
+        mode: 'MODEL' as const,
+        enforceWordCount: true,
+      };
+      const validation = validateMarketingCopyGrounding(groundingInput);
+      if (validation.ok) {
+        return {
+          fields: normalizedFields,
+          factIds: copyResult.factIds,
+          promptDigest,
+          provenance: copyResult.provenance,
+        };
+      }
+
+      const formattedViolations = validation.issues.map((item) => {
+        const codeTag = item.code ? `[${item.code}] ` : '';
+        const sourceTag = item.sourceField ? ` (source: ${item.sourceField})` : '';
+        return `${codeTag}${item.path}: ${item.reason}${sourceTag}`;
+      });
+
+      this.logger?.warn('design_marketing_copy_grounding_rejected', {
+        jobId,
+        generationId: generation.id,
+        attempt: attempt + 1,
+        maxAttempts: MAX_COPY_GROUNDING_REPAIR_ATTEMPTS + 1,
+        issueCount: validation.issues.length,
+        issues: formattedViolations,
+      });
+
+      if (attempt < MAX_COPY_GROUNDING_REPAIR_ATTEMPTS) {
+        validationFeedback = formattedViolations;
+        continue;
+      }
+
+      assertMarketingCopyGrounded(groundingInput);
+    }
+
+    throw new DesignDomainError(
+      'DESIGN_FACT_NOT_PERMITTED',
+      'Copy contains unsupported claims, ungrounded metrics or disallowed fact references.',
+      false,
+    );
+  }
+
   private async executeContentRegen(job: StoredJobRecord, leaseToken: string): Promise<void> {
     if (!job.generationId) {
       await this.failJobWithCas(
@@ -1459,30 +1588,19 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
       const latestBefore = await this.store.findLatestContentVersion(generationId);
       const decoded = decodeContentRegenRequestId(job.requestId);
       const previousCopy = latestBefore ? latestBefore.fields : null;
-      const copyInputWithoutDigest = {
-        context: generation.frozenContext,
+      const generatedCopy = await this.generateGroundedMarketingCopy({
+        jobId: job.id,
+        ownerScope: campaign.projectId,
+        generation,
         plan: generation.plan,
-        patternVersion: isAdaptive ? MARKETING_COPY_V2_PROMPT_VERSION : PATTERN_VERSION,
-        ...(adaptiveSnapshot ? { adaptiveSnapshot } : {}),
-        ...(previousCopy ? { rewriteIntent: decoded.intent, previousCopy } : {}),
-        ...(decoded.instruction ? { instruction: decoded.instruction } : {}),
-      };
-      const copyResult = await this.ai.writeMarketingContent(
-        {
-          ...copyInputWithoutDigest,
-          inputDigest: canonicalDigest(copyInputWithoutDigest),
-        },
-        { jobId: job.id, ownerScope: campaign.projectId, bypassCache: true },
-      );
-      const normalizedFields = normalizeMarketingCopyFields(copyResult.fields);
-      assertMarketingCopyGrounded({
-        fields: normalizedFields,
-        factIds: copyResult.factIds,
-        approvedFacts: generation.frozenContext.approvedFacts,
-        approvedProfile: generation.frozenContext.profile.facts,
+        adaptiveSnapshot,
+        rewriteIntent: previousCopy ? decoded.intent : undefined,
+        instruction: decoded.instruction,
+        previousCopy,
+        bypassCache: true,
       });
       const persistedProvenance = {
-        ...copyResult.provenance,
+        ...generatedCopy.provenance,
         ...(previousCopy ? { rewriteIntent: decoded.intent } : {}),
         ...(decoded.instruction ? { rewriteInstruction: decoded.instruction } : {}),
       } as DesignInvocationEvidence;
@@ -1512,9 +1630,9 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
           locale: lockedGeneration.settings.locale,
           platform: lockedGeneration.settings.platform,
           objective: lockedGeneration.settings.objective,
-          fields: normalizedFields,
-          factIds: copyResult.factIds,
-          promptDigest: canonicalDigest(copyInputWithoutDigest),
+          fields: generatedCopy.fields,
+          factIds: generatedCopy.factIds,
+          promptDigest: generatedCopy.promptDigest,
           invocationEvidence: persistedProvenance,
           createdBy: null,
           createdAt: now,
@@ -1541,7 +1659,15 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         });
       });
     } catch (error) {
-      await this.failJobWithCas(job.id, leaseToken, error, 'Content regeneration failed.');
+      try {
+        await this.failJobWithCas(job.id, leaseToken, error, 'Content regeneration failed.');
+      } catch (persistError) {
+        this.logger?.warn('design_content_regen_fail_cas_error', {
+          jobId: job.id,
+          generationId,
+          errorMessage: persistError instanceof Error ? persistError.message : 'Unknown persistence error',
+        });
+      }
     }
   }
 
@@ -1726,25 +1852,16 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
         if (!writingActive) return;
 
         try {
-          const copyInputWithoutDigest = {
-            context: currentGen.frozenContext,
+          const adaptiveSnapshot = readAdaptiveExecutionSnapshot(plan);
+          const generatedCopy = await this.generateGroundedMarketingCopy({
+            jobId: job.id,
+            ownerScope: campaign.projectId,
+            generation: currentGen,
             plan,
-            patternVersion: PATTERN_VERSION,
-          };
-          const copyResult = await this.ai.writeMarketingContent(
-            {
-              ...copyInputWithoutDigest,
-              inputDigest: canonicalDigest(copyInputWithoutDigest),
-            },
-            { jobId: job.id, ownerScope: campaign.projectId, signal: undefined },
-          );
-          assertMarketingCopyGrounded({
-            fields: copyResult.fields,
-            factIds: copyResult.factIds,
-            approvedFacts: currentGen.frozenContext.approvedFacts,
-            approvedProfile: currentGen.frozenContext.profile.facts,
+            adaptiveSnapshot,
+            bypassCache: false,
           });
-          this.copyEvidenceByGeneration.set(generationId, copyResult.provenance);
+          this.copyEvidenceByGeneration.set(generationId, generatedCopy.provenance);
 
           const publishedCopy = await this.store.transaction(async (tx) => {
             const lockedJob = await tx.lockJob(job.id);
@@ -1767,10 +1884,10 @@ export class DesignJobOrchestrator implements DesignJobOrchestratorPort {
               locale: currentGen.settings.locale,
               platform: currentGen.settings.platform,
               objective: currentGen.settings.objective,
-              fields: copyResult.fields,
-              factIds: copyResult.factIds,
-              promptDigest: canonicalDigest(copyInputWithoutDigest),
-              invocationEvidence: copyResult.provenance,
+              fields: generatedCopy.fields,
+              factIds: generatedCopy.factIds,
+              promptDigest: generatedCopy.promptDigest,
+              invocationEvidence: generatedCopy.provenance,
               createdBy: null,
               createdAt: now,
             });

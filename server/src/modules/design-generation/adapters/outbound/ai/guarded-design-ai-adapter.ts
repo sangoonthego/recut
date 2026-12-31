@@ -588,6 +588,18 @@ export class GuardedDesignAiCapabilities implements DesignAiCapabilitiesPort {
         ]);
 
         if (!params.validator(rawResult)) {
+          const issues = (params.validator.errors ?? []).slice(0, 6).map((err) => ({
+            instancePath: err.instancePath,
+            keyword: err.keyword,
+            message: err.message,
+          }));
+          process.stderr.write(`${JSON.stringify({
+            level: 'warn',
+            event: 'design_ai_capability_schema_rejected',
+            service: params.service,
+            jobId: params.options?.jobId ?? null,
+            issues,
+          })}\n`);
           throw new DesignCapabilityError(
             'BAD_OUTPUT',
             false,

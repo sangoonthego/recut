@@ -1,4 +1,5 @@
 export {
+  MARKETING_COPY_GROUNDING_REVISION,
   MARKETING_COPY_MAX_OUTPUT_TOKENS,
   MARKETING_COPY_REWRITE_INTENTS,
   MARKETING_COPY_REWRITE_INTENT_LABELS_VI,
@@ -6,16 +7,23 @@ export {
   MARKETING_COPY_V2_PROMPT_VERSION,
   MARKETING_COPY_V2_SYSTEM_PROMPT,
   buildMarketingCopyProviderInput,
+  countMarketingCopyWords,
+  countVietnameseWords,
   decodeContentRegenRequestId,
   encodeContentRegenRequestId,
+  extractStructuredBriefHints,
   isMarketingCopyRewriteIntent,
   normalizeMarketingCopyFields,
   normalizeMarketingCopyHashtags,
+  resolveFullProductName,
+  resolveMarketingBriefContext,
   sanitizeProviderMarketingCopyPayload,
 } from './domain/marketing-copy';
 export type {
   AdaptiveMarketingCopyProviderPayload,
   MarketingCopyRewriteIntent,
+  ResolvedMarketingBriefContext,
+  StructuredBriefHints,
 } from './domain/marketing-copy';
 export {
   EVIDENCE_CONDITIONED_COMPILER_VERSION,
@@ -40,12 +48,33 @@ export type {
   StructuredInteractionSpec,
 } from './domain/evidence-conditioned-compiler';
 export {
+  FEEDBACK_CATEGORY_LABELS_VI,
+  FEEDBACK_CORRECTION_SPEC_VERSION,
+  FEEDBACK_EXECUTION_DISCLOSURE_VI,
+  SUPPORTED_FEEDBACK_DEFECT_CATEGORIES,
+  interpretUserFeedbackForRegeneration,
+  normalizeFeedbackText,
+} from './domain/feedback-correction';
+export type {
+  FeedbackDefectCategory,
+  FeedbackInterpretationFailure,
+  FeedbackInterpretationResult,
+  FeedbackInterpretationSuccess,
+  FeedbackPackagingState,
+  FeedbackRejectionCode,
+  StructuredFeedbackCorrection,
+} from './domain/feedback-correction';
+export {
   ADAPTIVE_EXECUTION_PROVENANCE_VERSION,
   ADAPTIVE_EXECUTION_SNAPSHOT_VERSION,
   ADAPTIVE_SLOT_STORAGE_KEYS,
+  TARGETED_REGENERATION_PROVENANCE_VERSION,
   assertWorkerSupportsAdaptivePlan,
   buildAdaptiveExecutionSnapshot,
   buildAdaptiveImageSpecFromSnapshot,
+  buildTargetedRegenerationPlan,
+  evaluateAdaptiveRefinementOptions,
+  previewFeedbackGuidedRegeneration,
   readAdaptiveExecutionSnapshot,
   resolveAdaptiveAspectRatioDimensions,
   storageSlotRoleForOrdinal,
@@ -55,7 +84,13 @@ export type {
   AdaptiveExecutionOwnedReference,
   AdaptiveExecutionPinnedReference,
   AdaptiveExecutionSnapshot,
+  AdaptiveRefinementOption,
   AdaptiveWorkerCapabilityLimits,
+  EffectiveRegenerationConfig,
+  FeedbackGuidedRegenerationPreview,
+  TargetedRegenerationIntent,
+  TargetedRegenerationPlan,
+  TargetedRegenerationSeedPolicy,
 } from './domain/adaptive-execution';
 export {
   ADAPTIVE_CONFIGURATION_VERSION,
@@ -443,10 +478,35 @@ export {
   isTerminalParentJobState,
 } from './domain/state-machine';
 export {
+  MARKETING_COPY_GROUNDING_VALIDATOR_VERSION,
   assertMarketingCopyGrounded,
   hasForbiddenMedicalOrAbsoluteClaim,
   validateMarketingCopyGrounding,
 } from './domain/grounding';
+export type {
+  CopyGroundingInput,
+  CopyGroundingIssue,
+  CopyGroundingReasonCode,
+} from './domain/grounding';
+export {
+  BENEFIT_CONCEPT_DEFINITIONS,
+  KNOWN_ACTIVE_INGREDIENTS,
+  SOFT_BENEFIT_CLAIM_GUARDS,
+  buildApprovedClaimRegistry,
+  foldVietnameseText,
+  normalizeUnicodePunctuation,
+} from './domain/claim-registry';
+export type {
+  ActiveIngredientDefinition,
+  ApprovedBenefitClaim,
+  ApprovedClaimRegistry,
+  ApprovedIngredientClaim,
+  ApprovedQuantitativeFact,
+  ApprovedTextClaim,
+  BenefitConceptDefinition,
+  ClaimProvenanceField,
+  SoftBenefitClaimGuard,
+} from './domain/claim-registry';
 export {
   computeReferenceQualityScores,
   computeVisualDiversityScore,
