@@ -117,11 +117,6 @@ export function profileRecord(row: typeof productProfileVersions.$inferSelect, p
   };
 }
 
-async function ownedProject(executor: Executor, projectId: string, ownerUserId: string) {
-  const [row] = await executor.select().from(projects).where(and(eq(projects.id, projectId), eq(projects.ownerUserId, ownerUserId))).limit(1);
-  return row;
-}
-
 const softDeleteColCache = new WeakMap<RecutDatabase, Promise<boolean>>();
 function hasDesignSoftDeleteColumn(database: RecutDatabase): Promise<boolean> {
   let cached = softDeleteColCache.get(database);
