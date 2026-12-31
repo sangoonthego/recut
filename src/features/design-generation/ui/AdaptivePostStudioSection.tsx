@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  Copy,
   Download,
   FileText,
   History,
@@ -36,7 +35,6 @@ import type {
   MarketingContent,
 } from '../model/types';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
-import { copyMarketingContentToClipboard } from '../services/export-service';
 import { SocialPostPreview } from './SocialPostPreview';
 import { cn } from '@/lib/utils';
 
@@ -194,7 +192,6 @@ export function AdaptivePostStudioSection({
   const [cta, setCta] = useState('');
   const [hashtagsText, setHashtagsText] = useState('');
   const [rewriteIntent, setRewriteIntent] = useState<DesignContentRewriteIntentDto>('SHORTER');
-  const [copiedJustNow, setCopiedJustNow] = useState(false);
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
   const captionInputRef = useRef<HTMLTextAreaElement | null>(null);
   const hydratedVersionIdRef = useRef<string | null>(null);
@@ -359,16 +356,6 @@ export function AdaptivePostStudioSection({
     || livePreviewMarketingContent.hashtags.length > 0,
   );
 
-  const handleCopyAll = async () => {
-    const text = formatCompleteInstagramPostText(livePreviewMarketingContent);
-    if (!text) return;
-    const ok = await copyMarketingContentToClipboard(livePreviewMarketingContent);
-    if (ok) {
-      setCopiedJustNow(true);
-      globalThis.setTimeout(() => setCopiedJustNow(false), 2000);
-    }
-  };
-
   const handleSave = async () => {
     if (!canSave) return;
     await onSaveContent({
@@ -527,10 +514,24 @@ export function AdaptivePostStudioSection({
             <div
               role="alert"
               data-testid="adaptive-content-error"
-              className="mt-3.5 flex items-start gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+              className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{contentError}</span>
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{contentError}</span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid="adaptive-content-retry-button"
+                disabled={isStatusRunning || contentSaving}
+                onClick={() => void onGenerateContent(latestContentVersion ? rewriteIntent : 'REGENERATE')}
+                className="h-7 shrink-0 gap-1 border-destructive/40 bg-background/80 px-2.5 text-[11px] font-medium text-destructive hover:bg-destructive/15"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Thử lại
+              </Button>
             </div>
           )}
 
@@ -566,9 +567,9 @@ export function AdaptivePostStudioSection({
                   </button>
                 );
               })}
-              {latestContentVersion?.model && latestContentVersion.source === 'MODEL' && (
+              {latestContentVersion?.source === 'MODEL' && latestContentVersion.simulated && (
                 <span className="ml-auto text-[11px] text-muted-foreground">
-                  {latestContentVersion.simulated ? 'Mô phỏng' : `AI · ${latestContentVersion.model}`}
+                  Mô phỏng
                 </span>
               )}
             </div>
@@ -696,23 +697,6 @@ export function AdaptivePostStudioSection({
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
                     {isDirty ? 'Lưu chỉnh sửa' : 'Đã lưu'}
-                  </Button>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="adaptive-copy-all-button"
-                    disabled={!hasVisibleCopy}
-                    onClick={() => void handleCopyAll()}
-                    className="h-8 gap-1.5 px-3 text-xs font-medium"
-                  >
-                    {copiedJustNow ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    {copiedJustNow ? 'Đã sao chép' : 'Sao chép nội dung'}
                   </Button>
                 </div>
 
@@ -889,10 +873,6 @@ export function AdaptivePostStudioSection({
             assets={previewAssets}
             marketingContent={livePreviewMarketingContent}
             includeMarketingContent={hasVisibleCopy}
-            onCopyCaption={() => void handleCopyAll()}
-            copiedJustNow={copiedJustNow}
-            onEditCopy={() => captionInputRef.current?.focus()}
-            canEdit={Boolean(latestContentVersion || isDirty)}
           />
           <p className="mt-3 text-center text-[11px] text-muted-foreground">
             Bản xem trước cục bộ mô phỏng bố cục bài đăng Instagram — không đăng tự động lên Instagram và không hiển thị số liệu tương tác giả lập.

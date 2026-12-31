@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,11 +25,14 @@ import {
 } from '@/components/ui/dialog';
 import type {
   DesignAdaptiveAssetRefineInputDto,
+  DesignAdaptiveAssetRefinePreviewDto,
+  DesignAdaptiveAssetRefinePreviewInputDto,
   DesignAdaptiveCampaignPlanDto,
   DesignAdaptiveGenerationExecutionDto,
   DesignContentHistoryDto,
   DesignContentRewriteIntentDto,
 } from '@/api/design-generation';
+import type { AdaptiveOneClickStatus } from '../hooks/use-design-live-controller';
 import { getCreativeThemeById } from '../model/theme-registry';
 import type { CreativeThemeId, DesignProductProfile } from '../model/types';
 import type { LiveArtifactViewState } from '../services/live/response-mapper';
@@ -37,6 +40,7 @@ import {
   AdaptivePostStudioSection,
   type AdaptiveMarketingCopyFieldsInput,
 } from './AdaptivePostStudioSection';
+import { CreativeGenerationPlaceholder } from './CreativeGenerationPlaceholder';
 import { CreativePromptInspectorDialog } from './CreativePromptInspectorDialog';
 import { cn } from '@/lib/utils';
 
@@ -112,16 +116,23 @@ export function resolveComparisonVersions(item: ExecutionItem): ResolvedComparis
 }
 
 const INTENT_LABELS_VI: Record<RefinementIntent, string> = {
+  FEEDBACK_GUIDED_CORRECTION: 'Khắc phục vấn đề cụ thể theo mô tả của bạn',
   ANATOMY_REFINEMENT: 'Bàn tay hoặc tương tác chưa tự nhiên',
   PRODUCT_FIDELITY_REFINEMENT: 'Hình dáng hoặc màu sắc sản phẩm bị sai',
   SAME_CONCEPT_VARIATION: 'Thử phiên bản khác của cùng ý tưởng',
 };
+
+const FEEDBACK_DISCLOSURE_VI =
+  'Hệ thống sẽ tạo lại ảnh từ cùng seed và ảnh sản phẩm gốc với hướng dẫn có kiểm soát (không phải chỉnh sửa trực tiếp từng điểm ảnh trên ảnh cũ).';
 
 export interface AdaptiveCampaignExecutionViewProps {
   readonly campaignTitle: string;
   readonly product: DesignProductProfile;
   readonly plan: DesignAdaptiveCampaignPlanDto | null;
   readonly execution: DesignAdaptiveGenerationExecutionDto | null;
+  readonly configuredImageCount?: number;
+  readonly oneClickStatus?: AdaptiveOneClickStatus;
+  readonly executionPending?: boolean;
   readonly artifactStates: Readonly<Record<string, LiveArtifactViewState>>;
   readonly submitting: boolean;
   readonly busy: boolean;
@@ -129,6 +140,11 @@ export interface AdaptiveCampaignExecutionViewProps {
   readonly error: string | null;
   readonly onGenerate: () => void;
   readonly onRetryItem: (slotId: string) => void;
+  readonly onPreviewRefineItem?: (
+    slotId: string,
+    payload: DesignAdaptiveAssetRefinePreviewInputDto,
+    signal?: AbortSignal,
+  ) => Promise<DesignAdaptiveAssetRefinePreviewDto | null>;
   readonly onRefineItem?: (
     slotId: string,
     payload: Omit<DesignAdaptiveAssetRefineInputDto, 'expectedSlotRevision'>,
@@ -140,6 +156,7 @@ export interface AdaptiveCampaignExecutionViewProps {
   ) => Promise<boolean> | void;
   readonly onCancelJob: () => void;
   readonly onBackToDirection: () => void;
+  readonly onViewProductProfile?: () => void;
   readonly contentHistory?: DesignContentHistoryDto | null;
   readonly contentGenerating?: boolean;
   readonly contentSaving?: boolean;
@@ -261,17 +278,20 @@ export function AdaptiveCampaignExecutionView({
   product,
   plan,
   execution,
+  configuredImageCount,
+  executionPending = false,
   artifactStates,
   submitting,
   busy,
   cancelling,
   error,
-  onGenerate,
   onRetryItem,
+  onPreviewRefineItem,
   onRefineItem,
   onSelectVersion,
   onCancelJob,
   onBackToDirection,
+  onViewProductProfile,
   contentHistory = null,
   contentGenerating = false,
   contentSaving = false,
@@ -292,6 +312,9 @@ export function AdaptiveCampaignExecutionView({
   const [refineSlotId, setRefineSlotId] = useState<string | null>(null);
   const [selectedIntent, setSelectedIntent] = useState<RefinementIntent>('SAME_CONCEPT_VARIATION');
   const [userReportedIssue, setUserReportedIssue] = useState('');
+  const [feedbackPreview, setFeedbackPreview] = useState<DesignAdaptiveAssetRefinePreviewDto | null>(null);
+  const [feedbackPreviewLoading, setFeedbackPreviewLoading] = useState(false);
+  const [feedbackPreviewError, setFeedbackPreviewError] = useState<string | null>(null);
   const [refiningSubmitting, setRefiningSubmitting] = useState(false);
   const [compareSlotId, setCompareSlotId] = useState<string | null>(null);
   const [selectingVersion, setSelectingVersion] = useState(false);
@@ -310,17 +333,76 @@ export function AdaptiveCampaignExecutionView({
     const defaultIntent: RefinementIntent = supported[0]?.intent ?? 'SAME_CONCEPT_VARIATION';
     setSelectedIntent(defaultIntent);
     setUserReportedIssue('');
+    setFeedbackPreview(null);
+    setFeedbackPreviewLoading(false);
+    setFeedbackPreviewError(null);
     setRefineSlotId(item.slotId);
   };
 
+  // Live debounced preview for FEEDBACK_GUIDED_CORRECTION (read-only, zero inference)
+  useEffect(() => {
+    if (!refineTargetItem || selectedIntent !== 'FEEDBACK_GUIDED_CORRECTION' || !onPreviewRefineItem) {
+      setFeedbackPreview(null);
+      setFeedbackPreviewLoading(false);
+      setFeedbackPreviewError(null);
+      return;
+    }
+
+    const trimmed = userReportedIssue.trim();
+    if (!trimmed) {
+      setFeedbackPreview(null);
+      setFeedbackPreviewLoading(false);
+      setFeedbackPreviewError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setFeedbackPreviewLoading(true);
+    setFeedbackPreviewError(null);
+    const timer = window.setTimeout(() => {
+      void onPreviewRefineItem(
+        refineTargetItem.slotId,
+        {
+          sourceOutputAssetVersionId:
+            refineTargetItem.selectedVersionId ?? refineTargetItem.outputAssetVersionId ?? null,
+          userReportedIssue: trimmed,
+        },
+        controller.signal,
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          setFeedbackPreview(res);
+          setFeedbackPreviewLoading(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setFeedbackPreview(null);
+          setFeedbackPreviewLoading(false);
+          setFeedbackPreviewError('Không thể phân tích mô tả vấn đề lúc này. Vui lòng thử lại.');
+        });
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [refineTargetItem, selectedIntent, userReportedIssue, onPreviewRefineItem]);
+
   const handleSubmitRefinement = async () => {
     if (!refineTargetItem || !onRefineItem || refiningSubmitting) return;
+    if (selectedIntent === 'FEEDBACK_GUIDED_CORRECTION') {
+      if (!userReportedIssue.trim()) return;
+      if (onPreviewRefineItem && (!feedbackPreview || !feedbackPreview.supported)) return;
+    }
     setRefiningSubmitting(true);
     try {
       const ok = await onRefineItem(refineTargetItem.slotId, {
         refinementIntent: selectedIntent,
         sourceOutputAssetVersionId: refineTargetItem.selectedVersionId ?? refineTargetItem.outputAssetVersionId ?? null,
-        userReportedIssue: userReportedIssue.trim() || null,
+        userReportedIssue:
+          selectedIntent === 'SAME_CONCEPT_VARIATION'
+            ? null
+            : (userReportedIssue.trim() || null),
       });
       if (ok !== false) {
         setRefineSlotId(null);
@@ -354,18 +436,6 @@ export function AdaptiveCampaignExecutionView({
   const themeId = (typeof rawThemeId === 'string' ? rawThemeId : 'botanical-editorial') as CreativeThemeId;
   const theme = useMemo(() => getCreativeThemeById(themeId), [themeId]);
 
-  const planConfirmed = Boolean(
-    plan
-    && plan.status === 'PLAN_CONFIRMED'
-    && plan.compatibilityStatus === 'CURRENT'
-    && plan.imagePlans.length > 0,
-  );
-
-  // Determine whether the active execution belongs to the currently confirmed plan
-  const executionMatchesConfirmedPlan = Boolean(
-    execution && planConfirmed && plan && execution.planId === plan.planId && execution.planDigest === plan.planDigest,
-  );
-
   const isJobRunning = Boolean(
     execution
     && (execution.jobState === 'QUEUED'
@@ -374,24 +444,42 @@ export function AdaptiveCampaignExecutionView({
       || execution.items.some((item) => item.jobState === 'QUEUED' || item.jobState === 'RUNNING' || item.jobState === 'VERIFYING')),
   );
 
-  const plannedCount = execution ? execution.items.length : (plan?.imagePlans.length ?? 0);
+  const preparationStatusLabel = executionPending
+    ? 'Đang kết nối tiến độ tạo ảnh từ kế hoạch đã xác nhận...'
+    : null;
+
+  const showActiveExecution = Boolean(execution);
+  const plannedCount = showActiveExecution && execution
+    ? execution.items.length
+    : (plan?.imagePlans.length ?? configuredImageCount ?? 0);
   const productSummary = [product.brand.trim(), product.name.trim()].filter(Boolean).join(' · ');
 
   const plannedPreviewCards = useMemo(() => {
-    if (!plan) return [];
-    const compiledById = new Map(
-      (plan.compiledPrompts ?? []).map((item) => [item.imageId, item]),
-    );
-    return plan.imagePlans.map((img, idx) => {
-      const compiled = compiledById.get(img.id) as { presentation?: { title?: string; description?: string } } | undefined;
-      return {
-        imagePlanId: img.id,
+    if (plan && plan.imagePlans.length > 0) {
+      const compiledById = new Map(
+        (plan.compiledPrompts ?? []).map((item) => [item.imageId, item]),
+      );
+      return plan.imagePlans.map((img, idx) => {
+        const compiled = compiledById.get(img.id) as { presentation?: { title?: string; description?: string } } | undefined;
+        return {
+          imagePlanId: img.id,
+          ordinal: idx + 1,
+          title: compiled?.presentation?.title ?? img.concept,
+          description: compiled?.presentation?.description ?? img.creativeIntent,
+        };
+      });
+    }
+    if (executionPending) {
+      const count = Math.max(1, configuredImageCount ?? 3);
+      return Array.from({ length: count }, (_, idx) => ({
+        imagePlanId: `preparing-${idx + 1}`,
         ordinal: idx + 1,
-        title: compiled?.presentation?.title ?? img.concept,
-        description: compiled?.presentation?.description ?? img.creativeIntent,
-      };
-    });
-  }, [plan]);
+        title: `Ảnh quảng cáo ${String(idx + 1).padStart(2, '0')}`,
+        description: preparationStatusLabel ?? 'Đang khôi phục tiến độ tạo ảnh quảng cáo...',
+      }));
+    }
+    return [];
+  }, [plan, executionPending, configuredImageCount, preparationStatusLabel]);
 
   const handleRetryClick = (slotId: string) => {
     setRetryingSlotId(slotId);
@@ -464,6 +552,20 @@ export function AdaptiveCampaignExecutionView({
               Quay lại phong cách
             </Button>
 
+            {onViewProductProfile && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="step3-open-profile-viewer"
+                onClick={onViewProductProfile}
+                className="h-9 gap-1.5 text-xs"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Xem hồ sơ sản phẩm
+              </Button>
+            )}
+
             {plan && plan.imagePlans.length > 0 && (
               <Button
                 type="button"
@@ -492,34 +594,26 @@ export function AdaptiveCampaignExecutionView({
                 Hủy tạo ảnh
               </Button>
             )}
-
-            {planConfirmed && (!executionMatchesConfirmedPlan || execution?.simulated === true) && !isJobRunning && (
-              <Button
-                type="button"
-                size="sm"
-                data-testid="adaptive-generate-button"
-                disabled={submitting || busy}
-                onClick={onGenerate}
-                className="h-9 gap-1.5 bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    Đang gửi yêu cầu...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tạo {plan!.imagePlans.length} ảnh quảng cáo
-                  </>
-                )}
-              </Button>
-            )}
           </div>
         </div>
 
+        {/* Truthful Execution Restoration Banner (Step 3 monitors submitted generations only) */}
+        {executionPending && !showActiveExecution && preparationStatusLabel && (
+          <div
+            role="status"
+            data-testid="adaptive-step3-preparing-banner"
+            className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-3.5 text-xs"
+          >
+            <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+            <span className="font-semibold text-foreground">{preparationStatusLabel}</span>
+            <span className="text-muted-foreground">
+              · Đang đồng bộ tiến độ tạo {plannedCount} ảnh.
+            </span>
+          </div>
+        )}
+
         {/* Truthful Authoritative Execution Status Bar */}
-        {execution && (
+        {showActiveExecution && execution && (
           <div
             data-testid="adaptive-execution-status-bar"
             className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-3.5 text-xs"
@@ -569,7 +663,7 @@ export function AdaptiveCampaignExecutionView({
       </section>
 
       {/* Execution Gallery OR Initial Pre-Generation Planned Cards */}
-      {execution ? (
+      {showActiveExecution && execution ? (
         <section aria-label="Danh sách ảnh đang và đã tạo" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {execution.items.map((item) => {
             const artState = item.artifact ? artifactStates[item.artifact.id] : undefined;
@@ -591,14 +685,14 @@ export function AdaptiveCampaignExecutionView({
                 className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
               >
                 {/* Visual Output Frame — preserves existing image during regeneration or regeneration failure */}
-                <div className="relative aspect-square w-full bg-surface-raised">
+                <div className="relative aspect-square w-full overflow-hidden bg-surface-raised">
                   {hasVisibleOutput && imageUrl ? (
                     <>
                       <img
                         src={imageUrl}
                         alt={item.title}
                         data-testid={`adaptive-output-image-${item.imagePlanId}`}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover recut-artwork-reveal"
                       />
                       {isRegeneratingOverExisting && (
                         <div
@@ -661,15 +755,9 @@ export function AdaptiveCampaignExecutionView({
                       </div>
                     </>
                   ) : isCompleted && artState?.loading ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-xs text-muted-foreground">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-                      <span>Đang tải ảnh kết quả…</span>
-                    </div>
+                    <CreativeGenerationPlaceholder status="loading-result" />
                   ) : isRunningItem ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2.5 p-5 text-center">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-                      <p className="text-xs font-medium text-foreground">Đang tạo ảnh…</p>
-                    </div>
+                    <CreativeGenerationPlaceholder status="generating" />
                   ) : isFailedItem ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2.5 p-5 text-center">
                       <AlertCircle className="h-6 w-6 text-destructive" aria-hidden="true" />
@@ -680,13 +768,13 @@ export function AdaptiveCampaignExecutionView({
                         </p>
                       )}
                     </div>
-                  ) : (
+                  ) : item.jobState === 'CANCELLED' ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-muted-foreground">
-                      <Clock className="h-5 w-5" aria-hidden="true" />
-                      <p className="text-xs">
-                        {item.jobState === 'CANCELLED' ? 'Đã hủy' : 'Đang chờ đến lượt…'}
-                      </p>
+                      <XCircle className="h-5 w-5" aria-hidden="true" />
+                      <p className="text-xs">Đã hủy</p>
                     </div>
+                  ) : (
+                    <CreativeGenerationPlaceholder status="queued" />
                   )}
                 </div>
 
@@ -786,18 +874,6 @@ export function AdaptiveCampaignExecutionView({
                         </span>
                       )}
                     </div>
-
-                    {plan && plan.imagePlans.length > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setInspectorOpen(true)}
-                        className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                      >
-                        Xem ý tưởng
-                      </Button>
-                    )}
                   </div>
                 </div>
               </article>
@@ -806,7 +882,7 @@ export function AdaptiveCampaignExecutionView({
         </section>
       ) : (
         <section
-          aria-label="Các ảnh đã lên kế hoạch"
+          aria-label="Các ảnh đang khởi chạy"
           data-testid="adaptive-step3-initial-grid"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
@@ -814,38 +890,53 @@ export function AdaptiveCampaignExecutionView({
             <article
               key={card.imagePlanId}
               data-testid={`adaptive-planned-card-${card.imagePlanId}`}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4"
+              className={cn(
+                'flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card',
+                !executionPending && 'gap-3 p-4',
+              )}
             >
-              <div className="space-y-2">
+              {executionPending && (
+                <div className="relative aspect-square w-full overflow-hidden bg-surface-raised">
+                  <CreativeGenerationPlaceholder status="queued" />
+                </div>
+              )}
+              <div className={cn('space-y-2', executionPending && 'p-3.5')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
                     Ảnh {String(card.ordinal).padStart(2, '0')}
                   </span>
-                  <StatusBadge state="READY_TO_GENERATE" />
+                  <StatusBadge state={executionPending ? 'QUEUED' : 'READY_TO_GENERATE'} />
                 </div>
                 <h2 className="text-sm font-semibold leading-snug text-foreground">{card.title}</h2>
                 <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
                   {card.description}
                 </p>
               </div>
-              <div className="flex items-center justify-end border-t border-border/50 pt-2.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setInspectorOpen(true)}
-                  className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+              {plan && plan.imagePlans.length > 0 && (
+                <div
+                  className={cn(
+                    'flex items-center justify-end border-t border-border/50 pt-2.5',
+                    executionPending && 'px-3.5 pb-3.5',
+                  )}
                 >
-                  Xem ý tưởng &amp; prompt
-                </Button>
-              </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setInspectorOpen(true)}
+                    className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    Xem ý tưởng &amp; prompt
+                  </Button>
+                </div>
+              )}
             </article>
           ))}
         </section>
       )}
 
       {/* Step 3 Integrated Marketing Content, Instagram Post Preview & Export Studio */}
-      {execution && execution.progress.completed > 0 && onGenerateContent && onSaveContent && onSelectContentVersion && onApproveImage && onExportImage && onExportAllApprovedImages && onExportContentTxt && (
+      {showActiveExecution && execution && execution.progress.completed > 0 && onGenerateContent && onSaveContent && onSelectContentVersion && onApproveImage && onExportImage && onExportAllApprovedImages && onExportContentTxt && (
         <AdaptivePostStudioSection
           campaignTitle={campaignTitle}
           product={product}
@@ -913,8 +1004,57 @@ export function AdaptiveCampaignExecutionView({
                       reason: 'Khả dụng cho mọi ảnh đã hoàn thành.',
                     },
                   ];
+            const correctionOptions = fallbackOptions.filter((o) => o.intent !== 'SAME_CONCEPT_VARIATION');
+            const variationOptions = fallbackOptions.filter((o) => o.intent === 'SAME_CONCEPT_VARIATION');
             const activeOption =
               fallbackOptions.find((o) => o.intent === selectedIntent) ?? fallbackOptions[0]!;
+            const isFeedbackGuided = activeOption.intent === 'FEEDBACK_GUIDED_CORRECTION';
+            const isSameConceptVariation = activeOption.intent === 'SAME_CONCEPT_VARIATION';
+            const feedbackSubmitBlocked =
+              isFeedbackGuided
+              && (
+                !userReportedIssue.trim()
+                || feedbackPreviewLoading
+                || Boolean(feedbackPreviewError)
+                || Boolean(onPreviewRefineItem && (!feedbackPreview || !feedbackPreview.supported))
+              );
+
+            const renderOptionCard = (opt: NonNullable<ExecutionItem['refinementOptions']>[number]) => {
+              const checked = activeOption.intent === opt.intent;
+              return (
+                <label
+                  key={opt.intent}
+                  data-testid={`refine-option-${opt.intent}`}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition-colors',
+                    checked
+                      ? 'border-primary bg-primary/5 text-foreground'
+                      : 'border-border bg-card text-foreground hover:border-border-strong',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="refinement-intent"
+                    value={opt.intent}
+                    checked={checked}
+                    onChange={() => setSelectedIntent(opt.intent)}
+                    className="mt-0.5 accent-primary"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block font-semibold text-foreground">
+                      {INTENT_LABELS_VI[opt.intent] ?? opt.label}
+                    </span>
+                    {opt.proposedChangeSummary
+                      && opt.intent !== 'SAME_CONCEPT_VARIATION'
+                      && !/^Giữ nguyên (?:100%\s+)?prompt/i.test(opt.proposedChangeSummary.trim()) && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          {opt.proposedChangeSummary}
+                        </span>
+                      )}
+                  </span>
+                </label>
+              );
+            };
 
             return (
               <div className="mt-2 space-y-4">
@@ -931,67 +1071,154 @@ export function AdaptiveCampaignExecutionView({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-muted-foreground">Ảnh gốc</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Ảnh nguồn đang chỉnh</p>
                     <p className="truncate text-sm font-semibold text-foreground">{refineTargetItem.title}</p>
                   </div>
                 </div>
 
-                <fieldset className="space-y-2">
+                <fieldset className="space-y-3">
                   <legend className="text-xs font-semibold text-foreground">
-                    Chọn 1 mục tiêu điều chỉnh
+                    Chọn 1 phương thức tạo lại
                   </legend>
-                  {fallbackOptions.map((opt) => {
-                    const checked = activeOption.intent === opt.intent;
-                    return (
-                      <label
-                        key={opt.intent}
-                        data-testid={`refine-option-${opt.intent}`}
-                        className={cn(
-                          'flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition-colors',
-                          checked
-                            ? 'border-primary bg-primary/5 text-foreground'
-                            : 'border-border bg-card text-foreground hover:border-border-strong',
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="refinement-intent"
-                          value={opt.intent}
-                          checked={checked}
-                          onChange={() => setSelectedIntent(opt.intent)}
-                          className="mt-0.5 accent-primary"
-                        />
-                        <span className="space-y-0.5">
-                          <span className="block font-semibold text-foreground">
-                            {INTENT_LABELS_VI[opt.intent] ?? opt.label}
-                          </span>
-                          {opt.proposedChangeSummary
-                            && opt.intent !== 'SAME_CONCEPT_VARIATION'
-                            && !/^Giữ nguyên (?:100%\s+)?prompt/i.test(opt.proposedChangeSummary.trim()) && (
-                              <span className="block text-[11px] text-muted-foreground">
-                                {opt.proposedChangeSummary}
-                              </span>
-                            )}
-                        </span>
-                      </label>
-                    );
-                  })}
+
+                  {correctionOptions.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Khắc phục vấn đề cụ thể
+                      </p>
+                      <div className="space-y-2">
+                        {correctionOptions.map(renderOptionCard)}
+                      </div>
+                    </div>
+                  )}
+
+                  {variationOptions.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Thử một phiên bản khác
+                      </p>
+                      <div className="space-y-2">
+                        {variationOptions.map(renderOptionCard)}
+                      </div>
+                    </div>
+                  )}
                 </fieldset>
 
-                <div className="space-y-1">
-                  <label htmlFor="user-reported-issue" className="text-xs font-medium text-foreground">
-                    Vấn đề quan sát được (tùy chọn)
-                  </label>
-                  <input
-                    id="user-reported-issue"
-                    type="text"
-                    maxLength={240}
-                    value={userReportedIssue}
-                    onChange={(e) => setUserReportedIssue(e.target.value)}
-                    placeholder="Ví dụ: ngón tay cầm nắp chưa tự nhiên hoặc màu nắp chưa đúng..."
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-                  />
-                </div>
+                {isFeedbackGuided ? (
+                  <div className="space-y-2.5">
+                    <div className="space-y-1">
+                      <label htmlFor="user-reported-issue" className="text-xs font-medium text-foreground">
+                        Mô tả vấn đề cụ thể cần khắc phục
+                      </label>
+                      <textarea
+                        id="user-reported-issue"
+                        rows={2}
+                        maxLength={240}
+                        value={userReportedIssue}
+                        onChange={(e) => setUserReportedIssue(e.target.value)}
+                        placeholder="Ví dụ: Ảnh hiện tại bị dư nắp serum (ống dropper)..."
+                        className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Hỗ trợ 1 điều chỉnh mỗi lần: dư nắp/ống dropper, dư chai sản phẩm, sai màu/chất liệu sản phẩm, tư thế tay chưa tự nhiên, nhãn bị che/méo, hoặc vật thể thừa ở nền.
+                      </p>
+                    </div>
+
+                    {feedbackPreviewLoading && (
+                      <div
+                        data-testid="refine-feedback-preview-loading"
+                        className="flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-muted-foreground"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        Đang phân tích mô tả và kiểm tra ràng buộc sản phẩm…
+                      </div>
+                    )}
+
+                    {!feedbackPreviewLoading && feedbackPreviewError && (
+                      <div
+                        data-testid="refine-feedback-unsupported"
+                        className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                      >
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{feedbackPreviewError}</span>
+                      </div>
+                    )}
+
+                    {!feedbackPreviewLoading && feedbackPreview && feedbackPreview.supported && (
+                      <div
+                        data-testid="refine-feedback-preview"
+                        className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Điều chỉnh sẽ được áp dụng
+                          </span>
+                          {feedbackPreview.defectCategoryLabelVi && (
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-200">
+                              {feedbackPreview.defectCategoryLabelVi}
+                            </span>
+                          )}
+                        </div>
+                        {feedbackPreview.interpretedSummaryVi && (
+                          <p className="text-foreground">{feedbackPreview.interpretedSummaryVi}</p>
+                        )}
+                        <p
+                          data-testid="refine-feedback-disclosure"
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          {feedbackPreview.executionDisclosure}
+                        </p>
+                      </div>
+                    )}
+
+                    {!feedbackPreviewLoading && feedbackPreview && !feedbackPreview.supported && (
+                      <div
+                        data-testid="refine-feedback-unsupported"
+                        className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+                      >
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          Mô tả chưa được hỗ trợ để áp dụng tự động
+                        </div>
+                        {feedbackPreview.rejectionReason && (
+                          <p>{feedbackPreview.rejectionReason}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {!onPreviewRefineItem && userReportedIssue.trim().length > 0 && (
+                      <p
+                        data-testid="refine-feedback-disclosure"
+                        className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-[11px] text-muted-foreground"
+                      >
+                        {FEEDBACK_DISCLOSURE_VI}
+                      </p>
+                    )}
+                  </div>
+                ) : isSameConceptVariation ? (
+                  <p
+                    data-testid="refine-variation-disclosure"
+                    className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-[11px] text-muted-foreground"
+                  >
+                    Tạo một biến thể mới của cùng ý tưởng bằng seed khác mà không áp dụng hướng dẫn sửa lỗi cụ thể. Để khắc phục một lỗi nhất định, hãy chọn mục &ldquo;Khắc phục vấn đề cụ thể&rdquo;.
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    <label htmlFor="user-reported-issue" className="text-xs font-medium text-foreground">
+                      Vấn đề quan sát được (tùy chọn)
+                    </label>
+                    <input
+                      id="user-reported-issue"
+                      type="text"
+                      maxLength={240}
+                      value={userReportedIssue}
+                      onChange={(e) => setUserReportedIssue(e.target.value)}
+                      placeholder="Ghi chú ngắn lưu trong lịch sử phiên bản..."
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2 pt-1">
                   <Button
@@ -1008,7 +1235,7 @@ export function AdaptiveCampaignExecutionView({
                     type="button"
                     size="sm"
                     data-testid="refine-submit-button"
-                    disabled={refiningSubmitting || busy}
+                    disabled={refiningSubmitting || busy || feedbackSubmitBlocked}
                     onClick={() => void handleSubmitRefinement()}
                     className="gap-1.5 bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                   >
@@ -1143,6 +1370,11 @@ export function AdaptiveCampaignExecutionView({
                         )}
                         {refinedVersion.userReportedIssue && (
                           <p>Người dùng báo cáo: {refinedVersion.userReportedIssue}</p>
+                        )}
+                        {refinedVersion.appliedFeedbackSummary && (
+                          <p data-testid="compare-applied-feedback-summary" className="text-foreground/85">
+                            Điều chỉnh đã áp dụng: {refinedVersion.appliedFeedbackSummary}
+                          </p>
                         )}
                       </div>
                     )}

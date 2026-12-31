@@ -24,6 +24,10 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { DesignAdaptiveCampaignPlanDto } from '@/api/design-generation';
+import {
+  BILINGUAL_PROMPT_EXPLANATORY_NOTE,
+  resolveBilingualPromptReview,
+} from '../model/bilingual-prompt-review';
 import { cn } from '@/lib/utils';
 
 export type PromptInspectorTab = 'concept' | 'prompt';
@@ -112,11 +116,8 @@ export function CreativePromptInspectorDialog({
     setActiveTab(initialTab);
     setCopiedId(null);
     setReplanConfirmOpen(false);
-    const firstId = imagePlans[bounded]?.id;
-    const firstCompiled = firstId ? compiledMap.get(firstId) ?? null : null;
-    const firstPres = readCompiledPresentation(firstCompiled);
-    const hasViPrompt = Boolean(firstPres?.promptInterpretation && firstPres.promptInterpretation.trim().length > 0);
-    setPromptLang(hasViPrompt ? 'vi' : 'original');
+    // Always default to Vietnamese review language; canonical English remains accessible via "English (gốc)"
+    setPromptLang('vi');
   }, [open, initialIndex, initialTab, imagePlans, compiledMap]);
 
   const safeIndex = Math.max(0, Math.min(imagePlans.length - 1, selectedIndex));
@@ -126,11 +127,12 @@ export function CreativePromptInspectorDialog({
 
   const compiled = compiledMap.get(currentPlan.id) ?? null;
   const presentation = readCompiledPresentation(compiled);
-  const promptText = typeof compiled?.prompt === 'string' ? compiled.prompt : '';
-  const viPromptInterpretation =
-    typeof presentation?.promptInterpretation === 'string' && presentation.promptInterpretation.trim().length > 0
-      ? presentation.promptInterpretation
-      : null;
+  const bilingual = resolveBilingualPromptReview({
+    compiledPrompt: compiled,
+    imagePlan: currentPlan,
+  });
+  const promptText = bilingual.englishPrompt;
+  const viPromptInterpretation = bilingual.vietnamesePrompt || null;
 
   const isStale = isStaleOverride ?? plan.compatibilityStatus === 'STALE';
   const isConfirmed = plan.status === 'PLAN_CONFIRMED' && !isStale;
@@ -149,30 +151,30 @@ export function CreativePromptInspectorDialog({
 
   const subj = subjectDisplay(currentPlan.subjectType);
   const SubjIcon = subj.icon;
-  const isCopied = copiedId === currentPlan.id;
+  const showingViPrompt = promptLang === 'vi' && Boolean(viPromptInterpretation);
+  const activeCopyText = showingViPrompt ? (viPromptInterpretation ?? '') : promptText;
+  const activeCopyKey = `${currentPlan.id}:${promptLang}:${bilingual.promptDigest}`;
+  const isCopied = copiedId === activeCopyKey;
 
-  const handleCopyOriginalPrompt = async () => {
-    if (!promptText) return;
+  const handleCopyActivePrompt = async () => {
+    if (!activeCopyText) return;
     try {
-      await navigator.clipboard.writeText(promptText);
-      setCopiedId(currentPlan.id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === currentPlan.id ? null : prev)), 2000);
+      await navigator.clipboard.writeText(activeCopyText);
+      setCopiedId(activeCopyKey);
+      window.setTimeout(() => setCopiedId((prev) => (prev === activeCopyKey ? null : prev)), 2000);
     } catch {
       const area = document.createElement('textarea');
-      area.value = promptText;
+      area.value = activeCopyText;
       area.style.position = 'fixed';
       area.style.opacity = '0';
       document.body.appendChild(area);
       area.select();
       document.execCommand('copy');
       document.body.removeChild(area);
-      setCopiedId(currentPlan.id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === currentPlan.id ? null : prev)), 2000);
+      setCopiedId(activeCopyKey);
+      window.setTimeout(() => setCopiedId((prev) => (prev === activeCopyKey ? null : prev)), 2000);
     }
   };
-
-  const showingViPrompt = promptLang === 'vi' && Boolean(viPromptInterpretation);
-  const showingViFallback = promptLang === 'vi' && !viPromptInterpretation;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -428,14 +430,16 @@ export function CreativePromptInspectorDialog({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <div
-                      role="group"
+                      role="tablist"
                       aria-label="Ngôn ngữ hiển thị prompt"
                       data-testid="prompt-language-selector"
                       className="inline-flex items-center rounded-lg border border-border/80 bg-surface-raised/80 p-0.5 text-xs"
                     >
                       <button
                         type="button"
+                        role="tab"
                         data-testid="prompt-lang-vi"
+                        aria-selected={promptLang === 'vi'}
                         aria-pressed={promptLang === 'vi'}
                         onClick={() => setPromptLang('vi')}
                         className={cn(
@@ -449,7 +453,9 @@ export function CreativePromptInspectorDialog({
                       </button>
                       <button
                         type="button"
+                        role="tab"
                         data-testid="prompt-lang-original"
+                        aria-selected={promptLang === 'original'}
                         aria-pressed={promptLang === 'original'}
                         onClick={() => setPromptLang('original')}
                         className={cn(
@@ -459,7 +465,7 @@ export function CreativePromptInspectorDialog({
                             : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        Bản gốc
+                        English (gốc)
                       </button>
                     </div>
 
@@ -468,8 +474,8 @@ export function CreativePromptInspectorDialog({
                       className="text-xs font-medium text-muted-foreground"
                     >
                       {showingViPrompt
-                        ? 'Bản diễn giải nội dung tạo ảnh'
-                        : 'Prompt gốc'}
+                        ? 'Bản tiếng Việt đầy đủ'
+                        : 'Prompt tiếng Anh gốc'}
                     </span>
                   </div>
 
@@ -478,8 +484,8 @@ export function CreativePromptInspectorDialog({
                     size="sm"
                     variant="outline"
                     data-testid="inspector-copy-prompt"
-                    disabled={!promptText}
-                    onClick={() => { void handleCopyOriginalPrompt(); }}
+                    disabled={!activeCopyText}
+                    onClick={() => { void handleCopyActivePrompt(); }}
                     className="h-8 gap-1.5 px-3 text-xs font-medium"
                   >
                     {isCopied ? (
@@ -490,40 +496,42 @@ export function CreativePromptInspectorDialog({
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        Sao chép prompt gốc
+                        {showingViPrompt ? 'Sao chép bản tiếng Việt' : 'Sao chép prompt tiếng Anh'}
                       </>
                     )}
                   </Button>
                 </div>
 
-                {showingViFallback && (
-                  <p
-                    data-testid="prompt-vi-fallback-notice"
-                    className="text-xs leading-relaxed text-muted-foreground"
-                  >
-                    Kế hoạch này được tạo ở phiên bản trước nên chưa có bản diễn giải tiếng Việt đầy đủ. Hệ thống hiển thị bản gốc dùng để tạo ảnh bên dưới.
-                  </p>
-                )}
+                <p
+                  data-testid="inspector-bilingual-note"
+                  className="text-xs leading-relaxed text-muted-foreground"
+                >
+                  {BILINGUAL_PROMPT_EXPLANATORY_NOTE}
+                </p>
 
-                {showingViPrompt && presentation?.languageFallbackReason && (
+                {showingViPrompt && bilingual.partialTranslationNotice && (
                   <p
                     data-testid="prompt-language-limitation-notice"
                     className="text-xs leading-relaxed text-muted-foreground"
                   >
-                    {presentation.languageFallbackReason}
+                    {bilingual.partialTranslationNotice}
                   </p>
                 )}
 
                 {showingViPrompt ? (
                   <div
+                    key={`${currentPlan.id}-vi-${bilingual.promptDigest}`}
                     data-testid="inspector-vietnamese-prompt-text"
+                    data-prompt-digest={bilingual.promptDigest}
                     className="select-text whitespace-pre-wrap break-words rounded-xl border border-border/80 bg-surface-raised/60 px-5 py-4 text-left font-sans text-sm font-normal leading-[1.65] text-foreground"
                   >
                     {viPromptInterpretation}
                   </div>
                 ) : promptText ? (
                   <div
+                    key={`${currentPlan.id}-en-${bilingual.promptDigest}`}
                     data-testid="inspector-compiled-prompt-text"
+                    data-prompt-digest={bilingual.promptDigest}
                     className="select-text whitespace-pre-wrap break-words rounded-xl border border-border/80 bg-surface-raised/60 px-5 py-4 text-left font-sans text-sm font-normal leading-[1.65] text-foreground"
                   >
                     {promptText}

@@ -26,6 +26,7 @@ import { DesignWorkspaceShell } from '../ui/DesignWorkspaceShell';
 import {
   LiveDeliveryStatusBar,
 } from '../ui/LiveBackendBanners';
+import { ProductProfileDrawer } from '../ui/ProductProfileDrawer';
 import { ProductReferenceStep } from '../ui/ProductReferenceStep';
 import { DedicatedAnalysisView } from '../ui/scanner/DedicatedAnalysisView';
 import { CampaignWorkspacePage } from './CampaignWorkspacePage';
@@ -89,6 +90,7 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const [showProductValidation, setShowProductValidation] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
   const [dismissedFailedJobId, setDismissedFailedJobId] = useState<string | null>(null);
   const [syncAnalysisFailure, setSyncAnalysisFailure] = useState<string | null>(null);
   const lastFocusedAnalysisId = useRef<string | null>(null);
@@ -113,15 +115,24 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     subject, projectId, generationId, step, includeContent: spec.includeMarketingContent,
   });
 
+  const activePendingUploadsCount = useMemo(
+    () => live.pendingUploads.filter((item) => item.status !== 'failed').length,
+    [live.pendingUploads],
+  );
+  const failedUploadsCount = useMemo(
+    () => live.pendingUploads.filter((item) => item.status === 'failed').length,
+    [live.pendingUploads],
+  );
+
   const productValidation = useMemo(() => {
     const base = validateProductStep(product, references);
-    if (live.isBackendMode && references.length === 0 && live.pendingUploads.length > 0) {
+    if (live.isBackendMode && references.length === 0 && activePendingUploadsCount > 0) {
       const { references: _removed, ...restErrors } = base.errors;
       void _removed;
       return { canContinue: Object.keys(restErrors).length === 0, errors: restErrors };
     }
     return base;
-  }, [product, references, live.isBackendMode, live.pendingUploads.length]);
+  }, [product, references, live.isBackendMode, activePendingUploadsCount]);
   const activeDraftTheme = useMemo(() => getCreativeThemeById(selectedThemeId), [selectedThemeId]);
 
   const canAccessDirection = live.isBackendMode
@@ -129,28 +140,19 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     : productValidation.canContinue;
 
   const adaptivePlan = live.adaptivePlan;
-  const hasAdaptivePlan = Boolean(
-    adaptivePlan
-    && adaptivePlan.status !== 'NOT_PLANNED'
-    && adaptivePlan.status !== 'PLAN_FAILED'
-    && adaptivePlan.imagePlans.length > 0,
-  );
-  const isAdaptivePlanStale = Boolean(
-    hasAdaptivePlan && (adaptivePlan?.compatibilityStatus === 'STALE' || live.adaptiveDirty),
-  );
-  const isAdaptivePlanReview = Boolean(
-    hasAdaptivePlan && adaptivePlan?.status === 'PLAN_REVIEW' && !isAdaptivePlanStale,
-  );
-  const isAdaptivePlanConfirmed = Boolean(
-    hasAdaptivePlan && adaptivePlan?.status === 'PLAN_CONFIRMED' && !isAdaptivePlanStale,
-  );
+  const preparedPlanReadiness = live.preparedPlanReadiness;
 
   const activeSnapshot = live.isBackendMode ? live.liveSnapshot : snapshot;
   const hasCampaign = live.isBackendMode
     ? Boolean(live.ids.activeGenerationId || live.campaign?.generation)
     : Boolean(snapshot && assets.length > 0);
+  const useAdaptiveCampaignView = Boolean(
+    live.isBackendMode
+    && (Boolean(live.adaptiveExecution)
+      || Boolean(live.ids.activeGenerationId && live.adaptiveExecutionLoading)),
+  );
   const canAccessCampaign = live.isBackendMode
-    ? live.isHydrating || hasCampaign || isAdaptivePlanConfirmed || Boolean(live.adaptiveExecution)
+    ? live.isHydrating || hasCampaign || Boolean(live.adaptiveExecution)
     : canAccessDirection && hasCampaign;
 
   const mockProgress = useMemo(() => deriveGenerationProgress(assets), [assets]);
@@ -262,6 +264,10 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   };
 
   const handleContinueFromProduct = () => {
+    if (live.isBackendMode && failedUploadsCount > 0) {
+      toast.error('Vui lòng thử tải lại hoặc gỡ các ảnh bị lỗi trước khi phân tích.');
+      return;
+    }
     if (!productValidation.canContinue) {
       setShowProductValidation(true);
       toast.error('Vui lòng hoàn thiện thông tin sản phẩm trước khi tiếp tục.');
@@ -277,29 +283,48 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
     else void live.confirm().then(ok => { if (ok) navigate(live.link('direction')); });
   };
 
+  const handlePrepareAdaptivePlan = () => {
+    if (isGenerating || live.adaptivePlanning || live.adaptiveSaving || live.adaptiveGenerating) return;
+    void live.prepareAdaptivePlan().then((planned) => {
+      if (planned) {
+        toast.success(`Đã xây dựng kế hoạch và biên dịch prompt cho ${planned.imagePlans.length} ảnh. Hãy duyệt trước khi tạo ảnh.`);
+      }
+    });
+  };
+
+  const handleApproveAndGenerate = () => {
+    if (
+      isGenerating
+      || live.adaptivePlanning
+      || live.adaptivePlanConfirming
+      || live.adaptiveGenerating
+      || !preparedPlanReadiness.readyForApproval
+    ) {
+      return;
+    }
+    void live.approveAndGenerateAdaptivePlan().then((accepted) => {
+      if (accepted) {
+        navigate(live.link('campaign', accepted.generationId), { replace: false });
+        toast.success('Đã xác nhận kế hoạch và bắt đầu tạo bộ ảnh quảng cáo.');
+      }
+    });
+  };
+
   const handlePrimaryAction = () => {
     if (activeStep === 'product') {
       handleContinueFromProduct();
       return;
     }
     if (activeStep === 'direction') {
-      if (isGenerating || live.adaptivePlanning) return;
       if (live.isBackendMode) {
-        if (isAdaptivePlanConfirmed) {
-          navigate(live.link('campaign'));
-          return;
+        if (preparedPlanReadiness.readyForApproval) {
+          handleApproveAndGenerate();
+        } else {
+          handlePrepareAdaptivePlan();
         }
-        if (isAdaptivePlanReview) {
-          setPlanDialogOpen(true);
-          return;
-        }
-        void live.runAdaptivePlanning().then((planned) => {
-          if (planned) {
-            toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
-          }
-        });
         return;
       }
+      if (isGenerating) return;
       const started = startCampaignGeneration();
       if (!started) {
         toast.error('Không thể bắt đầu tạo ảnh. Vui lòng kiểm tra lại thông tin sản phẩm.');
@@ -313,25 +338,26 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   };
 
   const plannedCount = planned.plannedAssets.length;
+  const approvedPlanCount = adaptivePlan?.imagePlans.length ?? spec.imageCount;
   const primaryActionLabel =
     activeStep === 'product'
       ? 'Tiếp tục chọn phong cách'
       : activeStep === 'direction'
         ? live.isBackendMode
-          ? live.adaptivePlanning
-            ? 'Đang lập kế hoạch...'
-            : live.adaptiveSaving
-              ? 'Đang lưu cấu hình...'
-              : isAdaptivePlanConfirmed
-                ? 'Tiếp tục tạo ảnh'
-                : isAdaptivePlanReview
-                  ? 'Xem và xác nhận kế hoạch'
-                  : isAdaptivePlanStale
-                    ? 'Tạo lại kế hoạch'
-                    : `Tạo kế hoạch cho ${spec.imageCount} ảnh`
+          ? live.oneClickStatus.stage === 'SAVING_CONFIG' || live.adaptiveSaving
+            ? 'Đang lưu cấu hình...'
+            : live.oneClickStatus.stage === 'PLANNING' || live.adaptivePlanning
+              ? 'Đang xây dựng kế hoạch...'
+              : live.oneClickStatus.stage === 'CONFIRMING_PLAN' || live.adaptivePlanConfirming
+                ? 'Đang xác nhận kế hoạch...'
+                : live.oneClickStatus.stage === 'SUBMITTING_GENERATION' || live.adaptiveGenerating
+                  ? 'Đang gửi yêu cầu tạo ảnh...'
+                  : preparedPlanReadiness.readyForApproval
+                    ? `Xác nhận và tạo ${approvedPlanCount} ảnh`
+                    : 'Xây dựng kế hoạch sáng tạo'
           : isGenerating
             ? 'Đang tạo ảnh…'
-            : `Tạo ${plannedCount} ảnh quảng cáo`
+            : `Tạo ${plannedCount} ảnh`
         : exportableAssets.length > 0
           ? `Xuất chiến dịch (${exportableAssets.length})`
           : 'Xuất chiến dịch';
@@ -339,11 +365,12 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
   const primaryActionDisabled =
     activeStep === 'direction'
       ? live.isBackendMode
-        ? isAdaptivePlanConfirmed
-          ? false
-          : isAdaptivePlanReview
-            ? false
-            : !live.canSaveAdaptiveConfiguration || live.adaptiveSaving || live.adaptivePlanning
+        ? !live.canSaveAdaptiveConfiguration
+          || live.adaptiveSaving
+          || live.adaptivePlanning
+          || live.adaptivePlanConfirming
+          || live.adaptiveGenerating
+          || live.active
         : !canAccessDirection || isGenerating
       : activeStep === 'campaign'
         ? live.isBackendMode ? !live.delivery?.canExport || live.busy : exportableAssets.length === 0 && !spec.includeMarketingContent
@@ -377,13 +404,10 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       productCompleted={live.isBackendMode ? live.ready : product.confirmed && canAccessDirection}
       directionCompleted={hasCampaign}
       campaignCompleted={live.isBackendMode ? live.delivery?.delivery.outcome === 'COMPLETED' : progress.status === 'completed'}
-      showHeaderPrimaryAction={
-        activeStep === 'direction'
-        || (activeStep === 'campaign' && (!live.isBackendMode || (!live.adaptiveExecution && !isAdaptivePlanConfirmed)))
-      }
+      showHeaderPrimaryAction={activeStep === 'campaign' && !useAdaptiveCampaignView}
       primaryActionLabel={primaryActionLabel}
       primaryActionDisabled={primaryActionDisabled}
-      primaryActionLoading={activeStep === 'direction' && (isGenerating || live.adaptivePlanning)}
+      primaryActionLoading={activeStep === 'direction' && (isGenerating || live.isOneClickBusy || live.adaptivePlanning)}
       onPrimaryAction={handlePrimaryAction}
       onNavigateStep={handleNavigateStep}
     >
@@ -429,6 +453,17 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
         <ProductReferenceStep
           showValidationErrors={showProductValidation}
           onContinueToDirection={handleContinueFromProduct}
+          onViewProductProfile={() => setProfileDrawerOpen(true)}
+          hasAnalyzedProfile={
+            live.isBackendMode
+              ? Boolean(
+                  live.ready
+                  || live.campaign?.analysis
+                  || live.productIntelligence
+                  || live.approvedProfile,
+                )
+              : Boolean(product.confirmed || product.visualAttributes.length > 0)
+          }
           liveMode={
             live.isBackendMode
               ? {
@@ -466,6 +501,10 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                   </>,
                   onUploadFiles: live.uploadFiles,
                   uploadingCount: live.uploadingCount,
+                  mutatingReferences: live.mutatingReferenceCount > 0,
+                  savingProduct: live.savingProduct,
+                  productSaveError: live.productSaveError,
+                  onRetryProductSave: live.retryProductSave,
                   uploadErrors: live.uploadErrors,
                   pendingUploads: live.pendingUploads,
                   onRemovePendingUpload: live.removePendingUpload,
@@ -479,6 +518,13 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
       {activeStep === 'direction' && (
         <ArtDirectionStep
           onBackToProduct={() => navigate(live.link('product'))}
+          onViewProductProfile={() => setProfileDrawerOpen(true)}
+          primaryAction={{
+            label: primaryActionLabel,
+            disabled: primaryActionDisabled,
+            loading: isGenerating || live.isOneClickBusy || live.adaptivePlanning,
+            onAction: handlePrimaryAction,
+          }}
           liveMode={
             live.isBackendMode
               ? {
@@ -498,57 +544,43 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
                       if (saved) toast.success('Đã lưu cấu hình chiến dịch.');
                     });
                   },
-                  onCreateCampaignPlan: () => {
-                    void live.runAdaptivePlanning().then((planned) => {
-                      if (planned) {
-                        toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
-                      }
-                    });
-                  },
+                  onCreateCampaignPlan: handlePrepareAdaptivePlan,
+                  onApproveAndGenerate: handleApproveAndGenerate,
                   adaptivePlan: live.adaptivePlan,
                   adaptivePlanning: live.adaptivePlanning,
                   adaptivePlanConfirming: live.adaptivePlanConfirming,
+                  adaptiveGenerating: live.adaptiveGenerating,
+                  planReadyForApproval: preparedPlanReadiness.readyForApproval,
+                  planIsStale: preparedPlanReadiness.isStale,
+                  step2Error: live.step2Error,
                   planDialogOpen,
                   onPlanDialogOpenChange: setPlanDialogOpen,
-                  onRunAdaptivePlanner: () => {
-                    void live.runAdaptivePlanning().then((planned) => {
-                      if (planned) {
-                        toast.success(`Đã lập kế hoạch cho ${planned.imagePlans.length} ảnh quảng cáo.`);
-                      }
-                    });
-                  },
-                  onConfirmAdaptivePlan: () => {
-                    void live.confirmAdaptivePlan().then((confirmed) => {
-                      if (confirmed) {
-                        toast.success('Đã xác nhận kế hoạch chiến dịch cho Bước 3.');
-                      }
-                    });
-                  },
+                  onRunAdaptivePlanner: handlePrepareAdaptivePlan,
                 }
               : undefined
           }
         />
       )}
-      {activeStep === 'campaign' && live.isBackendMode && (Boolean(live.adaptiveExecution) || isAdaptivePlanConfirmed) && (
+      {activeStep === 'campaign' && useAdaptiveCampaignView && (
         <AdaptiveCampaignExecutionView
           campaignTitle={displayCampaignName}
           product={product}
           plan={live.adaptivePlan}
           execution={live.adaptiveExecution}
+          configuredImageCount={spec.imageCount}
+          executionPending={Boolean(
+            live.ids.activeGenerationId
+            && !live.adaptiveExecution
+            && !live.liveError
+            && (live.adaptiveExecutionLoading || live.active || (live.job && isRunning(live.job))),
+          )}
           artifactStates={live.states}
           submitting={live.adaptiveGenerating}
           busy={live.busy || live.active}
           cancelling={live.busy || live.job?.state === 'CANCEL_PENDING'}
           error={live.liveError}
           onGenerate={() => {
-            void live.startAdaptiveGeneration().then((accepted) => {
-              if (accepted) {
-                if (accepted.generationId) {
-                  navigate(live.link('campaign', accepted.generationId), { replace: true });
-                }
-                toast.success('Đã gửi yêu cầu tạo bộ ảnh quảng cáo.');
-              }
-            });
+            navigate(live.link('direction'));
           }}
           onRetryItem={(slotId) => {
             void live.retryAdaptiveImage(slotId).then((accepted) => {
@@ -557,6 +589,9 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
               }
             });
           }}
+          onPreviewRefineItem={(slotId, payload, signal) =>
+            live.previewAdaptiveImageRefinement(slotId, payload, signal)
+          }
           onRefineItem={(slotId, payload) =>
             live.refineAdaptiveImage(slotId, payload).then((accepted) => {
               if (accepted) {
@@ -578,7 +613,11 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
             })
           }
           onCancelJob={() => void live.cancelActiveJob()}
-          onBackToDirection={() => navigate(live.link('direction'))}
+          onBackToDirection={() => {
+            live.clearOneClickStatus();
+            navigate(live.link('direction'));
+          }}
+          onViewProductProfile={() => setProfileDrawerOpen(true)}
           contentHistory={live.contentHistory}
           contentGenerating={live.contentGenerating}
           contentSaving={live.contentSaving}
@@ -643,12 +682,13 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           }
         />
       )}
-      {activeStep === 'campaign' && (!live.isBackendMode || (!live.adaptiveExecution && !isAdaptivePlanConfirmed)) && (
+      {activeStep === 'campaign' && !useAdaptiveCampaignView && (
         <CampaignProductionStep
           key={activeSnapshot?.snapshotId}
           exportDialogOpen={exportDialogOpen}
           onExportDialogOpenChange={setExportDialogOpen}
           onBackToDirection={() => navigate(live.link('direction'))}
+          onViewProductProfile={() => setProfileDrawerOpen(true)}
           liveMode={
             live.isBackendMode
               ? {
@@ -679,6 +719,88 @@ function Studio({ startNew, subject, projectId, generationId }: StudioProps) {
           }
         />
       )}
+      <ProductProfileDrawer
+        open={profileDrawerOpen}
+        onOpenChange={setProfileDrawerOpen}
+        product={product}
+        references={references}
+        mediaStates={live.isBackendMode ? live.states : undefined}
+        viewerMode={
+          !live.isBackendMode
+            ? 'demo'
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? 'draft'
+              : live.campaign?.draft.profile?.visualProfileId
+                ? 'confirmed'
+                : 'draft'
+        }
+        intelligence={
+          !live.isBackendMode
+            ? null
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? live.productIntelligence
+              : live.campaign?.draft.profile?.visualProfileId
+                ? live.confirmedProductIntelligence
+                : live.productIntelligence
+        }
+        analysis={
+          !live.isBackendMode
+            ? null
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? live.analysis
+              : live.campaign?.draft.profile?.visualProfileId
+                ? (live.campaign.analysis
+                    && live.confirmedProductIntelligence
+                    && live.campaign.analysis.id === live.confirmedProductIntelligence.analysisId
+                    ? live.campaign.analysis
+                    : null)
+                : (live.campaign?.analysis ?? null)
+        }
+        approvedProfile={
+          !live.isBackendMode || (activeStep === 'product' && Boolean(live.analysis) && !live.ready)
+            ? null
+            : live.approvedProfile
+        }
+        confirmedProfileMeta={
+          !live.isBackendMode || (activeStep === 'product' && Boolean(live.analysis) && !live.ready)
+            ? null
+            : live.confirmedProfileMeta
+        }
+        confirmedAnalysisUnavailable={
+          live.isBackendMode
+          && !(activeStep === 'product' && Boolean(live.analysis) && !live.ready)
+          && Boolean(live.campaign?.draft.profile?.visualProfileId)
+          && live.confirmedProductIntelligenceUnavailable
+        }
+        isLoading={
+          !live.isBackendMode
+            ? false
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? live.productIntelligenceLoading
+              : live.campaign?.draft.profile?.visualProfileId
+                ? live.confirmedProductIntelligenceLoading
+                : live.productIntelligenceLoading
+        }
+        isError={
+          !live.isBackendMode
+            ? false
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? live.productIntelligenceError
+              : live.campaign?.draft.profile?.visualProfileId
+                ? live.confirmedProductIntelligenceError
+                : live.productIntelligenceError
+        }
+        onRetry={
+          !live.isBackendMode
+            ? undefined
+            : activeStep === 'product' && Boolean(live.analysis) && !live.ready
+              ? () => void live.refetchProductIntelligence()
+              : live.campaign?.draft.profile?.visualProfileId
+                ? () => void live.refetchConfirmedProductIntelligence()
+                : () => void live.refetchProductIntelligence()
+        }
+        isBackendMode={live.isBackendMode}
+      />
     </DesignWorkspaceShell>
   );
 }

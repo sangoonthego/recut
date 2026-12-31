@@ -9,9 +9,11 @@ import {
   generateDesignAdaptiveContent,
   listDesignContentVersions,
   prepareDesignExport,
+  previewDesignAdaptiveAssetRefinement,
   readDesignAdaptiveConfiguration,
   readDesignAdaptiveGenerationExecution,
   readDesignAdaptivePlan,
+  readDesignConfirmedProductIntelligence,
   readDesignProductIntelligence,
   refineDesignAdaptiveAsset,
   regenerateDesignAsset,
@@ -23,6 +25,8 @@ import {
   updateDesignContent,
   type DesignAcceptedDto,
   type DesignAdaptiveAssetRefineInputDto,
+  type DesignAdaptiveAssetRefinePreviewDto,
+  type DesignAdaptiveAssetRefinePreviewInputDto,
   type DesignAdaptiveCampaignPlanDto,
   type DesignAdaptiveConfigurationDto,
   type DesignAdaptiveGenerationExecutionDto,
@@ -52,6 +56,189 @@ import { useDesignDelivery } from './use-design-delivery';
 
 const ADAPTIVE_BRIEF_MAX_LEN = 500;
 
+function formatContentFailureMessage(code?: string | null): string {
+  switch (code) {
+    case 'DESIGN_FACT_NOT_PERMITTED':
+      return 'Nội dung AI tạo ra chứa thông tin chưa được xác nhận nên đã bị chặn để bảo vệ độ chính xác. Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — bạn có thể bấm Thử lại.';
+    case 'DESIGN_CAPABILITY_INVALID_OUTPUT':
+      return 'Phản hồi từ AI viết nội dung chưa đúng định dạng để hiển thị. Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — vui lòng bấm Thử lại.';
+    case 'RATE_LIMITED':
+    case 'AI_QUOTA_LIMITED':
+    case 'DESIGN_BUDGET_EXHAUSTED':
+      return 'Dịch vụ AI viết nội dung đang tạm giới hạn lượt gọi (HTTP 429). Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — vui lòng thử lại sau ít phút.';
+    case 'TIMEOUT':
+    case 'AI_TIMEOUT':
+      return 'AI viết nội dung phản hồi chậm hơn dự kiến. Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — vui lòng bấm Thử lại.';
+    case 'SERVICE_UNAVAILABLE':
+    case 'SERVER_UNAVAILABLE':
+    case 'AI_PROVIDER_UNAVAILABLE':
+    case 'AI_UPSTREAM_UNAVAILABLE':
+    case 'DESIGN_WORKER_UNAVAILABLE':
+    case 'NETWORK_ERROR':
+      return 'Dịch vụ AI viết nội dung hiện tạm gián đoạn. Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — vui lòng bấm Thử lại sau giây lát.';
+    case 'DESIGN_JOB_ACTIVE':
+      return 'Yêu cầu tạo nội dung trước đó vẫn đang được xử lý. Vui lòng chờ hoàn tất trong giây lát.';
+    case 'DESIGN_REVISION_CONFLICT':
+      return 'Phiên bản nội dung đã được cập nhật mới hơn. Hãy thử lại để đồng bộ phiên bản mới nhất.';
+    default:
+      return 'Không thể tạo nội dung bài đăng lúc này. Bộ ảnh và nội dung trước đó vẫn được giữ nguyên — vui lòng bấm Thử lại.';
+  }
+}
+
+export type AdaptiveOneClickStage =
+  | 'IDLE'
+  | 'SAVING_CONFIG'
+  | 'PLANNING'
+  | 'CONFIRMING_PLAN'
+  | 'SUBMITTING_GENERATION'
+  | 'FAILED';
+
+export interface AdaptiveOneClickStatus {
+  readonly stage: AdaptiveOneClickStage;
+  readonly failedStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> | null;
+  readonly message: string | null;
+}
+
+const IDLE_ONE_CLICK_STATUS: AdaptiveOneClickStatus = {
+  stage: 'IDLE',
+  failedStage: null,
+  message: null,
+};
+
+export interface PreparedPlanLiveInputs {
+  readonly themeId: CreativeThemeId;
+  readonly imageCount: number;
+  readonly aspectRatio: '1:1';
+  readonly humanPresence: HumanPresencePreference;
+  readonly creativeBrief: string;
+  readonly includeContent: boolean;
+  readonly approvedProductProfileId: string | null;
+  readonly referenceIds: readonly string[];
+}
+
+export interface PreparedPlanReadiness {
+  readonly hasActivePlan: boolean;
+  readonly allPromptsCompiled: boolean;
+  readonly isStale: boolean;
+  readonly staleReasons: readonly string[];
+  readonly readyForApproval: boolean;
+}
+
+export function buildPreparedPlanConfigFingerprint(inputs: PreparedPlanLiveInputs): string {
+  return JSON.stringify({
+    themeId: inputs.themeId,
+    imageCount: inputs.imageCount,
+    aspectRatio: inputs.aspectRatio,
+    humanPresence: inputs.humanPresence,
+    creativeBrief: inputs.creativeBrief.trim(),
+    includeContent: inputs.includeContent,
+    approvedProductProfileId: inputs.approvedProductProfileId,
+    referenceIds: [...inputs.referenceIds],
+  });
+}
+
+export function evaluatePreparedPlanState(
+  plan: DesignAdaptiveCampaignPlanDto | null,
+  inputs: PreparedPlanLiveInputs,
+  adaptiveDirty: boolean,
+): PreparedPlanReadiness {
+  const hasActivePlan = Boolean(
+    plan
+    && plan.status !== 'NOT_PLANNED'
+    && plan.status !== 'PLAN_FAILED'
+    && Array.isArray(plan.imagePlans)
+    && plan.imagePlans.length > 0,
+  );
+  if (!hasActivePlan || !plan) {
+    return {
+      hasActivePlan: false,
+      allPromptsCompiled: false,
+      isStale: false,
+      staleReasons: [],
+      readyForApproval: false,
+    };
+  }
+
+  const compiledById = new Map(
+    (plan.compiledPrompts ?? []).map((item) => [item.imageId, item]),
+  );
+  const allPromptsCompiled = plan.imagePlans.every((img) => {
+    const compiled = compiledById.get(img.id);
+    return Boolean(compiled && typeof compiled.prompt === 'string' && compiled.prompt.trim().length > 0);
+  });
+
+  const reasons = new Set<string>(plan.staleReasons ?? []);
+  const snap = plan.configurationSnapshot as
+    | {
+        themeId?: string;
+        imageCount?: number;
+        aspectRatio?: string;
+        humanPresence?: string;
+        creativeBrief?: string;
+        includeContent?: boolean;
+        approvedProductProfileId?: string | null;
+        referenceMediaDigests?: readonly { mediaId?: string }[];
+      }
+    | null
+    | undefined;
+
+  if (snap && typeof snap === 'object') {
+    if (snap.themeId && snap.themeId !== inputs.themeId) reasons.add('THEME_CHANGED');
+    if (typeof snap.imageCount === 'number' && snap.imageCount !== inputs.imageCount) {
+      reasons.add('IMAGE_COUNT_CHANGED');
+    }
+    if (snap.aspectRatio && snap.aspectRatio !== inputs.aspectRatio) {
+      reasons.add('ASPECT_RATIO_CHANGED');
+    }
+    if (snap.humanPresence && snap.humanPresence !== inputs.humanPresence) {
+      reasons.add('HUMAN_PRESENCE_CHANGED');
+    }
+    if (typeof snap.creativeBrief === 'string' && snap.creativeBrief.trim() !== inputs.creativeBrief.trim()) {
+      reasons.add('CREATIVE_BRIEF_CHANGED');
+    }
+    if (typeof snap.includeContent === 'boolean' && snap.includeContent !== inputs.includeContent) {
+      reasons.add('INCLUDE_CONTENT_CHANGED');
+    }
+    if (
+      snap.approvedProductProfileId
+      && inputs.approvedProductProfileId
+      && snap.approvedProductProfileId !== inputs.approvedProductProfileId
+    ) {
+      reasons.add('PROFILE_CHANGED');
+    }
+    if (Array.isArray(snap.referenceMediaDigests) && snap.referenceMediaDigests.length > 0) {
+      const snapIds = snap.referenceMediaDigests
+        .map((item) => item.mediaId)
+        .filter((id): id is string => typeof id === 'string')
+        .sort();
+      const liveIds = [...inputs.referenceIds].sort();
+      if (snapIds.length !== liveIds.length || snapIds.some((id, idx) => id !== liveIds[idx])) {
+        reasons.add('REFERENCES_CHANGED');
+      }
+    }
+  } else if (plan.imagePlans.length !== inputs.imageCount) {
+    reasons.add('IMAGE_COUNT_CHANGED');
+  }
+
+  const isStale =
+    plan.compatibilityStatus === 'STALE'
+    || adaptiveDirty
+    || reasons.size > 0;
+  const readyForApproval =
+    allPromptsCompiled
+    && !isStale
+    && Boolean(plan.planId && plan.planDigest)
+    && (plan.status === 'PLAN_REVIEW' || plan.status === 'PLAN_CONFIRMED');
+
+  return {
+    hasActivePlan: true,
+    allPromptsCompiled,
+    isStale,
+    staleReasons: [...reasons],
+    readyForApproval,
+  };
+}
+
 interface StudioInput {
   subject: string;
   projectId: string | null;
@@ -66,6 +253,31 @@ interface StudioInput {
   requestedRoles: RequestedWireRole[];
   includeContent: boolean;
   customTitle: string | null;
+}
+
+export function buildAdaptiveRefineReplayKey(input: {
+  readonly campaignId: string;
+  readonly generationId: string;
+  readonly slotId: string;
+  readonly slotRevision: number;
+  readonly refinementIntent: DesignAdaptiveAssetRefineInputDto['refinementIntent'];
+  readonly sourceOutputAssetVersionId: string;
+  readonly userReportedIssue?: string | null;
+}): readonly unknown[] {
+  const normalizedIssue = (input.userReportedIssue ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  return [
+    'adaptive-refine-slot',
+    input.campaignId,
+    input.generationId,
+    input.slotId,
+    input.slotRevision,
+    input.refinementIntent,
+    input.sourceOutputAssetVersionId,
+    normalizedIssue,
+  ];
 }
 
 export function useDesignLiveController(input: StudioInput) {
@@ -90,11 +302,27 @@ export function useDesignLiveController(input: StudioInput) {
   const { campaign, campaignKey, job, primary, refresh, analysisJob } = observer;
   const campaignIdForQueries = campaign?.draft.id ?? null;
   const analysisIdForIntel = campaign?.analysis?.id ?? null;
+  const pinnedVisualProfileId = campaign?.draft.profile?.visualProfileId ?? null;
+
   const intelligenceQuery = useQuery({
     queryKey: ['design-product-intelligence', subject, campaignIdForQueries, analysisIdForIntel],
     queryFn: ({ signal }) =>
       readDesignProductIntelligence(campaignIdForQueries!, analysisIdForIntel!, signal),
     enabled: Boolean(enabled && campaignIdForQueries && analysisIdForIntel),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const confirmedIntelligenceQuery = useQuery({
+    queryKey: [
+      'design-confirmed-product-intelligence',
+      subject,
+      campaignIdForQueries,
+      pinnedVisualProfileId,
+    ],
+    queryFn: ({ signal }) =>
+      readDesignConfirmedProductIntelligence(campaignIdForQueries!, pinnedVisualProfileId!, signal),
+    enabled: Boolean(enabled && campaignIdForQueries && pinnedVisualProfileId),
     staleTime: 60_000,
     retry: false,
   });
@@ -235,9 +463,20 @@ export function useDesignLiveController(input: StudioInput) {
   const [adaptivePlanning, setAdaptivePlanning] = useState(false);
   const [adaptivePlanConfirming, setAdaptivePlanConfirming] = useState(false);
   const [adaptiveGenerating, setAdaptiveGenerating] = useState(false);
+  const [oneClickStatus, setOneClickStatus] = useState<AdaptiveOneClickStatus>(IDLE_ONE_CLICK_STATUS);
+  const planningInFlightRef = useRef(false);
+  const generatingInFlightRef = useRef(false);
+  const oneClickInFlightRef = useRef(false);
+  const planPrepSeqRef = useRef(0);
+  const configFingerprintRef = useRef<string>('');
+  const [step2Error, setStep2Error] = useState<string | null>(null);
   const [contentSubmitting, setContentSubmitting] = useState(false);
   const [contentSaving, setContentSaving] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
+  const contentInFlightRef = useRef(false);
+  const contentAbortRef = useRef<AbortController | null>(null);
+  const lastContentJobStatusRef = useRef<string | null>(null);
+  useEffect(() => () => contentAbortRef.current?.abort(), []);
   const [approvingSlotId, setApprovingSlotId] = useState<string | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [planSubmittedLocally, setPlanSubmittedLocally] = useState(false);
@@ -258,16 +497,26 @@ export function useDesignLiveController(input: StudioInput) {
 
   // Surface failed CONTENT_REGEN job errors cleanly without erasing previous valid copy or images.
   useEffect(() => {
+    const statusKey = job?.operation === 'CONTENT_REGEN'
+      ? `${job.id}:${job.state}:${job.revision}:${job.error?.code ?? ''}`
+      : null;
+    if (!statusKey || lastContentJobStatusRef.current === statusKey) return;
+    lastContentJobStatusRef.current = statusKey;
     if (job?.operation === 'CONTENT_REGEN' && (job.state === 'FAILED_FINAL' || job.state === 'FAILED_RETRYABLE')) {
-      setContentError(
-        job.error?.message
-          ? `Không thể tạo nội dung bài đăng: ${job.error.message}`
-          : 'Không thể tạo nội dung bài đăng lúc này. Nội dung và bộ ảnh trước đó vẫn được giữ nguyên.',
-      );
-    } else if (job?.operation === 'CONTENT_REGEN' && job.state === 'SUCCEEDED') {
+      setContentError(formatContentFailureMessage(job.error?.code));
+    } else if (job?.operation === 'CONTENT_REGEN' && (job.state === 'SUCCEEDED' || job.state === 'QUEUED' || job.state === 'RUNNING')) {
       setContentError(null);
     }
-  }, [job?.operation, job?.state, job?.error?.message]);
+  }, [job?.id, job?.operation, job?.state, job?.revision, job?.error?.code]);
+
+  // Surface isolated content history fetch errors without clearing already-loaded versions or the campaign workspace.
+  useEffect(() => {
+    if (contentHistoryQuery.isError && !contentSubmitting && !contentSaving) {
+      const err = contentHistoryQuery.error;
+      const code = err instanceof PublicApiError ? err.code : null;
+      setContentError(formatContentFailureMessage(code));
+    }
+  }, [contentHistoryQuery.isError, contentHistoryQuery.error, contentSubmitting, contentSaving]);
 
   // Refresh campaign snapshot whenever adaptive completed count increases so artifact blobs hydrate promptly.
   const lastCompletedRef = useRef<number>(0);
@@ -303,6 +552,44 @@ export function useDesignLiveController(input: StudioInput) {
       || adaptiveConfig.profileBindingStatus === 'STALE'
     ),
   );
+
+  const livePlanInputs = useMemo<PreparedPlanLiveInputs>(
+    () => ({
+      themeId: selectedThemeId,
+      imageCount,
+      aspectRatio,
+      humanPresence,
+      creativeBrief: trimmedBrief,
+      includeContent,
+      approvedProductProfileId: currentApprovedProfileId,
+      referenceIds: campaign?.draft.referenceIds ?? [],
+    }),
+    [
+      selectedThemeId,
+      imageCount,
+      aspectRatio,
+      humanPresence,
+      trimmedBrief,
+      includeContent,
+      currentApprovedProfileId,
+      campaign?.draft.referenceIds,
+    ],
+  );
+  const currentConfigFingerprint = useMemo(
+    () => buildPreparedPlanConfigFingerprint(livePlanInputs),
+    [livePlanInputs],
+  );
+  // Keep synchronous ref updated on every render so in-flight preparation responses detect newer edits immediately
+  configFingerprintRef.current = currentConfigFingerprint;
+
+  const preparedPlanReadiness = useMemo(
+    () => evaluatePreparedPlanState(adaptivePlan, livePlanInputs, adaptiveDirty),
+    [adaptivePlan, livePlanInputs, adaptiveDirty],
+  );
+
+  useEffect(() => {
+    setStep2Error(null);
+  }, [currentConfigFingerprint]);
 
   const canSaveAdaptiveConfiguration = Boolean(
     campaign
@@ -379,35 +666,344 @@ export function useDesignLiveController(input: StudioInput) {
     client, adaptiveQueryKey, adaptivePlanQueryKey, campaignKey, draft,
   ]);
 
-  const runAdaptivePlanning = useCallback(async () => {
-    if (!campaign || !canSaveAdaptiveConfiguration || adaptivePlanning) return null;
-    let currentRevision = campaign.draft.revision;
-    if (adaptiveDirty) {
-      const saved = await saveAdaptiveConfiguration(false);
-      if (!saved) return null;
-      currentRevision = saved.draftRevision;
+  const prepareAdaptivePlan = useCallback(async (): Promise<DesignAdaptiveCampaignPlanDto | null> => {
+    if (
+      !campaign
+      || !ids.projectId
+      || !canSaveAdaptiveConfiguration
+      || adaptivePlanning
+      || planningInFlightRef.current
+      || generatingInFlightRef.current
+    ) {
+      return null;
     }
-    setAdaptivePlanning(true);
+
+    const mySeq = ++planPrepSeqRef.current;
+    const capturedFingerprint = configFingerprintRef.current;
+    const needsConfigSave = !adaptiveConfig || adaptiveDirty;
+    const initialStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> =
+      needsConfigSave ? 'SAVING_CONFIG' : 'PLANNING';
+
+    planningInFlightRef.current = true;
+    setStep2Error(null);
+    setOneClickStatus({ stage: initialStage, failedStage: null, message: null });
+
+    let activeStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> = initialStage;
+
     try {
-      const planned = await run(async (signal) => {
-        const result = await replay(
-          ['adaptive-plan', campaign.draft.id, currentRevision],
-          (key) => createDesignAdaptivePlan(campaign.draft.id, { expectedRevision: currentRevision }, key, signal),
-        );
-        signal.throwIfAborted();
-        client.setQueryData(adaptivePlanQueryKey, result);
-        await client.invalidateQueries({ queryKey: campaignKey });
-        return result;
-      }, 'Không thể tạo kế hoạch chiến dịch AI.');
-      return planned ?? null;
+      const prepared = await run(async (signal) => {
+        let currentRevision = campaign.draft.revision;
+        let currentCampaign = campaign;
+
+        try {
+          if (needsConfigSave) {
+            activeStage = 'SAVING_CONFIG';
+            setOneClickStatus({ stage: 'SAVING_CONFIG', failedStage: null, message: null });
+            setAdaptiveSaving(true);
+            try {
+              const savedConfig = await saveDesignAdaptiveConfiguration(
+                currentCampaign.draft.id,
+                {
+                  expectedRevision: currentRevision,
+                  configurationVersion: 'adaptive-studio.v1',
+                  themeId: selectedThemeId,
+                  imageCount,
+                  aspectRatio,
+                  humanPresence,
+                  creativeBrief: trimmedBrief,
+                  includeContent,
+                  approvedProductProfileId: currentApprovedProfileId,
+                },
+                signal,
+              );
+              signal.throwIfAborted();
+              if (
+                planPrepSeqRef.current !== mySeq
+                || configFingerprintRef.current !== capturedFingerprint
+              ) {
+                return null;
+              }
+              currentRevision = savedConfig.draftRevision;
+              currentCampaign = {
+                ...currentCampaign,
+                draft: {
+                  ...currentCampaign.draft,
+                  revision: savedConfig.draftRevision,
+                  settings: {
+                    ...currentCampaign.draft.settings,
+                    themeId: savedConfig.themeId,
+                    includeContent: savedConfig.includeContent,
+                  },
+                },
+              };
+              client.setQueryData(adaptiveQueryKey, savedConfig);
+              client.setQueryData(campaignKey, currentCampaign);
+              draft.setSettingsBase({
+                ...currentCampaign.draft.settings,
+                themeId: savedConfig.themeId,
+                includeContent: savedConfig.includeContent,
+              });
+            } finally {
+              setAdaptiveSaving(false);
+            }
+          }
+
+          activeStage = 'PLANNING';
+          setOneClickStatus({ stage: 'PLANNING', failedStage: null, message: null });
+          setAdaptivePlanning(true);
+          try {
+            const planned = await replay(
+              ['adaptive-plan', currentCampaign.draft.id, currentRevision, capturedFingerprint],
+              (key) =>
+                createDesignAdaptivePlan(
+                  currentCampaign.draft.id,
+                  { expectedRevision: currentRevision },
+                  key,
+                  signal,
+                ),
+            );
+            signal.throwIfAborted();
+
+            // Stale-response protection: never let an outdated preparation response overwrite newer edits.
+            if (
+              planPrepSeqRef.current !== mySeq
+              || configFingerprintRef.current !== capturedFingerprint
+            ) {
+              return null;
+            }
+
+            client.setQueryData(adaptivePlanQueryKey, planned);
+            const allCompiled =
+              Array.isArray(planned.imagePlans)
+              && planned.imagePlans.length > 0
+              && planned.imagePlans.every((img) => {
+                const match = planned.compiledPrompts?.find((c) => c.imageId === img.id);
+                return Boolean(match && typeof match.prompt === 'string' && match.prompt.trim().length > 0);
+              });
+
+            if (
+              planned.status === 'PLAN_FAILED'
+              || !planned.planId
+              || !planned.planDigest
+              || !allCompiled
+            ) {
+              throw new PublicApiError({
+                code: 'ADAPTIVE_PLAN_FAILED',
+                message:
+                  planned.errorMessage
+                  || 'Không thể xây dựng kế hoạch sáng tạo và biên dịch đầy đủ prompt từ cấu hình hiện tại.',
+              });
+            }
+
+            currentCampaign = {
+              ...currentCampaign,
+              draft: { ...currentCampaign.draft, revision: planned.draftRevision },
+            };
+            client.setQueryData(campaignKey, currentCampaign);
+            setOneClickStatus(IDLE_ONE_CLICK_STATUS);
+            return planned;
+          } finally {
+            setAdaptivePlanning(false);
+          }
+        } catch (cause) {
+          if (
+            planPrepSeqRef.current !== mySeq
+            || configFingerprintRef.current !== capturedFingerprint
+          ) {
+            return null;
+          }
+          const stageMessage =
+            activeStage === 'SAVING_CONFIG'
+              ? 'Không thể lưu cấu hình sáng tạo.'
+              : 'Không thể xây dựng kế hoạch sáng tạo và biên dịch prompt.';
+          const detail = designMessage(cause, stageMessage);
+          const combined = detail === stageMessage ? stageMessage : `${stageMessage} ${detail}`;
+          setStep2Error(combined);
+          setOneClickStatus({ stage: 'FAILED', failedStage: activeStage, message: combined });
+          throw cause;
+        }
+      }, 'Không thể xây dựng kế hoạch sáng tạo.');
+
+      return prepared ?? null;
     } finally {
-      setAdaptivePlanning(false);
-      await client.invalidateQueries({ queryKey: adaptivePlanQueryKey });
-      await client.invalidateQueries({ queryKey: adaptiveQueryKey });
+      planningInFlightRef.current = false;
+      if (planPrepSeqRef.current === mySeq) {
+        setAdaptivePlanning(false);
+        setOneClickStatus((cur) => (cur.stage === 'FAILED' ? cur : IDLE_ONE_CLICK_STATUS));
+      }
     }
   }, [
-    campaign, canSaveAdaptiveConfiguration, adaptivePlanning, adaptiveDirty,
-    saveAdaptiveConfiguration, run, replay, client, adaptivePlanQueryKey, adaptiveQueryKey, campaignKey,
+    campaign,
+    ids.projectId,
+    canSaveAdaptiveConfiguration,
+    adaptivePlanning,
+    adaptiveConfig,
+    adaptiveDirty,
+    selectedThemeId,
+    imageCount,
+    aspectRatio,
+    humanPresence,
+    trimmedBrief,
+    includeContent,
+    currentApprovedProfileId,
+    run,
+    replay,
+    client,
+    adaptiveQueryKey,
+    adaptivePlanQueryKey,
+    campaignKey,
+    draft,
+  ]);
+
+  const runAdaptivePlanning = prepareAdaptivePlan;
+
+  const approveAndGenerateAdaptivePlan = useCallback(async (): Promise<DesignAcceptedDto | null> => {
+    if (
+      !campaign
+      || !adaptivePlan
+      || !preparedPlanReadiness.readyForApproval
+      || !adaptivePlan.planId
+      || !adaptivePlan.planDigest
+      || adaptiveGenerating
+      || adaptivePlanConfirming
+      || planningInFlightRef.current
+      || generatingInFlightRef.current
+    ) {
+      return null;
+    }
+
+    const reviewedPlanId = adaptivePlan.planId;
+    const reviewedPlanDigest = adaptivePlan.planDigest;
+    const initialStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> =
+      adaptivePlan.status === 'PLAN_CONFIRMED' ? 'SUBMITTING_GENERATION' : 'CONFIRMING_PLAN';
+
+    generatingInFlightRef.current = true;
+    setStep2Error(null);
+    setOneClickStatus({ stage: initialStage, failedStage: null, message: null });
+
+    let activeStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> = initialStage;
+
+    try {
+      const accepted = await run(async (signal) => {
+        let currentCampaign = campaign;
+        let currentRevision = Math.max(campaign.draft.revision, adaptivePlan.draftRevision);
+        let confirmedPlan = adaptivePlan;
+
+        try {
+          if (confirmedPlan.status !== 'PLAN_CONFIRMED') {
+            activeStage = 'CONFIRMING_PLAN';
+            setOneClickStatus({ stage: 'CONFIRMING_PLAN', failedStage: null, message: null });
+            setAdaptivePlanConfirming(true);
+            try {
+              const confirmed = await replay(
+                ['adaptive-plan-confirm', currentCampaign.draft.id, reviewedPlanId, reviewedPlanDigest],
+                (key) =>
+                  confirmDesignAdaptivePlan(
+                    currentCampaign.draft.id,
+                    {
+                      expectedRevision: currentRevision,
+                      planId: reviewedPlanId,
+                      expectedPlanDigest: reviewedPlanDigest,
+                    },
+                    key,
+                    signal,
+                  ),
+              );
+              signal.throwIfAborted();
+              client.setQueryData(adaptivePlanQueryKey, confirmed);
+              if (
+                confirmed.status !== 'PLAN_CONFIRMED'
+                || !confirmed.planId
+                || !confirmed.planRevision
+                || !confirmed.planDigest
+                || confirmed.planDigest !== reviewedPlanDigest
+              ) {
+                throw new PublicApiError({
+                  code: 'ADAPTIVE_PLAN_CONFIRM_FAILED',
+                  message: 'Kế hoạch đã thay đổi trước khi xác nhận. Vui lòng xem lại và thử lại.',
+                });
+              }
+              confirmedPlan = confirmed;
+              currentRevision = confirmed.draftRevision;
+              currentCampaign = {
+                ...currentCampaign,
+                draft: { ...currentCampaign.draft, revision: currentRevision },
+              };
+              client.setQueryData(campaignKey, currentCampaign);
+            } finally {
+              setAdaptivePlanConfirming(false);
+            }
+          }
+
+          activeStage = 'SUBMITTING_GENERATION';
+          setOneClickStatus({ stage: 'SUBMITTING_GENERATION', failedStage: null, message: null });
+          setAdaptiveGenerating(true);
+          try {
+            const receipt = await replay(
+              [
+                'adaptive-generate',
+                currentCampaign.draft.id,
+                currentRevision,
+                confirmedPlan.planId!,
+                confirmedPlan.planRevision!,
+                confirmedPlan.planDigest!,
+              ],
+              (key) =>
+                generateDesignAdaptiveCampaign(
+                  currentCampaign.draft.id,
+                  {
+                    expectedRevision: currentRevision,
+                    planId: confirmedPlan.planId!,
+                    expectedPlanRevision: confirmedPlan.planRevision!,
+                    expectedPlanDigest: confirmedPlan.planDigest!,
+                  },
+                  key,
+                  signal,
+                ),
+            );
+            signal.throwIfAborted();
+            watch(receipt);
+            await client.invalidateQueries({ queryKey: campaignKey });
+            await client.invalidateQueries({
+              queryKey: ['design-adaptive-execution', subject, currentCampaign.draft.id],
+            });
+            setOneClickStatus(IDLE_ONE_CLICK_STATUS);
+            return receipt;
+          } finally {
+            setAdaptiveGenerating(false);
+          }
+        } catch (cause) {
+          const stageMessage =
+            activeStage === 'CONFIRMING_PLAN'
+              ? 'Không thể xác nhận kế hoạch chiến dịch.'
+              : 'Không thể gửi yêu cầu tạo bộ ảnh quảng cáo.';
+          const detail = designMessage(cause, stageMessage);
+          const combined = detail === stageMessage ? stageMessage : `${stageMessage} ${detail}`;
+          setStep2Error(combined);
+          setOneClickStatus({ stage: 'FAILED', failedStage: activeStage, message: combined });
+          throw cause;
+        }
+      }, 'Không thể xác nhận và tạo bộ ảnh quảng cáo.');
+
+      return accepted ?? null;
+    } finally {
+      generatingInFlightRef.current = false;
+      setAdaptivePlanConfirming(false);
+      setAdaptiveGenerating(false);
+    }
+  }, [
+    campaign,
+    adaptivePlan,
+    preparedPlanReadiness.readyForApproval,
+    adaptiveGenerating,
+    adaptivePlanConfirming,
+    run,
+    replay,
+    watch,
+    client,
+    adaptivePlanQueryKey,
+    campaignKey,
+    subject,
   ]);
 
   const confirmAdaptivePlan = useCallback(async () => {
@@ -458,9 +1054,11 @@ export function useDesignLiveController(input: StudioInput) {
       || !adaptivePlan.planRevision
       || !adaptivePlan.planDigest
       || adaptiveGenerating
+      || generatingInFlightRef.current
     ) {
       return null;
     }
+    generatingInFlightRef.current = true;
     setAdaptiveGenerating(true);
     try {
       const accepted = await run(async (signal) => {
@@ -496,9 +1094,289 @@ export function useDesignLiveController(input: StudioInput) {
       }, 'Không thể bắt đầu tạo bộ ảnh quảng cáo.');
       return accepted ?? null;
     } finally {
+      generatingInFlightRef.current = false;
       setAdaptiveGenerating(false);
     }
   }, [campaign, adaptivePlan, adaptiveGenerating, run, replay, watch, client, campaignKey, subject]);
+
+  const clearOneClickStatus = useCallback(() => {
+    if (!oneClickInFlightRef.current) {
+      setOneClickStatus(IDLE_ONE_CLICK_STATUS);
+    }
+  }, []);
+
+  const isOneClickBusy =
+    oneClickStatus.stage === 'SAVING_CONFIG'
+    || oneClickStatus.stage === 'PLANNING'
+    || oneClickStatus.stage === 'CONFIRMING_PLAN'
+    || oneClickStatus.stage === 'SUBMITTING_GENERATION';
+
+  const runOneClickAdaptiveGeneration = useCallback(async (): Promise<DesignAcceptedDto | null> => {
+    if (
+      !campaign
+      || !ids.projectId
+      || !canSaveAdaptiveConfiguration
+      || oneClickInFlightRef.current
+      || planningInFlightRef.current
+      || generatingInFlightRef.current
+    ) {
+      return null;
+    }
+
+    const needsConfigSave = !adaptiveConfig || adaptiveDirty;
+    const existingPlanUsable = Boolean(
+      !needsConfigSave
+      && adaptivePlan
+      && adaptivePlan.status !== 'NOT_PLANNED'
+      && adaptivePlan.status !== 'PLAN_FAILED'
+      && adaptivePlan.compatibilityStatus === 'CURRENT'
+      && Array.isArray(adaptivePlan.imagePlans)
+      && adaptivePlan.imagePlans.length > 0
+      && adaptivePlan.planId
+      && adaptivePlan.planDigest,
+    );
+    const initialStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> =
+      needsConfigSave
+        ? 'SAVING_CONFIG'
+        : !existingPlanUsable
+          ? 'PLANNING'
+          : adaptivePlan!.status !== 'PLAN_CONFIRMED'
+            ? 'CONFIRMING_PLAN'
+            : 'SUBMITTING_GENERATION';
+
+    oneClickInFlightRef.current = true;
+    setOneClickStatus({ stage: initialStage, failedStage: null, message: null });
+
+    let activeStage: Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'> = initialStage;
+
+    try {
+      const accepted = await run(async (signal) => {
+        let currentRevision = campaign.draft.revision;
+        let currentCampaign = campaign;
+        let currentPlan: DesignAdaptiveCampaignPlanDto | null = existingPlanUsable ? adaptivePlan : null;
+
+        try {
+          if (needsConfigSave) {
+            activeStage = 'SAVING_CONFIG';
+            setOneClickStatus({ stage: 'SAVING_CONFIG', failedStage: null, message: null });
+            setAdaptiveSaving(true);
+            try {
+              const savedConfig = await saveDesignAdaptiveConfiguration(
+                currentCampaign.draft.id,
+                {
+                  expectedRevision: currentRevision,
+                  configurationVersion: 'adaptive-studio.v1',
+                  themeId: selectedThemeId,
+                  imageCount,
+                  aspectRatio,
+                  humanPresence,
+                  creativeBrief: trimmedBrief,
+                  includeContent,
+                  approvedProductProfileId: currentApprovedProfileId,
+                },
+                signal,
+              );
+              signal.throwIfAborted();
+              currentRevision = savedConfig.draftRevision;
+              currentCampaign = {
+                ...currentCampaign,
+                draft: {
+                  ...currentCampaign.draft,
+                  revision: savedConfig.draftRevision,
+                  settings: {
+                    ...currentCampaign.draft.settings,
+                    themeId: savedConfig.themeId,
+                    includeContent: savedConfig.includeContent,
+                  },
+                },
+              };
+              client.setQueryData(adaptiveQueryKey, savedConfig);
+              client.setQueryData(campaignKey, currentCampaign);
+              draft.setSettingsBase({
+                ...currentCampaign.draft.settings,
+                themeId: savedConfig.themeId,
+                includeContent: savedConfig.includeContent,
+              });
+              currentPlan = null;
+            } finally {
+              setAdaptiveSaving(false);
+            }
+          }
+
+          if (!currentPlan) {
+            activeStage = 'PLANNING';
+            setOneClickStatus({ stage: 'PLANNING', failedStage: null, message: null });
+            planningInFlightRef.current = true;
+            setAdaptivePlanning(true);
+            try {
+              const planned = await replay(
+                ['adaptive-plan', currentCampaign.draft.id, currentRevision],
+                (key) =>
+                  createDesignAdaptivePlan(
+                    currentCampaign.draft.id,
+                    { expectedRevision: currentRevision },
+                    key,
+                    signal,
+                  ),
+              );
+              signal.throwIfAborted();
+              client.setQueryData(adaptivePlanQueryKey, planned);
+              if (
+                planned.status === 'PLAN_FAILED'
+                || !planned.planId
+                || !planned.planDigest
+                || !Array.isArray(planned.imagePlans)
+                || planned.imagePlans.length === 0
+              ) {
+                throw new PublicApiError({
+                  code: 'ADAPTIVE_PLAN_FAILED',
+                  message: 'Không thể lập kế hoạch ảnh hợp lệ từ cấu hình hiện tại.',
+                });
+              }
+              currentPlan = planned;
+              currentRevision = planned.draftRevision;
+              currentCampaign = {
+                ...currentCampaign,
+                draft: { ...currentCampaign.draft, revision: currentRevision },
+              };
+              client.setQueryData(campaignKey, currentCampaign);
+            } finally {
+              planningInFlightRef.current = false;
+              setAdaptivePlanning(false);
+            }
+          }
+
+          if (currentPlan.status !== 'PLAN_CONFIRMED') {
+            activeStage = 'CONFIRMING_PLAN';
+            setOneClickStatus({ stage: 'CONFIRMING_PLAN', failedStage: null, message: null });
+            setAdaptivePlanConfirming(true);
+            try {
+              const confirmed = await replay(
+                ['adaptive-plan-confirm', currentCampaign.draft.id, currentPlan.planId!, currentPlan.planDigest!],
+                (key) =>
+                  confirmDesignAdaptivePlan(
+                    currentCampaign.draft.id,
+                    {
+                      expectedRevision: currentRevision,
+                      planId: currentPlan!.planId!,
+                      expectedPlanDigest: currentPlan!.planDigest!,
+                    },
+                    key,
+                    signal,
+                  ),
+              );
+              signal.throwIfAborted();
+              client.setQueryData(adaptivePlanQueryKey, confirmed);
+              if (
+                confirmed.status !== 'PLAN_CONFIRMED'
+                || !confirmed.planId
+                || !confirmed.planRevision
+                || !confirmed.planDigest
+                || !Array.isArray(confirmed.imagePlans)
+              ) {
+                throw new PublicApiError({
+                  code: 'ADAPTIVE_PLAN_CONFIRM_FAILED',
+                  message: 'Kế hoạch chiến dịch chưa ở trạng thái đã xác nhận.',
+                });
+              }
+              currentPlan = confirmed;
+              currentRevision = confirmed.draftRevision;
+              currentCampaign = {
+                ...currentCampaign,
+                draft: { ...currentCampaign.draft, revision: currentRevision },
+              };
+              client.setQueryData(campaignKey, currentCampaign);
+            } finally {
+              setAdaptivePlanConfirming(false);
+            }
+          }
+
+          activeStage = 'SUBMITTING_GENERATION';
+          setOneClickStatus({ stage: 'SUBMITTING_GENERATION', failedStage: null, message: null });
+          generatingInFlightRef.current = true;
+          setAdaptiveGenerating(true);
+          try {
+            const receipt = await replay(
+              [
+                'adaptive-generate',
+                currentCampaign.draft.id,
+                currentRevision,
+                currentPlan.planId,
+                currentPlan.planRevision,
+                currentPlan.planDigest,
+              ],
+              (key) =>
+                generateDesignAdaptiveCampaign(
+                  currentCampaign.draft.id,
+                  {
+                    expectedRevision: currentRevision,
+                    planId: currentPlan!.planId!,
+                    expectedPlanRevision: currentPlan!.planRevision!,
+                    expectedPlanDigest: currentPlan!.planDigest!,
+                  },
+                  key,
+                  signal,
+                ),
+            );
+            signal.throwIfAborted();
+            watch(receipt);
+            await client.invalidateQueries({ queryKey: campaignKey });
+            await client.invalidateQueries({
+              queryKey: ['design-adaptive-execution', subject, currentCampaign.draft.id],
+            });
+            setOneClickStatus(IDLE_ONE_CLICK_STATUS);
+            return receipt;
+          } finally {
+            generatingInFlightRef.current = false;
+            setAdaptiveGenerating(false);
+          }
+        } catch (cause) {
+          if (!signal.aborted) {
+            const stagePrefix: Record<Exclude<AdaptiveOneClickStage, 'IDLE' | 'FAILED'>, string> = {
+              SAVING_CONFIG: 'Không thể lưu cấu hình chiến dịch.',
+              PLANNING: 'Không thể lập kế hoạch sáng tạo.',
+              CONFIRMING_PLAN: 'Không thể xác nhận kế hoạch chiến dịch.',
+              SUBMITTING_GENERATION: 'Không thể bắt đầu tạo bộ ảnh quảng cáo.',
+            };
+            const detail = designMessage(cause);
+            setOneClickStatus({
+              stage: 'FAILED',
+              failedStage: activeStage,
+              message: `${stagePrefix[activeStage]} ${detail}`,
+            });
+          }
+          throw cause;
+        }
+      });
+
+      return accepted ?? null;
+    } finally {
+      oneClickInFlightRef.current = false;
+    }
+  }, [
+    campaign,
+    ids.projectId,
+    canSaveAdaptiveConfiguration,
+    adaptiveConfig,
+    adaptiveDirty,
+    adaptivePlan,
+    run,
+    selectedThemeId,
+    imageCount,
+    aspectRatio,
+    humanPresence,
+    trimmedBrief,
+    includeContent,
+    currentApprovedProfileId,
+    client,
+    adaptiveQueryKey,
+    adaptivePlanQueryKey,
+    campaignKey,
+    draft,
+    replay,
+    watch,
+    subject,
+  ]);
 
   const retryAdaptiveImage = useCallback(async (slotId: string) => {
     if (!campaign || !adaptiveExecution) return null;
@@ -528,6 +1406,29 @@ export function useDesignLiveController(input: StudioInput) {
     return accepted ?? null;
   }, [campaign, adaptiveExecution, run, replay, watch, client, adaptiveExecutionQueryKey, campaignKey]);
 
+  const previewAdaptiveImageRefinement = useCallback(async (
+    slotId: string,
+    payload: DesignAdaptiveAssetRefinePreviewInputDto,
+    signal?: AbortSignal,
+  ): Promise<DesignAdaptiveAssetRefinePreviewDto | null> => {
+    if (!campaign || !adaptiveExecution) return null;
+    const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
+    if (!targetItem) return null;
+    return previewDesignAdaptiveAssetRefinement(
+      {
+        campaignId: campaign.draft.id,
+        generationId: adaptiveExecution.generationId,
+        slotId,
+      },
+      {
+        sourceOutputAssetVersionId:
+          payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? null,
+        userReportedIssue: payload.userReportedIssue,
+      },
+      signal,
+    );
+  }, [campaign, adaptiveExecution]);
+
   const refineAdaptiveImage = useCallback(async (
     slotId: string,
     payload: Omit<DesignAdaptiveAssetRefineInputDto, 'expectedSlotRevision'>,
@@ -535,17 +1436,19 @@ export function useDesignLiveController(input: StudioInput) {
     if (!campaign || !adaptiveExecution) return null;
     const targetItem = adaptiveExecution.items.find((item) => item.slotId === slotId);
     if (!targetItem || !targetItem.canRefine) return null;
+    const resolvedSourceVersionId =
+      payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? null;
     const accepted = await run(async (signal) => {
       const receipt = await replay(
-        [
-          'adaptive-refine-slot',
-          campaign.draft.id,
-          adaptiveExecution.generationId,
+        buildAdaptiveRefineReplayKey({
+          campaignId: campaign.draft.id,
+          generationId: adaptiveExecution.generationId,
           slotId,
-          targetItem.slotRevision,
-          payload.refinementIntent,
-          payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? '',
-        ],
+          slotRevision: targetItem.slotRevision,
+          refinementIntent: payload.refinementIntent,
+          sourceOutputAssetVersionId: resolvedSourceVersionId ?? '',
+          userReportedIssue: payload.userReportedIssue ?? null,
+        }),
         (key) =>
           refineDesignAdaptiveAsset(
             {
@@ -556,7 +1459,7 @@ export function useDesignLiveController(input: StudioInput) {
             {
               expectedSlotRevision: targetItem.slotRevision,
               refinementIntent: payload.refinementIntent,
-              sourceOutputAssetVersionId: payload.sourceOutputAssetVersionId ?? targetItem.selectedVersionId ?? null,
+              sourceOutputAssetVersionId: resolvedSourceVersionId,
               userReportedIssue: payload.userReportedIssue ?? null,
             },
             key,
@@ -619,47 +1522,57 @@ export function useDesignLiveController(input: StudioInput) {
     rewriteIntent: DesignContentRewriteIntentDto = 'REGENERATE',
     instruction?: string | null,
   ): Promise<boolean> => {
-    if (!campaign || !adaptiveExecution) return false;
+    if (!campaign || !adaptiveExecution || contentInFlightRef.current) return false;
+    contentInFlightRef.current = true;
+    const controller = new AbortController();
+    contentAbortRef.current = controller;
     setContentSubmitting(true);
     setContentError(null);
     try {
       const expectedVersion = contentHistory?.latestVersion ?? 0;
-      const accepted = await run(async (signal) => {
-        const receipt = await replay(
-          [
-            'adaptive-content-generate',
-            campaign.draft.id,
-            adaptiveExecution.generationId,
-            expectedVersion,
-            rewriteIntent,
-            instruction ?? '',
-          ],
-          (key) =>
-            generateDesignAdaptiveContent(
-              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
-              {
-                expectedContentVersion: expectedVersion,
-                rewriteIntent,
-                instruction: instruction ?? null,
-              },
-              key,
-              signal,
-            ),
-        );
-        signal.throwIfAborted();
-        watch(receipt);
-        await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
-        await client.invalidateQueries({ queryKey: campaignKey });
-        return receipt;
-      }, 'Không thể gửi yêu cầu tạo nội dung bài đăng.');
-      if (!accepted) {
-        setContentError('Không thể gửi yêu cầu tạo nội dung bài đăng. Vui lòng thử lại.');
+      const receipt = await replay(
+        [
+          'adaptive-content-generate',
+          campaign.draft.id,
+          adaptiveExecution.generationId,
+          expectedVersion,
+          rewriteIntent,
+          instruction ?? '',
+        ],
+        (key) =>
+          generateDesignAdaptiveContent(
+            { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+            {
+              expectedContentVersion: expectedVersion,
+              rewriteIntent,
+              instruction: instruction ?? null,
+            },
+            key,
+            controller.signal,
+          ),
+      );
+      controller.signal.throwIfAborted();
+      watch(receipt);
+      await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return true;
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        const code = cause instanceof PublicApiError ? cause.code : null;
+        if (cause instanceof PublicApiError && cause.code === 'DESIGN_REVISION_CONFLICT') {
+          await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+        }
+        setContentError(formatContentFailureMessage(code));
       }
-      return Boolean(accepted);
+      return false;
     } finally {
+      if (contentAbortRef.current === controller) {
+        contentAbortRef.current = null;
+      }
+      contentInFlightRef.current = false;
       setContentSubmitting(false);
     }
-  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, watch, client, contentHistoryQueryKey, campaignKey]);
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, replay, watch, client, contentHistoryQueryKey, campaignKey]);
 
   const saveAdaptiveContent = useCallback(async (fields: {
     readonly headline: string;
@@ -667,75 +1580,99 @@ export function useDesignLiveController(input: StudioInput) {
     readonly cta: string;
     readonly hashtags: string[];
   }): Promise<boolean> => {
-    if (!campaign || !adaptiveExecution) return false;
+    if (!campaign || !adaptiveExecution || contentInFlightRef.current) return false;
+    contentInFlightRef.current = true;
+    const controller = new AbortController();
+    contentAbortRef.current = controller;
     setContentSaving(true);
     setContentError(null);
     try {
       const expectedVersion = contentHistory?.latestVersion ?? 0;
-      const saved = await run(async (signal) => {
-        const result = await replay(
-          [
-            'adaptive-content-save',
-            campaign.draft.id,
-            adaptiveExecution.generationId,
-            expectedVersion,
-            fields,
-          ],
-          (key) =>
-            updateDesignContent(
-              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
-              { expectedContentVersion: expectedVersion, fields },
-              key,
-              signal,
-            ),
-        );
-        signal.throwIfAborted();
-        await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
-        await client.invalidateQueries({ queryKey: campaignKey });
-        return result;
-      }, 'Nội dung chứa thông tin chưa được duyệt hoặc chưa hợp lệ.');
-      if (!saved) {
-        setContentError('Nội dung chứa tuyên bố chưa được xác nhận, liên kết/giá tiền không hợp lệ hoặc hashtag trùng lặp.');
+      await replay(
+        [
+          'adaptive-content-save',
+          campaign.draft.id,
+          adaptiveExecution.generationId,
+          expectedVersion,
+          fields,
+        ],
+        (key) =>
+          updateDesignContent(
+            { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+            { expectedContentVersion: expectedVersion, fields },
+            key,
+            controller.signal,
+          ),
+      );
+      controller.signal.throwIfAborted();
+      await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return true;
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        if (cause instanceof PublicApiError && cause.code === 'DESIGN_REVISION_CONFLICT') {
+          await client.invalidateQueries({ queryKey: contentHistoryQueryKey });
+          setContentError(formatContentFailureMessage(cause.code));
+        } else if (cause instanceof PublicApiError && (cause.status === 422 || cause.code === 'DESIGN_FACT_NOT_PERMITTED')) {
+          setContentError('Nội dung chứa tuyên bố chưa được xác nhận, liên kết/giá tiền không hợp lệ hoặc hashtag trùng lặp.');
+        } else {
+          const code = cause instanceof PublicApiError ? cause.code : null;
+          setContentError(formatContentFailureMessage(code));
+        }
       }
-      return Boolean(saved);
+      return false;
     } finally {
+      if (contentAbortRef.current === controller) {
+        contentAbortRef.current = null;
+      }
+      contentInFlightRef.current = false;
       setContentSaving(false);
     }
-  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, client, contentHistoryQueryKey, campaignKey]);
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, replay, client, contentHistoryQueryKey, campaignKey]);
 
   const selectAdaptiveContentVersion = useCallback(async (contentVersionId: string): Promise<boolean> => {
-    if (!campaign || !adaptiveExecution) return false;
+    if (!campaign || !adaptiveExecution || contentInFlightRef.current) return false;
+    contentInFlightRef.current = true;
+    const controller = new AbortController();
+    contentAbortRef.current = controller;
     setContentSaving(true);
     setContentError(null);
     try {
       const expectedVersion = contentHistory?.latestVersion ?? 0;
-      const updated = await run(async (signal) => {
-        const nextHistory = await replay(
-          [
-            'adaptive-content-select',
-            campaign.draft.id,
-            adaptiveExecution.generationId,
-            expectedVersion,
-            contentVersionId,
-          ],
-          (key) =>
-            selectDesignContentVersion(
-              { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
-              { expectedContentVersion: expectedVersion, contentVersionId },
-              key,
-              signal,
-            ),
-        );
-        signal.throwIfAborted();
-        client.setQueryData(contentHistoryQueryKey, nextHistory);
-        await client.invalidateQueries({ queryKey: campaignKey });
-        return nextHistory;
-      }, 'Không thể khôi phục phiên bản nội dung này.');
-      return Boolean(updated);
+      const nextHistory = await replay(
+        [
+          'adaptive-content-select',
+          campaign.draft.id,
+          adaptiveExecution.generationId,
+          expectedVersion,
+          contentVersionId,
+        ],
+        (key) =>
+          selectDesignContentVersion(
+            { campaignId: campaign.draft.id, generationId: adaptiveExecution.generationId },
+            { expectedContentVersion: expectedVersion, contentVersionId },
+            key,
+            controller.signal,
+          ),
+      );
+      controller.signal.throwIfAborted();
+      client.setQueryData(contentHistoryQueryKey, nextHistory);
+      await client.invalidateQueries({ queryKey: campaignKey });
+      return true;
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        const code = cause instanceof PublicApiError ? cause.code : null;
+        setContentError(formatContentFailureMessage(code));
+      }
+      return false;
     } finally {
+      if (contentAbortRef.current === controller) {
+        contentAbortRef.current = null;
+      }
+      contentInFlightRef.current = false;
       setContentSaving(false);
     }
-  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, run, replay, client, contentHistoryQueryKey, campaignKey]);
+  }, [campaign, adaptiveExecution, contentHistory?.latestVersion, replay, client, contentHistoryQueryKey, campaignKey]);
 
   const approveAdaptiveAssetVersion = useCallback(async (
     slotId: string,
@@ -946,7 +1883,43 @@ export function useDesignLiveController(input: StudioInput) {
     isBackendMode: enabled,
     ids,
     campaign,
-    productIntelligence: intelligenceQuery.data ?? null,
+    productIntelligence:
+      intelligenceQuery.data
+      && intelligenceQuery.data.campaignId === campaignIdForQueries
+      && intelligenceQuery.data.analysisId === analysisIdForIntel
+        ? intelligenceQuery.data
+        : null,
+    productIntelligenceLoading: Boolean(
+      enabled && campaignIdForQueries && analysisIdForIntel && intelligenceQuery.isPending,
+    ),
+    productIntelligenceError: Boolean(
+      enabled && campaignIdForQueries && analysisIdForIntel && intelligenceQuery.isError,
+    ),
+    refetchProductIntelligence: () => intelligenceQuery.refetch(),
+    confirmedProductIntelligence:
+      confirmedIntelligenceQuery.data
+      && confirmedIntelligenceQuery.data.campaignId === campaignIdForQueries
+        ? confirmedIntelligenceQuery.data
+        : null,
+    confirmedProductIntelligenceLoading: Boolean(
+      enabled && campaignIdForQueries && pinnedVisualProfileId && confirmedIntelligenceQuery.isPending,
+    ),
+    confirmedProductIntelligenceError: Boolean(
+      enabled
+      && campaignIdForQueries
+      && pinnedVisualProfileId
+      && confirmedIntelligenceQuery.isError
+      && !(confirmedIntelligenceQuery.error instanceof PublicApiError && confirmedIntelligenceQuery.error.status === 404),
+    ),
+    confirmedProductIntelligenceUnavailable: Boolean(
+      enabled
+      && campaignIdForQueries
+      && pinnedVisualProfileId
+      && confirmedIntelligenceQuery.isError
+      && confirmedIntelligenceQuery.error instanceof PublicApiError
+      && confirmedIntelligenceQuery.error.status === 404,
+    ),
+    refetchConfirmedProductIntelligence: () => confirmedIntelligenceQuery.refetch(),
     adaptiveConfig,
     adaptiveLoading: adaptiveConfigQuery.isLoading,
     adaptiveSaving,
@@ -954,8 +1927,23 @@ export function useDesignLiveController(input: StudioInput) {
     adaptivePlan,
     adaptivePlanning,
     adaptivePlanConfirming,
+    preparedPlanReadiness,
+    step2Error,
     adaptiveExecution,
+    adaptiveExecutionLoading: Boolean(
+      enabled
+      && campaignIdForQueries
+      && activeGenerationIdForExecution
+      && input.step === 'campaign'
+      && (adaptiveExecutionQuery.isPending || adaptiveExecutionQuery.isFetching),
+    ),
     adaptiveGenerating,
+    oneClickStatus,
+    isOneClickBusy,
+    clearOneClickStatus,
+    prepareAdaptivePlan,
+    approveAndGenerateAdaptivePlan,
+    runOneClickAdaptiveGeneration,
     contentHistory,
     contentGenerating,
     contentSaving,
@@ -966,6 +1954,7 @@ export function useDesignLiveController(input: StudioInput) {
     confirmAdaptivePlan,
     startAdaptiveGeneration,
     retryAdaptiveImage,
+    previewAdaptiveImageRefinement,
     refineAdaptiveImage,
     selectAdaptiveImageVersion,
     generateAdaptiveContent,
